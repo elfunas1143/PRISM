@@ -1,0 +1,9 @@
+# Validaciones y bloqueos
+- YouTube música de fondo y biblioteca: usuario desea audio streaming sin embed visible, y biblioteca con descarga offline por pista/álbum. API oficial no ofrece solución general compatible para ocultar reproductor/separar audio o descargar para reproducción externa. Investigar métodos autorizados; no eludir restricciones. Mantener requisito bloqueado si no existe opción, consultar antes de cambiarlo. Visualizadores reactivos a audio YouTube sujetos a permisos y viabilidad. Videos: offline mismo bloqueo; TV 3D con reproductor oficial y efectos requiere prototipo compatible, no cubrir controles ni alterar reproductor indebidamente. Importación playlists/búsqueda sujetas a API, cuotas, credenciales. No presentar integración como disponible hasta validar.
+- Validar APIs de tiendas, metadatos y multimedia, autenticación, cuotas, derechos de uso/redistribución, disponibilidad de arte regional y especial. No asumir todas soportadas.
+- RetroAchievements notificaciones en tiempo real y detección de sesiones de tiendas/cloud/emuladores requieren pruebas.
+- Godot/.NET versiones, LibVLC/WebView2/PDFium, GIF, render 3D y compatibilidad, licencias y empaquetado; comprobar en Windows 10/11.
+- Ocultar/restaurar escritorio, notificaciones, audio por aplicación, monitores y actualización segura: prototipar sin alterar permanentemente Windows.
+- Calidad de modelos automatizados, medidas físicas verificadas, formatos especiales y licencias; validar geometría del librero con cajas altas.
+- Licencia de código abierto y dependencias, nombre final, canal de distribución y firma de releases pendientes; no publicar sin autorización.
+- Propuestas no confirmadas: detalles de filtros, mapeo exacto, visuales/animaciones, alcance de controles por perfil, pausa musical al lanzar juego, detalles de iluminación, campos opcionales y métricas de rendimiento. Resolver técnicamente si no altera experiencia; consultar cuando corresponda.
