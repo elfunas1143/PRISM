@@ -27,3 +27,8 @@
 - F1-09. Preajustes Estándar, Lectura y Bajo consumo. Tamaño del texto, alto contraste, reducción de las transiciones y límite de FPS se guardan por perfil.
 - F1-05 y F2-07. El asistente muestra los tipos asociados a las interfaces seleccionadas y calcula el espacio que ocupan los recursos locales, una vez por contenido. El espacio de futuras descargas y la selección personalizada de tipos quedan pendientes del catálogo y de la cola. Esta dependencia justifica adelantar el almacenamiento local de fase 2.
 - Dependencias: la vista previa de cada interfaz, los tutoriales y el cambio rápido requieren la implementación de Cuadrícula, Librero y XMB. La configuración de proveedores depende de sus integraciones en fase 2. El mapeo de inspección, rotación, zoom y categorías se verificará con los contextos que usan esas acciones.
+
+## Corrección de Apariencia y puntero
+
+- F1-04 y F1-08. El recorrido vertical en Apariencia llega de los ajustes a Aplicar y Cancelar. Izquierda y derecha cambian entre los botones. Volver cierra primero el desplegable abierto y después el diálogo, sin aplicar el borrador.
+- Mover el ratón muestra el puntero de inmediato, también dentro de los diálogos. La siguiente pulsación o desplazamiento con el mando vuelve a ocultarlo. La regresión comprueba un movimiento de un píxel, que un evento sin desplazamiento no cambie de dispositivo y el estado del puntero en Windows.

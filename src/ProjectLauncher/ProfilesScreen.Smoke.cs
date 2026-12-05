@@ -70,10 +70,39 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Repetir asistente", "Run setup again");
             await FocusAndConfirm("Apariencia", "Appearance");
             var appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            Require(_lastInput == InputKind.Controller && CursorIs(Input.MouseModeEnum.Hidden), "controller hides the cursor before entering the dialog");
+            await MoveMouse(appearance, Vector2.Zero);
+            Require(_lastInput == InputKind.Controller, "stationary mouse events do not switch device");
+            await MoveMouse(appearance, new Vector2(1, 0));
+            Require(_lastInput == InputKind.Mouse && CursorIs(Input.MouseModeEnum.Visible), "a one-pixel mouse move inside Appearance restores the cursor");
+            await Tap(JoyButton.DpadDown);
+            Require(_lastInput == InputKind.Controller && CursorIs(Input.MouseModeEnum.Hidden), "controller input inside Appearance hides the cursor again");
+            for (int index = 0; index < 4; index++)
+                await Tap(JoyButton.DpadDown);
+            Require(appearance.GetOkButton().HasFocus(), "down reaches Apply from the appearance fields");
+            await Tap(JoyButton.DpadRight);
+            Require(appearance.GetCancelButton().HasFocus(), "right reaches Cancel from Apply");
+            await Tap(JoyButton.A);
+            Require(!IsInstanceValid(appearance) || !appearance.Visible, "Cancel closes Appearance");
+
+            await FocusAndConfirm("Apariencia", "Appearance");
+            appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            var dropdown = FindChildrenIn<OptionButton>(appearance).First();
+            await Tap(JoyButton.A);
+            Require(dropdown.GetPopup().Visible, "A opens an Appearance dropdown");
+            await Tap(JoyButton.B);
+            Require(appearance.Visible && !dropdown.GetPopup().Visible, "back closes the dropdown before Appearance");
+            await Tap(JoyButton.B);
+            Require(!IsInstanceValid(appearance) || !appearance.Visible, "controller back closes Appearance");
+
+            await FocusAndConfirm("Apariencia", "Appearance");
+            appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
             var preset = FindChildrenIn<OptionButton>(appearance).First();
             preset.Select(1);
             preset.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
-            appearance.GetOkButton().GrabFocus();
+            for (int index = 0; index < 5; index++)
+                await Tap(JoyButton.DpadDown);
+            Require(appearance.GetOkButton().HasFocus(), "Apply remains reachable after preview changes");
             await Tap(JoyButton.A);
             await FocusAndConfirm("Guardar perfil", "Save profile");
             Require(_store.GetActiveProfile()?.Settings.Display == new DisplayPreferences(130, true, true, 60),
@@ -160,6 +189,22 @@ public partial class ProfilesScreen
             await Frame();
             await Frame();
         }
+
+        async Task MoveMouse(Window dialog, Vector2 delta)
+        {
+            Vector2 position = (Vector2)dialog.Position + (Vector2)dialog.Size / 2;
+            Input.ParseInputEvent(new InputEventMouseMotion
+            {
+                Position = position + delta,
+                GlobalPosition = position + delta,
+                Relative = delta,
+                ScreenRelative = delta
+            });
+            Input.FlushBufferedEvents();
+            await Frame();
+        }
+
+        static bool CursorIs(Input.MouseModeEnum mode) => DisplayServer.GetName() == "headless" || Input.MouseMode == mode;
     }
 
     private async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

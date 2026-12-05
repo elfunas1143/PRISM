@@ -38,3 +38,10 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Package.ps1` generó y comprobó `build/portable-7726f15a/ProjectLauncher.exe`. Se preparó una copia de la base de la compilación anterior y se aplicó la migración de esquema 2 a 4. Se verificaron perfiles, selección activa y biblioteca.
 - Pendientes de fase 1: vistas previas y tutoriales de las interfaces reales, selector rápido, preferencias de proveedores y tipos de descarga, estimaciones de descargas y acciones que necesitan el contexto de juego. Pendientes de fase 2: tiendas, metadatos, proveedores de recursos, editor y recorte de imágenes, optimización sin pérdida y caché, descargas y su cola offline.
 - Prueba física pendiente: confirmar, volver, navegación, teclado en pantalla, símbolos automáticos y aviso de desconexión/reconexión con el mando del usuario. Las integraciones de catálogo poseído de Steam y las consultas autenticadas de IGDB quedan pendientes de credenciales autorizadas. [Fase 1](PHASE_1.md) · [Fase 2](PHASE_2.md)
+
+### 2026-12-05 · Foco de Apariencia y cambio de dispositivo
+
+- La prueba con mando físico del usuario detectó que el foco se quedaba entre los campos de Apariencia y que el puntero seguía oculto al usar el ratón. Se definió un recorrido explícito hacia Aplicar y Cancelar. Volver cierra el desplegable activo antes que el diálogo.
+- La detección de dispositivo incluye las ventanas de diálogo. Un movimiento del ratón muestra el puntero y el mando lo vuelve a ocultar. Windows permite comprobar el movimiento también fuera del cuadro mientras la ventana de la aplicación está activa.
+- `Test.ps1 -Desktop` pasó las 23 pruebas .NET y el flujo de interfaz en modo headless y en una ventana real con eventos simulados. Se comprobaron Aplicar, Cancelar, Volver y la transición del puntero con movimiento de un píxel.
+- `Package.ps1` verificó `build/portable-d582751f/ProjectLauncher.exe`. Se abrió con una copia de los perfiles, ajustes y biblioteca de la compilación anterior. Queda repetir con el mando y ratón físicos del usuario.

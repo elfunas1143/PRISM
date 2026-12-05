@@ -9,6 +9,7 @@ public partial class ProfilesScreen
     private ControlPreferences _controls = new();
     private InputKind _lastInput = InputKind.Keyboard;
     private int _lastController = -1;
+    private Vector2I _mousePositionWhenHidden;
     private Godot.Timer _noticeTimer = null!;
     private AudioStreamPlayer _inputSound = null!;
     private AudioStreamWav? _clickSound;
@@ -34,12 +35,33 @@ public partial class ProfilesScreen
         _inputSound = new AudioStreamPlayer { VolumeDb = -25 };
         AddChild(_inputSound);
         Input.JoyConnectionChanged += ControllerConnectionChanged;
+        GetTree().NodeAdded += TrackSubwindow;
         ApplyControls(_database.Preferences.GetControls());
     }
 
-    public override void _ExitTree() => Input.JoyConnectionChanged -= ControllerConnectionChanged;
+    public override void _ExitTree()
+    {
+        Input.JoyConnectionChanged -= ControllerConnectionChanged;
+        GetTree().NodeAdded -= TrackSubwindow;
+    }
 
-    public override void _Input(InputEvent input)
+    private void TrackSubwindow(Node node)
+    {
+        if (node is Window window && IsAncestorOf(window))
+            window.WindowInput += TrackInput;
+    }
+
+    public override void _Input(InputEvent input) => TrackInput(input);
+
+    public override void _Process(double delta)
+    {
+        // An exclusive popup can discard mouse events outside its bounds.
+        if (_lastInput == InputKind.Controller && DisplayServer.GetName() != "headless"
+            && DisplayServer.WindowIsFocused() && DisplayServer.MouseGetPosition() != _mousePositionWhenHidden)
+            SetInputKind(InputKind.Mouse);
+    }
+
+    private void TrackInput(InputEvent input)
     {
         switch (input)
         {
@@ -53,7 +75,7 @@ public partial class ProfilesScreen
                 SetInputKind(InputKind.Keyboard);
                 break;
             case InputEventMouseButton { Pressed: true }:
-            case InputEventMouseMotion motion when motion.Relative.LengthSquared() > 4:
+            case InputEventMouseMotion motion when motion.Relative != Vector2.Zero:
                 SetInputKind(InputKind.Mouse);
                 break;
         }
@@ -74,7 +96,11 @@ public partial class ProfilesScreen
         if (kind == InputKind.Controller)
             _lastController = controller;
         if (cursorChanged && DisplayServer.GetName() != "headless")
+        {
+            if (kind == InputKind.Controller)
+                _mousePositionWhenHidden = DisplayServer.MouseGetPosition();
             Input.MouseMode = kind == InputKind.Controller ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
+        }
         RefreshInputHints();
     }
 

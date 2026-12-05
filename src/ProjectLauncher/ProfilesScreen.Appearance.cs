@@ -108,6 +108,14 @@ public partial class ProfilesScreen
         contrast.Toggled += _ => Preview();
         reducedMotion.Toggled += _ => Preview();
         dialog.Confirmed += () => save(Read());
+        dialog.WindowInput += input =>
+        {
+            if (!input.IsActionPressed("ui_cancel")
+                || presets.GetPopup().Visible || text.GetPopup().Visible || fps.GetPopup().Visible)
+                return;
+            dialog.SetInputAsHandled();
+            dialog.Hide();
+        };
         dialog.VisibilityChanged += () =>
         {
             if (!dialog.Visible)
@@ -117,6 +125,22 @@ public partial class ProfilesScreen
             }
         };
         AddChild(dialog);
+        Button apply = dialog.GetOkButton();
+        Button cancel = dialog.GetCancelButton();
+        Control[] focusOrder = [presets, text, fps, contrast, reducedMotion, apply, cancel];
+        for (int index = 0; index < focusOrder.Length; index++)
+        {
+            Control field = focusOrder[index];
+            Control previous = focusOrder[(index + focusOrder.Length - 1) % focusOrder.Length];
+            Control next = focusOrder[(index + 1) % focusOrder.Length];
+            field.FocusNeighborTop = field.GetPathTo(previous);
+            field.FocusNeighborBottom = field.GetPathTo(next);
+            field.FocusPrevious = field.GetPathTo(previous);
+            field.FocusNext = field.GetPathTo(next);
+        }
+        cancel.FocusNeighborTop = cancel.GetPathTo(reducedMotion);
+        apply.FocusNeighborLeft = apply.FocusNeighborRight = apply.GetPathTo(cancel);
+        cancel.FocusNeighborLeft = cancel.FocusNeighborRight = cancel.GetPathTo(apply);
         Load(initial);
         dialog.PopupCentered(new Vector2I(460, 310));
         presets.GrabFocus();
