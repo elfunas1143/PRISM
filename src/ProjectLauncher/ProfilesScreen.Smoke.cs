@@ -67,6 +67,17 @@ public partial class ProfilesScreen
             Require(_library.ListPage().Entries.Single().Title == "ControllerFixture", "controller confirms real library import");
             await Until(() => _back is not null, "import screen has finished");
             await Tap(JoyButton.Start);
+            var imported = _library.ListPage().Entries.Single();
+            Require(_database.Metadata.Review(imported.Id)?.State == MetadataState.Waiting, "the assistant default queues an automatic lookup");
+            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await FocusAndConfirm("Ficha y metadatos", "Game details and metadata");
+            await _database.Metadata.RunNextAsync(new FixtureMetadataProvider());
+            await Until(() => _content.GetChildren().OfType<OptionButton>().Any(button => button.Visible && button.ItemCount == 1),
+                "metadata suggestions appear in the game details");
+            Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "", "a suggestion does not edit the game");
+            await FocusAndConfirm("Confirmar coincidencia", "Confirm match");
+            Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "controller approves the selected metadata");
+            await Tap(JoyButton.Start);
             await FocusAndConfirm("Repetir asistente", "Run setup again");
             await FocusAndConfirm("Apariencia", "Appearance");
             var appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
@@ -180,6 +191,7 @@ public partial class ProfilesScreen
             await Until(() => _store.GetActiveProfile()?.Id == profile.Id && _controls.Confirm == FaceButton.Right,
                 "first-run restore reloads the profile and control preferences");
             Require(_library.ListPage().Entries.Count == 1, "restoring restores the library");
+            Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "restoring restores approved metadata");
             Require(_database.Resources.Usage() is { UniqueFiles: 0, MissingFiles: 1 }, "backup preserves the resource link and excludes bytes");
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
@@ -234,6 +246,17 @@ public partial class ProfilesScreen
     }
 
     private async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+    private sealed class FixtureMetadataProvider : IMetadataProvider
+    {
+        public Task<IReadOnlyList<MetadataCandidate>> FindAsync(MetadataLookup lookup, CancellationToken cancellation)
+        {
+            if (lookup.Title != "ControllerFixture")
+                throw new InvalidOperationException("Unexpected synthetic lookup.");
+            return Task.FromResult<IReadOnlyList<MetadataCandidate>>(
+                [new MetadataCandidate("wikidata:Q12", "Controller fixture", new GameDetails(ReleaseYear: "2007"))]);
+        }
+    }
 
     private static IEnumerable<T> FindChildrenIn<T>(Node root) where T : Node
     {

@@ -48,7 +48,7 @@ public sealed class ProfileStore
         return profiles;
     }
 
-    public long CreateAndActivate(string name, ProfileSettings settings)
+    public long CreateAndActivate(string name, ProfileSettings settings, MetadataMode? metadataMode = null)
     {
         name = name.Trim();
         if (name.Length is < 1 or > 64)
@@ -67,6 +67,8 @@ public sealed class ProfileStore
         BindSettings(insert, settings);
         long id = (long)insert.ExecuteScalar()!;
         SetActive(connection, id, transaction);
+        if (metadataMode is { } mode)
+            MetadataStore.SaveMode(connection, transaction, mode);
         transaction.Commit();
         return id;
     }
@@ -77,7 +79,7 @@ public sealed class ProfileStore
         SetActive(connection, id, null);
     }
 
-    public void UpdateSettings(long id, ProfileSettings settings, bool cleanDisabledResources = false)
+    public void UpdateSettings(long id, ProfileSettings settings, bool cleanDisabledResources = false, MetadataMode? metadataMode = null)
     {
         settings.Validate();
         using var connection = _database.Open();
@@ -106,6 +108,8 @@ public sealed class ProfileStore
                 remove.ExecuteNonQuery();
             }
         }
+        if (metadataMode is { } mode)
+            MetadataStore.SaveMode(connection, transaction, mode);
         transaction.Commit();
         if (cleanDisabledResources)
             _database.Resources.PruneAfterWrite();

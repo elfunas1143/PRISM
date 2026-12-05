@@ -59,6 +59,8 @@ public sealed class LauncherBackups(LauncherDatabase database)
         using var clear = new SqliteCommand("""
             PRAGMA secure_delete = ON;
             DELETE FROM resource_downloads;
+            DELETE FROM metadata_requests;
+            DELETE FROM metadata_preferences;
             DELETE FROM app_state;
             DELETE FROM control_preferences;
             DELETE FROM game_media;
@@ -73,7 +75,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
 
     private static void ExcludeDownloadQueue(SqliteConnection connection)
     {
-        using var command = new SqliteCommand("PRAGMA secure_delete=ON; DELETE FROM resource_downloads; VACUUM;", connection);
+        using var command = new SqliteCommand("PRAGMA secure_delete=ON; DELETE FROM resource_downloads; DELETE FROM metadata_requests; VACUUM;", connection);
         command.ExecuteNonQuery();
     }
 

@@ -86,6 +86,29 @@ public sealed class LauncherDatabase
             total_bytes INTEGER CHECK(total_bytes IS NULL OR total_bytes > 0),
             UNIQUE(profile_id, game_id, kind, url)
         );
+        """,
+        """
+        CREATE TABLE metadata_preferences (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            mode INTEGER NOT NULL CHECK(mode BETWEEN 0 AND 2),
+            retry_at INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE game_metadata (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            details TEXT NOT NULL,
+            manual_fields INTEGER NOT NULL CHECK(manual_fields BETWEEN 0 AND 127),
+            match_source TEXT
+        );
+        CREATE TABLE metadata_requests (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            revision TEXT NOT NULL,
+            title TEXT NOT NULL,
+            language INTEGER NOT NULL CHECK(language IN (1,2)),
+            manual INTEGER NOT NULL CHECK(manual IN (0,1)),
+            state INTEGER NOT NULL DEFAULT 0 CHECK(state BETWEEN 0 AND 5),
+            retry_at INTEGER NOT NULL DEFAULT 0,
+            proposals TEXT
+        );
         """
     ];
 
@@ -113,6 +136,7 @@ public sealed class LauncherDatabase
         Preferences = new LauncherPreferences(this);
         Resources = new ResourceStore(this);
         Downloads = new ResourceDownloads(this);
+        Metadata = new MetadataStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -122,6 +146,7 @@ public sealed class LauncherDatabase
     public LauncherBackups Backups { get; }
     public ResourceStore Resources { get; }
     public ResourceDownloads Downloads { get; }
+    public MetadataStore Metadata { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

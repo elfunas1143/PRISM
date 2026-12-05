@@ -10,12 +10,13 @@
 | F2-06 | Confirmar coincidencias de metadatos y preservar ediciones manuales | Pruebas con proveedor real y escenarios sin red |
 | F2-07 | Gestionar recursos deduplicados, almacenamiento y cola offline | Pruebas de hash, referencias, descarga y reanudación |
 | F2-08 | Descargar recursos en segundo plano según las preferencias del asistente | Persistencia sin red, reanudación HTTP, elección bajo demanda y asociación al juego |
+| F2-09 | Buscar coincidencias de un proveedor y confirmarlas sin perder ediciones | Respuesta real y simulada, control de idioma, espera offline, confirmación y protección de campos |
 
 ## Primer incremento
 
 - F2-01 a F2-04. La migración SQLite conserva los perfiles. Todos los perfiles usan una sola biblioteca. Se añaden EXE, accesos directos LNK, ROM e imágenes de disco, carpetas de ROM filtradas por extensión y enlaces HTTP/S. Se puede buscar y editar el título. Reimportar conserva el título editado. Las ediciones identificadas por separado y las distintas rutas conservan sus propios registros.
 - La interfaz informa si falta un archivo y conserva el registro para recuperar la disponibilidad cuando el archivo vuelva. Los enlaces quedan guardados sin consultarlos. El lanzamiento se implementa en la fase 3.
-- F2-05 y F2-06 siguen abiertos. Se detectó Steam y sus manifiestos locales en el equipo. La importación de instalados requiere validar la detección en varias rutas y distinguir juegos de componentes auxiliares. Para el catálogo poseído, Valve exige clave de API, identificador Steam y visibilidad de los datos. [Steamworks GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames)
+- F2-05 sigue abierto. Se detectó Steam y sus manifiestos locales en el equipo. La importación de instalados requiere validar la detección en varias rutas y distinguir juegos de componentes auxiliares. Para el catálogo poseído, Valve exige clave de API, identificador Steam y visibilidad de los datos. [Steamworks GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames)
 - IGDB documenta autenticación Twitch mediante Client ID y Client Secret, y uso no comercial bajo los términos correspondientes. Las integraciones que requieran cuenta y API se verificarán con credenciales autorizadas. [Documentación de IGDB](https://api-docs.igdb.com/)
 
 ## Almacenamiento local para el asistente
@@ -29,3 +30,9 @@
 - F2-08. Los enlaces HTTPS agregados a un juego se conservan al cerrar la aplicación. Se inician de forma explícita en modo bajo demanda o en segundo plano en modo anticipado. Se procesan hasta tres a la vez y solo para tipos admitidos por el perfil activo. Las descargas se asocian al juego sin reemplazar una copia local existente de un tipo único.
 - La cola reintenta los fallos temporales y respeta el plazo de reintento comunicado por el servidor. Los parciales se guardan en la caché y se reanudan con un ETag fuerte y una respuesta de rango válida. Cuando el servidor devuelve el recurso completo, la copia parcial se reemplaza. Los respaldos excluyen la cola y los enlaces transitorios. [Semántica HTTP de If-Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Range)
 - Aún faltan búsquedas y selección entre proveedores, cobertura de metadatos, tiendas, cálculo de descargas a partir de catálogos, edición y optimización de imágenes y derivados de caché. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+
+## Búsqueda y confirmación de metadatos
+
+- F2-06 y F2-09 parciales. Wikidata busca por título o identificador y propone entidades registradas directamente como videojuego. La búsqueda prioriza los textos en el idioma de la aplicación y usa el idioma nativo cuando está identificado. El usuario confirma o descarta las coincidencias. La confirmación completa campos vacíos y conserva el título de la biblioteca y los valores editados, incluso si el usuario los borró deliberadamente.
+- La primera ficha permite editar título original, descripción, año, desarrollo, distribución, género y plataformas publicadas. Se guardan los metadatos aceptados en el respaldo. Las búsquedas transitorias se quedan fuera del respaldo. El servicio pausa los envíos tras un error temporal o un aviso de límite de tráfico.
+- Las consultas usan búsqueda REST, datos enlazados y etiquetas de Wikidata. Se verificaron con el videojuego de prueba Q17185964. Los datos estructurados de Wikidata están disponibles bajo CC0. Las demás fuentes, su orden, la confirmación en lote, los campos restantes y las imágenes de proveedor siguen pendientes. [Acceso a datos de Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access)

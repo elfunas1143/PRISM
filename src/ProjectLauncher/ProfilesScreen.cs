@@ -62,7 +62,7 @@ public partial class ProfilesScreen : CenterContainer
             _store = _database.Profiles;
             _library = _database.Library;
             InitializeControls();
-            StartDownloads();
+            StartBackgroundWork();
             var active = _store.GetActiveProfile();
             if (active is null)
             {
@@ -141,6 +141,9 @@ public partial class ProfilesScreen : CenterContainer
         AddButton(T("Respaldo y restablecimiento", "Backup and reset"), () => ShowDataTools(active));
         AddButton(T("Almacenamiento", "Storage"), () => ShowStorage(active));
         AddButton(T("Descargas de recursos", "Resource downloads"), () => ShowDownloads(active));
+        var provider = new Button { Text = T("Fuentes de metadatos", "Metadata sources") };
+        provider.Pressed += () => ShowMetadataPreferences(_database.Metadata.Mode, mode => _database.Metadata.Mode = mode, provider);
+        _content.AddChild(provider);
         _content.AddChild(errorLabel);
         AddExit();
         picker.GrabFocus();
@@ -170,6 +173,14 @@ public partial class ProfilesScreen : CenterContainer
         var appearance = new Button();
         appearance.Pressed += () => ShowAppearancePreview(display, choice => display = choice, appearance);
         var resourceSettings = settings.Resources;
+        MetadataMode originalMetadataMode = _database.Metadata.Mode;
+        MetadataMode metadataMode = previous is null ? MetadataMode.Automatic : originalMetadataMode;
+        var provider = new Button();
+        provider.Pressed += () => ShowMetadataPreferences(metadataMode, selected =>
+        {
+            metadataMode = selected;
+            UpdateProviderLabel();
+        }, provider);
         var storage = new Button();
         storage.Pressed += () => ShowResourcePreferences(EnabledInterfaces(), resourceSettings,
             value => resourceSettings = value, storage);
@@ -191,6 +202,7 @@ public partial class ProfilesScreen : CenterContainer
         _content.AddChild(startup);
         _content.AddChild(appearance);
         _content.AddChild(storage);
+        _content.AddChild(provider);
         _content.AddChild(status);
         _content.AddChild(save);
         _content.AddChild(restore);
@@ -209,6 +221,7 @@ public partial class ProfilesScreen : CenterContainer
             save.Text = T("Guardar perfil", "Save profile");
             appearance.Text = T("Apariencia", "Appearance");
             storage.Text = T("Recursos y descargas", "Resources and downloads");
+            UpdateProviderLabel();
             restore.Text = T("Restaurar respaldo", "Restore backup");
             back.Text = T("Volver", "Back");
             exit.Text = T("Salir", "Exit");
@@ -272,10 +285,11 @@ public partial class ProfilesScreen : CenterContainer
             {
                 try
                 {
+                    MetadataMode? selectedMode = metadataMode == originalMetadataMode ? null : metadataMode;
                     if (editing is null)
-                        _store.CreateAndActivate(name.Text, updated);
+                        _store.CreateAndActivate(name.Text, updated, selectedMode);
                     else
-                        _store.UpdateSettings(editing.Id, updated, cleanDisabled);
+                        _store.UpdateSettings(editing.Id, updated, cleanDisabled, selectedMode);
                     ShowProfiles(_store.GetActiveProfile()!);
                 }
                 catch (Exception error)
@@ -288,6 +302,9 @@ public partial class ProfilesScreen : CenterContainer
 
         RefreshText();
         languagePicker.GrabFocus();
+
+        void UpdateProviderLabel() =>
+            provider.Text = $"{T("Metadatos", "Metadata")} · {ModeLabel(metadataMode)}";
 
         LauncherInterface EnabledInterfaces()
         {

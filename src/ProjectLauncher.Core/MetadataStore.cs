@@ -1,0 +1,298 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+
+namespace ProjectLauncher.Core;
+
+public enum MetadataMode { OnRequest, Automatic, Disabled }
+public enum MetadataState { Waiting, Ready, Empty, Unavailable, Approved, Dismissed }
+
+public sealed record GameDetails(string OriginalTitle = "", string Description = "", string ReleaseYear = "",
+    string Developer = "", string Publisher = "", string Genre = "", string Platforms = "")
+{
+    public string[] Values() => [OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms];
+
+    public static GameDetails FromValues(IReadOnlyList<string> values)
+    {
+        if (values.Count != 7)
+            throw new ArgumentException("Unexpected metadata fields.", nameof(values));
+        return new(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+    }
+
+    internal GameDetails Validated()
+    {
+        string[] values = Values().Select(value => value.Trim()).ToArray();
+        if (values.Any(value => value.Length > 500)
+            || (values[2].Length != 0 && (values[2].Length != 4 || !values[2].All(char.IsAsciiDigit) || values[2] == "0000")))
+            throw new ArgumentException("Invalid game metadata.");
+        return FromValues(values);
+    }
+}
+
+public sealed record MetadataCandidate(string SourceId, string Label, GameDetails Details);
+public sealed record MetadataReview(string Revision, MetadataState State, IReadOnlyList<MetadataCandidate> Candidates);
+public sealed record MetadataLookup(string Title, LauncherLanguage Language);
+
+public interface IMetadataProvider
+{
+    Task<IReadOnlyList<MetadataCandidate>> FindAsync(MetadataLookup lookup, CancellationToken cancellation);
+}
+
+public sealed class MetadataThrottledException(TimeSpan retry) : Exception("The metadata service requested a delay.")
+{
+    public TimeSpan RetryAfter { get; } = retry;
+}
+
+public sealed class MetadataStore(LauncherDatabase database)
+{
+    private sealed record Job(long GameId, string Revision, MetadataLookup Lookup);
+    private readonly SemaphoreSlim _worker = new(1);
+
+    public MetadataMode Mode
+    {
+        get
+        {
+            using var connection = database.Open();
+            return ReadMode(connection, null);
+        }
+        set
+        {
+            using var connection = database.Open();
+            SaveMode(connection, null, value);
+        }
+    }
+
+    internal static MetadataMode ReadMode(SqliteConnection connection, SqliteTransaction? transaction)
+    {
+        using var command = new SqliteCommand("SELECT mode FROM metadata_preferences WHERE id=1;", connection, transaction);
+        return command.ExecuteScalar() is long value ? (MetadataMode)value : MetadataMode.OnRequest;
+    }
+
+    internal static void SaveMode(SqliteConnection connection, SqliteTransaction? transaction, MetadataMode mode)
+    {
+        if (!Enum.IsDefined(mode))
+            throw new ArgumentOutOfRangeException(nameof(mode));
+        using var command = new SqliteCommand("""
+            INSERT INTO metadata_preferences(id, mode) VALUES(1, $mode) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("$mode", (int)mode);
+        command.ExecuteNonQuery();
+    }
+
+    public void Request(long gameId, string title, LauncherLanguage language)
+    {
+        title = title.Trim();
+        if (title.Length is < 1 or > 160 || !Enum.IsDefined(language))
+            throw new ArgumentException("Invalid metadata lookup.");
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction();
+        if (ReadMode(connection, transaction) == MetadataMode.Disabled)
+            throw new InvalidOperationException("Metadata lookup is disabled.");
+        Queue(connection, transaction, gameId, title, language, manual: true);
+        transaction.Commit();
+    }
+
+    internal static void Queue(SqliteConnection connection, SqliteTransaction transaction, long gameId, string title,
+        LauncherLanguage language, bool manual)
+    {
+        using var command = new SqliteCommand("""
+            INSERT INTO metadata_requests(game_id, revision, title, language, manual)
+            VALUES($game, $revision, $title, $lang, $manual)
+            ON CONFLICT(game_id) DO UPDATE SET revision=excluded.revision, title=excluded.title,
+                language=excluded.language, manual=excluded.manual, state=0, retry_at=0, proposals=NULL;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$revision", Guid.NewGuid().ToString("N"));
+        command.Parameters.AddWithValue("$title", title);
+        command.Parameters.AddWithValue("$lang", (int)language);
+        command.Parameters.AddWithValue("$manual", manual);
+        command.ExecuteNonQuery();
+    }
+
+    public MetadataReview? Review(long gameId)
+    {
+        using var connection = database.Open();
+        return Review(connection, null, gameId);
+    }
+
+    public GameDetails GetDetails(long gameId)
+    {
+        using var connection = database.Open();
+        return ReadDetails(connection, null, gameId).Details;
+    }
+
+    public void SaveDetails(long gameId, GameDetails details)
+    {
+        details = details.Validated();
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction();
+        var (previous, mask) = ReadDetails(connection, transaction, gameId);
+        string[] oldValues = previous.Values();
+        string[] newValues = details.Values();
+        for (int index = 0; index < newValues.Length; index++)
+        {
+            if (newValues[index] != oldValues[index])
+                mask |= 1 << index;
+        }
+        WriteDetails(connection, transaction, gameId, details, mask, null);
+        transaction.Commit();
+    }
+
+    public bool Accept(long gameId, string revision, string source)
+    {
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction();
+        var review = Review(connection, transaction, gameId);
+        if (review is not { State: MetadataState.Ready } || review.Revision != revision)
+            return false;
+        MetadataCandidate? chosen = review.Candidates.SingleOrDefault(candidate => candidate.SourceId == source);
+        if (chosen is null)
+            return false;
+
+        var (existing, mask) = ReadDetails(connection, transaction, gameId);
+        string[] merged = existing.Values();
+        string[] proposed = chosen.Details.Validated().Values();
+        for (int index = 0; index < proposed.Length; index++)
+        {
+            if (merged[index].Length == 0 && (mask & (1 << index)) == 0)
+                merged[index] = proposed[index];
+        }
+        WriteDetails(connection, transaction, gameId, GameDetails.FromValues(merged), mask, source);
+        ChangeState(connection, transaction, gameId, revision, MetadataState.Approved);
+        transaction.Commit();
+        return true;
+    }
+
+    public void Dismiss(long gameId, string revision)
+    {
+        using var connection = database.Open();
+        ChangeState(connection, null, gameId, revision, MetadataState.Dismissed, requireReady: true);
+    }
+
+    public async Task RunNextAsync(IMetadataProvider provider, TimeProvider? clock = null, CancellationToken cancellation = default)
+    {
+        if (!await _worker.WaitAsync(0, cancellation).ConfigureAwait(false))
+            return;
+        try
+        {
+            clock ??= TimeProvider.System;
+            DateTimeOffset now = clock.GetUtcNow();
+            Job? job = NextJob(now);
+            if (job is null)
+                return;
+
+            try
+            {
+                IReadOnlyList<MetadataCandidate> matches = await provider.FindAsync(job.Lookup, cancellation).ConfigureAwait(false);
+                var results = matches.DistinctBy(candidate => candidate.SourceId).Take(10).ToArray();
+                WriteResults(job, results.Length == 0 ? MetadataState.Empty : MetadataState.Ready, 0, JsonSerializer.Serialize(results));
+            }
+            catch (MetadataThrottledException delay)
+            {
+                WriteResults(job, MetadataState.Waiting, (now + delay.RetryAfter).ToUnixTimeSeconds(), null, pauseProvider: true);
+            }
+            catch (HttpRequestException error) when (error.StatusCode is >= System.Net.HttpStatusCode.BadRequest and < System.Net.HttpStatusCode.InternalServerError
+                and not System.Net.HttpStatusCode.RequestTimeout and not System.Net.HttpStatusCode.TooManyRequests)
+            {
+                WriteResults(job, MetadataState.Unavailable, 0, null);
+            }
+            catch (Exception error) when (error is HttpRequestException or IOException or JsonException or KeyNotFoundException or InvalidOperationException
+                || (error is OperationCanceledException && !cancellation.IsCancellationRequested))
+            {
+                WriteResults(job, MetadataState.Waiting, now.AddMinutes(1).ToUnixTimeSeconds(), null, pauseProvider: true);
+            }
+        }
+        finally { _worker.Release(); }
+    }
+
+    private Job? NextJob(DateTimeOffset now)
+    {
+        using var connection = database.Open();
+        var mode = ReadMode(connection, null);
+        if (mode == MetadataMode.Disabled)
+            return null;
+
+        using var cooldown = new SqliteCommand("SELECT retry_at FROM metadata_preferences WHERE id=1;", connection);
+        if (cooldown.ExecuteScalar() is long limit && limit > now.ToUnixTimeSeconds())
+            return null;
+
+        using var command = new SqliteCommand("""
+            SELECT game_id, revision, title, language FROM metadata_requests
+            WHERE state=0 AND retry_at<=$now AND (manual=1 OR $auto=1) ORDER BY manual DESC, game_id LIMIT 1;
+            """, connection);
+        command.Parameters.AddWithValue("$now", now.ToUnixTimeSeconds());
+        command.Parameters.AddWithValue("$auto", mode == MetadataMode.Automatic);
+        using var rows = command.ExecuteReader();
+        return rows.Read() ? new Job(rows.GetInt64(0), rows.GetString(1),
+            new MetadataLookup(rows.GetString(2), (LauncherLanguage)rows.GetInt32(3))) : null;
+    }
+
+    private void WriteResults(Job job, MetadataState state, long retry, string? proposals, bool pauseProvider = false)
+    {
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = new SqliteCommand("""
+            UPDATE metadata_requests SET state=$state, retry_at=$retry, proposals=$proposals
+            WHERE game_id=$game AND revision=$revision AND state=0;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("$game", job.GameId);
+        command.Parameters.AddWithValue("$revision", job.Revision);
+        command.Parameters.AddWithValue("$state", (int)state);
+        command.Parameters.AddWithValue("$retry", retry);
+        command.Parameters.AddWithValue("$proposals", (object?)proposals ?? DBNull.Value);
+        command.ExecuteNonQuery();
+        if (pauseProvider)
+        {
+            using var pause = new SqliteCommand("""
+                INSERT INTO metadata_preferences(id, mode, retry_at) VALUES(1, 0, $retry)
+                ON CONFLICT(id) DO UPDATE SET retry_at=max(metadata_preferences.retry_at, excluded.retry_at);
+                """, connection, transaction);
+            pause.Parameters.AddWithValue("$retry", retry);
+            pause.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    private static void ChangeState(SqliteConnection connection, SqliteTransaction? transaction, long gameId, string revision,
+        MetadataState state, bool requireReady = false)
+    {
+        using var command = new SqliteCommand("""
+            UPDATE metadata_requests SET state=$state, proposals=NULL WHERE game_id=$game AND revision=$revision AND ($ready=0 OR state=1);
+            """, connection, transaction);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$revision", revision);
+        command.Parameters.AddWithValue("$state", (int)state);
+        command.Parameters.AddWithValue("$ready", requireReady);
+        command.ExecuteNonQuery();
+    }
+
+    private static MetadataReview? Review(SqliteConnection connection, SqliteTransaction? transaction, long gameId)
+    {
+        using var command = new SqliteCommand("SELECT revision, state, proposals FROM metadata_requests WHERE game_id=$game;", connection, transaction);
+        command.Parameters.AddWithValue("$game", gameId);
+        using var rows = command.ExecuteReader();
+        return rows.Read() ? new MetadataReview(rows.GetString(0), (MetadataState)rows.GetInt32(1),
+            rows.IsDBNull(2) ? [] : JsonSerializer.Deserialize<MetadataCandidate[]>(rows.GetString(2)) ?? []) : null;
+    }
+
+    private static (GameDetails Details, int Mask) ReadDetails(SqliteConnection connection, SqliteTransaction? transaction, long gameId)
+    {
+        using var command = new SqliteCommand("SELECT details, manual_fields FROM game_metadata WHERE game_id=$game;", connection, transaction);
+        command.Parameters.AddWithValue("$game", gameId);
+        using var rows = command.ExecuteReader();
+        return rows.Read() ? (JsonSerializer.Deserialize<GameDetails>(rows.GetString(0)) ?? new GameDetails(), rows.GetInt32(1)) : (new(), 0);
+    }
+
+    private static void WriteDetails(SqliteConnection connection, SqliteTransaction transaction, long gameId, GameDetails details, int mask, string? source)
+    {
+        using var command = new SqliteCommand("""
+            INSERT INTO game_metadata VALUES($game, $details, $mask, $source)
+            ON CONFLICT(game_id) DO UPDATE SET details=excluded.details, manual_fields=excluded.manual_fields,
+                match_source=coalesce(excluded.match_source, game_metadata.match_source);
+            """, connection, transaction);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$details", JsonSerializer.Serialize(details));
+        command.Parameters.AddWithValue("$mask", mask);
+        command.Parameters.AddWithValue("$source", (object?)source ?? DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+}

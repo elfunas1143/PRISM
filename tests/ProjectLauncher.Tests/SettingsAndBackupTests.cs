@@ -94,6 +94,9 @@ public sealed class SettingsAndBackupTests : IDisposable
         {
             old.Open();
             using var command = new SqliteCommand("""
+                DROP TABLE metadata_requests;
+                DROP TABLE game_metadata;
+                DROP TABLE metadata_preferences;
                 DROP TABLE resource_downloads;
                 ALTER TABLE profiles DROP COLUMN resource_download_mode;
                 ALTER TABLE profiles DROP COLUMN resource_kinds;

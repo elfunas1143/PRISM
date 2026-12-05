@@ -10,7 +10,7 @@ public partial class ProfilesScreen
     };
     private CancellationTokenSource? _downloadCancellation;
 
-    private void StartDownloads()
+    private void StartBackgroundWork()
     {
         if (DisplayServer.GetName() == "headless" || OS.GetCmdlineUserArgs().Contains("--controller-smoke"))
             return;
@@ -20,18 +20,9 @@ public partial class ProfilesScreen
         {
             try
             {
-                using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
-                do
-                {
-                    try
-                    {
-                        await _database.Downloads.RunBatchAsync(DownloadClient, cancellation: cancellation);
-                    }
-                    catch (Exception error) when (error is not OperationCanceledException)
-                    {
-                        GD.PushWarning($"Download queue unavailable ({error.GetType().Name}).");
-                    }
-                } while (await timer.WaitForNextTickAsync(cancellation));
+                await Task.WhenAll(
+                    Process(() => _database.Downloads.RunBatchAsync(DownloadClient, cancellation: cancellation)),
+                    Process(() => _database.Metadata.RunNextAsync(GameMetadataProvider, cancellation: cancellation)));
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             finally
@@ -39,6 +30,20 @@ public partial class ProfilesScreen
                 lifetime.Dispose();
             }
         });
+
+        async Task Process(Func<Task> work)
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            do
+            {
+                cancellation.ThrowIfCancellationRequested();
+                try { await work(); }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    GD.PushWarning($"Launcher background work unavailable ({error.GetType().Name}).");
+                }
+            } while (await timer.WaitForNextTickAsync(cancellation));
+        }
     }
 
     private void ShowLinkDownload(LauncherProfile active, GameEntry game, string search)

@@ -1,5 +1,5 @@
 # Estado inicial
-Fase 0 completa. Fase 1 abierta por validación de mandos físicos y etapas del asistente que dependen de los catálogos y las interfaces. Fase 2 abierta con importación manual, almacenamiento local y cola de enlaces HTTPS verificados. Fases 3–12 pendientes. Ver [validaciones pendientes](TECHNICAL_PENDING.md).
+Fase 0 completa. Fase 1 abierta por validación de mandos físicos y etapas del asistente que dependen de las interfaces y de incorporar más proveedores. Fase 2 abierta con importación manual, almacenamiento local, cola HTTPS y primera búsqueda de metadatos verificadas. Fases 3–12 pendientes. Ver [validaciones pendientes](TECHNICAL_PENDING.md).
 ## Registro de incrementos
 Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, commit, bloqueos, decisiones y siguiente paso. Distinguir pendiente, en curso, implementado sin verificar, verificado y bloqueado. Mantener lista de pruebas manuales para usuario sin exigir edición de código.
 
@@ -54,3 +54,12 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - La cola descargó un PNG de dominio público desde un servidor real y guardó exactamente 6310 bytes con la suma de comprobación publicada. La prueba usó un perfil y una biblioteca ficticios. [Archivo de prueba y suma de comprobación](https://commons.wikimedia.org/wiki/File:Example_image.png)
 - `Package.ps1` verificó `build/portable-18e4413c/ProjectLauncher.exe`. Se migró una copia del esquema 4 al 6 y se comprobó la conservación de perfiles, selección activa, controles, biblioteca y referencias multimedia.
 - Siguen abiertos los pendientes de fase 1 que dependen de las interfaces y los proveedores, además de la validación física del mando. Las tiendas y la confirmación de metadatos de fase 2 requieren sus integraciones. [Fase 1](PHASE_1.md) · [Fase 2](PHASE_2.md)
+
+### 2026-12-05 · Fuente de metadatos y confirmación por juego
+
+- F1-11 parcial. Se añadió Wikidata a la configuración del asistente y del menú general. Se puede buscar automáticamente al importar, solo al solicitar una búsqueda, o desactivar las consultas. El modo es global. Para las bases existentes se eligió el valor bajo demanda. En una instalación nueva el asistente ofrece búsqueda al importar.
+- F2-06 y F2-09 parciales. Se adelantó la conexión necesaria para que la elección del asistente tenga efecto real. La tarea de búsqueda es persistente y espera cuando falla la conexión o el proveedor solicita una pausa. La ficha permite revisar, confirmar y descartar coincidencias, y editar siete campos. La aprobación conserva el título y las ediciones manuales. Los respaldos guardan la ficha aceptada y omiten las consultas pendientes.
+- La prueba real de Wikidata encontró el videojuego Q17185964 y confirmó el año 2017 en una biblioteca ficticia. La consulta usó búsqueda REST y datos enlazados, sin credenciales. [Ficha de Wikidata verificada](https://www.wikidata.org/wiki/Q17185964)
+- `Test.ps1 -Desktop` compiló sin advertencias ni errores y pasaron 36 pruebas .NET. Se probó con mando simulado la importación, la revisión y la confirmación en modo headless y en una ventana real. La regresión comprobó que la ficha aceptada vuelve al restaurar un respaldo. La prueba OpenGL también pasó.
+- `Package.ps1` verificó `build/portable-ba4b4940/ProjectLauncher.exe`. Una copia de los datos de la versión anterior pasó del esquema 6 al 7. Se conservaron perfiles, controles, biblioteca, asociaciones de recursos y cola de descargas.
+- Pendientes de fase 1: validación física del mando, vistas previas, tutoriales y selector rápido de las interfaces reales, y configuración del orden entre varios proveedores. Pendientes de fase 2: más fuentes, confirmación en lote, campos adicionales, tiendas e integraciones de recursos. [Fase 1](PHASE_1.md) · [Fase 2](PHASE_2.md)

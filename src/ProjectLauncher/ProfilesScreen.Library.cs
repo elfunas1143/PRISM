@@ -49,6 +49,13 @@ public partial class ProfilesScreen
                 ShowTitleEditor(active, results.Entries[selected[0]], search);
         });
         edit.Disabled = list.ItemCount == 0;
+        var metadata = AddButton(T("Ficha y metadatos", "Game details and metadata"), () =>
+        {
+            int[] selected = list.GetSelectedItems();
+            if (selected.Length > 0)
+                ShowMetadata(active, results.Entries[selected[0]], search);
+        });
+        metadata.Disabled = list.ItemCount == 0;
         var resources = AddButton(T("Recursos del juego", "Game resources"), () =>
         {
             int[] selected = list.GetSelectedItems();

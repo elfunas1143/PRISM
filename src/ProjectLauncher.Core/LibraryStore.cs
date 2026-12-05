@@ -102,10 +102,13 @@ public sealed class LibraryStore
     {
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
+        var automatic = MetadataStore.ReadMode(connection, transaction) == MetadataMode.Automatic
+            ? ProfileStore.GetActiveProfile(connection, transaction) : null;
         using var command = new SqliteCommand("""
             INSERT INTO games (source, location, location_key, title, title_key, platform, platform_key, edition, edition_key)
             VALUES ($source, $location, $locationKey, $title, $titleKey, $platform, $platformKey, $edition, $editionKey)
-            ON CONFLICT(source, location_key, platform_key, edition_key) DO NOTHING;
+            ON CONFLICT(source, location_key, platform_key, edition_key) DO NOTHING
+            RETURNING id;
             """, connection, transaction);
         int added = 0;
         int existing = 0;
@@ -128,8 +131,12 @@ public sealed class LibraryStore
             command.Parameters.AddWithValue("$platformKey", Fold(platform));
             command.Parameters.AddWithValue("$edition", edition);
             command.Parameters.AddWithValue("$editionKey", Fold(edition));
-            if (command.ExecuteNonQuery() == 1)
+            if (command.ExecuteScalar() is long id)
+            {
                 added++;
+                if (automatic is not null && (input.Source != GameSource.Cloud || !string.IsNullOrWhiteSpace(input.Title)))
+                    MetadataStore.Queue(connection, transaction, id, title, automatic.Settings.Language, manual: false);
+            }
             else
                 existing++;
         }

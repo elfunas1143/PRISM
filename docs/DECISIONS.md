@@ -12,3 +12,7 @@ La apariencia pertenece al perfil activo y los controles son compartidos por los
 ## 2026-12-05 · Descargas por perfil
 
 Los perfiles existentes conservan todos los tipos de recurso y empiezan en modo bajo demanda. La descarga anticipada procesa la cola del perfil activo. Al desactivar un tipo, se puede conservar el contenido o retirar las asociaciones sobrantes, respetando lo que utilizan otros perfiles. Los respaldos incluyen las preferencias y los recursos asociados a la biblioteca y excluyen los enlaces y archivos parciales de la cola.
+
+## 2026-12-05 · Fuente inicial de metadatos
+
+Wikidata es la primera fuente conectada. Usa datos estructurados CC0 y consultas públicas con identificación del cliente. Se verificó la ruta REST y de datos enlazados tras recibir un aviso de retraso en Action API. El modo del proveedor es compartido y los perfiles existentes mantienen activación bajo demanda. El primer asistente ofrece búsquedas al importar, con confirmación posterior de cada coincidencia. [Política de acceso a las API de Wikimedia](https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy)

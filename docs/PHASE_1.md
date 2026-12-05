@@ -12,6 +12,7 @@
 | F1-08 | Guardar ajustes de controles, convenciones e indicadores por dispositivo | Persistencia y prueba de interfaz con eventos de mando simulados, más prueba física |
 | F1-09 | Presets y accesibilidad por perfil | Aislamiento entre perfiles y aplicación de tamaño, contraste, movimiento y límite de FPS |
 | F1-10 | Elegir tipos, modo de descarga y qué conservar al desactivar interfaces | Migración, aislamiento entre perfiles, limpieza con confirmación, estimación deduplicada y prueba de asistente |
+| F1-11 | Elegir un proveedor de metadatos y cuándo consultarlo | Guardado desde asistente y ajustes, persistencia y prueba de la integración |
 
 ## Primer incremento
 
@@ -38,4 +39,9 @@
 
 - F1-10. El asistente guarda los tipos elegidos y la política bajo demanda o anticipada por perfil. El cálculo de espacio local aplica la selección y deduplica por contenido. El tamaño remoto es conocido cuando el servidor lo informa.
 - Al volver incompatibles uno o más tipos, se puede conservar todo o quitar las asociaciones que ningún otro perfil necesita. Conservar es la opción inicial. Los archivos externos originales y el contenido compartido con otras asociaciones se conservan.
-- El modo bajo demanda y el anticipado actúan sobre la cola de enlaces directos. Fue necesario implementar esa parte de fase 2 para verificar el efecto de las preferencias. La selección de proveedores, las estimaciones de sus catálogos y el selector y tutoriales de las interfaces reales siguen siendo dependencias abiertas.
+- El modo bajo demanda y el anticipado actúan sobre la cola de enlaces directos. Fue necesario implementar esa parte de fase 2 para verificar el efecto de las preferencias. Las estimaciones de catálogos y el selector y tutoriales de las interfaces reales siguen siendo dependencias abiertas.
+
+## Primera fuente de metadatos
+
+- F1-11 parcial. El asistente y el menú general ofrecen Wikidata para búsquedas al importar o bajo demanda, con opción de desactivar las consultas. Es un ajuste compartido entre perfiles. Los perfiles existentes empiezan bajo demanda y el primer asistente ofrece búsqueda al importar como valor inicial. Las fichas se pueden editar sin conexión.
+- Se adelantó la primera integración de metadatos de fase 2 para que el ajuste del asistente controle un proveedor real. Quedan pendientes el orden entre varios proveedores, las vistas previas y tutoriales de las interfaces reales, el selector rápido y la validación con mando físico.
