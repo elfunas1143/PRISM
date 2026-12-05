@@ -13,6 +13,13 @@ try {
     if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_ENGINE_OK' -Quiet)) {
         throw 'El ejecutable exportado no pasó la comprobación.'
     }
+    $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("startup-test-" + [Guid]::NewGuid().ToString('N'))
+    $startupLog = Join-Path $export 'startup.log'
+    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 120 --log-file "{0}" -- --startup-smoke' -f $startupLog) -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'El inicio de perfiles no terminó la comprobación.' }
+    if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $startupLog -SimpleMatch 'PROJECT_LAUNCHER_STARTUP_OK' -Quiet)) {
+        throw 'El ejecutable exportado no pudo abrir la base de datos y el asistente.'
+    }
     Write-Output $exe
 }
 finally { Pop-Location }

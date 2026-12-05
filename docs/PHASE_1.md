@@ -8,3 +8,10 @@
 | F1-04 | Asistente incremental y navegación por foco | Completar con teclado y ratón, repetir con mando físico |
 | F1-05 | Persistir la selección de interfaces y el inicio predeterminado | Rechazar selección vacía y arranque incompatible, comprobar reinicio |
 | F1-06 | Reiniciar asistente interrumpido y registrar alcance de etapas dependientes | Interrumpir y reabrir sin guardar elecciones parciales |
+
+## Primer incremento
+
+- Núcleo C# independiente de Godot. SQLite contiene los perfiles, sus preferencias y el perfil activo. La migración y el alta del perfil con su activación son transaccionales.
+- El primer inicio ofrece español o inglés, nombre del perfil, interfaces habilitadas e interfaz predeterminada. Los perfiles pueden crearse, cambiarse y editar sus preferencias en pantalla.
+- Pendientes del asistente: restauración de respaldos, vistas previas y tutoriales de las interfaces, estimación de recursos, presets y personalización, y repetir el asistente completo. Integrar cada función con su módulo cuando esté disponible. La selección de interfaces persistida se conectará a las tres interfaces durante su implementación.
+- Pendientes de controles: validación con mando físico, teclado virtual, indicadores por dispositivo, reasignación y accesibilidad completa.

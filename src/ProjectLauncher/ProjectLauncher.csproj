@@ -4,4 +4,7 @@
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ProjectLauncher.Core/ProjectLauncher.Core.csproj" />
+  </ItemGroup>
 </Project>

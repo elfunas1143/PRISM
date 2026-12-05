@@ -1,7 +1,7 @@
 # Project Launcher (nombre provisional)
 Frontend independiente de videojuegos y multimedia para Windows 10/11, con modo escritorio y consola opcional, inspirado en iiSU, Cocoon, XOrA y XMB. No depende de Playnite ni sustituye permanentemente Windows. Tres interfaces iniciales con biblioteca compartida. Español e inglés. Código abierto previsto; licencia definitiva y publicación pendientes de aprobación. Uso personal inicial compatible con futura distribución.
 ## Inicio
-La primera compilación local abre una escena de diagnóstico 3D. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
+La compilación local abre el asistente inicial para crear un perfil. Guarda los perfiles en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
 
 ## Desarrollo en Windows x64
 
@@ -14,6 +14,7 @@ Los scripts usan PowerShell y guardan herramientas y dependencias en la carpeta 
 | `scripts/Test.ps1 -Desktop` | Ejecuta pruebas y valida Godot con ventana y WebView2 |
 | `scripts/Run.ps1` | Abre el proyecto con Forward+ |
 | `scripts/Run.ps1 -Compatibility` | Abre el proyecto con OpenGL |
+| `scripts/Run.ps1 -Diagnostic` | Abre la escena 3D de diagnóstico |
 | `scripts/Package.ps1` | Exporta y prueba un ejecutable portátil en `build/` |
 | `scripts/Diagnose.ps1` | Muestra las versiones detectadas y la arquitectura |
 ## Índice

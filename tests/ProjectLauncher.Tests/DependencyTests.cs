@@ -77,7 +77,7 @@ public sealed class DependencyTests
                 writer.Write((short)(Math.Sin(2 * Math.PI * 440 * i / sampleRate) * 5000));
         }
 
-        Core.Initialize();
+        LibVLCSharp.Shared.Core.Initialize();
         using var engine = new LibVLC("--no-video", "--no-metadata-network-access");
         using var media = new Media(engine, path, FromType.FromPath);
         using var player = new MediaPlayer(engine);
@@ -97,7 +97,7 @@ public sealed class DependencyTests
     public async Task LibVlcDecodesLocalVideo()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "colors.avi");
-        Core.Initialize();
+        LibVLCSharp.Shared.Core.Initialize();
         using var engine = new LibVLC("--no-audio", "--avcodec-hw=none");
         using var media = new Media(engine, path, FromType.FromPath);
         var decoded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

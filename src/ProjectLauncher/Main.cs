@@ -7,8 +7,16 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         _box = GetNode<MeshInstance3D>("Box");
-        if (!OS.GetCmdlineUserArgs().Contains("--engine-smoke"))
+        if (OS.GetCmdlineUserArgs().Contains("--diagnostic"))
             return;
+        if (!OS.GetCmdlineUserArgs().Contains("--engine-smoke"))
+        {
+            _box.Hide();
+            GetNode<Label>("Caption").Hide();
+            SetProcess(false);
+            AddChild(new ProfilesScreen());
+            return;
+        }
 
         bool ready = _box.Mesh is BoxMesh && GetViewport().GetCamera3D()?.Current == true;
         if (ready)
