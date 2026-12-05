@@ -23,6 +23,7 @@ public partial class ProfilesScreen
             list.Select(0);
 
         var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(active, game, search));
+        AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, search));
         var remove = AddButton(T("Quitar recurso", "Remove resource"), () =>
         {
             int[] selected = list.GetSelectedItems();
@@ -164,41 +165,149 @@ public partial class ProfilesScreen
         }
     }
 
-    private async Task ShowSetupStorage(LauncherInterface selected)
+    private void ShowResourcePreferences(LauncherInterface interfaces, ResourcePreferences initial,
+        Action<ResourcePreferences> apply, Button opener)
     {
-        var previousFocus = GetViewport().GuiGetFocusOwner();
-        var dialog = new AcceptDialog
+        var dialog = new ConfirmationDialog
         {
-            Title = T("Recursos de las interfaces", "Interface resources"),
-            DialogText = T("Calculando recursos locales…", "Calculating local resources…"),
-            DialogAutowrap = true, Exclusive = true, Transient = true
+            Title = T("Recursos y descargas", "Resources and downloads"),
+            OkButtonText = T("Aplicar", "Apply"), CancelButtonText = T("Cancelar", "Cancel"),
+            Exclusive = true, Transient = true
+        };
+        var content = new VBoxContainer();
+        var mode = new OptionButton();
+        mode.AddItem(T("Bajo demanda", "On demand"));
+        mode.AddItem(T("Descarga anticipada", "Prefetch"));
+        mode.Select((int)initial.Mode);
+        content.AddChild(new Label { Text = T("Modo de descarga", "Download mode") });
+        content.AddChild(mode);
+        content.AddChild(new Label { Text = T("Tipos para las interfaces elegidas", "Types for selected interfaces") });
+        var grid = new GridContainer { Columns = 2 };
+        content.AddChild(grid);
+        CheckBox[] types = ResourceKinds.Select(kind => new CheckBox
+        {
+            Text = ResourceName(kind),
+            ButtonPressed = initial.Includes(kind),
+            Disabled = !ResourceStore.Uses(interfaces, kind),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        }).ToArray();
+        var summary = new Label { Text = T("Calculando espacio local…", "Calculating local storage…"), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        int estimate = 0;
+        foreach (var type in types)
+        {
+            grid.AddChild(type);
+            type.Toggled += enabled => { _ = RefreshEstimate(); };
+        }
+        content.AddChild(summary);
+        dialog.AddChild(content);
+        dialog.Confirmed += () => apply(Read());
+        dialog.WindowInput += input =>
+        {
+            if (input.IsActionPressed("ui_cancel") && !mode.GetPopup().Visible)
+            {
+                dialog.SetInputAsHandled();
+                dialog.Hide();
+            }
         };
         dialog.VisibilityChanged += () =>
         {
             if (!dialog.Visible)
             {
                 dialog.QueueFree();
-                if (IsInstanceValid(previousFocus) && previousFocus.IsInsideTree())
-                    previousFocus.GrabFocus();
+                if (IsInstanceValid(opener) && opener.IsInsideTree())
+                    opener.GrabFocus();
             }
         };
         AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(520, 210));
-        try
+        Control[] navigation = [mode, .. types.Where(type => !type.Disabled), dialog.GetOkButton(), dialog.GetCancelButton()];
+        for (int index = 0; index < navigation.Length; index++)
         {
-            ResourceUsage usage = await Task.Run(() => _database.Resources.Usage(selected));
-            if (!IsInstanceValid(dialog) || !dialog.Visible)
-                return;
-            string types = string.Join(", ", ResourceKinds.Where(kind => ResourceStore.Uses(selected, kind)).Select(ResourceName));
-            dialog.DialogText = T($"Tipos de recurso: {types}.\n{FormatUsage(usage)}\nLa cifra incluye los archivos locales de las interfaces elegidas.",
-                $"Resource types: {types}.\n{FormatUsage(usage)}\nThe total includes local files for the selected interfaces.");
+            Control current = navigation[index];
+            current.FocusNeighborBottom = current.FocusNext = current.GetPathTo(navigation[(index + 1) % navigation.Length]);
+            current.FocusNeighborTop = current.FocusPrevious = current.GetPathTo(navigation[(index + navigation.Length - 1) % navigation.Length]);
         }
-        catch (Exception error)
+        dialog.GetOkButton().FocusNeighborLeft = dialog.GetOkButton().FocusNeighborRight = dialog.GetOkButton().GetPathTo(dialog.GetCancelButton());
+        dialog.GetCancelButton().FocusNeighborLeft = dialog.GetCancelButton().FocusNeighborRight = dialog.GetCancelButton().GetPathTo(dialog.GetOkButton());
+        dialog.PopupCentered(new Vector2I(610, 475));
+        mode.GrabFocus();
+        _ = RefreshEstimate();
+
+        ResourcePreferences Read()
         {
-            GD.PushWarning($"Setup storage estimate failed ({error.GetType().Name}).");
-            if (IsInstanceValid(dialog) && dialog.Visible)
-                dialog.DialogText = T("No se pudo calcular el almacenamiento.", "Could not calculate storage.");
+            int mask = 0;
+            for (int index = 0; index < ResourceKinds.Length; index++)
+            {
+                if (types[index].ButtonPressed)
+                    mask |= ResourcePreferences.Bit(ResourceKinds[index]);
+            }
+            return new ResourcePreferences(mask, (ResourceDownloadMode)mode.Selected);
         }
+
+        async Task RefreshEstimate()
+        {
+            int current = ++estimate;
+            ResourcePreferences draft = Read();
+            try
+            {
+                ResourceUsage usage = await Task.Run(() => _database.Resources.Usage(interfaces, preferences: draft));
+                if (IsInstanceValid(dialog) && dialog.Visible && current == estimate)
+                    summary.Text = T($"Espacio local: {FormatUsage(usage)}. Los enlaces remotos muestran su tamaño al responder el servidor.",
+                        $"Local storage: {FormatUsage(usage)}. Remote links report their size when the server responds.");
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Setup storage estimate failed ({error.GetType().Name}).");
+                if (IsInstanceValid(dialog) && dialog.Visible && current == estimate)
+                    summary.Text = T("No se pudo calcular el almacenamiento.", "Could not calculate storage.");
+            }
+        }
+    }
+
+    private void ConfirmDisabledResources(Action<bool> save, Button opener)
+    {
+        var dialog = new ConfirmationDialog
+        {
+            Title = T("Recursos desactivados", "Disabled resources"),
+            DialogText = T("Puedes conservar los archivos o quitar solo las asociaciones que ningún perfil siga usando.",
+                "Keep the files or remove only the associations that no profile still uses."),
+            DialogAutowrap = true, OkButtonText = T("Conservar", "Keep"), CancelButtonText = T("Volver", "Back"),
+            Exclusive = true, Transient = true
+        };
+        var remove = dialog.AddButton(T("Quitar los no compartidos", "Remove unshared"), false, "remove");
+        dialog.Confirmed += () => save(false);
+        dialog.CustomAction += _ =>
+        {
+            dialog.Hide();
+            save(true);
+        };
+        dialog.WindowInput += input =>
+        {
+            if (input.IsActionPressed("ui_cancel"))
+            {
+                dialog.SetInputAsHandled();
+                dialog.Hide();
+            }
+        };
+        dialog.VisibilityChanged += () =>
+        {
+            if (!dialog.Visible)
+            {
+                dialog.QueueFree();
+                if (IsInstanceValid(opener) && opener.IsInsideTree())
+                    opener.GrabFocus();
+            }
+        };
+        AddChild(dialog);
+        Button keep = dialog.GetOkButton();
+        Button back = dialog.GetCancelButton();
+        keep.FocusNeighborRight = keep.GetPathTo(remove);
+        keep.FocusNeighborLeft = keep.GetPathTo(back);
+        remove.FocusNeighborRight = remove.GetPathTo(back);
+        remove.FocusNeighborLeft = remove.GetPathTo(keep);
+        back.FocusNeighborRight = back.GetPathTo(keep);
+        back.FocusNeighborLeft = back.GetPathTo(remove);
+        dialog.PopupCentered(new Vector2I(600, 180));
+        keep.GrabFocus();
     }
 
     private string FormatUsage(ResourceUsage usage)

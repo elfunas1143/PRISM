@@ -65,6 +65,27 @@ public sealed class LauncherDatabase
             UNIQUE(game_id, kind, hash)
         );
         CREATE INDEX game_media_object ON game_media(hash);
+        """,
+        """
+        ALTER TABLE profiles ADD COLUMN resource_kinds INTEGER NOT NULL DEFAULT 16383 CHECK(resource_kinds BETWEEN 0 AND 16383);
+        ALTER TABLE profiles ADD COLUMN resource_download_mode INTEGER NOT NULL DEFAULT 0 CHECK(resource_download_mode IN (0, 1));
+        """,
+        """
+        CREATE TABLE resource_downloads (
+            id TEXT PRIMARY KEY CHECK(length(id) = 32 AND id NOT GLOB '*[^0-9a-f]*'),
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 14),
+            url TEXT NOT NULL,
+            name TEXT NOT NULL,
+            ready INTEGER NOT NULL CHECK(ready IN (0, 1)),
+            failed INTEGER NOT NULL DEFAULT 0 CHECK(failed IN (0, 1)),
+            attempts INTEGER NOT NULL DEFAULT 0,
+            retry_at INTEGER NOT NULL DEFAULT 0,
+            etag TEXT,
+            total_bytes INTEGER CHECK(total_bytes IS NULL OR total_bytes > 0),
+            UNIQUE(profile_id, game_id, kind, url)
+        );
         """
     ];
 
@@ -91,6 +112,7 @@ public sealed class LauncherDatabase
         Library = new LibraryStore(this);
         Preferences = new LauncherPreferences(this);
         Resources = new ResourceStore(this);
+        Downloads = new ResourceDownloads(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -99,6 +121,7 @@ public sealed class LauncherDatabase
     public LauncherPreferences Preferences { get; }
     public LauncherBackups Backups { get; }
     public ResourceStore Resources { get; }
+    public ResourceDownloads Downloads { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

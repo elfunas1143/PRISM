@@ -41,6 +41,7 @@ public partial class ProfilesScreen
 
     public override void _ExitTree()
     {
+        _downloadCancellation?.Cancel();
         Input.JoyConnectionChanged -= ControllerConnectionChanged;
         GetTree().NodeAdded -= TrackSubwindow;
     }

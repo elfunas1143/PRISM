@@ -93,7 +93,14 @@ public sealed class SettingsAndBackupTests : IDisposable
         using (var old = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = backup, Pooling = false }.ToString()))
         {
             old.Open();
-            using var command = new SqliteCommand("DROP TABLE game_media; DROP TABLE media_objects; PRAGMA user_version=3;", old);
+            using var command = new SqliteCommand("""
+                DROP TABLE resource_downloads;
+                ALTER TABLE profiles DROP COLUMN resource_download_mode;
+                ALTER TABLE profiles DROP COLUMN resource_kinds;
+                DROP TABLE game_media;
+                DROP TABLE media_objects;
+                PRAGMA user_version=3;
+                """, old);
             command.ExecuteNonQuery();
         }
 

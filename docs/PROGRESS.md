@@ -1,5 +1,5 @@
 # Estado inicial
-Fase 0 completa. Fase 1 abierta por validación de mandos físicos y etapas del asistente que dependen de los catálogos y las interfaces. Fase 2 abierta con importación manual y almacenamiento local verificados. Fases 3–12 pendientes. Ver [validaciones pendientes](TECHNICAL_PENDING.md).
+Fase 0 completa. Fase 1 abierta por validación de mandos físicos y etapas del asistente que dependen de los catálogos y las interfaces. Fase 2 abierta con importación manual, almacenamiento local y cola de enlaces HTTPS verificados. Fases 3–12 pendientes. Ver [validaciones pendientes](TECHNICAL_PENDING.md).
 ## Registro de incrementos
 Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, commit, bloqueos, decisiones y siguiente paso. Distinguir pendiente, en curso, implementado sin verificar, verificado y bloqueado. Mantener lista de pruebas manuales para usuario sin exigir edición de código.
 
@@ -45,3 +45,12 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - La detección de dispositivo incluye las ventanas de diálogo. Un movimiento del ratón muestra el puntero y el mando lo vuelve a ocultar. Windows permite comprobar el movimiento también fuera del cuadro mientras la ventana de la aplicación está activa.
 - `Test.ps1 -Desktop` pasó las 23 pruebas .NET y el flujo de interfaz en modo headless y en una ventana real con eventos simulados. Se comprobaron Aplicar, Cancelar, Volver y la transición del puntero con movimiento de un píxel.
 - `Package.ps1` verificó `build/portable-d582751f/ProjectLauncher.exe`. Se abrió con una copia de los perfiles, ajustes y biblioteca de la compilación anterior. Queda repetir con el mando y ratón físicos del usuario.
+
+### 2026-12-05 · Preferencias de recursos y cola de enlaces HTTPS
+
+- F1-10. El asistente permite elegir los tipos por perfil y el modo bajo demanda o anticipado. El cálculo se actualiza con la selección y cuenta cada contenido local una vez. Al desactivar recursos se ofrece conservarlos o retirar asociaciones sin uso en otros perfiles. Se conservan los originales externos.
+- F2-08. Se adelantó esta dependencia porque el modo del asistente debe gobernar transferencias reales. Se agregó una cola persistente para enlaces directos, con hasta tres descargas simultáneas, reintento automático, reanudación por rango cuando el servidor lo admite y asociación al almacén deduplicado. Los respaldos excluyen los enlaces y los parciales.
+- `Test.ps1 -Desktop` compiló sin errores ni advertencias y pasaron 31 pruebas .NET. Se verificaron la persistencia, la pausa por selección, la reanudación tras corte de red, el reinicio ante una respuesta completa, los reintentos, la concurrencia y la eliminación de una tarea en curso. El recorrido con mando simulado pasó en modo headless y en la ventana de Windows. También pasó la comprobación de OpenGL.
+- La cola descargó un PNG de dominio público desde un servidor real y guardó exactamente 6310 bytes con la suma de comprobación publicada. La prueba usó un perfil y una biblioteca ficticios. [Archivo de prueba y suma de comprobación](https://commons.wikimedia.org/wiki/File:Example_image.png)
+- `Package.ps1` verificó `build/portable-18e4413c/ProjectLauncher.exe`. Se migró una copia del esquema 4 al 6 y se comprobó la conservación de perfiles, selección activa, controles, biblioteca y referencias multimedia.
+- Siguen abiertos los pendientes de fase 1 que dependen de las interfaces y los proveedores, además de la validación física del mando. Las tiendas y la confirmación de metadatos de fase 2 requieren sus integraciones. [Fase 1](PHASE_1.md) · [Fase 2](PHASE_2.md)

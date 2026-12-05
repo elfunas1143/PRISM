@@ -38,6 +38,34 @@ public sealed class ResourceStoreTests : IDisposable
     }
 
     [Fact]
+    public void DisablingResourcesCanKeepFilesOrRemoveOnlyAssociationsUnusedByOtherProfiles()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        var defaults = new ProfileSettings(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid);
+        long first = database.Profiles.CreateAndActivate("First", defaults);
+        long second = database.Profiles.CreateAndActivate("Second", defaults);
+        long game = Game(database, "Game", "Windows");
+        string source = Fixture("shared.png", [1, 2, 3]);
+        database.Resources.Import(game, ResourceKind.Icon, source);
+        database.Resources.Import(game, ResourceKind.Logo, source);
+        var disabled = defaults with
+        {
+            Resources = new ResourcePreferences(ResourcePreferences.AllKinds & ~ResourcePreferences.Bit(ResourceKind.Icon))
+        };
+        database.Profiles.UpdateSettings(first, disabled, cleanDisabledResources: true);
+        Assert.Equal(2, database.Resources.List(game).Count);
+        Assert.Equal(3, database.Resources.Usage(preferences: disabled.Resources).Bytes);
+        Assert.Equal(3, database.Resources.Usage(kind: ResourceKind.Icon).Bytes);
+        database.Profiles.UpdateSettings(second, disabled);
+        Assert.Equal(2, database.Resources.List(game).Count);
+        database.Profiles.UpdateSettings(second, defaults);
+        database.Profiles.UpdateSettings(second, disabled, cleanDisabledResources: true);
+        Assert.Equal(ResourceKind.Logo, Assert.Single(database.Resources.List(game)).Kind);
+        Assert.Equal(new ResourceUsage(3, 1, 0), database.Resources.Usage());
+        Assert.True(File.Exists(source));
+    }
+
+    [Fact]
     public void ResourceCollectionsKeepDistinctItemsAndUnsupportedFilesAreRejected()
     {
         var database = new LauncherDatabase(Local("library.sqlite"));

@@ -5,6 +5,8 @@ La compilación local abre el asistente inicial para crear un perfil. Desde Perf
 
 En **Perfiles locales** puedes repetir el asistente, cambiar los controles, gestionar respaldos y consultar almacenamiento. En **Biblioteca de juegos**, selecciona un registro y abre **Recursos del juego** para asociar archivos locales. Los respaldos guardan las asociaciones a recursos sin copiar sus archivos.
 
+En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil y cuándo descargar. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
+
 ## Desarrollo en Windows x64
 
 Los scripts usan PowerShell y guardan herramientas y dependencias en la carpeta del proyecto.

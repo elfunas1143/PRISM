@@ -9,6 +9,7 @@
 | F2-05 | Importar tiendas verificadas y actualizar en segundo plano | Pruebas con manifiestos y cuenta real cuando sea necesario |
 | F2-06 | Confirmar coincidencias de metadatos y preservar ediciones manuales | Pruebas con proveedor real y escenarios sin red |
 | F2-07 | Gestionar recursos deduplicados, almacenamiento y cola offline | Pruebas de hash, referencias, descarga y reanudación |
+| F2-08 | Descargar recursos en segundo plano según las preferencias del asistente | Persistencia sin red, reanudación HTTP, elección bajo demanda y asociación al juego |
 
 ## Primer incremento
 
@@ -22,4 +23,9 @@
 - F2-07 parcial. La copia conserva los bytes originales. Se comparte una sola copia por SHA-256 aunque varios juegos o tipos la usen. Se admiten asociaciones múltiples para capturas y discos y una asociación para cada uno de los demás tipos. Estas operaciones conservan el archivo externo original.
 - Se verifica el espacio de la unidad local antes de copiar. La limpieza mantiene archivos referenciados y recupera espacio tras quitar la última asociación. La vista de almacenamiento permite filtrar por plataforma y tipo. Cada juego muestra sus recursos y su tamaño. Los archivos administrados ausentes conservan su asociación.
 - El respaldo conserva asociaciones y tamaños declarados en la base. Restaurarlo sin esos archivos muestra los recursos como ausentes. Reimportar el mismo contenido recupera las asociaciones compartidas.
-- Pendiente: proveedores y confirmación de metadatos, selección y prioridad por tipo o región, descarga automática o manual y cola offline, estimación de descargas, editor de imágenes y división de carátulas, optimización sin pérdida, y caché de derivados separada.
+
+## Cola de enlaces directos
+
+- F2-08. Los enlaces HTTPS agregados a un juego se conservan al cerrar la aplicación. Se inician de forma explícita en modo bajo demanda o en segundo plano en modo anticipado. Se procesan hasta tres a la vez y solo para tipos admitidos por el perfil activo. Las descargas se asocian al juego sin reemplazar una copia local existente de un tipo único.
+- La cola reintenta los fallos temporales y respeta el plazo de reintento comunicado por el servidor. Los parciales se guardan en la caché y se reanudan con un ETag fuerte y una respuesta de rango válida. Cuando el servidor devuelve el recurso completo, la copia parcial se reemplaza. Los respaldos excluyen la cola y los enlaces transitorios. [Semántica HTTP de If-Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Range)
+- Aún faltan búsquedas y selección entre proveedores, cobertura de metadatos, tiendas, cálculo de descargas a partir de catálogos, edición y optimización de imágenes y derivados de caché. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.

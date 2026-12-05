@@ -11,6 +11,7 @@
 | F1-07 | Repetir el asistente, exportar/restaurar respaldo y restablecer con confirmación | Pruebas SQLite de round trip, rechazo de archivos incompatibles y restablecimiento con datos sintéticos |
 | F1-08 | Guardar ajustes de controles, convenciones e indicadores por dispositivo | Persistencia y prueba de interfaz con eventos de mando simulados, más prueba física |
 | F1-09 | Presets y accesibilidad por perfil | Aislamiento entre perfiles y aplicación de tamaño, contraste, movimiento y límite de FPS |
+| F1-10 | Elegir tipos, modo de descarga y qué conservar al desactivar interfaces | Migración, aislamiento entre perfiles, limpieza con confirmación, estimación deduplicada y prueba de asistente |
 
 ## Primer incremento
 
@@ -25,10 +26,16 @@
 - F1-07. Repetir el asistente actualiza el perfil existente. Se puede exportar el respaldo, restaurarlo desde el primer inicio y restablecer los datos actuales con confirmación. La opción predeterminada del diálogo de restablecimiento es Cancelar. Los respaldos omiten los archivos multimedia.
 - F1-08. Ajustes globales de confirmar y volver, convenciones occidental/oriental, navegación por cruceta o stick, símbolos automáticos o manuales de Xbox, PlayStation y Nintendo, sonidos opcionales, aviso de desconexión y cursor oculto al usar el mando. F1 / Menu abre el menú de perfiles desde las pantallas internas. Falta validar la detección y la desconexión con mandos físicos.
 - F1-09. Preajustes Estándar, Lectura y Bajo consumo. Tamaño del texto, alto contraste, reducción de las transiciones y límite de FPS se guardan por perfil.
-- F1-05 y F2-07. El asistente muestra los tipos asociados a las interfaces seleccionadas y calcula el espacio que ocupan los recursos locales, una vez por contenido. El espacio de futuras descargas y la selección personalizada de tipos quedan pendientes del catálogo y de la cola. Esta dependencia justifica adelantar el almacenamiento local de fase 2.
+- F1-05 y F2-07. El asistente muestra los tipos asociados a las interfaces seleccionadas y calcula el espacio que ocupan los recursos locales, una vez por contenido. Esta dependencia justificó adelantar el almacenamiento local de fase 2.
 - Dependencias: la vista previa de cada interfaz, los tutoriales y el cambio rápido requieren la implementación de Cuadrícula, Librero y XMB. La configuración de proveedores depende de sus integraciones en fase 2. El mapeo de inspección, rotación, zoom y categorías se verificará con los contextos que usan esas acciones.
 
 ## Corrección de Apariencia y puntero
 
 - F1-04 y F1-08. El recorrido vertical en Apariencia llega de los ajustes a Aplicar y Cancelar. Izquierda y derecha cambian entre los botones. Volver cierra primero el desplegable abierto y después el diálogo, sin aplicar el borrador.
 - Mover el ratón muestra el puntero de inmediato, también dentro de los diálogos. La siguiente pulsación o desplazamiento con el mando vuelve a ocultarlo. La regresión comprueba un movimiento de un píxel, que un evento sin desplazamiento no cambie de dispositivo y el estado del puntero en Windows.
+
+## Preferencias de recursos
+
+- F1-10. El asistente guarda los tipos elegidos y la política bajo demanda o anticipada por perfil. El cálculo de espacio local aplica la selección y deduplica por contenido. El tamaño remoto es conocido cuando el servidor lo informa.
+- Al volver incompatibles uno o más tipos, se puede conservar todo o quitar las asociaciones que ningún otro perfil necesita. Conservar es la opción inicial. Los archivos externos originales y el contenido compartido con otras asociaciones se conservan.
+- El modo bajo demanda y el anticipado actúan sobre la cola de enlaces directos. Fue necesario implementar esa parte de fase 2 para verificar el efecto de las preferencias. La selección de proveedores, las estimaciones de sus catálogos y el selector y tutoriales de las interfaces reales siguen siendo dependencias abiertas.

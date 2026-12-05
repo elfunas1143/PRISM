@@ -110,6 +110,25 @@ public partial class ProfilesScreen
             Require(Theme.DefaultFontSize == 20 && _display.ReduceMotion, "appearance is applied to the current UI");
             Require(_store.ListProfiles().Count == 1, "repeating setup does not duplicate the profile");
 
+            await FocusAndConfirm("Repetir asistente", "Run setup again");
+            await FocusAndConfirm("Recursos y descargas", "Resources and downloads");
+            var settings = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            var downloadMode = FindChildrenIn<OptionButton>(settings).Single();
+            downloadMode.Select((int)ResourceDownloadMode.Prefetch);
+            var booklet = FindChildrenIn<CheckBox>(settings).Last();
+            booklet.GrabFocus();
+            await Tap(JoyButton.A);
+            Require(!booklet.ButtonPressed, "controller changes a resource preference");
+            await Tap(JoyButton.DpadDown);
+            Require(settings.GetOkButton().HasFocus(), "controller reaches Apply in resources");
+            await Tap(JoyButton.A);
+            await FocusAndConfirm("Guardar perfil", "Save profile");
+            var keep = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            Require(keep.GetOkButton().HasFocus(), "disabling a resource offers to keep it by default");
+            await Tap(JoyButton.A);
+            Require(_store.GetActiveProfile()?.Settings.Resources is { Mode: ResourceDownloadMode.Prefetch } updated
+                && !updated.Includes(ResourceKind.Booklet), "resource choices and prefetch are saved with the profile");
+
             await FocusAndConfirm("Controles", "Controls");
             var controlPickers = FindChildrenIn<OptionButton>(_content).ToArray();
             controlPickers[0].Select(1);
@@ -126,6 +145,12 @@ public partial class ProfilesScreen
             FindChildrenIn<LineEdit>(_content).Single().Text = image;
             await FocusAndConfirm("Guardar recurso", "Save resource");
             await Until(() => _database.Resources.Usage().Bytes > 0 && _back is not null, "the game resource is copied and referenced");
+            await FocusAndConfirm("Añadir enlace HTTPS", "Add HTTPS link");
+            var linkFields = FindChildrenIn<LineEdit>(_content).ToArray();
+            linkFields[0].Text = "https://example.test/controller-fixture.png";
+            linkFields[1].Text = "controller-fixture.png";
+            await FocusAndConfirm("Añadir a la cola", "Add to queue");
+            Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 1, "controller queues a real download task");
             await Tap(JoyButton.Start);
             await FocusAndConfirm("Respaldo y restablecimiento", "Backup and reset");
             await FocusAndConfirm("Crear respaldo", "Create backup");
@@ -156,6 +181,7 @@ public partial class ProfilesScreen
                 "first-run restore reloads the profile and control preferences");
             Require(_library.ListPage().Entries.Count == 1, "restoring restores the library");
             Require(_database.Resources.Usage() is { UniqueFiles: 0, MissingFiles: 1 }, "backup preserves the resource link and excludes bytes");
+            Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }

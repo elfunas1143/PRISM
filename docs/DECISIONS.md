@@ -8,3 +8,7 @@ El usuario pide incorporar reproducción con embed oculto y descargas, tomando B
 ## 2026-12-05 · Ajustes y portabilidad
 
 La apariencia pertenece al perfil activo y los controles son compartidos por los perfiles locales. La convención puede cambiarse globalmente. Los respaldos usan SQLite para capturar una copia consistente de la biblioteca, perfiles y ajustes. Los archivos de juegos y multimedia no forman parte del respaldo. El restablecimiento pide confirmación y conserva los respaldos exportados. [Respaldo en línea de Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/backup)
+
+## 2026-12-05 · Descargas por perfil
+
+Los perfiles existentes conservan todos los tipos de recurso y empiezan en modo bajo demanda. La descarga anticipada procesa la cola del perfil activo. Al desactivar un tipo, se puede conservar el contenido o retirar las asociaciones sobrantes, respetando lo que utilizan otros perfiles. Los respaldos incluyen las preferencias y los recursos asociados a la biblioteca y excluyen los enlaces y archivos parciales de la cola.

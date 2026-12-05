@@ -28,44 +28,62 @@ public sealed class ResourceStore
 
     public void Import(long gameId, ResourceKind kind, string source)
     {
-        if (!Enum.IsDefined(kind) || !Path.IsPathFullyQualified(source) || !Allows(kind, Path.GetExtension(source)))
+        if (!Path.IsPathFullyQualified(source) || !AcceptsFileName(kind, Path.GetFileName(source)))
             throw new ArgumentException("Unsupported resource file.", nameof(source));
 
         using var input = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (input.Length == 0)
-            throw new InvalidDataException("Empty resource.");
-        string hash = Convert.ToHexString(SHA256.HashData(input));
         using (var connection = _database.Open())
         using (var transaction = connection.BeginTransaction(deferred: false))
         {
-            EnsureObjectDirectory();
-            using var add = new SqliteCommand("INSERT INTO media_objects VALUES($hash, $bytes) ON CONFLICT(hash) DO NOTHING;", connection, transaction);
-            add.Parameters.AddWithValue("$hash", hash);
-            add.Parameters.AddWithValue("$bytes", input.Length);
-            add.ExecuteNonQuery();
-
-            bool multiple = kind is ResourceKind.Screenshot or ResourceKind.Disc;
-            string sql = multiple ? """
-                INSERT INTO game_media (game_id, kind, slot, hash, original_name)
-                SELECT $game, $kind, coalesce(max(slot), -1)+1, $hash, $name FROM game_media
-                WHERE game_id=$game AND kind=$kind
-                ON CONFLICT(game_id, kind, hash) DO NOTHING;
-                """ : """
-                INSERT INTO game_media VALUES($game, $kind, 0, $hash, $name)
-                ON CONFLICT(game_id, kind, slot) DO UPDATE SET hash=excluded.hash, original_name=excluded.original_name;
-                """;
-            using var link = new SqliteCommand(sql, connection, transaction);
-            link.Parameters.AddWithValue("$game", gameId);
-            link.Parameters.AddWithValue("$kind", (int)kind);
-            link.Parameters.AddWithValue("$hash", hash);
-            link.Parameters.AddWithValue("$name", Path.GetFileName(source));
-            link.ExecuteNonQuery();
-
-            WriteObject(hash, input);
+            LinkFile(connection, transaction, gameId, kind, Path.GetFileName(source), input);
             transaction.Commit();
         }
 
         PruneAfterWrite();
+    }
+
+    internal void LinkFile(SqliteConnection connection, SqliteTransaction transaction, long gameId, ResourceKind kind,
+        string name, FileStream input, bool replaceOccupied = true)
+    {
+        if (input.Length == 0)
+            throw new InvalidDataException("Empty resource.");
+        bool multiple = kind is ResourceKind.Screenshot or ResourceKind.Disc;
+        if (!multiple && !replaceOccupied)
+        {
+            using var existing = new SqliteCommand("""
+                SELECT o.hash, o.bytes FROM game_media m JOIN media_objects o ON o.hash=m.hash
+                WHERE m.game_id=$game AND m.kind=$kind;
+                """, connection, transaction);
+            existing.Parameters.AddWithValue("$game", gameId);
+            existing.Parameters.AddWithValue("$kind", (int)kind);
+            using var reader = existing.ExecuteReader();
+            if (reader.Read() && Present(reader.GetString(0), reader.GetInt64(1)))
+                return;
+        }
+        string hash = Convert.ToHexString(SHA256.HashData(input));
+        EnsureObjectDirectory();
+        using var add = new SqliteCommand("INSERT INTO media_objects VALUES($hash, $bytes) ON CONFLICT(hash) DO NOTHING;", connection, transaction);
+        add.Parameters.AddWithValue("$hash", hash);
+        add.Parameters.AddWithValue("$bytes", input.Length);
+        add.ExecuteNonQuery();
+
+        string sql = multiple ? """
+            INSERT INTO game_media (game_id, kind, slot, hash, original_name)
+            SELECT $game, $kind, coalesce(max(slot), -1)+1, $hash, $name FROM game_media
+            WHERE game_id=$game AND kind=$kind
+            ON CONFLICT(game_id, kind, hash) DO NOTHING;
+            """ : """
+            INSERT INTO game_media VALUES($game, $kind, 0, $hash, $name)
+            ON CONFLICT(game_id, kind, slot) DO UPDATE SET hash=excluded.hash, original_name=excluded.original_name;
+            """;
+        using var link = new SqliteCommand(sql, connection, transaction);
+        link.Parameters.AddWithValue("$game", gameId);
+        link.Parameters.AddWithValue("$kind", (int)kind);
+        link.Parameters.AddWithValue("$hash", hash);
+        link.Parameters.AddWithValue("$name", name);
+        link.ExecuteNonQuery();
+
+        WriteObject(hash, input);
     }
 
     public IReadOnlyList<GameResource> List(long gameId)
@@ -87,7 +105,8 @@ public sealed class ResourceStore
         return items;
     }
 
-    public ResourceUsage Usage(LauncherInterface interfaces = LauncherInterface.All, long? gameId = null, string? platform = null, ResourceKind? kind = null)
+    public ResourceUsage Usage(LauncherInterface interfaces = LauncherInterface.All, long? gameId = null, string? platform = null,
+        ResourceKind? kind = null, ResourcePreferences? preferences = null)
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
@@ -107,7 +126,7 @@ public sealed class ResourceStore
         {
             string hash = reader.GetString(0);
             long bytes = reader.GetInt64(1);
-            if (!Uses(interfaces, (ResourceKind)reader.GetInt32(2)) || !seen.Add(hash))
+            if (!(preferences ?? ResourcePreferences.Default).Allows(interfaces, (ResourceKind)reader.GetInt32(2)) || !seen.Add(hash))
                 continue;
             if (Present(hash, bytes))
                 total += bytes;
@@ -234,8 +253,12 @@ public sealed class ResourceStore
 
     private static bool IsHash(string name) => name.Length == 64 && name.All(Uri.IsHexDigit);
 
-    private static bool Allows(ResourceKind kind, string extension)
+    internal static bool AcceptsFileName(ResourceKind kind, string name)
     {
+        if (!Enum.IsDefined(kind) || name.Length is < 1 or > 255 || name != Path.GetFileName(name)
+            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return false;
+        string extension = Path.GetExtension(name);
         extension = extension.ToLowerInvariant();
         bool image = extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".gif";
         return kind switch

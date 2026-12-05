@@ -62,6 +62,7 @@ public partial class ProfilesScreen : CenterContainer
             _store = _database.Profiles;
             _library = _database.Library;
             InitializeControls();
+            StartDownloads();
             var active = _store.GetActiveProfile();
             if (active is null)
             {
@@ -139,6 +140,7 @@ public partial class ProfilesScreen : CenterContainer
         AddButton(T("Controles", "Controls"), () => ShowControls(active));
         AddButton(T("Respaldo y restablecimiento", "Backup and reset"), () => ShowDataTools(active));
         AddButton(T("Almacenamiento", "Storage"), () => ShowStorage(active));
+        AddButton(T("Descargas de recursos", "Resource downloads"), () => ShowDownloads(active));
         _content.AddChild(errorLabel);
         AddExit();
         picker.GrabFocus();
@@ -167,8 +169,10 @@ public partial class ProfilesScreen : CenterContainer
         var display = settings.Display;
         var appearance = new Button();
         appearance.Pressed += () => ShowAppearancePreview(display, choice => display = choice, appearance);
+        var resourceSettings = settings.Resources;
         var storage = new Button();
-        storage.Pressed += () => _ = ShowSetupStorage(EnabledInterfaces());
+        storage.Pressed += () => ShowResourcePreferences(EnabledInterfaces(), resourceSettings,
+            value => resourceSettings = value, storage);
         var restore = new Button { Visible = previous is null || repeat };
         restore.Pressed += () => ShowDataTools(previous);
         var save = new Button();
@@ -204,7 +208,7 @@ public partial class ProfilesScreen : CenterContainer
             startupLabel.Text = T("Interfaz de inicio", "Startup interface");
             save.Text = T("Guardar perfil", "Save profile");
             appearance.Text = T("Apariencia", "Appearance");
-            storage.Text = T("Recursos de las interfaces", "Interface resources");
+            storage.Text = T("Recursos y descargas", "Resources and downloads");
             restore.Text = T("Restaurar respaldo", "Restore backup");
             back.Text = T("Volver", "Back");
             exit.Text = T("Salir", "Exit");
@@ -253,19 +257,32 @@ public partial class ProfilesScreen : CenterContainer
                 return;
             }
 
-            try
+            var updated = new ProfileSettings(_language, EnabledInterfaces(), startupChoice)
             {
-                var updated = new ProfileSettings(_language, EnabledInterfaces(), startupChoice) { Display = display };
-                if (editing is null)
-                    _store.CreateAndActivate(name.Text, updated);
-                else
-                    _store.UpdateSettings(editing.Id, updated);
-                ShowProfiles(_store.GetActiveProfile()!);
-            }
-            catch (Exception error)
+                Display = display,
+                Resources = resourceSettings
+            };
+            if (editing is not null && ResourceKinds.Any(kind => settings.Resources.Allows(settings.Interfaces, kind)
+                && !updated.Resources.Allows(updated.Interfaces, kind)))
+                ConfirmDisabledResources(Persist, save);
+            else
+                Persist(false);
+
+            void Persist(bool cleanDisabled)
             {
-                GD.PushError($"Profile save failed ({error.GetType().Name}).");
-                status.Text = T("No se pudo guardar el perfil.", "Could not save the profile.");
+                try
+                {
+                    if (editing is null)
+                        _store.CreateAndActivate(name.Text, updated);
+                    else
+                        _store.UpdateSettings(editing.Id, updated, cleanDisabled);
+                    ShowProfiles(_store.GetActiveProfile()!);
+                }
+                catch (Exception error)
+                {
+                    GD.PushError($"Profile save failed ({error.GetType().Name}).");
+                    status.Text = T("No se pudo guardar el perfil.", "Could not save the profile.");
+                }
             }
         };
 

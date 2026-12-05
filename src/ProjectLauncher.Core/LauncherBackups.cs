@@ -14,7 +14,10 @@ public sealed class LauncherBackups(LauncherDatabase database)
         {
             using (var source = database.Open())
             using (var output = OpenFile(staged, SqliteOpenMode.ReadWriteCreate))
+            {
                 source.BackupDatabase(output);
+                ExcludeDownloadQueue(output);
+            }
             File.Move(staged, path, overwrite: false);
         }
         finally
@@ -39,6 +42,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
                 LauncherDatabase.Migrate(candidate, transaction);
                 transaction.Commit();
             }
+            ExcludeDownloadQueue(candidate);
             using var live = database.Open();
             candidate.BackupDatabase(live);
         }
@@ -54,6 +58,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
         using var transaction = connection.BeginTransaction(deferred: false);
         using var clear = new SqliteCommand("""
             PRAGMA secure_delete = ON;
+            DELETE FROM resource_downloads;
             DELETE FROM app_state;
             DELETE FROM control_preferences;
             DELETE FROM game_media;
@@ -64,6 +69,12 @@ public sealed class LauncherBackups(LauncherDatabase database)
         clear.ExecuteNonQuery();
         transaction.Commit();
         database.Resources.PruneAfterWrite();
+    }
+
+    private static void ExcludeDownloadQueue(SqliteConnection connection)
+    {
+        using var command = new SqliteCommand("PRAGMA secure_delete=ON; DELETE FROM resource_downloads; VACUUM;", connection);
+        command.ExecuteNonQuery();
     }
 
     private static void Validate(SqliteConnection candidate)
