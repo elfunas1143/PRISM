@@ -4,6 +4,7 @@ namespace ProjectLauncher.Core;
 
 public sealed class LauncherDatabase
 {
+    internal const int ApplicationId = 0x504C4E43;
     private static readonly string[] Migrations =
     [
         """
@@ -34,14 +35,46 @@ public sealed class LauncherDatabase
             UNIQUE(source, location_key, platform_key, edition_key)
         );
         CREATE INDEX games_title ON games(title_key, id);
+        """,
+        """
+        ALTER TABLE profiles ADD COLUMN text_percent INTEGER NOT NULL DEFAULT 100 CHECK(text_percent IN (100, 115, 130, 145));
+        ALTER TABLE profiles ADD COLUMN high_contrast INTEGER NOT NULL DEFAULT 0 CHECK(high_contrast IN (0, 1));
+        ALTER TABLE profiles ADD COLUMN reduce_motion INTEGER NOT NULL DEFAULT 0 CHECK(reduce_motion IN (0, 1));
+        ALTER TABLE profiles ADD COLUMN fps INTEGER NOT NULL DEFAULT 60 CHECK(fps IN (0, 30, 60, 120, 144));
+        CREATE TABLE control_preferences (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            symbols INTEGER NOT NULL CHECK(symbols BETWEEN 0 AND 3),
+            confirm_button INTEGER NOT NULL CHECK(confirm_button BETWEEN 0 AND 3),
+            back_button INTEGER NOT NULL CHECK(back_button BETWEEN 0 AND 3 AND back_button != confirm_button),
+            navigation INTEGER NOT NULL CHECK(navigation BETWEEN 0 AND 2),
+            sounds INTEGER NOT NULL CHECK(sounds IN (0, 1))
+        );
+        """,
+        """
+        CREATE TABLE media_objects (
+            hash TEXT PRIMARY KEY CHECK(length(hash) = 64 AND hash NOT GLOB '*[^0-9A-F]*'),
+            bytes INTEGER NOT NULL CHECK(bytes > 0)
+        );
+        CREATE TABLE game_media (
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 14),
+            slot INTEGER NOT NULL CHECK(slot >= 0 AND (kind IN (5, 12) OR slot = 0)),
+            hash TEXT NOT NULL REFERENCES media_objects(hash),
+            original_name TEXT NOT NULL,
+            PRIMARY KEY(game_id, kind, slot),
+            UNIQUE(game_id, kind, hash)
+        );
+        CREATE INDEX game_media_object ON game_media(hash);
         """
     ];
 
     private readonly string _connectionString;
+    internal string FilePath { get; }
+    internal static int SchemaVersion => Migrations.Length;
 
     public LauncherDatabase(string path)
     {
-        string absolutePath = Path.GetFullPath(path);
+        string absolutePath = FilePath = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
         _connectionString = new SqliteConnectionStringBuilder
         {
@@ -52,23 +85,40 @@ public sealed class LauncherDatabase
 
         using var connection = Open();
         using var transaction = connection.BeginTransaction(deferred: false);
+        Migrate(connection, transaction);
+        transaction.Commit();
+        Profiles = new ProfileStore(this);
+        Library = new LibraryStore(this);
+        Preferences = new LauncherPreferences(this);
+        Resources = new ResourceStore(this);
+        Backups = new LauncherBackups(this);
+    }
+
+    public ProfileStore Profiles { get; }
+    public LibraryStore Library { get; }
+    public LauncherPreferences Preferences { get; }
+    public LauncherBackups Backups { get; }
+    public ResourceStore Resources { get; }
+
+    internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
+    {
+        int target = targetVersion ?? SchemaVersion;
         using var version = new SqliteCommand("PRAGMA user_version;", connection, transaction);
         long currentVersion = (long)version.ExecuteScalar()!;
-        if (currentVersion < 0 || currentVersion > Migrations.Length)
+        if (currentVersion < 0 || currentVersion > target || target > SchemaVersion)
             throw new UnsupportedSchemaException();
-        for (int index = (int)currentVersion; index < Migrations.Length; index++)
+        for (int index = (int)currentVersion; index < target; index++)
         {
             using var migration = new SqliteCommand(Migrations[index] + $"\nPRAGMA user_version = {index + 1};", connection, transaction);
             migration.ExecuteNonQuery();
         }
 
-        transaction.Commit();
-        Profiles = new ProfileStore(this);
-        Library = new LibraryStore(this);
+        if (currentVersion < 3 && target >= 3)
+        {
+            using var appId = new SqliteCommand($"PRAGMA application_id = {ApplicationId};", connection, transaction);
+            appId.ExecuteNonQuery();
+        }
     }
-
-    public ProfileStore Profiles { get; }
-    public LibraryStore Library { get; }
 
     internal SqliteConnection Open()
     {

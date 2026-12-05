@@ -1,22 +1,75 @@
 using Godot;
+using ProjectLauncher.Core;
 
 internal static class LauncherInput
 {
-    public static void Configure()
-    {
-        BindButton("ui_accept", JoyButton.A);
-        BindButton("ui_cancel", JoyButton.B);
+    private static readonly (StringName Action, JoyButton Button, JoyAxis Axis, float Value)[] Directions =
+    [
+        ("ui_left", JoyButton.DpadLeft, JoyAxis.LeftX, -1), ("ui_right", JoyButton.DpadRight, JoyAxis.LeftX, 1),
+        ("ui_up", JoyButton.DpadUp, JoyAxis.LeftY, -1), ("ui_down", JoyButton.DpadDown, JoyAxis.LeftY, 1)
+    ];
 
-        InputMap.ActionAddEvent("ui_left", new InputEventJoypadMotion { Device = -1, Axis = JoyAxis.LeftX, AxisValue = -1 });
-        InputMap.ActionAddEvent("ui_right", new InputEventJoypadMotion { Device = -1, Axis = JoyAxis.LeftX, AxisValue = 1 });
-        InputMap.ActionAddEvent("ui_up", new InputEventJoypadMotion { Device = -1, Axis = JoyAxis.LeftY, AxisValue = -1 });
-        InputMap.ActionAddEvent("ui_down", new InputEventJoypadMotion { Device = -1, Axis = JoyAxis.LeftY, AxisValue = 1 });
+    public static void Configure(ControlPreferences settings)
+    {
+        ReplaceButton("ui_accept", (JoyButton)settings.Confirm);
+        ReplaceButton("ui_cancel", (JoyButton)settings.Back);
+        foreach (var (action, button, axis, value) in Directions)
+        {
+            ClearControllerEvents(action);
+            if (settings.Navigation != NavigationInput.Stick)
+                BindButton(action, button);
+            if (settings.Navigation != NavigationInput.Dpad)
+                InputMap.ActionAddEvent(action, new InputEventJoypadMotion { Device = -1, Axis = axis, AxisValue = value });
+        }
+
+        const string menu = "launcher_menu";
+        if (!InputMap.HasAction(menu))
+        {
+            InputMap.AddAction(menu);
+            BindButton(menu, JoyButton.Start);
+            InputMap.ActionAddEvent(menu, new InputEventKey { PhysicalKeycode = Key.F1 });
+        }
     }
 
-    private static void BindButton(StringName action, JoyButton button)
+    private static void ReplaceButton(StringName action, JoyButton button)
     {
-        var binding = new InputEventJoypadButton { Device = -1, ButtonIndex = button };
-        if (!InputMap.ActionHasEvent(action, binding))
-            InputMap.ActionAddEvent(action, binding);
+        ClearControllerEvents(action);
+        BindButton(action, button);
     }
+
+    private static void ClearControllerEvents(StringName action)
+    {
+        Input.ActionRelease(action);
+        foreach (var input in InputMap.ActionGetEvents(action))
+        {
+            if (input is InputEventJoypadButton or InputEventJoypadMotion)
+                InputMap.ActionEraseEvent(action, input);
+        }
+    }
+
+    private static void BindButton(StringName action, JoyButton button) =>
+        InputMap.ActionAddEvent(action, new InputEventJoypadButton { Device = -1, ButtonIndex = button });
+
+    public static ControllerSymbols DetectSymbols(string controllerName)
+    {
+        if (controllerName.Contains("playstation", StringComparison.OrdinalIgnoreCase)
+            || controllerName.Contains("dualshock", StringComparison.OrdinalIgnoreCase)
+            || controllerName.Contains("dualsense", StringComparison.OrdinalIgnoreCase)
+            || controllerName.Contains("sony", StringComparison.OrdinalIgnoreCase)
+            || controllerName.Contains("ps4", StringComparison.OrdinalIgnoreCase)
+            || controllerName.Contains("ps5", StringComparison.OrdinalIgnoreCase))
+            return ControllerSymbols.PlayStation;
+        if (controllerName.Contains("nintendo", StringComparison.OrdinalIgnoreCase)
+            || controllerName.Contains("switch", StringComparison.OrdinalIgnoreCase)
+            || controllerName.Contains("joy-con", StringComparison.OrdinalIgnoreCase))
+            return ControllerSymbols.Nintendo;
+        return ControllerSymbols.Xbox;
+    }
+
+    public static string ButtonLabel(ControllerSymbols symbols, FaceButton button) => symbols switch
+    {
+        ControllerSymbols.PlayStation => new[] { "✕", "○", "□", "△" }[(int)button],
+        ControllerSymbols.Nintendo => new[] { "B", "A", "Y", "X" }[(int)button],
+        _ => new[] { "A", "B", "X", "Y" }[(int)button]
+    };
 }

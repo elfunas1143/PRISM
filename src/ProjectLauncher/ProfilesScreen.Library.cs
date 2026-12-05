@@ -49,6 +49,13 @@ public partial class ProfilesScreen
                 ShowTitleEditor(active, results.Entries[selected[0]], search);
         });
         edit.Disabled = list.ItemCount == 0;
+        var resources = AddButton(T("Recursos del juego", "Game resources"), () =>
+        {
+            int[] selected = list.GetSelectedItems();
+            if (selected.Length > 0)
+                ShowResources(active, results.Entries[selected[0]], search);
+        });
+        resources.Disabled = list.ItemCount == 0;
         list.ItemActivated += index => ShowTitleEditor(active, results.Entries[(int)index], search);
         var import = AddButton(T("Añadir juego", "Add game"), () => ShowImportMenu(active));
         AddButton(T("Volver a perfiles", "Back to profiles"), () => ShowProfiles(active));
@@ -172,7 +179,7 @@ public partial class ProfilesScreen
     private void AddHeading(string text)
     {
         var heading = new Label { Text = text };
-        heading.AddThemeFontSizeOverride("font_size", 28);
+        heading.AddThemeFontSizeOverride("font_size", HeadingSize);
         _content.AddChild(heading);
     }
 

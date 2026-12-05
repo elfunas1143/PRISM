@@ -8,18 +8,38 @@ public partial class ProfilesScreen : CenterContainer
     private static readonly LauncherInterface[] Interfaces = [LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb];
     private static readonly LauncherLanguage[] Languages = [LauncherLanguage.Spanish, LauncherLanguage.English];
 
-    private readonly VBoxContainer _content = new() { CustomMinimumSize = new Vector2(440, 0) };
+    private readonly VBoxContainer _content = new()
+    {
+        CustomMinimumSize = new Vector2(440, 0),
+        SizeFlagsHorizontal = SizeFlags.ExpandFill
+    };
+    private readonly ScrollContainer _form = new()
+    {
+        HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        FollowFocus = true,
+        FocusMode = FocusModeEnum.None
+    };
     private ProfileStore _store = null!;
     private LibraryStore _library = null!;
+    private LauncherDatabase _database = null!;
+    private string _backupDirectory = "";
     private LauncherLanguage _language = ProfileSettings.DetectLanguage(CultureInfo.CurrentUICulture);
     private Action? _back;
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (_back is null || !input.IsActionPressed("ui_cancel"))
+        if (_back is null)
             return;
-        GetViewport().SetInputAsHandled();
-        _back();
+        if (input.IsActionPressed("launcher_menu") && _store.GetActiveProfile() is { } active)
+        {
+            GetViewport().SetInputAsHandled();
+            ShowProfiles(active);
+        }
+        else if (input.IsActionPressed("ui_cancel"))
+        {
+            GetViewport().SetInputAsHandled();
+            _back();
+        }
     }
 
     public override void _Ready()
@@ -28,17 +48,26 @@ public partial class ProfilesScreen : CenterContainer
         if (!DisplayServer.GetName().Equals("headless", StringComparison.Ordinal))
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
 
-        AddChild(_content);
+        AddChild(_form);
+        _form.AddChild(_content);
+        _content.MinimumSizeChanged += RefreshFormSize;
+        Resized += RefreshFormSize;
+        RefreshFormSize();
         try
         {
             string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")
                 ?? Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "data");
-            var database = new LauncherDatabase(Path.Combine(directory, "launcher.sqlite"));
-            _store = database.Profiles;
-            _library = database.Library;
+            _backupDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(directory)) ?? directory, "backups");
+            _database = new LauncherDatabase(Path.Combine(directory, "launcher.sqlite"));
+            _store = _database.Profiles;
+            _library = _database.Library;
+            InitializeControls();
             var active = _store.GetActiveProfile();
             if (active is null)
+            {
+                ApplyAppearance(DisplayPreferences.Default);
                 ShowEditor();
+            }
             else
                 ShowProfiles(active);
 
@@ -69,10 +98,11 @@ public partial class ProfilesScreen : CenterContainer
     private void ShowProfiles(LauncherProfile active)
     {
         _language = active.Settings.Language;
+        ApplyAppearance(active.Settings.Display);
         _back = null;
         ClearScreen();
         var title = new Label { Text = T("Perfiles locales", "Local profiles") };
-        title.AddThemeFontSizeOverride("font_size", 28);
+        title.AddThemeFontSizeOverride("font_size", HeadingSize);
         _content.AddChild(title);
         _content.AddChild(new Label { Text = T("Perfil activo", "Active profile") });
         var picker = new OptionButton();
@@ -105,18 +135,22 @@ public partial class ProfilesScreen : CenterContainer
         AddButton(T("Biblioteca de juegos", "Game library"), () => ShowLibrary(active));
         AddButton(T("Nuevo perfil", "New profile"), () => ShowEditor(previous: active));
         AddButton(T("Ajustes del perfil", "Profile settings"), () => ShowEditor(editing: active, previous: active));
+        AddButton(T("Repetir asistente", "Run setup again"), () => ShowEditor(editing: active, previous: active, repeat: true));
+        AddButton(T("Controles", "Controls"), () => ShowControls(active));
+        AddButton(T("Respaldo y restablecimiento", "Backup and reset"), () => ShowDataTools(active));
+        AddButton(T("Almacenamiento", "Storage"), () => ShowStorage(active));
         _content.AddChild(errorLabel);
         AddExit();
         picker.GrabFocus();
     }
 
-    private void ShowEditor(LauncherProfile? editing = null, LauncherProfile? previous = null)
+    private void ShowEditor(LauncherProfile? editing = null, LauncherProfile? previous = null, bool repeat = false)
     {
         ClearScreen();
         var settings = editing?.Settings ?? new ProfileSettings(_language, LauncherInterface.Grid, LauncherInterface.Grid);
         _language = settings.Language;
         var title = new Label();
-        title.AddThemeFontSizeOverride("font_size", 28);
+        title.AddThemeFontSizeOverride("font_size", HeadingSize);
         var languageLabel = new Label();
         var languagePicker = new OptionButton();
         languagePicker.AddItem("Español");
@@ -130,6 +164,13 @@ public partial class ProfilesScreen : CenterContainer
         var startupChoice = settings.StartupInterface;
         var checks = Interfaces.Select(value => new CheckBox { ButtonPressed = settings.Interfaces.HasFlag(value) }).ToArray();
         var status = new Label();
+        var display = settings.Display;
+        var appearance = new Button();
+        appearance.Pressed += () => ShowAppearancePreview(display, choice => display = choice, appearance);
+        var storage = new Button();
+        storage.Pressed += () => _ = ShowSetupStorage(EnabledInterfaces());
+        var restore = new Button { Visible = previous is null || repeat };
+        restore.Pressed += () => ShowDataTools(previous);
         var save = new Button();
         var back = new Button { Visible = previous is not null };
 
@@ -144,14 +185,17 @@ public partial class ProfilesScreen : CenterContainer
             _content.AddChild(check);
         _content.AddChild(startupLabel);
         _content.AddChild(startup);
+        _content.AddChild(appearance);
+        _content.AddChild(storage);
         _content.AddChild(status);
         _content.AddChild(save);
+        _content.AddChild(restore);
         _content.AddChild(back);
         var exit = AddExit();
 
         void RefreshText()
         {
-            title.Text = editing is null ? T("Configura tu perfil", "Set up your profile") : T("Ajustes del perfil", "Profile settings");
+            title.Text = editing is null || repeat ? T("Configura tu perfil", "Set up your profile") : T("Ajustes del perfil", "Profile settings");
             languageLabel.Text = T("Idioma", "Language");
             name.PlaceholderText = T("Nombre del perfil", "Profile name");
             if (keyboard is not null)
@@ -159,8 +203,12 @@ public partial class ProfilesScreen : CenterContainer
             interfaceLabel.Text = T("Interfaces habilitadas", "Enabled interfaces");
             startupLabel.Text = T("Interfaz de inicio", "Startup interface");
             save.Text = T("Guardar perfil", "Save profile");
+            appearance.Text = T("Apariencia", "Appearance");
+            storage.Text = T("Recursos de las interfaces", "Interface resources");
+            restore.Text = T("Restaurar respaldo", "Restore backup");
             back.Text = T("Volver", "Back");
             exit.Text = T("Salir", "Exit");
+            RefreshInputHints();
             startup.Clear();
             for (int index = 0; index < Interfaces.Length; index++)
             {
@@ -182,6 +230,7 @@ public partial class ProfilesScreen : CenterContainer
             }
             startup.Disabled = startup.ItemCount == 0;
             save.Disabled = startup.Disabled;
+            storage.Disabled = startup.Disabled;
             status.Text = startup.Disabled ? T("Activa al menos una interfaz.", "Enable at least one interface.") : "";
         }
 
@@ -204,16 +253,9 @@ public partial class ProfilesScreen : CenterContainer
                 return;
             }
 
-            LauncherInterface enabled = 0;
-            for (int index = 0; index < Interfaces.Length; index++)
-            {
-                if (checks[index].ButtonPressed)
-                    enabled |= Interfaces[index];
-            }
-
             try
             {
-                var updated = new ProfileSettings(_language, enabled, startupChoice);
+                var updated = new ProfileSettings(_language, EnabledInterfaces(), startupChoice) { Display = display };
                 if (editing is null)
                     _store.CreateAndActivate(name.Text, updated);
                 else
@@ -229,15 +271,40 @@ public partial class ProfilesScreen : CenterContainer
 
         RefreshText();
         languagePicker.GrabFocus();
+
+        LauncherInterface EnabledInterfaces()
+        {
+            LauncherInterface enabled = 0;
+            for (int index = 0; index < Interfaces.Length; index++)
+            {
+                if (checks[index].ButtonPressed)
+                    enabled |= Interfaces[index];
+            }
+            return enabled;
+        }
     }
 
     private void ClearScreen()
     {
+        RefreshInputHints();
+        TransitionScreen();
         foreach (Node child in _content.GetChildren())
         {
             _content.RemoveChild(child);
             child.QueueFree();
         }
+        _form.ScrollVertical = 0;
+    }
+
+    private void RefreshFormSize()
+    {
+        Vector2 viewport = GetViewportRect().Size;
+        Vector2 minimum = _content.GetCombinedMinimumSize();
+        float maxHeight = Mathf.Max(1, viewport.Y - 64);
+        float scrollbar = minimum.Y > maxHeight ? _form.GetVScrollBar().GetCombinedMinimumSize().X : 0;
+        _form.CustomMinimumSize = new Vector2(
+            Mathf.Min(minimum.X + scrollbar, Mathf.Max(1, viewport.X - 32)),
+            Mathf.Min(minimum.Y, maxHeight));
     }
 
     private Button AddExit() => AddButton(T("Salir", "Exit"), () => GetTree().Quit());

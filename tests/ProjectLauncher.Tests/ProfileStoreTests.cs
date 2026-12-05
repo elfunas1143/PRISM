@@ -64,12 +64,12 @@ public sealed class ProfileStoreTests : IDisposable
         using var connection = new SqliteConnection($"Data Source={Database};Pooling=False");
         connection.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "PRAGMA user_version=3;";
+        command.CommandText = "PRAGMA user_version=999;";
         command.ExecuteNonQuery();
 
         Assert.Throws<UnsupportedSchemaException>(() => new ProfileStore(Database));
         command.CommandText = "PRAGMA user_version;";
-        Assert.Equal(3L, command.ExecuteScalar());
+        Assert.Equal(999L, command.ExecuteScalar());
     }
 
     [Theory]

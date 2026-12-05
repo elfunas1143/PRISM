@@ -4,3 +4,7 @@ Las especificaciones funcionales de los documentos son la línea base acordada; 
 ## 2026-12-05 · YouTube para uso personal
 
 El usuario pide incorporar reproducción con embed oculto y descargas, tomando Bookshelf como referencia. Se mantiene el alcance previo de música y video y se programa el trabajo en las fases 8 y 9. Se localizó el código de Bookshelf y se identificó su asistente de clips locales, que obtiene sus propios binarios y verifica su suma. La viabilidad de ambas funciones en Godot sigue pendiente de prueba. Documentos afectados: MULTIMEDIA.md, MUSIC_LIBRARY.md, VIDEO_PLAYER.md y TECHNICAL_PENDING.md.
+
+## 2026-12-05 · Ajustes y portabilidad
+
+La apariencia pertenece al perfil activo y los controles son compartidos por los perfiles locales. La convención puede cambiarse globalmente. Los respaldos usan SQLite para capturar una copia consistente de la biblioteca, perfiles y ajustes. Los archivos de juegos y multimedia no forman parte del respaldo. El restablecimiento pide confirmación y conserva los respaldos exportados. [Respaldo en línea de Microsoft.Data.Sqlite](https://learn.microsoft.com/en-us/dotnet/standard/data/sqlite/backup)

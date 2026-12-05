@@ -65,6 +65,68 @@ public partial class ProfilesScreen
             for (int frame = 0; frame < 180 && _library.ListPage().Entries.Count == 0; frame++)
                 await Frame();
             Require(_library.ListPage().Entries.Single().Title == "ControllerFixture", "controller confirms real library import");
+            await Until(() => _back is not null, "import screen has finished");
+            await Tap(JoyButton.Start);
+            await FocusAndConfirm("Repetir asistente", "Run setup again");
+            await FocusAndConfirm("Apariencia", "Appearance");
+            var appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            var preset = FindChildrenIn<OptionButton>(appearance).First();
+            preset.Select(1);
+            preset.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
+            appearance.GetOkButton().GrabFocus();
+            await Tap(JoyButton.A);
+            await FocusAndConfirm("Guardar perfil", "Save profile");
+            Require(_store.GetActiveProfile()?.Settings.Display == new DisplayPreferences(130, true, true, 60),
+                "repeated setup saves appearance to the same profile");
+            Require(Theme.DefaultFontSize == 20 && _display.ReduceMotion, "appearance is applied to the current UI");
+            Require(_store.ListProfiles().Count == 1, "repeating setup does not duplicate the profile");
+
+            await FocusAndConfirm("Controles", "Controls");
+            var controlPickers = FindChildrenIn<OptionButton>(_content).ToArray();
+            controlPickers[0].Select(1);
+            controlPickers[0].EmitSignal(OptionButton.SignalName.ItemSelected, 1);
+            controlPickers[1].Select((int)ControllerSymbols.Nintendo);
+            await FocusAndConfirm("Guardar controles", "Save controls");
+            Require(_controls.Confirm == FaceButton.Right && _inputHints.Text.StartsWith("A ", StringComparison.Ordinal),
+                "eastern convention and Nintendo symbols update on save");
+            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await FocusAndConfirm("Recursos del juego", "Game resources");
+            await FocusAndConfirm("Añadir recurso", "Add resource");
+            string image = Path.Combine(directory, "fixture.png");
+            File.WriteAllBytes(image, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+pPm0AAAAASUVORK5CYII="));
+            FindChildrenIn<LineEdit>(_content).Single().Text = image;
+            await FocusAndConfirm("Guardar recurso", "Save resource");
+            await Until(() => _database.Resources.Usage().Bytes > 0 && _back is not null, "the game resource is copied and referenced");
+            await Tap(JoyButton.Start);
+            await FocusAndConfirm("Respaldo y restablecimiento", "Backup and reset");
+            await FocusAndConfirm("Crear respaldo", "Create backup");
+            string backup = Path.Combine(directory, "fixture.plbackup");
+            FindChildrenIn<LineEdit>(_content).Single().Text = backup;
+            await FocusAndConfirm("Exportar", "Export");
+            await Until(() => File.Exists(backup) && _back is not null, "backup exported through the UI");
+            await Tap(JoyButton.A);
+            await FocusAndConfirm("Restablecer todo", "Reset all");
+            var reset = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            Require(reset.GetCancelButton().HasFocus(), "reset defaults to cancellation");
+            await Tap(JoyButton.B);
+            Require(_store.GetActiveProfile() != null, "cancel leaves profiles untouched");
+            await FocusAndConfirm("Restablecer todo", "Reset all");
+            reset = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            reset.GetOkButton().GrabFocus();
+            await Tap(JoyButton.B);
+            Require(_store.GetActiveProfile() is null && _library.ListPage().Entries.Count == 0, "confirmed reset clears app data");
+
+            await FocusAndConfirm("Restaurar respaldo", "Restore backup");
+            await FocusAndConfirm("Restaurar un respaldo", "Restore a backup");
+            FindChildrenIn<LineEdit>(_content).Single().Text = backup;
+            await FocusAndConfirm("Restaurar", "Restore");
+            var restore = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            restore.GetOkButton().GrabFocus();
+            await Tap(JoyButton.A);
+            await Until(() => _store.GetActiveProfile()?.Id == profile.Id && _controls.Confirm == FaceButton.Right,
+                "first-run restore reloads the profile and control preferences");
+            Require(_library.ListPage().Entries.Count == 1, "restoring restores the library");
+            Require(_database.Resources.Usage() is { UniqueFiles: 0, MissingFiles: 1 }, "backup preserves the resource link and excludes bytes");
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -78,7 +140,14 @@ public partial class ProfilesScreen
         {
             var button = _content.GetChildren().OfType<Button>().Single(button => button.Text == spanish || button.Text == english);
             button.GrabFocus();
-            await Tap(JoyButton.A);
+            await Tap((JoyButton)_controls.Confirm);
+        }
+
+        async Task Until(Func<bool> condition, string checkpoint)
+        {
+            for (int frame = 0; frame < 120 && !condition(); frame++)
+                await Frame();
+            Require(condition(), checkpoint);
         }
 
         async Task Tap(JoyButton button)

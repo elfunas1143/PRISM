@@ -19,11 +19,13 @@ public enum LauncherLanguage
 
 public sealed record ProfileSettings(LauncherLanguage Language, LauncherInterface Interfaces, LauncherInterface StartupInterface)
 {
+    public DisplayPreferences Display { get; init; } = DisplayPreferences.Default;
     public static LauncherLanguage DetectLanguage(CultureInfo culture) =>
         culture.TwoLetterISOLanguageName == "es" ? LauncherLanguage.Spanish : LauncherLanguage.English;
 
     internal void Validate()
     {
+        Display.Validate();
         if (!Enum.IsDefined(Language))
             throw new ArgumentOutOfRangeException(nameof(Language));
         if (Interfaces == 0 || (Interfaces & ~LauncherInterface.All) != 0)

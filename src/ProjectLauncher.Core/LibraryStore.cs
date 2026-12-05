@@ -87,6 +87,17 @@ public sealed class LibraryStore
             throw new KeyNotFoundException();
     }
 
+    public IReadOnlyList<string> ListPlatforms()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT min(platform) FROM games GROUP BY platform_key ORDER BY platform_key;", connection);
+        using var reader = command.ExecuteReader();
+        var platforms = new List<string>();
+        while (reader.Read())
+            platforms.Add(reader.GetString(0));
+        return platforms;
+    }
+
     private ImportResult ImportMany(IEnumerable<GameImport> imports)
     {
         using var connection = _database.Open();

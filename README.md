@@ -3,6 +3,8 @@ Frontend independiente de videojuegos y multimedia para Windows 10/11, con modo 
 ## Inicio
 La compilación local abre el asistente inicial para crear un perfil. Desde Perfiles locales, abre Biblioteca de juegos para importar archivos o enlaces. Los perfiles y la biblioteca se guardan en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
 
+En **Perfiles locales** puedes repetir el asistente, cambiar los controles, gestionar respaldos y consultar almacenamiento. En **Biblioteca de juegos**, selecciona un registro y abre **Recursos del juego** para asociar archivos locales. Los respaldos guardan las asociaciones a recursos sin copiar sus archivos.
+
 ## Desarrollo en Windows x64
 
 Los scripts usan PowerShell y guardan herramientas y dependencias en la carpeta del proyecto.

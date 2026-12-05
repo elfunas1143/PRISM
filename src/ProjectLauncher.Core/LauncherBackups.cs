@@ -1,0 +1,136 @@
+using Microsoft.Data.Sqlite;
+
+namespace ProjectLauncher.Core;
+
+public sealed class LauncherBackups(LauncherDatabase database)
+{
+    public const string Extension = ".plbackup";
+
+    public void Export(string destination)
+    {
+        string path = BackupPath(destination);
+        string staged = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var source = database.Open())
+            using (var output = OpenFile(staged, SqliteOpenMode.ReadWriteCreate))
+                source.BackupDatabase(output);
+            File.Move(staged, path, overwrite: false);
+        }
+        finally
+        {
+            File.Delete(staged);
+        }
+    }
+
+    public void Restore(string backup)
+    {
+        string path = BackupPath(backup);
+        // Keep an independent snapshot so the bytes validated are the bytes restored.
+        string staged = database.FilePath + ".restore-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using var candidate = OpenFile(staged, SqliteOpenMode.ReadWriteCreate);
+            using (var source = OpenFile(path, SqliteOpenMode.ReadOnly))
+                source.BackupDatabase(candidate);
+            Validate(candidate);
+            using (var transaction = candidate.BeginTransaction())
+            {
+                LauncherDatabase.Migrate(candidate, transaction);
+                transaction.Commit();
+            }
+            using var live = database.Open();
+            candidate.BackupDatabase(live);
+        }
+        finally
+        {
+            File.Delete(staged);
+        }
+    }
+
+    public void Reset()
+    {
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var clear = new SqliteCommand("""
+            PRAGMA secure_delete = ON;
+            DELETE FROM app_state;
+            DELETE FROM control_preferences;
+            DELETE FROM game_media;
+            DELETE FROM media_objects;
+            DELETE FROM games;
+            DELETE FROM profiles;
+            """, connection, transaction);
+        clear.ExecuteNonQuery();
+        transaction.Commit();
+        database.Resources.PruneAfterWrite();
+    }
+
+    private static void Validate(SqliteConnection candidate)
+    {
+        using var signature = new SqliteCommand("PRAGMA application_id;", candidate);
+        using var version = new SqliteCommand("PRAGMA user_version;", candidate);
+        if (!Equals(signature.ExecuteScalar(), (long)LauncherDatabase.ApplicationId)
+            || version.ExecuteScalar() is not long sourceVersion
+            || sourceVersion < 3 || sourceVersion > LauncherDatabase.SchemaVersion)
+            throw new InvalidDataException("Unsupported launcher backup.");
+
+        using var expected = new SqliteConnection("Data Source=:memory:");
+        expected.Open();
+        using (var transaction = expected.BeginTransaction())
+        {
+            LauncherDatabase.Migrate(expected, transaction, (int)sourceVersion);
+            transaction.Commit();
+        }
+        if (!Schema(candidate).SequenceEqual(Schema(expected)))
+            throw new InvalidDataException("Unexpected launcher backup schema.");
+
+        using var integrity = new SqliteCommand("PRAGMA integrity_check(1);", candidate);
+        if (integrity.ExecuteScalar() is not "ok")
+            throw new InvalidDataException("Damaged launcher backup.");
+        using var references = new SqliteCommand("PRAGMA foreign_key_check;", candidate);
+        using var issues = references.ExecuteReader();
+        if (issues.Read())
+            throw new InvalidDataException("Damaged launcher backup.");
+    }
+
+    private static List<(string Name, string Sql)> Schema(SqliteConnection connection)
+    {
+        using var query = new SqliteCommand("""
+            SELECT name, coalesce(sql, '') FROM sqlite_schema ORDER BY name;
+            """, connection);
+        using var reader = query.ExecuteReader();
+        var schema = new List<(string, string)>();
+        while (reader.Read())
+            schema.Add((reader.GetString(0), reader.GetString(1)));
+        return schema;
+    }
+
+    private static SqliteConnection OpenFile(string path, SqliteOpenMode mode)
+    {
+        var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path, Mode = mode, Pooling = false
+        }.ToString());
+        try
+        {
+            connection.Open();
+            using var settings = new SqliteCommand("PRAGMA trusted_schema=OFF;", connection);
+            settings.ExecuteNonQuery();
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    private static string BackupPath(string path)
+    {
+        path = Path.GetFullPath(path.Trim());
+        if (!Path.GetExtension(path).Equals(Extension, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Unsupported backup extension.", nameof(path));
+        return path;
+    }
+}
