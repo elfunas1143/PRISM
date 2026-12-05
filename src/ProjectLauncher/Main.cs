@@ -14,6 +14,7 @@ public partial class Main : Node3D
             _box.Hide();
             GetNode<Label>("Caption").Hide();
             SetProcess(false);
+            LauncherInput.Configure();
             AddChild(new ProfilesScreen());
             return;
         }

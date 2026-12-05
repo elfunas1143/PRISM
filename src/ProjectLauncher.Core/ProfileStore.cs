@@ -4,51 +4,15 @@ namespace ProjectLauncher.Core;
 
 public sealed class ProfileStore
 {
-    private const int SchemaVersion = 1;
-    private readonly string _connectionString;
+    private readonly LauncherDatabase _database;
 
-    public ProfileStore(string path)
-    {
-        string absolutePath = Path.GetFullPath(path);
-        Directory.CreateDirectory(Path.GetDirectoryName(absolutePath)!);
-        _connectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = absolutePath,
-            ForeignKeys = true,
-            Pooling = false
-        }.ToString();
+    public ProfileStore(string path) : this(new LauncherDatabase(path)) { }
 
-        using var connection = Open();
-        using var transaction = connection.BeginTransaction(deferred: false);
-        using var version = Command(connection, "PRAGMA user_version;", transaction);
-        long currentVersion = (long)version.ExecuteScalar()!;
-        if (currentVersion > SchemaVersion)
-            throw new UnsupportedSchemaException();
-        if (currentVersion == 0)
-        {
-            using var migration = Command(connection, """
-                CREATE TABLE profiles (
-                    id INTEGER PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    language INTEGER NOT NULL CHECK(language IN (1, 2)),
-                    interfaces INTEGER NOT NULL CHECK(interfaces BETWEEN 1 AND 7),
-                    startup INTEGER NOT NULL CHECK(startup IN (1, 2, 4) AND (interfaces & startup) != 0)
-                );
-                CREATE TABLE app_state (
-                    id INTEGER PRIMARY KEY CHECK(id = 1),
-                    active_profile INTEGER NOT NULL REFERENCES profiles(id)
-                );
-                PRAGMA user_version = 1;
-                """, transaction);
-            migration.ExecuteNonQuery();
-        }
-
-        transaction.Commit();
-    }
+    internal ProfileStore(LauncherDatabase database) => _database = database;
 
     public LauncherProfile? GetActiveProfile()
     {
-        using var connection = Open();
+        using var connection = _database.Open();
         using var command = Command(connection, """
             SELECT p.id, p.name, p.language, p.interfaces, p.startup
             FROM profiles p JOIN app_state s ON s.active_profile = p.id
@@ -60,7 +24,7 @@ public sealed class ProfileStore
 
     public IReadOnlyList<LauncherProfile> ListProfiles()
     {
-        using var connection = Open();
+        using var connection = _database.Open();
         using var command = Command(connection, "SELECT id, name, language, interfaces, startup FROM profiles ORDER BY id;");
         using var reader = command.ExecuteReader();
         var profiles = new List<LauncherProfile>();
@@ -76,7 +40,7 @@ public sealed class ProfileStore
             throw new ArgumentOutOfRangeException(nameof(name));
         settings.Validate();
 
-        using var connection = Open();
+        using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
         using var insert = Command(connection, """
             INSERT INTO profiles(name, language, interfaces, startup)
@@ -93,14 +57,14 @@ public sealed class ProfileStore
 
     public void Activate(long id)
     {
-        using var connection = Open();
+        using var connection = _database.Open();
         SetActive(connection, id, null);
     }
 
     public void UpdateSettings(long id, ProfileSettings settings)
     {
         settings.Validate();
-        using var connection = Open();
+        using var connection = _database.Open();
         using var command = Command(connection, """
             UPDATE profiles SET language=$language, interfaces=$interfaces, startup=$startup WHERE id=$id;
             """);
@@ -108,21 +72,6 @@ public sealed class ProfileStore
         BindSettings(command, settings);
         if (command.ExecuteNonQuery() != 1)
             throw new KeyNotFoundException();
-    }
-
-    private SqliteConnection Open()
-    {
-        var connection = new SqliteConnection(_connectionString);
-        try
-        {
-            connection.Open();
-            return connection;
-        }
-        catch
-        {
-            connection.Dispose();
-            throw;
-        }
     }
 
     private static void SetActive(SqliteConnection connection, long id, SqliteTransaction? transaction)
@@ -153,5 +102,3 @@ public sealed class ProfileStore
         new ProfileSettings((LauncherLanguage)reader.GetInt32(2), (LauncherInterface)reader.GetInt32(3),
             (LauncherInterface)reader.GetInt32(4)));
 }
-
-public sealed class UnsupportedSchemaException : Exception;

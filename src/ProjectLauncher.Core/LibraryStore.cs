@@ -1,0 +1,182 @@
+using Microsoft.Data.Sqlite;
+
+namespace ProjectLauncher.Core;
+
+public enum GameSource { Windows = 1, Rom = 2, Cloud = 3 }
+
+public enum GameAvailability { LocalFile, MissingFile, SavedLink }
+
+public sealed record GameEntry(long Id, GameSource Source, string Location, string Title, string Platform, string Edition)
+{
+    public GameAvailability Availability => Source == GameSource.Cloud ? GameAvailability.SavedLink
+        : File.Exists(Location) ? GameAvailability.LocalFile : GameAvailability.MissingFile;
+}
+
+public sealed record GameImport(GameSource Source, string Location, string Platform, string Edition = "", string? Title = null);
+
+public sealed record ImportResult(int Added, int AlreadyPresent);
+
+public sealed record GamePage(IReadOnlyList<GameEntry> Entries, bool HasMore);
+
+public sealed class LibraryStore
+{
+    public const int PageSize = 25;
+    private const int TextLimit = 160;
+    private readonly LauncherDatabase _database;
+
+    internal LibraryStore(LauncherDatabase database) => _database = database;
+
+    public ImportResult Import(GameImport game) => ImportMany([game]);
+
+    public ImportResult ScanRomFolder(string folder, string platform, string extensions, bool includeSubfolders)
+    {
+        var allowed = extensions.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => value.TrimStart('.')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (allowed.Count == 0 || allowed.Any(value => value.Length == 0 || !value.All(char.IsAsciiLetterOrDigit)))
+            throw new ArgumentException("Invalid extensions.", nameof(extensions));
+        NormalizeRequired(platform, nameof(platform));
+
+        string location = RequireAbsolutePath(folder);
+        if (!Directory.Exists(location))
+            throw new DirectoryNotFoundException();
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = includeSubfolders,
+            IgnoreInaccessible = false,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        };
+        var imports = Directory.EnumerateFiles(location, "*", options)
+            .Where(path => allowed.Contains(Path.GetExtension(path).TrimStart('.')))
+            .Select(path => new GameImport(GameSource.Rom, path, platform));
+        return ImportMany(imports);
+    }
+
+    public GamePage ListPage(string search = "", int page = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(page);
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT id, source, location, title, platform, edition
+            FROM games
+            WHERE instr(title_key, $search) > 0
+            ORDER BY title_key, id LIMIT $limit OFFSET $offset;
+            """, connection);
+        command.Parameters.AddWithValue("$search", Fold(search.Trim()));
+        command.Parameters.AddWithValue("$limit", PageSize + 1);
+        command.Parameters.AddWithValue("$offset", (long)page * PageSize);
+        using var reader = command.ExecuteReader();
+        var entries = new List<GameEntry>();
+        while (reader.Read())
+            entries.Add(new GameEntry(reader.GetInt64(0), (GameSource)reader.GetInt32(1), reader.GetString(2),
+                reader.GetString(3), reader.GetString(4), reader.GetString(5)));
+        bool hasMore = entries.Count > PageSize;
+        if (hasMore)
+            entries.RemoveAt(PageSize);
+        return new GamePage(entries, hasMore);
+    }
+
+    public void UpdateTitle(long id, string title)
+    {
+        title = NormalizeRequired(title, nameof(title));
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("UPDATE games SET title=$title, title_key=$key WHERE id=$id;", connection);
+        command.Parameters.AddWithValue("$title", title);
+        command.Parameters.AddWithValue("$key", Fold(title));
+        command.Parameters.AddWithValue("$id", id);
+        if (command.ExecuteNonQuery() != 1)
+            throw new KeyNotFoundException();
+    }
+
+    private ImportResult ImportMany(IEnumerable<GameImport> imports)
+    {
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = new SqliteCommand("""
+            INSERT INTO games (source, location, location_key, title, title_key, platform, platform_key, edition, edition_key)
+            VALUES ($source, $location, $locationKey, $title, $titleKey, $platform, $platformKey, $edition, $editionKey)
+            ON CONFLICT(source, location_key, platform_key, edition_key) DO NOTHING;
+            """, connection, transaction);
+        int added = 0;
+        int existing = 0;
+        foreach (GameImport input in imports)
+        {
+            var (location, locationKey, defaultTitle) = ValidateLocation(input);
+            string title = NormalizeRequired(string.IsNullOrWhiteSpace(input.Title) ? defaultTitle : input.Title, nameof(input.Title));
+            string platform = input.Source == GameSource.Windows ? "Windows" : NormalizeRequired(input.Platform, nameof(input.Platform));
+            string edition = input.Edition.Trim();
+            if (edition.Length > TextLimit)
+                throw new ArgumentException("Invalid edition.", nameof(input.Edition));
+
+            command.Parameters.Clear();
+            command.Parameters.AddWithValue("$source", (int)input.Source);
+            command.Parameters.AddWithValue("$location", location);
+            command.Parameters.AddWithValue("$locationKey", locationKey);
+            command.Parameters.AddWithValue("$title", title);
+            command.Parameters.AddWithValue("$titleKey", Fold(title));
+            command.Parameters.AddWithValue("$platform", platform);
+            command.Parameters.AddWithValue("$platformKey", Fold(platform));
+            command.Parameters.AddWithValue("$edition", edition);
+            command.Parameters.AddWithValue("$editionKey", Fold(edition));
+            if (command.ExecuteNonQuery() == 1)
+                added++;
+            else
+                existing++;
+        }
+        transaction.Commit();
+        return new ImportResult(added, existing);
+    }
+
+    private static (string Location, string Key, string DefaultTitle) ValidateLocation(GameImport input)
+    {
+        if (!Enum.IsDefined(input.Source))
+            throw new ArgumentOutOfRangeException(nameof(input.Source));
+
+        if (input.Source == GameSource.Cloud)
+        {
+            if (!Uri.TryCreate(input.Location.Trim(), UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
+                || uri.UserInfo.Length != 0 || uri.Host.Length == 0)
+                throw new ArgumentException("An HTTP or HTTPS link is required.", nameof(input.Location));
+            return (uri.AbsoluteUri, uri.AbsoluteUri, Shorten(uri.IdnHost));
+        }
+
+        string path = RequireAbsolutePath(input.Location);
+        string extension = Path.GetExtension(path);
+        if (input.Source == GameSource.Windows &&
+            !extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) &&
+            !extension.Equals(".lnk", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("An EXE or LNK is required.", nameof(input.Location));
+        if (!File.Exists(path))
+            throw new FileNotFoundException();
+
+        string locationKey = OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+        string name = Path.GetFileNameWithoutExtension(path);
+        return (path, locationKey, Shorten(string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name));
+    }
+
+    private static string RequireAbsolutePath(string location)
+    {
+        string path = location.Trim();
+        if (!Path.IsPathFullyQualified(path))
+            throw new ArgumentException("An absolute path is required.", nameof(location));
+        return Path.GetFullPath(path);
+    }
+
+    private static string NormalizeRequired(string value, string parameter)
+    {
+        string result = value.Trim();
+        if (result.Length is < 1 or > TextLimit)
+            throw new ArgumentException("Invalid text length.", parameter);
+        return result;
+    }
+
+    private static string Fold(string value) => value.Normalize().ToUpperInvariant();
+
+    private static string Shorten(string value)
+    {
+        if (value.Length <= TextLimit)
+            return value;
+        int length = char.IsHighSurrogate(value[TextLimit - 1]) ? TextLimit - 1 : TextLimit;
+        return value[..length];
+    }
+}

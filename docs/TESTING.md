@@ -1,5 +1,5 @@
 # Criterios de aceptación
-Matrices por fase: [Fase 0](PHASE_0.md), [Fase 1](PHASE_1.md).
+Matrices por fase: [Fase 0](PHASE_0.md), [Fase 1](PHASE_1.md), [Fase 2](PHASE_2.md).
 Cada requisito debe vincularse a una tarea y prueba o evidencia manual. Codex debe ampliar matriz trazable con IDs estables antes de implementar cada fase. Ejecutar build y pruebas relevantes, registrar comando, resultado y limitaciones. No inventar pruebas visuales/hardware.
 - Biblioteca: importar versiones separadas, confirmar coincidencias, preservar edición manual, conservar registros ausentes, instalación/tienda, filtros y estadísticas; probar offline y fallos de API.
 - Datos: deduplicar, no borrar recursos referenciados, restaurar respaldo, migrar sin pérdida, mover carpeta, reanudar cola, separar perfiles.

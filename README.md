@@ -1,7 +1,7 @@
 # Project Launcher (nombre provisional)
 Frontend independiente de videojuegos y multimedia para Windows 10/11, con modo escritorio y consola opcional, inspirado en iiSU, Cocoon, XOrA y XMB. No depende de Playnite ni sustituye permanentemente Windows. Tres interfaces iniciales con biblioteca compartida. Español e inglés. Código abierto previsto; licencia definitiva y publicación pendientes de aprobación. Uso personal inicial compatible con futura distribución.
 ## Inicio
-La compilación local abre el asistente inicial para crear un perfil. Guarda los perfiles en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
+La compilación local abre el asistente inicial para crear un perfil. Desde Perfiles locales, abre Biblioteca de juegos para importar archivos o enlaces. Los perfiles y la biblioteca se guardan en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
 
 ## Desarrollo en Windows x64
 

@@ -3,6 +3,7 @@
 $export = Join-Path $BuildRoot "portable-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
 New-Item -ItemType Directory -Force $export | Out-Null
 $exe = Join-Path $export 'ProjectLauncher.exe'
+$oldDataPath = $env:PROJECT_LAUNCHER_DATA
 Push-Location $LauncherRoot
 try {
     Invoke-Checked $Godot @('--headless', '--path', $LauncherRoot, '--export-release', 'Windows Desktop', $exe, '--log-file', (Join-Path $export 'export.log'))
@@ -20,6 +21,16 @@ try {
     if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $startupLog -SimpleMatch 'PROJECT_LAUNCHER_STARTUP_OK' -Quiet)) {
         throw 'El ejecutable exportado no pudo abrir la base de datos y el asistente.'
     }
+    $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("controller-test-" + [Guid]::NewGuid().ToString('N'))
+    $controllerLog = Join-Path $export 'controller.log'
+    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 400 --log-file "{0}" -- --controller-smoke' -f $controllerLog) -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'La comprobación del mando no terminó.' }
+    if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $controllerLog -SimpleMatch 'PROJECT_LAUNCHER_CONTROLLER_OK' -Quiet)) {
+        throw 'El ejecutable exportado no pasó la comprobación de mando y biblioteca.'
+    }
     Write-Output $exe
 }
-finally { Pop-Location }
+finally {
+    $env:PROJECT_LAUNCHER_DATA = $oldDataPath
+    Pop-Location
+}

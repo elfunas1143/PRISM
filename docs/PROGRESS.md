@@ -1,5 +1,5 @@
 # Estado inicial
-Planificación inicial disponible. Fase 0 verificada. Fase 1 en curso con el primer incremento de perfiles y persistencia verificado. Fases 2–12 pendientes. Ver [validaciones pendientes](TECHNICAL_PENDING.md).
+Fase 0 verificada. Fase 1 con persistencia y corrección de mando verificadas por software, pendiente de comprobación física y de las funciones dependientes del asistente. Fase 2 en curso con importación manual verificada. Fases 3–12 pendientes. Ver [validaciones pendientes](TECHNICAL_PENDING.md).
 ## Registro de incrementos
 Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, commit, bloqueos, decisiones y siguiente paso. Distinguir pendiente, en curso, implementado sin verificar, verificado y bloqueado. Mantener lista de pruebas manuales para usuario sin exigir edición de código.
 
@@ -21,3 +21,11 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Package.ps1` produjo `build/portable-cbde82b0/ProjectLauncher.exe`. Pasó la comprobación exportada del arranque con SQLite. En la prueba visual se creó un perfil ficticio con teclado y ratón, se cerró y reabrió en la misma carpeta de prueba, y se observó el perfil activo. Tab movió el foco al botón Nuevo perfil. El perfil de prueba se guardó en `build/`, separado de los datos que creará el ejecutable al abrirlo normalmente.
 - Pendientes de este frente: navegación con mando físico, teclado virtual, accesibilidad completa y las etapas del asistente que dependen de biblioteca, respaldo, recursos e interfaces. [Matriz de fase 1](PHASE_1.md)
 - YouTube con embed oculto y descargas registrado en el alcance de las fases 8 y 9, con Bookshelf como referencia. [Decisión de producto](DECISIONS.md)
+
+### 2026-12-05 · Corrección del mando y primer incremento de fase 2
+
+- La prueba del usuario encontró que el mando solo movía el foco. Se comprobó que Godot 4.6.3 asignaba la cruceta al movimiento, mientras que confirmar y volver carecían de asignaciones de mando. Ahora el botón inferior confirma, el derecho vuelve o cancela, y el stick izquierdo navega. Los campos editables incluyen teclado en pantalla.
+- `Test.ps1 -Desktop` superó 15 pruebas .NET y las comprobaciones de Godot, Windows y WebView2. La comprobación adicional de Godot inyecta eventos de un segundo dispositivo y verifica menús, stick, teclado con A y B, guardado de perfil y una importación EXE sintética en la interfaz real. `Run.ps1 -Compatibility -Smoke` pasó con OpenGL. Queda por repetir la comprobación con el mando físico del usuario.
+- La biblioteca compartida importa EXE, LNK, ROM/ISO, carpetas de ROM con filtro por extensiones y enlaces cloud. Permite buscar y editar títulos. Conserva registros ausentes y distingue ediciones. Cinco pruebas nuevas cubren migración, perfiles compartidos, deduplicación, edición, archivos ausentes, escaneo, enlaces y paginación.
+- `Package.ps1` generó `build/portable-962d1f86/ProjectLauncher.exe` y comprobó el arranque, el mando y la importación en el ejecutable exportado. Se copió la base del portátil anterior con la API de respaldo de SQLite y se ejecutó la migración en la copia. Se preservaron todos los perfiles y la selección activa. La base original sigue en la versión 1.
+- Pendientes de fase 2: tiendas, metadatos y su confirmación, recursos, almacenamiento y cola offline. El equipo tiene Steam instalado y manifiestos disponibles para probar la importación local. [Matriz de fase 2](PHASE_2.md)

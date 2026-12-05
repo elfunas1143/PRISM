@@ -1,0 +1,215 @@
+using Godot;
+using ProjectLauncher.Core;
+using System.IO;
+
+public partial class ProfilesScreen
+{
+    private void ShowLibrary(LauncherProfile active, string search = "", int page = 0)
+    {
+        var results = _library.ListPage(search, page);
+        ClearScreen();
+        _back = () => ShowProfiles(active);
+        AddHeading(T("Biblioteca de juegos", "Game library"));
+        var query = AddTextField(T("Buscar por título", "Search by title"), search, 160);
+        query.TextSubmitted += text => ShowLibrary(active, text);
+        AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text));
+
+        var list = new ItemList { CustomMinimumSize = new Vector2(0, 240) };
+        foreach (GameEntry game in results.Entries)
+        {
+            string edition = game.Edition.Length == 0 ? "" : " · " + game.Edition;
+            string availability = game.Availability switch
+            {
+                GameAvailability.LocalFile => T("Archivo local", "Local file"),
+                GameAvailability.MissingFile => T("Archivo ausente", "Missing file"),
+                _ => T("Enlace guardado", "Saved link")
+            };
+            list.AddItem($"{game.Title} · {game.Platform}{edition} · {availability}");
+        }
+        _content.AddChild(list);
+        if (list.ItemCount > 0)
+            list.Select(0);
+        else
+            _content.AddChild(new Label { Text = T("Sin juegos en esta vista.", "No games in this view.") });
+
+        var pagination = new HBoxContainer();
+        var previousPage = new Button { Text = T("Anterior", "Previous"), Disabled = page == 0 };
+        var nextPage = new Button { Text = T("Siguiente", "Next"), Disabled = !results.HasMore };
+        previousPage.Pressed += () => ShowLibrary(active, search, page - 1);
+        nextPage.Pressed += () => ShowLibrary(active, search, page + 1);
+        pagination.AddChild(previousPage);
+        pagination.AddChild(new Label { Text = (page + 1).ToString() });
+        pagination.AddChild(nextPage);
+        _content.AddChild(pagination);
+
+        var edit = AddButton(T("Editar título", "Edit title"), () =>
+        {
+            int[] selected = list.GetSelectedItems();
+            if (selected.Length > 0)
+                ShowTitleEditor(active, results.Entries[selected[0]], search);
+        });
+        edit.Disabled = list.ItemCount == 0;
+        list.ItemActivated += index => ShowTitleEditor(active, results.Entries[(int)index], search);
+        var import = AddButton(T("Añadir juego", "Add game"), () => ShowImportMenu(active));
+        AddButton(T("Volver a perfiles", "Back to profiles"), () => ShowProfiles(active));
+        if (list.ItemCount > 0)
+            list.GrabFocus();
+        else
+            import.GrabFocus();
+    }
+
+    private void ShowImportMenu(LauncherProfile active)
+    {
+        ClearScreen();
+        _back = () => ShowLibrary(active);
+        AddHeading(T("Importación manual", "Manual import"));
+        var first = AddButton(T("Ejecutable o acceso directo", "Executable or shortcut"), () => ShowImport(active, GameSource.Windows));
+        AddButton(T("ROM o imagen de disco", "ROM or disk image"), () => ShowImport(active, GameSource.Rom));
+        AddButton(T("Carpeta de ROM", "ROM folder"), () => ShowImport(active, GameSource.Rom, folder: true));
+        AddButton(T("Enlace cloud", "Cloud link"), () => ShowImport(active, GameSource.Cloud));
+        AddButton(T("Volver", "Back"), () => ShowLibrary(active));
+        first.GrabFocus();
+    }
+
+    private void ShowImport(LauncherProfile active, GameSource source, bool folder = false)
+    {
+        ClearScreen();
+        _back = () => ShowImportMenu(active);
+        AddHeading(folder ? T("Importar carpeta de ROM", "Import ROM folder") : source switch
+        {
+            GameSource.Windows => T("Importar juego de Windows", "Import Windows game"),
+            GameSource.Rom => T("Importar ROM o disco", "Import ROM or disc"),
+            _ => T("Importar enlace cloud", "Import cloud link")
+        });
+
+        var location = AddTextField(source == GameSource.Cloud ? "https://" :
+            T(folder ? "Ruta de carpeta" : "Ruta del archivo", folder ? "Folder path" : "File path"));
+        if (source != GameSource.Cloud)
+            AddButton(T("Explorar…", "Browse…"), () => SelectPath(location, source, folder));
+        var platform = source == GameSource.Windows ? null : AddTextField(T("Plataforma", "Platform"), maxLength: 160);
+        var title = folder ? null : AddTextField(T("Título (opcional)", "Title (optional)"), maxLength: 160);
+        var edition = folder ? null : AddTextField(T("Edición (opcional)", "Edition (optional)"), maxLength: 160);
+        LineEdit? extensions = null;
+        CheckBox? recursive = null;
+        if (folder)
+        {
+            extensions = AddTextField(T("Extensiones separadas por comas", "Comma-separated extensions"), "nes,sfc,gba,iso,chd");
+            recursive = new CheckBox { Text = T("Incluir subcarpetas", "Include subfolders") };
+            _content.AddChild(recursive);
+        }
+
+        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _content.AddChild(status);
+        var submit = new Button { Text = T("Importar", "Import") };
+        _content.AddChild(submit);
+        var back = AddButton(T("Volver a la biblioteca", "Back to library"), () => ShowLibrary(active));
+        submit.Pressed += async () =>
+        {
+            string value = location.Text;
+            string platformValue = platform?.Text ?? "Windows";
+            string extensionValue = extensions?.Text ?? "";
+            bool recurse = recursive?.ButtonPressed == true;
+            var entry = new GameImport(source, value, platformValue, edition?.Text ?? "", title?.Text);
+            submit.Disabled = back.Disabled = true;
+            _back = null;
+            status.Text = T("Importando…", "Importing…");
+            try
+            {
+                ImportResult result = await Task.Run(() => folder
+                    ? _library.ScanRomFolder(value, platformValue, extensionValue, recurse)
+                    : _library.Import(entry));
+                status.Text = result.Added == 0 && result.AlreadyPresent == 0
+                    ? T("No se encontraron archivos con esas extensiones.", "No files matched those extensions.")
+                    : T($"Añadidos: {result.Added}. Ya en biblioteca: {result.AlreadyPresent}.",
+                        $"Added: {result.Added}. Already in library: {result.AlreadyPresent}.");
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Library import failed ({error.GetType().Name}).");
+                status.Text = error switch
+                {
+                    FileNotFoundException or DirectoryNotFoundException => T("No se encontró el archivo o la carpeta.", "The file or folder was not found."),
+                    ArgumentException => T("Revisa la ruta o enlace y los datos requeridos.", "Check the path or link and required fields."),
+                    _ => T("No se pudo completar la importación.", "Could not complete the import.")
+                };
+            }
+            finally
+            {
+                submit.Disabled = back.Disabled = false;
+                _back = () => ShowImportMenu(active);
+                back.GrabFocus();
+            }
+        };
+
+        location.GrabFocus();
+    }
+
+    private void ShowTitleEditor(LauncherProfile active, GameEntry entry, string search)
+    {
+        ClearScreen();
+        _back = () => ShowLibrary(active, search);
+        AddHeading(T("Editar título", "Edit title"));
+        var title = AddTextField(T("Título", "Title"), entry.Title, 160);
+        var status = new Label();
+        _content.AddChild(status);
+        AddButton(T("Guardar", "Save"), () =>
+        {
+            try
+            {
+                _library.UpdateTitle(entry.Id, title.Text);
+                ShowLibrary(active, search);
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Title update failed ({error.GetType().Name}).");
+                status.Text = T("No se pudo guardar. Escribe un título válido.", "Could not save. Enter a valid title.");
+            }
+        });
+        AddButton(T("Volver", "Back"), () => ShowLibrary(active, search));
+        title.GrabFocus();
+    }
+
+    private void AddHeading(string text)
+    {
+        var heading = new Label { Text = text };
+        heading.AddThemeFontSizeOverride("font_size", 28);
+        _content.AddChild(heading);
+    }
+
+    private LineEdit AddTextField(string caption, string value = "", int maxLength = 0)
+    {
+        _content.AddChild(new Label { Text = caption });
+        var row = new HBoxContainer();
+        var field = new LineEdit
+        {
+            Text = value, MaxLength = maxLength, PlaceholderText = caption, SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
+        row.AddChild(field);
+        row.AddChild(TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish));
+        _content.AddChild(row);
+        return field;
+    }
+
+    private void SelectPath(LineEdit location, GameSource source, bool folder)
+    {
+        var dialog = new FileDialog
+        {
+            Access = FileDialog.AccessEnum.Filesystem,
+            FileMode = folder ? FileDialog.FileModeEnum.OpenDir : FileDialog.FileModeEnum.OpenFile,
+            UseNativeDialog = false
+        };
+        if (source == GameSource.Windows)
+            dialog.AddFilter("*.exe,*.lnk", T("Ejecutables y accesos directos", "Executables and shortcuts"));
+        dialog.FileSelected += path => location.Text = path;
+        dialog.DirSelected += path => location.Text = path;
+        dialog.VisibilityChanged += () =>
+        {
+            if (dialog.Visible)
+                return;
+            dialog.QueueFree();
+            location.GrabFocus();
+        };
+        location.AddChild(dialog);
+        dialog.PopupCenteredRatio(0.75f);
+    }
+}

@@ -10,7 +10,17 @@ public partial class ProfilesScreen : CenterContainer
 
     private readonly VBoxContainer _content = new() { CustomMinimumSize = new Vector2(440, 0) };
     private ProfileStore _store = null!;
+    private LibraryStore _library = null!;
     private LauncherLanguage _language = ProfileSettings.DetectLanguage(CultureInfo.CurrentUICulture);
+    private Action? _back;
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (_back is null || !input.IsActionPressed("ui_cancel"))
+            return;
+        GetViewport().SetInputAsHandled();
+        _back();
+    }
 
     public override void _Ready()
     {
@@ -23,12 +33,19 @@ public partial class ProfilesScreen : CenterContainer
         {
             string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")
                 ?? Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "data");
-            _store = new ProfileStore(Path.Combine(directory, "launcher.sqlite"));
+            var database = new LauncherDatabase(Path.Combine(directory, "launcher.sqlite"));
+            _store = database.Profiles;
+            _library = database.Library;
             var active = _store.GetActiveProfile();
             if (active is null)
                 ShowEditor();
             else
                 ShowProfiles(active);
+
+            if (OS.GetCmdlineUserArgs().Contains("--controller-smoke") && active is null
+                && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
+                && Path.GetFileName(directory).StartsWith("controller-test-", StringComparison.Ordinal))
+                _ = RunControllerSmoke();
 
             if (OS.GetCmdlineUserArgs().Contains("--startup-smoke"))
             {
@@ -52,6 +69,7 @@ public partial class ProfilesScreen : CenterContainer
     private void ShowProfiles(LauncherProfile active)
     {
         _language = active.Settings.Language;
+        _back = null;
         ClearScreen();
         var title = new Label { Text = T("Perfiles locales", "Local profiles") };
         title.AddThemeFontSizeOverride("font_size", 28);
@@ -84,6 +102,7 @@ public partial class ProfilesScreen : CenterContainer
                 picker.Select(Enumerable.Range(0, picker.ItemCount).First(i => picker.GetItemMetadata(i).AsInt64() == active.Id));
             }
         };
+        AddButton(T("Biblioteca de juegos", "Game library"), () => ShowLibrary(active));
         AddButton(T("Nuevo perfil", "New profile"), () => ShowEditor(previous: active));
         AddButton(T("Ajustes del perfil", "Profile settings"), () => ShowEditor(editing: active, previous: active));
         _content.AddChild(errorLabel);
@@ -104,6 +123,7 @@ public partial class ProfilesScreen : CenterContainer
         languagePicker.AddItem("English");
         languagePicker.Select(System.Array.IndexOf(Languages, _language));
         var name = new LineEdit { MaxLength = 64, Text = editing?.Name ?? "", Editable = editing is null };
+        var keyboard = editing is null ? TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish) : null;
         var interfaceLabel = new Label();
         var startupLabel = new Label();
         var startup = new OptionButton();
@@ -117,6 +137,8 @@ public partial class ProfilesScreen : CenterContainer
         _content.AddChild(languageLabel);
         _content.AddChild(languagePicker);
         _content.AddChild(name);
+        if (keyboard is not null)
+            _content.AddChild(keyboard);
         _content.AddChild(interfaceLabel);
         foreach (var check in checks)
             _content.AddChild(check);
@@ -132,6 +154,8 @@ public partial class ProfilesScreen : CenterContainer
             title.Text = editing is null ? T("Configura tu perfil", "Set up your profile") : T("Ajustes del perfil", "Profile settings");
             languageLabel.Text = T("Idioma", "Language");
             name.PlaceholderText = T("Nombre del perfil", "Profile name");
+            if (keyboard is not null)
+                TextEntry.UpdateLabel(keyboard, _language == LauncherLanguage.Spanish);
             interfaceLabel.Text = T("Interfaces habilitadas", "Enabled interfaces");
             startupLabel.Text = T("Interfaz de inicio", "Startup interface");
             save.Text = T("Guardar perfil", "Save profile");
@@ -169,7 +193,8 @@ public partial class ProfilesScreen : CenterContainer
         startup.ItemSelected += _ => startupChoice = (LauncherInterface)startup.GetSelectedId();
         foreach (var check in checks)
             check.Toggled += _ => RefreshText();
-        back.Pressed += () => ShowProfiles(previous!);
+        _back = previous is null ? null : () => ShowProfiles(previous);
+        back.Pressed += () => _back?.Invoke();
         save.Pressed += () =>
         {
             if (string.IsNullOrWhiteSpace(name.Text))
