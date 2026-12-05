@@ -1,7 +1,21 @@
 # Project Launcher (nombre provisional)
 Frontend independiente de videojuegos y multimedia para Windows 10/11, con modo escritorio y consola opcional, inspirado en iiSU, Cocoon, XOrA y XMB. No depende de Playnite ni sustituye permanentemente Windows. Tres interfaces iniciales con biblioteca compartida. Español e inglés. Código abierto previsto; licencia definitiva y publicación pendientes de aprobación. Uso personal inicial compatible con futura distribución.
 ## Inicio
-Extrae este paquete en una carpeta de trabajo en tu PC. Abre esa carpeta en Codex y envía el contenido de INITIAL_PROMPT.md. Codex debe preparar el entorno y el repositorio. Este paquete contiene especificaciones, no código ejecutable.
+La primera compilación local abre una escena de diagnóstico 3D. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
+
+## Desarrollo en Windows x64
+
+Los scripts usan PowerShell y guardan herramientas y dependencias en la carpeta del proyecto.
+
+| Script | Función |
+| --- | --- |
+| `scripts/Setup.ps1` | Descarga y verifica el SDK y Godot .NET |
+| `scripts/Build.ps1 -Restore` | Restaura dependencias fijadas y compila |
+| `scripts/Test.ps1 -Desktop` | Ejecuta pruebas y valida Godot con ventana y WebView2 |
+| `scripts/Run.ps1` | Abre el proyecto con Forward+ |
+| `scripts/Run.ps1 -Compatibility` | Abre el proyecto con OpenGL |
+| `scripts/Package.ps1` | Exporta y prueba un ejecutable portátil en `build/` |
+| `scripts/Diagnose.ps1` | Muestra las versiones detectadas y la arquitectura |
 ## Índice
 - PROJECT, REQUIREMENTS, DECISIONS: alcance y reglas generales.
 - INTERFACE_GRID, INTERFACE_SHELF, INTERFACE_XMB: experiencia visual.

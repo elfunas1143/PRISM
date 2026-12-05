@@ -1,0 +1,12 @@
+# Dependencias de la fase 0
+
+| Componente | Versión | Condiciones y alcance |
+| --- | --- | --- |
+| .NET SDK Windows x64 | 10.0.404 | El script verifica SHA-512 contra los metadatos de Microsoft. El SDK y sus componentes incluyen avisos propios. [Distribución de .NET](https://learn.microsoft.com/en-us/dotnet/core/install/windows) |
+| Godot .NET y plantillas x64 | 4.6.3 | MIT. Distribuir avisos de Godot y terceros cuando se autorice empaquetar para terceros. [Licencia de Godot](https://godotengine.org/license/) |
+| Microsoft.Data.Sqlite | 10.0.12 | MIT para el wrapper. El paquete trae dependencias nativas de SQLite y SQLitePCLRaw que requieren revisar sus avisos. [Paquete Microsoft.Data.Sqlite](https://www.nuget.org/packages/Microsoft.Data.Sqlite/10.0.12) |
+| LibVLCSharp / VideoLAN.LibVLC.Windows | 3.10.2 / 3.0.24 | LGPL-2.1-or-later indicado por VideoLAN. Inventariar plugins, códecs y avisos antes de distribuirlos. [LibVLCSharp](https://www.nuget.org/packages/LibVLCSharp/3.10.2), [LibVLC para Windows](https://www.nuget.org/packages/VideoLAN.LibVLC.Windows/3.0.24) |
+| WebView2 | SDK 1.0.3537.50, runtime Evergreen instalado | SDK de Microsoft con condiciones propias. La prueba utiliza el runtime del sistema. [Distribución de WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) |
+| xUnit y VSTest | Versiones en el lock de pruebas | Se usan en desarrollo. [xUnit](https://www.nuget.org/packages/xunit/2.9.3), [Test SDK](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/17.14.1) |
+
+El portátil de fase 0 contiene la escena Godot. SQLite, LibVLC y WebView2 se ejercitan con componentes de prueba separados. La licencia del código propio y el inventario completo de avisos para un lanzamiento público siguen pendientes.

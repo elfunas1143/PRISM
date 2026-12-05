@@ -1,0 +1,23 @@
+using Godot;
+
+public partial class Main : Node3D
+{
+    private MeshInstance3D _box = null!;
+
+    public override void _Ready()
+    {
+        _box = GetNode<MeshInstance3D>("Box");
+        if (!OS.GetCmdlineUserArgs().Contains("--engine-smoke"))
+            return;
+
+        bool ready = _box.Mesh is BoxMesh && GetViewport().GetCamera3D()?.Current == true;
+        if (ready)
+            GD.Print("PROJECT_LAUNCHER_ENGINE_OK");
+        GetTree().Quit(ready ? 0 : 1);
+    }
+
+    public override void _Process(double delta)
+    {
+        _box.RotateY((float)delta * 0.45f);
+    }
+}

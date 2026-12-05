@@ -1,0 +1,23 @@
+$ErrorActionPreference = 'Stop'
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+$ToolRoot = Join-Path $ProjectRoot '.tools'
+$BuildRoot = Join-Path $ProjectRoot 'build'
+$Dotnet = Join-Path $ToolRoot 'dotnet/dotnet.exe'
+$GodotVersion = '4.6.3-stable'
+$GodotFolder = "Godot_v${GodotVersion}_mono_win64"
+$Godot = Join-Path $ToolRoot "godot/$GodotFolder/${GodotFolder}_console.exe"
+$GodotGui = Join-Path $ToolRoot "godot/$GodotFolder/$GodotFolder.exe"
+$LauncherRoot = Join-Path $ProjectRoot 'src/ProjectLauncher'
+$env:DOTNET_ROOT = Join-Path $ToolRoot 'dotnet'
+$env:DOTNET_CLI_HOME = Join-Path $ToolRoot 'dotnet-home'
+$env:NUGET_PACKAGES = Join-Path $ToolRoot 'nuget'
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
+$env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
+$env:APPDATA = Join-Path $ToolRoot 'appdata'
+$env:PATH = "$env:DOTNET_ROOT;$env:PATH"
+
+function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
+    & $Executable @Arguments
+    if ($LASTEXITCODE -ne 0) { throw "$(Split-Path -Leaf $Executable) terminó con código $LASTEXITCODE." }
+}

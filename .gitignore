@@ -1,0 +1,12 @@
+.tools/
+build/
+data/
+backups/
+**/.godot/
+**/bin/
+**/obj/
+**/TestResults/
+*.user
+*.csproj.old
+*.log
+.env
