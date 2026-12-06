@@ -55,6 +55,15 @@ public partial class ProfilesScreen
             await Tap(JoyButton.B);
             Require(name.Text == "a" && (!IsInstanceValid(gridPreview) || !gridPreview.Visible), "closing the preview preserves the setup draft");
 
+            await FocusAndConfirm("Vista previa de XMB", "Preview XMB");
+            var xmbPreview = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "XmbPreview");
+            var previewXmbTitle = FindChildrenIn<Label>(xmbPreview).Single(label => label.Name == "XmbSelectedTitle");
+            var originalXmbTitle = previewXmbTitle.Text;
+            await Tap(JoyButton.DpadUp);
+            Require(previewXmbTitle.Text != originalXmbTitle && _library.ListPage().Entries.Count == 0, "XMB preview navigates without importing examples");
+            await Tap(JoyButton.B);
+            Require(name.Text == "a" && (!IsInstanceValid(xmbPreview) || !xmbPreview.Visible), "closing XMB preserves the setup draft");
+
             var shelf = _content.GetChildren().OfType<CheckBox>().ElementAt(1);
             shelf.GrabFocus();
             await Tap(JoyButton.A);
@@ -63,7 +72,7 @@ public partial class ProfilesScreen
             LauncherProfile profile = _store.GetActiveProfile() ?? throw new InvalidOperationException("no saved profile");
             Require(profile.Name == "a" && profile.Settings.Interfaces.HasFlag(LauncherInterface.Shelf), "A saves profile choices");
             await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible), "the default interface opens its first-use tutorial");
-            Require(_gridBrowser is not null && !_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "the first tutorial is pending on entry");
+            Require(_interfaceBrowser is not null && !_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "the first tutorial is pending on entry");
             await Tap(JoyButton.A);
             Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "confirming the tutorial saves completion");
             await Tap(JoyButton.Start);
@@ -111,13 +120,13 @@ public partial class ProfilesScreen
             Require(choices.ItemCount == 2 && !choices.IsItemDisabled(0) && choices.IsItemDisabled(1), "the selector honors the enabled and implemented interfaces");
             await Tap(JoyButton.DpadDown);
             await Tap(JoyButton.A);
-            Require(_gridBrowser is not null && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible),
+            Require(_interfaceBrowser is not null && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible),
                 "the quick selector opens Grid without repeating its tutorial");
-            var gridTiles = FindChildrenIn<ItemList>(_gridBrowser!).Single();
+            var gridTiles = FindChildrenIn<ItemList>(_interfaceBrowser!).Single();
             Require(gridTiles.ItemCount == 1 && gridTiles.GetItemText(0) == imported.Title, "Grid uses the same game imported in Library");
             Require(gridTiles.GetItemIcon(0).GetWidth() == 12
-                && FindChildrenIn<TextureRect>(_gridBrowser!).Any(rect => rect.Texture is not null), "Grid loads the actual icon and background from managed storage");
-            var gridPresentation = FindChildrenIn<PanelContainer>(_gridBrowser!).Single(panel => panel.Name == "GridPresentation");
+                && FindChildrenIn<TextureRect>(_interfaceBrowser!).Any(rect => rect.Texture is not null), "Grid loads the actual icon and background from managed storage");
+            var gridPresentation = FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "GridPresentation");
             await Tap(JoyButton.Y);
             Require(GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridOptions" && panel.Visible), "the options shortcut works from a focused tile");
             await Tap(JoyButton.DpadDown);
@@ -126,7 +135,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.A);
             Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == imported.Title), "confirming a grid tile opens the actual game details");
             await Tap(JoyButton.B);
-            Require(_gridBrowser is not null, "returning from game details restores Grid");
+            Require(_interfaceBrowser is not null, "returning from game details restores Grid");
             await Tap(JoyButton.Start);
             var window = GetWindow();
             Vector2I originalSize = window.Size;
@@ -284,6 +293,7 @@ public partial class ProfilesScreen
             Require(_database.Resources.Usage() is { UniqueFiles: 0, MissingFiles: 1 }, "backup preserves the resource link and excludes bytes");
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
             await CheckGridPagination();
+            await CheckXmb();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -367,7 +377,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.Back);
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
-            var tiles = FindChildrenIn<ItemList>(_gridBrowser!).Single();
+            var tiles = FindChildrenIn<ItemList>(_interfaceBrowser!).Single();
             Require(tiles.ItemCount == LibraryStore.PageSize, "the selector opens the first Grid page from Library");
             await Tap(JoyButton.Y);
             var options = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridOptions");
@@ -376,7 +386,83 @@ public partial class ProfilesScreen
             actions.Select(next);
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
-            Require(FindChildrenIn<ItemList>(_gridBrowser!).Single().ItemCount == 1, "the last Grid page is reachable from the controller options");
+            Require(FindChildrenIn<ItemList>(_interfaceBrowser!).Single().ItemCount == 1, "the last Grid page is reachable from the controller options");
+            await Tap(JoyButton.DpadDown);
+            var show = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Text == T("Ocultar presentación", "Hide presentation"));
+            Require(show.HasFocus(), "down from the last row reaches Hide presentation directly");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(show.Text == T("Mostrar presentación", "Show presentation") && show.HasFocus(), "hiding the presentation keeps focus on its button");
+            await Tap(JoyButton.DpadRight);
+            var previous = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Text == T("Anterior", "Previous"));
+            Require(previous.HasFocus(), "right from the presentation button reaches Previous directly");
+            await Tap(JoyButton.DpadUp);
+            Require(FindChildrenIn<ItemList>(_interfaceBrowser!).Single().HasFocus(), "up from Previous returns to the tiles");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(FindChildrenIn<ItemList>(_interfaceBrowser!).Single().ItemCount == LibraryStore.PageSize, "confirming Previous opens the preceding Grid page");
+        }
+
+        async Task CheckXmb()
+        {
+            var profile = _store.GetActiveProfile()!;
+            _store.UpdateSettings(profile.Id, profile.Settings with
+            {
+                Interfaces = LauncherInterface.All, StartupInterface = LauncherInterface.Xmb,
+                Display = new DisplayPreferences(145, true, true, 60)
+            });
+            profile = _store.GetActiveProfile()!;
+            var windows = _library.ListByPlatform("Windows").Single();
+            string fixture = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "fixture.png");
+            _database.Resources.Import(windows.Id, ResourceKind.Background, fixture);
+
+            await Tap(JoyButton.Back);
+            var selector = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
+            var choices = FindChildrenIn<OptionButton>(selector).Single();
+            Require(!choices.IsItemDisabled(0) && choices.IsItemDisabled(1) && !choices.IsItemDisabled(2), "selector offers both working views");
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(choices.GetSelectedId() == (int)LauncherInterface.Xmb, "the controller skips the unavailable interface in the selector");
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "XmbTutorial" && panel.Visible), "XMB displays its first-use tutorial");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Xmb), "XMB stores its own tutorial completion");
+            var window = GetWindow();
+            window.Mode = Window.ModeEnum.Windowed;
+            await Frame();
+            window.Size = new Vector2I(640, 360);
+            await Until(() => window.Size == new Vector2I(640, 360), "the compact XMB viewport is active");
+            await Frame();
+            var browser = _interfaceBrowser!;
+            Require(browser.Name == "XmbBrowser", "the quick selector opens XMB");
+            if (DisplayServer.GetName() != "headless")
+                Require(new Rect2(Vector2.Zero, window.Size).Encloses(browser.GetGlobalRect()), "XMB fits in a compact window at 145 percent text size");
+            var title = FindChildrenIn<Label>(browser).Single(label => label.Name == "XmbSelectedTitle");
+            var background = FindChildrenIn<TextureRect>(browser).Single(rect => rect.Name == "XmbBackground");
+            var timer = FindChildrenIn<Godot.Timer>(browser).Single(node => node.Name == "XmbPresentationDelay");
+            Require(title.Text == "Test game 00", "XMB opens on the first platform with sorted games");
+            await Tap(JoyButton.DpadUp);
+            Require(title.Text == "Test game 24", "up wraps to the last game in its platform");
+            await Tap(JoyButton.DpadDown);
+            Require(title.Text == "Test game 00", "down wraps to the first game in its platform");
+            ulong started = Time.GetTicksMsec();
+            await Tap(JoyButton.DpadLeft);
+            Require(title.Text == windows.Title && timer.WaitTime == 3 && timer.TimeLeft > 2.5 && background.Texture is null,
+                "left wraps platforms and restarts the three-second presentation delay");
+            await ToSignal(timer, Godot.Timer.SignalName.Timeout);
+            Require(Time.GetTicksMsec() - started >= 2900 && background.Texture is not null, "the background comes from the selected game after three seconds");
+            await Tap(JoyButton.DpadRight);
+            Require(title.Text == "Test game 00" && background.Texture is null && timer.TimeLeft > 2.5, "changing platform clears the previous artwork and starts a new delay");
+            await Tap(JoyButton.DpadLeft);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == windows.Title), "XMB confirmation opens the game details");
+            await Tap((JoyButton)_controls.Back);
+            Require(_interfaceBrowser?.Name == "XmbBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "XmbSelectedTitle" && label.Text == windows.Title),
+                "returning from details restores the XMB selection");
+            ShowStartupInterface(profile);
+            Require(_interfaceBrowser?.Name == "XmbBrowser", "the startup preference opens XMB");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)

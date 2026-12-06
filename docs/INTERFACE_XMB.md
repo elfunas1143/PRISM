@@ -1,2 +1,11 @@
 # XMB
 Inspiración PS3. Fila horizontal de iconos de consola o colección, nombre debajo; lista vertical de juegos de categoría seleccionada. Imagen principal logo o tarjeta; nombre al seleccionar. Navegación circular. Tras permanecer exactamente 3 segundos en juego: fondo estático del juego, música opcional (silencio si no hay), entrada animada predeterminada de caja o folleto 3D inspeccionable, rotación automática lenta hasta inspección. Cambiar selección cancela presentación anterior y reinicia temporizador. Representación global con excepciones por juego. Ondas animadas predeterminadas estilo PS3; personalización solo colores y fondo, sin widgets/decoraciones. Lanzamiento directo desde lista o inspección. Colecciones manuales y automáticas. Música con categorías separadas y visualizadores estilo años 2000; videos integrados o fullscreen. Reducción de movimiento debe afectar animaciones sin impedir navegación.
+
+| ID | Criterio del incremento dependiente de F1-13 | Evidencia prevista |
+| --- | --- | --- |
+| F7-01 | Navegar circularmente por plataformas y juegos de la biblioteca | Probar ambos ejes y abrir la ficha del juego con el mando |
+| F7-02 | Actualizar la presentación de un juego tras tres segundos y cancelar al cambiar | Comprobar el reinicio del temporizador, el fondo de origen local y la vuelta a la ficha |
+
+La vista abre plataformas y juegos reales de la biblioteca y confirma hacia la ficha. Se muestra el logo o la tarjeta local al seleccionar y el fondo local después de tres segundos. Moverse limpia el fondo y reinicia el temporizador. El fondo base tiene ondas propias, estáticas al reducir movimiento, y un fondo negro con alto contraste. La vista previa reutiliza la navegación y usa juegos de demostración solo si la biblioteca está vacía.
+
+Quedan pendientes los iconos específicos de consolas, las colecciones personalizadas, la música, la personalización de colores, la presentación 3D y el lanzamiento. El selector y el arranque distinguen esta vista de Librero, cuya integración sigue pendiente.

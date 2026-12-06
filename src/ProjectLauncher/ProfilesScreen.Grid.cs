@@ -1,123 +1,32 @@
 using Godot;
 using ProjectLauncher.Core;
-using System.IO;
 
 public partial class ProfilesScreen
 {
-    private VBoxContainer? _gridBrowser;
-    private bool _interfaceShortcut;
     private Action<Control?>? _openGridOptions;
-
-    private void ShowStartupInterface(LauncherProfile profile)
-    {
-        if (profile.Settings.StartupInterface == LauncherInterface.Grid)
-            ShowGrid(profile);
-        else
-            ShowProfiles(profile);
-    }
-
-    private void ShowInterfaceSelector(LauncherProfile profile, Control? opener)
-    {
-        var (dialog, body, open, cancel) = CreatePreferencesDialog("InterfaceSelector",
-            T("Cambiar de interfaz", "Switch interface"), opener);
-        open.Text = T("Abrir", "Open");
-        var choices = new OptionButton();
-        foreach (var choice in Interfaces.Where(choice => profile.Settings.Interfaces.HasFlag(choice)))
-        {
-            bool available = choice == LauncherInterface.Grid;
-            choices.AddItem(InterfaceName(choice) + (available ? "" : T(" · Pendiente", " · Pending")), (int)choice);
-            choices.SetItemDisabled(choices.ItemCount - 1, !available);
-            if (available)
-                choices.Select(choices.ItemCount - 1);
-        }
-        bool canOpen = profile.Settings.Interfaces.HasFlag(LauncherInterface.Grid);
-        open.Disabled = choices.Disabled = !canOpen;
-        body.AddChild(choices);
-        open.Pressed += () =>
-        {
-            dialog.Hide();
-            ShowGrid(profile);
-        };
-        SetPreferencesFocus(open, cancel, choices);
-        OpenPreferencesDialog(dialog, new Vector2I(450, 240), canOpen ? choices : cancel);
-    }
 
     private void ShowGrid(LauncherProfile active, int page = 0, long selected = 0)
     {
-        _language = active.Settings.Language;
-        ApplyAppearance(active.Settings.Display);
-        ClearScreen();
-        _back = () => ShowProfiles(active);
-        _interfaceShortcut = true;
-        _form.Hide();
-        var browser = new VBoxContainer { Name = "GridBrowser" };
-        _gridBrowser = browser;
-        AddChild(browser);
-        RefreshFormSize();
-
-        var tools = new HBoxContainer();
-        var heading = new Label { Text = InterfaceName(LauncherInterface.Grid), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        heading.AddThemeFontSizeOverride("font_size", HeadingSize);
-        tools.AddChild(heading);
+        var browser = BeginInterface(active, "GridBrowser");
+        var (tools, library) = AddInterfaceToolbar(browser, active, LauncherInterface.Grid);
         var choose = new Button { Text = T("Opciones", "Options") };
         choose.Pressed += () => _openGridOptions?.Invoke(choose);
         tools.AddChild(choose);
-        var library = new Button { Text = T("Biblioteca", "Library") };
-        library.Pressed += () => ShowLibrary(active);
-        tools.AddChild(library);
-        var menu = new Button { Text = T("Menú", "Menu") };
-        menu.Pressed += () => ShowProfiles(active);
-        tools.AddChild(menu);
-        browser.AddChild(tools);
+        tools.MoveChild(choose, 1);
 
-        var firstFocus = BuildGrid(browser, active, preview: false, page, selected);
-        (firstFocus ?? library).GrabFocus();
-        if (!_store.HasCompletedTutorial(active.Id, LauncherInterface.Grid))
-        {
-            Callable.From(() =>
-            {
-                if (_gridBrowser == browser)
-                    ShowGridTutorial(active, firstFocus ?? library);
-            }).CallDeferred();
-        }
+        var firstFocus = BuildGrid(browser, active, preview: false, page, selected, above: choose);
+        if (firstFocus is not null)
+            foreach (var button in tools.GetChildren().OfType<Button>())
+                button.FocusNeighborBottom = button.GetPathTo(firstFocus);
+        Control focus = firstFocus ?? library;
+        focus.GrabFocus();
+        ScheduleInterfaceTutorial(active, LauncherInterface.Grid, browser, focus, "GridTutorial",
+            T("Muévete entre los juegos para ver su presentación y confirma para abrir la ficha. Opciones permite cambiar de página, ajustar la vista o acceder al selector. Usa Biblioteca para importar juegos.",
+                "Move between games to see their presentation and confirm to open the game details. Options lets you change pages, adjust the view or open the interface selector. Use Library to import games."));
     }
 
-    private void ShowGridTutorial(LauncherProfile active, Control opener)
-    {
-        var (dialog, body, finish, later) = CreatePreferencesDialog("GridTutorial",
-            T("Primer uso de Cuadrícula", "Getting started with Grid"), opener);
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Muévete entre los juegos para ver su presentación y confirma para abrir la ficha. Opciones permite cambiar de página, ajustar la vista o acceder al selector. Usa Biblioteca para importar juegos.",
-                "Move between games to see their presentation and confirm to open the game details. Options lets you change pages, adjust the view or open the interface selector. Use Library to import games.")
-        });
-        later.Text = T("Más tarde", "Later");
-        finish.Text = T("Entendido", "Got it");
-        finish.Pressed += () =>
-        {
-            _store.CompleteTutorial(active.Id, LauncherInterface.Grid);
-            dialog.Hide();
-        };
-        SetPreferencesFocus(finish, later);
-        OpenPreferencesDialog(dialog, new Vector2I(500, 270), finish);
-    }
-
-    private void ShowGridPreview(LauncherProfile? profile, DisplayPreferences display, Button opener)
-    {
-        var (dialog, body, close, cancel) = CreatePreferencesDialog("GridPreview",
-            T("Vista previa de Cuadrícula", "Grid preview"), opener);
-        dialog.Theme = AppearanceTheme(display);
-        var browser = new VBoxContainer { CustomMinimumSize = new Vector2(0, Mathf.Clamp(GetWindow().Size.Y - 150, 174, 440)) };
-        body.AddChild(browser);
-        Control? firstFocus = BuildGrid(browser, profile, preview: true);
-        cancel.Hide();
-        close.Text = T("Cerrar", "Close");
-        close.Pressed += dialog.Hide;
-        OpenPreferencesDialog(dialog, new Vector2I(860, 570), firstFocus ?? close);
-    }
-
-    private Control? BuildGrid(VBoxContainer browser, LauncherProfile? profile, bool preview, int page = 0, long selected = 0)
+    private Control? BuildGrid(VBoxContainer browser, LauncherProfile? profile, bool preview, int page = 0, long selected = 0,
+        Control? above = null)
     {
         GamePage results = _library.ListPage(page: page);
         bool samples = preview && results.Entries.Count == 0;
@@ -181,6 +90,8 @@ public partial class ProfilesScreen
                 bar.AddChild(new Label { Text = (page + 1).ToString() });
             bar.AddChild(next);
         }
+        if (entries.Count > 0)
+            ConnectGridFocus();
 
         using var tileFill = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
         tileFill.Fill(new Color(0.20f, 0.32f, 0.44f));
@@ -229,6 +140,47 @@ public partial class ProfilesScreen
         }
         return entries.Count > 0 ? tiles : null;
 
+        void ConnectGridFocus()
+        {
+            var buttons = bar.GetChildren().OfType<Button>().Where(button => !button.Disabled).ToArray();
+            tiles.FocusNext = tiles.GetPathTo(buttons[0]);
+            for (int index = 0; index < buttons.Length; index++)
+            {
+                var button = buttons[index];
+                button.FocusNeighborTop = button.GetPathTo(tiles);
+                button.FocusNeighborLeft = button.GetPathTo(buttons[Math.Max(0, index - 1)]);
+                button.FocusNeighborRight = button.GetPathTo(buttons[Math.Min(buttons.Length - 1, index + 1)]);
+            }
+            tiles.GuiInput += input =>
+            {
+                bool down = input.IsActionPressed("ui_down", allowEcho: true, exactMatch: true);
+                bool up = input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true);
+                if (!down && !up)
+                    return;
+                int[] selection = tiles.GetSelectedItems();
+                if (selection.Length == 0)
+                    return;
+                Vector2 current = tiles.GetItemRect(selection[0], false).Position;
+                var adjacent = Enumerable.Range(0, tiles.ItemCount)
+                    .Select(index => (Index: index, Position: tiles.GetItemRect(index, false).Position))
+                    .Where(tile => (down ? tile.Position.Y - current.Y : current.Y - tile.Position.Y) > 1)
+                    .OrderBy(tile => Mathf.Abs(tile.Position.Y - current.Y))
+                    .ThenBy(tile => Mathf.Abs(tile.Position.X - current.X))
+                    .Select(tile => (int?)tile.Index).FirstOrDefault();
+                tiles.AcceptEvent();
+                if (adjacent is int target)
+                {
+                    tiles.Select(target);
+                    tiles.EnsureCurrentIsVisible();
+                    RenderSelection(target);
+                }
+                else
+                {
+                    (down ? buttons[0] : above)?.GrabFocus();
+                }
+            };
+        }
+
         void TogglePresentation()
         {
             presentation.Visible = !presentation.Visible;
@@ -237,7 +189,7 @@ public partial class ProfilesScreen
 
         void AdjustSplit(int direction)
         {
-            split.SplitOffset += direction * Math.Max(32, (int)split.Size.Y / 8);
+            split.SplitOffsets = [split.SplitOffsets.FirstOrDefault() + direction * Math.Max(32, (int)split.Size.Y / 8)];
             split.ClampSplitOffset();
         }
 
@@ -255,7 +207,7 @@ public partial class ProfilesScreen
         }
 
         ImageTexture? Art(GameEntry game, ResourceKind kind) => samples ||
-            (profile is not null && !profile.Settings.Resources.Allows(LauncherInterface.Grid, kind)) ? null : LoadGridArt(game.Id, kind);
+            (profile is not null && !profile.Settings.Resources.Allows(LauncherInterface.Grid, kind)) ? null : LoadPresentationArt(game.Id, kind);
     }
 
     private void ShowGridOptions(Control? opener, IReadOnlyList<(string Text, Action Run)> actions)
@@ -274,37 +226,5 @@ public partial class ProfilesScreen
         };
         SetPreferencesFocus(apply, cancel, options);
         OpenPreferencesDialog(dialog, new Vector2I(460, 240), options);
-    }
-
-    private ImageTexture? LoadGridArt(long game, ResourceKind kind)
-    {
-        try
-        {
-            if (_database.Resources.ReadPresentationImage(game, kind) is not { } stored)
-                return null;
-            using var image = new Image();
-            Error decoded = stored.Extension switch
-            {
-                ".png" => image.LoadPngFromBuffer(stored.Bytes),
-                ".webp" => image.LoadWebpFromBuffer(stored.Bytes),
-                ".bmp" => image.LoadBmpFromBuffer(stored.Bytes),
-                _ => image.LoadJpgFromBuffer(stored.Bytes)
-            };
-            if (decoded != Error.Ok || image.IsEmpty())
-                return null;
-            int limit = kind == ResourceKind.Icon ? 192 : 1920;
-            int longest = Math.Max(image.GetWidth(), image.GetHeight());
-            if (longest > limit)
-                image.Resize(Math.Max(1, image.GetWidth() * limit / longest), Math.Max(1, image.GetHeight() * limit / longest), Image.Interpolation.Bilinear);
-            return ImageTexture.CreateFromImage(image);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 }

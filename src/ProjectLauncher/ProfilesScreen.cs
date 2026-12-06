@@ -186,9 +186,11 @@ public partial class ProfilesScreen : CenterContainer
         var startupChoice = settings.StartupInterface;
         var checks = Interfaces.Select(value => new CheckBox { ButtonPressed = settings.Interfaces.HasFlag(value) }).ToArray();
         var gridPreview = new Button();
+        var xmbPreview = new Button();
         var status = new Label();
         var display = settings.Display;
-        gridPreview.Pressed += () => ShowGridPreview(editing, display, gridPreview);
+        gridPreview.Pressed += () => ShowInterfacePreview(LauncherInterface.Grid, editing, display, gridPreview);
+        xmbPreview.Pressed += () => ShowInterfacePreview(LauncherInterface.Xmb, editing, display, xmbPreview);
         var appearance = new Button();
         appearance.Pressed += () => ShowAppearancePreview(display, choice => display = choice, appearance);
         var resourceSettings = settings.Resources;
@@ -218,6 +220,7 @@ public partial class ProfilesScreen : CenterContainer
         foreach (var check in checks)
             _content.AddChild(check);
         _content.AddChild(gridPreview);
+        _content.AddChild(xmbPreview);
         _content.AddChild(startupLabel);
         _content.AddChild(startup);
         _content.AddChild(appearance);
@@ -239,6 +242,7 @@ public partial class ProfilesScreen : CenterContainer
             interfaceLabel.Text = T("Interfaces habilitadas", "Enabled interfaces");
             startupLabel.Text = T("Interfaz de inicio", "Startup interface");
             gridPreview.Text = T("Vista previa de Cuadrícula", "Preview Grid");
+            xmbPreview.Text = T("Vista previa de XMB", "Preview XMB");
             save.Text = T("Guardar perfil", "Save profile");
             appearance.Text = T("Apariencia", "Appearance");
             storage.Text = T("Recursos y descargas", "Resources and downloads");
@@ -347,11 +351,11 @@ public partial class ProfilesScreen : CenterContainer
     {
         _interfaceShortcut = false;
         _openGridOptions = null;
-        if (_gridBrowser is not null)
+        if (_interfaceBrowser is not null)
         {
-            RemoveChild(_gridBrowser);
-            _gridBrowser.QueueFree();
-            _gridBrowser = null;
+            RemoveChild(_interfaceBrowser);
+            _interfaceBrowser.QueueFree();
+            _interfaceBrowser = null;
         }
         _form.Show();
         _connectedControllersLabel = null;
@@ -368,8 +372,8 @@ public partial class ProfilesScreen : CenterContainer
     private void RefreshFormSize()
     {
         Vector2 viewport = GetViewportRect().Size;
-        if (_gridBrowser is not null)
-            _gridBrowser.CustomMinimumSize = (viewport - new Vector2(40, 92)).Max(Vector2.Zero);
+        if (_interfaceBrowser is not null)
+            _interfaceBrowser.CustomMinimumSize = (viewport - new Vector2(40, 92)).Max(Vector2.Zero);
         Vector2 minimum = _content.GetCombinedMinimumSize();
         float maxHeight = Mathf.Max(1, viewport.Y - 64);
         float scrollbar = minimum.Y > maxHeight ? _form.GetVScrollBar().GetCombinedMinimumSize().X : 0;

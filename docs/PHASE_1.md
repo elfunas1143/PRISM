@@ -49,8 +49,9 @@
 - Aplicar y Cancelar quedan en un pie fijo. El contenido se desplaza al seguir el foco del mando o del teclado. Cancelar descarta el borrador.
 - Se adelantó la integración de metadatos de fase 2 para que los ajustes actúen sobre fuentes reales. El usuario confirmó el funcionamiento con el mando.
 
-## Integración de Cuadrícula
+## Integración de interfaces
 
 - F1-13 parcial. Cuadrícula se abre al iniciar si es la interfaz predeterminada. Su vista previa reutiliza el navegador de la biblioteca y muestra ejemplos temporales cuando está vacía. El tutorial se registra por perfil e interfaz al pulsar Entendido y se conserva en el respaldo.
-- F2 o View / Select abre el selector rápido desde Cuadrícula, Biblioteca, la ficha de un juego o el menú de perfiles. El selector ofrece las interfaces habilitadas por el perfil y marca como pendientes las que aún carecen de vista. Si la interfaz de inicio guardada está pendiente, el arranque abre Perfiles locales.
-- Quedan pendientes las vistas previas, el tutorial y el cambio efectivo hacia Librero y XMB. Esta integración adelantó la navegación inicial de Cuadrícula de la fase 4. [Cuadrícula](INTERFACE_GRID.md)
+- F2 o View / Select abre el selector rápido desde Cuadrícula, XMB, Biblioteca, la ficha de un juego o el menú de perfiles. El selector ofrece las interfaces habilitadas por el perfil y marca Librero como pendiente. Si Librero es la interfaz de inicio guardada, el arranque abre Perfiles locales.
+- XMB está conectado al arranque, al selector y al asistente con su propia vista previa y su tutorial por perfil. La navegación horizontal recorre plataformas y la vertical recorre juegos, con retorno circular. Abrir una ficha y volver conserva la selección. [XMB](INTERFACE_XMB.md)
+- Queda pendiente Librero para completar la vista previa, el tutorial y el selector de las tres interfaces. Se adelantaron únicamente las partes de la navegación necesarias para comprobar la integración. [Cuadrícula](INTERFACE_GRID.md) · [Orden de desarrollo](ROADMAP.md)

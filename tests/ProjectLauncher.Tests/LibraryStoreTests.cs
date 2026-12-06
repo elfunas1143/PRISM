@@ -99,6 +99,9 @@ public sealed class LibraryStoreTests : IDisposable
         Assert.False(second.HasMore);
         Assert.DoesNotContain(first.Entries, game => game.Id == Assert.Single(second.Entries).Id);
         Assert.Empty(library.ListPage("absent").Entries);
+        library.Import(new GameImport(GameSource.Cloud, "https://example.com/another", "Other"));
+        Assert.Equal(first.Entries.Concat(second.Entries), library.ListByPlatform(" cloud "));
+        Assert.Empty(library.ListByPlatform("absent"));
     }
 
     private string Fixture(string relativePath)

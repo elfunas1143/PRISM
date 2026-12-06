@@ -64,15 +64,32 @@ public sealed class LibraryStore
         command.Parameters.AddWithValue("$search", Fold(search.Trim()));
         command.Parameters.AddWithValue("$limit", PageSize + 1);
         command.Parameters.AddWithValue("$offset", (long)page * PageSize);
+        var entries = ReadEntries(command);
+        bool hasMore = entries.Count > PageSize;
+        if (hasMore)
+            entries.RemoveAt(PageSize);
+        return new GamePage(entries, hasMore);
+    }
+
+    public IReadOnlyList<GameEntry> ListByPlatform(string platform)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT id, source, location, title, platform, edition FROM games
+            WHERE platform_key=$platform ORDER BY title_key, id;
+            """, connection);
+        command.Parameters.AddWithValue("$platform", Fold(platform.Trim()));
+        return ReadEntries(command);
+    }
+
+    private static List<GameEntry> ReadEntries(SqliteCommand command)
+    {
         using var reader = command.ExecuteReader();
         var entries = new List<GameEntry>();
         while (reader.Read())
             entries.Add(new GameEntry(reader.GetInt64(0), (GameSource)reader.GetInt32(1), reader.GetString(2),
                 reader.GetString(3), reader.GetString(4), reader.GetString(5)));
-        bool hasMore = entries.Count > PageSize;
-        if (hasMore)
-            entries.RemoveAt(PageSize);
-        return new GamePage(entries, hasMore);
+        return entries;
     }
 
     public void UpdateTitle(long id, string title)
