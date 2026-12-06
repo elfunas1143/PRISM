@@ -113,3 +113,12 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Test.ps1 -Desktop` compiló sin avisos ni errores y pasaron 40 pruebas .NET. El recorrido con cruceta y stick alcanzó los botones de XMB, abrió Interfaces, Biblioteca y Menú, y comprobó el regreso desde recursos a la búsqueda y después al mismo juego de XMB. También pasaron Forward+, OpenGL y WebView2.
 - `Package.ps1` verificó `build/portable-664e0915/ProjectLauncher.exe`. El portátil pasó el recorrido de escritorio y abrió una copia de los datos anteriores. Se verificaron las once tablas del esquema 9.
 - La fase 0 está completa. La implementación de fase 1 está verificada automáticamente y el recorrido de la barra corregida queda pendiente con el mando físico. Sigue abierta la fase 2 por tiendas, metadatos y recursos. La fase 3 sigue sin iniciar. [Fase 1](PHASE_1.md) · [Controles de XMB](INTERFACE_XMB.md)
+
+### 2026-12-06 · Cierre de fase 1 y metadatos en lote
+
+- El usuario confirmó que pasó la prueba física pendiente de la barra superior de XMB. La fase 1 queda cerrada junto con la fase 0.
+- F2-10. Biblioteca de juegos permite revisar propuestas listas, marcar una coincidencia por juego y aplicar las elegidas de una vez. Si cambió alguna propuesta después de marcarla, la transacción revierte todo el lote. Los valores manuales y los campos existentes se conservan.
+- F2-11. La edición manual en lote permite seleccionar juegos y cambiar uno de los siete campos existentes. Antes de aplicar se revisan el valor y los títulos incluidos. Cancelar es la opción inicial. El campo editado queda protegido contra propuestas posteriores, incluso si la edición lo deja vacío.
+- `Test.ps1 -Desktop` compiló sin avisos ni errores y superó 42 pruebas .NET. Se comprobó la reversión ante una propuesta obsoleta, un juego ausente o un valor inválido. Con mando simulado se verificó que marcar no aplica cambios, que el lote omite los juegos sin marcar y que se puede cancelar o confirmar una edición manual. Pasaron las comprobaciones sin ventana, de escritorio, OpenGL y WebView2.
+- `Package.ps1` verificó `build/portable-c69db2ce/ProjectLauncher.exe`. El portable pasó el recorrido de escritorio y abrió una copia verificada de las once tablas del esquema 9.
+- La fase 2 sigue abierta por tiendas, catálogos y campos adicionales, y los flujos pendientes de recursos. La fase 3 sigue sin iniciar. [Fase 2](PHASE_2.md)

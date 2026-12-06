@@ -306,6 +306,7 @@ public partial class ProfilesScreen
             await CheckGridPagination();
             await CheckXmb();
             await CheckShelf();
+            await CheckMetadataBatch();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -601,6 +602,60 @@ public partial class ProfilesScreen
                 "Librero can be the startup view without repeating its completed tutorial");
         }
 
+        async Task CheckMetadataBatch()
+        {
+            _database.Metadata.Preferences = new MetadataPreferences(MetadataMode.OnRequest, MetadataSources.Wikidata);
+            foreach (string suffix in new[] { "alpha", "beta", "gamma" })
+            {
+                string title = $"Batch {suffix}";
+                _library.Import(new GameImport(GameSource.Cloud, $"https://example.test/batch-{suffix}", "Cloud", Title: title));
+                long id = _library.ListPage(title).Entries.Single().Id;
+                _database.Metadata.Request(id, title, LauncherLanguage.English);
+                await _database.Metadata.RunNextAsync(new FixtureMetadataProvider());
+            }
+            var games = _database.Metadata.ListPendingApprovals().Games;
+            Require(games.Count == 3, "the batch contains only the three ready reviews");
+            await Tap(JoyButton.Start);
+            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await FocusAndConfirm("Revisar metadatos en lote", "Review metadata in batch");
+            var picker = _content.GetChildren().OfType<OptionButton>().Single(node => node.Name == "BatchGame");
+            var apply = _content.GetChildren().OfType<Button>().Single(button => button.Text is "Aplicar lote" or "Apply batch");
+            Require(apply.Disabled && picker.HasFocus(), "opening the batch applies no suggestions and focuses the game picker");
+            await FocusAndConfirm("Marcar coincidencia", "Mark match");
+            picker.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(picker.Selected == 1, "controller selects a second pending game");
+            await FocusAndConfirm("Marcar coincidencia", "Mark match");
+            Require(games.All(game => _database.Metadata.GetDetails(game.GameId).ReleaseYear == ""), "marking each game leaves the library intact");
+            await FocusAndConfirm("Aplicar lote", "Apply batch");
+            Require(games.Take(2).All(game => _database.Metadata.GetDetails(game.GameId).ReleaseYear == "2007")
+                && _database.Metadata.GetDetails(games[2].GameId).ReleaseYear == "", "batch applies only controller-approved games");
+            await Tap((JoyButton)_controls.Back);
+            await FocusAndConfirm("Editar metadatos en lote", "Edit metadata in batch");
+            var editGames = _content.GetChildren().OfType<OptionButton>().Single(node => node.Name == "EditBatchGame");
+            await FocusAndConfirm("Añadir juego al lote", "Add game to batch");
+            editGames.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            await FocusAndConfirm("Añadir juego al lote", "Add game to batch");
+            FindChildrenIn<OptionButton>(_content).Single(node => node.Name == "EditBatchField").Select((int)MetadataField.Genre);
+            FindChildrenIn<LineEdit>(_content).Last().Text = "Coop fixture";
+            await FocusAndConfirm("Revisar cambios", "Review changes");
+            var review = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "ConfirmMetadataEditBatch");
+            CheckPreferenceFooter(review);
+            Require(FindChildrenIn<ItemList>(review).Single().ItemCount == 2, "the manual confirmation lists the specific games");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(games.All(game => _database.Metadata.GetDetails(game.GameId).Genre == ""), "the manual update defaults to cancel");
+            await FocusAndConfirm("Revisar cambios", "Review changes");
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(games.Take(2).All(game => _database.Metadata.GetDetails(game.GameId) is { ReleaseYear: "2007", Genre: "Coop fixture" })
+                && _database.Metadata.GetDetails(games[2].GameId).Genre == "", "the confirmed manual edit updates one field on the marked games only");
+        }
+
         async Task Until(Func<bool> condition, string checkpoint)
         {
             for (int frame = 0; frame < 120 && !condition(); frame++)
@@ -642,10 +697,10 @@ public partial class ProfilesScreen
     {
         public Task<IReadOnlyList<MetadataCandidate>> FindAsync(MetadataLookup lookup, CancellationToken cancellation)
         {
-            if (lookup.Title != "ControllerFixture")
+            if (lookup.Title is not ("ControllerFixture" or "Batch alpha" or "Batch beta" or "Batch gamma"))
                 throw new InvalidOperationException("Unexpected synthetic lookup.");
             return Task.FromResult<IReadOnlyList<MetadataCandidate>>(
-                [new MetadataCandidate("wikidata:Q12", "Controller fixture", new GameDetails(ReleaseYear: "2007"))]);
+                [new MetadataCandidate("wikidata:Q12", lookup.Title, new GameDetails(ReleaseYear: "2007"))]);
         }
     }
 

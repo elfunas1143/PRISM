@@ -5,6 +5,7 @@ namespace ProjectLauncher.Core;
 
 public enum MetadataMode { OnRequest, Automatic, Disabled }
 public enum MetadataState { Waiting, Ready, Empty, Unavailable, Approved, Dismissed }
+public enum MetadataField { OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms }
 
 [Flags]
 public enum MetadataSources { LocalLibrary = 1, Wikidata = 2, All = LocalLibrary | Wikidata }
@@ -43,6 +44,9 @@ public sealed record GameDetails(string OriginalTitle = "", string Description =
 
 public sealed record MetadataCandidate(string SourceId, string Label, GameDetails Details);
 public sealed record MetadataReview(string Revision, MetadataState State, IReadOnlyList<MetadataCandidate> Candidates);
+public sealed record PendingMetadata(long GameId, string Title, string Platform, string Edition, MetadataReview Review);
+public sealed record PendingMetadataPage(IReadOnlyList<PendingMetadata> Games, bool HasMore);
+public sealed record MetadataApproval(long GameId, string Revision, string SourceId);
 public sealed record MetadataLookup(string Title, LauncherLanguage Language);
 
 public interface IMetadataProvider
@@ -161,6 +165,29 @@ public sealed class MetadataStore(LauncherDatabase database)
         return Review(connection, null, gameId);
     }
 
+    public PendingMetadataPage ListPendingApprovals(int page = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(page);
+        using var connection = database.Open();
+        using var command = new SqliteCommand("""
+            SELECT g.id, g.title, g.platform, g.edition, m.revision, m.proposals
+            FROM metadata_requests m JOIN games g ON g.id=m.game_id
+            WHERE m.state=$state ORDER BY g.title_key, g.id LIMIT $limit OFFSET $offset;
+            """, connection);
+        command.Parameters.AddWithValue("$state", (int)MetadataState.Ready);
+        command.Parameters.AddWithValue("$limit", LibraryStore.PageSize + 1);
+        command.Parameters.AddWithValue("$offset", (long)page * LibraryStore.PageSize);
+        using var reader = command.ExecuteReader();
+        var games = new List<PendingMetadata>();
+        while (reader.Read())
+            games.Add(new PendingMetadata(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
+                new MetadataReview(reader.GetString(4), MetadataState.Ready, ReadCandidates(reader, 5))));
+        bool hasMore = games.Count > LibraryStore.PageSize;
+        if (hasMore)
+            games.RemoveAt(games.Count - 1);
+        return new(games, hasMore);
+    }
+
     public GameDetails GetDetails(long gameId)
     {
         using var connection = database.Open();
@@ -184,10 +211,51 @@ public sealed class MetadataStore(LauncherDatabase database)
         transaction.Commit();
     }
 
-    public bool Accept(long gameId, string revision, string source)
+    public void EditBatch(IReadOnlyCollection<long> gameIds, MetadataField field, string value)
     {
+        var ids = gameIds.ToArray();
+        if (ids.Length == 0 || ids.Distinct().Count() != ids.Length)
+            throw new ArgumentException("Select a set of games to edit.", nameof(gameIds));
+        if (!Enum.IsDefined(field))
+            throw new ArgumentOutOfRangeException(nameof(field));
+        int index = (int)field;
+        var sample = new GameDetails().Values();
+        sample[index] = value;
+        string next = GameDetails.FromValues(sample).Validated().Values()[index];
+
         using var connection = database.Open();
-        using var transaction = connection.BeginTransaction();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        foreach (long id in ids)
+        {
+            var (details, mask) = ReadDetails(connection, transaction, id);
+            var fields = details.Values();
+            fields[index] = next;
+            WriteDetails(connection, transaction, id, GameDetails.FromValues(fields), mask | (1 << index), null);
+        }
+        transaction.Commit();
+    }
+
+    public bool Accept(long gameId, string revision, string source) => AcceptBatch([new(gameId, revision, source)]);
+
+    public bool AcceptBatch(IReadOnlyCollection<MetadataApproval> approvals)
+    {
+        var items = approvals.ToArray();
+        if (items.Length == 0 || items.Select(item => item.GameId).Distinct().Count() != items.Length)
+            throw new ArgumentException("The batch must select one candidate for each included game.", nameof(approvals));
+        using var connection = database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        foreach (var item in items)
+        {
+            if (!Accept(connection, transaction, item))
+                return false;
+        }
+        transaction.Commit();
+        return true;
+    }
+
+    private static bool Accept(SqliteConnection connection, SqliteTransaction transaction, MetadataApproval approval)
+    {
+        var (gameId, revision, source) = approval;
         var review = Review(connection, transaction, gameId);
         if (review is not { State: MetadataState.Ready } || review.Revision != revision)
             return false;
@@ -217,7 +285,6 @@ public sealed class MetadataStore(LauncherDatabase database)
             command.Parameters.AddWithValue("$game", gameId);
             command.ExecuteNonQuery();
         }
-        transaction.Commit();
         return true;
     }
 
@@ -385,8 +452,11 @@ public sealed class MetadataStore(LauncherDatabase database)
         command.Parameters.AddWithValue("$game", gameId);
         using var rows = command.ExecuteReader();
         return rows.Read() ? new MetadataReview(rows.GetString(0), (MetadataState)rows.GetInt32(1),
-            rows.IsDBNull(2) ? [] : JsonSerializer.Deserialize<MetadataCandidate[]>(rows.GetString(2)) ?? []) : null;
+            ReadCandidates(rows, 2)) : null;
     }
+
+    private static MetadataCandidate[] ReadCandidates(SqliteDataReader row, int column) =>
+        row.IsDBNull(column) ? [] : JsonSerializer.Deserialize<MetadataCandidate[]>(row.GetString(column)) ?? [];
 
     private static (GameDetails Details, int Mask) ReadDetails(SqliteConnection connection, SqliteTransaction? transaction, long gameId)
     {

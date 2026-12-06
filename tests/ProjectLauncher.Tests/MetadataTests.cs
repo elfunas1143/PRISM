@@ -236,6 +236,62 @@ public sealed class MetadataTests : IDisposable
         return Assert.Single(database.Library.ListPage(title).Entries).Id;
     }
 
+    [Fact]
+    public async Task BatchOnlyAppliesMarkedMatchesAndRollsBackOnStaleRevision()
+    {
+        var database = new LauncherDatabase(PathTo("data.sqlite"));
+        database.Profiles.CreateAndActivate("Perfil", Settings);
+        long first = Import(database, "Primero");
+        long second = Import(database, "Segundo");
+        long unmarked = Import(database, "Tercero");
+        long waiting = Import(database, "Esperando");
+        database.Metadata.SaveDetails(first, new(Description: "Edición manual"));
+        foreach (long id in new[] { first, second, unmarked })
+        {
+            database.Metadata.Request(id, "Juego", LauncherLanguage.Spanish);
+            await database.Metadata.RunNextAsync(Results(Candidate));
+        }
+        database.Metadata.Request(waiting, "Pendiente", LauncherLanguage.Spanish);
+
+        var pending = database.Metadata.ListPendingApprovals();
+        Assert.Equal(new[] { first, second, unmarked }, pending.Games.Select(game => game.GameId));
+        var a = new MetadataApproval(first, pending.Games[0].Review.Revision, Candidate.SourceId);
+        var b = new MetadataApproval(second, pending.Games[1].Review.Revision, Candidate.SourceId);
+        Assert.False(database.Metadata.AcceptBatch([a, b with { Revision = "superseded" }]));
+        Assert.Equal("", database.Metadata.GetDetails(first).ReleaseYear);
+        Assert.Throws<ArgumentException>(() => database.Metadata.AcceptBatch([a, a]));
+        Assert.True(database.Metadata.AcceptBatch([a, b]));
+        Assert.Equal("Edición manual", database.Metadata.GetDetails(first).Description);
+        Assert.Equal("2007", database.Metadata.GetDetails(second).ReleaseYear);
+        Assert.Equal("", database.Metadata.GetDetails(unmarked).ReleaseYear);
+        Assert.Equal(unmarked, Assert.Single(database.Metadata.ListPendingApprovals().Games).GameId);
+        Assert.False(database.Metadata.AcceptBatch([a, b]));
+    }
+
+    [Fact]
+    public async Task ManualBatchChangesOnlyTheChosenFieldAndProtectsAnExplicitClear()
+    {
+        var database = new LauncherDatabase(PathTo("data.sqlite"));
+        database.Profiles.CreateAndActivate("Perfil", Settings);
+        long first = Import(database, "Primero");
+        long second = Import(database, "Segundo");
+        database.Metadata.SaveDetails(first, new(Description: "Primera ficha"));
+        Assert.Throws<ArgumentException>(() => database.Metadata.EditBatch([first, second], MetadataField.ReleaseYear, "202"));
+        Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => database.Metadata.EditBatch([first, long.MaxValue], MetadataField.Genre, "Acción"));
+        Assert.Equal("", database.Metadata.GetDetails(first).Genre);
+
+        database.Metadata.EditBatch([first, second], MetadataField.Genre, " Cooperativo ");
+        Assert.Equal("Cooperativo", database.Metadata.GetDetails(first).Genre);
+        Assert.Equal("Cooperativo", database.Metadata.GetDetails(second).Genre);
+        Assert.Equal("Primera ficha", database.Metadata.GetDetails(first).Description);
+        database.Metadata.EditBatch([first], MetadataField.Genre, "");
+        database.Metadata.Request(first, "Juego", LauncherLanguage.Spanish);
+        await database.Metadata.RunNextAsync(Results(Candidate));
+        Assert.True(database.Metadata.Accept(first, database.Metadata.Review(first)!.Revision, Candidate.SourceId));
+        Assert.Equal("", database.Metadata.GetDetails(first).Genre);
+        Assert.Equal("2007", database.Metadata.GetDetails(first).ReleaseYear);
+    }
+
     private static FixtureProvider Results(params MetadataCandidate[] candidates) =>
         new((_, _) => Task.FromResult<IReadOnlyList<MetadataCandidate>>(candidates));
 

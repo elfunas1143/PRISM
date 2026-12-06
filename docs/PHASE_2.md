@@ -11,6 +11,8 @@
 | F2-07 | Gestionar recursos deduplicados, almacenamiento y cola offline | Pruebas de hash, referencias, descarga y reanudación |
 | F2-08 | Descargar recursos en segundo plano según las preferencias del asistente | Persistencia sin red, reanudación HTTP, elección bajo demanda y asociación al juego |
 | F2-09 | Buscar coincidencias de un proveedor y confirmarlas sin perder ediciones | Respuesta real y simulada, control de idioma, espera offline, confirmación y protección de campos |
+| F2-10 | Confirmar en lote coincidencias seleccionadas individualmente | Aprobación explícita por juego, protección de campos y cancelación de toda la operación si una propuesta caducó |
+| F2-11 | Editar un campo de metadatos en varios juegos elegidos | Revisar el campo, el valor y los juegos antes de aplicar. Conservar los otros campos y proteger el valor manual |
 
 ## Primer incremento
 
@@ -36,4 +38,9 @@
 - F2-06 y F2-09 parciales. Wikidata busca por título o identificador y propone entidades registradas directamente como videojuego. La búsqueda prioriza los textos en el idioma de la aplicación y usa el idioma nativo cuando está identificado. El usuario confirma o descarta las coincidencias. La confirmación completa campos vacíos y conserva el título de la biblioteca y los valores editados, incluso si el usuario los borró deliberadamente.
 - La primera ficha permite editar título original, descripción, año, desarrollo, distribución, género y plataformas publicadas. Se guardan los metadatos aceptados en el respaldo. Las búsquedas transitorias se quedan fuera del respaldo. El servicio pausa los envíos tras un error temporal o un aviso de límite de tráfico.
 - Biblioteca local propone fichas guardadas de otros registros con el mismo título normalizado y muestra plataforma y edición para su revisión. Con ambas fuentes activas, las propuestas se ordenan según las preferencias. Las coincidencias locales disponibles se muestran incluso si Wikidata falla. Se pueden confirmar sugerencias sucesivas para completar campos todavía vacíos.
-- Las consultas usan búsqueda REST, datos enlazados y etiquetas de Wikidata. Se verificaron con el videojuego de prueba Q17185964. Los datos estructurados de Wikidata están disponibles bajo CC0. Siguen pendientes las fuentes de catálogo adicionales, la confirmación entre varios juegos, los campos restantes y las imágenes de proveedor. [Acceso a datos de Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access)
+- Las consultas usan búsqueda REST, datos enlazados y etiquetas de Wikidata. Se verificaron con el videojuego de prueba Q17185964. Los datos estructurados de Wikidata están disponibles bajo CC0. Siguen pendientes las fuentes de catálogo adicionales, los campos restantes y las imágenes de proveedor. [Acceso a datos de Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access)
+
+## Operaciones en lote
+
+- F2-10. La pantalla muestra las propuestas listas y permite marcar o desmarcar una por juego. Aplicar lote guarda solo las marcadas en una transacción. Si cambió alguna propuesta desde la revisión, se conserva el estado anterior y se solicita revisar nuevamente. La aprobación conserva los cambios manuales y los campos que ya tienen datos.
+- F2-11. La edición manual permite buscar y marcar juegos, escoger uno de los siete campos de ficha disponibles y revisar los títulos y el valor antes de aplicar. La confirmación está en Cancelar al abrirse. Cada juego mantiene los demás campos. Las consultas posteriores respetan las ediciones intencionales, incluido dejar un campo vacío.

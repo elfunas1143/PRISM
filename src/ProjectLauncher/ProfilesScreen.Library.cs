@@ -59,6 +59,8 @@ public partial class ProfilesScreen
                 ShowMetadata(active, results.Entries[selected[0]], reopen);
         });
         metadata.Disabled = list.ItemCount == 0;
+        AddButton(T("Revisar metadatos en lote", "Review metadata in batch"), () => ShowMetadataBatch(reopen));
+        AddButton(T("Editar metadatos en lote", "Edit metadata in batch"), () => ShowBulkMetadataEdit(reopen));
         var resources = AddButton(T("Recursos del juego", "Game resources"), () =>
         {
             int[] selected = list.GetSelectedItems();
