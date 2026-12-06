@@ -5,9 +5,11 @@ La compilación local abre el asistente inicial para crear un perfil. Desde Perf
 
 En **Perfiles locales** puedes repetir el asistente, cambiar los controles, gestionar respaldos y consultar almacenamiento. En **Biblioteca de juegos**, selecciona un registro y abre **Recursos del juego** para asociar archivos locales. Los respaldos guardan las asociaciones a recursos sin copiar sus archivos.
 
-En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil y cuándo descargar. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
+En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil, cuándo descargar y cuánto queda por descargar de los enlaces en cola que ya informaron su tamaño. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
 
 En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.
+
+Al conectar o desconectar un mando con el programa abierto aparece un aviso breve. **Perfiles locales → Controles** muestra cuántos mandos detecta el programa en ese momento.
 
 ## Desarrollo en Windows x64
 

@@ -183,7 +183,7 @@ public partial class ProfilesScreen : CenterContainer
             UpdateProviderLabel();
         }, provider);
         var storage = new Button();
-        storage.Pressed += () => ShowResourcePreferences(EnabledInterfaces(), resourceSettings,
+        storage.Pressed += () => ShowResourcePreferences(editing, EnabledInterfaces(), resourceSettings,
             value => resourceSettings = value, storage);
         var restore = new Button { Visible = previous is null || repeat };
         restore.Pressed += () => ShowDataTools(previous);
@@ -321,6 +321,7 @@ public partial class ProfilesScreen : CenterContainer
 
     private void ClearScreen()
     {
+        _connectedControllersLabel = null;
         RefreshInputHints();
         TransitionScreen();
         foreach (Node child in _content.GetChildren())

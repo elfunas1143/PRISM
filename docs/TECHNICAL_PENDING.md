@@ -4,6 +4,7 @@
 - Validar APIs de tiendas, metadatos y multimedia, autenticación, cuotas, derechos de uso/redistribución, disponibilidad de arte regional y especial. No asumir todas soportadas.
 - RetroAchievements notificaciones en tiempo real y detección de sesiones de tiendas/cloud/emuladores requieren pruebas.
 - Godot/.NET versiones, LibVLC/WebView2/PDFium, GIF, render 3D y compatibilidad, licencias y empaquetado; comprobar en Windows 10/11.
+- Repetir la prueba física de desconexión y reconexión del mando. La prueba automatizada inyecta la señal de Godot y verifica el aviso, el cambio en el conteo y la recuperación del puntero. Para distinguir un fallo de visualización de un evento ausente, comparar el conteo persistente en Controles y la línea `Controller connection` del registro. [Señal de mando en Godot 4.6](https://docs.godotengine.org/en/4.6/classes/class_input.html#class-input-signal-joy-connection-changed)
 - Ocultar/restaurar escritorio, notificaciones, audio por aplicación, monitores y actualización segura: prototipar sin alterar permanentemente Windows.
 - Calidad de modelos automatizados, medidas físicas verificadas, formatos especiales y licencias; validar geometría del librero con cajas altas.
 - Licencia de código abierto y dependencias, nombre final, canal de distribución y firma de releases pendientes; no publicar sin autorización.

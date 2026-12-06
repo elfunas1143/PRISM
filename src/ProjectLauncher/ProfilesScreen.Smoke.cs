@@ -6,7 +6,7 @@ public partial class ProfilesScreen
 {
     private async Task RunControllerSmoke()
     {
-        const int device = 2;
+        int device = Enumerable.Range(0, 16).First(id => !Input.GetConnectedJoypads().Contains(id));
         try
         {
             await Frame();
@@ -141,18 +141,34 @@ public partial class ProfilesScreen
             Require(Theme.DefaultFontSize == 20 && _display.ReduceMotion, "appearance is applied to the current UI");
             Require(_store.ListProfiles().Count == 1, "repeating setup does not duplicate the profile");
 
+            Require(_database.Downloads.Enqueue(profile.Id, imported.Id, ResourceKind.Booklet, "https://example.invalid/booklet.png",
+                "booklet.png", false), "seed a pending resource without a known size");
+            window.Mode = Window.ModeEnum.Windowed;
+            await Frame();
+            window.Size = new Vector2I(640, 360);
+            await Until(() => window.Size == new Vector2I(640, 360), "the compact resources viewport is active");
             await FocusAndConfirm("Repetir asistente", "Run setup again");
             await FocusAndConfirm("Recursos y descargas", "Resources and downloads");
-            var settings = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            var settings = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "ResourcePreferencesDialog");
+            var (resourceApply, _) = CheckPreferenceFooter(settings);
+            var queueEstimate = FindChildrenIn<Label>(settings).Single(label => label.Name == "QueuedDownloadsEstimate");
+            await Until(() => queueEstimate.Text.EndsWith(T("Sin tamaño: 1", "Unknown size: 1"), StringComparison.Ordinal),
+                "resources shows a queued download with unknown size");
             var downloadMode = FindChildrenIn<OptionButton>(settings).Single();
             downloadMode.Select((int)ResourceDownloadMode.Prefetch);
             var booklet = FindChildrenIn<CheckBox>(settings).Last();
             booklet.GrabFocus();
             await Tap(JoyButton.A);
             Require(!booklet.ButtonPressed, "controller changes a resource preference");
+            await Until(() => queueEstimate.Text == T("Sin descargas en cola para esta selección.", "No queued downloads for this selection."),
+                "resources removes the disabled type from its estimate");
             await Tap(JoyButton.DpadDown);
-            Require(settings.GetOkButton().HasFocus(), "controller reaches Apply in resources");
+            Require(resourceApply.HasFocus(), "controller reaches Apply in resources");
             await Tap(JoyButton.A);
+            _database.Downloads.Remove(profile.Id, _database.Downloads.List(profile).Single().Id);
+            window.Size = originalSize;
+            window.Mode = originalMode;
+            await Frame();
             await FocusAndConfirm("Guardar perfil", "Save profile");
             var keep = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
             Require(keep.GetOkButton().HasFocus(), "disabling a resource offers to keep it by default");
@@ -161,6 +177,7 @@ public partial class ProfilesScreen
                 && !updated.Includes(ResourceKind.Booklet), "resource choices and prefetch are saved with the profile");
 
             await FocusAndConfirm("Controles", "Controls");
+            await CheckControllerConnections();
             var controlPickers = FindChildrenIn<OptionButton>(_content).ToArray();
             controlPickers[0].Select(1);
             controlPickers[0].EmitSignal(OptionButton.SignalName.ItemSelected, 1);
@@ -235,6 +252,16 @@ public partial class ProfilesScreen
         {
             await FocusAndConfirm("Fuentes de metadatos", "Metadata sources");
             var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "MetadataSourcesDialog");
+            var (apply, _) = CheckPreferenceFooter(popup);
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.A);
+            await Tap(JoyButton.DpadDown);
+            Require(apply.HasFocus(), "the d-pad reaches Apply even when the metadata body scrolls");
+        }
+
+        (Button Apply, Button Cancel) CheckPreferenceFooter(PopupPanel popup)
+        {
             var apply = FindChildrenIn<Button>(popup).Single(button => button.Name == "Apply");
             var cancel = FindChildrenIn<Button>(popup).Single(button => button.Name == "Cancel");
             // The headless display driver collapses popup windows to one pixel.
@@ -244,16 +271,40 @@ public partial class ProfilesScreen
                 Vector2 viewport = GetWindow().Size;
                 var popupRect = new Rect2(popup.Position, popup.Size);
                 Require(new Rect2(Vector2.Zero, viewport).Encloses(popupRect),
-                    $"metadata popup {popupRect} is inside the compact viewport {viewport}");
+                    $"{popup.Name} {popupRect} is inside the compact viewport {viewport}");
                 Require(area.Encloses(apply.GetGlobalRect()) && area.Encloses(cancel.GetGlobalRect())
                     && apply.Size.Y >= apply.GetCombinedMinimumSize().Y && cancel.Size.Y >= cancel.GetCombinedMinimumSize().Y,
-                    $"both metadata actions are visible at 145 percent (area {area}, Apply {apply.GetGlobalRect()}, Cancel {cancel.GetGlobalRect()})");
+                    $"both actions remain visible (area {area}, Apply {apply.GetGlobalRect()}, Cancel {cancel.GetGlobalRect()})");
             }
-            await Tap(JoyButton.DpadDown);
-            await Tap(JoyButton.DpadDown);
-            await Tap(JoyButton.A);
-            await Tap(JoyButton.DpadDown);
-            Require(apply.HasFocus(), "the d-pad reaches Apply even when the metadata body scrolls");
+            return (apply, cancel);
+        }
+
+        async Task CheckControllerConnections()
+        {
+            int previousCount = _connectedControllers.Count;
+            var input = Engine.GetSingleton("Input");
+            input.EmitSignal(Input.SignalName.JoyConnectionChanged, device, true);
+            await Frame();
+            Require(_noticePanel.Visible && !_noticeTimer.IsStopped() && _controllerNotice.Text == T("Mando conectado", "Controller connected"),
+                "a connection signal displays a timed notice");
+            Require(_connectedControllersLabel?.Text.EndsWith($": {previousCount + 1}") == true, "Controls updates the detected count");
+            if (DisplayServer.GetName() != "headless")
+            {
+                var screen = new Rect2(Vector2.Zero, GetWindow().Size);
+                Require(screen.Encloses(_noticePanel.GetGlobalRect()) && screen.Encloses(_inputHints.GetGlobalRect()),
+                    $"both input overlays fit in the window (notice {_noticePanel.GetGlobalRect()}, hints {_inputHints.GetGlobalRect()}, screen {screen})");
+            }
+            input.EmitSignal(Input.SignalName.JoyConnectionChanged, device, false);
+            Require(_controllerNotice.Text == T("Mando desconectado", "Controller disconnected") && _lastInput == InputKind.Keyboard
+                && CursorIs(Input.MouseModeEnum.Visible), "disconnecting the active controller shows a notice and restores keyboard and pointer");
+            Require(_connectedControllersLabel?.Text.EndsWith($": {previousCount}") == true, "Controls removes the disconnected controller from the count");
+            input.EmitSignal(Input.SignalName.JoyConnectionChanged, device, true);
+            Require(_controllerNotice.Text == T("Mando conectado", "Controller connected") && _lastInput == InputKind.Keyboard,
+                "reconnection replaces the notice without taking input focus");
+            input.EmitSignal(Input.SignalName.JoyConnectionChanged, device, false);
+            _noticeTimer.Stop();
+            _noticeTimer.EmitSignal(Godot.Timer.SignalName.Timeout);
+            Require(!_noticePanel.Visible && _inputHints.Visible, "clearing the connection notice keeps the input hints visible");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)

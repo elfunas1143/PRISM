@@ -9,7 +9,7 @@
 | F1-05 | Persistir la selección de interfaces y el inicio predeterminado | Rechazar selección vacía y arranque incompatible, comprobar reinicio |
 | F1-06 | Reiniciar asistente interrumpido y registrar alcance de etapas dependientes | Interrumpir y reabrir sin guardar elecciones parciales |
 | F1-07 | Repetir el asistente, exportar/restaurar respaldo y restablecer con confirmación | Pruebas SQLite de round trip, rechazo de archivos incompatibles y restablecimiento con datos sintéticos |
-| F1-08 | Guardar ajustes de controles, convenciones e indicadores por dispositivo | Persistencia y prueba de interfaz con eventos de mando simulados, más prueba física |
+| F1-08 | Guardar ajustes de controles, convenciones e indicadores por dispositivo | Persistencia, señales simuladas de conexión y desconexión, y prueba física |
 | F1-09 | Presets y accesibilidad por perfil | Aislamiento entre perfiles y aplicación de tamaño, contraste, movimiento y límite de FPS |
 | F1-10 | Elegir tipos, modo de descarga y qué conservar al desactivar interfaces | Migración, aislamiento entre perfiles, limpieza con confirmación, estimación deduplicada y prueba de asistente |
 | F1-11 | Elegir un proveedor de metadatos y cuándo consultarlo | Guardado desde asistente y ajustes, persistencia y prueba de la integración |
@@ -26,7 +26,7 @@
 ## Segundo incremento
 
 - F1-07. Repetir el asistente actualiza el perfil existente. Se puede exportar el respaldo, restaurarlo desde el primer inicio y restablecer los datos actuales con confirmación. La opción predeterminada del diálogo de restablecimiento es Cancelar. Los respaldos omiten los archivos multimedia.
-- F1-08. Ajustes globales de confirmar y volver, convenciones occidental/oriental, navegación por cruceta o stick, símbolos automáticos o manuales de Xbox, PlayStation y Nintendo, sonidos opcionales, aviso de desconexión y cursor oculto al usar el mando. F1 / Menu abre el menú de perfiles desde las pantallas internas. Falta validar la detección y la desconexión con mandos físicos.
+- F1-08. Ajustes globales de confirmar y volver, convenciones occidental/oriental, navegación por cruceta o stick, símbolos automáticos o manuales de Xbox, PlayStation y Nintendo, sonidos opcionales y cursor oculto al usar el mando. F1 / Menu abre el menú de perfiles desde las pantallas internas. El usuario confirmó la navegación y los símbolos en una prueba física. Los nuevos avisos de conexión y desconexión duran siete segundos. Controles conserva el conteo actual de mandos detectados. Falta repetir la prueba física de conexión y desconexión con esta versión.
 - F1-09. Preajustes Estándar, Lectura y Bajo consumo. Tamaño del texto, alto contraste, reducción de las transiciones y límite de FPS se guardan por perfil.
 - F1-05 y F2-07. El asistente muestra los tipos asociados a las interfaces seleccionadas y calcula el espacio que ocupan los recursos locales, una vez por contenido. Esta dependencia justificó adelantar el almacenamiento local de fase 2.
 - Dependencias: la vista previa de cada interfaz, los tutoriales y el cambio rápido requieren la implementación de Cuadrícula, Librero y XMB. La configuración de proveedores depende de sus integraciones en fase 2. El mapeo de inspección, rotación, zoom y categorías se verificará con los contextos que usan esas acciones.
@@ -38,7 +38,7 @@
 
 ## Preferencias de recursos
 
-- F1-10. El asistente guarda los tipos elegidos y la política bajo demanda o anticipada por perfil. El cálculo de espacio local aplica la selección y deduplica por contenido. El tamaño remoto es conocido cuando el servidor lo informa.
+- F1-10. El asistente guarda los tipos elegidos y la política bajo demanda o anticipada por perfil. El cálculo de espacio local aplica la selección y deduplica por contenido. Para el perfil que se edita, el cuadro muestra cuántos bytes faltan en la cola de los enlaces con tamaño conocido y cuántos enlaces aún carecen de tamaño. Aplicar y Cancelar quedan disponibles en un pie fijo.
 - Al volver incompatibles uno o más tipos, se puede conservar todo o quitar las asociaciones que ningún otro perfil necesita. Conservar es la opción inicial. Los archivos externos originales y el contenido compartido con otras asociaciones se conservan.
 - El modo bajo demanda y el anticipado actúan sobre la cola de enlaces directos. Fue necesario implementar esa parte de fase 2 para verificar el efecto de las preferencias. Las estimaciones de catálogos y el selector y tutoriales de las interfaces reales siguen siendo dependencias abiertas.
 
@@ -46,4 +46,4 @@
 
 - F1-11 y F1-12. Desde el asistente y el menú general se pueden habilitar Biblioteca local y Wikidata, ordenar las sugerencias y elegir cuándo buscar. La biblioteca local funciona sin conexión. El ajuste se comparte entre perfiles. La migración conserva el modo de búsqueda existente y habilita ambas fuentes con la biblioteca local primero. El primer asistente ofrece búsqueda al importar.
 - Aplicar y Cancelar quedan en un pie fijo. El contenido se desplaza al seguir el foco del mando o del teclado. Cancelar descarta el borrador.
-- Se adelantó la integración de metadatos de fase 2 para que los ajustes actúen sobre fuentes reales. Siguen pendientes las vistas previas y tutoriales de las interfaces reales, el selector rápido y las pruebas físicas de desconexión, reconexión y detección de símbolos.
+- Se adelantó la integración de metadatos de fase 2 para que los ajustes actúen sobre fuentes reales. El usuario confirmó el funcionamiento con el mando. Siguen pendientes las vistas previas y tutoriales de las interfaces reales y el selector rápido.

@@ -21,28 +21,8 @@ public partial class ProfilesScreen
 
     private void ShowMetadataPreferences(MetadataPreferences current, Action<MetadataPreferences> save, Button opener)
     {
-        var dialog = new PopupPanel { Name = "MetadataSourcesDialog", Exclusive = true, Transient = true, Theme = Theme, WrapControls = false };
-        var margin = new MarginContainer();
-        foreach (string edge in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride($"margin_{edge}", 16);
-        var frame = new VBoxContainer();
-        frame.AddThemeConstantOverride("separation", 10);
-        frame.AddChild(new Label
-        {
-            Text = T("Fuentes de metadatos", "Metadata sources"),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        });
-        var scroll = new ScrollContainer
-        {
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
-            SizeFlagsVertical = SizeFlags.ExpandFill,
-            FollowFocus = true,
-            FocusMode = FocusModeEnum.None
-        };
-        frame.AddChild(scroll);
-        var content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        scroll.AddChild(content);
+        var (dialog, content, apply, cancel) = CreatePreferencesDialog("MetadataSourcesDialog",
+            T("Fuentes de metadatos", "Metadata sources"), opener);
         content.AddChild(new Label { Text = T("Cuándo buscar", "When to search") });
         var mode = new OptionButton { Name = "LookupMode" };
         foreach (var choice in Enum.GetValues<MetadataMode>())
@@ -69,19 +49,6 @@ public partial class ProfilesScreen
         var notice = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         content.AddChild(notice);
 
-        var actions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
-        var cancel = new Button { Name = "Cancel", Text = T("Cancelar", "Cancel") };
-        var apply = new Button { Name = "Apply", Text = T("Aplicar", "Apply") };
-        actions.AddChild(cancel);
-        actions.AddChild(apply);
-        frame.AddChild(actions);
-        margin.AddChild(frame);
-        var bounds = new Control();
-        bounds.AddChild(margin);
-        dialog.AddChild(bounds);
-        AddChild(dialog);
-        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-
         apply.Pressed += () =>
         {
             var enabled = (local.ButtonPressed ? MetadataSources.LocalLibrary : 0)
@@ -97,44 +64,17 @@ public partial class ProfilesScreen
                 notice.Text = T("No se pudieron guardar las fuentes.", "Could not save the sources.");
             }
         };
-        cancel.Pressed += dialog.Hide;
-        dialog.WindowInput += input =>
-        {
-            if (input.IsActionPressed("ui_cancel") && !mode.GetPopup().Visible && !priority.GetPopup().Visible)
-            {
-                dialog.SetInputAsHandled();
-                dialog.Hide();
-            }
-        };
-        dialog.PopupHide += () =>
-        {
-            dialog.QueueFree();
-            if (IsInstanceValid(opener) && opener.IsInsideTree())
-                opener.GrabFocus();
-        };
-
         local.Toggled += _ => UpdateNavigation();
         remote.Toggled += _ => UpdateNavigation();
         UpdateNavigation();
-        var viewport = GetWindow().Size;
-        var size = new Vector2I(Mathf.Clamp(viewport.X - 24, 1, 540), Mathf.Clamp(viewport.Y - 24, 1, 370));
-        dialog.Popup(new Rect2I((viewport - size) / 2, size));
-        mode.GrabFocus();
+        OpenPreferencesDialog(dialog, new Vector2I(540, 370), mode);
 
         void UpdateNavigation()
         {
             priority.Disabled = !local.ButtonPressed || !remote.ButtonPressed;
             apply.Disabled = !local.ButtonPressed && !remote.ButtonPressed;
             notice.Text = apply.Disabled ? T("Selecciona al menos una fuente.", "Select at least one source.") : "";
-            var route = new[] { (BaseButton)mode, local, remote, priority, apply, cancel }.Where(button => !button.Disabled).ToArray();
-            for (int index = 0; index < route.Length; index++)
-            {
-                var element = route[index];
-                element.FocusNeighborTop = element.FocusPrevious = element.GetPathTo(route[(index + route.Length - 1) % route.Length]);
-                element.FocusNeighborBottom = element.FocusNext = element.GetPathTo(route[(index + 1) % route.Length]);
-            }
-            apply.FocusNeighborLeft = apply.GetPathTo(cancel);
-            cancel.FocusNeighborRight = apply.Disabled ? cancel.GetPathTo(cancel) : cancel.GetPathTo(apply);
+            SetPreferencesFocus(apply, cancel, mode, local, remote, priority);
         }
     }
     private void ShowMetadata(LauncherProfile active, GameEntry game, string search)

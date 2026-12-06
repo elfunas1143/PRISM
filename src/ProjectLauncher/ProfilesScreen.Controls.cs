@@ -4,8 +4,13 @@ using ProjectLauncher.Core;
 public partial class ProfilesScreen
 {
     private enum InputKind { Keyboard, Mouse, Controller }
+    private enum ConnectionNotice { None, Connected, Disconnected }
     private readonly Label _inputHints = new();
-    private readonly Label _controllerNotice = new();
+    private readonly Label _controllerNotice = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly PanelContainer _noticePanel = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+    private Label? _connectedControllersLabel;
+    private readonly HashSet<int> _connectedControllers = [];
+    private ConnectionNotice _connectionNotice;
     private ControlPreferences _controls = new();
     private InputKind _lastInput = InputKind.Keyboard;
     private int _lastController = -1;
@@ -18,22 +23,33 @@ public partial class ProfilesScreen
 
     private void InitializeControls()
     {
-        var layer = new CanvasLayer();
-        var footer = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        footer.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
-        footer.GrowVertical = GrowDirection.Begin;
-        footer.OffsetLeft = 16;
-        footer.OffsetBottom = -12;
-        footer.AddChild(_controllerNotice);
-        footer.AddChild(_inputHints);
-        layer.AddChild(footer);
+        var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
+        layer.AddChild(_inputHints);
+        _inputHints.MouseFilter = MouseFilterEnum.Ignore;
+        _inputHints.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        _inputHints.GrowVertical = GrowDirection.Begin;
+        _inputHints.OffsetLeft = 16;
+        _inputHints.OffsetRight = -16;
+        _inputHints.OffsetBottom = -12;
 
-        _noticeTimer = new Godot.Timer { OneShot = true, WaitTime = 3 };
-        _noticeTimer.Timeout += () => _controllerNotice.Text = "";
+        layer.AddChild(_noticePanel);
+        _noticePanel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        _noticePanel.GrowHorizontal = GrowDirection.Begin;
+        _noticePanel.OffsetRight = -16;
+        _noticePanel.OffsetTop = 16;
+        _noticePanel.AddChild(_controllerNotice);
+
+        _noticeTimer = new Godot.Timer { OneShot = true, WaitTime = 7 };
+        _noticeTimer.Timeout += () =>
+        {
+            _connectionNotice = ConnectionNotice.None;
+            RefreshConnectionNotice();
+        };
         AddChild(_noticeTimer);
         _inputSound = new AudioStreamPlayer { VolumeDb = -25 };
         AddChild(_inputSound);
+        _connectedControllers.UnionWith(Input.GetConnectedJoypads());
         Input.JoyConnectionChanged += ControllerConnectionChanged;
         GetTree().NodeAdded += TrackSubwindow;
         ApplyControls(_database.Preferences.GetControls());
@@ -107,12 +123,29 @@ public partial class ProfilesScreen
 
     private void ControllerConnectionChanged(long device, bool connected)
     {
-        if (connected)
+        int id = (int)device;
+        bool changed = connected ? _connectedControllers.Add(id) : _connectedControllers.Remove(id);
+        if (!changed)
             return;
-        _controllerNotice.Text = T("Mando desconectado", "Controller disconnected");
+        _connectionNotice = connected ? ConnectionNotice.Connected : ConnectionNotice.Disconnected;
+        RefreshConnectionNotice();
         _noticeTimer.Start();
-        if (_lastInput == InputKind.Controller && _lastController == device)
+        if (!connected && _lastInput == InputKind.Controller && _lastController == id)
             SetInputKind(InputKind.Keyboard);
+        GD.Print($"Controller connection: {(connected ? "connected" : "disconnected")}; detected: {_connectedControllers.Count}.");
+    }
+
+    private void RefreshConnectionNotice()
+    {
+        _controllerNotice.Text = _connectionNotice switch
+        {
+            ConnectionNotice.Connected => T("Mando conectado", "Controller connected"),
+            ConnectionNotice.Disconnected => T("Mando desconectado", "Controller disconnected"),
+            _ => ""
+        };
+        _noticePanel.Visible = _connectionNotice != ConnectionNotice.None;
+        if (_connectedControllersLabel is not null)
+            _connectedControllersLabel.Text = T($"Mandos detectados: {_connectedControllers.Count}", $"Controllers detected: {_connectedControllers.Count}");
     }
 
     private void ApplyControls(ControlPreferences controls)
@@ -124,6 +157,7 @@ public partial class ProfilesScreen
 
     private void RefreshInputHints()
     {
+        RefreshConnectionNotice();
         if (_lastInput == InputKind.Controller)
         {
             var symbols = _controls.Symbols == ControllerSymbols.Auto
@@ -152,6 +186,9 @@ public partial class ProfilesScreen
         ClearScreen();
         _back = () => ShowProfiles(active);
         AddHeading(T("Controles", "Controls"));
+        _connectedControllersLabel = new Label();
+        _content.AddChild(_connectedControllersLabel);
+        RefreshConnectionNotice();
         var conventions = AddOptions(T("Convención", "Convention"),
             [T("Occidental", "Western"), T("Oriental", "Eastern"), T("Personalizada", "Custom")]);
         var symbols = AddOptions(T("Símbolos", "Symbols"), [T("Automático", "Automatic"), "Xbox", "PlayStation", "Nintendo"]);

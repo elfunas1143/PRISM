@@ -165,16 +165,11 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowResourcePreferences(LauncherInterface interfaces, ResourcePreferences initial,
-        Action<ResourcePreferences> apply, Button opener)
+    private void ShowResourcePreferences(LauncherProfile? profile, LauncherInterface interfaces,
+        ResourcePreferences initial, Action<ResourcePreferences> save, Button opener)
     {
-        var dialog = new ConfirmationDialog
-        {
-            Title = T("Recursos y descargas", "Resources and downloads"),
-            OkButtonText = T("Aplicar", "Apply"), CancelButtonText = T("Cancelar", "Cancel"),
-            Exclusive = true, Transient = true
-        };
-        var content = new VBoxContainer();
+        var (dialog, content, apply, cancel) = CreatePreferencesDialog("ResourcePreferencesDialog",
+            T("Recursos y descargas", "Resources and downloads"), opener);
         var mode = new OptionButton();
         mode.AddItem(T("Bajo demanda", "On demand"));
         mode.AddItem(T("Descarga anticipada", "Prefetch"));
@@ -191,7 +186,8 @@ public partial class ProfilesScreen
             Disabled = !ResourceStore.Uses(interfaces, kind),
             SizeFlagsHorizontal = SizeFlags.ExpandFill
         }).ToArray();
-        var summary = new Label { Text = T("Calculando espacio local…", "Calculating local storage…"), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var summary = new Label { Name = "LocalStorageEstimate", Text = T("Calculando espacio local…", "Calculating local storage…"), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var queue = new Label { Name = "QueuedDownloadsEstimate", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         int estimate = 0;
         foreach (var type in types)
         {
@@ -199,37 +195,14 @@ public partial class ProfilesScreen
             type.Toggled += enabled => { _ = RefreshEstimate(); };
         }
         content.AddChild(summary);
-        dialog.AddChild(content);
-        dialog.Confirmed += () => apply(Read());
-        dialog.WindowInput += input =>
+        content.AddChild(queue);
+        apply.Pressed += () =>
         {
-            if (input.IsActionPressed("ui_cancel") && !mode.GetPopup().Visible)
-            {
-                dialog.SetInputAsHandled();
-                dialog.Hide();
-            }
+            save(Read());
+            dialog.Hide();
         };
-        dialog.VisibilityChanged += () =>
-        {
-            if (!dialog.Visible)
-            {
-                dialog.QueueFree();
-                if (IsInstanceValid(opener) && opener.IsInsideTree())
-                    opener.GrabFocus();
-            }
-        };
-        AddChild(dialog);
-        Control[] navigation = [mode, .. types.Where(type => !type.Disabled), dialog.GetOkButton(), dialog.GetCancelButton()];
-        for (int index = 0; index < navigation.Length; index++)
-        {
-            Control current = navigation[index];
-            current.FocusNeighborBottom = current.FocusNext = current.GetPathTo(navigation[(index + 1) % navigation.Length]);
-            current.FocusNeighborTop = current.FocusPrevious = current.GetPathTo(navigation[(index + navigation.Length - 1) % navigation.Length]);
-        }
-        dialog.GetOkButton().FocusNeighborLeft = dialog.GetOkButton().FocusNeighborRight = dialog.GetOkButton().GetPathTo(dialog.GetCancelButton());
-        dialog.GetCancelButton().FocusNeighborLeft = dialog.GetCancelButton().FocusNeighborRight = dialog.GetCancelButton().GetPathTo(dialog.GetOkButton());
-        dialog.PopupCentered(new Vector2I(610, 475));
-        mode.GrabFocus();
+        SetPreferencesFocus(apply, cancel, [mode, .. types]);
+        OpenPreferencesDialog(dialog, new Vector2I(610, 475), mode);
         _ = RefreshEstimate();
 
         ResourcePreferences Read()
@@ -249,16 +222,30 @@ public partial class ProfilesScreen
             ResourcePreferences draft = Read();
             try
             {
-                ResourceUsage usage = await Task.Run(() => _database.Resources.Usage(interfaces, preferences: draft));
+                var (usage, remaining, unknown, count) = await Task.Run(() =>
+                {
+                    var usage = _database.Resources.Usage(interfaces, preferences: draft);
+                    var pending = profile is null ? [] : _database.Downloads.List(profile)
+                        .Where(item => draft.Allows(interfaces, item.Kind)).ToArray();
+                    long remaining = pending.Sum(item => Math.Max(0, (item.TotalBytes ?? 0) - item.ReceivedBytes));
+                    return (usage, remaining, pending.Count(item => item.TotalBytes is null), pending.Length);
+                });
                 if (IsInstanceValid(dialog) && dialog.Visible && current == estimate)
-                    summary.Text = T($"Espacio local: {FormatUsage(usage)}. Los enlaces remotos muestran su tamaño al responder el servidor.",
-                        $"Local storage: {FormatUsage(usage)}. Remote links report their size when the server responds.");
+                {
+                    summary.Text = T($"Espacio local: {FormatUsage(usage)}", $"Local storage: {FormatUsage(usage)}");
+                    queue.Text = count == 0 ? T("Sin descargas en cola para esta selección.", "No queued downloads for this selection.")
+                        : T($"Cola: {FormatBytes(remaining)} pendientes de tamaño conocido · Sin tamaño: {unknown}",
+                            $"Queue: {FormatBytes(remaining)} remaining of known size · Unknown size: {unknown}");
+                }
             }
             catch (Exception error)
             {
                 GD.PushWarning($"Setup storage estimate failed ({error.GetType().Name}).");
                 if (IsInstanceValid(dialog) && dialog.Visible && current == estimate)
+                {
                     summary.Text = T("No se pudo calcular el almacenamiento.", "Could not calculate storage.");
+                    queue.Text = "";
+                }
             }
         }
     }
