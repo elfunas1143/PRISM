@@ -78,6 +78,26 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Confirmar coincidencia", "Confirm match");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "controller approves the selected metadata");
             await Tap(JoyButton.Start);
+            var window = GetWindow();
+            Vector2I originalSize = window.Size;
+            var originalMode = window.Mode;
+            window.Mode = Window.ModeEnum.Windowed;
+            await Frame();
+            window.Size = new Vector2I(640, 360);
+            await Until(() => window.Size == new Vector2I(640, 360), "the compact test viewport is active");
+            ApplyAppearance(new DisplayPreferences(145, true, true, 60));
+            await OpenCompactSources();
+            await Tap(JoyButton.DpadLeft);
+            await Tap(JoyButton.A);
+            Require(_database.Metadata.Preferences.Sources == MetadataSources.All, "Cancel leaves both sources enabled");
+            await OpenCompactSources();
+            await Tap(JoyButton.A);
+            Require(_database.Metadata.Preferences.Sources == MetadataSources.LocalLibrary, "Apply persists the selected source");
+            ApplyAppearance(profile.Settings.Display);
+            window.Size = originalSize;
+            window.Mode = originalMode;
+            await Frame();
+
             await FocusAndConfirm("Repetir asistente", "Run setup again");
             await FocusAndConfirm("Apariencia", "Appearance");
             var appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
@@ -192,6 +212,7 @@ public partial class ProfilesScreen
                 "first-run restore reloads the profile and control preferences");
             Require(_library.ListPage().Entries.Count == 1, "restoring restores the library");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "restoring restores approved metadata");
+            Require(_database.Metadata.Preferences.Sources == MetadataSources.LocalLibrary, "restoring preserves the provider choices");
             Require(_database.Resources.Usage() is { UniqueFiles: 0, MissingFiles: 1 }, "backup preserves the resource link and excludes bytes");
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
@@ -208,6 +229,31 @@ public partial class ProfilesScreen
             var button = _content.GetChildren().OfType<Button>().Single(button => button.Text == spanish || button.Text == english);
             button.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+        }
+
+        async Task OpenCompactSources()
+        {
+            await FocusAndConfirm("Fuentes de metadatos", "Metadata sources");
+            var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "MetadataSourcesDialog");
+            var apply = FindChildrenIn<Button>(popup).Single(button => button.Name == "Apply");
+            var cancel = FindChildrenIn<Button>(popup).Single(button => button.Name == "Cancel");
+            // The headless display driver collapses popup windows to one pixel.
+            if (DisplayServer.GetName() != "headless")
+            {
+                var area = new Rect2(Vector2.Zero, popup.Size);
+                Vector2 viewport = GetWindow().Size;
+                var popupRect = new Rect2(popup.Position, popup.Size);
+                Require(new Rect2(Vector2.Zero, viewport).Encloses(popupRect),
+                    $"metadata popup {popupRect} is inside the compact viewport {viewport}");
+                Require(area.Encloses(apply.GetGlobalRect()) && area.Encloses(cancel.GetGlobalRect())
+                    && apply.Size.Y >= apply.GetCombinedMinimumSize().Y && cancel.Size.Y >= cancel.GetCombinedMinimumSize().Y,
+                    $"both metadata actions are visible at 145 percent (area {area}, Apply {apply.GetGlobalRect()}, Cancel {cancel.GetGlobalRect()})");
+            }
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.A);
+            await Tap(JoyButton.DpadDown);
+            Require(apply.HasFocus(), "the d-pad reaches Apply even when the metadata body scrolls");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)

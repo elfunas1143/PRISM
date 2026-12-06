@@ -19,69 +19,124 @@ public partial class ProfilesScreen
         _ => T("Solo al buscar", "Only when searching")
     };
 
-    private void ShowMetadataPreferences(MetadataMode current, Action<MetadataMode> save, Button opener)
+    private void ShowMetadataPreferences(MetadataPreferences current, Action<MetadataPreferences> save, Button opener)
     {
-        var dialog = new ConfirmationDialog
+        var dialog = new PopupPanel { Name = "MetadataSourcesDialog", Exclusive = true, Transient = true, Theme = Theme, WrapControls = false };
+        var margin = new MarginContainer();
+        foreach (string edge in new[] { "left", "right", "top", "bottom" })
+            margin.AddThemeConstantOverride($"margin_{edge}", 16);
+        var frame = new VBoxContainer();
+        frame.AddThemeConstantOverride("separation", 10);
+        frame.AddChild(new Label
         {
-            Title = T("Fuentes de metadatos", "Metadata sources"),
-            OkButtonText = T("Aplicar", "Apply"),
-            CancelButtonText = T("Cancelar", "Cancel"),
-            Exclusive = true,
-            Transient = true
-        };
-        var content = new VBoxContainer();
-        content.AddChild(new Label { Text = "Wikidata" });
-        var options = new OptionButton();
-        foreach (var mode in Enum.GetValues<MetadataMode>())
-            options.AddItem(ModeLabel(mode), (int)mode);
-        options.Select((int)current);
-        content.AddChild(options);
-        content.AddChild(new Label
-        {
-            Text = T("La configuración se comparte entre perfiles. Las búsquedas envían el título a Wikidata. Tú confirmas cada coincidencia.",
-                "This setting is shared by profiles. Searches send the title to Wikidata. You approve each match."),
+            Text = T("Fuentes de metadatos", "Metadata sources"),
             AutowrapMode = TextServer.AutowrapMode.WordSmart
         });
-        dialog.AddChild(content);
-        dialog.Confirmed += () =>
+        var scroll = new ScrollContainer
         {
-            try { save((MetadataMode)options.GetSelectedId()); }
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            VerticalScrollMode = ScrollContainer.ScrollMode.Auto,
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            FollowFocus = true,
+            FocusMode = FocusModeEnum.None
+        };
+        frame.AddChild(scroll);
+        var content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        scroll.AddChild(content);
+        content.AddChild(new Label { Text = T("Cuándo buscar", "When to search") });
+        var mode = new OptionButton { Name = "LookupMode" };
+        foreach (var choice in Enum.GetValues<MetadataMode>())
+            mode.AddItem(ModeLabel(choice), (int)choice);
+        mode.Select((int)current.Mode);
+        content.AddChild(mode);
+        content.AddChild(new Label { Text = T("Fuentes activas", "Enabled sources") });
+        var local = new CheckBox { Name = "LocalSource", Text = T("Biblioteca local", "Local library"), ButtonPressed = current.Sources.HasFlag(MetadataSources.LocalLibrary) };
+        var remote = new CheckBox { Name = "WikidataSource", Text = "Wikidata", ButtonPressed = current.Sources.HasFlag(MetadataSources.Wikidata) };
+        content.AddChild(local);
+        content.AddChild(remote);
+        content.AddChild(new Label { Text = T("Orden de las sugerencias", "Suggestion order") });
+        var priority = new OptionButton { Name = "SourceOrder" };
+        priority.AddItem(T("Biblioteca local primero", "Local library first"));
+        priority.AddItem(T("Wikidata primero", "Wikidata first"));
+        priority.Select(current.PreferLocal ? 0 : 1);
+        content.AddChild(priority);
+        content.AddChild(new Label
+        {
+            Text = T("El ajuste es compartido. La biblioteca local propone fichas guardadas de otras ediciones. Wikidata recibe el título de búsqueda. Tú confirmas cada coincidencia.",
+                "This setting is shared. The local library suggests saved details from other editions. Wikidata receives the search title. You approve each match."),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        });
+        var notice = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        content.AddChild(notice);
+
+        var actions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        var cancel = new Button { Name = "Cancel", Text = T("Cancelar", "Cancel") };
+        var apply = new Button { Name = "Apply", Text = T("Aplicar", "Apply") };
+        actions.AddChild(cancel);
+        actions.AddChild(apply);
+        frame.AddChild(actions);
+        margin.AddChild(frame);
+        var bounds = new Control();
+        bounds.AddChild(margin);
+        dialog.AddChild(bounds);
+        AddChild(dialog);
+        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        apply.Pressed += () =>
+        {
+            var enabled = (local.ButtonPressed ? MetadataSources.LocalLibrary : 0)
+                | (remote.ButtonPressed ? MetadataSources.Wikidata : 0);
+            try
+            {
+                save(new MetadataPreferences((MetadataMode)mode.GetSelectedId(), enabled, priority.Selected == 0));
+                dialog.Hide();
+            }
             catch (Exception error)
             {
                 GD.PushWarning($"Metadata preference unavailable ({error.GetType().Name}).");
-                _content.AddChild(new Label { Text = T("No se pudo guardar la fuente.", "Could not save the metadata source.") });
+                notice.Text = T("No se pudieron guardar las fuentes.", "Could not save the sources.");
             }
         };
+        cancel.Pressed += dialog.Hide;
         dialog.WindowInput += input =>
         {
-            if (input.IsActionPressed("ui_cancel") && !options.GetPopup().Visible)
+            if (input.IsActionPressed("ui_cancel") && !mode.GetPopup().Visible && !priority.GetPopup().Visible)
             {
                 dialog.SetInputAsHandled();
                 dialog.Hide();
             }
         };
-        dialog.VisibilityChanged += () =>
+        dialog.PopupHide += () =>
         {
-            if (!dialog.Visible)
-            {
-                dialog.QueueFree();
-                if (IsInstanceValid(opener) && opener.IsInsideTree())
-                    opener.GrabFocus();
-            }
+            dialog.QueueFree();
+            if (IsInstanceValid(opener) && opener.IsInsideTree())
+                opener.GrabFocus();
         };
-        AddChild(dialog);
-        var apply = dialog.GetOkButton();
-        var cancel = dialog.GetCancelButton();
-        options.FocusNeighborBottom = options.FocusNext = options.GetPathTo(apply);
-        apply.FocusNeighborTop = apply.GetPathTo(options);
-        apply.FocusNeighborBottom = apply.FocusNext = apply.GetPathTo(cancel);
-        apply.FocusNeighborLeft = apply.FocusNeighborRight = apply.GetPathTo(cancel);
-        cancel.FocusNeighborLeft = cancel.FocusNeighborRight = cancel.GetPathTo(apply);
-        cancel.FocusNeighborTop = cancel.GetPathTo(options);
-        dialog.PopupCentered(new Vector2I(490, 210));
-        options.GrabFocus();
-    }
 
+        local.Toggled += _ => UpdateNavigation();
+        remote.Toggled += _ => UpdateNavigation();
+        UpdateNavigation();
+        var viewport = GetWindow().Size;
+        var size = new Vector2I(Mathf.Clamp(viewport.X - 24, 1, 540), Mathf.Clamp(viewport.Y - 24, 1, 370));
+        dialog.Popup(new Rect2I((viewport - size) / 2, size));
+        mode.GrabFocus();
+
+        void UpdateNavigation()
+        {
+            priority.Disabled = !local.ButtonPressed || !remote.ButtonPressed;
+            apply.Disabled = !local.ButtonPressed && !remote.ButtonPressed;
+            notice.Text = apply.Disabled ? T("Selecciona al menos una fuente.", "Select at least one source.") : "";
+            var route = new[] { (BaseButton)mode, local, remote, priority, apply, cancel }.Where(button => !button.Disabled).ToArray();
+            for (int index = 0; index < route.Length; index++)
+            {
+                var element = route[index];
+                element.FocusNeighborTop = element.FocusPrevious = element.GetPathTo(route[(index + route.Length - 1) % route.Length]);
+                element.FocusNeighborBottom = element.FocusNext = element.GetPathTo(route[(index + 1) % route.Length]);
+            }
+            apply.FocusNeighborLeft = apply.GetPathTo(cancel);
+            cancel.FocusNeighborRight = apply.Disabled ? cancel.GetPathTo(cancel) : cancel.GetPathTo(apply);
+        }
+    }
     private void ShowMetadata(LauncherProfile active, GameEntry game, string search)
     {
         ClearScreen();
@@ -203,8 +258,8 @@ public partial class ProfilesScreen
 
             status.Text = review?.State switch
             {
-                MetadataState.Waiting => T("Búsqueda en cola. Requiere conexión y una fuente habilitada.",
-                    "Lookup queued. It needs a connection and an enabled source."),
+                MetadataState.Waiting => T("Búsqueda en cola. Las fuentes en línea requieren conexión.",
+                    "Lookup queued. Online sources need a connection."),
                 MetadataState.Ready => T("Revisa la coincidencia antes de aplicarla.", "Review the match before applying it."),
                 MetadataState.Empty => T("Sin coincidencias de videojuegos para este título.", "No video game matches for this title."),
                 MetadataState.Unavailable => T("El proveedor no aceptó la búsqueda.", "The provider did not accept the lookup."),

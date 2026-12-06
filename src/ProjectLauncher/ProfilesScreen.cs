@@ -142,7 +142,8 @@ public partial class ProfilesScreen : CenterContainer
         AddButton(T("Almacenamiento", "Storage"), () => ShowStorage(active));
         AddButton(T("Descargas de recursos", "Resource downloads"), () => ShowDownloads(active));
         var provider = new Button { Text = T("Fuentes de metadatos", "Metadata sources") };
-        provider.Pressed += () => ShowMetadataPreferences(_database.Metadata.Mode, mode => _database.Metadata.Mode = mode, provider);
+        provider.Pressed += () => ShowMetadataPreferences(_database.Metadata.Preferences,
+            preferences => _database.Metadata.Preferences = preferences, provider);
         _content.AddChild(provider);
         _content.AddChild(errorLabel);
         AddExit();
@@ -173,12 +174,12 @@ public partial class ProfilesScreen : CenterContainer
         var appearance = new Button();
         appearance.Pressed += () => ShowAppearancePreview(display, choice => display = choice, appearance);
         var resourceSettings = settings.Resources;
-        MetadataMode originalMetadataMode = _database.Metadata.Mode;
-        MetadataMode metadataMode = previous is null ? MetadataMode.Automatic : originalMetadataMode;
+        MetadataPreferences originalMetadata = _database.Metadata.Preferences;
+        MetadataPreferences metadata = previous is null ? originalMetadata with { Mode = MetadataMode.Automatic } : originalMetadata;
         var provider = new Button();
-        provider.Pressed += () => ShowMetadataPreferences(metadataMode, selected =>
+        provider.Pressed += () => ShowMetadataPreferences(metadata, selected =>
         {
-            metadataMode = selected;
+            metadata = selected;
             UpdateProviderLabel();
         }, provider);
         var storage = new Button();
@@ -285,11 +286,11 @@ public partial class ProfilesScreen : CenterContainer
             {
                 try
                 {
-                    MetadataMode? selectedMode = metadataMode == originalMetadataMode ? null : metadataMode;
+                    MetadataPreferences? selected = metadata == originalMetadata ? null : metadata;
                     if (editing is null)
-                        _store.CreateAndActivate(name.Text, updated, selectedMode);
+                        _store.CreateAndActivate(name.Text, updated, metadataPreferences: selected);
                     else
-                        _store.UpdateSettings(editing.Id, updated, cleanDisabled, selectedMode);
+                        _store.UpdateSettings(editing.Id, updated, cleanDisabled, metadataPreferences: selected);
                     ShowProfiles(_store.GetActiveProfile()!);
                 }
                 catch (Exception error)
@@ -304,7 +305,7 @@ public partial class ProfilesScreen : CenterContainer
         languagePicker.GrabFocus();
 
         void UpdateProviderLabel() =>
-            provider.Text = $"{T("Metadatos", "Metadata")} · {ModeLabel(metadataMode)}";
+            provider.Text = $"{T("Metadatos", "Metadata")} · {ModeLabel(metadata.Mode)}";
 
         LauncherInterface EnabledInterfaces()
         {

@@ -13,6 +13,7 @@
 | F1-09 | Presets y accesibilidad por perfil | Aislamiento entre perfiles y aplicación de tamaño, contraste, movimiento y límite de FPS |
 | F1-10 | Elegir tipos, modo de descarga y qué conservar al desactivar interfaces | Migración, aislamiento entre perfiles, limpieza con confirmación, estimación deduplicada y prueba de asistente |
 | F1-11 | Elegir un proveedor de metadatos y cuándo consultarlo | Guardado desde asistente y ajustes, persistencia y prueba de la integración |
+| F1-12 | Ordenar fuentes configuradas y confirmar su selección en una pantalla pequeña | Aplicar y cancelar visibles con texto ampliado, prioridades conservadas al reiniciar y búsqueda local sin red |
 
 ## Primer incremento
 
@@ -41,7 +42,8 @@
 - Al volver incompatibles uno o más tipos, se puede conservar todo o quitar las asociaciones que ningún otro perfil necesita. Conservar es la opción inicial. Los archivos externos originales y el contenido compartido con otras asociaciones se conservan.
 - El modo bajo demanda y el anticipado actúan sobre la cola de enlaces directos. Fue necesario implementar esa parte de fase 2 para verificar el efecto de las preferencias. Las estimaciones de catálogos y el selector y tutoriales de las interfaces reales siguen siendo dependencias abiertas.
 
-## Primera fuente de metadatos
+## Fuentes de metadatos
 
-- F1-11 parcial. El asistente y el menú general ofrecen Wikidata para búsquedas al importar o bajo demanda, con opción de desactivar las consultas. Es un ajuste compartido entre perfiles. Los perfiles existentes empiezan bajo demanda y el primer asistente ofrece búsqueda al importar como valor inicial. Las fichas se pueden editar sin conexión.
-- Se adelantó la primera integración de metadatos de fase 2 para que el ajuste del asistente controle un proveedor real. Quedan pendientes el orden entre varios proveedores, las vistas previas y tutoriales de las interfaces reales, el selector rápido y la validación con mando físico.
+- F1-11 y F1-12. Desde el asistente y el menú general se pueden habilitar Biblioteca local y Wikidata, ordenar las sugerencias y elegir cuándo buscar. La biblioteca local funciona sin conexión. El ajuste se comparte entre perfiles. La migración conserva el modo de búsqueda existente y habilita ambas fuentes con la biblioteca local primero. El primer asistente ofrece búsqueda al importar.
+- Aplicar y Cancelar quedan en un pie fijo. El contenido se desplaza al seguir el foco del mando o del teclado. Cancelar descarta el borrador.
+- Se adelantó la integración de metadatos de fase 2 para que los ajustes actúen sobre fuentes reales. Siguen pendientes las vistas previas y tutoriales de las interfaces reales, el selector rápido y las pruebas físicas de desconexión, reconexión y detección de símbolos.

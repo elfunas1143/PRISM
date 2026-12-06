@@ -6,6 +6,19 @@ namespace ProjectLauncher.Core;
 public enum MetadataMode { OnRequest, Automatic, Disabled }
 public enum MetadataState { Waiting, Ready, Empty, Unavailable, Approved, Dismissed }
 
+[Flags]
+public enum MetadataSources { LocalLibrary = 1, Wikidata = 2, All = LocalLibrary | Wikidata }
+
+public sealed record MetadataPreferences(MetadataMode Mode = MetadataMode.OnRequest,
+    MetadataSources Sources = MetadataSources.All, bool PreferLocal = true)
+{
+    internal void Validate()
+    {
+        if (!Enum.IsDefined(Mode) || Sources == 0 || (Sources & ~MetadataSources.All) != 0)
+            throw new ArgumentException("Invalid metadata preferences.");
+    }
+}
+
 public sealed record GameDetails(string OriginalTitle = "", string Description = "", string ReleaseYear = "",
     string Developer = "", string Publisher = "", string Genre = "", string Platforms = "")
 {
@@ -44,7 +57,7 @@ public sealed class MetadataThrottledException(TimeSpan retry) : Exception("The 
 
 public sealed class MetadataStore(LauncherDatabase database)
 {
-    private sealed record Job(long GameId, string Revision, MetadataLookup Lookup);
+    private sealed record Job(long GameId, string Revision, MetadataLookup Lookup, MetadataPreferences Preferences, long RemoteRetryAt);
     private readonly SemaphoreSlim _worker = new(1);
 
     public MetadataMode Mode
@@ -59,6 +72,40 @@ public sealed class MetadataStore(LauncherDatabase database)
             using var connection = database.Open();
             SaveMode(connection, null, value);
         }
+    }
+
+    public MetadataPreferences Preferences
+    {
+        get
+        {
+            using var connection = database.Open();
+            return ReadPreferences(connection);
+        }
+        set
+        {
+            using var connection = database.Open();
+            SavePreferences(connection, null, value);
+        }
+    }
+
+    private static MetadataPreferences ReadPreferences(SqliteConnection connection)
+    {
+        using var command = new SqliteCommand("SELECT mode, sources, prefer_local FROM metadata_preferences WHERE id=1;", connection);
+        using var rows = command.ExecuteReader();
+        return rows.Read() ? new MetadataPreferences((MetadataMode)rows.GetInt32(0), (MetadataSources)rows.GetInt32(1), rows.GetBoolean(2)) : new();
+    }
+
+    internal static void SavePreferences(SqliteConnection connection, SqliteTransaction? transaction, MetadataPreferences value)
+    {
+        value.Validate();
+        using var command = new SqliteCommand("""
+            INSERT INTO metadata_preferences(id, mode, sources, prefer_local) VALUES(1, $mode, $sources, $local)
+            ON CONFLICT(id) DO UPDATE SET mode=excluded.mode, sources=excluded.sources, prefer_local=excluded.prefer_local;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("$mode", (int)value.Mode);
+        command.Parameters.AddWithValue("$sources", (int)value.Sources);
+        command.Parameters.AddWithValue("$local", value.PreferLocal);
+        command.ExecuteNonQuery();
     }
 
     internal static MetadataMode ReadMode(SqliteConnection connection, SqliteTransaction? transaction)
@@ -157,7 +204,19 @@ public sealed class MetadataStore(LauncherDatabase database)
                 merged[index] = proposed[index];
         }
         WriteDetails(connection, transaction, gameId, GameDetails.FromValues(merged), mask, source);
-        ChangeState(connection, transaction, gameId, revision, MetadataState.Approved);
+        MetadataCandidate[] remaining = review.Candidates.Where(candidate => candidate.SourceId != source).ToArray();
+        if (remaining.Length == 0)
+            ChangeState(connection, transaction, gameId, revision, MetadataState.Approved);
+        else
+        {
+            using var command = new SqliteCommand("""
+                UPDATE metadata_requests SET revision=$revision, proposals=$proposals WHERE game_id=$game;
+                """, connection, transaction);
+            command.Parameters.AddWithValue("$revision", Guid.NewGuid().ToString("N"));
+            command.Parameters.AddWithValue("$proposals", JsonSerializer.Serialize(remaining));
+            command.Parameters.AddWithValue("$game", gameId);
+            command.ExecuteNonQuery();
+        }
         transaction.Commit();
         return true;
     }
@@ -180,25 +239,42 @@ public sealed class MetadataStore(LauncherDatabase database)
             if (job is null)
                 return;
 
+            var local = job.Preferences.Sources.HasFlag(MetadataSources.LocalLibrary) ? FindLocal(job) : [];
+            if (!job.Preferences.Sources.HasFlag(MetadataSources.Wikidata))
+            {
+                SaveProposals(job, local);
+                return;
+            }
+            if (job.RemoteRetryAt > now.ToUnixTimeSeconds())
+            {
+                if (local.Count == 0)
+                    WriteResults(job, MetadataState.Waiting, job.RemoteRetryAt, null);
+                else
+                    SaveProposals(job, local);
+                return;
+            }
+
             try
             {
                 IReadOnlyList<MetadataCandidate> matches = await provider.FindAsync(job.Lookup, cancellation).ConfigureAwait(false);
-                var results = matches.DistinctBy(candidate => candidate.SourceId).Take(10).ToArray();
-                WriteResults(job, results.Length == 0 ? MetadataState.Empty : MetadataState.Ready, 0, JsonSerializer.Serialize(results));
+                SaveProposals(job, job.Preferences.PreferLocal ? local.Concat(matches) : matches.Concat(local));
             }
             catch (MetadataThrottledException delay)
             {
-                WriteResults(job, MetadataState.Waiting, (now + delay.RetryAfter).ToUnixTimeSeconds(), null, pauseProvider: true);
+                WaitForProvider(job, local, (now + delay.RetryAfter).ToUnixTimeSeconds());
             }
             catch (HttpRequestException error) when (error.StatusCode is >= System.Net.HttpStatusCode.BadRequest and < System.Net.HttpStatusCode.InternalServerError
                 and not System.Net.HttpStatusCode.RequestTimeout and not System.Net.HttpStatusCode.TooManyRequests)
             {
-                WriteResults(job, MetadataState.Unavailable, 0, null);
+                if (local.Count == 0)
+                    WriteResults(job, MetadataState.Unavailable, 0, null);
+                else
+                    SaveProposals(job, local);
             }
             catch (Exception error) when (error is HttpRequestException or IOException or JsonException or KeyNotFoundException or InvalidOperationException
                 || (error is OperationCanceledException && !cancellation.IsCancellationRequested))
             {
-                WriteResults(job, MetadataState.Waiting, now.AddMinutes(1).ToUnixTimeSeconds(), null, pauseProvider: true);
+                WaitForProvider(job, local, now.AddMinutes(1).ToUnixTimeSeconds());
             }
         }
         finally { _worker.Release(); }
@@ -207,12 +283,13 @@ public sealed class MetadataStore(LauncherDatabase database)
     private Job? NextJob(DateTimeOffset now)
     {
         using var connection = database.Open();
-        var mode = ReadMode(connection, null);
-        if (mode == MetadataMode.Disabled)
+        var preferences = ReadPreferences(connection);
+        if (preferences.Mode == MetadataMode.Disabled)
             return null;
 
         using var cooldown = new SqliteCommand("SELECT retry_at FROM metadata_preferences WHERE id=1;", connection);
-        if (cooldown.ExecuteScalar() is long limit && limit > now.ToUnixTimeSeconds())
+        long limit = cooldown.ExecuteScalar() is long retry ? retry : 0;
+        if (preferences.Sources == MetadataSources.Wikidata && limit > now.ToUnixTimeSeconds())
             return null;
 
         using var command = new SqliteCommand("""
@@ -220,11 +297,48 @@ public sealed class MetadataStore(LauncherDatabase database)
             WHERE state=0 AND retry_at<=$now AND (manual=1 OR $auto=1) ORDER BY manual DESC, game_id LIMIT 1;
             """, connection);
         command.Parameters.AddWithValue("$now", now.ToUnixTimeSeconds());
-        command.Parameters.AddWithValue("$auto", mode == MetadataMode.Automatic);
+        command.Parameters.AddWithValue("$auto", preferences.Mode == MetadataMode.Automatic);
         using var rows = command.ExecuteReader();
         return rows.Read() ? new Job(rows.GetInt64(0), rows.GetString(1),
-            new MetadataLookup(rows.GetString(2), (LauncherLanguage)rows.GetInt32(3))) : null;
+            new MetadataLookup(rows.GetString(2), (LauncherLanguage)rows.GetInt32(3)), preferences, limit) : null;
     }
+
+    private List<MetadataCandidate> FindLocal(Job job)
+    {
+        using var connection = database.Open();
+        using var command = new SqliteCommand("""
+            SELECT g.id, g.title, g.platform, g.edition, m.details
+            FROM games g JOIN game_metadata m ON m.game_id=g.id
+            WHERE g.id!=$game AND g.title_key=$title
+            ORDER BY g.id LIMIT 12;
+            """, connection);
+        command.Parameters.AddWithValue("$game", job.GameId);
+        command.Parameters.AddWithValue("$title", job.Lookup.Title.Normalize().ToUpperInvariant());
+        using var rows = command.ExecuteReader();
+        var candidates = new List<MetadataCandidate>();
+        while (rows.Read() && candidates.Count < 5)
+        {
+            var details = JsonSerializer.Deserialize<GameDetails>(rows.GetString(4));
+            if (details is null || !details.Values().Any(value => value.Length > 0))
+                continue;
+            string edition = rows.GetString(3);
+            string label = $"{rows.GetString(1)} · {rows.GetString(2)}";
+            if (edition.Length > 0)
+                label += $" · {edition}";
+            candidates.Add(new MetadataCandidate($"library:{rows.GetInt64(0)}", label, details));
+        }
+        return candidates;
+    }
+
+    private void SaveProposals(Job job, IEnumerable<MetadataCandidate> candidates)
+    {
+        var results = candidates.DistinctBy(candidate => candidate.SourceId).Take(10).ToArray();
+        WriteResults(job, results.Length == 0 ? MetadataState.Empty : MetadataState.Ready, 0, JsonSerializer.Serialize(results));
+    }
+
+    private void WaitForProvider(Job job, IReadOnlyList<MetadataCandidate> local, long retry) =>
+        WriteResults(job, local.Count == 0 ? MetadataState.Waiting : MetadataState.Ready, retry,
+            local.Count == 0 ? null : JsonSerializer.Serialize(local), pauseProvider: true);
 
     private void WriteResults(Job job, MetadataState state, long retry, string? proposals, bool pauseProvider = false)
     {

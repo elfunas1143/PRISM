@@ -16,3 +16,5 @@ Los perfiles existentes conservan todos los tipos de recurso y empiezan en modo 
 ## 2026-12-05 · Fuente inicial de metadatos
 
 Wikidata es la primera fuente conectada. Usa datos estructurados CC0 y consultas públicas con identificación del cliente. Se verificó la ruta REST y de datos enlazados tras recibir un aviso de retraso en Action API. El modo del proveedor es compartido y los perfiles existentes mantienen activación bajo demanda. El primer asistente ofrece búsquedas al importar, con confirmación posterior de cada coincidencia. [Política de acceso a las API de Wikimedia](https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy)
+
+Biblioteca local ordena primero por defecto y solo propone fichas guardadas de otros registros con el mismo título normalizado. La plataforma y la edición figuran en cada sugerencia. Activar únicamente Biblioteca local evita las consultas a Wikidata. La migración conserva el modo de búsqueda existente.

@@ -109,6 +109,10 @@ public sealed class LauncherDatabase
             retry_at INTEGER NOT NULL DEFAULT 0,
             proposals TEXT
         );
+        """,
+        """
+        ALTER TABLE metadata_preferences ADD COLUMN sources INTEGER NOT NULL DEFAULT 3 CHECK(sources BETWEEN 1 AND 3);
+        ALTER TABLE metadata_preferences ADD COLUMN prefer_local INTEGER NOT NULL DEFAULT 1 CHECK(prefer_local IN (0,1));
         """
     ];
 

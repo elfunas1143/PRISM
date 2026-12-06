@@ -57,6 +57,75 @@ public sealed class MetadataTests : IDisposable
     }
 
     [Fact]
+    public async Task ALocalOnlyLookupFindsAnotherEditionWithoutUsingTheNetwork()
+    {
+        var database = new LauncherDatabase(PathTo("data.sqlite"));
+        database.Profiles.CreateAndActivate("Perfil", Settings, metadataPreferences:
+            new MetadataPreferences(MetadataMode.OnRequest, MetadataSources.LocalLibrary));
+        long source = Import(database, "Café");
+        database.Metadata.SaveDetails(source, new(ReleaseYear: "2001", Developer: "Equipo local"));
+        database.Metadata.Mode = MetadataMode.Automatic;
+        database.Library.Import(new GameImport(GameSource.Cloud, "https://example.test/edition", "Second platform", "Deluxe", "CAFÉ"));
+        long target = database.Library.ListPage("café").Entries.Single(game => game.Id != source).Id;
+        var reopened = new LauncherDatabase(PathTo("data.sqlite"));
+        var remote = new FixtureProvider((_, _) => throw new InvalidOperationException("Unexpected network access."));
+        await reopened.Metadata.RunNextAsync(remote);
+        Assert.Equal(0, remote.Calls);
+        var review = reopened.Metadata.Review(target)!;
+        var candidate = Assert.Single(review.Candidates);
+        Assert.Equal($"library:{source}", candidate.SourceId);
+        Assert.Equal("", reopened.Metadata.GetDetails(target).ReleaseYear);
+        Assert.True(reopened.Metadata.Accept(target, review.Revision, candidate.SourceId));
+        Assert.Equal("2001", reopened.Metadata.GetDetails(target).ReleaseYear);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PriorityChangesSuggestionOrderAndEachApprovalOnlyFillsMissingFields(bool preferLocal)
+    {
+        var database = new LauncherDatabase(PathTo("data.sqlite"));
+        database.Profiles.CreateAndActivate("Perfil", Settings);
+        database.Metadata.Preferences = new MetadataPreferences(MetadataMode.OnRequest, MetadataSources.All, preferLocal);
+        long source = Import(database, "Juego");
+        database.Metadata.SaveDetails(source, new(Description: "Ficha local", ReleaseYear: "2001"));
+        database.Library.Import(new GameImport(GameSource.Cloud, "https://example.test/alternate", "Other", Title: "Juego"));
+        long target = database.Library.ListPage("Juego").Entries.Single(game => game.Id != source).Id;
+        database.Metadata.Request(target, "Juego", LauncherLanguage.Spanish);
+        await database.Metadata.RunNextAsync(Results(Candidate));
+
+        var review = database.Metadata.Review(target)!;
+        Assert.Equal(2, review.Candidates.Count);
+        string expected = preferLocal ? $"library:{source}" : Candidate.SourceId;
+        Assert.Equal(expected, review.Candidates[0].SourceId);
+        Assert.True(database.Metadata.Accept(target, review.Revision, expected));
+        var rest = database.Metadata.Review(target)!;
+        Assert.NotEqual(review.Revision, rest.Revision);
+        Assert.False(database.Metadata.Accept(target, review.Revision, rest.Candidates.Single().SourceId));
+        Assert.True(database.Metadata.Accept(target, rest.Revision, rest.Candidates.Single().SourceId));
+        Assert.Equal(preferLocal ? "2001" : "2007", database.Metadata.GetDetails(target).ReleaseYear);
+        Assert.Equal("Equipo", database.Metadata.GetDetails(target).Developer);
+        Assert.Equal(MetadataState.Approved, database.Metadata.Review(target)?.State);
+    }
+
+    [Fact]
+    public async Task LocalCandidatesRemainAvailableWhenWikidataCannotConnect()
+    {
+        var database = new LauncherDatabase(PathTo("data.sqlite"));
+        database.Profiles.CreateAndActivate("Perfil", Settings);
+        database.Metadata.Preferences = new MetadataPreferences(MetadataMode.OnRequest, MetadataSources.All, PreferLocal: false);
+        long source = Import(database, "Juego");
+        database.Metadata.SaveDetails(source, new(ReleaseYear: "2010"));
+        database.Library.Import(new GameImport(GameSource.Cloud, "https://example.test/variant", "Console", Title: "Juego"));
+        long target = database.Library.ListPage("Juego").Entries.Single(game => game.Id != source).Id;
+        database.Metadata.Request(target, "Juego", LauncherLanguage.Spanish);
+        await database.Metadata.RunNextAsync(new FixtureProvider((_, _) => throw new HttpRequestException("Offline")));
+        var review = database.Metadata.Review(target)!;
+        Assert.Equal(MetadataState.Ready, review.State);
+        Assert.Equal($"library:{source}", Assert.Single(review.Candidates).SourceId);
+    }
+
+    [Fact]
     public async Task InstalledProfilesDefaultToOnRequestAndDisabledModeDoesNotSearch()
     {
         var database = new LauncherDatabase(PathTo("data.sqlite"));

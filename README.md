@@ -7,7 +7,7 @@ En **Perfiles locales** puedes repetir el asistente, cambiar los controles, gest
 
 En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil y cuándo descargar. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
 
-En **Fuentes de metadatos** puedes elegir si Wikidata busca al importar, solo al solicitarlo o permanece desactivado. Selecciona un juego y abre **Ficha y metadatos** para revisar y confirmar una coincidencia o editar los campos manualmente.
+En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.
 
 ## Desarrollo en Windows x64
 
