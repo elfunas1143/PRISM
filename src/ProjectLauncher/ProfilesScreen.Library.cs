@@ -4,18 +4,31 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
-    private void ShowLibrary(LauncherProfile active, string search = "", int page = 0, Action? returnTo = null)
+    private void ShowLibrary(LauncherProfile active, string search = "", int page = 0, Action? returnTo = null, GameSource? source = null)
     {
-        var results = _library.ListPage(search, page);
+        var results = _library.ListPage(search, page, source);
         ClearScreen();
         _interfaceShortcut = true;
         Action close = returnTo ?? (() => ShowProfiles(active));
-        Action reopen = () => ShowLibrary(active, search, page, returnTo);
+        Action reopen = () => ShowLibrary(active, search, page, returnTo, source);
         _back = close;
         AddHeading(T("Biblioteca de juegos", "Game library"));
         var query = AddTextField(T("Buscar por título", "Search by title"), search, 160);
-        query.TextSubmitted += text => ShowLibrary(active, text, returnTo: returnTo);
-        AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text, returnTo: returnTo));
+        query.TextSubmitted += text => ShowLibrary(active, text, returnTo: returnTo, source: source);
+        AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text, returnTo: returnTo, source: source));
+        var filter = new OptionButton { Name = "LibrarySource" };
+        filter.AddItem(T("Todos los orígenes", "All sources"), 0);
+        filter.AddItem(T("Ejecutables y accesos directos", "Executables and shortcuts"), (int)GameSource.Windows);
+        filter.AddItem("ROM / ISO", (int)GameSource.Rom);
+        filter.AddItem(T("Enlaces cloud", "Cloud links"), (int)GameSource.Cloud);
+        filter.AddItem("Steam", (int)GameSource.Steam);
+        filter.Select(source is null ? 0 : filter.GetItemIndex((int)source.Value));
+        filter.ItemSelected += _ =>
+        {
+            int selected = filter.GetSelectedId();
+            ShowLibrary(active, query.Text, returnTo: returnTo, source: selected == 0 ? null : (GameSource)selected);
+        };
+        _content.AddChild(filter);
 
         var list = new ItemList { CustomMinimumSize = new Vector2(0, 240) };
         foreach (GameEntry game in results.Entries)
@@ -25,6 +38,8 @@ public partial class ProfilesScreen
             {
                 GameAvailability.LocalFile => T("Archivo local", "Local file"),
                 GameAvailability.MissingFile => T("Archivo ausente", "Missing file"),
+                GameAvailability.Installed => T("Steam · Instalado", "Steam · Installed"),
+                GameAvailability.NotInstalled => T("Steam · Sin instalar", "Steam · Not installed"),
                 _ => T("Enlace guardado", "Saved link")
             };
             list.AddItem($"{game.Title} · {game.Platform}{edition} · {availability}");
@@ -38,8 +53,8 @@ public partial class ProfilesScreen
         var pagination = new HBoxContainer();
         var previousPage = new Button { Text = T("Anterior", "Previous"), Disabled = page == 0 };
         var nextPage = new Button { Text = T("Siguiente", "Next"), Disabled = !results.HasMore };
-        previousPage.Pressed += () => ShowLibrary(active, search, page - 1, returnTo);
-        nextPage.Pressed += () => ShowLibrary(active, search, page + 1, returnTo);
+        previousPage.Pressed += () => ShowLibrary(active, search, page - 1, returnTo, source);
+        nextPage.Pressed += () => ShowLibrary(active, search, page + 1, returnTo, source);
         pagination.AddChild(previousPage);
         pagination.AddChild(new Label { Text = (page + 1).ToString() });
         pagination.AddChild(nextPage);
@@ -86,6 +101,7 @@ public partial class ProfilesScreen
         AddButton(T("ROM o imagen de disco", "ROM or disk image"), () => ShowImport(GameSource.Rom, returnToLibrary));
         AddButton(T("Carpeta de ROM", "ROM folder"), () => ShowImport(GameSource.Rom, returnToLibrary, folder: true));
         AddButton(T("Enlace cloud", "Cloud link"), () => ShowImport(GameSource.Cloud, returnToLibrary));
+        AddButton(T("Steam instalado", "Installed Steam games"), () => ShowSteamImport(returnToLibrary));
         AddButton(T("Volver", "Back"), returnToLibrary);
         first.GrabFocus();
     }

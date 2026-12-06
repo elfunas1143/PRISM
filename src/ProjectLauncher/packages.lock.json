@@ -14,6 +14,15 @@
         "resolved": "4.6.3",
         "contentHash": "2gLsonAxGdDGm9/yYDy4A1U+db8JFGvlzt6ZuzX14cqrkCa7noikZDHcqtujcVAjXLOyxm+TuMdsmihYLZq1RA=="
       },
+      "GodotSharpEditor": {
+        "type": "Direct",
+        "requested": "[4.6.3, )",
+        "resolved": "4.6.3",
+        "contentHash": "ytyJqJVpB5/7ZXKO9ahKzK24wlengf1FdNFHoIopa72irgon/HpizIcuzh/9lfGytfZywKi97o/LIQF9j7eHNA==",
+        "dependencies": {
+          "GodotSharp": "4.6.3"
+        }
+      },
       "Microsoft.Data.Sqlite": {
         "type": "Transitive",
         "resolved": "10.0.12",
@@ -59,10 +68,16 @@
           "SQLitePCLRaw.core": "2.1.12"
         }
       },
+      "ValveKeyValue": {
+        "type": "Transitive",
+        "resolved": "0.80.0.542",
+        "contentHash": "tuM+//7kpcWQIQ5I/I5WoB0mSHmqY2ExicD/pzQUQHH2vAm+5FUMBoVzsUtRPe7Mo1Hi+LZTOGSnLPBP8S94/Q=="
+      },
       "projectlauncher.core": {
         "type": "Project",
         "dependencies": {
-          "Microsoft.Data.Sqlite": "[10.0.12, )"
+          "Microsoft.Data.Sqlite": "[10.0.12, )",
+          "ValveKeyValue": "[0.80.0.542, )"
         }
       }
     },

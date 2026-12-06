@@ -2,14 +2,20 @@ using Microsoft.Data.Sqlite;
 
 namespace ProjectLauncher.Core;
 
-public enum GameSource { Windows = 1, Rom = 2, Cloud = 3 }
+public enum GameSource { Windows = 1, Rom = 2, Cloud = 3, Steam = 4 }
 
-public enum GameAvailability { LocalFile, MissingFile, SavedLink }
+public enum GameAvailability { LocalFile, MissingFile, SavedLink, Installed, NotInstalled }
 
 public sealed record GameEntry(long Id, GameSource Source, string Location, string Title, string Platform, string Edition)
 {
-    public GameAvailability Availability => Source == GameSource.Cloud ? GameAvailability.SavedLink
-        : File.Exists(Location) ? GameAvailability.LocalFile : GameAvailability.MissingFile;
+    public uint? SteamAppId { get; init; }
+    public string? InstallPath { get; init; }
+    public GameAvailability Availability => Source switch
+    {
+        GameSource.Cloud => GameAvailability.SavedLink,
+        GameSource.Steam => Directory.Exists(InstallPath) ? GameAvailability.Installed : GameAvailability.NotInstalled,
+        _ => File.Exists(Location) ? GameAvailability.LocalFile : GameAvailability.MissingFile
+    };
 }
 
 public sealed record GameImport(GameSource Source, string Location, string Platform, string Edition = "", string? Title = null);
@@ -51,17 +57,19 @@ public sealed class LibraryStore
         return ImportMany(imports);
     }
 
-    public GamePage ListPage(string search = "", int page = 0)
+    public GamePage ListPage(string search = "", int page = 0, GameSource? source = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(page);
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT id, source, location, title, platform, edition
-            FROM games
+            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, s.install_path
+            FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
             WHERE instr(title_key, $search) > 0
+              AND ($source IS NULL OR $source = CASE WHEN s.app_id IS NULL THEN g.source ELSE 4 END)
             ORDER BY title_key, id LIMIT $limit OFFSET $offset;
             """, connection);
         command.Parameters.AddWithValue("$search", Fold(search.Trim()));
+        command.Parameters.AddWithValue("$source", source is null ? DBNull.Value : (int)source.Value);
         command.Parameters.AddWithValue("$limit", PageSize + 1);
         command.Parameters.AddWithValue("$offset", (long)page * PageSize);
         var entries = ReadEntries(command);
@@ -75,8 +83,9 @@ public sealed class LibraryStore
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT id, source, location, title, platform, edition FROM games
-            WHERE platform_key=$platform ORDER BY title_key, id;
+            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, s.install_path
+            FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
+            WHERE platform_key=$platform ORDER BY title_key, g.id;
             """, connection);
         command.Parameters.AddWithValue("$platform", Fold(platform.Trim()));
         return ReadEntries(command);
@@ -87,8 +96,14 @@ public sealed class LibraryStore
         using var reader = command.ExecuteReader();
         var entries = new List<GameEntry>();
         while (reader.Read())
-            entries.Add(new GameEntry(reader.GetInt64(0), (GameSource)reader.GetInt32(1), reader.GetString(2),
-                reader.GetString(3), reader.GetString(4), reader.GetString(5)));
+        {
+            uint? app = reader.IsDBNull(6) ? null : (uint)reader.GetInt64(6);
+            entries.Add(new GameEntry(reader.GetInt64(0), app is null ? (GameSource)reader.GetInt32(1) : GameSource.Steam,
+                reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5))
+            {
+                SteamAppId = app, InstallPath = reader.IsDBNull(7) ? null : reader.GetString(7)
+            });
+        }
         return entries;
     }
 
@@ -166,7 +181,7 @@ public sealed class LibraryStore
 
     private static (string Location, string Key, string DefaultTitle) ValidateLocation(GameImport input)
     {
-        if (!Enum.IsDefined(input.Source))
+        if (input.Source is not (GameSource.Windows or GameSource.Rom or GameSource.Cloud))
             throw new ArgumentOutOfRangeException(nameof(input.Source));
 
         if (input.Source == GameSource.Cloud)
@@ -208,9 +223,9 @@ public sealed class LibraryStore
         return result;
     }
 
-    private static string Fold(string value) => value.Normalize().ToUpperInvariant();
+    internal static string Fold(string value) => value.Normalize().ToUpperInvariant();
 
-    private static string Shorten(string value)
+    internal static string Shorten(string value)
     {
         if (value.Length <= TextLimit)
             return value;

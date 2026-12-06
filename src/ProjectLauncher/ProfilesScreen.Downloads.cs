@@ -22,7 +22,8 @@ public partial class ProfilesScreen
             {
                 await Task.WhenAll(
                     Process(() => _database.Downloads.RunBatchAsync(DownloadClient, cancellation: cancellation)),
-                    Process(() => _database.Metadata.RunNextAsync(GameMetadataProvider, cancellation: cancellation)));
+                    Process(() => _database.Metadata.RunNextAsync(GameMetadataProvider, cancellation: cancellation)),
+                    Process(() => Task.Run(() => _database.Steam.RefreshIfEnabled(), cancellation), TimeSpan.FromMinutes(5)));
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             finally
@@ -31,9 +32,9 @@ public partial class ProfilesScreen
             }
         });
 
-        async Task Process(Func<Task> work)
+        async Task Process(Func<Task> work, TimeSpan? period = null)
         {
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            using var timer = new PeriodicTimer(period ?? TimeSpan.FromSeconds(3));
             do
             {
                 cancellation.ThrowIfCancellationRequested();

@@ -4,8 +4,12 @@ $export = Join-Path $BuildRoot "portable-$([Guid]::NewGuid().ToString('N').Subst
 New-Item -ItemType Directory -Force $export | Out-Null
 $exe = Join-Path $export 'ProjectLauncher.exe'
 $oldDataPath = $env:PROJECT_LAUNCHER_DATA
+$oldExportLocks = $env:PROJECT_LAUNCHER_EXPORT_LOCKS
+$exportLocks = Join-Path $BuildRoot ("export-locks-" + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $exportLocks | Out-Null
 Push-Location $LauncherRoot
 try {
+    $env:PROJECT_LAUNCHER_EXPORT_LOCKS = $exportLocks
     Invoke-Checked $Godot @('--headless', '--path', $LauncherRoot, '--export-release', 'Windows Desktop', $exe, '--log-file', (Join-Path $export 'export.log'))
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Godot no generó el ejecutable.' }
     $log = Join-Path $export 'smoke.log'
@@ -23,7 +27,7 @@ try {
     }
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("controller-test-" + [Guid]::NewGuid().ToString('N'))
     $controllerLog = Join-Path $export 'controller.log'
-    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 900 --log-file "{0}" -- --controller-smoke' -f $controllerLog) -WindowStyle Hidden -PassThru
+    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 1200 --log-file "{0}" -- --controller-smoke' -f $controllerLog) -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'La comprobación del mando no terminó.' }
     if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $controllerLog -SimpleMatch 'PROJECT_LAUNCHER_CONTROLLER_OK' -Quiet)) {
         throw 'El ejecutable exportado no pasó la comprobación de mando y biblioteca.'
@@ -32,5 +36,6 @@ try {
 }
 finally {
     $env:PROJECT_LAUNCHER_DATA = $oldDataPath
+    $env:PROJECT_LAUNCHER_EXPORT_LOCKS = $oldExportLocks
     Pop-Location
 }

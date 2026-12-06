@@ -120,6 +120,18 @@ public sealed class LauncherDatabase
             interface INTEGER NOT NULL CHECK(interface IN (1,2,4)),
             PRIMARY KEY(profile_id, interface)
         );
+        """,
+        """
+        CREATE TABLE steam_installations (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            app_id INTEGER NOT NULL UNIQUE CHECK(app_id BETWEEN 1 AND 4294967295),
+            install_path TEXT
+        );
+        CREATE TABLE steam_scan_settings (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            client_path TEXT NOT NULL,
+            auto_refresh INTEGER NOT NULL CHECK(auto_refresh IN (0, 1))
+        );
         """
     ];
 
@@ -148,6 +160,7 @@ public sealed class LauncherDatabase
         Resources = new ResourceStore(this);
         Downloads = new ResourceDownloads(this);
         Metadata = new MetadataStore(this);
+        Steam = new SteamLibrary(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -158,6 +171,7 @@ public sealed class LauncherDatabase
     public ResourceStore Resources { get; }
     public ResourceDownloads Downloads { get; }
     public MetadataStore Metadata { get; }
+    public SteamLibrary Steam { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

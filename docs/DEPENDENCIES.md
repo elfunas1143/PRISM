@@ -10,3 +10,7 @@
 | xUnit y VSTest | Versiones en el lock de pruebas | Se usan en desarrollo. [xUnit](https://www.nuget.org/packages/xunit/2.9.3), [Test SDK](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/17.14.1) |
 
 El portátil de fase 0 contiene la escena Godot. SQLite, LibVLC y WebView2 se ejercitan con componentes de prueba separados. La licencia del código propio y el inventario completo de avisos para un lanzamiento público siguen pendientes.
+
+## Dependencia de la fase 2
+
+ValveKeyValue 0.80.0.542 usa licencia MIT y está fijado en los archivos de bloqueo de NuGet. Project Launcher lo utiliza para leer localmente los formatos de Steam en texto y binario. [Paquete ValveKeyValue](https://www.nuget.org/packages/ValveKeyValue/0.80.0.542)

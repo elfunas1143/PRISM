@@ -18,3 +18,7 @@ Los perfiles existentes conservan todos los tipos de recurso y empiezan en modo 
 Wikidata es la primera fuente conectada. Usa datos estructurados CC0 y consultas públicas con identificación del cliente. Se verificó la ruta REST y de datos enlazados tras recibir un aviso de retraso en Action API. El modo del proveedor es compartido y los perfiles existentes mantienen activación bajo demanda. El primer asistente ofrece búsquedas al importar, con confirmación posterior de cada coincidencia. [Política de acceso a las API de Wikimedia](https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy)
 
 Biblioteca local ordena primero por defecto y solo propone fichas guardadas de otros registros con el mismo título normalizado. La plataforma y la edición figuran en cada sugerencia. Activar únicamente Biblioteca local evita las consultas a Wikidata. La migración conserva el modo de búsqueda existente.
+
+## 2026-12-06 · Importación local de Steam
+
+El App ID mantiene la identidad de cada ficha al cambiar de unidad o desinstalar. El importador confirma el tipo de producto con datos locales y no consulta el inventario de la cuenta. La actualización automática se activa desde el flujo de importación y puede desactivarse desde la misma pantalla. Una lectura incompleta conserva las ubicaciones registradas.

@@ -7,6 +7,8 @@ El asistente incluye vistas previas de las tres interfaces. **F2** o View / Sele
 
 Si abres Biblioteca desde una interfaz, Volver recupera el juego seleccionado. En Biblioteca, abrir una ficha o sus recursos conserva la búsqueda y la página al regresar.
 
+Para incorporar juegos instalados de Steam, abre **Biblioteca de juegos → Añadir juego → Steam instalado**. Primero puedes detectar y revisar los títulos. Al importar puedes activar la actualización automática. El filtro **Steam** de Biblioteca muestra los juegos importados de ese origen.
+
 - **Cuadrícula.** Pulsa abajo desde la última fila para llegar a Ocultar presentación. Izquierda y derecha recorren los botones del pie.
 - **Librero.** Arriba y abajo cambian de estante. Izquierda y derecha recorren la fila. Con el ratón puedes seleccionar directamente o arrastrar para recorrer el mueble.
 - **XMB.** Izquierda y derecha cambian de plataforma. Arriba y abajo recorren sus juegos. Pulsa arriba desde el primer juego para llegar a Interfaces, Biblioteca y Menú. Pulsa abajo desde la barra para volver al juego, o arriba para saltar al último. **F3** y el botón superior del mando también llevan a la barra.

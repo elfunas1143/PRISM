@@ -98,6 +98,8 @@ public sealed class SettingsAndBackupTests : IDisposable
             old.Open();
             using var command = new SqliteCommand("""
                 DROP TABLE interface_tutorials;
+                DROP TABLE steam_installations;
+                DROP TABLE steam_scan_settings;
                 DROP TABLE metadata_requests;
                 DROP TABLE game_metadata;
                 DROP TABLE metadata_preferences;

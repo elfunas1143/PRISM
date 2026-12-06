@@ -307,6 +307,7 @@ public partial class ProfilesScreen
             await CheckXmb();
             await CheckShelf();
             await CheckMetadataBatch();
+            await CheckSteamImport();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -654,6 +655,62 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(games.Take(2).All(game => _database.Metadata.GetDetails(game.GameId) is { ReleaseYear: "2007", Genre: "Coop fixture" })
                 && _database.Metadata.GetDetails(games[2].GameId).Genre == "", "the confirmed manual edit updates one field on the marked games only");
+        }
+
+        async Task CheckSteamImport()
+        {
+            string folder = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "Steam fixture");
+            string apps = Path.Combine(folder, "steamapps");
+            Directory.CreateDirectory(Path.Combine(apps, "common", "SteamFixture"));
+            File.WriteAllText(Path.Combine(apps, "libraryfolders.vdf"), "\"libraryfolders\" {}");
+            File.WriteAllText(Path.Combine(apps, "appmanifest_700.acf"), """
+                "AppState" { "appid" "700" "name" "Steam fixture game" "StateFlags" "4" "installdir" "SteamFixture" }
+                """);
+            string cache = Path.Combine(folder, "appcache");
+            Directory.CreateDirectory(cache);
+            using (var binary = new BinaryWriter(File.Create(Path.Combine(cache, "appinfo.vdf"))))
+            {
+                byte[] body = [0, .. "appinfo\0"u8, 0, .. "common\0"u8, 1, .. "type\0game\0"u8, 8, 8, 8];
+                binary.Write(0x07564428U);
+                binary.Write(1U);
+                binary.Write(700U);
+                binary.Write((uint)(60 + body.Length));
+                binary.Write(new byte[60]);
+                binary.Write(body);
+                binary.Write(0U);
+            }
+
+            await Tap(JoyButton.Start);
+            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await FocusAndConfirm("Añadir juego", "Add game");
+            await FocusAndConfirm("Steam instalado", "Installed Steam games");
+            FindChildrenIn<LineEdit>(_content).Single().Text = folder;
+            await FocusAndConfirm("Detectar juegos", "Detect games");
+            var list = FindChildrenIn<ItemList>(_content).Single(node => node.Name == "SteamDetectedGames");
+            var apply = _content.GetChildren().OfType<Button>().Single(button => button.Text is "Importar instalados" or "Import installed games");
+            await Until(() => list.ItemCount == 1 && !apply.Disabled, "Steam preview lists the identified game before saving");
+            Require(_library.ListPage("Steam fixture game").Entries.Count == 0, "the Steam preview is read-only");
+            var auto = _content.GetChildren().OfType<CheckBox>().Single();
+            Require(!auto.ButtonPressed, "automatic refresh is opt-in");
+            auto.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await FocusAndConfirm("Importar instalados", "Import installed games");
+            await Until(() => _library.ListPage("Steam fixture game").Entries.SingleOrDefault()?.Availability == GameAvailability.Installed
+                && _back is not null, "controller imports the Steam game into the real catalog");
+            Require(_database.Steam.GetSettings()?.AutoRefresh == true, "the selected background refresh preference persists");
+            await FocusAndConfirm("Desactivar actualización automática", "Disable automatic refresh");
+            await Until(() => _database.Steam.GetSettings()?.AutoRefresh == false && _back is not null, "the same screen can disable automatic refresh");
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Back);
+            var source = FindChildrenIn<OptionButton>(_content).Single(node => node.Name == "LibrarySource");
+            source.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            for (int index = 0; index < 4; index++)
+                await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            var filtered = _content.GetChildren().OfType<ItemList>().Single();
+            Require(filtered.ItemCount == 1 && filtered.GetItemText(0).StartsWith("Steam fixture game", StringComparison.Ordinal),
+                "the controller applies the Steam source filter to the shared library");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)
