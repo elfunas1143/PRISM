@@ -23,6 +23,8 @@ Selecciona una **Carátula completa** y elige **Dividir carátula** para obtener
 
 En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil, cuándo descargar y cuánto queda por descargar de los enlaces en cola que ya informaron su tamaño. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
 
+En **Perfiles locales → Almacenamiento**, la caché de presentación muestra su tamaño por separado. Puedes vaciarla para recuperar espacio. La aplicación vuelve a generar las vistas cuando las necesita.
+
 En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.
 
 En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coincidencia por juego y aplicarlas juntas. **Editar metadatos en lote** permite elegir los juegos y cambiar un campo común. El diálogo muestra el valor y los juegos incluidos antes de guardar.

@@ -173,6 +173,7 @@ public sealed class LauncherDatabase
         Library = new LibraryStore(this);
         Preferences = new LauncherPreferences(this);
         Resources = new ResourceStore(this);
+        Presentation = new PresentationCache(this);
         Downloads = new ResourceDownloads(this);
         Metadata = new MetadataStore(this);
         Steam = new SteamLibrary(this);
@@ -184,6 +185,7 @@ public sealed class LauncherDatabase
     public LauncherPreferences Preferences { get; }
     public LauncherBackups Backups { get; }
     public ResourceStore Resources { get; }
+    public PresentationCache Presentation { get; }
     public ResourceDownloads Downloads { get; }
     public MetadataStore Metadata { get; }
     public SteamLibrary Steam { get; }

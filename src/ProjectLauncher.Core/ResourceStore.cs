@@ -18,6 +18,7 @@ public sealed record ResourceUsage(long Bytes, int UniqueFiles, int MissingFiles
 public sealed record ResourceCleanup(int Files, long Bytes);
 public sealed record PresentationImage(string Extension, byte[] Bytes);
 public sealed record ResourceEditSource(PresentationImage Image, string OriginalHash, string? EditedHash);
+public sealed record PresentationSource(string Hash, long Size, string Extension);
 
 public sealed class ResourceStore
 {
@@ -115,6 +116,25 @@ public sealed class ResourceStore
     }
 
     public PresentationImage? ReadPresentationImage(long gameId, ResourceKind kind, int slot = 0) => ReadImageForEdit(gameId, kind, slot)?.Image;
+
+    public PresentationSource? FindPresentationSource(long gameId, ResourceKind kind)
+    {
+        using var connection = _database.Open();
+        if (ReadImageLinks(connection, null, gameId, kind, 0) is not { } links || ImageExtension(links.Name) is not { } extension)
+            return null;
+        VerifyDirectory(_mediaRoot);
+        VerifyDirectory(_objects);
+        if (links.Edited is { } edit && AvailableImage(edit, links.EditedSize))
+            return new PresentationSource(edit, links.EditedSize, ".png");
+        return AvailableImage(links.Original, links.OriginalSize) ? new PresentationSource(links.Original, links.OriginalSize, extension) : null;
+    }
+
+    public PresentationImage? ReadPresentationSource(PresentationSource source)
+    {
+        VerifyDirectory(_mediaRoot);
+        VerifyDirectory(_objects);
+        return ReadImageObject(source.Hash, source.Size, source.Extension);
+    }
 
     public ResourceEditSource? ReadImageForEdit(long gameId, ResourceKind kind, int slot)
     {
@@ -235,13 +255,15 @@ public sealed class ResourceStore
 
     private PresentationImage? ReadImageObject(string hash, long bytes, string extension)
     {
-        if (bytes is <= 0 or > MaxPresentationImageBytes || !Present(hash, bytes))
+        if (!AvailableImage(hash, bytes))
             return null;
         using var file = File.Open(Path.Combine(_objects, hash), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         var data = new byte[(int)bytes];
         file.ReadExactly(data);
         return new PresentationImage(extension, data);
     }
+
+    private bool AvailableImage(string hash, long bytes) => bytes is > 0 and <= MaxPresentationImageBytes && Present(hash, bytes);
 
     public ResourceUsage Usage(LauncherInterface interfaces = LauncherInterface.All, long? gameId = null, string? platform = null,
         ResourceKind? kind = null, ResourcePreferences? preferences = null)

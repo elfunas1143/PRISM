@@ -145,19 +145,33 @@ public partial class ProfilesScreen
         OpenPreferencesDialog(dialog, new Vector2I(860, 570), firstFocus ?? close);
     }
 
+    private int _previewWrites;
+
     private ImageTexture? LoadPresentationArt(long game, ResourceKind kind)
     {
         try
         {
-            if (_database.Resources.ReadPresentationImage(game, kind) is not { } stored)
+            if (_database.Resources.FindPresentationSource(game, kind) is not { } source)
+                return null;
+            var cache = _database.Presentation;
+            int limit = kind == ResourceKind.Icon ? 192 : 1920;
+            int generation = cache.Generation;
+            if (cache.Read(source, limit) is { } cached)
+            {
+                using var preview = DecodePresentationImage(new PresentationImage(".png", cached));
+                if (preview is not null && Math.Max(preview.GetWidth(), preview.GetHeight()) == limit)
+                    return ImageTexture.CreateFromImage(preview);
+            }
+            if (_database.Resources.ReadPresentationSource(source) is not { } stored)
                 return null;
             using var image = DecodePresentationImage(stored);
             if (image is null)
                 return null;
-            int limit = kind == ResourceKind.Icon ? 192 : 1920;
             int longest = Math.Max(image.GetWidth(), image.GetHeight());
-            if (longest > limit)
-                image.Resize(Math.Max(1, image.GetWidth() * limit / longest), Math.Max(1, image.GetHeight() * limit / longest), Image.Interpolation.Bilinear);
+            if (longest <= limit)
+                return ImageTexture.CreateFromImage(image);
+            image.Resize(Math.Max(1, image.GetWidth() * limit / longest), Math.Max(1, image.GetHeight() * limit / longest), Image.Interpolation.Bilinear);
+            QueuePreviewWrite(cache, source, limit, generation, image);
             return ImageTexture.CreateFromImage(image);
         }
         catch (IOException)
@@ -168,6 +182,26 @@ public partial class ProfilesScreen
         {
             return null;
         }
+    }
+
+    private void QueuePreviewWrite(PresentationCache cache, PresentationSource source, int limit, int generation, Image resized)
+    {
+        if (Interlocked.Increment(ref _previewWrites) > 2)
+        {
+            Interlocked.Decrement(ref _previewWrites);
+            return;
+        }
+        var copy = new Image();
+        copy.CopyFrom(resized);
+        _ = Task.Run(() =>
+        {
+            using (copy)
+            {
+                try { cache.Write(source, limit, copy.SavePngToBuffer(), generation); }
+                catch (Exception error) { GD.PushWarning($"Image cache write unavailable ({error.GetType().Name})."); }
+                finally { Interlocked.Decrement(ref _previewWrites); }
+            }
+        });
     }
 
     private static Image? DecodePresentationImage(PresentationImage stored)

@@ -72,6 +72,9 @@ public sealed class LauncherBackups(LauncherDatabase database)
         clear.ExecuteNonQuery();
         transaction.Commit();
         database.Resources.PruneAfterWrite();
+        try { database.Presentation.Clear(); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static void ExcludeDownloadQueue(SqliteConnection connection)

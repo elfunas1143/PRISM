@@ -142,6 +142,44 @@ public sealed class ResourceStoreTests : IDisposable
     }
 
     [Fact]
+    public void PresentationCacheUsesContentAndSizeAndCleansOnlyItsOwnFiles()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long first = Game(database, "First", "Console");
+        long second = Game(database, "Second", "Console");
+        string image = Fixture("source.png", [1, 2, 3]);
+        database.Resources.Import(first, ResourceKind.Icon, image);
+        database.Resources.Import(second, ResourceKind.Icon, image);
+        var source = database.Resources.FindPresentationSource(first, ResourceKind.Icon)!;
+        var same = database.Resources.FindPresentationSource(second, ResourceKind.Icon)!;
+        var cache = database.Presentation;
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aEe0AAAAASUVORK5CYII=");
+        int generation = cache.Generation;
+        cache.Write(source, 1, png, generation);
+        Assert.Equal(png, cache.Read(same, 1));
+        Assert.Null(cache.Read(same, 2));
+        Assert.Equal(1, cache.Inspect().Files);
+
+        string directory = Local("cache/presentation-v1");
+        string entry = Directory.GetFiles(directory).Single();
+        File.SetLastWriteTimeUtc(entry, DateTime.UtcNow.AddDays(-31));
+        Assert.Equal(1, cache.RemoveExpired().Files);
+        Assert.Null(cache.Read(same, 1));
+        cache.Write(source, 1, png, generation);
+        File.WriteAllBytes(entry, new byte[64]);
+        Assert.Null(cache.Read(source, 1));
+        Directory.CreateDirectory(Local("cache/downloads"));
+        string partial = Fixture("cache/downloads/partial", [4]);
+        string other = Fixture("cache/presentation-v1/custom.bin", [5]);
+        Assert.Equal(1, cache.Clear().Files);
+        cache.Write(source, 1, png, generation);
+        Assert.Null(cache.Read(source, 1));
+        Assert.True(File.Exists(partial));
+        Assert.True(File.Exists(other));
+        Assert.Equal(new byte[] { 1, 2, 3 }, database.Resources.ReadPresentationSource(source)!.Bytes);
+    }
+
+    [Fact]
     public void BackupKeepsResourceAssociationsAndDoesNotIncludeFiles()
     {
         var source = new LauncherDatabase(Local("source/library.sqlite"));

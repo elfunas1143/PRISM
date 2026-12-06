@@ -191,6 +191,8 @@ public partial class ProfilesScreen
         var kind = AddOptions(T("Tipo de recurso", "Resource type"), [T("Todos", "All"), .. ResourceKinds.Select(ResourceName)]);
         var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _content.AddChild(status);
+        var cacheStatus = new Label { Name = "PresentationCacheUsage", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _content.AddChild(cacheStatus);
         _content.AddChild(new Label
         {
             Text = T("Cada archivo se cuenta una vez dentro del filtro seleccionado.",
@@ -218,11 +220,48 @@ public partial class ProfilesScreen
                         status.Text = T("No se pudo completar la limpieza.", "Could not complete the cleanup.");
                     }
                 });
+        var clearCache = new Button { Text = T("Limpiar caché de presentación", "Clear presentation cache") };
+        _content.AddChild(clearCache);
+        clearCache.Pressed += () =>
+            ConfirmDataChange(T("¿Limpiar caché de presentación?", "Clear presentation cache?"),
+                T("Se borrarán las copias temporales que se generan al mostrar imágenes.", "Temporary copies generated when displaying images will be deleted."),
+                T("Limpiar", "Clean up"), () => _ = RefreshCache(clear: true));
         AddButton(T("Volver", "Back"), () => ShowProfiles(active));
         platform.ItemSelected += index => { _ = RefreshStorage(); };
         kind.ItemSelected += index => { _ = RefreshStorage(); };
         _ = RefreshStorage();
+        _ = RefreshCache();
         platform.GrabFocus();
+
+        async Task RefreshCache(bool clear = false)
+        {
+            clearCache.Disabled = true;
+            try
+            {
+                var cache = _database.Presentation;
+                var usage = await Task.Run(() =>
+                {
+                    if (clear)
+                        cache.Clear();
+                    return cache.Inspect();
+                });
+                if (!IsInstanceValid(cacheStatus) || !cacheStatus.IsInsideTree())
+                    return;
+                cacheStatus.Text = T($"Caché de presentación · {usage.Files} · {FormatBytes(usage.Bytes)}",
+                    $"Presentation cache · {usage.Files} · {FormatBytes(usage.Bytes)}");
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Presentation cache maintenance unavailable ({error.GetType().Name}).");
+                if (IsInstanceValid(cacheStatus) && cacheStatus.IsInsideTree())
+                    cacheStatus.Text = T("No se pudo acceder a la caché de presentación.", "Could not access the presentation cache.");
+            }
+            finally
+            {
+                if (IsInstanceValid(clearCache) && clearCache.IsInsideTree())
+                    clearCache.Disabled = false;
+            }
+        }
 
         async Task RefreshStorage(string note = "")
         {

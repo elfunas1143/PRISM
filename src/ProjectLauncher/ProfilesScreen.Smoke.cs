@@ -310,6 +310,7 @@ public partial class ProfilesScreen
             await CheckSteamImport();
             await CheckImageEditor();
             await CheckCoverSplit();
+            await CheckPresentationCache();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -845,6 +846,50 @@ public partial class ProfilesScreen
                 Require(part.GetSize() == new Vector2I(width, 12) && part.GetPixel(0, 0).IsEqualApprox(color),
                     $"the stored {kind} has the selected dimensions and pixels");
             }
+        }
+
+        async Task CheckPresentationCache()
+        {
+            var active = _store.GetActiveProfile()!;
+            const string title = "Presentation cache fixture";
+            _library.Import(new GameImport(GameSource.Cloud, "https://example.test/image-cache", "Media", Title: title));
+            var game = _library.ListPage(title).Entries.Single();
+            string path = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "cache-fixture.png");
+            using var original = Image.CreateEmpty(384, 192, false, Image.Format.Rgba8);
+            original.Fill(Colors.Red);
+            Require(original.SavePng(path) == Error.Ok, "the presentation cache fixture saves");
+            byte[] originalBytes = File.ReadAllBytes(path);
+            var resources = _database.Resources;
+            var cache = _database.Presentation;
+            resources.Import(game.Id, ResourceKind.Icon, path);
+            var source = resources.FindPresentationSource(game.Id, ResourceKind.Icon)!;
+            using var texture = LoadPresentationArt(game.Id, ResourceKind.Icon);
+            Require(texture?.GetSize() == new Vector2(192, 96), "presentation shows the resized icon on a cold cache");
+            await Until(() => cache.Read(source, 192) is not null, "presentation writes the derivative in the background");
+            using var cached = DecodePresentationImage(new PresentationImage(".png", cache.Read(source, 192)!))!;
+            Require(cached.GetSize() == new Vector2I(192, 96) && cached.GetPixel(0, 0).IsEqualApprox(Colors.Red),
+                "the cached icon has the same rendered dimensions and pixels");
+
+            original.Fill(Colors.Blue);
+            var edit = resources.ReadImageForEdit(game.Id, ResourceKind.Icon, 0)!;
+            Require(resources.SaveImageEdit(game.Id, ResourceKind.Icon, 0, edit, original.SavePngToBuffer()),
+                "a new effective image is stored");
+            var edited = resources.FindPresentationSource(game.Id, ResourceKind.Icon)!;
+            Require(source.Hash != edited.Hash && cache.Read(edited, 192) is null, "an edit receives a different cache entry");
+            using var editedTexture = LoadPresentationArt(game.Id, ResourceKind.Icon);
+            await Until(() => cache.Read(edited, 192) is not null, "presentation caches the new edit");
+            using var editedPreview = DecodePresentationImage(new PresentationImage(".png", cache.Read(edited, 192)!))!;
+            Require(editedPreview.GetPixel(0, 0).IsEqualApprox(Colors.Blue), "the derivative displays edited pixels");
+
+            ShowStorage(active);
+            var button = _content.GetChildren().OfType<Button>().Single(item => item.Text is "Limpiar caché de presentación" or "Clear presentation cache");
+            await Until(() => !button.Disabled, "storage reports the cache and enables cleanup");
+            await FocusAndConfirm("Limpiar caché de presentación", "Clear presentation cache");
+            GetChildren().OfType<ConfirmationDialog>().Single().GetOkButton().GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => !button.Disabled && cache.Inspect().Files == 0, "the controller clears the derivatives through Storage");
+            Require(resources.ReadImageForEdit(game.Id, ResourceKind.Icon, 0)!.EditedHash == edited.Hash
+                && File.ReadAllBytes(path).SequenceEqual(originalBytes), "cache cleanup preserves both the edit and original");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)
