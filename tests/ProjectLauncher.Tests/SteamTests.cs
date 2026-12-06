@@ -79,6 +79,35 @@ public sealed class SteamTests : IDisposable
     }
 
     [Fact]
+    public void FindsSteamArtworkLayoutsAndOnlyCopiesToEmptyResourceSlots()
+    {
+        string root = Path.Combine(_temp.FullName, "Steam");
+        Configure(root);
+        Manifest(root, 60, "Game", "Game");
+        WriteAppInfo(root, (60, "game"));
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "artwork.sqlite"));
+        database.Steam.Import(root, false);
+        long game = Assert.Single(database.Library.ListPage().Entries).Id;
+        string cache = Directory.CreateDirectory(Path.Combine(root, "appcache", "librarycache")).FullName;
+        string folder = Directory.CreateDirectory(Path.Combine(cache, "60", new string('a', 40))).FullName;
+        File.WriteAllBytes(Path.Combine(folder, "library_hero.jpg"), [1, 2, 3]);
+        File.WriteAllBytes(Path.Combine(cache, "60_icon.png"), [5, 6]);
+        File.WriteAllBytes(Path.Combine(cache, "61_icon.png"), [7, 8]);
+        string custom = Path.Combine(root, "custom.jpg");
+        File.WriteAllBytes(custom, [20, 21]);
+        database.Resources.Import(game, ResourceKind.Background, custom);
+
+        var art = SteamArtwork.Find(root, 60);
+        Assert.Equal(2, art.Count);
+        Assert.Equal(1, database.Resources.ImportSteamArtwork(game, 60, root, art));
+        Assert.Equal(new byte[] { 5, 6 }, database.Resources.ReadPresentationImage(game, ResourceKind.Icon)!.Bytes);
+        Assert.Equal(new byte[] { 20, 21 }, database.Resources.ReadPresentationImage(game, ResourceKind.Background)!.Bytes);
+        Assert.Equal(0, database.Resources.ImportSteamArtwork(game, 60, root, art));
+        Assert.Throws<InvalidOperationException>(() => database.Resources.ImportSteamArtwork(game, 61, root, SteamArtwork.Find(root, 61)));
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(folder, "library_hero.jpg")));
+    }
+
+    [Fact]
     public void ReadsProductTypeFromAShardWithoutImportingOtherProductTypes()
     {
         string main = Path.Combine(_temp.FullName, "Steam");

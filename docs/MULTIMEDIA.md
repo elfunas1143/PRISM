@@ -11,4 +11,6 @@ El editor de recursos admite imágenes estáticas PNG, JPEG, WebP y BMP de hasta
 
 Los derivados de presentación se guardan en `cache/presentation-v1`. Se generan al reducir una imagen estática para su presentación, hasta 192 píxeles por lado para iconos y 1920 para los demás tipos mostrados. PNG conserva los píxeles de ese derivado.
 
-Los archivos administrados nuevos pueden ocupar menos espacio mediante la compresión transparente del volumen. Se leen con sus bytes originales, incluidos los metadatos, y conservan el mismo hash. El original externo y los objetos que ya estaban guardados conservan su estado. Los recursos animados y la optimización de archivos en volúmenes sin compresión transparente siguen pendientes.
+Los archivos administrados pueden ocupar menos espacio mediante la compresión transparente del volumen. Los nuevos se comprimen al importarlos. Los existentes se pueden procesar desde Almacenamiento. Se leen con sus bytes originales, incluidos los metadatos, y conservan el mismo hash. Los recursos animados y la optimización en volúmenes sin compresión transparente siguen pendientes.
+
+El arte local de Steam se consulta y copia por App ID en juegos ya importados. Los originales de Steam se conservan. La copia queda en el almacenamiento de recursos y admite las mismas herramientas de edición que otros archivos locales.

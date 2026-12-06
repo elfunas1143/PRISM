@@ -20,6 +20,8 @@
 | F2-16 | Ampliar los campos compartidos de la ficha | Migrar fichas existentes, editar y confirmar campos nuevos individualmente y en lote, y conservar correcciones y borrados manuales |
 | F2-17 | Guardar y filtrar favoritos, valoración personal y estado | Probar aislamiento entre perfiles y ediciones, cancelar cambios y preservar los datos al restaurar un respaldo |
 | F2-18 | Proponer valoraciones externas e identificadores de catálogo | Verificar la aprobación, las escalas originales, la plataforma, la conservación de ediciones manuales y la separación de la valoración personal |
+| F2-19 | Revisar y copiar arte local de Steam | Verificar los formatos de caché, la identidad del juego, la confirmación y la conservación de recursos existentes |
+| F2-20 | Optimizar recursos administrados ya guardados | Verificar el hash y la longitud de la copia, medir el ahorro y conservar las referencias existentes |
 
 ## Primer incremento
 
@@ -50,7 +52,11 @@
 
 - F2-08. Los enlaces HTTPS agregados a un juego se conservan al cerrar la aplicación. Se inician de forma explícita en modo bajo demanda o en segundo plano en modo anticipado. Se procesan hasta tres a la vez y solo para tipos admitidos por el perfil activo. Las descargas se asocian al juego sin reemplazar una copia local existente de un tipo único.
 - La cola reintenta los fallos temporales y respeta el plazo de reintento comunicado por el servidor. Los parciales se guardan en la caché y se reanudan con un ETag fuerte y una respuesta de rango válida. Cuando el servidor devuelve el recurso completo, la copia parcial se reemplaza. Los respaldos excluyen la cola y los enlaces transitorios. [Semántica HTTP de If-Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Range)
-- Aún faltan búsquedas y selección entre proveedores de recursos, cobertura de metadatos, tiendas, cálculo de descargas a partir de catálogos y optimización de los recursos ya guardados y en volúmenes sin compresión transparente. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+- Aún faltan proveedores de recursos en línea, cobertura adicional de metadatos, tiendas, cálculo de descargas a partir de catálogos y optimización en volúmenes sin compresión transparente. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+
+## Arte local de Steam
+
+- F2-19. El programa busca por App ID en la caché de Steam. Reconoce icono, logo, tarjeta, fondo y portada en archivos planos y en carpetas por aplicación, incluidas las subcarpetas con hash. La vista previa permite omitir tipos o elegir un archivo. Solo ofrece tipos habilitados y conserva todas las asociaciones existentes. Las imágenes originales de Steam permanecen intactas. [Formatos observados en la caché](https://github.com/Nonary/Vibepollo/issues/554)
 
 ## Búsqueda y confirmación de metadatos
 
@@ -85,4 +91,5 @@
 ## Compresión sin pérdida
 
 - F2-15. Las escrituras nuevas habilitan la compresión transparente de Windows en la copia administrada temporal si el volumen admite la operación y el tamaño está entre 64 KiB y 30 GiB. Aplican el mismo proceso a importaciones, descargas y ediciones guardadas. El contenido leído, el tamaño lógico, los perfiles de color y el SHA-256 se conservan. Si el volumen rechaza la compresión, la copia se guarda normalmente.
-- Almacenamiento muestra el ahorro que reporta Windows y cuenta una sola vez cada hash dentro de los filtros. Los objetos de versiones anteriores conservan su estado. Sigue pendiente optimizar esos objetos y ofrecer una alternativa para volúmenes sin compresión transparente. [Control de compresión de Windows](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_set_compression)
+- Almacenamiento muestra el ahorro que reporta Windows y cuenta una sola vez cada hash dentro de los filtros. [Control de compresión de Windows](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_set_compression)
+- F2-20. **Optimizar recursos guardados** comprime las copias existentes en volúmenes compatibles. El programa comprueba el hash, el tamaño lógico y el ahorro antes de sustituir el objeto administrado. Un recurso abierto o que no reduce su tamaño permanece como estaba. Sigue pendiente la alternativa para unidades sin compresión transparente.

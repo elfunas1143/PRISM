@@ -53,7 +53,7 @@ public sealed class ResourceStore
         PruneAfterWrite();
     }
 
-    internal void LinkFile(SqliteConnection connection, SqliteTransaction transaction, long gameId, ResourceKind kind,
+    internal bool LinkFile(SqliteConnection connection, SqliteTransaction transaction, long gameId, ResourceKind kind,
         string name, Stream input, bool replaceOccupied = true)
     {
         if (input.Length == 0)
@@ -69,7 +69,7 @@ public sealed class ResourceStore
             existing.Parameters.AddWithValue("$kind", (int)kind);
             using var reader = existing.ExecuteReader();
             if (reader.Read() && Present(reader.GetString(0), reader.GetInt64(1)))
-                return;
+                return false;
         }
         string hash = StoreObject(connection, transaction, input);
 
@@ -87,8 +87,46 @@ public sealed class ResourceStore
         link.Parameters.AddWithValue("$kind", (int)kind);
         link.Parameters.AddWithValue("$hash", hash);
         link.Parameters.AddWithValue("$name", name);
-        link.ExecuteNonQuery();
+        return link.ExecuteNonQuery() != 0;
 
+    }
+
+    public int ImportSteamArtwork(long gameId, uint appId, string clientFolder, IReadOnlyCollection<SteamArtworkCandidate> selection)
+    {
+        var available = SteamArtwork.Find(clientFolder, appId).ToHashSet();
+        if (selection.Count == 0 || selection.Select(item => item.Kind).Distinct().Count() != selection.Count
+            || selection.Any(item => !available.Contains(item)))
+            throw new ArgumentException("The selected artwork no longer matches this Steam cache.", nameof(selection));
+        int added = 0;
+        using (var connection = _database.Open())
+        using (var transaction = connection.BeginTransaction(deferred: false))
+        {
+            using var game = new SqliteCommand("SELECT app_id FROM steam_installations WHERE game_id=$game;", connection, transaction);
+            game.Parameters.AddWithValue("$game", gameId);
+            if (!Equals(game.ExecuteScalar(), (long)appId))
+                throw new InvalidOperationException("The game does not match the Steam app ID.");
+            var occupied = new HashSet<ResourceKind>();
+            using (var links = new SqliteCommand("SELECT kind FROM game_media WHERE game_id=$game;", connection, transaction))
+            {
+                links.Parameters.AddWithValue("$game", gameId);
+                using var rows = links.ExecuteReader();
+                while (rows.Read())
+                    occupied.Add((ResourceKind)rows.GetInt32(0));
+            }
+            foreach (var item in selection)
+            {
+                if (occupied.Contains(item.Kind))
+                    continue;
+                using var stream = File.Open(item.Path, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (stream.Length > MaxPresentationImageBytes)
+                    throw new InvalidDataException("Steam artwork exceeds the supported image size.");
+                if (LinkFile(connection, transaction, gameId, item.Kind, Path.GetFileName(item.Path), stream))
+                    added++;
+            }
+            transaction.Commit();
+        }
+        PruneAfterWrite();
+        return added;
     }
 
     public IReadOnlyList<GameResource> List(long gameId)
@@ -315,6 +353,78 @@ public sealed class ResourceStore
             command.ExecuteNonQuery();
         }
         PruneAfterWrite();
+    }
+
+    public ResourceCleanup OptimizeStoredResources(CancellationToken cancellation = default)
+    {
+        if (!OperatingSystem.IsWindows())
+            return new ResourceCleanup(0, 0);
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT hash,bytes FROM media_objects
+            WHERE hash IN (SELECT hash FROM game_media UNION SELECT hash FROM game_media_edits);
+            """, connection);
+        var objects = new List<(string Hash, long Length)>();
+        using (var rows = command.ExecuteReader())
+            while (rows.Read())
+                if (ResourceFileCompression.Eligible(rows.GetInt64(1)))
+                    objects.Add((rows.GetString(0), rows.GetInt64(1)));
+
+        int count = 0;
+        long savings = 0;
+        foreach (var (hash, length) in objects)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            using var transaction = connection.BeginTransaction(deferred: false);
+            VerifyDirectory(_mediaRoot);
+            VerifyDirectory(_objects);
+            if (FindObject(hash, length) is not { } file || file.Attributes.HasFlag(FileAttributes.Compressed))
+                continue;
+            long saved = CompressExisting(file, hash);
+            transaction.Commit();
+            if (saved > 0)
+            {
+                count++;
+                savings += saved;
+            }
+        }
+        return new ResourceCleanup(count, savings);
+    }
+
+    private long CompressExisting(FileInfo file, string hash)
+    {
+        long length = file.Length;
+        string root = Path.GetPathRoot(_objects)!;
+        if (!root.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(root).AvailableFreeSpace < length)
+            return 0;
+
+        string staged = Path.Combine(_objects, Guid.NewGuid().ToString("N") + ".stage");
+        try
+        {
+            using (var input = File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var output = File.Open(staged, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            {
+                if (!ResourceFileCompression.EnableOnNewFile(output.SafeFileHandle, length))
+                    return 0;
+                input.CopyTo(output);
+                output.Flush(flushToDisk: true);
+                output.Position = 0;
+                if (output.Length != length || Convert.ToHexString(SHA256.HashData(output)) != hash)
+                    return 0;
+            }
+            long saved = ResourceFileCompression.SavedBytes(new FileInfo(staged), length);
+            if (saved > 0)
+            {
+                try { File.Move(staged, file.FullName, overwrite: true); }
+                catch (IOException) { return 0; }
+                catch (UnauthorizedAccessException) { return 0; }
+            }
+            return saved;
+        }
+        finally
+        {
+            File.Delete(staged);
+        }
     }
 
     public ResourceCleanup Prune()

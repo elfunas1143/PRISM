@@ -770,6 +770,23 @@ public partial class ProfilesScreen
             var filtered = _content.GetChildren().OfType<ItemList>().Single();
             Require(filtered.ItemCount == 1 && filtered.GetItemText(0).StartsWith("Steam fixture game", StringComparison.Ordinal),
                 "the controller applies the Steam source filter to the shared library");
+            string libraryCache = Directory.CreateDirectory(Path.Combine(cache, "librarycache", "700")).FullName;
+            using (var picture = Image.CreateEmpty(64, 36, false, Image.Format.Rgba8))
+            {
+                picture.Fill(Colors.Aqua);
+                Require(picture.SaveJpg(Path.Combine(libraryCache, "library_hero.jpg")) == Error.Ok, "Steam artwork fixture is saved");
+            }
+            await FocusAndConfirm("Recursos del juego", "Game resources");
+            await FocusAndConfirm("Buscar arte local de Steam", "Find local Steam artwork");
+            var artDialog = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "SteamArtwork");
+            var (copy, _) = CheckPreferenceFooter(artDialog);
+            await Tap(JoyButton.DpadDown);
+            Require(copy.HasFocus(), "the controller reaches Copy from the Steam artwork selector");
+            await Tap((JoyButton)_controls.Confirm);
+            long steamGame = _library.ListPage(source: GameSource.Steam).Entries.Single().Id;
+            await Until(() => !IsInstanceValid(artDialog) && _database.Resources.List(steamGame).Any(resource => resource.Kind == ResourceKind.Background),
+                "the controller copies the reviewed Steam background");
+            await Tap((JoyButton)_controls.Back);
         }
 
         async Task CheckEpicImport()

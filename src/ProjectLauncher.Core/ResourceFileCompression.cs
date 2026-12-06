@@ -11,14 +11,16 @@ internal static class ResourceFileCompression
     private const long MaximumBytes = 30L * 1024 * 1024 * 1024;
 
     // Called only on an exclusively opened staging file, before storing its contents.
-    internal static void EnableOnNewFile(SafeFileHandle handle, long length)
+    internal static bool Eligible(long length) => OperatingSystem.IsWindows() && length is >= MinimumBytes and <= MaximumBytes;
+
+    internal static bool EnableOnNewFile(SafeFileHandle handle, long length)
     {
-        if (!OperatingSystem.IsWindows() || length is < MinimumBytes or > MaximumBytes)
-            return;
+        if (!Eligible(length))
+            return false;
 
         ushort format = DefaultCompression;
         // Unsupported volumes and files with incompatible attributes keep using normal writes.
-        _ = DeviceIoControl(handle, SetCompression, ref format, sizeof(ushort), IntPtr.Zero, 0, out _, IntPtr.Zero);
+        return DeviceIoControl(handle, SetCompression, ref format, sizeof(ushort), IntPtr.Zero, 0, out _, IntPtr.Zero);
     }
 
     internal static long SavedBytes(FileInfo file, long length)

@@ -227,6 +227,36 @@ public sealed class ResourceStoreTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void OptimizingExistingResourcesKeepsBytesAndReferences()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long first = Game(database, "First", "Console");
+        long second = Game(database, "Second", "Console");
+        byte[] bytes = Enumerable.Repeat((byte)0x42, 256 * 1024).ToArray();
+        string file = Fixture("manual.pdf", bytes);
+        database.Resources.Import(first, ResourceKind.Manual, file);
+        database.Resources.Import(second, ResourceKind.Manual, file);
+        string stored = Assert.Single(Directory.EnumerateFiles(Local("media/objects")));
+        bool supported = File.GetAttributes(stored).HasFlag(FileAttributes.Compressed);
+        string uncompressed = Fixture("legacy-copy", bytes);
+        File.Move(uncompressed, stored, overwrite: true);
+        Assert.Equal(0, database.Resources.Usage().CompressionSavings);
+        var result = database.Resources.OptimizeStoredResources();
+        Assert.Equal(bytes, File.ReadAllBytes(stored));
+        Assert.Equal(bytes, File.ReadAllBytes(file));
+        Assert.Equal(1, database.Resources.Usage().UniqueFiles);
+        Assert.Single(database.Resources.List(first));
+        Assert.Single(database.Resources.List(second));
+        Assert.Equal(0, database.Resources.OptimizeStoredResources().Files);
+        if (supported)
+        {
+            Assert.Equal(1, result.Files);
+            Assert.InRange(result.Bytes, 1, bytes.Length - 1);
+            Assert.Equal(result.Bytes, database.Resources.Usage().CompressionSavings);
+        }
+    }
+
+    [Fact]
     public void BackupKeepsResourceAssociationsAndDoesNotIncludeFiles()
     {
         var source = new LauncherDatabase(Local("source/library.sqlite"));

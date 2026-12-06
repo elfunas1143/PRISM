@@ -27,6 +27,12 @@ public partial class ProfilesScreen
         var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(game, reopen));
         AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, reopen));
         var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        if (game.SteamAppId is { } appId)
+        {
+            var steamArt = new Button { Text = T("Buscar arte local de Steam", "Find local Steam artwork") };
+            _content.AddChild(steamArt);
+            steamArt.Pressed += () => ShowSteamArtwork(active, game, appId, resources, steamArt, reopen, status);
+        }
         var edit = new Button { Text = T("Editar imagen", "Edit image") };
         var split = new Button { Text = T("Dividir carátula", "Split cover") };
         var restore = new Button { Text = T("Restaurar original", "Restore original") };
@@ -226,6 +232,31 @@ public partial class ProfilesScreen
             ConfirmDataChange(T("¿Limpiar caché de presentación?", "Clear presentation cache?"),
                 T("Se borrarán las copias temporales que se generan al mostrar imágenes.", "Temporary copies generated when displaying images will be deleted."),
                 T("Limpiar", "Clean up"), () => _ = RefreshCache(clear: true));
+        var optimize = new Button { Text = T("Optimizar recursos guardados", "Optimize stored resources") };
+        _content.AddChild(optimize);
+        optimize.Pressed += async () =>
+        {
+            optimize.Disabled = true;
+            status.Text = T("Comprobando recursos guardados…", "Checking stored resources…");
+            try
+            {
+                var optimized = await Task.Run(() => _database.Resources.OptimizeStoredResources());
+                if (IsInstanceValid(optimize) && optimize.IsInsideTree())
+                    await RefreshStorage(T($"Archivos optimizados: {optimized.Files} · Ahorro: {FormatBytes(optimized.Bytes)}.",
+                        $"Files optimized: {optimized.Files} · Saved: {FormatBytes(optimized.Bytes)}."));
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Stored resource optimization unavailable ({error.GetType().Name}).");
+                if (IsInstanceValid(status) && status.IsInsideTree())
+                    status.Text = T("No se pudo completar la optimización.", "Could not complete optimization.");
+            }
+            finally
+            {
+                if (IsInstanceValid(optimize) && optimize.IsInsideTree())
+                    optimize.Disabled = false;
+            }
+        };
         AddButton(T("Volver", "Back"), () => ShowProfiles(active));
         platform.ItemSelected += index => { _ = RefreshStorage(); };
         kind.ItemSelected += index => { _ = RefreshStorage(); };
