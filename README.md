@@ -1,9 +1,15 @@
 # Project Launcher (nombre provisional)
 Frontend independiente de videojuegos y multimedia para Windows 10/11, con modo escritorio y consola opcional, inspirado en iiSU, Cocoon, XOrA y XMB. No depende de Playnite ni sustituye permanentemente Windows. Tres interfaces iniciales con biblioteca compartida. Español e inglés. Código abierto previsto; licencia definitiva y publicación pendientes de aprobación. Uso personal inicial compatible con futura distribución.
 ## Inicio
-La compilación local abre el asistente inicial para crear un perfil. Puedes elegir Cuadrícula o XMB como interfaz de inicio. Desde cualquiera de ellas o desde Perfiles locales, abre Biblioteca de juegos para importar archivos o enlaces. Los perfiles y la biblioteca se guardan en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
+La compilación local abre el asistente inicial para crear un perfil. Puedes elegir Cuadrícula, Librero o XMB como interfaz de inicio. Desde cualquiera de ellas o desde Perfiles locales, abre Biblioteca de juegos para importar archivos o enlaces. Los perfiles y la biblioteca se guardan en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
 
-El asistente incluye vistas previas de **Cuadrícula** y **XMB**. En Cuadrícula, pulsa abajo desde la última fila para llegar a **Ocultar presentación** y usa izquierda o derecha para los botones de página. **F3** o el botón superior del mando abre Opciones. En XMB, izquierda y derecha cambian de plataforma, y arriba y abajo recorren los juegos. En ambas vistas, confirma un juego para abrir su ficha. **F2** o View / Select abre el selector. Librero aparece como pendiente.
+El asistente incluye vistas previas de las tres interfaces. **F2** o View / Select abre el selector. En cada vista, confirma un juego para abrir su ficha.
+
+- **Cuadrícula.** Pulsa abajo desde la última fila para llegar a Ocultar presentación. Izquierda y derecha recorren los botones del pie.
+- **Librero.** Arriba y abajo cambian de estante. Izquierda y derecha recorren la fila. Con el ratón puedes seleccionar directamente o arrastrar para recorrer el mueble.
+- **XMB.** Izquierda y derecha cambian de plataforma. Arriba y abajo recorren sus juegos. Pulsa el botón superior del mando o **F3** para enfocar la barra superior. Pulsa abajo desde la barra para volver al juego.
+
+Si el botón superior está asignado a Confirmar o Volver, usa **L3** para enfocar la barra superior de XMB o Librero. En Cuadrícula, el mismo atajo abre Opciones.
 
 En **Perfiles locales** puedes repetir el asistente, cambiar los controles, gestionar respaldos y consultar almacenamiento. En **Biblioteca de juegos**, selecciona un registro y abre **Recursos del juego** para asociar archivos locales. Los respaldos guardan las asociaciones a recursos sin copiar sus archivos.
 

@@ -6,23 +6,18 @@ public partial class ProfilesScreen
 {
     private VBoxContainer? _interfaceBrowser;
     private bool _interfaceShortcut;
+    private Action<Control?>? _viewOptions;
 
-    private static bool InterfaceAvailable(LauncherInterface type) => type is LauncherInterface.Grid or LauncherInterface.Xmb;
-
-    private void ShowStartupInterface(LauncherProfile profile)
-    {
-        if (InterfaceAvailable(profile.Settings.StartupInterface))
-            ShowInterface(profile, profile.Settings.StartupInterface);
-        else
-            ShowProfiles(profile);
-    }
+    private void ShowStartupInterface(LauncherProfile profile) => ShowInterface(profile, profile.Settings.StartupInterface);
 
     private void ShowInterface(LauncherProfile profile, LauncherInterface type)
     {
-        if (type == LauncherInterface.Xmb)
-            ShowXmb(profile);
-        else
-            ShowGrid(profile);
+        switch (type)
+        {
+            case LauncherInterface.Grid: ShowGrid(profile); break;
+            case LauncherInterface.Shelf: ShowShelf(profile); break;
+            case LauncherInterface.Xmb: ShowXmb(profile); break;
+        }
     }
 
     private void ShowInterfaceSelector(LauncherProfile profile, Control? opener)
@@ -32,15 +27,8 @@ public partial class ProfilesScreen
         open.Text = T("Abrir", "Open");
         var choices = new OptionButton();
         foreach (var choice in Interfaces.Where(choice => profile.Settings.Interfaces.HasFlag(choice)))
-        {
-            bool available = InterfaceAvailable(choice);
-            choices.AddItem(InterfaceName(choice) + (available ? "" : T(" · Pendiente", " · Pending")), (int)choice);
-            choices.SetItemDisabled(choices.ItemCount - 1, !available);
-            if (available && (choices.Selected < 0 || choices.IsItemDisabled(choices.Selected)))
-                choices.Select(choices.ItemCount - 1);
-        }
-        bool canOpen = Interfaces.Any(type => InterfaceAvailable(type) && profile.Settings.Interfaces.HasFlag(type));
-        open.Disabled = choices.Disabled = !canOpen;
+            choices.AddItem(InterfaceName(choice), (int)choice);
+        choices.Select(0);
         body.AddChild(choices);
         open.Pressed += () =>
         {
@@ -49,7 +37,7 @@ public partial class ProfilesScreen
             ShowInterface(profile, selected);
         };
         SetPreferencesFocus(open, cancel, choices);
-        OpenPreferencesDialog(dialog, new Vector2I(450, 240), canOpen ? choices : cancel);
+        OpenPreferencesDialog(dialog, new Vector2I(450, 240), choices);
     }
 
     private VBoxContainer BeginInterface(LauncherProfile active, string name)
@@ -82,6 +70,31 @@ public partial class ProfilesScreen
         browser.AddChild(tools);
         return (tools, library);
     }
+
+    private void ConnectInterfaceToolbar(HBoxContainer tools, Control surface)
+    {
+        var buttons = tools.GetChildren().OfType<Button>().ToArray();
+        for (int index = 0; index < buttons.Length; index++)
+        {
+            var button = buttons[index];
+            button.FocusNeighborBottom = button.GetPathTo(surface);
+            button.FocusNeighborLeft = button.GetPathTo(buttons[Math.Max(0, index - 1)]);
+            button.FocusNeighborRight = button.GetPathTo(buttons[Math.Min(buttons.Length - 1, index + 1)]);
+        }
+        surface.FocusPrevious = surface.GetPathTo(buttons[^1]);
+        surface.FocusNext = surface.GetPathTo(buttons[0]);
+        _viewOptions = _ =>
+        {
+            if (surface.HasFocus())
+                buttons[0].GrabFocus();
+            else
+                surface.GrabFocus();
+        };
+    }
+
+    private string ToolbarShortcut() => LauncherInput.OptionsButton(_controls) == JoyButton.LeftStick
+        ? "F3 / L3"
+        : T("F3 / botón superior", "F3 / top face button");
 
     private void ScheduleInterfaceTutorial(LauncherProfile active, LauncherInterface type, Control browser, Control opener, string name, string instructions)
     {
@@ -121,9 +134,12 @@ public partial class ProfilesScreen
         dialog.Theme = AppearanceTheme(display);
         var browser = new VBoxContainer { CustomMinimumSize = new Vector2(0, Mathf.Clamp(GetWindow().Size.Y - 150, 174, 440)) };
         body.AddChild(browser);
-        Control? firstFocus = type == LauncherInterface.Xmb
-            ? BuildXmb(browser, profile, display, preview: true)
-            : BuildGrid(browser, profile, preview: true);
+        Control? firstFocus = type switch
+        {
+            LauncherInterface.Shelf => BuildShelf(browser, profile, display, preview: true),
+            LauncherInterface.Xmb => BuildXmb(browser, profile, display, preview: true),
+            _ => BuildGrid(browser, profile, preview: true)
+        };
         cancel.Hide();
         close.Text = T("Cerrar", "Close");
         close.Pressed += dialog.Hide;

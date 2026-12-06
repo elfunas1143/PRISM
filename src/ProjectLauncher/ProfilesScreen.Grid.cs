@@ -3,14 +3,12 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private Action<Control?>? _openGridOptions;
-
     private void ShowGrid(LauncherProfile active, int page = 0, long selected = 0)
     {
         var browser = BeginInterface(active, "GridBrowser");
         var (tools, library) = AddInterfaceToolbar(browser, active, LauncherInterface.Grid);
         var choose = new Button { Text = T("Opciones", "Options") };
-        choose.Pressed += () => _openGridOptions?.Invoke(choose);
+        choose.Pressed += () => _viewOptions?.Invoke(choose);
         tools.AddChild(choose);
         tools.MoveChild(choose, 1);
 
@@ -114,7 +112,7 @@ public partial class ProfilesScreen
 
         if (!preview)
         {
-            _openGridOptions = opener =>
+            _viewOptions = opener =>
             {
                 var actions = new List<(string Text, Action Run)>();
                 if (entries.Count > 0)

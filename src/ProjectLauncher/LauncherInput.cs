@@ -24,8 +24,12 @@ internal static class LauncherInput
 
         AddShortcut("launcher_menu", JoyButton.Start, Key.F1);
         AddShortcut("launcher_interfaces", JoyButton.Back, Key.F2);
-        AddShortcut("launcher_grid_options", JoyButton.Y, Key.F3);
+        AddShortcut("launcher_view_options", JoyButton.Y, Key.F3);
+        ReplaceButton("launcher_view_options", OptionsButton(settings));
     }
+
+    public static JoyButton OptionsButton(ControlPreferences settings) =>
+        settings.Confirm == FaceButton.Top || settings.Back == FaceButton.Top ? JoyButton.LeftStick : JoyButton.Y;
 
     private static void AddShortcut(string action, JoyButton button, Key key)
     {

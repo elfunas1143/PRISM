@@ -105,13 +105,16 @@ public sealed class LibraryStore
     }
 
     public IReadOnlyList<string> ListPlatforms()
+        => CountByPlatform().Select(platform => platform.Name).ToArray();
+
+    public IReadOnlyList<(string Name, int Count)> CountByPlatform()
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT min(platform) FROM games GROUP BY platform_key ORDER BY platform_key;", connection);
+        using var command = new SqliteCommand("SELECT min(platform), count(*) FROM games GROUP BY platform_key ORDER BY platform_key;", connection);
         using var reader = command.ExecuteReader();
-        var platforms = new List<string>();
+        var platforms = new List<(string Name, int Count)>();
         while (reader.Read())
-            platforms.Add(reader.GetString(0));
+            platforms.Add((reader.GetString(0), reader.GetInt32(1)));
         return platforms;
     }
 

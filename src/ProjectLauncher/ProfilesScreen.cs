@@ -28,7 +28,7 @@ public partial class ProfilesScreen : CenterContainer
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (input.IsActionPressed("launcher_grid_options") && _openGridOptions is { } showOptions)
+        if (input.IsActionPressed("launcher_view_options") && _viewOptions is { } showOptions)
         {
             GetViewport().SetInputAsHandled();
             showOptions(GetViewport().GuiGetFocusOwner());
@@ -186,10 +186,12 @@ public partial class ProfilesScreen : CenterContainer
         var startupChoice = settings.StartupInterface;
         var checks = Interfaces.Select(value => new CheckBox { ButtonPressed = settings.Interfaces.HasFlag(value) }).ToArray();
         var gridPreview = new Button();
+        var shelfPreview = new Button();
         var xmbPreview = new Button();
         var status = new Label();
         var display = settings.Display;
         gridPreview.Pressed += () => ShowInterfacePreview(LauncherInterface.Grid, editing, display, gridPreview);
+        shelfPreview.Pressed += () => ShowInterfacePreview(LauncherInterface.Shelf, editing, display, shelfPreview);
         xmbPreview.Pressed += () => ShowInterfacePreview(LauncherInterface.Xmb, editing, display, xmbPreview);
         var appearance = new Button();
         appearance.Pressed += () => ShowAppearancePreview(display, choice => display = choice, appearance);
@@ -220,6 +222,7 @@ public partial class ProfilesScreen : CenterContainer
         foreach (var check in checks)
             _content.AddChild(check);
         _content.AddChild(gridPreview);
+        _content.AddChild(shelfPreview);
         _content.AddChild(xmbPreview);
         _content.AddChild(startupLabel);
         _content.AddChild(startup);
@@ -242,6 +245,7 @@ public partial class ProfilesScreen : CenterContainer
             interfaceLabel.Text = T("Interfaces habilitadas", "Enabled interfaces");
             startupLabel.Text = T("Interfaz de inicio", "Startup interface");
             gridPreview.Text = T("Vista previa de Cuadrícula", "Preview Grid");
+            shelfPreview.Text = T("Vista previa de Librero", "Preview Shelf");
             xmbPreview.Text = T("Vista previa de XMB", "Preview XMB");
             save.Text = T("Guardar perfil", "Save profile");
             appearance.Text = T("Apariencia", "Appearance");
@@ -350,7 +354,7 @@ public partial class ProfilesScreen : CenterContainer
     private void ClearScreen()
     {
         _interfaceShortcut = false;
-        _openGridOptions = null;
+        _viewOptions = null;
         if (_interfaceBrowser is not null)
         {
             RemoveChild(_interfaceBrowser);

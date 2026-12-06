@@ -12,12 +12,12 @@ public partial class ProfilesScreen
         tools.AddChild(selector);
         tools.MoveChild(selector, 1);
         Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, platform, selected);
-        foreach (var button in tools.GetChildren().OfType<Button>())
-            button.FocusNeighborBottom = button.GetPathTo(surface);
+        ConnectInterfaceToolbar(tools, surface);
+        browser.AddChild(new Label { Text = T("Barra superior · ", "Toolbar · ") + ToolbarShortcut() });
         surface.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Xmb, browser, surface, "XmbTutorial",
-            T("Izquierda y derecha cambian de plataforma. Arriba y abajo recorren sus juegos. Confirma para abrir la ficha. Espera tres segundos sobre un juego para ver su fondo, si está guardado.",
-                "Left and right change platforms. Up and down browse their games. Confirm to open the game details. Stay on a game for three seconds to see its saved background, when available."));
+            T($"Izquierda y derecha cambian de plataforma. Arriba y abajo recorren sus juegos. Confirma para abrir la ficha. Usa {ToolbarShortcut()} para enfocar la barra superior y abajo para volver.",
+                $"Left and right change platforms. Up and down browse their games. Confirm to open the game details. Use {ToolbarShortcut()} to focus the toolbar and down to return."));
     }
 
     private Control BuildXmb(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,

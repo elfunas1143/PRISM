@@ -51,7 +51,7 @@
 
 ## Integración de interfaces
 
-- F1-13 parcial. Cuadrícula se abre al iniciar si es la interfaz predeterminada. Su vista previa reutiliza el navegador de la biblioteca y muestra ejemplos temporales cuando está vacía. El tutorial se registra por perfil e interfaz al pulsar Entendido y se conserva en el respaldo.
-- F2 o View / Select abre el selector rápido desde Cuadrícula, XMB, Biblioteca, la ficha de un juego o el menú de perfiles. El selector ofrece las interfaces habilitadas por el perfil y marca Librero como pendiente. Si Librero es la interfaz de inicio guardada, el arranque abre Perfiles locales.
+- F1-13. Cuadrícula, Librero y XMB se pueden elegir como inicio. Sus vistas previas reutilizan la biblioteca y muestran ejemplos temporales cuando está vacía. Cada tutorial se registra por perfil e interfaz al pulsar Entendido y se conserva en el respaldo.
+- F2 o View / Select abre el selector rápido desde las tres vistas, Biblioteca, la ficha de un juego o el menú de perfiles. El selector ofrece únicamente las interfaces habilitadas por el perfil.
 - XMB está conectado al arranque, al selector y al asistente con su propia vista previa y su tutorial por perfil. La navegación horizontal recorre plataformas y la vertical recorre juegos, con retorno circular. Abrir una ficha y volver conserva la selección. [XMB](INTERFACE_XMB.md)
-- Queda pendiente Librero para completar la vista previa, el tutorial y el selector de las tres interfaces. Se adelantaron únicamente las partes de la navegación necesarias para comprobar la integración. [Cuadrícula](INTERFACE_GRID.md) · [Orden de desarrollo](ROADMAP.md)
+- Librero utiliza un mueble 3D y agrupa juegos por plataforma. El selector, el inicio y la vista previa abren la misma escena. La verificación automatizada cubre las tres interfaces. Queda repetir con mando físico el acceso a la barra superior en XMB y probar Librero con ese mando. [Cuadrícula](INTERFACE_GRID.md) · [Librero](INTERFACE_SHELF.md) · [Orden de desarrollo](ROADMAP.md)

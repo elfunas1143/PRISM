@@ -64,6 +64,17 @@ public partial class ProfilesScreen
             await Tap(JoyButton.B);
             Require(name.Text == "a" && (!IsInstanceValid(xmbPreview) || !xmbPreview.Visible), "closing XMB preserves the setup draft");
 
+            GD.Print("Controller smoke: opening Shelf preview.");
+            await FocusAndConfirm("Vista previa de Librero", "Preview Shelf");
+            var shelfPreview = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ShelfPreview");
+            var previewShelfTitle = FindChildrenIn<Label>(shelfPreview).Single(label => label.Name == "ShelfSelectedTitle");
+            var originalShelfTitle = previewShelfTitle.Text;
+            await Tap(JoyButton.DpadLeft);
+            Require(previewShelfTitle.Text != originalShelfTitle && _library.ListPage().Entries.Count == 0, "Shelf preview browses sample cards in the real scene");
+            await Tap(JoyButton.B);
+            Require(name.Text == "a" && (!IsInstanceValid(shelfPreview) || !shelfPreview.Visible), "closing Shelf preserves the setup draft");
+            GD.Print("Controller smoke: Shelf preview and return OK.");
+
             var shelf = _content.GetChildren().OfType<CheckBox>().ElementAt(1);
             shelf.GrabFocus();
             await Tap(JoyButton.A);
@@ -117,7 +128,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.Back);
             var selector = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
             var choices = FindChildrenIn<OptionButton>(selector).Single();
-            Require(choices.ItemCount == 2 && !choices.IsItemDisabled(0) && choices.IsItemDisabled(1), "the selector honors the enabled and implemented interfaces");
+            Require(choices.ItemCount == 2 && !choices.IsItemDisabled(0) && !choices.IsItemDisabled(1), "the selector offers only the two enabled interfaces");
             await Tap(JoyButton.DpadDown);
             await Tap(JoyButton.A);
             Require(_interfaceBrowser is not null && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible),
@@ -294,6 +305,7 @@ public partial class ProfilesScreen
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
             await CheckGridPagination();
             await CheckXmb();
+            await CheckShelf();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -419,11 +431,12 @@ public partial class ProfilesScreen
             await Tap(JoyButton.Back);
             var selector = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
             var choices = FindChildrenIn<OptionButton>(selector).Single();
-            Require(!choices.IsItemDisabled(0) && choices.IsItemDisabled(1) && !choices.IsItemDisabled(2), "selector offers both working views");
+            Require(choices.ItemCount == 3 && Enumerable.Range(0, 3).All(index => !choices.IsItemDisabled(index)), "selector offers all three working views");
             await Tap((JoyButton)_controls.Confirm);
             await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
-            Require(choices.GetSelectedId() == (int)LauncherInterface.Xmb, "the controller skips the unavailable interface in the selector");
+            Require(choices.GetSelectedId() == (int)LauncherInterface.Xmb, "the controller can select XMB after Shelf");
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "XmbTutorial" && panel.Visible), "XMB displays its first-use tutorial");
@@ -443,6 +456,26 @@ public partial class ProfilesScreen
             var background = FindChildrenIn<TextureRect>(browser).Single(rect => rect.Name == "XmbBackground");
             var timer = FindChildrenIn<Godot.Timer>(browser).Single(node => node.Name == "XmbPresentationDelay");
             Require(title.Text == "Test game 00", "XMB opens on the first platform with sorted games");
+            var surface = FindChildrenIn<PanelContainer>(browser).Single(node => node.Name == "XmbNavigation");
+            var toolbar = browser.GetChildren().OfType<HBoxContainer>().First().GetChildren().OfType<Button>().ToArray();
+            await Tap(JoyButton.Y);
+            Require(toolbar[0].HasFocus(), "the options button takes XMB focus to Interfaces");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(GetChildren().OfType<PopupPanel>().Any(dialog => dialog.Name == "InterfaceSelector" && dialog.Visible), "the toolbar Interfaces button opens its chooser");
+            await Tap((JoyButton)_controls.Back);
+            Require(toolbar[0].HasFocus(), "closing the chooser returns focus to the XMB toolbar");
+            await Tap(JoyButton.DpadRight);
+            Require(toolbar[1].HasFocus(), "right reaches Library in the XMB toolbar");
+            await Tap(JoyButton.DpadRight);
+            Require(toolbar[2].HasFocus(), "right reaches Menu in the XMB toolbar");
+            await Tap(JoyButton.DpadDown);
+            Require(surface.HasFocus() && title.Text == "Test game 00", "down returns to the same XMB game");
+            var regularControls = _controls;
+            ApplyControls(regularControls with { Confirm = FaceButton.Top });
+            await Tap(JoyButton.LeftStick);
+            Require(toolbar[0].HasFocus(), "L3 accesses XMB's toolbar when the top button is assigned to confirm");
+            await Tap(JoyButton.DpadDown);
+            ApplyControls(regularControls);
             await Tap(JoyButton.DpadUp);
             Require(title.Text == "Test game 24", "up wraps to the last game in its platform");
             await Tap(JoyButton.DpadDown);
@@ -463,6 +496,72 @@ public partial class ProfilesScreen
                 "returning from details restores the XMB selection");
             ShowStartupInterface(profile);
             Require(_interfaceBrowser?.Name == "XmbBrowser", "the startup preference opens XMB");
+        }
+
+        async Task CheckShelf()
+        {
+            var profile = _store.GetActiveProfile()!;
+            await Tap(JoyButton.Back);
+            var picker = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
+            var choices = FindChildrenIn<OptionButton>(picker).Single();
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(choices.GetSelectedId() == (int)LauncherInterface.Shelf, "the quick selector lets the controller choose Shelf");
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible), "Shelf shows its tutorial on first use");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Shelf), "Shelf completion is saved separately");
+
+            var browser = _interfaceBrowser!;
+            var surface = FindChildrenIn<SubViewportContainer>(browser).Single();
+            var viewport = FindChildrenIn<SubViewport>(surface).Single();
+            var camera = FindChildrenIn<Camera3D>(viewport).Single();
+            var rack = FindChildrenIn<Node3D>(viewport).Single(node => node.Name == "ShelfGeometry");
+            var title = FindChildrenIn<Label>(browser).Single(label => label.Name == "ShelfSelectedTitle");
+            var longBoard = rack.GetChildren().OfType<MeshInstance3D>().First();
+            Require(viewport.GetCamera3D() == camera && rack.GetChildren().OfType<Label3D>().Count() == 2
+                && ((BoxMesh)longBoard.Mesh).Size.X > 6, "Shelf creates live 3D geometry wide enough for its longest row");
+            Require(surface.HasFocus() && title.Text == _library.ListByPlatform("Windows").Single().Title, "Shelf starts centered on a real game's shelf");
+            if (DisplayServer.GetName() != "headless")
+            {
+                await Frame();
+                using var frame = viewport.GetTexture().GetImage();
+                Require(frame is not null && frame.GetWidth() > 200 && frame.GetHeight() > 70, "Shelf renders into its desktop viewport");
+                var levels = from y in Enumerable.Range(1, 4) from x in Enumerable.Range(1, 4)
+                    select frame!.GetPixel(frame.GetWidth() * x / 5, frame.GetHeight() * y / 5).Luminance;
+                Require(levels.Max() - levels.Min() > 0.025f, "the desktop viewport renders a lit rack and room");
+            }
+
+            var originalCamera = camera.Position;
+            await Tap(JoyButton.DpadUp);
+            Require(title.Text.StartsWith("Test game", StringComparison.Ordinal) && camera.Position.Y > originalCamera.Y,
+                "up selects a game on the previous shelf and moves the camera");
+            var before = title.Text;
+            await Tap(JoyButton.DpadRight);
+            Require(title.Text != before && camera.Position.X > originalCamera.X, "right changes game on the selected shelf");
+            if (DisplayServer.GetName() != "headless")
+            {
+                Vector2 card = camera.UnprojectPosition(new Vector3(0.48f + 2 * 0.24f, 0.54f, 0.31f)) + surface.GetGlobalRect().Position;
+                Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = card, GlobalPosition = card, Pressed = true });
+                Input.FlushBufferedEvents();
+                await Frame();
+                Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = card, GlobalPosition = card });
+                Input.FlushBufferedEvents();
+                await Frame();
+                Require(title.Text == "Test game 02", "mouse selects a game at its projected position in the Shelf");
+            }
+            var selected = title.Text;
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == selected), "Shelf confirms into the real game details");
+            await Tap((JoyButton)_controls.Back);
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "ShelfSelectedTitle" && label.Text == selected),
+                "Shelf restores the selected game after visiting details");
+            _store.UpdateSettings(profile.Id, profile.Settings with { StartupInterface = LauncherInterface.Shelf });
+            ShowStartupInterface(_store.GetActiveProfile()!);
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible),
+                "Librero can be the startup view without repeating its completed tutorial");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)

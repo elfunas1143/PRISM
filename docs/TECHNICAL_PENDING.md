@@ -4,6 +4,7 @@
 - Validar APIs de tiendas, metadatos y multimedia, autenticación, cuotas, derechos de uso/redistribución, disponibilidad de arte regional y especial. No asumir todas soportadas.
 - RetroAchievements notificaciones en tiempo real y detección de sesiones de tiendas/cloud/emuladores requieren pruebas.
 - Godot/.NET versiones, LibVLC/WebView2/PDFium, GIF, render 3D y compatibilidad, licencias y empaquetado; comprobar en Windows 10/11.
+- La primera prueba OpenGL de Librero, ejecutada a la vez que la exportación, quedó detenida. La repetición aislada completó toda la regresión en la RX 6600. Queda medir el primer render en caché fría y en otras GPU. [Compilación de shaders en Godot 4.6](https://docs.godotengine.org/en/4.6/tutorials/performance/pipeline_compilations.html)
 - Ocultar/restaurar escritorio, notificaciones, audio por aplicación, monitores y actualización segura: prototipar sin alterar permanentemente Windows.
 - Calidad de modelos automatizados, medidas físicas verificadas, formatos especiales y licencias; validar geometría del librero con cajas altas.
 - Licencia de código abierto y dependencias, nombre final, canal de distribución y firma de releases pendientes; no publicar sin autorización.
