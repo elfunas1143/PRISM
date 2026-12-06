@@ -14,7 +14,10 @@ public sealed record GameResource(ResourceKind Kind, int Slot, string Name, long
     public bool Edited { get; init; }
     public bool CanEdit { get; init; }
 }
-public sealed record ResourceUsage(long Bytes, int UniqueFiles, int MissingFiles);
+public sealed record ResourceUsage(long Bytes, int UniqueFiles, int MissingFiles)
+{
+    public long CompressionSavings { get; init; }
+}
 public sealed record ResourceCleanup(int Files, long Bytes);
 public sealed record PresentationImage(string Extension, byte[] Bytes);
 public sealed record ResourceEditSource(PresentationImage Image, string OriginalHash, string? EditedHash);
@@ -283,18 +286,22 @@ public sealed class ResourceStore
         var seen = new HashSet<string>(StringComparer.Ordinal);
         int missing = 0;
         long total = 0;
+        long savings = 0;
         while (reader.Read())
         {
             string hash = reader.GetString(0);
             long bytes = reader.GetInt64(1);
             if (!(preferences ?? ResourcePreferences.Default).Allows(interfaces, (ResourceKind)reader.GetInt32(2)) || !seen.Add(hash))
                 continue;
-            if (Present(hash, bytes))
+            if (FindObject(hash, bytes) is { } file)
+            {
                 total += bytes;
+                savings += ResourceFileCompression.SavedBytes(file, bytes);
+            }
             else
                 missing++;
         }
-        return new ResourceUsage(total, seen.Count - missing, missing);
+        return new ResourceUsage(total, seen.Count - missing, missing) { CompressionSavings = savings };
     }
 
     public void Remove(long gameId, ResourceKind kind, int slot)
@@ -336,9 +343,10 @@ public sealed class ResourceStore
                 if ((!objectFile && !stageFile) || file.Attributes.HasFlag(FileAttributes.ReparsePoint))
                     continue;
                 long length = file.Length;
+                long saved = ResourceFileCompression.SavedBytes(file, length);
                 file.Delete();
                 count++;
-                bytes += length;
+                bytes += length - saved;
             }
         }
 
@@ -393,8 +401,9 @@ public sealed class ResourceStore
         try
         {
             input.Position = 0;
-            using (var output = File.Open(staged, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var output = File.Open(staged, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
+                ResourceFileCompression.EnableOnNewFile(output.SafeFileHandle, input.Length);
                 input.CopyTo(output);
                 output.Flush(flushToDisk: true);
             }
@@ -406,12 +415,14 @@ public sealed class ResourceStore
         }
     }
 
-    private bool Present(string hash, long bytes)
+    private bool Present(string hash, long bytes) => FindObject(hash, bytes) is not null;
+
+    private FileInfo? FindObject(string hash, long bytes)
     {
         if (!IsHash(hash))
-            return false;
+            return null;
         var file = new FileInfo(Path.Combine(_objects, hash));
-        return file.Exists && !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.Length == bytes;
+        return file.Exists && !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.Length == bytes ? file : null;
     }
 
     private void EnsureObjectDirectory()

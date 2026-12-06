@@ -16,6 +16,7 @@
 | F2-12 | Recortar, girar, escalar y ajustar imágenes conservando el original | Comparar píxeles y tamaño de la edición, volver al original, cancelar sin guardar y conservar referencias compartidas |
 | F2-13 | Dividir una carátula completa en portada, lomo y contraportada | Revisar y corregir dos cortes propuestos, invertir la orientación, guardar las tres piezas en una transacción y conservar la carátula |
 | F2-14 | Reutilizar y limpiar derivados de presentación | Reutilización por contenido y tamaño, cambios de original o edición, recuperación de caché dañada y limpieza sin tocar multimedia ni descargas |
+| F2-15 | Comprimir sin pérdida los archivos administrados nuevos | Comparar bytes y hash antes y después, contabilizar el ahorro sin duplicados y comprobar la lectura de la copia portable |
 
 ## Primer incremento
 
@@ -40,7 +41,7 @@
 
 - F2-08. Los enlaces HTTPS agregados a un juego se conservan al cerrar la aplicación. Se inician de forma explícita en modo bajo demanda o en segundo plano en modo anticipado. Se procesan hasta tres a la vez y solo para tipos admitidos por el perfil activo. Las descargas se asocian al juego sin reemplazar una copia local existente de un tipo único.
 - La cola reintenta los fallos temporales y respeta el plazo de reintento comunicado por el servidor. Los parciales se guardan en la caché y se reanudan con un ETag fuerte y una respuesta de rango válida. Cuando el servidor devuelve el recurso completo, la copia parcial se reemplaza. Los respaldos excluyen la cola y los enlaces transitorios. [Semántica HTTP de If-Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Range)
-- Aún faltan búsquedas y selección entre proveedores de recursos, cobertura de metadatos, tiendas, cálculo de descargas a partir de catálogos y optimización automática de los archivos originales. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+- Aún faltan búsquedas y selección entre proveedores de recursos, cobertura de metadatos, tiendas, cálculo de descargas a partir de catálogos y optimización de los recursos ya guardados y en volúmenes sin compresión transparente. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
 
 ## Búsqueda y confirmación de metadatos
 
@@ -64,3 +65,8 @@
 
 - F2-14. Cuando Cuadrícula, Librero o XMB reducen una imagen, se guarda la versión de presentación como PNG en segundo plano. La caché usa el hash del archivo que se presenta y el tamaño de destino. Se reutiliza entre juegos e interfaces compatibles y una edición nueva obtiene su propia entrada. Si falla la lectura de la caché, se vuelve a generar desde el recurso.
 - Almacenamiento muestra el espacio de esta caché por separado y permite vaciarla. Al iniciar y cada 24 horas se comprueba si hay derivados sin uso durante 30 días. La limpieza conserva originales, ediciones, asociaciones y descargas parciales.
+
+## Compresión sin pérdida
+
+- F2-15. Las escrituras nuevas habilitan la compresión transparente de Windows en la copia administrada temporal si el volumen admite la operación y el tamaño está entre 64 KiB y 30 GiB. Aplican el mismo proceso a importaciones, descargas y ediciones guardadas. El contenido leído, el tamaño lógico, los perfiles de color y el SHA-256 se conservan. Si el volumen rechaza la compresión, la copia se guarda normalmente.
+- Almacenamiento muestra el ahorro que reporta Windows y cuenta una sola vez cada hash dentro de los filtros. Los objetos de versiones anteriores conservan su estado. Sigue pendiente optimizar esos objetos y ofrecer una alternativa para volúmenes sin compresión transparente. [Control de compresión de Windows](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_set_compression)

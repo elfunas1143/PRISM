@@ -429,7 +429,13 @@ public partial class ProfilesScreen
             : T($"{usage.UniqueFiles} archivos únicos", $"{usage.UniqueFiles} unique files");
         string missing = usage.MissingFiles == 1 ? T("1 archivo ausente", "1 missing file")
             : T($"{usage.MissingFiles} archivos ausentes", $"{usage.MissingFiles} missing files");
-        return $"{FormatBytes(usage.Bytes)} · {present} · {missing}";
+        string occupied = FormatBytes(usage.Bytes - usage.CompressionSavings);
+        if (usage.CompressionSavings > 0)
+        {
+            string saved = FormatBytes(usage.CompressionSavings);
+            occupied = T($"{occupied} en disco ({saved} ahorrados)", $"{occupied} on disk ({saved} saved)");
+        }
+        return $"{occupied} · {present} · {missing}";
     }
 
     private static string FormatBytes(long bytes) => bytes switch

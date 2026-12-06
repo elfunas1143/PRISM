@@ -9,4 +9,6 @@ El editor de recursos admite imágenes estáticas PNG, JPEG, WebP y BMP de hasta
 
 **Dividir carátula** propone un lomo centrado y muestra las tres piezas. La posición inicial se calcula por proporción. Ajusta los cortes si el lomo está desplazado o el ancho cambia según la edición. Se admite la portada en cualquiera de los dos lados. Cada pieza se guarda como PNG de hasta 16 MiB y se puede editar por separado. Se conserva la carátula completa.
 
-Los derivados de presentación se guardan en `cache/presentation-v1`. Se generan al reducir una imagen estática para su presentación, hasta 192 píxeles por lado para iconos y 1920 para los demás tipos mostrados. PNG conserva los píxeles de ese derivado. Los recursos animados y la optimización automática sin pérdida de los archivos originales siguen pendientes.
+Los derivados de presentación se guardan en `cache/presentation-v1`. Se generan al reducir una imagen estática para su presentación, hasta 192 píxeles por lado para iconos y 1920 para los demás tipos mostrados. PNG conserva los píxeles de ese derivado.
+
+Los archivos administrados nuevos pueden ocupar menos espacio mediante la compresión transparente del volumen. Se leen con sus bytes originales, incluidos los metadatos, y conservan el mismo hash. El original externo y los objetos que ya estaban guardados conservan su estado. Los recursos animados y la optimización de archivos en volúmenes sin compresión transparente siguen pendientes.

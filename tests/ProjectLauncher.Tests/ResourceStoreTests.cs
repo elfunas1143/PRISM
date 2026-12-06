@@ -1,9 +1,12 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 using ProjectLauncher.Core;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace ProjectLauncher.Tests;
 
-public sealed class ResourceStoreTests : IDisposable
+public sealed class ResourceStoreTests(ITestOutputHelper output) : IDisposable
 {
     private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory("launcher-media-test-");
     private string Local(string name) => Path.Combine(_temp.FullName, name);
@@ -177,6 +180,50 @@ public sealed class ResourceStoreTests : IDisposable
         Assert.True(File.Exists(partial));
         Assert.True(File.Exists(other));
         Assert.Equal(new byte[] { 1, 2, 3 }, database.Resources.ReadPresentationSource(source)!.Bytes);
+    }
+
+    [Fact]
+    public void ManagedCompressionRetainsEveryOriginalByteAndReportsSavingsOnce()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long first = Game(database, "First", "Console");
+        long second = Game(database, "Second", "Console");
+        const int width = 256;
+        const int height = 192;
+        byte[] bmp = new byte[54 + width * height * 3];
+        bmp[0] = (byte)'B';
+        bmp[1] = (byte)'M';
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(2), bmp.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(10), 54);
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(14), 40);
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(18), width);
+        BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(22), height);
+        BinaryPrimitives.WriteUInt16LittleEndian(bmp.AsSpan(26), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(bmp.AsSpan(28), 24);
+        bmp.AsSpan(54).Fill(0x7f);
+        string imported = Fixture("cover.bmp", bmp);
+        database.Resources.Import(first, ResourceKind.Background, imported);
+        database.Resources.Import(second, ResourceKind.Background, imported);
+
+        var stored = new FileInfo(Assert.Single(Directory.EnumerateFiles(Local("media/objects"))));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(bmp)), stored.Name);
+        Assert.Equal(bmp, File.ReadAllBytes(stored.FullName));
+        Assert.Equal(bmp, database.Resources.ReadPresentationImage(second, ResourceKind.Background)!.Bytes);
+        Assert.Equal(bmp, File.ReadAllBytes(imported));
+        var storage = database.Resources.Usage();
+        output.WriteLine($"Managed compression: {storage.Bytes} logical bytes; {storage.CompressionSavings} bytes saved.");
+        Assert.Equal(bmp.Length, storage.Bytes);
+        Assert.Equal(1, storage.UniqueFiles);
+        Assert.Equal(storage.CompressionSavings, database.Resources.Usage(gameId: first).CompressionSavings);
+        if (stored.Attributes.HasFlag(FileAttributes.Compressed))
+            Assert.InRange(storage.CompressionSavings, 1, bmp.Length - 1);
+        else
+            Assert.Equal(0, storage.CompressionSavings);
+        database.Resources.Remove(first, ResourceKind.Background, 0);
+        Assert.True(File.Exists(stored.FullName));
+        database.Resources.Remove(second, ResourceKind.Background, 0);
+        Assert.False(File.Exists(stored.FullName));
+        Assert.Equal(bmp, File.ReadAllBytes(imported));
     }
 
     [Fact]

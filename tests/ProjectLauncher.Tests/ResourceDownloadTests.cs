@@ -92,6 +92,28 @@ public sealed class ResourceDownloadTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadedResourcesUseTheSameLosslessStorageAsLocalFiles()
+    {
+        const string name = "manual.pdf";
+        byte[] contents = Enumerable.Repeat((byte)0x42, 128 * 1024).ToArray();
+        var (database, profile, game) = Setup();
+        Assert.True(database.Downloads.Enqueue(profile, game, ResourceKind.Manual, "https://example.test/manual", name, true));
+        using var handler = new Handler((_, _) => Task.FromResult(Reply(contents)));
+        using var client = new HttpClient(handler);
+        await database.Downloads.RunBatchAsync(client);
+
+        string objectDirectory = Path.Combine(_temp.FullName, "media", "objects");
+        string stored = Assert.Single(Directory.EnumerateFiles(objectDirectory));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(contents)), Path.GetFileName(stored));
+        Assert.Equal(contents, File.ReadAllBytes(stored));
+        string local = Path.Combine(_temp.FullName, name);
+        File.WriteAllBytes(local, contents);
+        database.Resources.Import(game, ResourceKind.Manual, local);
+        Assert.Equal(stored, Assert.Single(Directory.EnumerateFiles(objectDirectory)));
+        Assert.Empty(database.Downloads.List(database.Profiles.GetActiveProfile()!));
+    }
+
+    [Fact]
     public async Task DownloadsThreeConcurrentlyAndStoresOneObjectForIdenticalContent()
     {
         var (database, profile, game) = Setup();
