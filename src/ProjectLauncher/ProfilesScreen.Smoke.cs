@@ -309,6 +309,7 @@ public partial class ProfilesScreen
             await CheckMetadataBatch();
             await CheckSteamImport();
             await CheckImageEditor();
+            await CheckCoverSplit();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -786,6 +787,63 @@ public partial class ProfilesScreen
             {
                 await FocusAndConfirm("Editar imagen", "Edit image");
                 return GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "ImageEditor");
+            }
+        }
+
+        async Task CheckCoverSplit()
+        {
+            var active = _store.GetActiveProfile()!;
+            const string title = "Cover split fixture";
+            _library.Import(new GameImport(GameSource.Cloud, "https://example.test/cover-split", "Media", Title: title));
+            var game = _library.ListPage(title).Entries.Single();
+            var resources = _database.Resources;
+            string path = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "split-fixture.png");
+            using var cover = Image.CreateEmpty(25, 12, false, Image.Format.Rgba8);
+            cover.Fill(Colors.Green);
+            cover.FillRect(new Rect2I(0, 0, 11, 12), Colors.Blue);
+            cover.FillRect(new Rect2I(13, 0, 12, 12), Colors.Red);
+            Require(cover.SavePng(path) == Error.Ok, "the full-cover fixture saves");
+            byte[] original = File.ReadAllBytes(path);
+            resources.Import(game.Id, ResourceKind.FullCover, path);
+            ShowLibrary(active, title);
+            await Frame();
+            await FocusAndConfirm("Recursos del juego", "Game resources");
+
+            await FocusAndConfirm("Dividir carátula", "Split cover");
+            var popup = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "CoverSplit");
+            var (save, _) = CheckPreferenceFooter(popup);
+            var left = FindChildrenIn<HSlider>(popup).Single(slider => slider.Name == "CoverLeftCut");
+            Require(left.HasFocus() && left.Value == 11, "a proposed cut is ready when the split editor opens");
+            await Tap(JoyButton.DpadRight);
+            Require(left.Value == 12, "the controller moves the proposed cut by one pixel");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            var reverse = FindChildrenIn<CheckButton>(popup).Single(button => button.Name == "CoverFrontOnLeft");
+            Require(reverse.HasFocus(), "the controller reaches cover orientation");
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            Require(save.HasFocus(), "the controller reaches Save after editing the cut");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => !IsInstanceValid(popup) && resources.List(game.Id).Count == 4, "the three cover parts persist together");
+            CheckPart(ResourceKind.FrontCover, 12, Colors.Blue);
+            CheckPart(ResourceKind.Spine, 1, Colors.Green);
+            CheckPart(ResourceKind.BackCover, 12, Colors.Red);
+            Require(resources.ReadPresentationImage(game.Id, ResourceKind.FullCover)!.Bytes.SequenceEqual(original),
+                "the complete cover remains unchanged");
+
+            await FocusAndConfirm("Dividir carátula", "Split cover");
+            popup = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "CoverSplit");
+            var (replace, cancel) = CheckPreferenceFooter(popup);
+            Require(replace.Text is "Reemplazar piezas" or "Replace parts", "existing parts get an explicit replacement action");
+            cancel.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            CheckPart(ResourceKind.FrontCover, 12, Colors.Blue);
+
+            void CheckPart(ResourceKind kind, int width, Color color)
+            {
+                using var part = DecodePresentationImage(resources.ReadPresentationImage(game.Id, kind)!)!;
+                Require(part.GetSize() == new Vector2I(width, 12) && part.GetPixel(0, 0).IsEqualApprox(color),
+                    $"the stored {kind} has the selected dimensions and pixels");
             }
         }
 

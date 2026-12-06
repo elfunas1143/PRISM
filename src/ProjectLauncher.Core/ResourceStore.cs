@@ -50,7 +50,7 @@ public sealed class ResourceStore
     }
 
     internal void LinkFile(SqliteConnection connection, SqliteTransaction transaction, long gameId, ResourceKind kind,
-        string name, FileStream input, bool replaceOccupied = true)
+        string name, Stream input, bool replaceOccupied = true)
     {
         if (input.Length == 0)
             throw new InvalidDataException("Empty resource.");
@@ -133,10 +133,45 @@ public sealed class ResourceStore
 
     public bool SaveImageEdit(long gameId, ResourceKind kind, int slot, ResourceEditSource expected, byte[] png)
     {
+        ValidatePng(png);
+        return UpdateImageEdit(gameId, kind, slot, expected, png);
+    }
+
+    public bool SaveCoverParts(long gameId, ResourceEditSource expected, byte[] front, byte[] spine, byte[] back, bool replaceExisting)
+    {
+        ValidatePng(front);
+        ValidatePng(spine);
+        ValidatePng(back);
+        using (var connection = _database.Open())
+        using (var transaction = connection.BeginTransaction(deferred: false))
+        {
+            var links = ReadImageLinks(connection, transaction, gameId, ResourceKind.FullCover, 0);
+            if (links is null || links.Original != expected.OriginalHash || links.Edited != expected.EditedHash)
+                return false;
+            if (!replaceExisting && (ReadImageLinks(connection, transaction, gameId, ResourceKind.FrontCover, 0) is not null
+                || ReadImageLinks(connection, transaction, gameId, ResourceKind.Spine, 0) is not null
+                || ReadImageLinks(connection, transaction, gameId, ResourceKind.BackCover, 0) is not null))
+                return false;
+            LinkPart(ResourceKind.FrontCover, "front.png", front);
+            LinkPart(ResourceKind.Spine, "spine.png", spine);
+            LinkPart(ResourceKind.BackCover, "back.png", back);
+            transaction.Commit();
+
+            void LinkPart(ResourceKind kind, string name, byte[] data)
+            {
+                using var input = new MemoryStream(data, writable: false);
+                LinkFile(connection, transaction, gameId, kind, name, input);
+            }
+        }
+        PruneAfterWrite();
+        return true;
+    }
+
+    private static void ValidatePng(byte[] png)
+    {
         ReadOnlySpan<byte> signature = [137, 80, 78, 71, 13, 10, 26, 10];
         if (png.Length <= signature.Length || png.Length > MaxPresentationImageBytes || !png.AsSpan().StartsWith(signature))
             throw new ArgumentException("Expected a supported PNG image.", nameof(png));
-        return UpdateImageEdit(gameId, kind, slot, expected, png);
     }
 
     public bool RestoreOriginalImage(long gameId, ResourceKind kind, int slot, ResourceEditSource expected) =>

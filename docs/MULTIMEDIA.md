@@ -5,4 +5,6 @@ Tipos: icono cuadrado, logo, tarjeta, fondo estático, capturas, música, portad
 
 ## Edición local
 
-El editor de recursos admite imágenes estáticas PNG, JPEG, WebP y BMP de hasta 16 MiB. La edición se guarda como PNG de hasta 8192 píxeles por lado y 16 MiB. El original se conserva y la interfaz puede recuperarlo. Cada sesión parte de la imagen actualmente visible. Los ajustes se aplican al guardar. La división automática de carátulas completas, los recursos animados, la optimización automática y las cachés de presentación siguen pendientes.
+El editor de recursos admite imágenes estáticas PNG, JPEG, WebP y BMP de hasta 16 MiB. La edición se guarda como PNG de hasta 8192 píxeles por lado y 16 MiB. El original se conserva y la interfaz puede recuperarlo. Cada sesión parte de la imagen actualmente visible. Los ajustes se aplican al guardar.
+
+**Dividir carátula** propone un lomo centrado y muestra las tres piezas. La posición inicial se calcula por proporción. Ajusta los cortes si el lomo está desplazado o el ancho cambia según la edición. Se admite la portada en cualquiera de los dos lados. Cada pieza se guarda como PNG de hasta 16 MiB y se puede editar por separado. Se conserva la carátula completa. Los recursos animados, la optimización automática y las cachés de presentación siguen pendientes.

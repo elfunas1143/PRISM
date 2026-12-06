@@ -117,6 +117,31 @@ public sealed class ResourceStoreTests : IDisposable
     }
 
     [Fact]
+    public void SplitCoverRequiresCurrentSourceAndKeepsExistingPartsUntilReplacementIsApproved()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long game = Game(database, "Cover", "Console");
+        var resources = database.Resources;
+        byte[] png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aEe0AAAAASUVORK5CYII=");
+        resources.Import(game, ResourceKind.FullCover, Fixture("cover.png", [1, 2, 3]));
+        resources.Import(game, ResourceKind.FrontCover, Fixture("front.png", [5, 6]));
+        var source = resources.ReadImageForEdit(game, ResourceKind.FullCover, 0)!;
+
+        Assert.Throws<ArgumentException>(() => resources.SaveCoverParts(game, source, png, [], png, replaceExisting: true));
+        Assert.False(resources.SaveCoverParts(game, source, png, png, png, replaceExisting: false));
+        Assert.Equal(2, resources.List(game).Count);
+        Assert.Equal(new byte[] { 5, 6 }, resources.ReadPresentationImage(game, ResourceKind.FrontCover)!.Bytes);
+        resources.Import(game, ResourceKind.FullCover, Fixture("replacement.png", [4]));
+        Assert.False(resources.SaveCoverParts(game, source, png, png, png, replaceExisting: true));
+        source = resources.ReadImageForEdit(game, ResourceKind.FullCover, 0)!;
+
+        Assert.True(resources.SaveCoverParts(game, source, png, png, png, replaceExisting: true));
+        Assert.Equal(4, resources.List(game).Count);
+        Assert.Equal(new byte[] { 4 }, resources.ReadPresentationImage(game, ResourceKind.FullCover)!.Bytes);
+        Assert.Equal(new ResourceUsage(png.Length + 1, 2, 0), resources.Usage());
+    }
+
+    [Fact]
     public void BackupKeepsResourceAssociationsAndDoesNotIncludeFiles()
     {
         var source = new LauncherDatabase(Local("source/library.sqlite"));

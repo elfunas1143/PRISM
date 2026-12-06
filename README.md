@@ -19,6 +19,8 @@ En **Perfiles locales** puedes repetir el asistente, cambiar los controles, gest
 
 En **Recursos del juego → Editar imagen** puedes recortar, girar, escalar y ajustar el brillo, el contraste y la saturación. Arrastra en la vista previa o ajusta los márgenes por píxel. Con el mando usa arriba y abajo para cambiar de control, e izquierda y derecha para ajustar un deslizador. **Restaurar original** recupera la imagen asociada antes de editarla.
 
+Selecciona una **Carátula completa** y elige **Dividir carátula** para obtener portada, lomo y contraportada. Revisa la propuesta, ajusta ambos cortes si hace falta y guarda las tres piezas. La carátula completa se conserva.
+
 En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil, cuándo descargar y cuánto queda por descargar de los enlaces en cola que ya informaron su tamaño. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
 
 En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.

@@ -6,7 +6,7 @@ public partial class ProfilesScreen
 {
     private static readonly ResourceKind[] ResourceKinds = Enum.GetValues<ResourceKind>();
 
-    private void ShowResources(LauncherProfile active, GameEntry game, Action returnToLibrary)
+    private void ShowResources(LauncherProfile active, GameEntry game, Action returnToLibrary, ResourceKind? select = null)
     {
         ClearScreen();
         _back = returnToLibrary;
@@ -22,14 +22,16 @@ public partial class ProfilesScreen
                 + (item.Edited ? T(" · Editada", " · Edited") : ""));
         _content.AddChild(list);
         if (list.ItemCount > 0)
-            list.Select(0);
+            list.Select(Math.Max(0, resources.ToList().FindIndex(resource => resource.Kind == select)));
 
         var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(game, reopen));
         AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, reopen));
         var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         var edit = new Button { Text = T("Editar imagen", "Edit image") };
+        var split = new Button { Text = T("Dividir carátula", "Split cover") };
         var restore = new Button { Text = T("Restaurar original", "Restore original") };
         _content.AddChild(edit);
+        _content.AddChild(split);
         _content.AddChild(restore);
         _content.AddChild(status);
         edit.Pressed += () =>
@@ -42,6 +44,20 @@ public partial class ProfilesScreen
                     ShowImageEditor(game, item, image, edit, reopen, status);
                 else
                     status.Text = T("La imagen ya no está disponible.", "The image is no longer available.");
+            }
+            catch (Exception error) { ImageError(error); }
+        };
+        split.Pressed += () =>
+        {
+            if (Selected() is not { Kind: ResourceKind.FullCover, CanEdit: true } item)
+                return;
+            try
+            {
+                if (_database.Resources.ReadImageForEdit(game.Id, item.Kind, item.Slot) is { } image)
+                    ShowCoverSplit(game, image, split, () => ShowResources(active, game, returnToLibrary, item.Kind), status,
+                        resources.Any(resource => resource.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine));
+                else
+                    status.Text = T("La carátula ya no está disponible.", "The cover is no longer available.");
             }
             catch (Exception error) { ImageError(error); }
         };
@@ -111,6 +127,8 @@ public partial class ProfilesScreen
         {
             var item = Selected();
             edit.Disabled = item is not { CanEdit: true };
+            split.Visible = item?.Kind == ResourceKind.FullCover;
+            split.Disabled = item is not { CanEdit: true };
             restore.Disabled = item is not { Edited: true, CanEdit: true };
         }
 

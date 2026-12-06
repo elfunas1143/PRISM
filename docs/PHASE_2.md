@@ -14,6 +14,7 @@
 | F2-10 | Confirmar en lote coincidencias seleccionadas individualmente | Aprobación explícita por juego, protección de campos y cancelación de toda la operación si una propuesta caducó |
 | F2-11 | Editar un campo de metadatos en varios juegos elegidos | Revisar el campo, el valor y los juegos antes de aplicar. Conservar los otros campos y proteger el valor manual |
 | F2-12 | Recortar, girar, escalar y ajustar imágenes conservando el original | Comparar píxeles y tamaño de la edición, volver al original, cancelar sin guardar y conservar referencias compartidas |
+| F2-13 | Dividir una carátula completa en portada, lomo y contraportada | Revisar y corregir dos cortes propuestos, invertir la orientación, guardar las tres piezas en una transacción y conservar la carátula |
 
 ## Primer incremento
 
@@ -38,7 +39,7 @@
 
 - F2-08. Los enlaces HTTPS agregados a un juego se conservan al cerrar la aplicación. Se inician de forma explícita en modo bajo demanda o en segundo plano en modo anticipado. Se procesan hasta tres a la vez y solo para tipos admitidos por el perfil activo. Las descargas se asocian al juego sin reemplazar una copia local existente de un tipo único.
 - La cola reintenta los fallos temporales y respeta el plazo de reintento comunicado por el servidor. Los parciales se guardan en la caché y se reanudan con un ETag fuerte y una respuesta de rango válida. Cuando el servidor devuelve el recurso completo, la copia parcial se reemplaza. Los respaldos excluyen la cola y los enlaces transitorios. [Semántica HTTP de If-Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Range)
-- Aún faltan búsquedas y selección entre proveedores de recursos, cobertura de metadatos, tiendas, cálculo de descargas a partir de catálogos, división automática de carátulas, optimización de imágenes y derivados de caché. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+- Aún faltan búsquedas y selección entre proveedores de recursos, cobertura de metadatos, tiendas, cálculo de descargas a partir de catálogos, optimización de imágenes y derivados de caché. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
 
 ## Búsqueda y confirmación de metadatos
 
@@ -56,3 +57,4 @@
 
 - F2-12. El editor muestra el recorte antes de guardar. Permite arrastrar el área con el ratón, ajustar los cuatro márgenes por píxel y centrar un recorte 1:1, 16:9 o 2:3. Admite giros de 90°, escala del 10 % al 200 % y ajustes de brillo, contraste y saturación. Guardar y Cancelar permanecen en el pie mientras se desplazan los controles.
 - Se conserva la imagen original y se guarda un PNG aparte. Las interfaces que muestran el recurso usan la edición. Se puede editar de nuevo, descartar cambios antes de guardar o recuperar el original. Reemplazar el recurso original elimina su edición anterior. Se deduplican los archivos compartidos y se contabiliza el espacio ocupado por ambos. El respaldo conserva las asociaciones y deja los archivos en el almacenamiento de medios.
+- F2-13. Al abrir la división, la aplicación propone dos cortes con el lomo centrado, de aproximadamente el 8 % del ancho. Se pueden ajustar ambos cortes por píxel y cambiar el lado de la portada. Se guardan juntas las tres piezas PNG. Si alguna pieza ya existe, la acción de guardar indica que las reemplazará. La carátula completa se conserva.
