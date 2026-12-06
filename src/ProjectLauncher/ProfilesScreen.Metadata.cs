@@ -296,7 +296,8 @@ public partial class ProfilesScreen
         T("Clasificación de edad", "Age ratings"), T("Dispositivos de entrada", "Input devices"),
         T("Región", "Region"), T("Formato de distribución", "Distribution format"), T("Número de discos", "Disc count"),
         T("Identificadores de catálogo", "Catalog IDs"), T("Requisitos del sistema", "System requirements"),
-        T("Espacio requerido", "Required storage"), T("Datos técnicos", "Technical details")
+        T("Espacio requerido", "Required storage"), T("Datos técnicos", "Technical details"),
+        T("Valoraciones externas", "External ratings")
     ];
 
     private string MetadataInputError(MetadataField field) => field switch

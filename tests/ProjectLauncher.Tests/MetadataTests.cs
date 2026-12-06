@@ -214,7 +214,17 @@ public sealed class MetadataTests : IDisposable
                         "P1873":[{"mainsnak":{"datavalue":{"value":{"amount":"+4"}}}}],
                         "P404":[{"mainsnak":{"datavalue":{"value":{"id":"Q14"}}}}],
                         "P908":[{"mainsnak":{"datavalue":{"value":{"id":"Q15"}}}}],
-                        "P437":[{"mainsnak":{"datavalue":{"value":{"id":"Q16"}}}}]
+                        "P437":[{"mainsnak":{"datavalue":{"value":{"id":"Q16"}}}}],
+                        "P1733":[{"mainsnak":{"datavalue":{"value":"456"}}}],
+                        "P2864":[{"mainsnak":{"datavalue":{"value":"1234"}}}],
+                        "P444":[
+                          {"mainsnak":{"datavalue":{"value":"89/100"}},"qualifiers":{"P459":[{"datavalue":{"value":{"id":"Q114712322"}}}]}},
+                          {"mainsnak":{"datavalue":{"value":"89%"}},"qualifiers":{"P459":[{"datavalue":{"value":{"id":"Q119576498"}}}]}},
+                          {"mainsnak":{"datavalue":{"value":"91/100"}},"qualifiers":{"P400":[{"datavalue":{"value":{"id":"Q17"}}}]}},
+                          {"mainsnak":{"datavalue":{"value":"91/100"}},"qualifiers":{"P400":[{"datavalue":{"value":{"id":"Q17"}}}]}},
+                          {"rank":"deprecated","mainsnak":{"datavalue":{"value":"0/100"}}},
+                          {"mainsnak":{"datavalue":{"value":"20/100"}},"qualifiers":{"P518":[{"datavalue":{"value":{"id":"Q18"}}}]}}
+                        ]
                       }}}}
                     """,
                 "/wiki/Special:EntityData/Q99.json" => """
@@ -227,6 +237,7 @@ public sealed class MetadataTests : IDisposable
                 "/w/rest.php/wikibase/v1/entities/items/Q14/labels" => """{"es":"Cooperativo"}""",
                 "/w/rest.php/wikibase/v1/entities/items/Q15/labels" => """{"en":"PEGI 12"}""",
                 "/w/rest.php/wikibase/v1/entities/items/Q16/labels" => """{"es":"Descarga digital"}""",
+                "/w/rest.php/wikibase/v1/entities/items/Q17/labels" => """{"en":"Nintendo Switch"}""",
                 _ => throw new InvalidOperationException(path)
             };
         }));
@@ -244,6 +255,38 @@ public sealed class MetadataTests : IDisposable
         Assert.Equal("Cooperativo", result.Details.GameModes);
         Assert.Equal("PEGI 12", result.Details.AgeRatings);
         Assert.Equal("Descarga digital", result.Details.DistributionFormat);
+        Assert.Equal("Steam 456, OpenCritic 1234", result.Details.CatalogIds);
+        Assert.Equal("89/100 (promedio de la crítica) · 89% (recomendación de la crítica) · 91/100 (Nintendo Switch)",
+            result.Details.ExternalRatings);
+    }
+
+    [Fact]
+    public async Task ExternalRatingsStayWithSharedMetadataAndManualClearsSurviveASecondMatch()
+    {
+        var database = new LauncherDatabase(PathTo("scores.sqlite"));
+        long profile = database.Profiles.CreateAndActivate("Perfil", Settings);
+        long game = Import(database, "Original");
+        database.Library.SavePersonalDetails(profile, game, new PersonalGameDetails(Rating: 3));
+        var candidate = Candidate with { Details = Candidate.Details with { ExternalRatings = "91/100", CatalogIds = "Steam 456" } };
+        database.Metadata.Request(game, "Juego", LauncherLanguage.Spanish);
+        await database.Metadata.RunNextAsync(Results(candidate));
+        Assert.Equal("", database.Metadata.GetDetails(game).ExternalRatings);
+        Assert.True(database.Metadata.Accept(game, database.Metadata.Review(game)!.Revision, candidate.SourceId));
+        Assert.Equal("91/100", database.Metadata.GetDetails(game).ExternalRatings);
+
+        string backup = PathTo("scores.plbackup");
+        database.Backups.Export(backup);
+        var restored = new LauncherDatabase(PathTo("restored-scores.sqlite"));
+        restored.Backups.Restore(backup);
+        Assert.Equal("91/100", restored.Metadata.GetDetails(game).ExternalRatings);
+        Assert.Equal(3, restored.Library.GetPersonalDetails(profile, game).Rating);
+        restored.Metadata.EditBatch([game], MetadataField.ExternalRatings, "");
+        restored.Metadata.Request(game, "Juego", LauncherLanguage.Spanish);
+        await restored.Metadata.RunNextAsync(Results(candidate));
+        Assert.True(restored.Metadata.Accept(game, restored.Metadata.Review(game)!.Revision, candidate.SourceId));
+        Assert.Equal("", restored.Metadata.GetDetails(game).ExternalRatings);
+        Assert.Equal("Steam 456", restored.Metadata.GetDetails(game).CatalogIds);
+        Assert.Equal(3, restored.Library.GetPersonalDetails(profile, game).Rating);
     }
 
     [Fact]

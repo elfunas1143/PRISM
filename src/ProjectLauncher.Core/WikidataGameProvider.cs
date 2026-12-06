@@ -11,6 +11,8 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
     private const string VideoGame = "Q7889";
     private static readonly string[] CoreLabels = ["P178", "P123", "P136", "P400"];
     private static readonly string[] AdditionalLabels = ["P8345", "P179", "P404", "P407", "P852", "P908", "P853", "P914", "P479", "P437", "P408"];
+    private static readonly (string Property, string Catalog)[] CatalogProperties =
+        [("P1733", "Steam"), ("P2864", "OpenCritic"), ("P5794", "IGDB"), ("P1933", "MobyGames")];
     private readonly ConcurrentDictionary<(string Id, string Language), string> _labelCache = new();
     private long _retryAt;
 
@@ -40,8 +42,10 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
 
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
         var core = games.SelectMany(game => CoreLabels.SelectMany(property => EntityClaims(game.Item, property).Take(3))).Distinct().Take(12);
+        var scorePlatforms = games.SelectMany(game => Statements(game.Item, "P444")
+            .SelectMany(statement => EntityQualifiers(statement, "P400")).Take(4)).Distinct().Take(4);
         var extra = games.SelectMany(game => AdditionalLabels.SelectMany(property => EntityClaims(game.Item, property).Take(2))).Distinct();
-        foreach (string id in core.Concat(extra).Distinct().Take(24))
+        foreach (string id in core.Concat(scorePlatforms).Concat(extra).Distinct().Take(24))
         {
             var key = (id, language);
             if (!_labelCache.TryGetValue(key, out string? label))
@@ -94,7 +98,9 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
                 AgeRatings: Clip(string.Join(", ", new[] { "P852", "P908", "P853", "P914" }
                     .Select(property => Names(game.Item, property)).Where(value => value.Length > 0).Distinct()), 500),
                 InputDevices: Names(game.Item, "P479"), DistributionFormat: Names(game.Item, "P437"),
-                TechnicalDetails: Names(game.Item, "P408"));
+                CatalogIds: CatalogIds(game.Item),
+                TechnicalDetails: Names(game.Item, "P408"),
+                ExternalRatings: ReviewScores(game.Item, names, language));
             return new MetadataCandidate("wikidata:" + game.Id, name.Length == 0 ? originalTitle : name, details);
         }).Where(candidate => candidate.Label.Length > 0).ToArray();
 
@@ -132,17 +138,88 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
     private static IEnumerable<string> EntityClaims(JsonElement item, string property) =>
         Claims(item, property).Select(value => String(value, "id")).Where(IsEntityId).Distinct(StringComparer.Ordinal);
 
+    private static string CatalogIds(JsonElement item) => Clip(string.Join(", ", CatalogProperties.SelectMany(catalog =>
+        Claims(item, catalog.Property)
+            .Where(value => value.ValueKind == JsonValueKind.String)
+            .Select(value => value.GetString()!)
+            .Where(id => id.Length is > 0 and <= 48 && id.All(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-' or '/'))
+            .Distinct(StringComparer.Ordinal)
+            .Take(2)
+            .Select(id => $"{catalog.Catalog} {id}"))), 500);
+
+    private static string ReviewScores(JsonElement item, Dictionary<string, string> names, string language)
+    {
+        var scores = new List<string>();
+        foreach (var statement in Statements(item, "P444"))
+        {
+            if (!statement.TryGetProperty("mainsnak", out var snak) || SnakValue(snak) is not { ValueKind: JsonValueKind.String } value)
+                continue;
+            string score = value.GetString()!.Trim();
+            if (score.Length is < 1 or > 40 || score.Any(char.IsControl)
+                || score.Equals("N/A", StringComparison.OrdinalIgnoreCase)
+                || statement.TryGetProperty("qualifiers", out var qualifiers) && qualifiers.TryGetProperty("P518", out _))
+                continue;
+            string[] platforms = EntityQualifiers(statement, "P400").Distinct().Select(id =>
+                names.GetValueOrDefault(id) is { Length: > 0 } name ? name
+                    : language == "es" ? $"plataforma {id}" : $"platform {id}").Take(3).ToArray();
+            var contexts = new List<string>(platforms);
+            foreach (string method in EntityQualifiers(statement, "P459").Distinct())
+            {
+                string caption = method switch
+                {
+                    "Q119576498" => language == "es" ? "recomendación de la crítica" : "critics recommend",
+                    "Q114712322" => language == "es" ? "promedio de la crítica" : "critic average",
+                    _ => ""
+                };
+                if (caption.Length > 0)
+                    contexts.Add(caption);
+            }
+            scores.Add(contexts.Count == 0 ? score : $"{score} ({string.Join(", ", contexts)})");
+        }
+        const string separator = " · ";
+        var summary = new System.Text.StringBuilder();
+        foreach (string score in scores.Distinct(StringComparer.Ordinal).Take(12))
+        {
+            int separatorLength = summary.Length == 0 ? 0 : separator.Length;
+            if (summary.Length + separatorLength + score.Length > 500)
+                break;
+            if (separatorLength > 0)
+                summary.Append(separator);
+            summary.Append(score);
+        }
+        return summary.ToString();
+    }
+
+    private static IEnumerable<string> EntityQualifiers(JsonElement statement, string property)
+    {
+        if (statement.TryGetProperty("qualifiers", out var qualifiers)
+            && qualifiers.TryGetProperty(property, out var snaks) && snaks.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var snak in snaks.EnumerateArray())
+            {
+                string id = String(SnakValue(snak), "id");
+                if (IsEntityId(id))
+                    yield return id;
+            }
+        }
+    }
+
+    private static IEnumerable<JsonElement> Statements(JsonElement item, string property) =>
+        item.TryGetProperty("claims", out var claims) && claims.TryGetProperty(property, out var entries) && entries.ValueKind == JsonValueKind.Array
+            ? entries.EnumerateArray().Where(entry => String(entry, "rank") != "deprecated") : [];
+
+    private static JsonElement SnakValue(JsonElement snak) =>
+        snak.TryGetProperty("datavalue", out var value) && value.TryGetProperty("value", out var content) ? content : default;
+
     private static IEnumerable<JsonElement> Claims(JsonElement item, string property)
     {
-        if (!item.TryGetProperty("claims", out var claims) || !claims.TryGetProperty(property, out var entries))
-            yield break;
-        var valid = entries.EnumerateArray().Where(entry => String(entry, "rank") != "deprecated").ToArray();
+        var valid = Statements(item, property).ToArray();
         bool preferred = valid.Any(entry => String(entry, "rank") == "preferred");
         foreach (var entry in valid)
         {
             if ((!preferred || String(entry, "rank") == "preferred") && entry.TryGetProperty("mainsnak", out var snak)
-                && snak.TryGetProperty("datavalue", out var value) && value.TryGetProperty("value", out var content))
-                yield return content;
+                && SnakValue(snak) is { ValueKind: not JsonValueKind.Undefined } value)
+                yield return value;
         }
     }
 

@@ -114,19 +114,22 @@ public partial class ProfilesScreen
             await Until(() => _content.GetChildren().OfType<OptionButton>().Any(button => button.Visible && button.ItemCount == 1),
                 "metadata suggestions appear in the game details");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "", "a suggestion does not edit the game");
+            Require(_database.Metadata.GetDetails(imported.Id).ExternalRatings == "", "external ratings wait for approval");
             await FocusAndConfirm("Confirmar coincidencia", "Confirm match");
-            Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "controller approves the selected metadata");
+            Require(_database.Metadata.GetDetails(imported.Id) is { ReleaseYear: "2007", ExternalRatings: "90/100" },
+                "controller approves the selected metadata and its external rating");
             await FocusAndConfirm("Editar campos", "Edit fields");
             var detailsPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "MetadataEditor");
             var (saveDetails, _) = CheckPreferenceFooter(detailsPopup);
             var extendedFields = FindChildrenIn<LineEdit>(detailsPopup).ToDictionary(field => field.Name.ToString());
             extendedFields[nameof(MetadataField.Franchise)].Text = "Fixture series";
             extendedFields[nameof(MetadataField.DiscCount)].Text = "2";
-            extendedFields[nameof(MetadataField.TechnicalDetails)].GrabFocus();
+            extendedFields[nameof(MetadataField.ExternalRatings)].Text = "87/100";
+            extendedFields[nameof(MetadataField.ExternalRatings)].GrabFocus();
             await Tap(JoyButton.DpadDown);
             Require(saveDetails.HasFocus(), "controller reaches the pinned Save button from the final metadata field");
             await Tap((JoyButton)_controls.Confirm);
-            Require(_database.Metadata.GetDetails(imported.Id) is { Franchise: "Fixture series", DiscCount: "2", ReleaseYear: "2007" },
+            Require(_database.Metadata.GetDetails(imported.Id) is { Franchise: "Fixture series", DiscCount: "2", ReleaseYear: "2007", ExternalRatings: "87/100" },
                 "new manual metadata saves alongside previously approved values");
             await FocusAndConfirm("Mis datos del juego", "My game details");
             var personalPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "PersonalGameDetails");
@@ -151,6 +154,8 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(_library.GetPersonalDetails(profile.Id, imported.Id) is { Favorite: true, Rating: 4, Status: GameStatus.Playing },
                 "the controller saves profile-specific details");
+            Require(_database.Metadata.GetDetails(imported.Id).ExternalRatings == "87/100",
+                "saving a personal rating keeps the external score separate");
             await FocusAndConfirm("Mis datos del juego", "My game details");
             personalPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "PersonalGameDetails");
             (_, cancelPersonal) = CheckPreferenceFooter(personalPopup);
@@ -986,7 +991,7 @@ public partial class ProfilesScreen
             if (lookup.Title is not ("ControllerFixture" or "Batch alpha" or "Batch beta" or "Batch gamma"))
                 throw new InvalidOperationException("Unexpected synthetic lookup.");
             return Task.FromResult<IReadOnlyList<MetadataCandidate>>(
-                [new MetadataCandidate("wikidata:Q12", lookup.Title, new GameDetails(ReleaseYear: "2007"))]);
+                [new MetadataCandidate("wikidata:Q12", lookup.Title, new GameDetails(ReleaseYear: "2007", ExternalRatings: "90/100"))]);
         }
     }
 

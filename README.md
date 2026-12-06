@@ -33,6 +33,8 @@ En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar 
 
 En **Ficha y metadatos → Mis datos del juego** puedes marcar un favorito, darle una valoración de 1 a 5 y elegir su estado. La biblioteca permite filtrar por favoritos o por estado del perfil activo.
 
+Las coincidencias de Wikidata pueden incluir **Valoraciones externas** e identificadores de catálogo. Se guardan al confirmar la coincidencia y se pueden corregir en **Editar campos**.
+
 En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coincidencia por juego y aplicarlas juntas. **Editar metadatos en lote** permite elegir los juegos y cambiar un campo común. El diálogo muestra el valor y los juegos incluidos antes de guardar.
 
 Al conectar o desconectar un mando con el programa abierto aparece un aviso breve. **Perfiles locales → Controles** muestra cuántos mandos detecta el programa en ese momento.

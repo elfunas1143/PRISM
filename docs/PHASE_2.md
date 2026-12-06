@@ -19,6 +19,7 @@
 | F2-15 | Comprimir sin pérdida los archivos administrados nuevos | Comparar bytes y hash antes y después, contabilizar el ahorro sin duplicados y comprobar la lectura de la copia portable |
 | F2-16 | Ampliar los campos compartidos de la ficha | Migrar fichas existentes, editar y confirmar campos nuevos individualmente y en lote, y conservar correcciones y borrados manuales |
 | F2-17 | Guardar y filtrar favoritos, valoración personal y estado | Probar aislamiento entre perfiles y ediciones, cancelar cambios y preservar los datos al restaurar un respaldo |
+| F2-18 | Proponer valoraciones externas e identificadores de catálogo | Verificar la aprobación, las escalas originales, la plataforma, la conservación de ediciones manuales y la separación de la valoración personal |
 
 ## Primer incremento
 
@@ -48,10 +49,11 @@
 ## Búsqueda y confirmación de metadatos
 
 - F2-06 y F2-09 parciales. Wikidata busca por título o identificador y propone entidades registradas directamente como videojuego. La búsqueda prioriza los textos en el idioma de la aplicación y usa el idioma nativo cuando está identificado. El usuario confirma o descarta las coincidencias. La confirmación completa campos vacíos y conserva el título de la biblioteca y los valores editados, incluso si el usuario los borró deliberadamente.
-- La ficha permite editar 22 campos. A los siete iniciales se suman fecha exacta, franquicia, etiquetas, jugadores, modos, idiomas, clasificación de edad, dispositivos de entrada, región, formato, discos, identificadores, requisitos, espacio y datos técnicos. Los respaldos conservan los datos aceptados y las correcciones manuales. Las búsquedas transitorias quedan fuera.
+- La ficha permite editar 23 campos. A los siete iniciales se suman fecha exacta, franquicia, etiquetas, jugadores, modos, idiomas, clasificación de edad, dispositivos de entrada, región, formato, discos, identificadores, requisitos, espacio, datos técnicos y valoraciones externas. Los respaldos conservan los datos aceptados y las correcciones manuales. Las búsquedas transitorias quedan fuera.
 - Biblioteca local propone fichas guardadas de otros registros con el mismo título normalizado y muestra plataforma y edición para su revisión. Con ambas fuentes activas, las propuestas se ordenan según las preferencias. Las coincidencias locales disponibles se muestran incluso si Wikidata falla. Se pueden confirmar sugerencias sucesivas para completar campos todavía vacíos.
 - Las consultas usan búsqueda REST, datos enlazados y etiquetas de Wikidata. Se verificaron con el videojuego de prueba Q17185964. Los datos estructurados de Wikidata están disponibles bajo CC0. Siguen pendientes las fuentes de catálogo adicionales, los campos restantes y las imágenes de proveedor. [Acceso a datos de Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access)
 - Wikidata también propone fecha completa cuando se conoce el día, franquicia o serie, jugadores, modos, idiomas, clasificaciones de edad, dispositivos de entrada, formato y motor cuando el catálogo los ofrece. Si limita las peticiones de etiquetas, la propuesta conserva los datos ya recibidos y el proveedor espera antes de otra consulta. [Propiedades de videojuegos en Wikidata](https://www.wikidata.org/wiki/Wikidata:WikiProject_Video_games/Properties)
+- F2-18. Wikidata propone puntuaciones en su escala original y conserva la plataforma declarada. Distingue el promedio de la crítica del porcentaje de recomendación cuando el catálogo declara esos métodos. Si falta la etiqueta de plataforma, muestra su identificador. También propone identificadores de Steam, OpenCritic, IGDB y MobyGames. Las correcciones manuales y los campos vaciados se respetan en coincidencias posteriores. [Valoraciones en Wikidata](https://www.wikidata.org/wiki/Property:P444)
 
 ## Operaciones en lote
 
@@ -61,7 +63,7 @@
 ## Datos personales del juego
 
 - F2-17. Los favoritos, la valoración opcional de 1 a 5 y el estado se guardan por perfil y edición de juego. Un juego empieza como Pendiente y se puede marcar Jugando, Completado o Abandonado. La biblioteca filtra por favoritos o estado y mantiene la búsqueda y el filtro por origen.
-- El respaldo incluye los datos personales. El formulario se abre desde la ficha compartida por Biblioteca, Cuadrícula, Librero y XMB. Las valoraciones externas y el historial de sesiones siguen pendientes.
+- El respaldo incluye los datos personales. El formulario se abre desde la ficha compartida por Biblioteca, Cuadrícula, Librero y XMB. El historial de sesiones sigue pendiente.
 
 ## Edición de imágenes locales
 

@@ -11,7 +11,7 @@ public enum MetadataField
 {
     OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms,
     ReleaseDate, Franchise, Tags, Players, GameModes, Languages, AgeRatings, InputDevices, Region,
-    DistributionFormat, DiscCount, CatalogIds, SystemRequirements, RequiredStorage, TechnicalDetails
+    DistributionFormat, DiscCount, CatalogIds, SystemRequirements, RequiredStorage, TechnicalDetails, ExternalRatings
 }
 
 [Flags]
@@ -32,13 +32,13 @@ public sealed record GameDetails(string OriginalTitle = "", string Description =
     string ReleaseDate = "", string Franchise = "", string Tags = "", string Players = "",
     string GameModes = "", string Languages = "", string AgeRatings = "", string InputDevices = "",
     string Region = "", string DistributionFormat = "", string DiscCount = "", string CatalogIds = "",
-    string SystemRequirements = "", string RequiredStorage = "", string TechnicalDetails = "")
+    string SystemRequirements = "", string RequiredStorage = "", string TechnicalDetails = "", string ExternalRatings = "")
 {
     private static readonly int FieldCount = Enum.GetValues<MetadataField>().Length;
 
     public string[] Values() => [OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms,
         ReleaseDate, Franchise, Tags, Players, GameModes, Languages, AgeRatings, InputDevices, Region,
-        DistributionFormat, DiscCount, CatalogIds, SystemRequirements, RequiredStorage, TechnicalDetails];
+        DistributionFormat, DiscCount, CatalogIds, SystemRequirements, RequiredStorage, TechnicalDetails, ExternalRatings];
 
     public static GameDetails FromValues(IReadOnlyList<string> values)
     {
@@ -46,7 +46,7 @@ public sealed record GameDetails(string OriginalTitle = "", string Description =
             throw new ArgumentException("Unexpected metadata fields.", nameof(values));
         return new(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8],
             values[9], values[10], values[11], values[12], values[13], values[14], values[15], values[16], values[17],
-            values[18], values[19], values[20], values[21]);
+            values[18], values[19], values[20], values[21], values[22]);
     }
 
     internal GameDetails Validated()
