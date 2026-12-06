@@ -1,7 +1,9 @@
 # Project Launcher (nombre provisional)
 Frontend independiente de videojuegos y multimedia para Windows 10/11, con modo escritorio y consola opcional, inspirado en iiSU, Cocoon, XOrA y XMB. No depende de Playnite ni sustituye permanentemente Windows. Tres interfaces iniciales con biblioteca compartida. Español e inglés. Código abierto previsto; licencia definitiva y publicación pendientes de aprobación. Uso personal inicial compatible con futura distribución.
 ## Inicio
-La compilación local abre el asistente inicial para crear un perfil. Desde Perfiles locales, abre Biblioteca de juegos para importar archivos o enlaces. Los perfiles y la biblioteca se guardan en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
+La compilación local abre el asistente inicial para crear un perfil. Si eliges Cuadrícula como interfaz de inicio, la aplicación abre esa vista al arrancar. Desde Cuadrícula o Perfiles locales, abre Biblioteca de juegos para importar archivos o enlaces. Los perfiles y la biblioteca se guardan en la carpeta `data` junto al ejecutable portátil. El estado de implementación y los resultados están en [el registro de progreso](docs/PROGRESS.md).
+
+El asistente incluye una **vista previa de Cuadrícula**. En la vista principal, confirma un juego para ver su ficha. **F3** o el botón superior del mando abre Opciones para cambiar de página y ajustar la presentación. **F2** o View / Select abre el selector desde Cuadrícula, Biblioteca o el menú de perfiles. Librero y XMB aparecerán como disponibles cuando sus vistas estén implementadas.
 
 En **Perfiles locales** puedes repetir el asistente, cambiar los controles, gestionar respaldos y consultar almacenamiento. En **Biblioteca de juegos**, selecciona un registro y abre **Recursos del juego** para asociar archivos locales. Los respaldos guardan las asociaciones a recursos sin copiar sus archivos.
 

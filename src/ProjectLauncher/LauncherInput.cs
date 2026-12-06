@@ -22,12 +22,18 @@ internal static class LauncherInput
                 InputMap.ActionAddEvent(action, new InputEventJoypadMotion { Device = -1, Axis = axis, AxisValue = value });
         }
 
-        const string menu = "launcher_menu";
-        if (!InputMap.HasAction(menu))
+        AddShortcut("launcher_menu", JoyButton.Start, Key.F1);
+        AddShortcut("launcher_interfaces", JoyButton.Back, Key.F2);
+        AddShortcut("launcher_grid_options", JoyButton.Y, Key.F3);
+    }
+
+    private static void AddShortcut(string action, JoyButton button, Key key)
+    {
+        if (!InputMap.HasAction(action))
         {
-            InputMap.AddAction(menu);
-            BindButton(menu, JoyButton.Start);
-            InputMap.ActionAddEvent(menu, new InputEventKey { PhysicalKeycode = Key.F1 });
+            InputMap.AddAction(action);
+            BindButton(action, button);
+            InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
         }
     }
 

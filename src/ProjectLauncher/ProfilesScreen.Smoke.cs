@@ -41,6 +41,20 @@ public partial class ProfilesScreen
             await Tap(JoyButton.A);
             Require(name.Text == "a", "keyboard commits typed characters");
 
+            await FocusAndConfirm("Vista previa de Cuadrícula", "Preview Grid");
+            var gridPreview = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridPreview");
+            var previewTiles = FindChildrenIn<ItemList>(gridPreview).Single();
+            var previewTitle = FindChildrenIn<Label>(gridPreview).Single(label => label.Name == "GridSelectionTitle");
+            var originalPreviewTitle = previewTitle.Text;
+            Require(previewTiles.ItemCount == 3 && previewTiles.HasFocus(), "the assistant opens the real grid with sample games when empty");
+            // Headless windows can be one pixel wide, so try the next row if the tiles use one column.
+            await Tap(JoyButton.DpadRight);
+            if (previewTitle.Text == originalPreviewTitle)
+                await Tap(JoyButton.DpadDown);
+            Require(previewTitle.Text != originalPreviewTitle && _library.ListPage().Entries.Count == 0, "preview navigation changes the display without importing samples");
+            await Tap(JoyButton.B);
+            Require(name.Text == "a" && (!IsInstanceValid(gridPreview) || !gridPreview.Visible), "closing the preview preserves the setup draft");
+
             var shelf = _content.GetChildren().OfType<CheckBox>().ElementAt(1);
             shelf.GrabFocus();
             await Tap(JoyButton.A);
@@ -48,6 +62,11 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Guardar perfil", "Save profile");
             LauncherProfile profile = _store.GetActiveProfile() ?? throw new InvalidOperationException("no saved profile");
             Require(profile.Name == "a" && profile.Settings.Interfaces.HasFlag(LauncherInterface.Shelf), "A saves profile choices");
+            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible), "the default interface opens its first-use tutorial");
+            Require(_gridBrowser is not null && !_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "the first tutorial is pending on entry");
+            await Tap(JoyButton.A);
+            Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "confirming the tutorial saves completion");
+            await Tap(JoyButton.Start);
 
             await FocusAndConfirm("Biblioteca de juegos", "Game library");
             await FocusAndConfirm("Añadir juego", "Add game");
@@ -77,6 +96,37 @@ public partial class ProfilesScreen
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "", "a suggestion does not edit the game");
             await FocusAndConfirm("Confirmar coincidencia", "Confirm match");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "controller approves the selected metadata");
+            await Tap(JoyButton.Start);
+            string image = Path.Combine(directory, "fixture.png");
+            using (var imageFixture = Image.CreateEmpty(12, 12, false, Image.Format.Rgba8))
+            {
+                imageFixture.Fill(Colors.Coral);
+                Require(imageFixture.SavePng(image) == Error.Ok, "create the synthetic artwork");
+            }
+            _database.Resources.Import(imported.Id, ResourceKind.Icon, image);
+            _database.Resources.Import(imported.Id, ResourceKind.Background, image);
+            await Tap(JoyButton.Back);
+            var selector = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
+            var choices = FindChildrenIn<OptionButton>(selector).Single();
+            Require(choices.ItemCount == 2 && !choices.IsItemDisabled(0) && choices.IsItemDisabled(1), "the selector honors the enabled and implemented interfaces");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.A);
+            Require(_gridBrowser is not null && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible),
+                "the quick selector opens Grid without repeating its tutorial");
+            var gridTiles = FindChildrenIn<ItemList>(_gridBrowser!).Single();
+            Require(gridTiles.ItemCount == 1 && gridTiles.GetItemText(0) == imported.Title, "Grid uses the same game imported in Library");
+            Require(gridTiles.GetItemIcon(0).GetWidth() == 12
+                && FindChildrenIn<TextureRect>(_gridBrowser!).Any(rect => rect.Texture is not null), "Grid loads the actual icon and background from managed storage");
+            var gridPresentation = FindChildrenIn<PanelContainer>(_gridBrowser!).Single(panel => panel.Name == "GridPresentation");
+            await Tap(JoyButton.Y);
+            Require(GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridOptions" && panel.Visible), "the options shortcut works from a focused tile");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.A);
+            Require(!gridPresentation.Visible && gridTiles.HasFocus(), "the controller can hide the presentation and return focus to the grid");
+            await Tap(JoyButton.A);
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == imported.Title), "confirming a grid tile opens the actual game details");
+            await Tap(JoyButton.B);
+            Require(_gridBrowser is not null, "returning from game details restores Grid");
             await Tap(JoyButton.Start);
             var window = GetWindow();
             Vector2I originalSize = window.Size;
@@ -188,11 +238,11 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Biblioteca de juegos", "Game library");
             await FocusAndConfirm("Recursos del juego", "Game resources");
             await FocusAndConfirm("Añadir recurso", "Add resource");
-            string image = Path.Combine(directory, "fixture.png");
-            File.WriteAllBytes(image, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+pPm0AAAAASUVORK5CYII="));
             FindChildrenIn<LineEdit>(_content).Single().Text = image;
             await FocusAndConfirm("Guardar recurso", "Save resource");
-            await Until(() => _database.Resources.Usage().Bytes > 0 && _back is not null, "the game resource is copied and referenced");
+            await Until(() => _database.Resources.Usage().Bytes > 0 && _back is not null
+                && _content.GetChildren().OfType<Button>().Any(button => button.Text is "Añadir enlace HTTPS" or "Add HTTPS link"),
+                "the game resource is copied and referenced");
             await FocusAndConfirm("Añadir enlace HTTPS", "Add HTTPS link");
             var linkFields = FindChildrenIn<LineEdit>(_content).ToArray();
             linkFields[0].Text = "https://example.test/controller-fixture.png";
@@ -230,8 +280,10 @@ public partial class ProfilesScreen
             Require(_library.ListPage().Entries.Count == 1, "restoring restores the library");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "restoring restores approved metadata");
             Require(_database.Metadata.Preferences.Sources == MetadataSources.LocalLibrary, "restoring preserves the provider choices");
+            Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "restoring preserves tutorial completion");
             Require(_database.Resources.Usage() is { UniqueFiles: 0, MissingFiles: 1 }, "backup preserves the resource link and excludes bytes");
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
+            await CheckGridPagination();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -305,6 +357,26 @@ public partial class ProfilesScreen
             _noticeTimer.Stop();
             _noticeTimer.EmitSignal(Godot.Timer.SignalName.Timeout);
             Require(!_noticePanel.Visible && _inputHints.Visible, "clearing the connection notice keeps the input hints visible");
+        }
+
+        async Task CheckGridPagination()
+        {
+            for (int index = 0; index < LibraryStore.PageSize; index++)
+                _library.Import(new GameImport(GameSource.Cloud, $"https://example.test/game-{index}", "Cloud", Title: $"Test game {index:D2}"));
+            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await Tap(JoyButton.Back);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            var tiles = FindChildrenIn<ItemList>(_gridBrowser!).Single();
+            Require(tiles.ItemCount == LibraryStore.PageSize, "the selector opens the first Grid page from Library");
+            await Tap(JoyButton.Y);
+            var options = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridOptions");
+            var actions = FindChildrenIn<OptionButton>(options).Single();
+            int next = Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T("Página siguiente", "Next page"));
+            actions.Select(next);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(FindChildrenIn<ItemList>(_gridBrowser!).Single().ItemCount == 1, "the last Grid page is reachable from the controller options");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)

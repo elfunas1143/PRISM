@@ -8,7 +8,7 @@ function Test-Controller([switch]$Windowed) {
         $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("controller-test-" + [Guid]::NewGuid().ToString('N'))
         $name = if ($Windowed) { 'controller-desktop-test.log' } else { 'controller-test.log' }
         $controllerLog = Join-Path $BuildRoot $name
-        $arguments = @('--path', $LauncherRoot, '--quit-after', '400', '--log-file', $controllerLog, '--', '--controller-smoke')
+        $arguments = @('--path', $LauncherRoot, '--quit-after', '900', '--log-file', $controllerLog, '--', '--controller-smoke')
         if (!$Windowed) { $arguments = @('--headless') + $arguments }
         Invoke-Checked $Godot $arguments
         if (!(Select-String -LiteralPath $controllerLog -SimpleMatch 'PROJECT_LAUNCHER_CONTROLLER_OK' -Quiet)) {

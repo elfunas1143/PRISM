@@ -20,9 +20,14 @@ public sealed class ProfileStoreTests : IDisposable
 
         long first = store.CreateAndActivate("Ana", spanish);
         long second = store.CreateAndActivate("Lee", english);
+        store.CompleteTutorial(first, LauncherInterface.Grid);
+        store.CompleteTutorial(first, LauncherInterface.Grid);
         var reopened = new ProfileStore(Database);
         Assert.Equal(second, reopened.GetActiveProfile()?.Id);
         Assert.Equal(2, reopened.ListProfiles().Count);
+        Assert.True(reopened.HasCompletedTutorial(first, LauncherInterface.Grid));
+        Assert.False(reopened.HasCompletedTutorial(first, LauncherInterface.Shelf));
+        Assert.False(reopened.HasCompletedTutorial(second, LauncherInterface.Grid));
         reopened.Activate(first);
         Assert.Equal(new LauncherProfile(first, "Ana", spanish), reopened.GetActiveProfile());
         reopened.UpdateSettings(first, spanish with { StartupInterface = LauncherInterface.Xmb });

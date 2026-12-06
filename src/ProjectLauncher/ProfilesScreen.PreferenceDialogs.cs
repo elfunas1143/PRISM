@@ -3,7 +3,7 @@ using Godot;
 public partial class ProfilesScreen
 {
     private (PopupPanel Dialog, VBoxContainer Body, Button Apply, Button Cancel) CreatePreferencesDialog(
-        string name, string title, Button opener)
+        string name, string title, Control? opener)
     {
         var dialog = new PopupPanel { Name = name, Exclusive = true, Transient = true, Theme = Theme, WrapControls = false };
         var bounds = new Control();
@@ -49,7 +49,7 @@ public partial class ProfilesScreen
         dialog.PopupHide += () =>
         {
             dialog.QueueFree();
-            if (IsInstanceValid(opener) && opener.IsInsideTree())
+            if (IsInstanceValid(opener) && opener!.IsInsideTree())
                 opener.GrabFocus();
         };
         return (dialog, body, apply, cancel);

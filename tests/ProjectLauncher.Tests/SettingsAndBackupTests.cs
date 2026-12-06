@@ -36,6 +36,7 @@ public sealed class SettingsAndBackupTests : IDisposable
     {
         var source = new LauncherDatabase(Local("source.sqlite"));
         long active = source.Profiles.CreateAndActivate("Saved", DefaultProfile);
+        source.Profiles.CompleteTutorial(active, LauncherInterface.Grid);
         source.Preferences.SaveControls(new ControlPreferences(Symbols: ControllerSymbols.Nintendo));
         string game = Local("synthetic.exe");
         File.WriteAllText(game, "synthetic fixture");
@@ -51,12 +52,14 @@ public sealed class SettingsAndBackupTests : IDisposable
         destination.Backups.Restore(backup);
         Assert.Equal(active, destination.Profiles.GetActiveProfile()?.Id);
         Assert.Equal("Saved", Assert.Single(destination.Profiles.ListProfiles()).Name);
+        Assert.True(destination.Profiles.HasCompletedTutorial(active, LauncherInterface.Grid));
         Assert.Equal(ControllerSymbols.Nintendo, destination.Preferences.GetControls().Symbols);
         Assert.Equal(game, Assert.Single(destination.Library.ListPage().Entries).Location);
 
         destination.Backups.Reset();
         Assert.Null(destination.Profiles.GetActiveProfile());
         Assert.Empty(destination.Profiles.ListProfiles());
+        Assert.False(destination.Profiles.HasCompletedTutorial(active, LauncherInterface.Grid));
         Assert.Empty(destination.Library.ListPage().Entries);
         Assert.Equal(new ControlPreferences(), destination.Preferences.GetControls());
         Assert.True(File.Exists(game));
@@ -94,6 +97,7 @@ public sealed class SettingsAndBackupTests : IDisposable
         {
             old.Open();
             using var command = new SqliteCommand("""
+                DROP TABLE interface_tutorials;
                 DROP TABLE metadata_requests;
                 DROP TABLE game_metadata;
                 DROP TABLE metadata_preferences;

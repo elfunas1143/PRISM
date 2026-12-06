@@ -82,6 +82,34 @@ public sealed class ProfileStore
         SetActive(connection, id, null);
     }
 
+    public bool HasCompletedTutorial(long profileId, LauncherInterface launcherInterface)
+    {
+        using var connection = _database.Open();
+        using var command = TutorialCommand(connection, profileId, launcherInterface, """
+            SELECT 1 FROM interface_tutorials WHERE profile_id=$profile AND interface=$interface;
+            """);
+        return command.ExecuteScalar() is not null;
+    }
+
+    public void CompleteTutorial(long profileId, LauncherInterface launcherInterface)
+    {
+        using var connection = _database.Open();
+        using var command = TutorialCommand(connection, profileId, launcherInterface, """
+            INSERT INTO interface_tutorials(profile_id, interface) VALUES($profile, $interface) ON CONFLICT DO NOTHING;
+            """);
+        command.ExecuteNonQuery();
+    }
+
+    private static SqliteCommand TutorialCommand(SqliteConnection connection, long profileId, LauncherInterface launcherInterface, string sql)
+    {
+        if (launcherInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb))
+            throw new ArgumentOutOfRangeException(nameof(launcherInterface));
+        var command = new SqliteCommand(sql, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$interface", (int)launcherInterface);
+        return command;
+    }
+
     public void UpdateSettings(long id, ProfileSettings settings, bool cleanDisabledResources = false,
         MetadataMode? metadataMode = null, MetadataPreferences? metadataPreferences = null)
     {

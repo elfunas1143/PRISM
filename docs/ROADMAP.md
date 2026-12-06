@@ -13,3 +13,5 @@
 11. Paquetes comunitarios seguros, editor y modelos adicionales.
 12. Completar requisitos pendientes viables, pulido visual, accesibilidad, rendimiento, instalador, documentación y pruebas finales.
 Cada fase: desglosar tareas, implementar verticalmente, probar, registrar evidencia, corregir y actualizar PROGRESS. Avanzar autónomamente; consultar cambios de producto o bloqueos. Orden ajustable por dependencias con justificación. No declarar completo por existir una maqueta. Pulido final no excusa interfaces inutilizables durante desarrollo.
+
+F1-13 requiere una vista real para probar la vista previa, el tutorial, el arranque y el selector. Se adelanta la navegación básica de Cuadrícula, parte de la fase 4, con datos de la biblioteca compartida existente. La edición de diseños, carpetas, widgets e inspección siguen su orden de desarrollo.

@@ -28,6 +28,18 @@ public partial class ProfilesScreen : CenterContainer
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (input.IsActionPressed("launcher_grid_options") && _openGridOptions is { } showOptions)
+        {
+            GetViewport().SetInputAsHandled();
+            showOptions(GetViewport().GuiGetFocusOwner());
+            return;
+        }
+        if (input.IsActionPressed("launcher_interfaces") && _interfaceShortcut && _store.GetActiveProfile() is { } profile)
+        {
+            GetViewport().SetInputAsHandled();
+            ShowInterfaceSelector(profile, GetViewport().GuiGetFocusOwner());
+            return;
+        }
         if (_back is null)
             return;
         if (input.IsActionPressed("launcher_menu") && _store.GetActiveProfile() is { } active)
@@ -70,7 +82,7 @@ public partial class ProfilesScreen : CenterContainer
                 ShowEditor();
             }
             else
-                ShowProfiles(active);
+                ShowStartupInterface(active);
 
             if (OS.GetCmdlineUserArgs().Contains("--controller-smoke") && active is null
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
@@ -102,6 +114,7 @@ public partial class ProfilesScreen : CenterContainer
         ApplyAppearance(active.Settings.Display);
         _back = null;
         ClearScreen();
+        _interfaceShortcut = true;
         var title = new Label { Text = T("Perfiles locales", "Local profiles") };
         title.AddThemeFontSizeOverride("font_size", HeadingSize);
         _content.AddChild(title);
@@ -124,7 +137,7 @@ public partial class ProfilesScreen : CenterContainer
             try
             {
                 _store.Activate(picker.GetItemMetadata((int)index).AsInt64());
-                ShowProfiles(_store.GetActiveProfile()!);
+                ShowStartupInterface(_store.GetActiveProfile()!);
             }
             catch (Exception error)
             {
@@ -133,6 +146,9 @@ public partial class ProfilesScreen : CenterContainer
                 picker.Select(Enumerable.Range(0, picker.ItemCount).First(i => picker.GetItemMetadata(i).AsInt64() == active.Id));
             }
         };
+        var switchInterface = new Button { Text = T("Cambiar de interfaz", "Switch interface") };
+        switchInterface.Pressed += () => ShowInterfaceSelector(active, switchInterface);
+        _content.AddChild(switchInterface);
         AddButton(T("Biblioteca de juegos", "Game library"), () => ShowLibrary(active));
         AddButton(T("Nuevo perfil", "New profile"), () => ShowEditor(previous: active));
         AddButton(T("Ajustes del perfil", "Profile settings"), () => ShowEditor(editing: active, previous: active));
@@ -169,8 +185,10 @@ public partial class ProfilesScreen : CenterContainer
         var startup = new OptionButton();
         var startupChoice = settings.StartupInterface;
         var checks = Interfaces.Select(value => new CheckBox { ButtonPressed = settings.Interfaces.HasFlag(value) }).ToArray();
+        var gridPreview = new Button();
         var status = new Label();
         var display = settings.Display;
+        gridPreview.Pressed += () => ShowGridPreview(editing, display, gridPreview);
         var appearance = new Button();
         appearance.Pressed += () => ShowAppearancePreview(display, choice => display = choice, appearance);
         var resourceSettings = settings.Resources;
@@ -199,6 +217,7 @@ public partial class ProfilesScreen : CenterContainer
         _content.AddChild(interfaceLabel);
         foreach (var check in checks)
             _content.AddChild(check);
+        _content.AddChild(gridPreview);
         _content.AddChild(startupLabel);
         _content.AddChild(startup);
         _content.AddChild(appearance);
@@ -219,6 +238,7 @@ public partial class ProfilesScreen : CenterContainer
                 TextEntry.UpdateLabel(keyboard, _language == LauncherLanguage.Spanish);
             interfaceLabel.Text = T("Interfaces habilitadas", "Enabled interfaces");
             startupLabel.Text = T("Interfaz de inicio", "Startup interface");
+            gridPreview.Text = T("Vista previa de Cuadrícula", "Preview Grid");
             save.Text = T("Guardar perfil", "Save profile");
             appearance.Text = T("Apariencia", "Appearance");
             storage.Text = T("Recursos y descargas", "Resources and downloads");
@@ -291,7 +311,11 @@ public partial class ProfilesScreen : CenterContainer
                         _store.CreateAndActivate(name.Text, updated, metadataPreferences: selected);
                     else
                         _store.UpdateSettings(editing.Id, updated, cleanDisabled, metadataPreferences: selected);
-                    ShowProfiles(_store.GetActiveProfile()!);
+                    var active = _store.GetActiveProfile()!;
+                    if (editing is null)
+                        ShowStartupInterface(active);
+                    else
+                        ShowProfiles(active);
                 }
                 catch (Exception error)
                 {
@@ -321,6 +345,15 @@ public partial class ProfilesScreen : CenterContainer
 
     private void ClearScreen()
     {
+        _interfaceShortcut = false;
+        _openGridOptions = null;
+        if (_gridBrowser is not null)
+        {
+            RemoveChild(_gridBrowser);
+            _gridBrowser.QueueFree();
+            _gridBrowser = null;
+        }
+        _form.Show();
         _connectedControllersLabel = null;
         RefreshInputHints();
         TransitionScreen();
@@ -335,6 +368,8 @@ public partial class ProfilesScreen : CenterContainer
     private void RefreshFormSize()
     {
         Vector2 viewport = GetViewportRect().Size;
+        if (_gridBrowser is not null)
+            _gridBrowser.CustomMinimumSize = (viewport - new Vector2(40, 92)).Max(Vector2.Zero);
         Vector2 minimum = _content.GetCombinedMinimumSize();
         float maxHeight = Mathf.Max(1, viewport.Y - 64);
         float scrollbar = minimum.Y > maxHeight ? _form.GetVScrollBar().GetCombinedMinimumSize().X : 0;

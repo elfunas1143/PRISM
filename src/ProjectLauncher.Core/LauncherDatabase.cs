@@ -113,6 +113,13 @@ public sealed class LauncherDatabase
         """
         ALTER TABLE metadata_preferences ADD COLUMN sources INTEGER NOT NULL DEFAULT 3 CHECK(sources BETWEEN 1 AND 3);
         ALTER TABLE metadata_preferences ADD COLUMN prefer_local INTEGER NOT NULL DEFAULT 1 CHECK(prefer_local IN (0,1));
+        """,
+        """
+        CREATE TABLE interface_tutorials (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            interface INTEGER NOT NULL CHECK(interface IN (1,2,4)),
+            PRIMARY KEY(profile_id, interface)
+        );
         """
     ];
 

@@ -12,6 +12,7 @@ public enum ResourceKind
 public sealed record GameResource(ResourceKind Kind, int Slot, string Name, long Bytes, bool Present);
 public sealed record ResourceUsage(long Bytes, int UniqueFiles, int MissingFiles);
 public sealed record ResourceCleanup(int Files, long Bytes);
+public sealed record PresentationImage(string Extension, byte[] Bytes);
 
 public sealed class ResourceStore
 {
@@ -103,6 +104,33 @@ public sealed class ResourceStore
                 Present(reader.GetString(4), bytes)));
         }
         return items;
+    }
+
+    public PresentationImage? ReadPresentationImage(long gameId, ResourceKind kind)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT m.original_name, o.bytes, o.hash FROM game_media m
+            JOIN media_objects o ON o.hash=m.hash WHERE m.game_id=$game AND m.kind=$kind AND m.slot=0;
+            """, connection);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$kind", (int)kind);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+            return null;
+        string extension = Path.GetExtension(reader.GetString(0)).ToLowerInvariant();
+        if (extension is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp"))
+            return null;
+        long bytes = reader.GetInt64(1);
+        string hash = reader.GetString(2);
+        VerifyDirectory(_mediaRoot);
+        VerifyDirectory(_objects);
+        if (bytes is <= 0 or > 16 * 1024 * 1024 || !Present(hash, bytes))
+            return null;
+        using var file = File.Open(Path.Combine(_objects, hash), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+        var data = new byte[(int)bytes];
+        file.ReadExactly(data);
+        return new PresentationImage(extension, data);
     }
 
     public ResourceUsage Usage(LauncherInterface interfaces = LauncherInterface.All, long? gameId = null, string? platform = null,

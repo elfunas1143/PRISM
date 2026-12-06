@@ -14,6 +14,7 @@
 | F1-10 | Elegir tipos, modo de descarga y qué conservar al desactivar interfaces | Migración, aislamiento entre perfiles, limpieza con confirmación, estimación deduplicada y prueba de asistente |
 | F1-11 | Elegir un proveedor de metadatos y cuándo consultarlo | Guardado desde asistente y ajustes, persistencia y prueba de la integración |
 | F1-12 | Ordenar fuentes configuradas y confirmar su selección en una pantalla pequeña | Aplicar y cancelar visibles con texto ampliado, prioridades conservadas al reiniciar y búsqueda local sin red |
+| F1-13 | Previsualizar las interfaces, enseñar su uso y cambiar entre las disponibles | Vista interactiva desde el asistente, tutorial por perfil, arranque predeterminado y acceso rápido con teclado y mando |
 
 ## Primer incremento
 
@@ -26,7 +27,7 @@
 ## Segundo incremento
 
 - F1-07. Repetir el asistente actualiza el perfil existente. Se puede exportar el respaldo, restaurarlo desde el primer inicio y restablecer los datos actuales con confirmación. La opción predeterminada del diálogo de restablecimiento es Cancelar. Los respaldos omiten los archivos multimedia.
-- F1-08. Ajustes globales de confirmar y volver, convenciones occidental/oriental, navegación por cruceta o stick, símbolos automáticos o manuales de Xbox, PlayStation y Nintendo, sonidos opcionales y cursor oculto al usar el mando. F1 / Menu abre el menú de perfiles desde las pantallas internas. El usuario confirmó la navegación y los símbolos en una prueba física. Los nuevos avisos de conexión y desconexión duran siete segundos. Controles conserva el conteo actual de mandos detectados. Falta repetir la prueba física de conexión y desconexión con esta versión.
+- F1-08. Ajustes globales de confirmar y volver, convenciones occidental/oriental, navegación por cruceta o stick, símbolos automáticos o manuales de Xbox, PlayStation y Nintendo, sonidos opcionales y cursor oculto al usar el mando. F1 / Menu abre el menú de perfiles desde las pantallas internas. El usuario confirmó la navegación, los símbolos y el funcionamiento de los avisos en pruebas físicas. Los avisos duran siete segundos. Controles muestra el conteo actual de mandos detectados.
 - F1-09. Preajustes Estándar, Lectura y Bajo consumo. Tamaño del texto, alto contraste, reducción de las transiciones y límite de FPS se guardan por perfil.
 - F1-05 y F2-07. El asistente muestra los tipos asociados a las interfaces seleccionadas y calcula el espacio que ocupan los recursos locales, una vez por contenido. Esta dependencia justificó adelantar el almacenamiento local de fase 2.
 - Dependencias: la vista previa de cada interfaz, los tutoriales y el cambio rápido requieren la implementación de Cuadrícula, Librero y XMB. La configuración de proveedores depende de sus integraciones en fase 2. El mapeo de inspección, rotación, zoom y categorías se verificará con los contextos que usan esas acciones.
@@ -46,4 +47,10 @@
 
 - F1-11 y F1-12. Desde el asistente y el menú general se pueden habilitar Biblioteca local y Wikidata, ordenar las sugerencias y elegir cuándo buscar. La biblioteca local funciona sin conexión. El ajuste se comparte entre perfiles. La migración conserva el modo de búsqueda existente y habilita ambas fuentes con la biblioteca local primero. El primer asistente ofrece búsqueda al importar.
 - Aplicar y Cancelar quedan en un pie fijo. El contenido se desplaza al seguir el foco del mando o del teclado. Cancelar descarta el borrador.
-- Se adelantó la integración de metadatos de fase 2 para que los ajustes actúen sobre fuentes reales. El usuario confirmó el funcionamiento con el mando. Siguen pendientes las vistas previas y tutoriales de las interfaces reales y el selector rápido.
+- Se adelantó la integración de metadatos de fase 2 para que los ajustes actúen sobre fuentes reales. El usuario confirmó el funcionamiento con el mando.
+
+## Integración de Cuadrícula
+
+- F1-13 parcial. Cuadrícula se abre al iniciar si es la interfaz predeterminada. Su vista previa reutiliza el navegador de la biblioteca y muestra ejemplos temporales cuando está vacía. El tutorial se registra por perfil e interfaz al pulsar Entendido y se conserva en el respaldo.
+- F2 o View / Select abre el selector rápido desde Cuadrícula, Biblioteca, la ficha de un juego o el menú de perfiles. El selector ofrece las interfaces habilitadas por el perfil y marca como pendientes las que aún carecen de vista. Si la interfaz de inicio guardada está pendiente, el arranque abre Perfiles locales.
+- Quedan pendientes las vistas previas, el tutorial y el cambio efectivo hacia Librero y XMB. Esta integración adelantó la navegación inicial de Cuadrícula de la fase 4. [Cuadrícula](INTERFACE_GRID.md)

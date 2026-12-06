@@ -8,6 +8,7 @@ public partial class ProfilesScreen
     {
         var results = _library.ListPage(search, page);
         ClearScreen();
+        _interfaceShortcut = true;
         _back = () => ShowProfiles(active);
         AddHeading(T("Biblioteca de juegos", "Game library"));
         var query = AddTextField(T("Buscar por título", "Search by title"), search, 160);
