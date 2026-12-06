@@ -66,13 +66,18 @@ public partial class ProfilesScreen
     private static void SetPreferencesFocus(Button apply, Button cancel, params BaseButton[] fields)
     {
         BaseButton[] route = [.. fields.Where(field => !field.Disabled), .. new[] { apply, cancel }.Where(button => !button.Disabled)];
-        for (int index = 0; index < route.Length; index++)
-        {
-            var element = route[index];
-            element.FocusNeighborTop = element.FocusPrevious = element.GetPathTo(route[(index + route.Length - 1) % route.Length]);
-            element.FocusNeighborBottom = element.FocusNext = element.GetPathTo(route[(index + 1) % route.Length]);
-        }
+        SetFocusCycle(route);
         apply.FocusNeighborLeft = apply.FocusNeighborRight = apply.GetPathTo(cancel);
         cancel.FocusNeighborLeft = cancel.FocusNeighborRight = cancel.GetPathTo(apply.Disabled ? cancel : apply);
+    }
+
+    private static void SetFocusCycle(IReadOnlyList<Control> route)
+    {
+        for (int index = 0; index < route.Count; index++)
+        {
+            var element = route[index];
+            element.FocusNeighborTop = element.FocusPrevious = element.GetPathTo(route[(index + route.Count - 1) % route.Count]);
+            element.FocusNeighborBottom = element.FocusNext = element.GetPathTo(route[(index + 1) % route.Count]);
+        }
     }
 }

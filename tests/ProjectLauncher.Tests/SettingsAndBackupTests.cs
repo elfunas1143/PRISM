@@ -100,6 +100,8 @@ public sealed class SettingsAndBackupTests : IDisposable
                 DROP TABLE interface_tutorials;
                 DROP TABLE steam_installations;
                 DROP TABLE steam_scan_settings;
+                DROP TRIGGER forget_replaced_media_edit;
+                DROP TABLE game_media_edits;
                 DROP TABLE metadata_requests;
                 DROP TABLE game_metadata;
                 DROP TABLE metadata_preferences;

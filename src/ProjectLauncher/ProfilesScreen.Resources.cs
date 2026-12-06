@@ -18,13 +18,62 @@ public partial class ProfilesScreen
         _content.AddChild(new Label { Text = FormatUsage(usage) });
         var list = new ItemList { CustomMinimumSize = new Vector2(0, 190) };
         foreach (var item in resources)
-            list.AddItem($"{ResourceName(item.Kind)} · {item.Name} · {(item.Present ? FormatBytes(item.Bytes) : T("Ausente", "Missing"))}");
+            list.AddItem($"{ResourceName(item.Kind)} · {item.Name} · {(item.Present ? FormatBytes(item.Bytes) : T("Ausente", "Missing"))}"
+                + (item.Edited ? T(" · Editada", " · Edited") : ""));
         _content.AddChild(list);
         if (list.ItemCount > 0)
             list.Select(0);
 
         var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(game, reopen));
         AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, reopen));
+        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var edit = new Button { Text = T("Editar imagen", "Edit image") };
+        var restore = new Button { Text = T("Restaurar original", "Restore original") };
+        _content.AddChild(edit);
+        _content.AddChild(restore);
+        _content.AddChild(status);
+        edit.Pressed += () =>
+        {
+            if (Selected() is not { CanEdit: true } item)
+                return;
+            try
+            {
+                if (_database.Resources.ReadImageForEdit(game.Id, item.Kind, item.Slot) is { } image)
+                    ShowImageEditor(game, item, image, edit, reopen, status);
+                else
+                    status.Text = T("La imagen ya no está disponible.", "The image is no longer available.");
+            }
+            catch (Exception error) { ImageError(error); }
+        };
+        restore.Pressed += () =>
+        {
+            if (Selected() is not { Edited: true } item)
+                return;
+            try
+            {
+                if (_database.Resources.ReadImageForEdit(game.Id, item.Kind, item.Slot) is not { } image)
+                {
+                    status.Text = T("La imagen original no está disponible.", "The original image is unavailable.");
+                    return;
+                }
+                ConfirmDataChange(T("¿Restaurar imagen original?", "Restore the original image?"),
+                    T("La edición aplicada se quitará de este recurso.", "The applied edit will be removed from this resource."),
+                    T("Restaurar", "Restore"), () =>
+                    {
+                        try
+                        {
+                            if (_database.Resources.RestoreOriginalImage(game.Id, item.Kind, item.Slot, image))
+                                reopen();
+                            else
+                                status.Text = T("El original falta o el recurso cambió.", "The original is missing or the resource changed.");
+                        }
+                        catch (Exception error) { ImageError(error); }
+                    });
+            }
+            catch (Exception error) { ImageError(error); }
+        };
+        list.ItemSelected += _ => RefreshImageActions();
+        RefreshImageActions();
         var remove = AddButton(T("Quitar recurso", "Remove resource"), () =>
         {
             int[] selected = list.GetSelectedItems();
@@ -51,6 +100,25 @@ public partial class ProfilesScreen
         remove.Disabled = list.ItemCount == 0;
         AddButton(T("Volver a la biblioteca", "Back to library"), returnToLibrary);
         (list.ItemCount > 0 ? (Control)list : add).GrabFocus();
+
+        GameResource? Selected()
+        {
+            int[] selected = list.GetSelectedItems();
+            return selected.Length == 0 ? null : resources[selected[0]];
+        }
+
+        void RefreshImageActions()
+        {
+            var item = Selected();
+            edit.Disabled = item is not { CanEdit: true };
+            restore.Disabled = item is not { Edited: true, CanEdit: true };
+        }
+
+        void ImageError(Exception error)
+        {
+            GD.PushWarning($"Resource image unavailable ({error.GetType().Name}).");
+            status.Text = T("No se pudo abrir o actualizar la imagen.", "Could not open or update the image.");
+        }
     }
 
     private void ShowResourceImport(GameEntry game, Action returnToResources)

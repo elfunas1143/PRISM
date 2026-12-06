@@ -83,6 +83,40 @@ public sealed class ResourceStoreTests : IDisposable
     }
 
     [Fact]
+    public void ImageEditsPreserveOriginalAndTrackSharedBytesUntilTheLastEditIsRemoved()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long first = Game(database, "One", "First");
+        long second = Game(database, "Two", "Second");
+        var resources = database.Resources;
+        byte[] original = [1, 2, 3];
+        byte[] edited = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aEe0AAAAASUVORK5CYII=");
+        string input = Fixture("original.webp", original);
+        resources.Import(first, ResourceKind.Icon, input);
+        resources.Import(second, ResourceKind.Icon, input);
+        var firstSource = resources.ReadImageForEdit(first, ResourceKind.Icon, 0)!;
+        var secondSource = resources.ReadImageForEdit(second, ResourceKind.Icon, 0)!;
+
+        Assert.True(resources.SaveImageEdit(first, ResourceKind.Icon, 0, firstSource, edited));
+        Assert.True(resources.SaveImageEdit(second, ResourceKind.Icon, 0, secondSource, edited));
+        Assert.False(resources.RestoreOriginalImage(first, ResourceKind.Icon, 0, firstSource));
+        Assert.Equal(new ResourceUsage(original.Length + edited.Length, 2, 0), resources.Usage());
+        Assert.Equal(edited, resources.ReadPresentationImage(first, ResourceKind.Icon)!.Bytes);
+        Assert.True(Assert.Single(resources.List(first)).Edited);
+
+        var firstEdit = resources.ReadImageForEdit(first, ResourceKind.Icon, 0)!;
+        Assert.True(resources.RestoreOriginalImage(first, ResourceKind.Icon, 0, firstEdit));
+        Assert.Equal(original, resources.ReadPresentationImage(first, ResourceKind.Icon)!.Bytes);
+        Assert.Equal(edited, resources.ReadPresentationImage(second, ResourceKind.Icon)!.Bytes);
+        string replacement = Fixture("replacement.png", [4, 5]);
+        resources.Import(second, ResourceKind.Icon, replacement);
+        Assert.False(Assert.Single(resources.List(second)).Edited);
+        Assert.False(resources.SaveImageEdit(second, ResourceKind.Icon, 0, secondSource, edited));
+        Assert.Equal(new ResourceUsage(5, 2, 0), resources.Usage());
+        Assert.Equal(original, File.ReadAllBytes(input));
+    }
+
+    [Fact]
     public void BackupKeepsResourceAssociationsAndDoesNotIncludeFiles()
     {
         var source = new LauncherDatabase(Local("source/library.sqlite"));

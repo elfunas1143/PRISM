@@ -132,6 +132,21 @@ public sealed class LauncherDatabase
             client_path TEXT NOT NULL,
             auto_refresh INTEGER NOT NULL CHECK(auto_refresh IN (0, 1))
         );
+        """,
+        """
+        CREATE TABLE game_media_edits (
+            game_id INTEGER NOT NULL,
+            kind INTEGER NOT NULL,
+            slot INTEGER NOT NULL,
+            hash TEXT NOT NULL REFERENCES media_objects(hash),
+            PRIMARY KEY(game_id, kind, slot),
+            FOREIGN KEY(game_id, kind, slot) REFERENCES game_media(game_id, kind, slot) ON DELETE CASCADE
+        );
+        CREATE INDEX game_media_edits_object ON game_media_edits(hash);
+        CREATE TRIGGER forget_replaced_media_edit AFTER UPDATE OF hash ON game_media WHEN OLD.hash <> NEW.hash
+        BEGIN
+            DELETE FROM game_media_edits WHERE game_id=OLD.game_id AND kind=OLD.kind AND slot=OLD.slot;
+        END;
         """
     ];
 

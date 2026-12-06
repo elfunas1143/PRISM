@@ -308,6 +308,7 @@ public partial class ProfilesScreen
             await CheckShelf();
             await CheckMetadataBatch();
             await CheckSteamImport();
+            await CheckImageEditor();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -711,6 +712,81 @@ public partial class ProfilesScreen
             var filtered = _content.GetChildren().OfType<ItemList>().Single();
             Require(filtered.ItemCount == 1 && filtered.GetItemText(0).StartsWith("Steam fixture game", StringComparison.Ordinal),
                 "the controller applies the Steam source filter to the shared library");
+        }
+
+        async Task CheckImageEditor()
+        {
+            var active = _store.GetActiveProfile()!;
+            const string title = "Image edit fixture";
+            _library.Import(new GameImport(GameSource.Cloud, "https://example.test/image-editor", "Media", Title: title));
+            var game = _library.ListPage(title).Entries.Single();
+            string path = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "image-editor-fixture.png");
+            using var original = Image.CreateEmpty(8, 6, false, Image.Format.Rgba8);
+            original.Fill(Colors.Black);
+            original.SetPixel(0, 4, Colors.Red);
+            original.FillRect(new Rect2I(3, 1, 5, 5), Colors.Red);
+            Require(original.SavePng(path) == Error.Ok, "image editing fixture saves");
+            byte[] originalBytes = File.ReadAllBytes(path);
+            var resources = _database.Resources;
+            resources.Import(game.Id, ResourceKind.Icon, path);
+            ShowLibrary(active, title);
+            await Frame();
+            await FocusAndConfirm("Recursos del juego", "Game resources");
+
+            var popup = await OpenEditor();
+            var (save, cancel) = CheckPreferenceFooter(popup);
+            Require(save.Disabled, "an untouched image does not produce a derivative");
+            FindChildrenIn<HSlider>(popup).Single(slider => slider.Name == "ImageBrightness").Value = 50;
+            Require(!save.Disabled, "a color adjustment enables saving");
+            cancel.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(resources.ReadImageForEdit(game.Id, ResourceKind.Icon, 0)?.EditedHash is null,
+                "cancelling leaves the original associated");
+
+            popup = await OpenEditor();
+            (save, _) = CheckPreferenceFooter(popup);
+            var right = FindChildrenIn<Button>(popup).Single(button => button.Name == "RotateRight");
+            right.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var margin = FindChildrenIn<HSlider>(popup).Single(slider => slider.Name == "CropMargin0");
+            margin.GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            Require(margin.Value == 1, "the controller trims one pixel at the left edge");
+            for (int index = 0; index < 8; index++)
+                await Tap(JoyButton.DpadDown);
+            Require(save.HasFocus(), "the controller reaches Save from the crop adjustments");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => !IsInstanceValid(popup) && resources.List(game.Id).Single().Edited,
+                "the crop and rotation save to the selected resource");
+            using var crop = DecodePresentationImage(resources.ReadPresentationImage(game.Id, ResourceKind.Icon)!)!;
+            Require(crop.GetSize() == new Vector2I(5, 8) && crop.GetPixel(0, 0).IsEqualApprox(Colors.Red),
+                "the presentation reads the edited dimensions and rotated pixel");
+
+            popup = await OpenEditor();
+            (save, _) = CheckPreferenceFooter(popup);
+            FindChildrenIn<HSlider>(popup).Single(slider => slider.Name == "ImageScale").Value = 80;
+            FindChildrenIn<HSlider>(popup).Single(slider => slider.Name == "ImageSaturation").Value = 0;
+            save.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => !IsInstanceValid(popup), "the second edit saves the scale");
+            using var scaled = DecodePresentationImage(resources.ReadPresentationImage(game.Id, ResourceKind.Icon)!)!;
+            Color adjusted = scaled.GetPixel(0, 4);
+            Require(scaled.GetSize() == new Vector2I(4, 6) && adjusted.R > 0.1f && adjusted.R < 0.9f
+                && Mathf.IsEqualApprox(adjusted.R, adjusted.G) && Mathf.IsEqualApprox(adjusted.R, adjusted.B),
+                "scale and saturation are applied to the effective image");
+
+            await FocusAndConfirm("Restaurar original", "Restore original");
+            GetChildren().OfType<ConfirmationDialog>().Single().GetOkButton().GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(resources.ReadPresentationImage(game.Id, ResourceKind.Icon)!.Bytes.SequenceEqual(originalBytes)
+                && File.ReadAllBytes(path).SequenceEqual(originalBytes) && !resources.List(game.Id).Single().Edited,
+                "restoring keeps the original bytes and removes the derivative association");
+
+            async Task<PopupPanel> OpenEditor()
+            {
+                await FocusAndConfirm("Editar imagen", "Edit image");
+                return GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "ImageEditor");
+            }
         }
 
         async Task Until(Func<bool> condition, string checkpoint)

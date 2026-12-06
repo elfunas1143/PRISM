@@ -151,15 +151,8 @@ public partial class ProfilesScreen
         {
             if (_database.Resources.ReadPresentationImage(game, kind) is not { } stored)
                 return null;
-            using var image = new Image();
-            Error decoded = stored.Extension switch
-            {
-                ".png" => image.LoadPngFromBuffer(stored.Bytes),
-                ".webp" => image.LoadWebpFromBuffer(stored.Bytes),
-                ".bmp" => image.LoadBmpFromBuffer(stored.Bytes),
-                _ => image.LoadJpgFromBuffer(stored.Bytes)
-            };
-            if (decoded != Error.Ok || image.IsEmpty())
+            using var image = DecodePresentationImage(stored);
+            if (image is null)
                 return null;
             int limit = kind == ResourceKind.Icon ? 192 : 1920;
             int longest = Math.Max(image.GetWidth(), image.GetHeight());
@@ -175,5 +168,21 @@ public partial class ProfilesScreen
         {
             return null;
         }
+    }
+
+    private static Image? DecodePresentationImage(PresentationImage stored)
+    {
+        var image = new Image();
+        Error decoded = stored.Extension switch
+        {
+            ".png" => image.LoadPngFromBuffer(stored.Bytes),
+            ".webp" => image.LoadWebpFromBuffer(stored.Bytes),
+            ".bmp" => image.LoadBmpFromBuffer(stored.Bytes),
+            _ => image.LoadJpgFromBuffer(stored.Bytes)
+        };
+        if (decoded == Error.Ok && !image.IsEmpty())
+            return image;
+        image.Dispose();
+        return null;
     }
 }

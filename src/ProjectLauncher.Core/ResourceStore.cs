@@ -9,13 +9,19 @@ public enum ResourceKind
     Interior, FullCover, Disc, Manual, Booklet
 }
 
-public sealed record GameResource(ResourceKind Kind, int Slot, string Name, long Bytes, bool Present);
+public sealed record GameResource(ResourceKind Kind, int Slot, string Name, long Bytes, bool Present)
+{
+    public bool Edited { get; init; }
+    public bool CanEdit { get; init; }
+}
 public sealed record ResourceUsage(long Bytes, int UniqueFiles, int MissingFiles);
 public sealed record ResourceCleanup(int Files, long Bytes);
 public sealed record PresentationImage(string Extension, byte[] Bytes);
+public sealed record ResourceEditSource(PresentationImage Image, string OriginalHash, string? EditedHash);
 
 public sealed class ResourceStore
 {
+    public const int MaxPresentationImageBytes = 16 * 1024 * 1024;
     private readonly LauncherDatabase _database;
     private readonly string _mediaRoot;
     private readonly string _objects;
@@ -61,12 +67,7 @@ public sealed class ResourceStore
             if (reader.Read() && Present(reader.GetString(0), reader.GetInt64(1)))
                 return;
         }
-        string hash = Convert.ToHexString(SHA256.HashData(input));
-        EnsureObjectDirectory();
-        using var add = new SqliteCommand("INSERT INTO media_objects VALUES($hash, $bytes) ON CONFLICT(hash) DO NOTHING;", connection, transaction);
-        add.Parameters.AddWithValue("$hash", hash);
-        add.Parameters.AddWithValue("$bytes", input.Length);
-        add.ExecuteNonQuery();
+        string hash = StoreObject(connection, transaction, input);
 
         string sql = multiple ? """
             INSERT INTO game_media (game_id, kind, slot, hash, original_name)
@@ -84,15 +85,15 @@ public sealed class ResourceStore
         link.Parameters.AddWithValue("$name", name);
         link.ExecuteNonQuery();
 
-        WriteObject(hash, input);
     }
 
     public IReadOnlyList<GameResource> List(long gameId)
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT m.kind, m.slot, m.original_name, o.bytes, o.hash FROM game_media m
-            JOIN media_objects o ON o.hash=m.hash WHERE m.game_id=$game ORDER BY m.kind, m.slot;
+            SELECT m.kind, m.slot, m.original_name, o.bytes, o.hash, e.hash, edited.bytes FROM game_media m
+            JOIN media_objects o ON o.hash=m.hash LEFT JOIN game_media_edits e USING(game_id, kind, slot)
+            LEFT JOIN media_objects edited ON edited.hash=e.hash WHERE m.game_id=$game ORDER BY m.kind, m.slot;
             """, connection);
         command.Parameters.AddWithValue("$game", gameId);
         using var reader = command.ExecuteReader();
@@ -100,32 +101,106 @@ public sealed class ResourceStore
         while (reader.Read())
         {
             long bytes = reader.GetInt64(3);
-            items.Add(new GameResource((ResourceKind)reader.GetInt32(0), reader.GetInt32(1), reader.GetString(2), bytes,
-                Present(reader.GetString(4), bytes)));
+            string name = reader.GetString(2);
+            bool edited = !reader.IsDBNull(5);
+            bool usableEdit = edited && Present(reader.GetString(5), reader.GetInt64(6));
+            bool original = Present(reader.GetString(4), bytes);
+            items.Add(new GameResource((ResourceKind)reader.GetInt32(0), reader.GetInt32(1), name,
+                usableEdit ? reader.GetInt64(6) : bytes, usableEdit || original)
+            {
+                Edited = edited, CanEdit = usableEdit || (original && bytes <= MaxPresentationImageBytes && ImageExtension(name) is not null)
+            });
         }
         return items;
     }
 
-    public PresentationImage? ReadPresentationImage(long gameId, ResourceKind kind)
+    public PresentationImage? ReadPresentationImage(long gameId, ResourceKind kind, int slot = 0) => ReadImageForEdit(gameId, kind, slot)?.Image;
+
+    public ResourceEditSource? ReadImageForEdit(long gameId, ResourceKind kind, int slot)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("""
-            SELECT m.original_name, o.bytes, o.hash FROM game_media m
-            JOIN media_objects o ON o.hash=m.hash WHERE m.game_id=$game AND m.kind=$kind AND m.slot=0;
-            """, connection);
-        command.Parameters.AddWithValue("$game", gameId);
-        command.Parameters.AddWithValue("$kind", (int)kind);
-        using var reader = command.ExecuteReader();
-        if (!reader.Read())
+        if (ReadImageLinks(connection, null, gameId, kind, slot) is not { } links)
             return null;
-        string extension = Path.GetExtension(reader.GetString(0)).ToLowerInvariant();
-        if (extension is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp"))
+        string? extension = ImageExtension(links.Name);
+        if (extension is null)
             return null;
-        long bytes = reader.GetInt64(1);
-        string hash = reader.GetString(2);
         VerifyDirectory(_mediaRoot);
         VerifyDirectory(_objects);
-        if (bytes is <= 0 or > 16 * 1024 * 1024 || !Present(hash, bytes))
+        var image = (links.Edited is null ? null : ReadImageObject(links.Edited, links.EditedSize, ".png"))
+            ?? ReadImageObject(links.Original, links.OriginalSize, extension);
+        return image is null ? null : new ResourceEditSource(image, links.Original, links.Edited);
+    }
+
+    public bool SaveImageEdit(long gameId, ResourceKind kind, int slot, ResourceEditSource expected, byte[] png)
+    {
+        ReadOnlySpan<byte> signature = [137, 80, 78, 71, 13, 10, 26, 10];
+        if (png.Length <= signature.Length || png.Length > MaxPresentationImageBytes || !png.AsSpan().StartsWith(signature))
+            throw new ArgumentException("Expected a supported PNG image.", nameof(png));
+        return UpdateImageEdit(gameId, kind, slot, expected, png);
+    }
+
+    public bool RestoreOriginalImage(long gameId, ResourceKind kind, int slot, ResourceEditSource expected) =>
+        UpdateImageEdit(gameId, kind, slot, expected, null);
+
+    private bool UpdateImageEdit(long gameId, ResourceKind kind, int slot, ResourceEditSource expected, byte[]? png)
+    {
+        using (var connection = _database.Open())
+        using (var transaction = connection.BeginTransaction(deferred: false))
+        {
+            var links = ReadImageLinks(connection, transaction, gameId, kind, slot);
+            if (links is null || links.Original != expected.OriginalHash || links.Edited != expected.EditedHash || ImageExtension(links.Name) is null)
+                return false;
+
+            string? hash = null;
+            if (png is not null)
+            {
+                using var input = new MemoryStream(png, writable: false);
+                hash = StoreObject(connection, transaction, input);
+            }
+            else if (!Present(links.Original, links.OriginalSize))
+                return false;
+
+            using var command = new SqliteCommand(hash is null || hash == links.Original ? """
+                DELETE FROM game_media_edits WHERE game_id=$game AND kind=$kind AND slot=$slot;
+                """ : """
+                INSERT INTO game_media_edits(game_id, kind, slot, hash) VALUES($game, $kind, $slot, $hash)
+                ON CONFLICT(game_id, kind, slot) DO UPDATE SET hash=excluded.hash;
+                """, connection, transaction);
+            BindSlot(command, gameId, kind, slot);
+            if (hash is not null && hash != links.Original)
+                command.Parameters.AddWithValue("$hash", hash);
+            command.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        PruneAfterWrite();
+        return true;
+    }
+
+    private sealed record ImageLinks(string Name, string Original, long OriginalSize, string? Edited, long EditedSize);
+
+    private static ImageLinks? ReadImageLinks(SqliteConnection connection, SqliteTransaction? transaction, long gameId, ResourceKind kind, int slot)
+    {
+        using var command = new SqliteCommand("""
+            SELECT m.original_name, m.hash, o.bytes, e.hash, edited.bytes FROM game_media m
+            JOIN media_objects o ON o.hash=m.hash LEFT JOIN game_media_edits e USING(game_id, kind, slot)
+            LEFT JOIN media_objects edited ON edited.hash=e.hash WHERE m.game_id=$game AND m.kind=$kind AND m.slot=$slot;
+            """, connection, transaction);
+        BindSlot(command, gameId, kind, slot);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? new ImageLinks(reader.GetString(0), reader.GetString(1), reader.GetInt64(2),
+            reader.IsDBNull(3) ? null : reader.GetString(3), reader.IsDBNull(4) ? 0 : reader.GetInt64(4)) : null;
+    }
+
+    private static void BindSlot(SqliteCommand command, long gameId, ResourceKind kind, int slot)
+    {
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$kind", (int)kind);
+        command.Parameters.AddWithValue("$slot", slot);
+    }
+
+    private PresentationImage? ReadImageObject(string hash, long bytes, string extension)
+    {
+        if (bytes is <= 0 or > MaxPresentationImageBytes || !Present(hash, bytes))
             return null;
         using var file = File.Open(Path.Combine(_objects, hash), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         var data = new byte[(int)bytes];
@@ -138,7 +213,8 @@ public sealed class ResourceStore
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT o.hash, o.bytes, m.kind FROM game_media m JOIN media_objects o ON o.hash=m.hash
+            WITH resource_refs AS (SELECT game_id,kind,hash FROM game_media UNION ALL SELECT game_id,kind,hash FROM game_media_edits)
+            SELECT o.hash, o.bytes, m.kind FROM resource_refs m JOIN media_objects o ON o.hash=m.hash
             JOIN games g ON m.game_id=g.id WHERE ($game IS NULL OR m.game_id=$game)
                 AND ($platform IS NULL OR g.platform_key=$platform)
                 AND ($kind IS NULL OR m.kind=$kind);
@@ -185,7 +261,7 @@ public sealed class ResourceStore
         VerifyDirectory(_objects);
 
         var referenced = new HashSet<string>(StringComparer.Ordinal);
-        using (var query = new SqliteCommand("SELECT DISTINCT hash FROM game_media;", connection, transaction))
+        using (var query = new SqliteCommand("SELECT hash FROM game_media UNION SELECT hash FROM game_media_edits;", connection, transaction))
         using (var reader = query.ExecuteReader())
         {
             while (reader.Read())
@@ -209,7 +285,10 @@ public sealed class ResourceStore
             }
         }
 
-        using var clean = new SqliteCommand("DELETE FROM media_objects WHERE NOT EXISTS (SELECT 1 FROM game_media WHERE game_media.hash=media_objects.hash);", connection, transaction);
+        using var clean = new SqliteCommand("""
+            DELETE FROM media_objects WHERE NOT EXISTS (SELECT 1 FROM game_media WHERE game_media.hash=media_objects.hash)
+              AND NOT EXISTS (SELECT 1 FROM game_media_edits WHERE game_media_edits.hash=media_objects.hash);
+            """, connection, transaction);
         clean.ExecuteNonQuery();
         transaction.Commit();
         return new ResourceCleanup(count, bytes);
@@ -223,7 +302,19 @@ public sealed class ResourceStore
         catch (SqliteException) { /* A concurrent writer can delay cleanup. */ }
     }
 
-    private void WriteObject(string hash, FileStream input)
+    private string StoreObject(SqliteConnection connection, SqliteTransaction transaction, Stream input)
+    {
+        string hash = Convert.ToHexString(SHA256.HashData(input));
+        EnsureObjectDirectory();
+        using var add = new SqliteCommand("INSERT INTO media_objects VALUES($hash, $bytes) ON CONFLICT(hash) DO NOTHING;", connection, transaction);
+        add.Parameters.AddWithValue("$hash", hash);
+        add.Parameters.AddWithValue("$bytes", input.Length);
+        add.ExecuteNonQuery();
+        WriteObject(hash, input);
+        return hash;
+    }
+
+    private void WriteObject(string hash, Stream input)
     {
         string final = Path.Combine(_objects, hash);
         if (File.Exists(final))
@@ -280,6 +371,12 @@ public sealed class ResourceStore
     }
 
     private static bool IsHash(string name) => name.Length == 64 && name.All(Uri.IsHexDigit);
+
+    private static string? ImageExtension(string name)
+    {
+        string extension = Path.GetExtension(name).ToLowerInvariant();
+        return extension is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" ? extension : null;
+    }
 
     internal static bool AcceptsFileName(ResourceKind kind, string name)
     {
