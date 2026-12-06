@@ -14,9 +14,11 @@ public partial class ProfilesScreen
             return;
         }
         SteamArtworkCandidate[][] choices;
+        ArtworkRegion region;
         try
         {
-            choices = SteamArtwork.Find(root, appId)
+            region = _database.Preferences.GetArtworkRegion(game.Id).Effective;
+            choices = SteamArtwork.Find(root, appId, region)
                 .Where(item => profile.Settings.Resources.Allows(profile.Settings.Interfaces, item.Kind)
                     && occupied.All(resource => resource.Kind != item.Kind))
                 .GroupBy(item => item.Kind).Select(group => group.ToArray()).ToArray();
@@ -36,6 +38,8 @@ public partial class ProfilesScreen
 
         var (dialog, body, save, cancel) = CreatePreferencesDialog("SteamArtwork", T("Arte local de Steam", "Local Steam artwork"), opener);
         save.Text = T("Copiar imágenes", "Copy images");
+        if (region != ArtworkRegion.Any)
+            body.AddChild(new Label { Text = T($"Región preferida · {ArtworkRegionName(region)}", $"Preferred region · {ArtworkRegionName(region)}") });
         var art = new TextureRect
         {
             CustomMinimumSize = new Vector2(0, 115), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
@@ -51,8 +55,12 @@ public partial class ProfilesScreen
             var option = new OptionButton { Name = "SteamArt" + group[0].Kind, AccessibilityName = kind };
             option.AddItem(T("Omitir", "Skip"));
             for (int index = 0; index < group.Length; index++)
-                option.AddItem($"{index + 1} · {Path.GetFileName(group[index].Path)}");
-            option.Select(1);
+            {
+                var candidate = group[index];
+                string label = candidate.Region == ArtworkRegion.Any ? T("Sin etiqueta regional", "No regional tag") : ArtworkRegionName(candidate.Region);
+                option.AddItem($"{label} · {Path.GetFileName(candidate.Path)}");
+            }
+            option.Select(region == ArtworkRegion.Any || group[0].Region == region || group[0].Region == ArtworkRegion.Any ? 1 : 0);
             body.AddChild(option);
             choicesByField.Add(option, group);
         }
@@ -107,7 +115,7 @@ public partial class ProfilesScreen
                     if (image is null)
                         throw new InvalidDataException("Unavailable artwork.");
                 }
-                int count = await Task.Run(() => _database.Resources.ImportSteamArtwork(game.Id, appId, root, selected));
+                int count = await Task.Run(() => _database.Resources.ImportSteamArtwork(game.Id, appId, root, selected, region));
                 if (!IsInstanceValid(dialog) || !dialog.Visible)
                     return;
                 dialog.Hide();

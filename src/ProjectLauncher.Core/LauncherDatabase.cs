@@ -186,6 +186,16 @@ public sealed class LauncherDatabase
         ALTER TABLE resource_downloads ADD COLUMN commons_page TEXT;
         ALTER TABLE resource_downloads ADD COLUMN commons_sha1 TEXT;
         ALTER TABLE game_media ADD COLUMN commons_page TEXT;
+        """,
+        """
+        CREATE TABLE artwork_preferences (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            region INTEGER NOT NULL CHECK(region BETWEEN 0 AND 5)
+        );
+        CREATE TABLE artwork_region_overrides (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            region INTEGER NOT NULL CHECK(region BETWEEN 0 AND 5)
+        );
         """
     ];
 

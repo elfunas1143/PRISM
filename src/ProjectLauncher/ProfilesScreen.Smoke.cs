@@ -740,6 +740,8 @@ public partial class ProfilesScreen
             }
 
             await Tap(JoyButton.Start);
+            await SelectRegion("Región del arte", "Artwork region", 2);
+            Require(_database.Preferences.GetArtworkRegion().Effective == ArtworkRegion.Spain, "the global artwork region is saved");
             await FocusAndConfirm("Biblioteca de juegos", "Game library");
             await FocusAndConfirm("Añadir juego", "Add game");
             await FocusAndConfirm("Steam instalado", "Installed Steam games");
@@ -775,18 +777,38 @@ public partial class ProfilesScreen
             {
                 picture.Fill(Colors.Aqua);
                 Require(picture.SaveJpg(Path.Combine(libraryCache, "library_hero.jpg")) == Error.Ok, "Steam artwork fixture is saved");
+                Require(picture.SaveJpg(Path.Combine(libraryCache, "library_hero_spanish.jpg")) == Error.Ok, "Spanish Steam artwork fixture is saved");
+                picture.Fill(Colors.Coral);
+                Require(picture.SaveJpg(Path.Combine(libraryCache, "library_hero_latam.jpg")) == Error.Ok, "Latin American Steam artwork fixture is saved");
             }
             await FocusAndConfirm("Recursos del juego", "Game resources");
+            long steamGame = _library.ListPage(source: GameSource.Steam).Entries.Single().Id;
+            await SelectRegion("Región del arte de este juego", "Artwork region for this game", 2);
+            Require(_database.Preferences.GetArtworkRegion(steamGame).Effective == ArtworkRegion.LatinAmerica, "game artwork overrides the global region");
             await FocusAndConfirm("Buscar arte local de Steam", "Find local Steam artwork");
             var artDialog = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "SteamArtwork");
             var (copy, _) = CheckPreferenceFooter(artDialog);
             await Tap(JoyButton.DpadDown);
             Require(copy.HasFocus(), "the controller reaches Copy from the Steam artwork selector");
             await Tap((JoyButton)_controls.Confirm);
-            long steamGame = _library.ListPage(source: GameSource.Steam).Entries.Single().Id;
-            await Until(() => !IsInstanceValid(artDialog) && _database.Resources.List(steamGame).Any(resource => resource.Kind == ResourceKind.Background),
-                "the controller copies the reviewed Steam background");
+            await Until(() => !IsInstanceValid(artDialog) && _database.Resources.List(steamGame)
+                .Any(resource => resource.Kind == ResourceKind.Background && resource.Name == "library_hero_latam.jpg"),
+                "the controller copies the region-specific Steam background");
             await Tap((JoyButton)_controls.Back);
+
+            async Task SelectRegion(string spanish, string english, int steps)
+            {
+                await FocusAndConfirm(spanish, english);
+                var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ArtworkRegionDialog");
+                var (applyRegion, _) = CheckPreferenceFooter(popup);
+                await Tap((JoyButton)_controls.Confirm);
+                for (int index = 0; index < steps; index++)
+                    await Tap(JoyButton.DpadDown);
+                await Tap((JoyButton)_controls.Confirm);
+                await Tap(JoyButton.DpadDown);
+                Require(applyRegion.HasFocus(), "the controller can confirm an artwork preference");
+                await Tap((JoyButton)_controls.Confirm);
+            }
         }
 
         async Task CheckEpicImport()

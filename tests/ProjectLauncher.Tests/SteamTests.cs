@@ -108,6 +108,30 @@ public sealed class SteamTests : IDisposable
     }
 
     [Fact]
+    public void RegionalVariantsPrecedeGenericAndOtherMarketsAcrossCacheLayouts()
+    {
+        string root = Path.Combine(_temp.FullName, "Steam");
+        string cache = Directory.CreateDirectory(Path.Combine(root, "appcache", "librarycache")).FullName;
+        string game = Directory.CreateDirectory(Path.Combine(cache, "60")).FullName;
+        string hashed = Directory.CreateDirectory(Path.Combine(game, new string('b', 40))).FullName;
+        string generic = Path.Combine(game, "library_hero.jpg");
+        string spain = Path.Combine(cache, "60_library_hero_spanish.jpg");
+        string latam = Path.Combine(hashed, "library_hero_latam_2x.jpg");
+        string oppositeSuffix = Path.Combine(game, "library_hero_2x_latam.jpg");
+        foreach (string path in new[] { generic, spain, latam, oppositeSuffix })
+            File.WriteAllBytes(path, [1, 2, 3]);
+
+        var spanish = SteamArtwork.Find(root, 60, ArtworkRegion.Spain);
+        Assert.Equal(new[] { ArtworkRegion.Spain, ArtworkRegion.Any, ArtworkRegion.LatinAmerica, ArtworkRegion.LatinAmerica },
+            spanish.Select(item => item.Region));
+        Assert.Equal(spain, spanish[0].Path);
+        var latin = SteamArtwork.Find(root, 60, ArtworkRegion.LatinAmerica);
+        Assert.Equal(new[] { oppositeSuffix, latam, generic, spain }, latin.Select(item => item.Path));
+        Assert.Equal(generic, SteamArtwork.Find(root, 60, ArtworkRegion.Japan)[0].Path);
+        Assert.Equal(generic, SteamArtwork.Find(root, 60)[0].Path);
+    }
+
+    [Fact]
     public void ReadsProductTypeFromAShardWithoutImportingOtherProductTypes()
     {
         string main = Path.Combine(_temp.FullName, "Steam");

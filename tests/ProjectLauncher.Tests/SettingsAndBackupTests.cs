@@ -32,6 +32,32 @@ public sealed class SettingsAndBackupTests : IDisposable
     }
 
     [Fact]
+    public void ArtworkRegionDefaultsOverridesAndInheritsAfterBackup()
+    {
+        var source = new LauncherDatabase(Local("artwork.sqlite"));
+        source.Library.Import(new GameImport(GameSource.Cloud, "https://example.test/art", "PC", Title: "Artwork"));
+        long game = Assert.Single(source.Library.ListPage().Entries).Id;
+        Assert.Equal(new ArtworkRegionPreference(ArtworkRegion.Any, null), source.Preferences.GetArtworkRegion(game));
+        source.Preferences.SetArtworkRegion(ArtworkRegion.LatinAmerica);
+        source.Preferences.SetGameArtworkRegion(game, ArtworkRegion.Spain);
+        Assert.Equal(ArtworkRegion.LatinAmerica, source.Preferences.GetArtworkRegion().Effective);
+        Assert.Equal(ArtworkRegion.Spain, source.Preferences.GetArtworkRegion(game).Effective);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.Preferences.SetArtworkRegion((ArtworkRegion)99));
+        string backup = Local("artwork.plbackup");
+        source.Backups.Export(backup);
+
+        var destination = new LauncherDatabase(Local("restored-artwork.sqlite"));
+        destination.Backups.Restore(backup);
+        Assert.Equal(new ArtworkRegionPreference(ArtworkRegion.LatinAmerica, ArtworkRegion.Spain), destination.Preferences.GetArtworkRegion(game));
+        destination.Preferences.SetGameArtworkRegion(game, ArtworkRegion.Any);
+        Assert.Equal(ArtworkRegion.Any, destination.Preferences.GetArtworkRegion(game).Effective);
+        destination.Preferences.SetGameArtworkRegion(game, null);
+        Assert.Equal(ArtworkRegion.LatinAmerica, destination.Preferences.GetArtworkRegion(game).Effective);
+        destination.Backups.Reset();
+        Assert.Equal(new ArtworkRegionPreference(ArtworkRegion.Any, null), destination.Preferences.GetArtworkRegion(game));
+    }
+
+    [Fact]
     public void BackupRestoresDatabaseAndResetLeavesOriginalGameAndBackupFiles()
     {
         var source = new LauncherDatabase(Local("source.sqlite"));
@@ -98,6 +124,8 @@ public sealed class SettingsAndBackupTests : IDisposable
             old.Open();
             using var command = new SqliteCommand("""
                 DROP TABLE interface_tutorials;
+                DROP TABLE artwork_region_overrides;
+                DROP TABLE artwork_preferences;
                 DROP TABLE profile_game_preferences;
                 DROP TABLE steam_installations;
                 DROP TABLE steam_scan_settings;

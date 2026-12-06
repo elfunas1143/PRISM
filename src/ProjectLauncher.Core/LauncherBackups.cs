@@ -63,6 +63,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM metadata_preferences;
             DELETE FROM app_state;
             DELETE FROM control_preferences;
+            DELETE FROM artwork_preferences;
             DELETE FROM steam_scan_settings;
             DELETE FROM epic_scan_settings;
             DELETE FROM game_media;

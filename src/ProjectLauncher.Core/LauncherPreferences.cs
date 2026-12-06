@@ -5,6 +5,12 @@ namespace ProjectLauncher.Core;
 public enum ControllerSymbols { Auto, Xbox, PlayStation, Nintendo }
 public enum FaceButton { Bottom, Right, Left, Top }
 public enum NavigationInput { Both, Dpad, Stick }
+public enum ArtworkRegion { Any, LatinAmerica, Spain, Brazil, Japan, SouthKorea }
+
+public sealed record ArtworkRegionPreference(ArtworkRegion Global, ArtworkRegion? GameOverride)
+{
+    public ArtworkRegion Effective => GameOverride ?? Global;
+}
 
 public sealed record ControlPreferences(
     ControllerSymbols Symbols = ControllerSymbols.Auto,
@@ -34,6 +40,47 @@ public sealed record DisplayPreferences(int TextPercent = 100, bool HighContrast
 
 public sealed class LauncherPreferences(LauncherDatabase database)
 {
+    public ArtworkRegionPreference GetArtworkRegion(long? gameId = null)
+    {
+        using var connection = database.Open();
+        using var command = new SqliteCommand("""
+            SELECT coalesce((SELECT region FROM artwork_preferences WHERE id=1), 0),
+                (SELECT region FROM artwork_region_overrides WHERE game_id=$game);
+            """, connection);
+        command.Parameters.AddWithValue("$game", (object?)gameId ?? DBNull.Value);
+        using var rows = command.ExecuteReader();
+        rows.Read();
+        return new ArtworkRegionPreference((ArtworkRegion)rows.GetInt32(0), rows.IsDBNull(1) ? null : (ArtworkRegion)rows.GetInt32(1));
+    }
+
+    public void SetArtworkRegion(ArtworkRegion region)
+    {
+        if (!Enum.IsDefined(region))
+            throw new ArgumentOutOfRangeException(nameof(region));
+        using var connection = database.Open();
+        using var command = new SqliteCommand("""
+            INSERT INTO artwork_preferences(id,region) VALUES(1,$region)
+            ON CONFLICT(id) DO UPDATE SET region=excluded.region;
+            """, connection);
+        command.Parameters.AddWithValue("$region", (int)region);
+        command.ExecuteNonQuery();
+    }
+
+    public void SetGameArtworkRegion(long gameId, ArtworkRegion? region)
+    {
+        if (region is { } selected && !Enum.IsDefined(selected))
+            throw new ArgumentOutOfRangeException(nameof(region));
+        using var connection = database.Open();
+        using var command = new SqliteCommand(region is null ? "DELETE FROM artwork_region_overrides WHERE game_id=$game;" : """
+            INSERT INTO artwork_region_overrides(game_id,region) VALUES($game,$region)
+            ON CONFLICT(game_id) DO UPDATE SET region=excluded.region;
+            """, connection);
+        command.Parameters.AddWithValue("$game", gameId);
+        if (region is { } value)
+            command.Parameters.AddWithValue("$region", (int)value);
+        command.ExecuteNonQuery();
+    }
+
     public ControlPreferences GetControls()
     {
         using var connection = database.Open();

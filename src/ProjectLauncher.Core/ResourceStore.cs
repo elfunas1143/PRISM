@@ -94,9 +94,10 @@ public sealed class ResourceStore
 
     }
 
-    public int ImportSteamArtwork(long gameId, uint appId, string clientFolder, IReadOnlyCollection<SteamArtworkCandidate> selection)
+    public int ImportSteamArtwork(long gameId, uint appId, string clientFolder, IReadOnlyCollection<SteamArtworkCandidate> selection,
+        ArtworkRegion preferred = ArtworkRegion.Any)
     {
-        var available = SteamArtwork.Find(clientFolder, appId).ToHashSet();
+        var available = SteamArtwork.Find(clientFolder, appId, preferred).ToHashSet();
         if (selection.Count == 0 || selection.Select(item => item.Kind).Distinct().Count() != selection.Count
             || selection.Any(item => !available.Contains(item)))
             throw new ArgumentException("The selected artwork no longer matches this Steam cache.", nameof(selection));

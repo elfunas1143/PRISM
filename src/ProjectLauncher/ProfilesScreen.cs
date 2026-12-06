@@ -157,6 +157,9 @@ public partial class ProfilesScreen : CenterContainer
         AddButton(T("Respaldo y restablecimiento", "Backup and reset"), () => ShowDataTools(active));
         AddButton(T("Almacenamiento", "Storage"), () => ShowStorage(active));
         AddButton(T("Descargas de recursos", "Resource downloads"), () => ShowDownloads(active));
+        var artworkRegion = new Button { Text = T("Región del arte", "Artwork region") };
+        _content.AddChild(artworkRegion);
+        artworkRegion.Pressed += () => ShowArtworkRegion(null, artworkRegion);
         var provider = new Button { Text = T("Fuentes de metadatos", "Metadata sources") };
         provider.Pressed += () => ShowMetadataPreferences(_database.Metadata.Preferences,
             preferences => _database.Metadata.Preferences = preferences, provider);

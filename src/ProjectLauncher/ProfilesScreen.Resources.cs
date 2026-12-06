@@ -32,6 +32,9 @@ public partial class ProfilesScreen
         commons.Pressed += () => ShowCommonsArtwork(active, game, commons, status);
         if (game.SteamAppId is { } appId)
         {
+            var artworkRegion = new Button { Text = T("Región del arte de este juego", "Artwork region for this game") };
+            _content.AddChild(artworkRegion);
+            artworkRegion.Pressed += () => ShowArtworkRegion(game, artworkRegion);
             var steamArt = new Button { Text = T("Buscar arte local de Steam", "Find local Steam artwork") };
             _content.AddChild(steamArt);
             steamArt.Pressed += () => ShowSteamArtwork(active, game, appId, resources, steamArt, reopen, status);

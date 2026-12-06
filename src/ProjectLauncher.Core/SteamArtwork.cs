@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace ProjectLauncher.Core;
 
-public sealed record SteamArtworkCandidate(ResourceKind Kind, string Path);
+public sealed record SteamArtworkCandidate(ResourceKind Kind, string Path, ArtworkRegion Region = ArtworkRegion.Any);
 
 public static class SteamArtwork
 {
@@ -15,9 +15,13 @@ public static class SteamArtwork
         (ResourceKind.FrontCover, ["library_600x900_2x.jpg", "library_600x900.jpg"])
     ];
 
-    public static IReadOnlyList<SteamArtworkCandidate> Find(string clientFolder, uint appId)
+    private static readonly (ArtworkRegion Region, string Suffix)[] Localizations =
+        [(ArtworkRegion.LatinAmerica, "latam"), (ArtworkRegion.Spain, "spanish"), (ArtworkRegion.Brazil, "brazilian"),
+            (ArtworkRegion.Japan, "japanese"), (ArtworkRegion.SouthKorea, "koreana")];
+
+    public static IReadOnlyList<SteamArtworkCandidate> Find(string clientFolder, uint appId, ArtworkRegion preferred = ArtworkRegion.Any)
     {
-        if (appId == 0 || !SteamScanner.IsLocalPath(clientFolder))
+        if (appId == 0 || !SteamScanner.IsLocalPath(clientFolder) || !Enum.IsDefined(preferred))
             throw new ArgumentException("Expected a local Steam installation and app ID.");
         string root = Path.GetFullPath(clientFolder);
         string cache = Path.Combine(root, "appcache", "librarycache");
@@ -32,9 +36,27 @@ public static class SteamArtwork
                 .Take(24).Select(folder => folder.FullName).Prepend(game).ToArray()
             : [];
 
-        return Assets.SelectMany(asset => folders.SelectMany(folder => asset.Names.Select(name => Path.Combine(folder, name)))
-            .Concat(asset.Names.Select(name => Path.Combine(cache, $"{id}_{name}")))
-            .Where(IsUsable).Take(6).Select(path => new SteamArtworkCandidate(asset.Kind, path))).ToArray();
+        return Assets.SelectMany(asset =>
+        {
+            var ranked = Localizations.Append((Region: ArtworkRegion.Any, Suffix: ""))
+                .OrderBy(entry => entry.Region == preferred ? 0 : entry.Region == ArtworkRegion.Any ? 1 : 2);
+            return ranked.SelectMany(entry =>
+            {
+                string[] names = entry.Suffix.Length == 0 ? asset.Names : asset.Names.SelectMany(name => Localized(name, entry.Suffix)).Distinct().ToArray();
+                return folders.SelectMany(folder => names.Select(name => Path.Combine(folder, name)))
+                    .Concat(names.Select(name => Path.Combine(cache, $"{id}_{name}")))
+                    .Where(IsUsable).Select(path => new SteamArtworkCandidate(asset.Kind, path, entry.Region));
+            }).Take(6);
+        }).ToArray();
+    }
+
+    private static IEnumerable<string> Localized(string name, string suffix)
+    {
+        string stem = Path.GetFileNameWithoutExtension(name);
+        string extension = Path.GetExtension(name);
+        if (stem.EndsWith("_2x", StringComparison.Ordinal))
+            yield return $"{stem[..^3]}_{suffix}_2x{extension}";
+        yield return $"{stem}_{suffix}{extension}";
     }
 
     private static bool IsUsable(string path)

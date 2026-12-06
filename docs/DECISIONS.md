@@ -26,3 +26,7 @@ El App ID mantiene la identidad de cada ficha al cambiar de unidad o desinstalar
 ## 2026-12-06 · Preferencias de juego por perfil
 
 Favoritos, valoración personal y estado se guardan por perfil local y por registro de juego. La valoración es opcional y usa una escala de 1 a 5. Sin datos personales guardados, el estado inicial es Pendiente. El estado manual se conserva independientemente de los metadatos compartidos y de la disponibilidad de la instalación.
+
+## 2026-12-06 · Prioridad regional del arte
+
+El ajuste global se puede anular por juego, incluso para dejarlo explícitamente sin preferencia. Para Steam se aplican las variantes que identifica el nombre del archivo. Las variantes sin etiqueta sirven como alternativa y el usuario puede seleccionar otra región. Cambiar la preferencia afecta a las próximas búsquedas de arte.

@@ -23,6 +23,7 @@
 | F2-19 | Revisar y copiar arte local de Steam | Verificar los formatos de caché, la identidad del juego, la confirmación y la conservación de recursos existentes |
 | F2-20 | Optimizar recursos administrados ya guardados | Verificar el hash y la longitud de la copia, medir el ahorro y conservar las referencias existentes |
 | F2-21 | Buscar y descargar imágenes CC0 de Wikimedia Commons | Verificar licencia, tamaño, origen, checksum, descarga bajo demanda y conservación de la ficha fuente |
+| F2-22 | Priorizar variantes regionales de arte con excepciones por juego | Probar variantes locales de Steam, archivo genérico de reserva, respaldo y herencia |
 
 ## Primer incremento
 
@@ -63,6 +64,7 @@
 ## Arte local de Steam
 
 - F2-19. El programa busca por App ID en la caché de Steam. Reconoce icono, logo, tarjeta, fondo y portada en archivos planos y en carpetas por aplicación, incluidas las subcarpetas con hash. La vista previa permite omitir tipos o elegir un archivo. Solo ofrece tipos habilitados y conserva todas las asociaciones existentes. Las imágenes originales de Steam permanecen intactas. [Formatos observados en la caché](https://github.com/Nonary/Vibepollo/issues/554)
+- F2-22. La preferencia global y la excepción por juego se guardan en los respaldos. Steam prioriza los archivos etiquetados con la variante elegida y después el arte sin etiqueta regional. Cuando solo quedan variantes de otras regiones se ofrecen para elegir manualmente. La preferencia se aplica a las variantes detectables por nombre en la caché de Steam. La prioridad regional para Commons y otros proveedores queda pendiente mientras no haya datos fiables de edición o región. [Códigos regionales de Steam](https://partner.steamgames.com/doc/store/localization/languages)
 
 ## Búsqueda y confirmación de metadatos
 
