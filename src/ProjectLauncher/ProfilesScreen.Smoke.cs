@@ -363,6 +363,7 @@ public partial class ProfilesScreen
             await CheckShelf();
             await CheckMetadataBatch();
             await CheckSteamImport();
+            await CheckEpicImport();
             await CheckImageEditor();
             await CheckCoverSplit();
             await CheckPresentationCache();
@@ -769,6 +770,40 @@ public partial class ProfilesScreen
             var filtered = _content.GetChildren().OfType<ItemList>().Single();
             Require(filtered.ItemCount == 1 && filtered.GetItemText(0).StartsWith("Steam fixture game", StringComparison.Ordinal),
                 "the controller applies the Steam source filter to the shared library");
+        }
+
+        async Task CheckEpicImport()
+        {
+            string root = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "epic");
+            string manifests = Directory.CreateDirectory(Path.Combine(root, "Manifests")).FullName;
+            string install = Directory.CreateDirectory(Path.Combine(root, "Installed")).FullName;
+            File.WriteAllText(Path.Combine(install, "fixture.exe"), "Synthetic installation");
+            File.WriteAllText(Path.Combine(manifests, "base.item"), System.Text.Json.JsonSerializer.Serialize(new
+            {
+                AppName = "Fixture", CatalogNamespace = "epic", CatalogItemId = "fixture", DisplayName = "Epic fixture game",
+                InstallLocation = install, LaunchExecutable = "fixture.exe", AppCategories = new[] { "games" }, MainGameAppName = ""
+            }));
+            await FocusAndConfirm("Añadir juego", "Add game");
+            await FocusAndConfirm("Epic Games instalado", "Installed Epic Games");
+            FindChildrenIn<LineEdit>(_content).Single().Text = manifests;
+            await FocusAndConfirm("Detectar juegos", "Detect games");
+            var detected = _content.GetChildren().OfType<ItemList>().Single(node => node.Name == "EpicDetectedGames");
+            await Until(() => detected.ItemCount == 1 && _back is not null, "the Epic manifest appears in the preview");
+            Require(_library.ListPage(source: GameSource.Epic).Entries.Count == 0, "Epic detection leaves the library unchanged");
+            await FocusAndConfirm("Importar instalados", "Import installed games");
+            await Until(() => _library.ListPage(source: GameSource.Epic).Entries.SingleOrDefault()?.Availability == GameAvailability.Installed
+                && _back is not null, "the controller imports the detected Epic game");
+            ShowLibrary(_store.GetActiveProfile()!);
+            await Frame();
+            var selector = FindChildrenIn<OptionButton>(_content).Single(node => node.Name == "LibrarySource");
+            selector.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            for (int index = 0; index < 5; index++)
+                await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            var filtered = _content.GetChildren().OfType<ItemList>().Single();
+            Require(filtered.ItemCount == 1 && filtered.GetItemText(0).StartsWith("Epic fixture game", StringComparison.Ordinal),
+                "the controller applies the Epic source filter");
         }
 
         async Task CheckImageEditor()

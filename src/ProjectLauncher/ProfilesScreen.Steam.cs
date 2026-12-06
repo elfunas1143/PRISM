@@ -3,23 +3,28 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private void ShowSteamImport(Action returnToLibrary)
+    private void ShowStoreImport(GameSource store, Action returnToLibrary)
     {
+        bool steam = store == GameSource.Steam;
+        string name = steam ? "Steam" : "Epic Games";
         ClearScreen();
         Action back = () => ShowImportMenu(returnToLibrary);
         _back = back;
-        AddHeading(T("Juegos instalados de Steam", "Installed Steam games"));
-        SteamScanSettings? settings = _database.Steam.GetSettings();
-        var folder = AddTextField(T("Carpeta de Steam", "Steam folder"), settings?.ClientFolder ?? SteamLibrary.FindClientFolder() ?? "", 1024);
+        AddHeading(T($"Juegos instalados de {name}", $"Installed {name} games"));
+        var steamSettings = steam ? _database.Steam.GetSettings() : null;
+        var epicSettings = steam ? null : _database.Epic.GetSettings();
+        string initialFolder = steam ? steamSettings?.ClientFolder ?? SteamLibrary.FindClientFolder() ?? "" : epicSettings?.ManifestsFolder ?? EpicScanner.DefaultFolder;
+        string folderLabel = steam ? T("Carpeta de Steam", "Steam folder") : T("Carpeta de manifiestos de Epic", "Epic manifests folder");
+        var folder = AddTextField(folderLabel, initialFolder, 1024);
         var browse = AddButton(T("Explorar…", "Browse…"), () => SelectPath(folder, GameSource.Rom, true));
         var scan = new Button { Text = T("Detectar juegos", "Detect games") };
         _content.AddChild(scan);
-        var list = new ItemList { Name = "SteamDetectedGames", CustomMinimumSize = new Vector2(0, 125), Visible = false, WraparoundItems = false };
+        var list = new ItemList { Name = steam ? "SteamDetectedGames" : "EpicDetectedGames", CustomMinimumSize = new Vector2(0, 125), Visible = false, WraparoundItems = false };
         _content.AddChild(list);
         var auto = new CheckBox
         {
             Text = T("Actualizar al abrir y en segundo plano", "Refresh at startup and in the background"),
-            ButtonPressed = settings?.AutoRefresh == true
+            ButtonPressed = steamSettings?.AutoRefresh == true || epicSettings?.AutoRefresh == true
         };
         _content.AddChild(auto);
         var submit = new Button { Text = T("Importar instalados", "Import installed games"), Disabled = true };
@@ -30,25 +35,37 @@ public partial class ProfilesScreen
         _content.AddChild(status);
         var close = AddButton(T("Volver", "Back"), back);
         string? reviewed = null;
+        EpicScan? epicReview = null;
 
         scan.Pressed += async () =>
         {
             string selected = folder.Text.Trim();
             SetBusy(true);
-            status.Text = T("Buscando juegos en Steam…", "Looking for Steam games…");
+            status.Text = T($"Buscando juegos en {name}…", $"Looking for {name} games…");
             reviewed = null;
             list.Clear();
             list.Hide();
             try
             {
-                SteamScan result = await Task.Run(() => SteamScanner.Scan(selected));
+                string[] titles;
+                if (steam)
+                {
+                    SteamScan result = await Task.Run(() => SteamScanner.Scan(selected));
+                    titles = result.Games.Select(game => game.Title).ToArray();
+                    status.Text = Describe(titles.Length, result.OtherApps, result.Unclassified, result.Complete);
+                }
+                else
+                {
+                    epicReview = await Task.Run(() => EpicScanner.Scan(selected));
+                    titles = epicReview.Games.Select(game => game.Title).ToArray();
+                    status.Text = Describe(titles.Length, epicReview.OtherApps, epicReview.Unreadable, epicReview.Complete);
+                }
                 reviewed = selected;
-                foreach (var game in result.Games)
-                    list.AddItem(game.Title);
+                foreach (string title in titles)
+                    list.AddItem(title);
                 list.Visible = list.ItemCount > 0;
                 if (list.Visible)
                     list.Select(0);
-                status.Text = Describe(result);
             }
             catch (Exception error) { Report(error); }
             finally
@@ -66,10 +83,27 @@ public partial class ProfilesScreen
             SetBusy(true);
             try
             {
-                SteamImportResult result = await Task.Run(() => _database.Steam.Import(selected, refresh));
-                status.Text = T($"Añadidos: {result.Added} · Ya en biblioteca: {result.Known}",
-                    $"Added: {result.Added} · Already in library: {result.Known}") + "\n" + Describe(result.Scan);
+                (int added, int known, string summary) result;
+                if (steam)
+                {
+                    SteamImportResult imported = await Task.Run(() => _database.Steam.Import(selected, refresh));
+                    result = (imported.Added, imported.Known, Describe(imported.Scan.Games.Count, imported.Scan.OtherApps,
+                        imported.Scan.Unclassified, imported.Scan.Complete));
+                }
+                else
+                {
+                    EpicImportResult imported = await Task.Run(() => _database.Epic.Import(epicReview!, refresh));
+                    result = (imported.Added, imported.Known, Describe(imported.Scan.Games.Count, imported.Scan.OtherApps,
+                        imported.Scan.Unreadable, imported.Scan.Complete));
+                }
+                status.Text = T($"Añadidos: {result.added} · Ya en biblioteca: {result.known}",
+                    $"Added: {result.added} · Already in library: {result.known}") + "\n" + result.summary;
                 disableAuto.Visible = refresh;
+            }
+            catch (EpicScanChangedException)
+            {
+                reviewed = null;
+                status.Text = T("La instalación cambió. Vuelve a detectar los juegos.", "The installation changed. Detect the games again.");
             }
             catch (Exception error) { Report(error); }
             finally
@@ -83,7 +117,7 @@ public partial class ProfilesScreen
             SetBusy(true);
             try
             {
-                await Task.Run(_database.Steam.DisableAutoRefresh);
+                await Task.Run(steam ? _database.Steam.DisableAutoRefresh : _database.Epic.DisableAutoRefresh);
                 auto.ButtonPressed = false;
                 disableAuto.Hide();
                 status.Text = T("Actualización automática desactivada.", "Automatic refresh disabled.");
@@ -108,15 +142,16 @@ public partial class ProfilesScreen
             submit.Disabled = busy || reviewed != folder.Text.Trim();
         }
 
-        string Describe(SteamScan result) => T($"Juegos detectados: {result.Games.Count} · Otros productos: {result.OtherApps} · Sin clasificar: {result.Unclassified}",
-            $"Games detected: {result.Games.Count} · Other products: {result.OtherApps} · Unclassified: {result.Unclassified}")
-            + (result.Complete ? "" : T("\nLectura parcial de los datos de Steam.", "\nSteam data was read partially."));
+        string Describe(int games, int others, int unknown, bool complete) =>
+            T($"Juegos detectados: {games} · Omitidos: {others} · Sin clasificar: {unknown}",
+                $"Games detected: {games} · Skipped: {others} · Unclassified: {unknown}")
+            + (complete ? "" : T($"\nLectura parcial de los datos de {name}.", $"Some {name} data could not be read."));
 
         void Report(Exception error)
         {
-            GD.PushWarning($"Steam library unavailable ({error.GetType().Name}).");
-            status.Text = T("No se pudo leer la biblioteca de Steam. Comprueba la carpeta indicada.",
-                "Could not read the Steam library. Check the selected folder.");
+            GD.PushWarning($"{name} library unavailable ({error.GetType().Name}).");
+            status.Text = T($"No se pudo leer la biblioteca de {name}. Comprueba la carpeta indicada.",
+                $"Could not read the {name} library. Check the selected folder.");
         }
     }
 }

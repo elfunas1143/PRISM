@@ -326,6 +326,8 @@ public sealed class MetadataTests : IDisposable
             using (var legacy = connection.CreateCommand())
             {
                 legacy.CommandText = """
+                    DROP TABLE epic_installations;
+                    DROP TABLE epic_scan_settings;
                     DROP TABLE profile_game_preferences;
                     DROP TABLE game_metadata;
                     CREATE TABLE game_metadata (

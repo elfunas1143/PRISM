@@ -2,7 +2,7 @@ using Microsoft.Data.Sqlite;
 
 namespace ProjectLauncher.Core;
 
-public enum GameSource { Windows = 1, Rom = 2, Cloud = 3, Steam = 4 }
+public enum GameSource { Windows = 1, Rom = 2, Cloud = 3, Steam = 4, Epic = 5 }
 
 public enum GameAvailability { LocalFile, MissingFile, SavedLink, Installed, NotInstalled }
 public enum GameStatus { Pending, Playing, Completed, Abandoned }
@@ -11,12 +11,13 @@ public sealed record PersonalGameDetails(bool Favorite = false, int? Rating = nu
 public sealed record GameEntry(long Id, GameSource Source, string Location, string Title, string Platform, string Edition)
 {
     public uint? SteamAppId { get; init; }
+    public string? EpicProductKey { get; init; }
     public string? InstallPath { get; init; }
     public PersonalGameDetails Personal { get; init; } = new();
     public GameAvailability Availability => Source switch
     {
         GameSource.Cloud => GameAvailability.SavedLink,
-        GameSource.Steam => Directory.Exists(InstallPath) ? GameAvailability.Installed : GameAvailability.NotInstalled,
+        GameSource.Steam or GameSource.Epic => Directory.Exists(InstallPath) ? GameAvailability.Installed : GameAvailability.NotInstalled,
         _ => File.Exists(Location) ? GameAvailability.LocalFile : GameAvailability.MissingFile
     };
 }
@@ -70,11 +71,13 @@ public sealed class LibraryStore
             throw new ArgumentOutOfRangeException(nameof(status));
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, s.install_path, p.favorite, p.rating, p.status
+            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, coalesce(s.install_path,e.install_path),
+                e.product_key, p.favorite, p.rating, p.status
             FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
+            LEFT JOIN epic_installations e ON e.game_id=g.id
             LEFT JOIN profile_game_preferences p ON p.game_id=g.id AND p.profile_id=$profile
             WHERE instr(title_key, $search) > 0
-              AND ($source IS NULL OR $source = CASE WHEN s.app_id IS NULL THEN g.source ELSE 4 END)
+              AND ($source IS NULL OR $source = CASE WHEN s.app_id IS NOT NULL THEN 4 WHEN e.product_key IS NOT NULL THEN 5 ELSE g.source END)
               AND ($favorite=0 OR p.favorite=1)
               AND ($status IS NULL OR coalesce(p.status, 0)=$status)
             ORDER BY title_key, g.id LIMIT $limit OFFSET $offset;
@@ -128,8 +131,9 @@ public sealed class LibraryStore
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, s.install_path
+            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, coalesce(s.install_path,e.install_path), e.product_key
             FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
+            LEFT JOIN epic_installations e ON e.game_id=g.id
             WHERE platform_key=$platform ORDER BY title_key, g.id;
             """, connection);
         command.Parameters.AddWithValue("$platform", Fold(platform.Trim()));
@@ -143,11 +147,13 @@ public sealed class LibraryStore
         while (reader.Read())
         {
             uint? app = reader.IsDBNull(6) ? null : (uint)reader.GetInt64(6);
-            entries.Add(new GameEntry(reader.GetInt64(0), app is null ? (GameSource)reader.GetInt32(1) : GameSource.Steam,
+            string? epic = reader.IsDBNull(8) ? null : reader.GetString(8);
+            var source = app is not null ? GameSource.Steam : epic is not null ? GameSource.Epic : (GameSource)reader.GetInt32(1);
+            entries.Add(new GameEntry(reader.GetInt64(0), source,
                 reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5))
             {
-                SteamAppId = app, InstallPath = reader.IsDBNull(7) ? null : reader.GetString(7),
-                Personal = reader.FieldCount > 8 && !reader.IsDBNull(8) ? ReadPersonal(reader, 8) : new()
+                SteamAppId = app, EpicProductKey = epic, InstallPath = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Personal = reader.FieldCount > 9 && !reader.IsDBNull(9) ? ReadPersonal(reader, 9) : new()
             });
         }
         return entries;

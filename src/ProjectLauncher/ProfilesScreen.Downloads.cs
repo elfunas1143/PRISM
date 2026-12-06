@@ -24,6 +24,7 @@ public partial class ProfilesScreen
                     Process(() => _database.Downloads.RunBatchAsync(DownloadClient, cancellation: cancellation)),
                     Process(() => _database.Metadata.RunNextAsync(GameMetadataProvider, cancellation: cancellation)),
                     Process(() => Task.Run(() => _database.Steam.RefreshIfEnabled(), cancellation), TimeSpan.FromMinutes(5)),
+                    Process(() => Task.Run(() => _database.Epic.RefreshIfEnabled(), cancellation), TimeSpan.FromMinutes(5)),
                     Process(() => Task.Run(() => _database.Presentation.RemoveExpired(), cancellation), TimeSpan.FromHours(24)));
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

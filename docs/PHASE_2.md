@@ -25,7 +25,7 @@
 
 - F2-01 a F2-04. La migración SQLite conserva los perfiles. Todos los perfiles usan una sola biblioteca. Se añaden EXE, accesos directos LNK, ROM e imágenes de disco, carpetas de ROM filtradas por extensión y enlaces HTTP/S. Se puede buscar y editar el título. Reimportar conserva el título editado. Las ediciones identificadas por separado y las distintas rutas conservan sus propios registros.
 - La interfaz informa si falta un archivo y conserva el registro para recuperar la disponibilidad cuando el archivo vuelva. Los enlaces quedan guardados sin consultarlos. El lanzamiento se implementa en la fase 3.
-- F2-05 parcial. Los juegos instalados de Steam se detectan e importan en local. El catálogo poseído y las demás tiendas siguen pendientes. Para el catálogo poseído, Valve exige clave de API, identificador Steam y visibilidad de los datos. [Steamworks GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames)
+- F2-05 parcial. Los juegos instalados de Steam y Epic Games se detectan e importan en local. Los catálogos poseídos y las otras tiendas siguen pendientes. Para el catálogo poseído de Steam, Valve exige clave de API, identificador Steam y visibilidad de los datos. [Steamworks GetOwnedGames](https://partner.steamgames.com/doc/webapi/IPlayerService#GetOwnedGames)
 - IGDB documenta autenticación Twitch mediante Client ID y Client Secret, y uso no comercial bajo los términos correspondientes. Las integraciones que requieran cuenta y API se verificarán con credenciales autorizadas. [Documentación de IGDB](https://api-docs.igdb.com/)
 
 ## Steam instalado en Windows
@@ -33,6 +33,12 @@
 - El importador usa la carpeta detectada de Steam o la indicada por el usuario. Recorre sus manifiestos de instalación y clasifica cada producto con la caché de aplicaciones. Solo importa productos identificados como juegos e instalados. La pantalla informa los productos auxiliares y los que quedaron sin clasificar. La caché monolítica se leyó de la instalación local. El formato por archivos de caché se comprobó con una prueba reproducible. [Formato de Steam AppInfo](https://github.com/xPaw/SteamAppInfo/blob/master/README.md)
 - Cada juego se identifica por su App ID. Al mover o desinstalar el juego, la ficha, la edición del nombre, los metadatos y sus asociaciones conservan la misma identidad. Durante una lectura parcial, se conservan las rutas conocidas. La detección previa revisa el catálogo sin escribirlo.
 - La actualización automática se activa al importar si el usuario marca la opción. Con esa preferencia guardada, se revisa al iniciar y cada cinco minutos. La pantalla permite desactivarla. El filtro por origen permite consultar las entradas de Steam en Biblioteca.
+
+## Epic Games instalado en Windows
+
+- El importador lee los manifiestos locales `.item` y presenta una vista previa. Comprueba la categoría y el archivo instalado. Omite complementos, productos auxiliares e instalaciones incompletas. Si cambia el catálogo visible entre detectar y guardar, se solicita una nueva revisión.
+- La identidad combina el espacio de nombres, el ID de catálogo y el nombre del artefacto. Mover o quitar una instalación conserva la ficha. Los escaneos incompletos conservan las ubicaciones de los juegos ausentes del resultado. La actualización opcional se ejecuta al abrir y cada cinco minutos. Se desactiva desde la pantalla de importación.
+- El escaneo se verificó con un manifiesto real del cliente clásico. El catálogo poseído y la compatibilidad con clientes que solo guarden manifiestos binarios siguen pendientes. [Formato observado en el cliente clásico](https://github.com/lutris/lutris/issues/6899) · [Manifiestos de clientes recientes](https://github.com/PhilipK/BoilR/issues/641)
 
 ## Almacenamiento local para el asistente
 

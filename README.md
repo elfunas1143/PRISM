@@ -9,6 +9,8 @@ Si abres Biblioteca desde una interfaz, Volver recupera el juego seleccionado. E
 
 Para incorporar juegos instalados de Steam, abre **Biblioteca de juegos → Añadir juego → Steam instalado**. Primero puedes detectar y revisar los títulos. Al importar puedes activar la actualización automática. El filtro **Steam** de Biblioteca muestra los juegos importados de ese origen.
 
+**Añadir juego → Epic Games instalado** permite revisar e importar los juegos detectados en los manifiestos locales de Epic. Puedes activar la actualización automática y usar el filtro **Epic Games** para ver esos juegos.
+
 - **Cuadrícula.** Pulsa abajo desde la última fila para llegar a Ocultar presentación. Izquierda y derecha recorren los botones del pie.
 - **Librero.** Arriba y abajo cambian de estante. Izquierda y derecha recorren la fila. Con el ratón puedes seleccionar directamente o arrastrar para recorrer el mueble.
 - **XMB.** Izquierda y derecha cambian de plataforma. Arriba y abajo recorren sus juegos. Pulsa arriba desde el primer juego para llegar a Interfaces, Biblioteca y Menú. Pulsa abajo desde la barra para volver al juego, o arriba para saltar al último. **F3** y el botón superior del mando también llevan a la barra.

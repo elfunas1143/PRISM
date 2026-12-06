@@ -30,6 +30,7 @@ public partial class ProfilesScreen
         filter.AddItem("ROM / ISO", (int)GameSource.Rom);
         filter.AddItem(T("Enlaces cloud", "Cloud links"), (int)GameSource.Cloud);
         filter.AddItem("Steam", (int)GameSource.Steam);
+        filter.AddItem("Epic Games", (int)GameSource.Epic);
         filter.Select(source is null ? 0 : filter.GetItemIndex((int)source.Value));
         filter.ItemSelected += _ =>
         {
@@ -54,8 +55,8 @@ public partial class ProfilesScreen
             {
                 GameAvailability.LocalFile => T("Archivo local", "Local file"),
                 GameAvailability.MissingFile => T("Archivo ausente", "Missing file"),
-                GameAvailability.Installed => T("Steam · Instalado", "Steam · Installed"),
-                GameAvailability.NotInstalled => T("Steam · Sin instalar", "Steam · Not installed"),
+                GameAvailability.Installed => (game.Source == GameSource.Epic ? "Epic Games" : "Steam") + T(" · Instalado", " · Installed"),
+                GameAvailability.NotInstalled => (game.Source == GameSource.Epic ? "Epic Games" : "Steam") + T(" · Sin instalar", " · Not installed"),
                 _ => T("Enlace guardado", "Saved link")
             };
             string favorite = game.Personal.Favorite ? " · ★" : "";
@@ -119,7 +120,8 @@ public partial class ProfilesScreen
         AddButton(T("ROM o imagen de disco", "ROM or disk image"), () => ShowImport(GameSource.Rom, returnToLibrary));
         AddButton(T("Carpeta de ROM", "ROM folder"), () => ShowImport(GameSource.Rom, returnToLibrary, folder: true));
         AddButton(T("Enlace cloud", "Cloud link"), () => ShowImport(GameSource.Cloud, returnToLibrary));
-        AddButton(T("Steam instalado", "Installed Steam games"), () => ShowSteamImport(returnToLibrary));
+        AddButton(T("Steam instalado", "Installed Steam games"), () => ShowStoreImport(GameSource.Steam, returnToLibrary));
+        AddButton(T("Epic Games instalado", "Installed Epic Games"), () => ShowStoreImport(GameSource.Epic, returnToLibrary));
         AddButton(T("Volver", "Back"), returnToLibrary);
         first.GrabFocus();
     }

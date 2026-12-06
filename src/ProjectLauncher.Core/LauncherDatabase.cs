@@ -169,6 +169,18 @@ public sealed class LauncherDatabase
             PRIMARY KEY(profile_id, game_id)
         );
         CREATE INDEX profile_game_preferences_game ON profile_game_preferences(game_id);
+        """,
+        """
+        CREATE TABLE epic_installations (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            product_key TEXT NOT NULL COLLATE NOCASE UNIQUE,
+            install_path TEXT
+        );
+        CREATE TABLE epic_scan_settings (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            manifests_folder TEXT NOT NULL,
+            auto_refresh INTEGER NOT NULL CHECK(auto_refresh IN (0, 1))
+        );
         """
     ];
 
@@ -199,6 +211,7 @@ public sealed class LauncherDatabase
         Downloads = new ResourceDownloads(this);
         Metadata = new MetadataStore(this);
         Steam = new SteamLibrary(this);
+        Epic = new EpicLibrary(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -211,6 +224,7 @@ public sealed class LauncherDatabase
     public ResourceDownloads Downloads { get; }
     public MetadataStore Metadata { get; }
     public SteamLibrary Steam { get; }
+    public EpicLibrary Epic { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {
