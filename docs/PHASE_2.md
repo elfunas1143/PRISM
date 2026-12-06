@@ -22,6 +22,7 @@
 | F2-18 | Proponer valoraciones externas e identificadores de catálogo | Verificar la aprobación, las escalas originales, la plataforma, la conservación de ediciones manuales y la separación de la valoración personal |
 | F2-19 | Revisar y copiar arte local de Steam | Verificar los formatos de caché, la identidad del juego, la confirmación y la conservación de recursos existentes |
 | F2-20 | Optimizar recursos administrados ya guardados | Verificar el hash y la longitud de la copia, medir el ahorro y conservar las referencias existentes |
+| F2-21 | Buscar y descargar imágenes CC0 de Wikimedia Commons | Verificar licencia, tamaño, origen, checksum, descarga bajo demanda y conservación de la ficha fuente |
 
 ## Primer incremento
 
@@ -52,7 +53,12 @@
 
 - F2-08. Los enlaces HTTPS agregados a un juego se conservan al cerrar la aplicación. Se inician de forma explícita en modo bajo demanda o en segundo plano en modo anticipado. Se procesan hasta tres a la vez y solo para tipos admitidos por el perfil activo. Las descargas se asocian al juego sin reemplazar una copia local existente de un tipo único.
 - La cola reintenta los fallos temporales y respeta el plazo de reintento comunicado por el servidor. Los parciales se guardan en la caché y se reanudan con un ETag fuerte y una respuesta de rango válida. Cuando el servidor devuelve el recurso completo, la copia parcial se reemplaza. Los respaldos excluyen la cola y los enlaces transitorios. [Semántica HTTP de If-Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Range)
-- Aún faltan proveedores de recursos en línea, cobertura adicional de metadatos, tiendas, cálculo de descargas a partir de catálogos y optimización en volúmenes sin compresión transparente. La cola en esta fase acepta enlaces directos que el usuario introduce. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+- Aún faltan proveedores adicionales de recursos en línea, cobertura adicional de metadatos, tiendas, cálculo de descargas a partir de catálogos y optimización en volúmenes sin compresión transparente. La cola acepta enlaces directos y resultados confirmados de Commons. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+
+## Imágenes de Wikimedia Commons
+
+- F2-21. Busca en el catálogo público o por el nombre exacto de un archivo. Solo ofrece imágenes originales PNG, JPEG o WebP de hasta 16 MiB con CC0 y sin restricciones adicionales indicadas en los metadatos. La página de Commons permite verificar la imagen y la licencia antes de añadirla a la cola. [Metadatos de licencias de Commons](https://commons.wikimedia.org/wiki/Commons:Machine-readable_data)
+- La descarga usa la preferencia anticipada o bajo demanda, comprueba el checksum publicado y conserva la página fuente de la imagen. Las descargas de tipos únicos conservan una asociación local que ya exista. La página de origen queda en el respaldo junto a la asociación del recurso.
 
 ## Arte local de Steam
 

@@ -13,6 +13,7 @@ public sealed record GameResource(ResourceKind Kind, int Slot, string Name, long
 {
     public bool Edited { get; init; }
     public bool CanEdit { get; init; }
+    public string? CommonsPage { get; init; }
 }
 public sealed record ResourceUsage(long Bytes, int UniqueFiles, int MissingFiles)
 {
@@ -54,7 +55,7 @@ public sealed class ResourceStore
     }
 
     internal bool LinkFile(SqliteConnection connection, SqliteTransaction transaction, long gameId, ResourceKind kind,
-        string name, Stream input, bool replaceOccupied = true)
+        string name, Stream input, bool replaceOccupied = true, string? commonsPage = null)
     {
         if (input.Length == 0)
             throw new InvalidDataException("Empty resource.");
@@ -74,19 +75,21 @@ public sealed class ResourceStore
         string hash = StoreObject(connection, transaction, input);
 
         string sql = multiple ? """
-            INSERT INTO game_media (game_id, kind, slot, hash, original_name)
-            SELECT $game, $kind, coalesce(max(slot), -1)+1, $hash, $name FROM game_media
+            INSERT INTO game_media (game_id, kind, slot, hash, original_name, commons_page)
+            SELECT $game, $kind, coalesce(max(slot), -1)+1, $hash, $name, $commons FROM game_media
             WHERE game_id=$game AND kind=$kind
             ON CONFLICT(game_id, kind, hash) DO NOTHING;
             """ : """
-            INSERT INTO game_media VALUES($game, $kind, 0, $hash, $name)
-            ON CONFLICT(game_id, kind, slot) DO UPDATE SET hash=excluded.hash, original_name=excluded.original_name;
+            INSERT INTO game_media(game_id, kind, slot, hash, original_name, commons_page) VALUES($game, $kind, 0, $hash, $name, $commons)
+            ON CONFLICT(game_id, kind, slot) DO UPDATE SET hash=excluded.hash, original_name=excluded.original_name,
+                commons_page=CASE WHEN game_media.hash=excluded.hash THEN coalesce(excluded.commons_page, game_media.commons_page) ELSE excluded.commons_page END;
             """;
         using var link = new SqliteCommand(sql, connection, transaction);
         link.Parameters.AddWithValue("$game", gameId);
         link.Parameters.AddWithValue("$kind", (int)kind);
         link.Parameters.AddWithValue("$hash", hash);
         link.Parameters.AddWithValue("$name", name);
+        link.Parameters.AddWithValue("$commons", (object?)commonsPage ?? DBNull.Value);
         return link.ExecuteNonQuery() != 0;
 
     }
@@ -133,7 +136,7 @@ public sealed class ResourceStore
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT m.kind, m.slot, m.original_name, o.bytes, o.hash, e.hash, edited.bytes FROM game_media m
+            SELECT m.kind, m.slot, m.original_name, o.bytes, o.hash, e.hash, edited.bytes, m.commons_page FROM game_media m
             JOIN media_objects o ON o.hash=m.hash LEFT JOIN game_media_edits e USING(game_id, kind, slot)
             LEFT JOIN media_objects edited ON edited.hash=e.hash WHERE m.game_id=$game ORDER BY m.kind, m.slot;
             """, connection);
@@ -150,7 +153,8 @@ public sealed class ResourceStore
             items.Add(new GameResource((ResourceKind)reader.GetInt32(0), reader.GetInt32(1), name,
                 usableEdit ? reader.GetInt64(6) : bytes, usableEdit || original)
             {
-                Edited = edited, CanEdit = usableEdit || (original && bytes <= MaxPresentationImageBytes && ImageExtension(name) is not null)
+                Edited = edited, CanEdit = usableEdit || (original && bytes <= MaxPresentationImageBytes && ImageExtension(name) is not null),
+                CommonsPage = reader.IsDBNull(7) ? null : reader.GetString(7)
             });
         }
         return items;

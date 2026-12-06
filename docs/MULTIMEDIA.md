@@ -14,3 +14,5 @@ Los derivados de presentación se guardan en `cache/presentation-v1`. Se generan
 Los archivos administrados pueden ocupar menos espacio mediante la compresión transparente del volumen. Los nuevos se comprimen al importarlos. Los existentes se pueden procesar desde Almacenamiento. Se leen con sus bytes originales, incluidos los metadatos, y conservan el mismo hash. Los recursos animados y la optimización en volúmenes sin compresión transparente siguen pendientes.
 
 El arte local de Steam se consulta y copia por App ID en juegos ya importados. Los originales de Steam se conservan. La copia queda en el almacenamiento de recursos y admite las mismas herramientas de edición que otros archivos locales.
+
+La búsqueda de Commons conecta con su catálogo público. La primera integración admite originales raster con licencia CC0 confirmada por sus metadatos. Se puede revisar el original en Commons antes de ponerlo en la cola. Los recursos guardados conservan un enlace a esa ficha. Las demás licencias y la prioridad regional siguen pendientes. [Reutilización de imágenes de Commons](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia)

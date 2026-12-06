@@ -8,6 +8,11 @@ public partial class ProfilesScreen
     {
         Timeout = TimeSpan.FromSeconds(25)
     };
+    private static readonly HttpClient CommonsClient = new(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(25)
+    };
+    private static readonly CommonsArtwork CommonsProvider = new(CommonsClient);
     private CancellationTokenSource? _downloadCancellation;
 
     private void StartBackgroundWork()
@@ -21,7 +26,7 @@ public partial class ProfilesScreen
             try
             {
                 await Task.WhenAll(
-                    Process(() => _database.Downloads.RunBatchAsync(DownloadClient, cancellation: cancellation)),
+                    Process(() => _database.Downloads.RunBatchAsync(DownloadClient, cancellation: cancellation, commonsClient: CommonsClient)),
                     Process(() => _database.Metadata.RunNextAsync(GameMetadataProvider, cancellation: cancellation)),
                     Process(() => Task.Run(() => _database.Steam.RefreshIfEnabled(), cancellation), TimeSpan.FromMinutes(5)),
                     Process(() => Task.Run(() => _database.Epic.RefreshIfEnabled(), cancellation), TimeSpan.FromMinutes(5)),

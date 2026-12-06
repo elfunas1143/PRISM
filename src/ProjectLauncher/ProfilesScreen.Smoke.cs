@@ -841,6 +841,12 @@ public partial class ProfilesScreen
             ShowLibrary(active, title);
             await Frame();
             await FocusAndConfirm("Recursos del juego", "Game resources");
+            await FocusAndConfirm("Buscar imágenes en Commons", "Find images on Commons");
+            var commons = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "CommonsArtwork");
+            var (queueCommons, cancelCommons) = CheckPreferenceFooter(commons);
+            Require(queueCommons.Disabled, "a Commons search cannot queue a file before selection");
+            cancelCommons.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
 
             var popup = await OpenEditor();
             var (save, cancel) = CheckPreferenceFooter(popup);

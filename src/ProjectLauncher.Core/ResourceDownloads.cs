@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 
 namespace ProjectLauncher.Core;
@@ -10,7 +11,7 @@ public sealed record ResourceDownloadItem(string Id, ResourceKind Kind, string G
 public sealed class ResourceDownloads
 {
     private sealed record Job(string Id, long Profile, long Game, ResourceKind Kind, string Uri, string Name, string? Etag,
-        int Attempts, long RetryAt, bool Ready, bool Failed, long? TotalBytes, string Title);
+        int Attempts, long RetryAt, bool Ready, bool Failed, long? TotalBytes, string Title, string? CommonsPage, string? CommonsSha1);
 
     private readonly LauncherDatabase _database;
     private readonly string _cache;
@@ -23,7 +24,24 @@ public sealed class ResourceDownloads
         _partials = Path.Combine(_cache, "downloads");
     }
 
-    public bool Enqueue(long profile, long game, ResourceKind kind, string link, string name, bool ready)
+    public bool Enqueue(long profile, long game, ResourceKind kind, string link, string name, bool ready) =>
+        EnqueueCore(profile, game, kind, link, name, ready, null);
+
+    public bool EnqueueCommons(long profile, long game, ResourceKind kind, CommonsArtworkCandidate candidate, bool ready)
+    {
+        if (kind is not (ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background
+            or ResourceKind.Screenshot or ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine
+            or ResourceKind.Interior or ResourceKind.FullCover or ResourceKind.Disc or ResourceKind.Booklet)
+            || candidate.Extension is not (".png" or ".jpg" or ".webp")
+            || !CommonsArtwork.IsMediaUrl(candidate.Download) || !CommonsArtwork.IsFilePage(candidate.Page)
+            || !CommonsArtwork.IsSha1(candidate.Sha1) || candidate.Bytes is <= 0 or > ResourceStore.MaxPresentationImageBytes)
+            throw new ArgumentException("Invalid Commons artwork.", nameof(candidate));
+        return EnqueueCore(profile, game, kind, candidate.Download.AbsoluteUri, "commons-" + candidate.Sha1[..12] + candidate.Extension,
+            ready, candidate);
+    }
+
+    private bool EnqueueCore(long profile, long game, ResourceKind kind, string link, string name, bool ready,
+        CommonsArtworkCandidate? commons)
     {
         name = name.Trim();
         if (!Uri.TryCreate(link.Trim(), UriKind.Absolute, out var uri)
@@ -34,8 +52,8 @@ public sealed class ResourceDownloads
 
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            INSERT INTO resource_downloads(id, profile_id, game_id, kind, url, name, ready)
-            VALUES($id, $profile, $game, $kind, $url, $name, $ready)
+            INSERT INTO resource_downloads(id, profile_id, game_id, kind, url, name, ready, total_bytes, commons_page, commons_sha1)
+            VALUES($id, $profile, $game, $kind, $url, $name, $ready, $bytes, $page, $sha1)
             ON CONFLICT(profile_id, game_id, kind, url) DO NOTHING;
             """, connection);
         command.Parameters.AddWithValue("$id", Guid.NewGuid().ToString("N"));
@@ -45,6 +63,9 @@ public sealed class ResourceDownloads
         command.Parameters.AddWithValue("$url", new UriBuilder(uri) { Fragment = "" }.Uri.AbsoluteUri);
         command.Parameters.AddWithValue("$name", name);
         command.Parameters.AddWithValue("$ready", ready);
+        command.Parameters.AddWithValue("$bytes", (object?)commons?.Bytes ?? DBNull.Value);
+        command.Parameters.AddWithValue("$page", (object?)commons?.Page.AbsoluteUri ?? DBNull.Value);
+        command.Parameters.AddWithValue("$sha1", (object?)commons?.Sha1 ?? DBNull.Value);
         return command.ExecuteNonQuery() == 1;
     }
 
@@ -61,7 +82,8 @@ public sealed class ResourceDownloads
     public void Remove(long profile, string id) =>
         UpdateByProfile(profile, id, "DELETE FROM resource_downloads WHERE profile_id=$profile AND id=$id;");
 
-    public async Task RunBatchAsync(HttpClient client, TimeProvider? clock = null, CancellationToken cancellation = default)
+    public async Task RunBatchAsync(HttpClient client, TimeProvider? clock = null, CancellationToken cancellation = default,
+        HttpClient? commonsClient = null)
     {
         LauncherProfile? profile = _database.Profiles.GetActiveProfile();
         // Avoid writing the cache or taking a write lease while the queue is empty.
@@ -82,7 +104,8 @@ public sealed class ResourceDownloads
         long now = clock.GetUtcNow().ToUnixTimeSeconds();
         var jobs = Read(profile.Id).Where(job => !job.Failed && job.RetryAt <= now && Allows(profile, job.Kind)
             && (job.Ready || profile.Settings.Resources.Mode == ResourceDownloadMode.Prefetch)).Take(3).ToArray();
-        await Task.WhenAll(jobs.Select(job => ProcessAsync(client, job, clock, cancellation))).ConfigureAwait(false);
+        await Task.WhenAll(jobs.Select(job => ProcessAsync(job.CommonsSha1 is null ? client : commonsClient ?? client,
+            job, clock, cancellation))).ConfigureAwait(false);
     }
 
     private async Task ProcessAsync(HttpClient client, Job job, TimeProvider clock, CancellationToken cancellation)
@@ -131,9 +154,13 @@ public sealed class ResourceDownloads
             request.Headers.IfRange = new RangeConditionHeaderValue(EntityTagHeaderValue.Parse(job.Etag!));
         }
         request.Headers.AcceptEncoding.ParseAdd("identity");
+        if (job.CommonsSha1 is not null)
+            request.Headers.UserAgent.ParseAdd(CommonsArtwork.UserAgent);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
         if (response.RequestMessage?.RequestUri is { Scheme: not "https" })
             throw new InvalidDataException("The response was not served over HTTPS.");
+        if (job.CommonsSha1 is not null && response.RequestMessage?.RequestUri is { } origin && !CommonsArtwork.IsMediaUrl(origin))
+            throw new InvalidDataException("Unexpected Commons media host.");
         if ((int)response.StatusCode is 408 or 429 or >= 500)
         {
             Retry(job, clock, response.Headers.RetryAfter);
@@ -162,7 +189,7 @@ public sealed class ResourceDownloads
 
         long? size = append ? range!.Length : response.Content.Headers.ContentLength;
         long? expected = append ? range!.To!.Value - offset + 1 : size;
-        if (size == 0)
+        if (size == 0 || job.CommonsSha1 is not null && size > ResourceStore.MaxPresentationImageBytes)
             throw new InvalidDataException("Empty remote resource.");
 
         VerifyPartial(part);
@@ -183,6 +210,8 @@ public sealed class ResourceDownloads
             received += length;
             if (expected is long maximum && received > maximum)
                 throw new InvalidDataException("Too many bytes in the response.");
+            if (job.CommonsSha1 is not null && output.Length + length > ResourceStore.MaxPresentationImageBytes)
+                throw new InvalidDataException("Commons artwork exceeds the supported size.");
             await output.WriteAsync(buffer.AsMemory(0, length), cancellation).ConfigureAwait(false);
         }
         if (expected is long exact && received != exact)
@@ -217,7 +246,11 @@ public sealed class ResourceDownloads
                 return false;
 
             using var input = File.OpenRead(part);
-            _database.Resources.LinkFile(connection, transaction, job.Game, job.Kind, job.Name, input, replaceOccupied: false);
+            if (job.CommonsSha1 is { } expected
+                && !Convert.ToHexString(SHA1.HashData(input)).Equals(expected, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The Commons image changed since selection.");
+            input.Position = 0;
+            _database.Resources.LinkFile(connection, transaction, job.Game, job.Kind, job.Name, input, replaceOccupied: false, commonsPage: job.CommonsPage);
             transaction.Commit();
         }
         _database.Resources.PruneAfterWrite();
@@ -229,7 +262,7 @@ public sealed class ResourceDownloads
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
             SELECT r.id, r.game_id, r.kind, r.url, r.name, r.etag, r.attempts, r.retry_at, r.ready,
-                r.failed, r.total_bytes, g.title FROM resource_downloads r
+                r.failed, r.total_bytes, g.title, r.commons_page, r.commons_sha1 FROM resource_downloads r
             JOIN games g ON g.id=r.game_id WHERE r.profile_id=$profile ORDER BY r.rowid;
             """, connection);
         command.Parameters.AddWithValue("$profile", profile);
@@ -238,7 +271,8 @@ public sealed class ResourceDownloads
         while (reader.Read())
             jobs.Add(new Job(reader.GetString(0), profile, reader.GetInt64(1), (ResourceKind)reader.GetInt32(2), reader.GetString(3),
                 reader.GetString(4), reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetInt32(6), reader.GetInt64(7),
-                reader.GetBoolean(8), reader.GetBoolean(9), reader.IsDBNull(10) ? null : reader.GetInt64(10), reader.GetString(11)));
+                reader.GetBoolean(8), reader.GetBoolean(9), reader.IsDBNull(10) ? null : reader.GetInt64(10), reader.GetString(11),
+                reader.IsDBNull(12) ? null : reader.GetString(12), reader.IsDBNull(13) ? null : reader.GetString(13)));
         return jobs;
     }
 

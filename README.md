@@ -33,6 +33,8 @@ En unidades compatibles con la compresión de Windows, los recursos administrado
 
 Para un juego importado desde Steam, abre **Recursos del juego → Buscar arte local de Steam**. Puedes revisar imágenes de la caché y elegir cuáles copiar a los tipos habilitados que todavía están vacíos.
 
+En **Recursos del juego → Buscar imágenes en Commons** puedes buscar por título o escribir `File:` seguido del nombre exacto. Abre la ficha para revisar la imagen y su licencia, elige el tipo de recurso y añádela a la cola. La búsqueda inicial admite PNG, JPEG y WebP con licencia CC0. En modo bajo demanda, inicia la descarga desde **Descargas de recursos**.
+
 En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.
 
 **Editar campos** abre un formulario desplazable con Guardar y Cancelar en el pie. La ficha admite fecha completa, franquicia, jugadores, modos, idiomas, clasificación de edad, región, formato, discos y datos técnicos, entre otros campos.

@@ -27,6 +27,9 @@ public partial class ProfilesScreen
         var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(game, reopen));
         AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, reopen));
         var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var commons = new Button { Text = T("Buscar imágenes en Commons", "Find images on Commons") };
+        _content.AddChild(commons);
+        commons.Pressed += () => ShowCommonsArtwork(active, game, commons, status);
         if (game.SteamAppId is { } appId)
         {
             var steamArt = new Button { Text = T("Buscar arte local de Steam", "Find local Steam artwork") };
@@ -36,9 +39,11 @@ public partial class ProfilesScreen
         var edit = new Button { Text = T("Editar imagen", "Edit image") };
         var split = new Button { Text = T("Dividir carátula", "Split cover") };
         var restore = new Button { Text = T("Restaurar original", "Restore original") };
+        var sourcePage = new Button { Text = T("Abrir fuente de Commons", "Open Commons source") };
         _content.AddChild(edit);
         _content.AddChild(split);
         _content.AddChild(restore);
+        _content.AddChild(sourcePage);
         _content.AddChild(status);
         edit.Pressed += () =>
         {
@@ -94,6 +99,13 @@ public partial class ProfilesScreen
             }
             catch (Exception error) { ImageError(error); }
         };
+        sourcePage.Pressed += () =>
+        {
+            if (Selected()?.CommonsPage is { } source && Uri.TryCreate(source, UriKind.Absolute, out var uri)
+                && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0
+                && uri.IdnHost == "commons.wikimedia.org" && uri.AbsolutePath.StartsWith("/wiki/File:", StringComparison.Ordinal))
+                OS.ShellOpen(uri.AbsoluteUri);
+        };
         list.ItemSelected += _ => RefreshImageActions();
         RefreshImageActions();
         var remove = AddButton(T("Quitar recurso", "Remove resource"), () =>
@@ -136,6 +148,7 @@ public partial class ProfilesScreen
             split.Visible = item?.Kind == ResourceKind.FullCover;
             split.Disabled = item is not { CanEdit: true };
             restore.Disabled = item is not { Edited: true, CanEdit: true };
+            sourcePage.Visible = item?.CommonsPage is not null;
         }
 
         void ImageError(Exception error)

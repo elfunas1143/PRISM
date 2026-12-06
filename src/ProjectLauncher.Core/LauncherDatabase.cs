@@ -181,6 +181,11 @@ public sealed class LauncherDatabase
             manifests_folder TEXT NOT NULL,
             auto_refresh INTEGER NOT NULL CHECK(auto_refresh IN (0, 1))
         );
+        """,
+        """
+        ALTER TABLE resource_downloads ADD COLUMN commons_page TEXT;
+        ALTER TABLE resource_downloads ADD COLUMN commons_sha1 TEXT;
+        ALTER TABLE game_media ADD COLUMN commons_page TEXT;
         """
     ];
 
