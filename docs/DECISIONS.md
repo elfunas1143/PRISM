@@ -22,3 +22,7 @@ Biblioteca local ordena primero por defecto y solo propone fichas guardadas de o
 ## 2026-12-06 · Importación local de Steam
 
 El App ID mantiene la identidad de cada ficha al cambiar de unidad o desinstalar. El importador confirma el tipo de producto con datos locales y no consulta el inventario de la cuenta. La actualización automática se activa desde el flujo de importación y puede desactivarse desde la misma pantalla. Una lectura incompleta conserva las ubicaciones registradas.
+
+## 2026-12-06 · Preferencias de juego por perfil
+
+Favoritos, valoración personal y estado se guardan por perfil local y por registro de juego. La valoración es opcional y usa una escala de 1 a 5. Sin datos personales guardados, el estado inicial es Pendiente. El estado manual se conserva independientemente de los metadatos compartidos y de la disponibilidad de la instalación.

@@ -4,18 +4,26 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
-    private void ShowLibrary(LauncherProfile active, string search = "", int page = 0, Action? returnTo = null, GameSource? source = null)
+    private void ShowLibrary(LauncherProfile active, string search = "", int page = 0, Action? returnTo = null, GameSource? source = null,
+        int personalFilter = 0)
     {
-        var results = _library.ListPage(search, page, source);
+        GameStatus? statusFilter = personalFilter >= 2 ? (GameStatus)(personalFilter - 2) : null;
+        GamePage ReadPage(int index) => _library.ListPage(search, index, source, active.Id, personalFilter == 1, statusFilter);
+        var results = ReadPage(page);
+        if (page > 0 && results.Entries.Count == 0)
+        {
+            page = 0;
+            results = ReadPage(page);
+        }
         ClearScreen();
         _interfaceShortcut = true;
         Action close = returnTo ?? (() => ShowProfiles(active));
-        Action reopen = () => ShowLibrary(active, search, page, returnTo, source);
+        Action reopen = () => ShowLibrary(active, search, page, returnTo, source, personalFilter);
         _back = close;
         AddHeading(T("Biblioteca de juegos", "Game library"));
         var query = AddTextField(T("Buscar por título", "Search by title"), search, 160);
-        query.TextSubmitted += text => ShowLibrary(active, text, returnTo: returnTo, source: source);
-        AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text, returnTo: returnTo, source: source));
+        query.TextSubmitted += text => ShowLibrary(active, text, returnTo: returnTo, source: source, personalFilter: personalFilter);
+        AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text, returnTo: returnTo, source: source, personalFilter: personalFilter));
         var filter = new OptionButton { Name = "LibrarySource" };
         filter.AddItem(T("Todos los orígenes", "All sources"), 0);
         filter.AddItem(T("Ejecutables y accesos directos", "Executables and shortcuts"), (int)GameSource.Windows);
@@ -26,9 +34,17 @@ public partial class ProfilesScreen
         filter.ItemSelected += _ =>
         {
             int selected = filter.GetSelectedId();
-            ShowLibrary(active, query.Text, returnTo: returnTo, source: selected == 0 ? null : (GameSource)selected);
+            ShowLibrary(active, query.Text, returnTo: returnTo, source: selected == 0 ? null : (GameSource)selected, personalFilter: personalFilter);
         };
         _content.AddChild(filter);
+        var personal = new OptionButton { Name = "LibraryPersonalFilter" };
+        personal.AddItem(T("Todos los juegos", "All games"));
+        personal.AddItem(T("Favoritos", "Favorites"));
+        foreach (GameStatus status in Enum.GetValues<GameStatus>())
+            personal.AddItem(GameStatusLabel(status));
+        personal.Select(personalFilter);
+        personal.ItemSelected += index => ShowLibrary(active, query.Text, returnTo: returnTo, source: source, personalFilter: (int)index);
+        _content.AddChild(personal);
 
         var list = new ItemList { CustomMinimumSize = new Vector2(0, 240) };
         foreach (GameEntry game in results.Entries)
@@ -42,7 +58,9 @@ public partial class ProfilesScreen
                 GameAvailability.NotInstalled => T("Steam · Sin instalar", "Steam · Not installed"),
                 _ => T("Enlace guardado", "Saved link")
             };
-            list.AddItem($"{game.Title} · {game.Platform}{edition} · {availability}");
+            string favorite = game.Personal.Favorite ? " · ★" : "";
+            string status = game.Personal.Status == GameStatus.Pending ? "" : " · " + GameStatusLabel(game.Personal.Status);
+            list.AddItem($"{game.Title} · {game.Platform}{edition} · {availability}{status}{favorite}");
         }
         _content.AddChild(list);
         if (list.ItemCount > 0)
@@ -53,8 +71,8 @@ public partial class ProfilesScreen
         var pagination = new HBoxContainer();
         var previousPage = new Button { Text = T("Anterior", "Previous"), Disabled = page == 0 };
         var nextPage = new Button { Text = T("Siguiente", "Next"), Disabled = !results.HasMore };
-        previousPage.Pressed += () => ShowLibrary(active, search, page - 1, returnTo, source);
-        nextPage.Pressed += () => ShowLibrary(active, search, page + 1, returnTo, source);
+        previousPage.Pressed += () => ShowLibrary(active, search, page - 1, returnTo, source, personalFilter);
+        nextPage.Pressed += () => ShowLibrary(active, search, page + 1, returnTo, source, personalFilter);
         pagination.AddChild(previousPage);
         pagination.AddChild(new Label { Text = (page + 1).ToString() });
         pagination.AddChild(nextPage);

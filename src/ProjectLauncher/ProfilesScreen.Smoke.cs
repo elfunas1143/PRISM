@@ -128,6 +128,44 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(_database.Metadata.GetDetails(imported.Id) is { Franchise: "Fixture series", DiscCount: "2", ReleaseYear: "2007" },
                 "new manual metadata saves alongside previously approved values");
+            await FocusAndConfirm("Mis datos del juego", "My game details");
+            var personalPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "PersonalGameDetails");
+            var (savePersonal, cancelPersonal) = CheckPreferenceFooter(personalPopup);
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            var gameStatus = FindChildrenIn<OptionButton>(personalPopup).Single(option => option.Name == "PersonalStatus");
+            Require(gameStatus.HasFocus(), "the controller moves from Favorite to Status");
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(gameStatus.GetSelectedId() == (int)GameStatus.Playing, "the controller selects the play status");
+            await Tap(JoyButton.DpadDown);
+            var personalRating = FindChildrenIn<OptionButton>(personalPopup).Single(option => option.Name == "PersonalRating");
+            Require(personalRating.HasFocus(), "the controller moves from Status to Rating");
+            await Tap((JoyButton)_controls.Confirm);
+            for (int index = 0; index < 4; index++)
+                await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            Require(savePersonal.HasFocus(), "the controller reaches Save after Rating");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_library.GetPersonalDetails(profile.Id, imported.Id) is { Favorite: true, Rating: 4, Status: GameStatus.Playing },
+                "the controller saves profile-specific details");
+            await FocusAndConfirm("Mis datos del juego", "My game details");
+            personalPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "PersonalGameDetails");
+            (_, cancelPersonal) = CheckPreferenceFooter(personalPopup);
+            await Tap((JoyButton)_controls.Confirm);
+            cancelPersonal.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_library.GetPersonalDetails(profile.Id, imported.Id).Favorite, "cancelling preserves the saved favorite");
+            await Tap((JoyButton)_controls.Back);
+            var personalFilter = _content.GetChildren().OfType<OptionButton>().Single(option => option.Name == "LibraryPersonalFilter");
+            personalFilter.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_content.GetChildren().OfType<ItemList>().Single().GetItemText(0).Contains('★'),
+                "the controller filters to the favorite and the list marks it");
             await Tap(JoyButton.Start);
             string image = Path.Combine(directory, "fixture.png");
             using (var imageFixture = Image.CreateEmpty(12, 12, false, Image.Format.Rgba8))

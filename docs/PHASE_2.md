@@ -18,6 +18,7 @@
 | F2-14 | Reutilizar y limpiar derivados de presentación | Reutilización por contenido y tamaño, cambios de original o edición, recuperación de caché dañada y limpieza sin tocar multimedia ni descargas |
 | F2-15 | Comprimir sin pérdida los archivos administrados nuevos | Comparar bytes y hash antes y después, contabilizar el ahorro sin duplicados y comprobar la lectura de la copia portable |
 | F2-16 | Ampliar los campos compartidos de la ficha | Migrar fichas existentes, editar y confirmar campos nuevos individualmente y en lote, y conservar correcciones y borrados manuales |
+| F2-17 | Guardar y filtrar favoritos, valoración personal y estado | Probar aislamiento entre perfiles y ediciones, cancelar cambios y preservar los datos al restaurar un respaldo |
 
 ## Primer incremento
 
@@ -56,6 +57,11 @@
 
 - F2-10. La pantalla muestra las propuestas listas y permite marcar o desmarcar una por juego. Aplicar lote guarda solo las marcadas en una transacción. Si cambió alguna propuesta desde la revisión, se conserva el estado anterior y se solicita revisar nuevamente. La aprobación conserva los cambios manuales y los campos que ya tienen datos.
 - F2-11. La edición manual permite buscar y marcar juegos, escoger uno de los campos de ficha disponibles y revisar los títulos y el valor antes de aplicar. La confirmación está en Cancelar al abrirse. Cada juego mantiene los demás campos. Las consultas posteriores respetan las ediciones intencionales, incluido dejar un campo vacío.
+
+## Datos personales del juego
+
+- F2-17. Los favoritos, la valoración opcional de 1 a 5 y el estado se guardan por perfil y edición de juego. Un juego empieza como Pendiente y se puede marcar Jugando, Completado o Abandonado. La biblioteca filtra por favoritos o estado y mantiene la búsqueda y el filtro por origen.
+- El respaldo incluye los datos personales. El formulario se abre desde la ficha compartida por Biblioteca, Cuadrícula, Librero y XMB. Las valoraciones externas y el historial de sesiones siguen pendientes.
 
 ## Edición de imágenes locales
 

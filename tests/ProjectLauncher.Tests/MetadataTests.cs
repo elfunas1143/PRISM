@@ -283,6 +283,7 @@ public sealed class MetadataTests : IDisposable
             using (var legacy = connection.CreateCommand())
             {
                 legacy.CommandText = """
+                    DROP TABLE profile_game_preferences;
                     DROP TABLE game_metadata;
                     CREATE TABLE game_metadata (
                         game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,

@@ -37,6 +37,45 @@ public sealed class LibraryStoreTests : IDisposable
     }
 
     [Fact]
+    public void PersonalDetailsAreIsolatedByProfileAndEditionAndSurviveBackup()
+    {
+        var database = new LauncherDatabase(Database);
+        var settings = new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid);
+        long ana = database.Profiles.CreateAndActivate("Ana", settings);
+        long lee = database.Profiles.CreateAndActivate("Lee", settings);
+        var library = database.Library;
+        var game = new GameImport(GameSource.Cloud, "https://example.test/game", "Cloud", Title: "Shared game");
+        library.Import(game);
+        library.Import(game with { Edition = "Deluxe" });
+        long original = library.ListPage().Entries.Single(entry => entry.Edition == "").Id;
+        long deluxe = library.ListPage().Entries.Single(entry => entry.Edition == "Deluxe").Id;
+        var anas = new PersonalGameDetails(true, 4, GameStatus.Completed);
+        var lees = new PersonalGameDetails(false, 2, GameStatus.Playing);
+        library.SavePersonalDetails(ana, original, anas);
+        library.SavePersonalDetails(lee, original, lees);
+        Assert.Throws<ArgumentException>(() => library.SavePersonalDetails(ana, original, anas with { Rating = 0 }));
+        Assert.Throws<SqliteException>(() => library.SavePersonalDetails(long.MaxValue, original, anas));
+        Assert.Equal(anas, library.GetPersonalDetails(ana, original));
+        Assert.Equal(new PersonalGameDetails(), library.GetPersonalDetails(ana, deluxe));
+        Assert.Equal(original, Assert.Single(library.ListPage("shared", source: GameSource.Cloud, profileId: ana, favoriteOnly: true).Entries).Id);
+        Assert.Empty(library.ListPage(profileId: lee, favoriteOnly: true).Entries);
+        Assert.Equal(deluxe, Assert.Single(library.ListPage(profileId: ana, status: GameStatus.Pending).Entries).Id);
+        Assert.Equal(lees, Assert.Single(library.ListPage(profileId: lee, status: GameStatus.Playing).Entries).Personal);
+        Assert.Empty(library.ListPage(profileId: lee, status: GameStatus.Completed).Entries);
+
+        string backup = Path.Combine(_directory.FullName, "library.plbackup");
+        database.Backups.Export(backup);
+        database.Backups.Reset();
+        Assert.Equal(new PersonalGameDetails(), library.GetPersonalDetails(ana, original));
+        database.Backups.Restore(backup);
+        Assert.Equal(anas, library.GetPersonalDetails(ana, original));
+        Assert.Equal(lees, library.GetPersonalDetails(lee, original));
+        library.SavePersonalDetails(ana, original, new());
+        Assert.Empty(library.ListPage(profileId: ana, favoriteOnly: true).Entries);
+        Assert.Equal(lees, library.GetPersonalDetails(lee, original));
+    }
+
+    [Fact]
     public void ReimportKeepsManualTitleAndDistinctEditionsAndShortcuts()
     {
         string exe = Fixture("Game.EXE");

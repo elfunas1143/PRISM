@@ -158,6 +158,17 @@ public sealed class LauncherDatabase
         INSERT INTO game_metadata_expanded SELECT game_id, details, manual_fields, match_source FROM game_metadata;
         DROP TABLE game_metadata;
         ALTER TABLE game_metadata_expanded RENAME TO game_metadata;
+        """,
+        """
+        CREATE TABLE profile_game_preferences (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            favorite INTEGER NOT NULL CHECK(favorite IN (0,1)),
+            rating INTEGER CHECK(rating BETWEEN 1 AND 5),
+            status INTEGER NOT NULL CHECK(status BETWEEN 0 AND 3),
+            PRIMARY KEY(profile_id, game_id)
+        );
+        CREATE INDEX profile_game_preferences_game ON profile_game_preferences(game_id);
         """
     ];
 

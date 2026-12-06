@@ -84,6 +84,13 @@ public partial class ProfilesScreen
         _back = returnTo;
         AddHeading(T("Ficha y metadatos", "Game details and metadata"));
         _content.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        var personalSummary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var personalEdit = new Button { Text = T("Mis datos del juego", "My game details") };
+        _content.AddChild(personalSummary);
+        _content.AddChild(personalEdit);
+        personalSummary.Text = PersonalGameSummary(_library.GetPersonalDetails(active.Id, game.Id));
+        personalEdit.Pressed += () => ShowPersonalGameDetails(active, game, personalEdit,
+            details => personalSummary.Text = PersonalGameSummary(details));
         var saved = new Label
         {
             Text = Summary(_database.Metadata.GetDetails(game.Id)),

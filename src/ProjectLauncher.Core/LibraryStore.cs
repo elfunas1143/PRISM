@@ -5,11 +5,14 @@ namespace ProjectLauncher.Core;
 public enum GameSource { Windows = 1, Rom = 2, Cloud = 3, Steam = 4 }
 
 public enum GameAvailability { LocalFile, MissingFile, SavedLink, Installed, NotInstalled }
+public enum GameStatus { Pending, Playing, Completed, Abandoned }
+public sealed record PersonalGameDetails(bool Favorite = false, int? Rating = null, GameStatus Status = GameStatus.Pending);
 
 public sealed record GameEntry(long Id, GameSource Source, string Location, string Title, string Platform, string Edition)
 {
     public uint? SteamAppId { get; init; }
     public string? InstallPath { get; init; }
+    public PersonalGameDetails Personal { get; init; } = new();
     public GameAvailability Availability => Source switch
     {
         GameSource.Cloud => GameAvailability.SavedLink,
@@ -57,19 +60,30 @@ public sealed class LibraryStore
         return ImportMany(imports);
     }
 
-    public GamePage ListPage(string search = "", int page = 0, GameSource? source = null)
+    public GamePage ListPage(string search = "", int page = 0, GameSource? source = null, long? profileId = null,
+        bool favoriteOnly = false, GameStatus? status = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(page);
+        if (profileId is null && (favoriteOnly || status is not null))
+            throw new ArgumentException("Personal filters require a profile.", nameof(profileId));
+        if (status is { } filterStatus && !Enum.IsDefined(filterStatus))
+            throw new ArgumentOutOfRangeException(nameof(status));
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, s.install_path
+            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, s.install_path, p.favorite, p.rating, p.status
             FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
+            LEFT JOIN profile_game_preferences p ON p.game_id=g.id AND p.profile_id=$profile
             WHERE instr(title_key, $search) > 0
               AND ($source IS NULL OR $source = CASE WHEN s.app_id IS NULL THEN g.source ELSE 4 END)
-            ORDER BY title_key, id LIMIT $limit OFFSET $offset;
+              AND ($favorite=0 OR p.favorite=1)
+              AND ($status IS NULL OR coalesce(p.status, 0)=$status)
+            ORDER BY title_key, g.id LIMIT $limit OFFSET $offset;
             """, connection);
         command.Parameters.AddWithValue("$search", Fold(search.Trim()));
         command.Parameters.AddWithValue("$source", source is null ? DBNull.Value : (int)source.Value);
+        command.Parameters.AddWithValue("$profile", (object?)profileId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$favorite", favoriteOnly);
+        command.Parameters.AddWithValue("$status", status is null ? DBNull.Value : (int)status.Value);
         command.Parameters.AddWithValue("$limit", PageSize + 1);
         command.Parameters.AddWithValue("$offset", (long)page * PageSize);
         var entries = ReadEntries(command);
@@ -77,6 +91,37 @@ public sealed class LibraryStore
         if (hasMore)
             entries.RemoveAt(PageSize);
         return new GamePage(entries, hasMore);
+    }
+
+    public PersonalGameDetails GetPersonalDetails(long profileId, long gameId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT favorite, rating, status FROM profile_game_preferences WHERE profile_id=$profile AND game_id=$game;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$game", gameId);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadPersonal(reader, 0) : new();
+    }
+
+    public void SavePersonalDetails(long profileId, long gameId, PersonalGameDetails details)
+    {
+        if (!Enum.IsDefined(details.Status) || details.Rating is < 1 or > 5)
+            throw new ArgumentException("Invalid personal game details.", nameof(details));
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            INSERT INTO profile_game_preferences(profile_id, game_id, favorite, rating, status)
+            VALUES($profile, $game, $favorite, $rating, $status)
+            ON CONFLICT(profile_id, game_id) DO UPDATE SET
+                favorite=excluded.favorite, rating=excluded.rating, status=excluded.status;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$favorite", details.Favorite);
+        command.Parameters.AddWithValue("$rating", (object?)details.Rating ?? DBNull.Value);
+        command.Parameters.AddWithValue("$status", (int)details.Status);
+        command.ExecuteNonQuery();
     }
 
     public IReadOnlyList<GameEntry> ListByPlatform(string platform)
@@ -101,11 +146,16 @@ public sealed class LibraryStore
             entries.Add(new GameEntry(reader.GetInt64(0), app is null ? (GameSource)reader.GetInt32(1) : GameSource.Steam,
                 reader.GetString(2), reader.GetString(3), reader.GetString(4), reader.GetString(5))
             {
-                SteamAppId = app, InstallPath = reader.IsDBNull(7) ? null : reader.GetString(7)
+                SteamAppId = app, InstallPath = reader.IsDBNull(7) ? null : reader.GetString(7),
+                Personal = reader.FieldCount > 8 && !reader.IsDBNull(8) ? ReadPersonal(reader, 8) : new()
             });
         }
         return entries;
     }
+
+    private static PersonalGameDetails ReadPersonal(SqliteDataReader reader, int offset) => new(
+        reader.GetBoolean(offset), reader.IsDBNull(offset + 1) ? null : reader.GetInt32(offset + 1),
+        (GameStatus)reader.GetInt32(offset + 2));
 
     public void UpdateTitle(long id, string title)
     {
