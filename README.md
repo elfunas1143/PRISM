@@ -29,6 +29,8 @@ En unidades compatibles con la compresión de Windows, los recursos administrado
 
 En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.
 
+**Editar campos** abre un formulario desplazable con Guardar y Cancelar en el pie. La ficha admite fecha completa, franquicia, jugadores, modos, idiomas, clasificación de edad, región, formato, discos y datos técnicos, entre otros campos.
+
 En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coincidencia por juego y aplicarlas juntas. **Editar metadatos en lote** permite elegir los juegos y cambiar un campo común. El diálogo muestra el valor y los juegos incluidos antes de guardar.
 
 Al conectar o desconectar un mando con el programa abierto aparece un aviso breve. **Perfiles locales → Controles** muestra cuántos mandos detecta el programa en ese momento.

@@ -9,17 +9,22 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
 {
     private const string Origin = "https://www.wikidata.org";
     private const string VideoGame = "Q7889";
+    private static readonly string[] CoreLabels = ["P178", "P123", "P136", "P400"];
+    private static readonly string[] AdditionalLabels = ["P8345", "P179", "P404", "P407", "P852", "P908", "P853", "P914", "P479", "P437", "P408"];
     private readonly ConcurrentDictionary<(string Id, string Language), string> _labelCache = new();
+    private long _retryAt;
 
     public async Task<IReadOnlyList<MetadataCandidate>> FindAsync(MetadataLookup lookup, CancellationToken cancellation)
     {
+        TimeSpan retry = DateTimeOffset.FromUnixTimeSeconds(Interlocked.Read(ref _retryAt)) - DateTimeOffset.UtcNow;
+        if (retry > TimeSpan.Zero)
+            throw new MetadataThrottledException(retry);
         string language = lookup.Language == LauncherLanguage.Spanish ? "es" : "en";
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         timeout.CancelAfter(TimeSpan.FromSeconds(25));
         CancellationToken token = timeout.Token;
         string[] ids = IsEntityId(lookup.Title) ? [lookup.Title] : await SearchIds(lookup.Title, language, token).ConfigureAwait(false);
         var games = new List<(string Id, JsonElement Item)>();
-        var referenced = new HashSet<string>(StringComparer.Ordinal);
         foreach (string id in ids)
         {
             try
@@ -29,14 +34,14 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
                     || !EntityClaims(entity, "P31").Contains(VideoGame))
                     continue;
                 games.Add((id, entity.Clone()));
-                foreach (string property in new[] { "P178", "P123", "P136", "P400" })
-                    referenced.UnionWith(EntityClaims(entity, property).Take(3));
             }
             catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound) { }
         }
 
         var names = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (string id in referenced.Take(12))
+        var core = games.SelectMany(game => CoreLabels.SelectMany(property => EntityClaims(game.Item, property).Take(3))).Distinct().Take(12);
+        var extra = games.SelectMany(game => AdditionalLabels.SelectMany(property => EntityClaims(game.Item, property).Take(2))).Distinct();
+        foreach (string id in core.Concat(extra).Distinct().Take(24))
         {
             var key = (id, language);
             if (!_labelCache.TryGetValue(key, out string? label))
@@ -50,6 +55,16 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
                         label = String(labels.RootElement, "en");
                 }
                 catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound) { label = ""; }
+                catch (MetadataThrottledException delay)
+                {
+                    // The game entities were already fetched. Keep their available fields and pause further requests.
+                    Interlocked.Exchange(ref _retryAt, DateTimeOffset.UtcNow.Add(delay.RetryAfter).ToUnixTimeSeconds());
+                    break;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested && !cancellation.IsCancellationRequested)
+                {
+                    break;
+                }
                 if (_labelCache.Count < 256)
                     _labelCache.TryAdd(key, label);
             }
@@ -62,11 +77,24 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
             string original = String(native, "language");
             string originalTitle = Clip(String(native, "text"), 160);
             string name = Local(game.Item, "labels", language, 160, original);
+            string year = Claims(game.Item, "P577").Select(Year).Where(year => year.Length > 0)
+                .Order(StringComparer.Ordinal).FirstOrDefault() ?? "";
+            string fullDate = Claims(game.Item, "P577").Select(ExactDate)
+                .Where(date => date.Length == 10 && date.StartsWith(year + "-", StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal).FirstOrDefault() ?? "";
+            string franchise = Names(game.Item, "P8345");
             var details = new GameDetails(
                 originalTitle,
                 Local(game.Item, "descriptions", language, 500, original),
-                Claims(game.Item, "P577").Select(Year).Where(year => year.Length > 0).Order(StringComparer.Ordinal).FirstOrDefault() ?? "",
-                Names(game.Item, "P178"), Names(game.Item, "P123"), Names(game.Item, "P136"), Names(game.Item, "P400"));
+                year,
+                Names(game.Item, "P178"), Names(game.Item, "P123"), Names(game.Item, "P136"), Names(game.Item, "P400"),
+                ReleaseDate: fullDate, Franchise: franchise.Length > 0 ? franchise : Names(game.Item, "P179"),
+                Players: PlayerCount(game.Item, language),
+                GameModes: Names(game.Item, "P404"), Languages: Names(game.Item, "P407"),
+                AgeRatings: Clip(string.Join(", ", new[] { "P852", "P908", "P853", "P914" }
+                    .Select(property => Names(game.Item, property)).Where(value => value.Length > 0).Distinct()), 500),
+                InputDevices: Names(game.Item, "P479"), DistributionFormat: Names(game.Item, "P437"),
+                TechnicalDetails: Names(game.Item, "P408"));
             return new MetadataCandidate("wikidata:" + game.Id, name.Length == 0 ? originalTitle : name, details);
         }).Where(candidate => candidate.Label.Length > 0).ToArray();
 
@@ -125,6 +153,34 @@ public sealed class WikidataGameProvider(HttpClient client) : IMetadataProvider
             || !value.TryGetProperty("precision", out var precision) || precision.GetInt32() < 9)
             return "";
         return int.TryParse(time.AsSpan(1, 4), NumberStyles.None, CultureInfo.InvariantCulture, out int year) && year > 0 ? time[1..5] : "";
+    }
+
+    private static string ExactDate(JsonElement value)
+    {
+        string time = String(value, "time");
+        if (time.Length < 12 || time[0] != '+' || time[11] != 'T'
+            || !value.TryGetProperty("precision", out var precision) || !precision.TryGetInt32(out int digits) || digits < 11)
+            return "";
+        string calendar = String(value, "calendarmodel");
+        if (calendar.Length > 0 && !calendar.EndsWith("/Q1985727", StringComparison.Ordinal))
+            return "";
+        string date = time[1..11];
+        return DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _) ? date : "";
+    }
+
+    private static string PlayerCount(JsonElement item, string language)
+    {
+        int? minimum = Quantity("P1872", values => values.Min());
+        int? maximum = Quantity("P1873", values => values.Max());
+        if (minimum is { } low && maximum is { } high)
+            return low == high ? $"{low}" : low < high ? $"{low}–{high}" : "";
+        if (minimum is { } min)
+            return language == "es" ? $"Mínimo {min}" : $"Minimum {min}";
+        return maximum is { } max ? language == "es" ? $"Máximo {max}" : $"Maximum {max}" : "";
+
+        int? Quantity(string property, Func<IEnumerable<int?>, int?> choose) => choose(Claims(item, property)
+            .Select(value => int.TryParse(String(value, "amount"), NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture, out int count) && count > 0 ? (int?)count : null));
     }
 
     private static string Local(JsonElement item, string group, string language, int limit, string original)

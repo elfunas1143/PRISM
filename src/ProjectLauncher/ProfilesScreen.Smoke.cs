@@ -116,6 +116,18 @@ public partial class ProfilesScreen
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "", "a suggestion does not edit the game");
             await FocusAndConfirm("Confirmar coincidencia", "Confirm match");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "2007", "controller approves the selected metadata");
+            await FocusAndConfirm("Editar campos", "Edit fields");
+            var detailsPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "MetadataEditor");
+            var (saveDetails, _) = CheckPreferenceFooter(detailsPopup);
+            var extendedFields = FindChildrenIn<LineEdit>(detailsPopup).ToDictionary(field => field.Name.ToString());
+            extendedFields[nameof(MetadataField.Franchise)].Text = "Fixture series";
+            extendedFields[nameof(MetadataField.DiscCount)].Text = "2";
+            extendedFields[nameof(MetadataField.TechnicalDetails)].GrabFocus();
+            await Tap(JoyButton.DpadDown);
+            Require(saveDetails.HasFocus(), "controller reaches the pinned Save button from the final metadata field");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.Metadata.GetDetails(imported.Id) is { Franchise: "Fixture series", DiscCount: "2", ReleaseYear: "2007" },
+                "new manual metadata saves alongside previously approved values");
             await Tap(JoyButton.Start);
             string image = Path.Combine(directory, "fixture.png");
             using (var imageFixture = Image.CreateEmpty(12, 12, false, Image.Format.Rgba8))
@@ -645,19 +657,19 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
             await FocusAndConfirm("Añadir juego al lote", "Add game to batch");
-            FindChildrenIn<OptionButton>(_content).Single(node => node.Name == "EditBatchField").Select((int)MetadataField.Genre);
+            FindChildrenIn<OptionButton>(_content).Single(node => node.Name == "EditBatchField").Select((int)MetadataField.GameModes);
             FindChildrenIn<LineEdit>(_content).Last().Text = "Coop fixture";
             await FocusAndConfirm("Revisar cambios", "Review changes");
             var review = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "ConfirmMetadataEditBatch");
             CheckPreferenceFooter(review);
             Require(FindChildrenIn<ItemList>(review).Single().ItemCount == 2, "the manual confirmation lists the specific games");
             await Tap((JoyButton)_controls.Confirm);
-            Require(games.All(game => _database.Metadata.GetDetails(game.GameId).Genre == ""), "the manual update defaults to cancel");
+            Require(games.All(game => _database.Metadata.GetDetails(game.GameId).GameModes == ""), "the manual update defaults to cancel");
             await FocusAndConfirm("Revisar cambios", "Review changes");
             await Tap(JoyButton.DpadRight);
             await Tap((JoyButton)_controls.Confirm);
-            Require(games.Take(2).All(game => _database.Metadata.GetDetails(game.GameId) is { ReleaseYear: "2007", Genre: "Coop fixture" })
-                && _database.Metadata.GetDetails(games[2].GameId).Genre == "", "the confirmed manual edit updates one field on the marked games only");
+            Require(games.Take(2).All(game => _database.Metadata.GetDetails(game.GameId) is { ReleaseYear: "2007", GameModes: "Coop fixture" })
+                && _database.Metadata.GetDetails(games[2].GameId).GameModes == "", "the confirmed manual edit updates one field on the marked games only");
         }
 
         async Task CheckSteamImport()

@@ -121,7 +121,9 @@ public partial class ProfilesScreen
                     : T("No se pudo iniciar la búsqueda. Revisa el título.", "Could not start the search. Check the title.");
             }
         };
-        AddButton(T("Editar campos", "Edit fields"), () => ShowMetadataEditor(active, game, returnTo));
+        var edit = new Button { Text = T("Editar campos", "Edit fields") };
+        _content.AddChild(edit);
+        edit.Pressed += () => ShowMetadataEditor(game, edit, () => saved.Text = Summary(_database.Metadata.GetDetails(game.Id)));
         AddButton(T("Volver", "Back"), returnTo);
 
         matches.ItemSelected += _ => ShowCandidate();
@@ -217,34 +219,55 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowMetadataEditor(LauncherProfile active, GameEntry game, Action returnTo)
+    private void ShowMetadataEditor(GameEntry game, Button opener, Action saved)
     {
-        ClearScreen();
-        _back = () => ShowMetadata(active, game, returnTo);
-        AddHeading(T("Editar ficha", "Edit game details"));
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MetadataEditor",
+            T("Editar ficha", "Edit game details"), opener);
+        apply.Text = T("Guardar ficha", "Save details");
         string[] names = MetadataLabels();
         string[] data = _database.Metadata.GetDetails(game.Id).Values();
         var fields = new LineEdit[names.Length];
         for (int index = 0; index < names.Length; index++)
-            fields[index] = AddTextField(names[index], data[index], index == 2 ? 4 : 500);
-        var status = new Label();
-        _content.AddChild(status);
-        AddButton(T("Guardar ficha", "Save details"), () =>
         {
+            var field = (MetadataField)index;
+            string caption = field == MetadataField.ReleaseDate ? names[index] + T(" (AAAA-MM-DD)", " (YYYY-MM-DD)") : names[index];
+            fields[index] = AddTextField(caption, data[index], GameDetails.MaxLength(field), body);
+            fields[index].Name = field.ToString();
+        }
+        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var actions = apply.GetParent();
+        var frame = actions.GetParent();
+        frame.AddChild(status);
+        frame.MoveChild(status, actions.GetIndex());
+        SetFocusCycle([.. fields, apply, cancel]);
+        apply.FocusNeighborLeft = apply.FocusNeighborRight = apply.GetPathTo(cancel);
+        cancel.FocusNeighborLeft = cancel.FocusNeighborRight = cancel.GetPathTo(apply);
+        apply.Pressed += () =>
+        {
+            var values = new string[fields.Length];
+            for (int index = 0; index < fields.Length; index++)
+            {
+                try { values[index] = GameDetails.ValidateValue((MetadataField)index, fields[index].Text); }
+                catch (ArgumentException)
+                {
+                    status.Text = MetadataInputError((MetadataField)index);
+                    fields[index].GrabFocus();
+                    return;
+                }
+            }
             try
             {
-                _database.Metadata.SaveDetails(game.Id, GameDetails.FromValues(fields.Select(field => field.Text).ToArray()));
-                ShowMetadata(active, game, returnTo);
+                _database.Metadata.SaveDetails(game.Id, GameDetails.FromValues(values));
+                saved();
+                dialog.Hide();
             }
             catch (Exception error)
             {
                 GD.PushWarning($"Game details save unavailable ({error.GetType().Name}).");
-                status.Text = T("No se pudo guardar. Si indicas un año, usa cuatro dígitos.",
-                    "Could not save. Enter four digits if you specify a year.");
+                status.Text = T("No se pudo guardar la ficha.", "Could not save the game details.");
             }
-        });
-        AddButton(T("Volver", "Back"), () => ShowMetadata(active, game, returnTo));
-        fields[0].GrabFocus();
+        };
+        OpenPreferencesDialog(dialog, new Vector2I(730, 620), fields[0]);
     }
 
     private string Summary(GameDetails details)
@@ -260,6 +283,22 @@ public partial class ProfilesScreen
     [
         T("Título original", "Original title"), T("Descripción", "Description"), T("Año", "Year"),
         T("Desarrollo", "Developer"), T("Distribución", "Publisher"), T("Género", "Genre"),
-        T("Plataformas publicadas", "Release platforms")
+        T("Plataformas publicadas", "Release platforms"), T("Fecha de publicación", "Release date"),
+        T("Franquicia", "Franchise"), T("Etiquetas", "Tags"), T("Jugadores", "Players"),
+        T("Modos de juego", "Game modes"), T("Idiomas", "Languages"),
+        T("Clasificación de edad", "Age ratings"), T("Dispositivos de entrada", "Input devices"),
+        T("Región", "Region"), T("Formato de distribución", "Distribution format"), T("Número de discos", "Disc count"),
+        T("Identificadores de catálogo", "Catalog IDs"), T("Requisitos del sistema", "System requirements"),
+        T("Espacio requerido", "Required storage"), T("Datos técnicos", "Technical details")
     ];
+
+    private string MetadataInputError(MetadataField field) => field switch
+    {
+        MetadataField.ReleaseYear => T("Escribe un año de cuatro dígitos o deja el campo vacío.", "Enter a four-digit year or leave it blank."),
+        MetadataField.ReleaseDate => T("Escribe una fecha válida en formato AAAA-MM-DD o deja el campo vacío.",
+            "Enter a valid date in YYYY-MM-DD format or leave it blank."),
+        MetadataField.DiscCount => T("Escribe un número de discos mayor que cero o deja el campo vacío.",
+            "Enter a disc count greater than zero or leave it blank."),
+        _ => T("Revisa la longitud del campo.", "Check the field length.")
+    };
 }

@@ -208,7 +208,13 @@ public sealed class MetadataTests : IDisposable
                         "P1705":[{"mainsnak":{"datavalue":{"value":{"text":"Original"}}}}],
                         "P577":[{"rank":"deprecated","mainsnak":{"datavalue":{"value":{"time":"+1995-01-01T00:00:00Z","precision":11}}}},
                           {"rank":"preferred","mainsnak":{"datavalue":{"value":{"time":"+2007-03-11T00:00:00Z","precision":11}}}}],
-                        "P178":[{"mainsnak":{"datavalue":{"value":{"id":"Q4"}}}}]
+                        "P178":[{"mainsnak":{"datavalue":{"value":{"id":"Q4"}}}}],
+                        "P179":[{"mainsnak":{"datavalue":{"value":{"id":"Q13"}}}}],
+                        "P1872":[{"mainsnak":{"datavalue":{"value":{"amount":"+1"}}}}],
+                        "P1873":[{"mainsnak":{"datavalue":{"value":{"amount":"+4"}}}}],
+                        "P404":[{"mainsnak":{"datavalue":{"value":{"id":"Q14"}}}}],
+                        "P908":[{"mainsnak":{"datavalue":{"value":{"id":"Q15"}}}}],
+                        "P437":[{"mainsnak":{"datavalue":{"value":{"id":"Q16"}}}}]
                       }}}}
                     """,
                 "/wiki/Special:EntityData/Q99.json" => """
@@ -217,6 +223,10 @@ public sealed class MetadataTests : IDisposable
                 "/w/rest.php/wikibase/v1/entities/items/Q4/labels" => """
                     {"es":"Equipo","en":"Team"}
                     """,
+                "/w/rest.php/wikibase/v1/entities/items/Q13/labels" => """{"es":"Saga de prueba"}""",
+                "/w/rest.php/wikibase/v1/entities/items/Q14/labels" => """{"es":"Cooperativo"}""",
+                "/w/rest.php/wikibase/v1/entities/items/Q15/labels" => """{"en":"PEGI 12"}""",
+                "/w/rest.php/wikibase/v1/entities/items/Q16/labels" => """{"es":"Descarga digital"}""",
                 _ => throw new InvalidOperationException(path)
             };
         }));
@@ -228,6 +238,88 @@ public sealed class MetadataTests : IDisposable
         Assert.Equal("Original", result.Details.OriginalTitle);
         Assert.Equal("Equipo", result.Details.Developer);
         Assert.Equal("2007", result.Details.ReleaseYear);
+        Assert.Equal("2007-03-11", result.Details.ReleaseDate);
+        Assert.Equal("Saga de prueba", result.Details.Franchise);
+        Assert.Equal("1–4", result.Details.Players);
+        Assert.Equal("Cooperativo", result.Details.GameModes);
+        Assert.Equal("PEGI 12", result.Details.AgeRatings);
+        Assert.Equal("Descarga digital", result.Details.DistributionFormat);
+    }
+
+    [Fact]
+    public async Task WikidataKeepsKnownFieldsAndPausesAfterALabelRequestIsThrottled()
+    {
+        int requests = 0;
+        using var http = new HttpClient(new RoutingHandler(_ => """
+            {"entities":{"Q12":{"labels":{"es":{"value":"Juego"}},"claims":{
+              "P31":[{"mainsnak":{"datavalue":{"value":{"id":"Q7889"}}}}],
+              "P577":[{"mainsnak":{"datavalue":{"value":{"time":"+2007-03-11T00:00:00Z","precision":11}}}}],
+              "P404":[{"mainsnak":{"datavalue":{"value":{"id":"Q14"}}}}]
+            }}}}
+            """, request =>
+            {
+                requests++;
+                return request.RequestUri!.AbsolutePath.EndsWith("/labels", StringComparison.Ordinal);
+            }));
+        var provider = new WikidataGameProvider(http);
+        var lookup = new MetadataLookup("Q12", LauncherLanguage.Spanish);
+        var partial = Assert.Single(await provider.FindAsync(lookup, CancellationToken.None));
+        Assert.Equal("2007-03-11", partial.Details.ReleaseDate);
+        Assert.Equal("", partial.Details.GameModes);
+        await Assert.ThrowsAsync<MetadataThrottledException>(() => provider.FindAsync(lookup, CancellationToken.None));
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public async Task ExpandedDetailsReadLegacyJsonAndPreserveAnExplicitClearThroughApprovalAndBackup()
+    {
+        string path = PathTo("data.sqlite");
+        var database = new LauncherDatabase(path);
+        database.Profiles.CreateAndActivate("Perfil", Settings);
+        long id = Import(database, "Legacy");
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            connection.Open();
+            using (var legacy = connection.CreateCommand())
+            {
+                legacy.CommandText = """
+                    DROP TABLE game_metadata;
+                    CREATE TABLE game_metadata (
+                        game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+                        details TEXT NOT NULL,
+                        manual_fields INTEGER NOT NULL CHECK(manual_fields BETWEEN 0 AND 127),
+                        match_source TEXT
+                    );
+                    PRAGMA user_version=11;
+                    """;
+                legacy.ExecuteNonQuery();
+            }
+            using var command = connection.CreateCommand();
+            command.CommandText = "INSERT INTO game_metadata(game_id,details,manual_fields) VALUES($id,$json,2);";
+            command.Parameters.AddWithValue("$id", id);
+            command.Parameters.AddWithValue("$json", """{"OriginalTitle":"","Description":"Original","ReleaseYear":"","Developer":"","Publisher":"","Genre":"","Platforms":""}""");
+            command.ExecuteNonQuery();
+        }
+        database = new LauncherDatabase(path);
+
+        Assert.Equal("", database.Metadata.GetDetails(id).Franchise);
+        Assert.Throws<ArgumentException>(() => database.Metadata.EditBatch([id], MetadataField.ReleaseDate, "2021-02-29"));
+        Assert.Throws<ArgumentException>(() => database.Metadata.EditBatch([id], MetadataField.DiscCount, "0"));
+        database.Metadata.SaveDetails(id, database.Metadata.GetDetails(id) with { DiscCount = "2", RequiredStorage = "8 GiB" });
+        database.Metadata.EditBatch([id], MetadataField.Franchise, "");
+        database.Metadata.Request(id, "Legacy", LauncherLanguage.Spanish);
+        await database.Metadata.RunNextAsync(Results(Candidate with
+        {
+            Details = Candidate.Details with { Franchise = "Saga", ReleaseDate = "2007-03-11", DiscCount = "5", GameModes = "Cooperativo" }
+        }));
+        Assert.True(database.Metadata.Accept(id, database.Metadata.Review(id)!.Revision, Candidate.SourceId));
+        string backup = PathTo("metadata.plbackup");
+        database.Backups.Export(backup);
+        var restored = new LauncherDatabase(PathTo("restored.sqlite"));
+        restored.Backups.Restore(backup);
+        Assert.Equal(database.Metadata.GetDetails(id), restored.Metadata.GetDetails(id));
+        Assert.True(restored.Metadata.GetDetails(id) is
+            { Description: "Original", Franchise: "", ReleaseDate: "2007-03-11", DiscCount: "2", RequiredStorage: "8 GiB", GameModes: "Cooperativo" });
     }
 
     private static long Import(LauncherDatabase database, string title)
@@ -306,10 +398,10 @@ public sealed class MetadataTests : IDisposable
         }
     }
 
-    private sealed class RoutingHandler(Func<HttpRequestMessage, string> body) : HttpMessageHandler
+    private sealed class RoutingHandler(Func<HttpRequestMessage, string> body, Func<HttpRequestMessage, bool>? throttled = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            Task.FromResult(throttled?.Invoke(request) == true ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) : new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(body(request), System.Text.Encoding.UTF8, "application/json")
             });

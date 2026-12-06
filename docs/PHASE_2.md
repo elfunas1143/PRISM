@@ -17,6 +17,7 @@
 | F2-13 | Dividir una carátula completa en portada, lomo y contraportada | Revisar y corregir dos cortes propuestos, invertir la orientación, guardar las tres piezas en una transacción y conservar la carátula |
 | F2-14 | Reutilizar y limpiar derivados de presentación | Reutilización por contenido y tamaño, cambios de original o edición, recuperación de caché dañada y limpieza sin tocar multimedia ni descargas |
 | F2-15 | Comprimir sin pérdida los archivos administrados nuevos | Comparar bytes y hash antes y después, contabilizar el ahorro sin duplicados y comprobar la lectura de la copia portable |
+| F2-16 | Ampliar los campos compartidos de la ficha | Migrar fichas existentes, editar y confirmar campos nuevos individualmente y en lote, y conservar correcciones y borrados manuales |
 
 ## Primer incremento
 
@@ -46,14 +47,15 @@
 ## Búsqueda y confirmación de metadatos
 
 - F2-06 y F2-09 parciales. Wikidata busca por título o identificador y propone entidades registradas directamente como videojuego. La búsqueda prioriza los textos en el idioma de la aplicación y usa el idioma nativo cuando está identificado. El usuario confirma o descarta las coincidencias. La confirmación completa campos vacíos y conserva el título de la biblioteca y los valores editados, incluso si el usuario los borró deliberadamente.
-- La primera ficha permite editar título original, descripción, año, desarrollo, distribución, género y plataformas publicadas. Se guardan los metadatos aceptados en el respaldo. Las búsquedas transitorias se quedan fuera del respaldo. El servicio pausa los envíos tras un error temporal o un aviso de límite de tráfico.
+- La ficha permite editar 22 campos. A los siete iniciales se suman fecha exacta, franquicia, etiquetas, jugadores, modos, idiomas, clasificación de edad, dispositivos de entrada, región, formato, discos, identificadores, requisitos, espacio y datos técnicos. Los respaldos conservan los datos aceptados y las correcciones manuales. Las búsquedas transitorias quedan fuera.
 - Biblioteca local propone fichas guardadas de otros registros con el mismo título normalizado y muestra plataforma y edición para su revisión. Con ambas fuentes activas, las propuestas se ordenan según las preferencias. Las coincidencias locales disponibles se muestran incluso si Wikidata falla. Se pueden confirmar sugerencias sucesivas para completar campos todavía vacíos.
 - Las consultas usan búsqueda REST, datos enlazados y etiquetas de Wikidata. Se verificaron con el videojuego de prueba Q17185964. Los datos estructurados de Wikidata están disponibles bajo CC0. Siguen pendientes las fuentes de catálogo adicionales, los campos restantes y las imágenes de proveedor. [Acceso a datos de Wikidata](https://www.wikidata.org/wiki/Wikidata:Data_access)
+- Wikidata también propone fecha completa cuando se conoce el día, franquicia o serie, jugadores, modos, idiomas, clasificaciones de edad, dispositivos de entrada, formato y motor cuando el catálogo los ofrece. Si limita las peticiones de etiquetas, la propuesta conserva los datos ya recibidos y el proveedor espera antes de otra consulta. [Propiedades de videojuegos en Wikidata](https://www.wikidata.org/wiki/Wikidata:WikiProject_Video_games/Properties)
 
 ## Operaciones en lote
 
 - F2-10. La pantalla muestra las propuestas listas y permite marcar o desmarcar una por juego. Aplicar lote guarda solo las marcadas en una transacción. Si cambió alguna propuesta desde la revisión, se conserva el estado anterior y se solicita revisar nuevamente. La aprobación conserva los cambios manuales y los campos que ya tienen datos.
-- F2-11. La edición manual permite buscar y marcar juegos, escoger uno de los siete campos de ficha disponibles y revisar los títulos y el valor antes de aplicar. La confirmación está en Cancelar al abrirse. Cada juego mantiene los demás campos. Las consultas posteriores respetan las ediciones intencionales, incluido dejar un campo vacío.
+- F2-11. La edición manual permite buscar y marcar juegos, escoger uno de los campos de ficha disponibles y revisar los títulos y el valor antes de aplicar. La confirmación está en Cancelar al abrirse. Cada juego mantiene los demás campos. Las consultas posteriores respetan las ediciones intencionales, incluido dejar un campo vacío.
 
 ## Edición de imágenes locales
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
@@ -5,7 +6,13 @@ namespace ProjectLauncher.Core;
 
 public enum MetadataMode { OnRequest, Automatic, Disabled }
 public enum MetadataState { Waiting, Ready, Empty, Unavailable, Approved, Dismissed }
-public enum MetadataField { OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms }
+// The ordinal is persisted in the manual field mask. Append new fields without changing existing indices.
+public enum MetadataField
+{
+    OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms,
+    ReleaseDate, Franchise, Tags, Players, GameModes, Languages, AgeRatings, InputDevices, Region,
+    DistributionFormat, DiscCount, CatalogIds, SystemRequirements, RequiredStorage, TechnicalDetails
+}
 
 [Flags]
 public enum MetadataSources { LocalLibrary = 1, Wikidata = 2, All = LocalLibrary | Wikidata }
@@ -21,24 +28,56 @@ public sealed record MetadataPreferences(MetadataMode Mode = MetadataMode.OnRequ
 }
 
 public sealed record GameDetails(string OriginalTitle = "", string Description = "", string ReleaseYear = "",
-    string Developer = "", string Publisher = "", string Genre = "", string Platforms = "")
+    string Developer = "", string Publisher = "", string Genre = "", string Platforms = "",
+    string ReleaseDate = "", string Franchise = "", string Tags = "", string Players = "",
+    string GameModes = "", string Languages = "", string AgeRatings = "", string InputDevices = "",
+    string Region = "", string DistributionFormat = "", string DiscCount = "", string CatalogIds = "",
+    string SystemRequirements = "", string RequiredStorage = "", string TechnicalDetails = "")
 {
-    public string[] Values() => [OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms];
+    private static readonly int FieldCount = Enum.GetValues<MetadataField>().Length;
+
+    public string[] Values() => [OriginalTitle, Description, ReleaseYear, Developer, Publisher, Genre, Platforms,
+        ReleaseDate, Franchise, Tags, Players, GameModes, Languages, AgeRatings, InputDevices, Region,
+        DistributionFormat, DiscCount, CatalogIds, SystemRequirements, RequiredStorage, TechnicalDetails];
 
     public static GameDetails FromValues(IReadOnlyList<string> values)
     {
-        if (values.Count != 7)
+        if (values.Count != FieldCount)
             throw new ArgumentException("Unexpected metadata fields.", nameof(values));
-        return new(values[0], values[1], values[2], values[3], values[4], values[5], values[6]);
+        return new(values[0], values[1], values[2], values[3], values[4], values[5], values[6], values[7], values[8],
+            values[9], values[10], values[11], values[12], values[13], values[14], values[15], values[16], values[17],
+            values[18], values[19], values[20], values[21]);
     }
 
     internal GameDetails Validated()
     {
-        string[] values = Values().Select(value => value.Trim()).ToArray();
-        if (values.Any(value => value.Length > 500)
-            || (values[2].Length != 0 && (values[2].Length != 4 || !values[2].All(char.IsAsciiDigit) || values[2] == "0000")))
-            throw new ArgumentException("Invalid game metadata.");
+        string[] values = Values();
+        for (int index = 0; index < values.Length; index++)
+            values[index] = ValidateValue((MetadataField)index, values[index]);
         return FromValues(values);
+    }
+
+    public static int MaxLength(MetadataField field) => field switch
+    {
+        MetadataField.ReleaseYear => 4,
+        MetadataField.ReleaseDate => 10,
+        MetadataField.DiscCount => 10,
+        _ => 500
+    };
+
+    public static string ValidateValue(MetadataField field, string value)
+    {
+        string trimmed = value.Trim();
+        if (trimmed.Length == 0)
+            return "";
+        bool valid = trimmed.Length <= MaxLength(field) && (field switch
+        {
+            MetadataField.ReleaseYear => trimmed.Length == 4 && trimmed.All(char.IsAsciiDigit) && trimmed != "0000",
+            MetadataField.ReleaseDate => DateOnly.TryParseExact(trimmed, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _),
+            MetadataField.DiscCount => int.TryParse(trimmed, NumberStyles.None, CultureInfo.InvariantCulture, out int count) && count > 0,
+            _ => true
+        });
+        return valid ? trimmed : throw new ArgumentException("Invalid game metadata.", nameof(value));
     }
 }
 
@@ -219,9 +258,7 @@ public sealed class MetadataStore(LauncherDatabase database)
         if (!Enum.IsDefined(field))
             throw new ArgumentOutOfRangeException(nameof(field));
         int index = (int)field;
-        var sample = new GameDetails().Values();
-        sample[index] = value;
-        string next = GameDetails.FromValues(sample).Validated().Values()[index];
+        string next = GameDetails.ValidateValue(field, value);
 
         using var connection = database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);

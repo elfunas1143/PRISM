@@ -83,11 +83,11 @@ public partial class ProfilesScreen
             void Confirm()
             {
                 int column = field.Selected;
-                string newValue = value.Text.Trim();
-                if (column == (int)MetadataField.ReleaseYear && newValue.Length > 0
-                    && (newValue.Length != 4 || !newValue.All(char.IsAsciiDigit) || newValue == "0000"))
+                string newValue;
+                try { newValue = GameDetails.ValidateValue((MetadataField)column, value.Text); }
+                catch (ArgumentException)
                 {
-                    status.Text = T("Escribe un año de cuatro dígitos o deja el campo vacío.", "Enter a four-digit year or leave the field blank.");
+                    status.Text = MetadataInputError((MetadataField)column);
                     value.GrabFocus();
                     return;
                 }

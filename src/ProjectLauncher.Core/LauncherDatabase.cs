@@ -147,6 +147,17 @@ public sealed class LauncherDatabase
         BEGIN
             DELETE FROM game_media_edits WHERE game_id=OLD.game_id AND kind=OLD.kind AND slot=OLD.slot;
         END;
+        """,
+        """
+        CREATE TABLE game_metadata_expanded (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            details TEXT NOT NULL,
+            manual_fields INTEGER NOT NULL CHECK(manual_fields BETWEEN 0 AND 2147483647),
+            match_source TEXT
+        );
+        INSERT INTO game_metadata_expanded SELECT game_id, details, manual_fields, match_source FROM game_metadata;
+        DROP TABLE game_metadata;
+        ALTER TABLE game_metadata_expanded RENAME TO game_metadata;
         """
     ];
 

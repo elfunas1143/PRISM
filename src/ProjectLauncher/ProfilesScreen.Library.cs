@@ -211,9 +211,10 @@ public partial class ProfilesScreen
         _content.AddChild(heading);
     }
 
-    private LineEdit AddTextField(string caption, string value = "", int maxLength = 0)
+    private LineEdit AddTextField(string caption, string value = "", int maxLength = 0, VBoxContainer? parent = null)
     {
-        _content.AddChild(new Label { Text = caption });
+        parent ??= _content;
+        parent.AddChild(new Label { Text = caption });
         var row = new HBoxContainer();
         var field = new LineEdit
         {
@@ -221,7 +222,7 @@ public partial class ProfilesScreen
         };
         row.AddChild(field);
         row.AddChild(TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish));
-        _content.AddChild(row);
+        parent.AddChild(row);
         return field;
     }
 
