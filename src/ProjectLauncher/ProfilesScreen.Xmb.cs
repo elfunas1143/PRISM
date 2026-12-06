@@ -6,22 +6,23 @@ public partial class ProfilesScreen
     private void ShowXmb(LauncherProfile active, string? platform = null, long selected = 0)
     {
         var browser = BeginInterface(active, "XmbBrowser");
-        var (tools, _) = AddInterfaceToolbar(browser, active, LauncherInterface.Xmb);
+        var (tools, library) = AddInterfaceToolbar(browser, active, LauncherInterface.Xmb);
         var selector = new Button { Text = T("Interfaces", "Interfaces") };
         selector.Pressed += () => ShowInterfaceSelector(active, selector);
         tools.AddChild(selector);
         tools.MoveChild(selector, 1);
-        Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, platform, selected);
+        var buttons = tools.GetChildren().OfType<Button>().ToArray();
+        Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, platform, selected, buttons, library);
         ConnectInterfaceToolbar(tools, surface);
-        browser.AddChild(new Label { Text = T("Barra superior · ", "Toolbar · ") + ToolbarShortcut() });
+        browser.AddChild(new Label { Text = T("↑ desde el primer juego · Barra superior", "↑ from the first game · Toolbar") });
         surface.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Xmb, browser, surface, "XmbTutorial",
-            T($"Izquierda y derecha cambian de plataforma. Arriba y abajo recorren sus juegos. Confirma para abrir la ficha. Usa {ToolbarShortcut()} para enfocar la barra superior y abajo para volver.",
-                $"Left and right change platforms. Up and down browse their games. Confirm to open the game details. Use {ToolbarShortcut()} to focus the toolbar and down to return."));
+            T("Pulsa arriba desde el primer juego para enfocar Interfaces. Usa izquierda y derecha para recorrer la barra. Pulsa abajo para regresar al juego o arriba para saltar al último.",
+                "Press up from the first game to focus Interfaces. Use left and right to move along the toolbar. Press down to return to the game or up to jump to the last game."));
     }
 
     private Control BuildXmb(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialPlatform = null, long initialGame = 0)
+        string? initialPlatform = null, long initialGame = 0, Button[]? toolbar = null, Button? libraryButton = null)
     {
         string[] platforms = _library.ListPlatforms().ToArray();
         bool samples = preview && platforms.Length == 0;
@@ -85,6 +86,29 @@ public partial class ProfilesScreen
         int current = 0;
         var categoryIndexes = new int[categorySlots.Length];
         var gameIndexes = new int[gameSlots.Length];
+        if (libraryButton is not null)
+            libraryButton.Pressed += () => ShowLibrary(profile!, returnTo: ReturnToSelection());
+        if (toolbar is not null)
+        {
+            using var outline = new StyleBoxFlat
+            {
+                DrawCenter = false, BorderColor = display.HighContrast ? Colors.Yellow : Colors.LightSkyBlue,
+                BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2
+            };
+            foreach (var button in toolbar)
+            {
+                button.AddThemeStyleboxOverride("focus", outline);
+                button.GuiInput += input =>
+                {
+                    if (!input.IsActionPressed("ui_up", exactMatch: true))
+                        return;
+                    button.AcceptEvent();
+                    if (games.Count > 0 && current != games.Count - 1)
+                        SelectGame(games.Count - 1);
+                    surface.GrabFocus();
+                };
+            }
+        }
 
         for (int index = 0; index < categorySlots.Length; index++)
         {
@@ -122,6 +146,12 @@ public partial class ProfilesScreen
 
         surface.GuiInput += input =>
         {
+            if (toolbar is not null && current == 0 && input.IsActionPressed("ui_up", exactMatch: true))
+            {
+                surface.AcceptEvent();
+                toolbar[0].GrabFocus();
+                return;
+            }
             if (platforms.Length == 0)
                 return;
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
@@ -205,8 +235,14 @@ public partial class ProfilesScreen
             if (preview || games.Count == 0)
                 return;
             var game = games[current];
-            string platform = platforms[category];
-            ShowMetadata(profile!, game, "", () => ShowXmb(profile!, platform, game.Id));
+            ShowMetadata(profile!, game, ReturnToSelection());
+        }
+
+        Action ReturnToSelection()
+        {
+            string? platform = platforms.Length > 0 ? platforms[category] : null;
+            long selected = games.Count > 0 ? games[current].Id : 0;
+            return () => ShowXmb(profile!, platform, selected);
         }
 
         ImageTexture? Art(GameEntry game, ResourceKind kind) => samples ||

@@ -12,7 +12,7 @@ public partial class ProfilesScreen
         tools.AddChild(choose);
         tools.MoveChild(choose, 1);
 
-        var firstFocus = BuildGrid(browser, active, preview: false, page, selected, above: choose);
+        var firstFocus = BuildGrid(browser, active, preview: false, page, selected, above: choose, libraryButton: library);
         if (firstFocus is not null)
             foreach (var button in tools.GetChildren().OfType<Button>())
                 button.FocusNeighborBottom = button.GetPathTo(firstFocus);
@@ -24,7 +24,7 @@ public partial class ProfilesScreen
     }
 
     private Control? BuildGrid(VBoxContainer browser, LauncherProfile? profile, bool preview, int page = 0, long selected = 0,
-        Control? above = null)
+        Control? above = null, Button? libraryButton = null)
     {
         GamePage results = _library.ListPage(page: page);
         bool samples = preview && results.Entries.Count == 0;
@@ -112,6 +112,8 @@ public partial class ProfilesScreen
 
         if (!preview)
         {
+            if (libraryButton is not null)
+                libraryButton.Pressed += OpenLibrary;
             _viewOptions = opener =>
             {
                 var actions = new List<(string Text, Action Run)>();
@@ -127,16 +129,23 @@ public partial class ProfilesScreen
                 if (results.HasMore)
                     actions.Add((T("Página siguiente", "Next page"), () => ShowGrid(profile!, page + 1)));
                 actions.Add((T("Cambiar de interfaz", "Switch interface"), () => ShowInterfaceSelector(profile!, opener)));
-                actions.Add((T("Biblioteca de juegos", "Game library"), () => ShowLibrary(profile!)));
+                actions.Add((T("Biblioteca de juegos", "Game library"), OpenLibrary));
                 ShowGridOptions(opener, actions);
             };
             tiles.ItemActivated += index =>
             {
                 var game = entries[(int)index];
-                ShowMetadata(profile!, game, "", () => ShowGrid(profile!, page, game.Id));
+                ShowMetadata(profile!, game, () => ShowGrid(profile!, page, game.Id));
             };
         }
         return entries.Count > 0 ? tiles : null;
+
+        void OpenLibrary()
+        {
+            int[] selection = tiles.GetSelectedItems();
+            long game = selection.Length > 0 ? entries[selection[0]].Id : 0;
+            ShowLibrary(profile!, returnTo: () => ShowGrid(profile!, page, game));
+        }
 
         void ConnectGridFocus()
         {

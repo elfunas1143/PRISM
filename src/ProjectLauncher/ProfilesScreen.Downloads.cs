@@ -46,16 +46,16 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowLinkDownload(LauncherProfile active, GameEntry game, string search)
+    private void ShowLinkDownload(LauncherProfile active, GameEntry game, Action returnToResources)
     {
         ClearScreen();
-        _back = () => ShowResources(active, game, search);
+        _back = returnToResources;
         AddHeading(T("Añadir enlace HTTPS", "Add HTTPS link"));
         var types = ResourceKinds.Where(kind => active.Settings.Resources.Allows(active.Settings.Interfaces, kind)).ToArray();
         if (types.Length == 0)
         {
             _content.AddChild(new Label { Text = T("Activa algún tipo de recurso en el perfil.", "Enable at least one resource type in the profile.") });
-            AddButton(T("Volver", "Back"), () => ShowResources(active, game, search)).GrabFocus();
+            AddButton(T("Volver", "Back"), returnToResources).GrabFocus();
             return;
         }
 
@@ -66,7 +66,7 @@ public partial class ProfilesScreen
         _content.AddChild(status);
         AddButton(T("Añadir a la cola", "Add to queue"), () => Queue(false));
         AddButton(T("Descargar ahora", "Download now"), () => Queue(true));
-        AddButton(T("Volver", "Back"), () => ShowResources(active, game, search));
+        AddButton(T("Volver", "Back"), returnToResources);
         kindPicker.GrabFocus();
 
         void Queue(bool immediate)
@@ -76,7 +76,7 @@ public partial class ProfilesScreen
                 ResourceKind kind = types[kindPicker.Selected];
                 bool added = _database.Downloads.Enqueue(active.Id, game.Id, kind, url.Text, name.Text, immediate);
                 if (added)
-                    ShowDownloads(active);
+                    ShowDownloads(active, returnToResources);
                 else
                     status.Text = T("Ese enlace ya está en la cola. Puedes iniciarlo desde Descargas.", "That link is already queued. Start it from Downloads.");
             }
@@ -88,10 +88,11 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowDownloads(LauncherProfile active)
+    private void ShowDownloads(LauncherProfile active, Action? returnTo = null)
     {
         ClearScreen();
-        _back = () => ShowProfiles(active);
+        Action close = returnTo ?? (() => ShowProfiles(active));
+        _back = close;
         AddHeading(T("Descargas de recursos", "Resource downloads"));
         var list = new ItemList { CustomMinimumSize = new Vector2(0, 210) };
         var details = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -120,7 +121,7 @@ public partial class ProfilesScreen
                     Refresh();
                 });
         };
-        var back = AddButton(T("Volver", "Back"), () => ShowProfiles(active));
+        var back = AddButton(T("Volver", "Back"), close);
         var timer = new Godot.Timer { WaitTime = 1.5, Autostart = true };
         list.AddChild(timer);
         timer.Timeout += Refresh;

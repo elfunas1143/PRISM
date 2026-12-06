@@ -8,6 +8,6 @@ Inspiración PS3. Fila horizontal de iconos de consola o colección, nombre deba
 
 La vista abre plataformas y juegos reales de la biblioteca y confirma hacia la ficha. Se muestra el logo o la tarjeta local al seleccionar y el fondo local después de tres segundos. Moverse limpia el fondo y reinicia el temporizador. El fondo base tiene ondas propias, estáticas al reducir movimiento, y un fondo negro con alto contraste. La vista previa reutiliza la navegación y usa juegos de demostración solo si la biblioteca está vacía.
 
-El botón superior o F3 lleva el foco a Interfaces en la barra superior. Izquierda y derecha recorren Interfaces, Biblioteca y Menú. Abajo devuelve el foco al juego seleccionado. Si el botón superior se usa para confirmar o volver, el mando usa L3 para la barra. La lista mantiene la navegación circular.
+Arriba desde el primer juego enfoca Interfaces con la cruceta, el stick o el teclado. Izquierda y derecha recorren Interfaces, Biblioteca y Menú con un contorno de foco visible. Abajo devuelve el foco al juego seleccionado. Arriba desde la barra lleva al último juego de la plataforma, y abajo desde el último vuelve al primero. El botón superior y F3 siguen como atajos. Si el botón superior se usa para confirmar o volver, el atajo del mando es L3.
 
 Quedan pendientes los iconos específicos de consolas, las colecciones personalizadas, la música, la personalización de colores, la presentación 3D y el lanzamiento.

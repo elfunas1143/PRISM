@@ -458,8 +458,8 @@ public partial class ProfilesScreen
             Require(title.Text == "Test game 00", "XMB opens on the first platform with sorted games");
             var surface = FindChildrenIn<PanelContainer>(browser).Single(node => node.Name == "XmbNavigation");
             var toolbar = browser.GetChildren().OfType<HBoxContainer>().First().GetChildren().OfType<Button>().ToArray();
-            await Tap(JoyButton.Y);
-            Require(toolbar[0].HasFocus(), "the options button takes XMB focus to Interfaces");
+            await Tap(JoyButton.DpadUp);
+            Require(toolbar[0].HasFocus() && title.Text == "Test game 00", "up from the first XMB game reaches Interfaces directly");
             await Tap((JoyButton)_controls.Confirm);
             Require(GetChildren().OfType<PopupPanel>().Any(dialog => dialog.Name == "InterfaceSelector" && dialog.Visible), "the toolbar Interfaces button opens its chooser");
             await Tap((JoyButton)_controls.Back);
@@ -470,6 +470,15 @@ public partial class ProfilesScreen
             Require(toolbar[2].HasFocus(), "right reaches Menu in the XMB toolbar");
             await Tap(JoyButton.DpadDown);
             Require(surface.HasFocus() && title.Text == "Test game 00", "down returns to the same XMB game");
+            await MoveStick(JoyAxis.LeftY, -1);
+            Require(toolbar[0].HasFocus(), "the left stick can enter the XMB toolbar directly");
+            await MoveStick(JoyAxis.LeftX, 1);
+            Require(toolbar[1].HasFocus(), "the left stick reaches Library from Interfaces");
+            await MoveStick(JoyAxis.LeftY, 1);
+            Require(surface.HasFocus(), "the left stick returns from the toolbar to the game list");
+            await Tap(JoyButton.Y);
+            Require(toolbar[0].HasFocus(), "the options button remains a shortcut to Interfaces");
+            await Tap(JoyButton.DpadDown);
             var regularControls = _controls;
             ApplyControls(regularControls with { Confirm = FaceButton.Top });
             await Tap(JoyButton.LeftStick);
@@ -477,7 +486,8 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadDown);
             ApplyControls(regularControls);
             await Tap(JoyButton.DpadUp);
-            Require(title.Text == "Test game 24", "up wraps to the last game in its platform");
+            await Tap(JoyButton.DpadUp);
+            Require(surface.HasFocus() && title.Text == "Test game 24", "up from the toolbar wraps to the last game in its platform");
             await Tap(JoyButton.DpadDown);
             Require(title.Text == "Test game 00", "down wraps to the first game in its platform");
             ulong started = Time.GetTicksMsec();
@@ -494,8 +504,35 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "XmbBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "XmbSelectedTitle" && label.Text == windows.Title),
                 "returning from details restores the XMB selection");
+            await Tap(JoyButton.DpadUp);
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == T("Biblioteca de juegos", "Game library")), "the XMB Library button opens the shared library");
+            FindChildrenIn<LineEdit>(_content).Single().Text = "Test game";
+            await FocusAndConfirm("Buscar", "Search");
+            await FocusAndConfirm("Recursos del juego", "Game resources");
+            await Tap((JoyButton)_controls.Back);
+            Require(FindChildrenIn<LineEdit>(_content).Single().Text == "Test game", "returning from resources restores the library search");
+            await Tap((JoyButton)_controls.Back);
+            Require(_interfaceBrowser?.Name == "XmbBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "XmbSelectedTitle" && label.Text == windows.Title),
+                "leaving the shared library restores the game and platform in XMB");
+            await Tap(JoyButton.DpadUp);
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == T("Perfiles locales", "Local profiles")), "the XMB Menu button opens local profiles");
             ShowStartupInterface(profile);
             Require(_interfaceBrowser?.Name == "XmbBrowser", "the startup preference opens XMB");
+        }
+
+        async Task MoveStick(JoyAxis axis, float direction)
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = direction });
+            Input.FlushBufferedEvents();
+            await Frame();
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = 0 });
+            Input.FlushBufferedEvents();
+            await Frame();
         }
 
         async Task CheckShelf()

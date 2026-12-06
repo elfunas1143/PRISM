@@ -77,12 +77,11 @@ public partial class ProfilesScreen
             SetPreferencesFocus(apply, cancel, mode, local, remote, priority);
         }
     }
-    private void ShowMetadata(LauncherProfile active, GameEntry game, string search, Action? returnTo = null)
+    private void ShowMetadata(LauncherProfile active, GameEntry game, Action returnTo)
     {
         ClearScreen();
         _interfaceShortcut = true;
-        Action close = returnTo ?? (() => ShowLibrary(active, search));
-        _back = close;
+        _back = returnTo;
         AddHeading(T("Ficha y metadatos", "Game details and metadata"));
         _content.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
         var saved = new Label
@@ -122,8 +121,8 @@ public partial class ProfilesScreen
                     : T("No se pudo iniciar la búsqueda. Revisa el título.", "Could not start the search. Check the title.");
             }
         };
-        AddButton(T("Editar campos", "Edit fields"), () => ShowMetadataEditor(active, game, search, close));
-        AddButton(T("Volver", "Back"), close);
+        AddButton(T("Editar campos", "Edit fields"), () => ShowMetadataEditor(active, game, returnTo));
+        AddButton(T("Volver", "Back"), returnTo);
 
         matches.ItemSelected += _ => ShowCandidate();
         apply.Pressed += () =>
@@ -218,10 +217,10 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowMetadataEditor(LauncherProfile active, GameEntry game, string search, Action returnTo)
+    private void ShowMetadataEditor(LauncherProfile active, GameEntry game, Action returnTo)
     {
         ClearScreen();
-        _back = () => ShowMetadata(active, game, search, returnTo);
+        _back = () => ShowMetadata(active, game, returnTo);
         AddHeading(T("Editar ficha", "Edit game details"));
         string[] names = MetadataLabels();
         string[] data = _database.Metadata.GetDetails(game.Id).Values();
@@ -235,7 +234,7 @@ public partial class ProfilesScreen
             try
             {
                 _database.Metadata.SaveDetails(game.Id, GameDetails.FromValues(fields.Select(field => field.Text).ToArray()));
-                ShowMetadata(active, game, search, returnTo);
+                ShowMetadata(active, game, returnTo);
             }
             catch (Exception error)
             {
@@ -244,7 +243,7 @@ public partial class ProfilesScreen
                     "Could not save. Enter four digits if you specify a year.");
             }
         });
-        AddButton(T("Volver", "Back"), () => ShowMetadata(active, game, search, returnTo));
+        AddButton(T("Volver", "Back"), () => ShowMetadata(active, game, returnTo));
         fields[0].GrabFocus();
     }
 

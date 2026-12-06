@@ -62,7 +62,6 @@ public partial class ProfilesScreen
         heading.AddThemeFontSizeOverride("font_size", HeadingSize);
         tools.AddChild(heading);
         var library = new Button { Text = T("Biblioteca", "Library") };
-        library.Pressed += () => ShowLibrary(active);
         tools.AddChild(library);
         var menu = new Button { Text = T("Menú", "Menu") };
         menu.Pressed += () => ShowProfiles(active);

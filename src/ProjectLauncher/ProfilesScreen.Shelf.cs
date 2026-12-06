@@ -11,12 +11,12 @@ public partial class ProfilesScreen
     private void ShowShelf(LauncherProfile active, string? initialPlatform = null, long initialGame = 0)
     {
         var browser = BeginInterface(active, "ShelfBrowser");
-        var (tools, _) = AddInterfaceToolbar(browser, active, LauncherInterface.Shelf);
+        var (tools, library) = AddInterfaceToolbar(browser, active, LauncherInterface.Shelf);
         var selector = new Button { Text = T("Interfaces", "Interfaces") };
         selector.Pressed += () => ShowInterfaceSelector(active, selector);
         tools.AddChild(selector);
         tools.MoveChild(selector, 1);
-        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialPlatform, initialGame);
+        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialPlatform, initialGame, library);
         ConnectInterfaceToolbar(tools, surface);
         surface.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Shelf, browser, surface, "ShelfTutorial",
@@ -25,7 +25,7 @@ public partial class ProfilesScreen
     }
 
     private Control BuildShelf(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialPlatform = null, long initialGame = 0)
+        string? initialPlatform = null, long initialGame = 0, Button? libraryButton = null)
     {
         var rows = _library.CountByPlatform().ToArray();
         bool samples = preview && rows.Length == 0;
@@ -92,6 +92,8 @@ public partial class ProfilesScreen
         Vector2? dragOrigin = null;
         Vector2 dragTravel = Vector2.Zero;
         bool dragged = false;
+        if (libraryButton is not null)
+            libraryButton.Pressed += () => ShowLibrary(profile!, returnTo: ReturnToSelection());
 
         if (rows.Length > 0 && initialGame != 0)
         {
@@ -217,9 +219,15 @@ public partial class ProfilesScreen
         {
             if (preview || rows.Length == 0)
                 return;
-            string platform = rows[row].Name;
             GameEntry game = Entries(row)[column];
-            ShowMetadata(profile!, game, "", () => ShowShelf(profile!, platform, game.Id));
+            ShowMetadata(profile!, game, ReturnToSelection());
+        }
+
+        Action ReturnToSelection()
+        {
+            string? platform = rows.Length > 0 ? rows[row].Name : null;
+            long game = rows.Length > 0 ? Entries(row)[column].Id : 0;
+            return () => ShowShelf(profile!, platform, game);
         }
 
         void Render()

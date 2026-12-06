@@ -4,16 +4,18 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
-    private void ShowLibrary(LauncherProfile active, string search = "", int page = 0)
+    private void ShowLibrary(LauncherProfile active, string search = "", int page = 0, Action? returnTo = null)
     {
         var results = _library.ListPage(search, page);
         ClearScreen();
         _interfaceShortcut = true;
-        _back = () => ShowProfiles(active);
+        Action close = returnTo ?? (() => ShowProfiles(active));
+        Action reopen = () => ShowLibrary(active, search, page, returnTo);
+        _back = close;
         AddHeading(T("Biblioteca de juegos", "Game library"));
         var query = AddTextField(T("Buscar por título", "Search by title"), search, 160);
-        query.TextSubmitted += text => ShowLibrary(active, text);
-        AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text));
+        query.TextSubmitted += text => ShowLibrary(active, text, returnTo: returnTo);
+        AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text, returnTo: returnTo));
 
         var list = new ItemList { CustomMinimumSize = new Vector2(0, 240) };
         foreach (GameEntry game in results.Entries)
@@ -36,8 +38,8 @@ public partial class ProfilesScreen
         var pagination = new HBoxContainer();
         var previousPage = new Button { Text = T("Anterior", "Previous"), Disabled = page == 0 };
         var nextPage = new Button { Text = T("Siguiente", "Next"), Disabled = !results.HasMore };
-        previousPage.Pressed += () => ShowLibrary(active, search, page - 1);
-        nextPage.Pressed += () => ShowLibrary(active, search, page + 1);
+        previousPage.Pressed += () => ShowLibrary(active, search, page - 1, returnTo);
+        nextPage.Pressed += () => ShowLibrary(active, search, page + 1, returnTo);
         pagination.AddChild(previousPage);
         pagination.AddChild(new Label { Text = (page + 1).ToString() });
         pagination.AddChild(nextPage);
@@ -47,49 +49,49 @@ public partial class ProfilesScreen
         {
             int[] selected = list.GetSelectedItems();
             if (selected.Length > 0)
-                ShowTitleEditor(active, results.Entries[selected[0]], search);
+                ShowTitleEditor(results.Entries[selected[0]], reopen);
         });
         edit.Disabled = list.ItemCount == 0;
         var metadata = AddButton(T("Ficha y metadatos", "Game details and metadata"), () =>
         {
             int[] selected = list.GetSelectedItems();
             if (selected.Length > 0)
-                ShowMetadata(active, results.Entries[selected[0]], search);
+                ShowMetadata(active, results.Entries[selected[0]], reopen);
         });
         metadata.Disabled = list.ItemCount == 0;
         var resources = AddButton(T("Recursos del juego", "Game resources"), () =>
         {
             int[] selected = list.GetSelectedItems();
             if (selected.Length > 0)
-                ShowResources(active, results.Entries[selected[0]], search);
+                ShowResources(active, results.Entries[selected[0]], reopen);
         });
         resources.Disabled = list.ItemCount == 0;
-        list.ItemActivated += index => ShowTitleEditor(active, results.Entries[(int)index], search);
-        var import = AddButton(T("Añadir juego", "Add game"), () => ShowImportMenu(active));
-        AddButton(T("Volver a perfiles", "Back to profiles"), () => ShowProfiles(active));
+        list.ItemActivated += index => ShowTitleEditor(results.Entries[(int)index], reopen);
+        var import = AddButton(T("Añadir juego", "Add game"), () => ShowImportMenu(reopen));
+        AddButton(returnTo is null ? T("Volver a perfiles", "Back to profiles") : T("Volver a la interfaz", "Back to interface"), close);
         if (list.ItemCount > 0)
             list.GrabFocus();
         else
             import.GrabFocus();
     }
 
-    private void ShowImportMenu(LauncherProfile active)
+    private void ShowImportMenu(Action returnToLibrary)
     {
         ClearScreen();
-        _back = () => ShowLibrary(active);
+        _back = returnToLibrary;
         AddHeading(T("Importación manual", "Manual import"));
-        var first = AddButton(T("Ejecutable o acceso directo", "Executable or shortcut"), () => ShowImport(active, GameSource.Windows));
-        AddButton(T("ROM o imagen de disco", "ROM or disk image"), () => ShowImport(active, GameSource.Rom));
-        AddButton(T("Carpeta de ROM", "ROM folder"), () => ShowImport(active, GameSource.Rom, folder: true));
-        AddButton(T("Enlace cloud", "Cloud link"), () => ShowImport(active, GameSource.Cloud));
-        AddButton(T("Volver", "Back"), () => ShowLibrary(active));
+        var first = AddButton(T("Ejecutable o acceso directo", "Executable or shortcut"), () => ShowImport(GameSource.Windows, returnToLibrary));
+        AddButton(T("ROM o imagen de disco", "ROM or disk image"), () => ShowImport(GameSource.Rom, returnToLibrary));
+        AddButton(T("Carpeta de ROM", "ROM folder"), () => ShowImport(GameSource.Rom, returnToLibrary, folder: true));
+        AddButton(T("Enlace cloud", "Cloud link"), () => ShowImport(GameSource.Cloud, returnToLibrary));
+        AddButton(T("Volver", "Back"), returnToLibrary);
         first.GrabFocus();
     }
 
-    private void ShowImport(LauncherProfile active, GameSource source, bool folder = false)
+    private void ShowImport(GameSource source, Action returnToLibrary, bool folder = false)
     {
         ClearScreen();
-        _back = () => ShowImportMenu(active);
+        _back = () => ShowImportMenu(returnToLibrary);
         AddHeading(folder ? T("Importar carpeta de ROM", "Import ROM folder") : source switch
         {
             GameSource.Windows => T("Importar juego de Windows", "Import Windows game"),
@@ -117,7 +119,7 @@ public partial class ProfilesScreen
         _content.AddChild(status);
         var submit = new Button { Text = T("Importar", "Import") };
         _content.AddChild(submit);
-        var back = AddButton(T("Volver a la biblioteca", "Back to library"), () => ShowLibrary(active));
+        var back = AddButton(T("Volver a la biblioteca", "Back to library"), returnToLibrary);
         submit.Pressed += async () =>
         {
             string value = location.Text;
@@ -151,7 +153,7 @@ public partial class ProfilesScreen
             finally
             {
                 submit.Disabled = back.Disabled = false;
-                _back = () => ShowImportMenu(active);
+                _back = () => ShowImportMenu(returnToLibrary);
                 back.GrabFocus();
             }
         };
@@ -159,10 +161,10 @@ public partial class ProfilesScreen
         location.GrabFocus();
     }
 
-    private void ShowTitleEditor(LauncherProfile active, GameEntry entry, string search)
+    private void ShowTitleEditor(GameEntry entry, Action returnToLibrary)
     {
         ClearScreen();
-        _back = () => ShowLibrary(active, search);
+        _back = returnToLibrary;
         AddHeading(T("Editar título", "Edit title"));
         var title = AddTextField(T("Título", "Title"), entry.Title, 160);
         var status = new Label();
@@ -172,7 +174,7 @@ public partial class ProfilesScreen
             try
             {
                 _library.UpdateTitle(entry.Id, title.Text);
-                ShowLibrary(active, search);
+                returnToLibrary();
             }
             catch (Exception error)
             {
@@ -180,7 +182,7 @@ public partial class ProfilesScreen
                 status.Text = T("No se pudo guardar. Escribe un título válido.", "Could not save. Enter a valid title.");
             }
         });
-        AddButton(T("Volver", "Back"), () => ShowLibrary(active, search));
+        AddButton(T("Volver", "Back"), returnToLibrary);
         title.GrabFocus();
     }
 

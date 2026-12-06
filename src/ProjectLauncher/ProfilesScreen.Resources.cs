@@ -6,10 +6,11 @@ public partial class ProfilesScreen
 {
     private static readonly ResourceKind[] ResourceKinds = Enum.GetValues<ResourceKind>();
 
-    private void ShowResources(LauncherProfile active, GameEntry game, string search)
+    private void ShowResources(LauncherProfile active, GameEntry game, Action returnToLibrary)
     {
         ClearScreen();
-        _back = () => ShowLibrary(active, search);
+        _back = returnToLibrary;
+        Action reopen = () => ShowResources(active, game, returnToLibrary);
         AddHeading(T("Recursos del juego", "Game resources"));
         _content.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
         var resources = _database.Resources.List(game.Id);
@@ -22,8 +23,8 @@ public partial class ProfilesScreen
         if (list.ItemCount > 0)
             list.Select(0);
 
-        var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(active, game, search));
-        AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, search));
+        var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(game, reopen));
+        AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, reopen));
         var remove = AddButton(T("Quitar recurso", "Remove resource"), () =>
         {
             int[] selected = list.GetSelectedItems();
@@ -38,7 +39,7 @@ public partial class ProfilesScreen
                     try
                     {
                         _database.Resources.Remove(game.Id, item.Kind, item.Slot);
-                        ShowResources(active, game, search);
+                        reopen();
                     }
                     catch (Exception error)
                     {
@@ -48,14 +49,14 @@ public partial class ProfilesScreen
                 });
         });
         remove.Disabled = list.ItemCount == 0;
-        AddButton(T("Volver a la biblioteca", "Back to library"), () => ShowLibrary(active, search));
+        AddButton(T("Volver a la biblioteca", "Back to library"), returnToLibrary);
         (list.ItemCount > 0 ? (Control)list : add).GrabFocus();
     }
 
-    private void ShowResourceImport(LauncherProfile active, GameEntry game, string search)
+    private void ShowResourceImport(GameEntry game, Action returnToResources)
     {
         ClearScreen();
-        _back = () => ShowResources(active, game, search);
+        _back = returnToResources;
         AddHeading(T("Añadir recurso local", "Add local resource"));
         var kind = AddOptions(T("Tipo", "Type"), ResourceKinds.Select(ResourceName).ToArray());
         var location = AddTextField(T("Archivo", "File"));
@@ -69,7 +70,7 @@ public partial class ProfilesScreen
         _content.AddChild(status);
         var submit = new Button { Text = T("Guardar recurso", "Save resource") };
         _content.AddChild(submit);
-        var back = AddButton(T("Volver", "Back"), () => ShowResources(active, game, search));
+        var back = AddButton(T("Volver", "Back"), returnToResources);
         submit.Pressed += async () =>
         {
             string file = location.Text.Trim();
@@ -80,7 +81,7 @@ public partial class ProfilesScreen
             try
             {
                 await Task.Run(() => _database.Resources.Import(game.Id, selected, file));
-                ShowResources(active, game, search);
+                returnToResources();
             }
             catch (Exception error)
             {
@@ -88,7 +89,7 @@ public partial class ProfilesScreen
                 status.Text = T("No se pudo copiar el recurso. Revisa el tipo de archivo, su ruta y el espacio disponible.",
                     "Could not copy the resource. Check its file type, path and available space.");
                 submit.Disabled = back.Disabled = browse.Disabled = false;
-                _back = () => ShowResources(active, game, search);
+                _back = returnToResources;
             }
         };
         kind.GrabFocus();
