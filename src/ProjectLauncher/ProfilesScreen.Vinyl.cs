@@ -18,8 +18,9 @@ public partial class ProfilesScreen
         parent.AddChild(root);
         var sleeve = new Node3D { Name = "VinylSleeve" };
         root.AddChild(sleeve);
-        var coverTexture = LoadGridMedia(album.Cover, reduceMotion: true)?.Frames[0];
-        var backTexture = LoadGridMedia(album.Back, reduceMotion: true)?.Frames[0];
+        // A missing cover or back takes the CD's art; the record label never does.
+        var coverTexture = LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0];
+        var backTexture = LoadGridMedia(album.Back ?? album.Cd, reduceMotion: true)?.Frames[0];
         var (main, accent) = CoverColors(coverTexture);
         var card = PhysicalMaterial(contrast ? Colors.White : main.Darkened(0.25f), contrast, 0.85f);
         Box(sleeve, "SleeveBody", new Vector3(SleeveSize, SleeveSize, SleeveDepth), Vector3.Zero, card);

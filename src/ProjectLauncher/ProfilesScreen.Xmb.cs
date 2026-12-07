@@ -488,7 +488,7 @@ public partial class ProfilesScreen
                 subtitle.Text = album is null ? categories[category].Name
                     : openAlbum != 0 ? $"{album.Title} · {current + 1}/{games.Count}"
                     : $"{categories[category].Name} · {MusicKindName(album.Kind)}{(album.Artist.Length > 0 ? " · " + album.Artist : "")}";
-                art.Texture = album is null ? null : LoadGridMedia(album.Cover, reduceMotion: true)?.Frames[0];
+                art.Texture = album is null ? null : LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0];
                 art.Visible = art.Texture is not null;
                 visualizer.Visible = _music.Playing;
                 if (album is not null)

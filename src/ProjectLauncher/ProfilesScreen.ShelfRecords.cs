@@ -137,7 +137,7 @@ public partial class ProfilesScreen
                     {
                         // The chosen sleeve comes out and turns to show its cover, as when flipping through records.
                         sleeve.RotationDegrees = new Vector3(0, SleeveTurn, 0);
-                        if (_owner.LoadGridMedia(album.Cover, reduceMotion: true)?.Frames[0] is { } cover)
+                        if (_owner.LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0] is { } cover)
                             Quad(sleeve, "ShelfSleeveCover", cover, new Vector2(SleeveSize, SleeveSize), new Vector3(SleeveThickness / 2 + 0.003f, 0, 0), new Vector3(0, 90, 0), false);
                         else
                             sleeve.AddChild(new Label3D

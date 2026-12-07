@@ -269,7 +269,7 @@ public partial class ProfilesScreen
                 title.Text = album.Title;
                 facts.Text = string.Join(" · ", new[] { album.Artist, album.Year, MusicKindName(album.Kind), album.Genre,
                     T($"{album.TrackCount} canción(es)", $"{album.TrackCount} song(s)"), MusicTime(album.DurationMs) }.Where(value => value.Length > 0));
-                cover.Texture = LoadGridMedia(album.Cover, reduceMotion: true)?.Frames[0];
+                cover.Texture = LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0];
                 shown = _database.Music.Tracks(album.Id);
             }
             else if (CurrentPlaylist() is { } playlist)

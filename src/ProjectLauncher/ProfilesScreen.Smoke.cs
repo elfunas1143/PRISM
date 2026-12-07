@@ -1301,12 +1301,20 @@ public partial class ProfilesScreen
             Require(Find<RichTextLabel>("MusicStatisticsText").Text.Contains("Northern Lights"), "statistics names the album that was heard");
 
             // The record is inspected: it slides out of its sleeve and is put away with Back.
+            // Only CD art: it dresses the sleeve, while the record gets a label designed from the cover colours.
+            string cdArt = Path.Combine(root, "cd.png");
+            MusicCover(Colors.DarkRed).SavePng(cdArt);
+            _database.Music.SetArt(lightsId, MusicArt.Cd, cdArt);
             await Press("MusicAlbums");
             await Press("MusicInspect");
             var inspection = GetChildren().OfType<Control>().Single(child => child.Name == "VinylInspection");
             var record = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylRecord");
             Require(FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "RecordLabelFront")
-                && FindChildrenIn<SubViewportContainer>(inspection).Single().HasFocus(), "the record inspection shows the sleeve and a generated label");
+                && FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "SleeveFront")
+                && FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "SleeveBack")
+                && FindChildrenIn<Label3D>(inspection).Single(label => label.Name == "RecordLabelTitle").Visible
+                && FindChildrenIn<SubViewportContainer>(inspection).Single().HasFocus(),
+                "CD art covers a sleeve without its own art, and the record keeps a generated label");
             await Tap((JoyButton)_controls.Confirm);
             await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
             Require(record.Position.X > 2, "Confirm takes the record out of the sleeve");
@@ -1315,6 +1323,7 @@ public partial class ProfilesScreen
             Require(record.Position.IsZeroApprox() && IsInstanceValid(inspection) && !inspection.IsQueuedForDeletion(), "Back puts the record away first");
             await Tap((JoyButton)_controls.Back);
             Require(!IsInstanceValid(inspection) || inspection.IsQueuedForDeletion(), "a second Back closes the record inspection");
+            _database.Music.SetArt(lightsId, MusicArt.Cd, null);
 
             // Reclassifying moves the album and its statistics to the other section.
             await Press("MusicEdit");
