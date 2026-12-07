@@ -38,9 +38,11 @@ public partial class ProfilesScreen
         _back = returnTo;
         long profileId = profile.Id;
         var tools = new HBoxContainer();
-        var heading = new Label { Text = T("Música", "Music"), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var heading = new Label { Text = T("Música", "Music"), SizeFlagsHorizontal = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         heading.AddThemeFontSizeOverride("font_size", HeadingSize);
         tools.AddChild(heading);
+        // The tabs have a row of their own and shrink with the window.
+        var tabRow = new HBoxContainer { Name = "MusicTabs" };
         var tabs = new Dictionary<MusicTab, Button>();
         var group = new ButtonGroup();
         foreach (var (key, name, text) in new[]
@@ -52,17 +54,22 @@ public partial class ProfilesScreen
             (MusicTab.Statistics, "MusicStatistics", T("Estadísticas", "Statistics"))
         })
         {
-            var button = new Button { Name = name, Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = key == tab };
+            var button = new Button { Name = name, Text = text, ToggleMode = true, ButtonGroup = group, ButtonPressed = key == tab,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true, TooltipText = text };
             button.Pressed += () => ShowMusic(profile, returnTo, key);
-            tools.AddChild(button);
+            tabRow.AddChild(button);
             tabs[key] = button;
         }
         var import = new Button { Name = "MusicImport", Text = T("Importar…", "Import…") };
         tools.AddChild(import);
+        var settings = new Button { Name = "MusicPreferencesButton", Text = T("Preferencias…", "Preferences…") };
+        settings.Pressed += () => ShowMusicPreferences(profileId, settings);
+        tools.AddChild(settings);
         var back = new Button { Name = "MusicBack", Text = T("Volver", "Back") };
         back.Pressed += returnTo;
         tools.AddChild(back);
         browser.AddChild(tools);
+        browser.AddChild(tabRow);
 
         var searchRow = new HBoxContainer();
         var search = new LineEdit { Name = "MusicSearch", SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -188,7 +195,7 @@ public partial class ProfilesScreen
         (list.ItemCount > 0 ? (Control)list : tabs[tab]).GrabFocus();
         _viewOptions = _ =>
         {
-            if (tools.GetChildren().OfType<Button>().Any(button => button.HasFocus()))
+            if (tools.GetChildren().OfType<Button>().Concat(tabRow.GetChildren().OfType<Button>()).Any(button => button.HasFocus()))
                 list.GrabFocus();
             else
                 tabs[tab].GrabFocus();
