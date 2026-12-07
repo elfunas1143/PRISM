@@ -11,7 +11,7 @@ Para incorporar juegos instalados de Steam, abre **Biblioteca de juegos → Aña
 
 **Añadir juego → Epic Games instalado** permite revisar e importar los juegos detectados en los manifiestos locales de Epic. Puedes activar la actualización automática y usar el filtro **Epic Games** para ver esos juegos.
 
-- **Cuadrícula.** Pulsa abajo desde la última fila para llegar a Ocultar presentación. Izquierda y derecha recorren los botones del pie.
+- **Cuadrícula.** Confirma para jugar. Pulsa abajo desde la última fila para llegar a Ocultar presentación. Izquierda y derecha recorren los botones del pie.
 - **Librero.** Arriba y abajo cambian de estante. Izquierda y derecha recorren la fila. Con el ratón puedes seleccionar directamente o arrastrar para recorrer el mueble.
 - **XMB.** Izquierda y derecha cambian de plataforma. Arriba y abajo recorren sus juegos. Pulsa arriba desde el primer juego para llegar a Interfaces, Biblioteca y Menú. Pulsa abajo desde la barra para volver al juego, o arriba para saltar al último. **F3** y el botón superior del mando también llevan a la barra.
 
@@ -47,7 +47,7 @@ Las coincidencias de Wikidata pueden incluir **Valoraciones externas** e identif
 
 En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coincidencia por juego y aplicarlas juntas. **Editar metadatos en lote** permite elegir los juegos y cambiar un campo común. El diálogo muestra el valor y los juegos incluidos antes de guardar.
 
-En la ficha de cualquier juego, **Jugar** inicia el juego y queda enfocado al abrirla. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
+En Cuadrícula, Librero y XMB, **Confirmar** inicia el juego seleccionado. El botón **Ficha** de la barra superior, y en Cuadrícula también Opciones, abre la ficha del juego, donde **Jugar** es la primera acción. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
 
 Al conectar o desconectar un mando con el programa abierto aparece un aviso breve. **Perfiles locales → Controles** muestra cuántos mandos detecta el programa en ese momento.
 

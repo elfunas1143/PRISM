@@ -6,23 +6,23 @@ public partial class ProfilesScreen
     private void ShowXmb(LauncherProfile active, string? platform = null, long selected = 0)
     {
         var browser = BeginInterface(active, "XmbBrowser");
-        var (tools, library) = AddInterfaceToolbar(browser, active, LauncherInterface.Xmb);
+        var (tools, library, details) = AddInterfaceToolbar(browser, active, LauncherInterface.Xmb);
         var selector = new Button { Text = T("Interfaces", "Interfaces") };
         selector.Pressed += () => ShowInterfaceSelector(active, selector);
         tools.AddChild(selector);
         tools.MoveChild(selector, 1);
         var buttons = tools.GetChildren().OfType<Button>().ToArray();
-        Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, platform, selected, buttons, library);
+        Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, platform, selected, buttons, library, details);
         ConnectInterfaceToolbar(tools, surface);
         browser.AddChild(new Label { Text = T("↑ desde el primer juego · Barra superior", "↑ from the first game · Toolbar") });
         surface.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Xmb, browser, surface, "XmbTutorial",
-            T("Pulsa arriba desde el primer juego para enfocar Interfaces. Usa izquierda y derecha para recorrer la barra. Pulsa abajo para regresar al juego o arriba para saltar al último.",
-                "Press up from the first game to focus Interfaces. Use left and right to move along the toolbar. Press down to return to the game or up to jump to the last game."));
+            T("Confirma para jugar. Pulsa arriba desde el primer juego para enfocar Interfaces. Usa izquierda y derecha para recorrer la barra, donde Ficha abre los datos del juego. Pulsa abajo para regresar al juego o arriba para saltar al último.",
+                "Confirm to play. Press up from the first game to focus Interfaces. Use left and right to move along the toolbar, where Details opens the game information. Press down to return to the game or up to jump to the last game."));
     }
 
     private Control BuildXmb(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialPlatform = null, long initialGame = 0, Button[]? toolbar = null, Button? libraryButton = null)
+        string? initialPlatform = null, long initialGame = 0, Button[]? toolbar = null, Button? libraryButton = null, Button? detailsButton = null)
     {
         string[] platforms = _library.ListPlatforms().ToArray();
         bool samples = preview && platforms.Length == 0;
@@ -31,6 +31,7 @@ public partial class ProfilesScreen
 
         var surface = new PanelContainer { Name = "XmbNavigation", FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill };
         browser.AddChild(surface);
+        Label? launchStatus = preview ? null : AddLaunchStatus(browser);
         var waves = new ColorRect { MouseFilter = MouseFilterEnum.Ignore };
         using (var shader = new Shader { Code = XmbWaves })
         using (var material = new ShaderMaterial { Shader = shader })
@@ -182,6 +183,11 @@ public partial class ProfilesScreen
             title.Text = T("Biblioteca vacía", "Library is empty");
             subtitle.Text = T("Importa juegos desde Biblioteca.", "Import games from Library.");
         }
+        if (detailsButton is not null)
+        {
+            detailsButton.Disabled = platforms.Length == 0;
+            detailsButton.Pressed += () => OpenDetails();
+        }
         return surface;
 
         void MoveCategory(int step)
@@ -232,10 +238,16 @@ public partial class ProfilesScreen
 
         void OpenGame()
         {
+            if (preview || games.Count == 0 || launchStatus is null)
+                return;
+            PlayGame(profile!, games[current], surface, launchStatus, () => { });
+        }
+
+        void OpenDetails()
+        {
             if (preview || games.Count == 0)
                 return;
-            var game = games[current];
-            ShowMetadata(profile!, game, ReturnToSelection());
+            ShowMetadata(profile!, games[current], ReturnToSelection());
         }
 
         Action ReturnToSelection()

@@ -17,12 +17,14 @@ Lanzamiento de juegos EXE, tiendas, emuladores y enlaces cloud, seguimiento de s
 
 ## Estado
 
-- F3-01, F3-02 y F3-06: verificados con pruebas automáticas y regresión de mando. F3-03: implementado sin verificar con los clientes reales de Steam y Epic; el URI de instalación de Epic no está documentado oficialmente. F3-07: suspensión y retorno implementados; el retorno de foco y selección está verificado, la suspensión con pérdida real de foco queda para la prueba manual.
-- F3-04, F3-05, F3-08 y F3-09: pendientes. F3-10: bloqueado por credenciales.
+- F3-01, F3-02 y F3-06: verificados con pruebas automáticas y regresión de mando.
+- F3-03 y F3-07: el usuario confirmó el 2026-12-06 que lanzar juegos reales de Steam y Epic, la suspensión durante la partida y el retorno funcionan correctamente. El URI de instalación de Epic sigue sin prueba con un juego no instalado.
+- F3-08: verificado con la regresión de mando en las tres interfaces.
+- F3-04, F3-05 y F3-09: pendientes. F3-10: bloqueado por credenciales.
 
 ## Decisiones de diseño
 
 - La duración se calcula desde la primera vez que se observa el juego en ejecución hasta la última. Si el launcher se cierra durante la partida, se conserva lo observado hasta ese momento. Un lanzamiento sin proceso observable se registra sin duración. Requisito: no inventar duración.
 - Un juego en ejecución se identifica por el proceso iniciado o, en tiendas y ejecutables con lanzador intermedio, por procesos cuya imagen está dentro de la carpeta de instalación. No se observan carpetas raíz ni carpetas del sistema.
 - Steam usa `steam://rungameid/<AppID>` y `steam://install/<AppID>`. Epic usa el URI del cliente con el espacio de nombres, el ID de catálogo y el nombre de la aplicación guardados al importar.
-- Hasta que el usuario decida el mapeo definitivo, Confirmar en las interfaces abre la ficha y **Jugar** es su primera acción. F3-08 queda pendiente de esa decisión.
+- Decisión del usuario: Confirmar lanza el juego en las tres interfaces. La ficha se abre con el botón **Ficha** de la barra superior y, en Cuadrícula, también desde Opciones.

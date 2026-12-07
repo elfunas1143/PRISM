@@ -34,3 +34,7 @@ El ajuste global se puede anular por juego, incluso para dejarlo explícitamente
 ## 2026-12-06 · Continuidad entre agentes y paso a la fase 3
 
 El usuario alterna entre Codex y Claude Code. AGENTS.md pasa a ser la referencia común y CLAUDE.md remite a él. Se añade docs/HANDOFF.md como estado vivo del trabajo, que se actualiza tras cada bloque significativo. Los pendientes de fase 2 dependen de credenciales, instalaciones de otras tiendas, una unidad exFAT o proveedores opcionales, de modo que el desarrollo continúa con la fase 3 y la fase 2 queda abierta solo por esos puntos. Documentos afectados: AGENTS.md, CLAUDE.md, README.md, HANDOFF.md y PHASE_3.md.
+
+## 2026-12-06 · Confirmar lanza el juego en las interfaces
+
+El usuario decidió que Confirmar inicie el juego directamente en Cuadrícula, Librero y XMB, como piden los requisitos de XMB y Librero. La ficha se abre con el botón **Ficha** de la barra superior de cada interfaz y, en Cuadrícula, también desde Opciones. Biblioteca conserva el acceso a la ficha, donde Jugar sigue siendo la primera acción. Documentos afectados: README.md, PHASE_3.md, INTERFACE_GRID.md, INTERFACE_SHELF.md e INTERFACE_XMB.md.

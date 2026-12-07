@@ -11,21 +11,21 @@ public partial class ProfilesScreen
     private void ShowShelf(LauncherProfile active, string? initialPlatform = null, long initialGame = 0)
     {
         var browser = BeginInterface(active, "ShelfBrowser");
-        var (tools, library) = AddInterfaceToolbar(browser, active, LauncherInterface.Shelf);
+        var (tools, library, details) = AddInterfaceToolbar(browser, active, LauncherInterface.Shelf);
         var selector = new Button { Text = T("Interfaces", "Interfaces") };
         selector.Pressed += () => ShowInterfaceSelector(active, selector);
         tools.AddChild(selector);
         tools.MoveChild(selector, 1);
-        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialPlatform, initialGame, library);
+        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialPlatform, initialGame, library, details);
         ConnectInterfaceToolbar(tools, surface);
         surface.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Shelf, browser, surface, "ShelfTutorial",
-            T($"Arriba y abajo cambian de estante. Izquierda y derecha recorren los juegos. Confirma para abrir la ficha. Usa {ToolbarShortcut()} para enfocar la barra superior.",
-                $"Up and down change shelves. Left and right browse games. Confirm to open the game details. Use {ToolbarShortcut()} to focus the toolbar."));
+            T($"Arriba y abajo cambian de estante. Izquierda y derecha recorren los juegos. Confirma para jugar. Usa {ToolbarShortcut()} para enfocar la barra superior, donde Ficha abre los datos del juego.",
+                $"Up and down change shelves. Left and right browse games. Confirm to play. Use {ToolbarShortcut()} to focus the toolbar, where Details opens the game information."));
     }
 
     private Control BuildShelf(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialPlatform = null, long initialGame = 0, Button? libraryButton = null)
+        string? initialPlatform = null, long initialGame = 0, Button? libraryButton = null, Button? detailsButton = null)
     {
         var rows = _library.CountByPlatform().ToArray();
         bool samples = preview && rows.Length == 0;
@@ -64,8 +64,12 @@ public partial class ProfilesScreen
         details.AddChild(title);
         details.AddChild(platformLabel);
         browser.AddChild(details);
+        Label? launchStatus = null;
         if (!preview)
+        {
             browser.AddChild(new Label { Text = T("Barra superior · ", "Toolbar · ") + ToolbarShortcut() });
+            launchStatus = AddLaunchStatus(browser);
+        }
 
         var rack = new Node3D { Name = "ShelfGeometry" };
         scene.AddChild(rack);
@@ -164,6 +168,11 @@ public partial class ProfilesScreen
 
         surface.Resized += Render;
         Render();
+        if (detailsButton is not null)
+        {
+            detailsButton.Disabled = rows.Length == 0;
+            detailsButton.Pressed += () => OpenDetails();
+        }
         return surface;
 
         IReadOnlyList<GameEntry> Entries(int shelf)
@@ -217,10 +226,16 @@ public partial class ProfilesScreen
 
         void Open()
         {
+            if (preview || rows.Length == 0 || launchStatus is null)
+                return;
+            PlayGame(profile!, Entries(row)[column], surface, launchStatus, () => { });
+        }
+
+        void OpenDetails()
+        {
             if (preview || rows.Length == 0)
                 return;
-            GameEntry game = Entries(row)[column];
-            ShowMetadata(profile!, game, ReturnToSelection());
+            ShowMetadata(profile!, Entries(row)[column], ReturnToSelection());
         }
 
         Action ReturnToSelection()

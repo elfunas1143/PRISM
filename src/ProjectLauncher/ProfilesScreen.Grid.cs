@@ -6,25 +6,25 @@ public partial class ProfilesScreen
     private void ShowGrid(LauncherProfile active, int page = 0, long selected = 0)
     {
         var browser = BeginInterface(active, "GridBrowser");
-        var (tools, library) = AddInterfaceToolbar(browser, active, LauncherInterface.Grid);
+        var (tools, library, details) = AddInterfaceToolbar(browser, active, LauncherInterface.Grid);
         var choose = new Button { Text = T("Opciones", "Options") };
         choose.Pressed += () => _viewOptions?.Invoke(choose);
         tools.AddChild(choose);
         tools.MoveChild(choose, 1);
 
-        var firstFocus = BuildGrid(browser, active, preview: false, page, selected, above: choose, libraryButton: library);
+        var firstFocus = BuildGrid(browser, active, preview: false, page, selected, above: choose, libraryButton: library, detailsButton: details);
         if (firstFocus is not null)
             foreach (var button in tools.GetChildren().OfType<Button>())
                 button.FocusNeighborBottom = button.GetPathTo(firstFocus);
         Control focus = firstFocus ?? library;
         focus.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Grid, browser, focus, "GridTutorial",
-            T("Muévete entre los juegos para ver su presentación y confirma para abrir la ficha. Opciones permite cambiar de página, ajustar la vista o acceder al selector. Usa Biblioteca para importar juegos.",
-                "Move between games to see their presentation and confirm to open the game details. Options lets you change pages, adjust the view or open the interface selector. Use Library to import games."));
+            T("Muévete entre los juegos para ver su presentación y confirma para jugar. Opciones permite abrir la ficha, cambiar de página, ajustar la vista o acceder al selector. Usa Biblioteca para importar juegos.",
+                "Move between games to see their presentation and confirm to play. Options lets you open the game details, change pages, adjust the view or open the interface selector. Use Library to import games."));
     }
 
     private Control? BuildGrid(VBoxContainer browser, LauncherProfile? profile, bool preview, int page = 0, long selected = 0,
-        Control? above = null, Button? libraryButton = null)
+        Control? above = null, Button? libraryButton = null, Button? detailsButton = null)
     {
         GamePage results = _library.ListPage(page: page);
         bool samples = preview && results.Entries.Count == 0;
@@ -114,6 +114,12 @@ public partial class ProfilesScreen
         {
             if (libraryButton is not null)
                 libraryButton.Pressed += OpenLibrary;
+            var launchStatus = AddLaunchStatus(browser);
+            if (detailsButton is not null)
+            {
+                detailsButton.Disabled = entries.Count == 0;
+                detailsButton.Pressed += OpenDetails;
+            }
             _viewOptions = opener =>
             {
                 var actions = new List<(string Text, Action Run)>();
@@ -130,15 +136,22 @@ public partial class ProfilesScreen
                     actions.Add((T("Página siguiente", "Next page"), () => ShowGrid(profile!, page + 1)));
                 actions.Add((T("Cambiar de interfaz", "Switch interface"), () => ShowInterfaceSelector(profile!, opener)));
                 actions.Add((T("Biblioteca de juegos", "Game library"), OpenLibrary));
+                if (entries.Count > 0)
+                    actions.Add((T("Ficha del juego", "Game details"), OpenDetails));
                 ShowGridOptions(opener, actions);
             };
-            tiles.ItemActivated += index =>
-            {
-                var game = entries[(int)index];
-                ShowMetadata(profile!, game, () => ShowGrid(profile!, page, game.Id));
-            };
+            tiles.ItemActivated += index => PlayGame(profile!, entries[(int)index], tiles, launchStatus, () => { });
         }
         return entries.Count > 0 ? tiles : null;
+
+        void OpenDetails()
+        {
+            int[] selection = tiles.GetSelectedItems();
+            if (selection.Length == 0)
+                return;
+            var game = entries[selection[0]];
+            ShowMetadata(profile!, game, () => ShowGrid(profile!, page, game.Id));
+        }
 
         void OpenLibrary()
         {

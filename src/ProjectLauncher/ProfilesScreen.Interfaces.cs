@@ -55,7 +55,7 @@ public partial class ProfilesScreen
         return browser;
     }
 
-    private (HBoxContainer Tools, Button Library) AddInterfaceToolbar(VBoxContainer browser, LauncherProfile active, LauncherInterface type)
+    private (HBoxContainer Tools, Button Library, Button Details) AddInterfaceToolbar(VBoxContainer browser, LauncherProfile active, LauncherInterface type)
     {
         var tools = new HBoxContainer();
         var heading = new Label { Text = InterfaceName(type), SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -66,8 +66,11 @@ public partial class ProfilesScreen
         var menu = new Button { Text = T("Menú", "Menu") };
         menu.Pressed += () => ShowProfiles(active);
         tools.AddChild(menu);
+        // Confirm launches the selected game, so its details have their own entry point.
+        var details = new Button { Name = "InterfaceDetails", Text = T("Ficha", "Details") };
+        tools.AddChild(details);
         browser.AddChild(tools);
-        return (tools, library);
+        return (tools, library, details);
     }
 
     private void ConnectInterfaceToolbar(HBoxContainer tools, Control surface)

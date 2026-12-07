@@ -13,6 +13,15 @@ public partial class ProfilesScreen
     private bool _gameRunning;
     private bool _awaitingReturn;
     private bool _renderSuspended;
+    // The controller regression replaces this to record shell launches instead of opening browsers or stores.
+    private Func<LaunchPlan, LaunchResult> _startGame = GameLauncher.Start;
+
+    private Label AddLaunchStatus(Control parent)
+    {
+        var status = new Label { Name = "InterfaceLaunchStatus", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        parent.AddChild(status);
+        return status;
+    }
 
     private Button AddPlayButton(LauncherProfile active, GameEntry game, Label status, Label stats)
     {
@@ -33,7 +42,7 @@ public partial class ProfilesScreen
         return play;
     }
 
-    private void PlayGame(LauncherProfile active, GameEntry game, Button opener, Label status, Action refreshStats)
+    private void PlayGame(LauncherProfile active, GameEntry game, Control opener, Label status, Action refreshStats)
     {
         if (_gameRunning)
         {
@@ -43,7 +52,7 @@ public partial class ProfilesScreen
         LaunchResult result;
         try
         {
-            result = GameLauncher.Start(GameLauncher.Plan(game));
+            result = _startGame(GameLauncher.Plan(game));
         }
         catch (Exception error)
         {
@@ -113,7 +122,7 @@ public partial class ProfilesScreen
         });
     }
 
-    private void GameFinished(GameEntry game, Button opener, Label status, Action refreshStats, SessionObservation? observed)
+    private void GameFinished(GameEntry game, Control opener, Label status, Action refreshStats, SessionObservation? observed)
     {
         _gameRunning = false;
         _awaitingReturn = false;

@@ -7,6 +7,15 @@ public partial class ProfilesScreen
     private async Task RunControllerSmoke()
     {
         int device = Enumerable.Range(0, 16).First(id => !Input.GetConnectedJoypads().Contains(id));
+        var shellLaunches = new List<string>();
+        // Links and store URIs are recorded, never handed to Windows; direct programs still start for real.
+        _startGame = plan =>
+        {
+            if (!plan.Ready || !plan.UseShell)
+                return GameLauncher.Start(plan);
+            shellLaunches.Add(plan.Target);
+            return new LaunchResult(plan, null, LaunchProblem.None);
+        };
         try
         {
             await Frame();
@@ -209,7 +218,11 @@ public partial class ProfilesScreen
             await Tap(JoyButton.A);
             Require(!gridPresentation.Visible && gridTiles.HasFocus(), "the controller can hide the presentation and return focus to the grid");
             await Tap(JoyButton.A);
-            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == imported.Title), "confirming a grid tile opens the actual game details");
+            Require(LaunchStatusText().Contains("programa de Windows") || LaunchStatusText().Contains("Windows program"),
+                "confirming a grid tile launches the game and reports a file that cannot run");
+            Require(gridTiles.HasFocus() && _interfaceBrowser is not null, "Grid keeps the selection after a failed launch");
+            await OpenInterfaceDetails();
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == imported.Title), "the Grid Details button opens the actual game details");
             await Tap(JoyButton.B);
             Require(_interfaceBrowser is not null, "returning from game details restores Grid");
             await Tap(JoyButton.Start);
@@ -385,6 +398,16 @@ public partial class ProfilesScreen
         {
             GD.PushError(error.ToString());
             GetTree().Quit(1);
+        }
+
+        string LaunchStatusText() => _interfaceBrowser is null ? ""
+            : FindChildrenIn<Label>(_interfaceBrowser).Single(label => label.Name == "InterfaceLaunchStatus").Text;
+
+        async Task OpenInterfaceDetails()
+        {
+            var details = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "InterfaceDetails");
+            details.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
         }
 
         async Task FocusAndConfirm(string spanish, string english)
@@ -572,7 +595,9 @@ public partial class ProfilesScreen
             Require(title.Text == "Test game 00" && background.Texture is null && timer.TimeLeft > 2.5, "changing platform clears the previous artwork and starts a new delay");
             await Tap(JoyButton.DpadLeft);
             await Tap((JoyButton)_controls.Confirm);
-            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == windows.Title), "XMB confirmation opens the game details");
+            Require(LaunchStatusText().Length > 0 && surface.HasFocus(), "XMB confirmation launches the selected game");
+            await OpenInterfaceDetails();
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == windows.Title), "the XMB Details button opens the game details");
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "XmbBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "XmbSelectedTitle" && label.Text == windows.Title),
                 "returning from details restores the XMB selection");
@@ -662,8 +687,12 @@ public partial class ProfilesScreen
                 Require(title.Text == "Test game 02", "mouse selects a game at its projected position in the Shelf");
             }
             var selected = title.Text;
+            int shellBefore = shellLaunches.Count;
             await Tap((JoyButton)_controls.Confirm);
-            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == selected), "Shelf confirms into the real game details");
+            Require(shellLaunches.Count == shellBefore + 1 && shellLaunches[^1].StartsWith("https://example.test/game-", StringComparison.Ordinal)
+                && (LaunchStatusText().Contains("navegador") || LaunchStatusText().Contains("browser")), "Shelf confirmation opens the cloud link of the selected game");
+            await OpenInterfaceDetails();
+            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == selected), "the Shelf Details button opens the real game details");
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "ShelfSelectedTitle" && label.Text == selected),
                 "Shelf restores the selected game after visiting details");
@@ -1009,19 +1038,20 @@ public partial class ProfilesScreen
             await Frame();
             Require(FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedTitle").Text == "LaunchFixture",
                 "XMB selects the game to launch");
+            var surface = FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbNavigation");
+            Require(surface.HasFocus(), "XMB focuses the game to launch");
             await Tap((JoyButton)_controls.Confirm);
-            var play = _content.GetChildren().OfType<Button>().SingleOrDefault(button => button.Name == "PlayGame");
-            Require(play is not null && play.HasFocus() && play.Text is "Jugar" or "Play", "an XMB game opens its details with Play focused");
-            await Tap((JoyButton)_controls.Confirm);
-            Require(_gameRunning || _database.Sessions.Get(active.Id, game.Id).Launches == 1, "Play starts a tracked session");
+            Require(_gameRunning || _database.Sessions.Get(active.Id, game.Id).Launches == 1, "XMB confirmation starts a tracked session directly");
             for (int wait = 0; wait < 100 && _gameRunning; wait++)
                 await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
             await Frame();
-            Require(!_gameRunning && RenderingServer.RenderLoopEnabled && play!.HasFocus(),
-                "the launcher draws again and returns focus to Play when the game ends");
-            var launchStatus = _content.GetChildren().OfType<Label>().Single(label => label.Name == "LaunchStatus");
-            Require(_database.Sessions.Get(active.Id, game.Id) is { Launches: 1, UnmeasuredLaunches: 0 } && launchStatus.Text.Contains("LaunchFixture"),
+            Require(!_gameRunning && RenderingServer.RenderLoopEnabled && surface.HasFocus(),
+                "the launcher draws again and returns focus to the same XMB game when it ends");
+            Require(_database.Sessions.Get(active.Id, game.Id) is { Launches: 1, UnmeasuredLaunches: 0 } && LaunchStatusText().Contains("LaunchFixture"),
                 "the session is recorded with its observed time");
+            await OpenInterfaceDetails();
+            var play = _content.GetChildren().OfType<Button>().SingleOrDefault(button => button.Name == "PlayGame");
+            Require(play is not null && play.HasFocus() && play.Text is "Jugar" or "Play", "XMB Details opens the game with Play focused");
             Require(_content.GetChildren().OfType<Label>().Single(label => label.Name == "PlayStats").Text.Contains(": 1"),
                 "the details show the recorded session");
             Require(File.ReadAllText(Path.Combine(directory, "logs", "launch.log")).Contains($"game {game.Id} | Windows | Play | None"),
