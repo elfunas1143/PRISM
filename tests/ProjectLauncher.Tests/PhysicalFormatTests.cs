@@ -44,6 +44,23 @@ public sealed class PhysicalFormatTests : IDisposable
     }
 
     [Fact]
+    public void RegionAndPackagingIdentifyDistinctCases()
+    {
+        string Format(string console, string region, string edition) => PhysicalFormats.Propose(
+            new GameEntry(1, GameSource.Rom, "game", "Game", console, edition), new GameDetails(Region: region)).Key;
+        Assert.Equal("cd-jewel", Format("PS1", "NTSC-U", ""));
+        Assert.Equal("ps1-longbox", Format("PS1", "NTSC-U", "Long Box"));
+        Assert.Equal("ps1-pal", Format("PS1", "Europa", ""));
+        Assert.Equal("gamecube-jp", Format("GameCube", "Japón", ""));
+        Assert.Equal("ds-eu", Format("DS", "Europe", ""));
+        Assert.Equal("switch-steelbook", Format("Switch", "JP", "SteelBook"));
+        Assert.Equal("steelbook", Format("PS5", "", "SteelBook Edition"));
+        Assert.Equal("pc-bigbox", Format("PC", "", "Big Box"));
+        Assert.Equal("dvd-case", Format("PC", "", "DVD"));
+        Assert.All(PhysicalFormats.All, format => Assert.False(string.IsNullOrWhiteSpace(format.Source)));
+    }
+
+    [Fact]
     public void AssignmentFollowsMetadataAndManualChoice()
     {
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
@@ -63,7 +80,9 @@ public sealed class PhysicalFormatTests : IDisposable
         var manual = formats.Assign(game);
         // The chosen format holds at most its capacity; the proposal stays available to go back to.
         Assert.Equal(("dvd-case", 2, true, "cd-jewel-multi"), (manual.Format.Key, manual.MediaCount, manual.Manual, manual.Proposed.Key));
-        formats.Choose(game.Id, PhysicalFormats.CodeCardKey);
+        formats.Choose(game.Id, PhysicalFormats.CodeCardKey, new PhysicalDimensions(105, 151, 1.5f));
+        Assert.Equal(DimensionSource.Custom, formats.Assign(game).Format.DimensionSource);
+        Assert.Throws<ArgumentOutOfRangeException>(() => formats.Choose(game.Id, "pc-bigbox", new PhysicalDimensions(float.NaN, 150, 10)));
         Assert.Equal(0, formats.Assign(game).MediaCount);
         Assert.Throws<ArgumentException>(() => formats.Choose(game.Id, "floppy"));
 
@@ -73,6 +92,7 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.False(formats.Assign(game).Manual);
         database.Backups.Restore(backup);
         Assert.Equal(PhysicalFormats.CodeCardKey, formats.Assign(game).Format.Key);
+        Assert.Equal(1.5f, formats.Assign(game).Format.Depth);
     }
 
     [Fact]

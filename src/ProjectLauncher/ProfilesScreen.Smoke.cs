@@ -1485,9 +1485,12 @@ public partial class ProfilesScreen
             var choice = FindChildrenIn<OptionButton>(dialog).Single();
             Require(choice.HasFocus() && choice.Selected == 0, "the format dialog starts on the automatic proposal");
             choice.Select(PhysicalFormats.All.ToList().FindIndex(format => format.Key == PhysicalFormats.CodeCardKey) + 1);
+            FindChildrenIn<CheckBox>(dialog).Single(button => button.Name == "CustomDimensions").ButtonPressed = true;
+            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "PhysicalWidth").Text = "147,5";
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            Require(_database.PhysicalFormats.Assign(game).Manual && Part("DecorativeCode") is Label3D code
+            Require(_database.PhysicalFormats.Assign(game).Format is { Width: 147.5f, DimensionSource: DimensionSource.Custom }
+                && Part("DecorativeCode") is Label3D code
                 && code.Text.Contains(PhysicalFormats.DecorativeCode(game.Id)) && Part("BackMetadata") is Label3D back && back.Text.Contains("Fixture Studio")
                 && !Action("InspectionPlay").Disabled && !Action("InspectionOpen").Visible,
                 "a manual format change rebuilds the model as a booklet with metadata, a decorative code and direct play");

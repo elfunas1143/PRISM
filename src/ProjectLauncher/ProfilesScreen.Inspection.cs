@@ -194,15 +194,17 @@ public partial class ProfilesScreen
 
         void BuildCase(PhysicalFormat format, Vector3 size, bool contrast)
         {
-            bool jewel = format.Key.StartsWith("cd-jewel", StringComparison.Ordinal);
+            bool jewel = format.Key.StartsWith("cd-jewel", StringComparison.Ordinal) || format.Key == "ps1-pal";
             bool virtualCase = format.Template == PhysicalTemplate.VirtualCase;
             var shell = PhysicalMaterial(virtualCase ? new Color("27486b") : jewel ? new Color(0.85f, 0.9f, 0.95f, 0.35f) : format.Key switch
             {
                 "switch-case" => new Color("c8202a"),
-                "bluray-game" => new Color("1f4fa8"),
+                "steelbook" or "switch-steelbook" => new Color("a6abb3"),
+                "bluray-game" or "ps3-case" => new Color("1f4fa8"),
                 "gamecube-case" => new Color("1d1d1f"),
                 _ => new Color("16171a")
             }, contrast, jewel ? 0.08f : 0.45f);
+            if (format.Key is "steelbook" or "switch-steelbook") shell.Metallic = 0.85f;
             float half = size.Z / 2;
             var back = Box(model, "CaseBack", new Vector3(size.X, size.Y, half), new Vector3(0, 0, -half / 2), shell);
             Face(model, "BackCover", ResourceKind.BackCover, new Vector2(size.X, size.Y), new Vector3(0, 0, -half - 0.002f), new Vector3(0, 180, 0));
@@ -388,9 +390,15 @@ public partial class ProfilesScreen
                 _ => ""
             };
             string size = $"{format.Width:0.#} × {format.Height:0.#} × {format.Depth:0.#} mm";
-            string pending = format.Verified ? "" : T(" · medidas aproximadas", " · approximate dimensions");
+            string classification = format.DimensionSource switch
+            {
+                DimensionSource.Custom => T("medidas personalizadas", "custom dimensions"),
+                DimensionSource.Verified => T("medidas verificadas", "verified dimensions"),
+                _ => T("medidas aproximadas", "approximate dimensions")
+            };
+            string reference = format.DimensionSource == DimensionSource.Custom ? T("Usuario", "User") : format.Source;
             string source = modelFile is null ? T("Modelo procedural", "Procedural model") : T($"Modelo 3D: {Path.GetFileName(modelFile)}", $"3D model: {Path.GetFileName(modelFile)}");
-            return $"{format.Name(_language)} ({origin}){mediaText}\n{size}{pending}\n{source}";
+            return $"{format.Name(_language)} ({origin}){mediaText}\n{size} · {classification}\n{T("Fuente", "Source")}: {reference}\n{source}";
         }
 
         Texture2D? FindArt(ResourceKind kind) =>
@@ -593,16 +601,64 @@ public partial class ProfilesScreen
                 choice.AddItem(format.Name(_language));
             choice.Select(assignment.Manual ? PhysicalFormats.All.ToList().FindIndex(format => format.Key == assignment.Format.Key) + 1 : 0);
             body.AddChild(choice);
+            var custom = new CheckBox { Name = "CustomDimensions", Text = T("Usar medidas personalizadas", "Use custom dimensions"),
+                ButtonPressed = assignment.Format.DimensionSource == DimensionSource.Custom };
+            body.AddChild(custom);
+            var fields = new VBoxContainer { Visible = custom.ButtonPressed };
+            body.AddChild(fields);
+            var fieldRoute = new List<Control>();
+            LineEdit Dimension(string name, string caption, float initial)
+            {
+                var row = new HBoxContainer();
+                fields.AddChild(row);
+                row.AddChild(new Label { Text = caption + " (mm)" });
+                var field = new LineEdit { Name = name, Text = initial.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                    AccessibilityName = caption, MaxLength = 12, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                row.AddChild(field);
+                var keyboard = TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish);
+                row.AddChild(keyboard);
+                fieldRoute.Add(field);
+                fieldRoute.Add(keyboard);
+                return field;
+            }
+            var width = Dimension("PhysicalWidth", T("Ancho", "Width"), assignment.Format.Width);
+            var height = Dimension("PhysicalHeight", T("Alto", "Height"), assignment.Format.Height);
+            var depth = Dimension("PhysicalDepth", T("Grosor", "Depth"), assignment.Format.Depth);
+            var error = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            fields.AddChild(error);
+            void UpdateRoute()
+            {
+                fields.Visible = custom.ButtonPressed;
+                SetFocusCycle([choice, custom, .. (custom.ButtonPressed ? fieldRoute : []), apply, cancel]);
+            }
+            PhysicalFormat Selected() => choice.Selected <= 0 ? assignment.Proposed : PhysicalFormats.All[choice.Selected - 1];
+            choice.ItemSelected += _ =>
+            {
+                if (custom.ButtonPressed) return;
+                var format = Selected();
+                width.Text = format.Width.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                height.Text = format.Height.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                depth.Text = format.Depth.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            };
+            custom.Toggled += _ => UpdateRoute();
+            static float Parse(LineEdit field) => float.TryParse(field.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out float value) ? value : 0;
             apply.Pressed += () =>
             {
-                _database.PhysicalFormats.Choose(game.Id, choice.Selected <= 0 ? null : PhysicalFormats.All[choice.Selected - 1].Key);
+                var dimensions = custom.ButtonPressed ? new PhysicalDimensions(Parse(width), Parse(height), Parse(depth)) : null;
+                try { _database.PhysicalFormats.Choose(game.Id, choice.Selected <= 0 ? null : Selected().Key, dimensions); }
+                catch (ArgumentOutOfRangeException)
+                {
+                    error.Text = T("Ancho y alto: 1–600 mm. Grosor: 0,5–600 mm.", "Width and height: 1–600 mm. Depth: 0.5–600 mm.");
+                    return;
+                }
                 assignment = _database.PhysicalFormats.Assign(game);
                 dialog.Hide();
                 Build();
                 SetView(InspectionView.Front);
             };
-            SetPreferencesFocus(apply, cancel, choice);
-            OpenPreferencesDialog(dialog, new Vector2I(520, 300), choice);
+            UpdateRoute();
+            OpenPreferencesDialog(dialog, new Vector2I(680, 520), choice);
         }
 
         void StepBack()

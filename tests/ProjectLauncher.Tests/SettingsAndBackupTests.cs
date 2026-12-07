@@ -125,6 +125,7 @@ public sealed class SettingsAndBackupTests : IDisposable
             using var command = new SqliteCommand("""
                 DROP TABLE interface_tutorials;
                 DROP TABLE manual_positions;
+                DROP TABLE game_physical_dimensions;
                 DROP TABLE game_physical_formats;
                 DROP TABLE grid_folder_games;
                 DROP TABLE grid_cells;

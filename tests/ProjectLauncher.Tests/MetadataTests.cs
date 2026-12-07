@@ -327,6 +327,7 @@ public sealed class MetadataTests : IDisposable
             {
                 legacy.CommandText = """
                     DROP TABLE manual_positions;
+                    DROP TABLE game_physical_dimensions;
                     DROP TABLE game_physical_formats;
                     DROP TABLE grid_folder_games;
                     DROP TABLE grid_cells;

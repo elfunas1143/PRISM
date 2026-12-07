@@ -336,6 +336,14 @@ public sealed class LauncherDatabase
             page INTEGER NOT NULL CHECK(page >= 0),
             PRIMARY KEY(profile_id, game_id)
         );
+        """,
+        """
+        CREATE TABLE game_physical_dimensions (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            width REAL NOT NULL CHECK(width BETWEEN 1 AND 600),
+            height REAL NOT NULL CHECK(height BETWEEN 1 AND 600),
+            depth REAL NOT NULL CHECK(depth BETWEEN 0.5 AND 600)
+        );
         """
     ];
 
