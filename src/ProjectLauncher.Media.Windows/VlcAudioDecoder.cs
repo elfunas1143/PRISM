@@ -4,7 +4,7 @@ using LibVLCSharp.Shared;
 namespace ProjectLauncher.Vlc;
 
 /// <summary>
-/// Decodes one local audio file at a time into interleaved stereo 16-bit samples at <see cref="SampleRate"/>, which
+/// Decodes one local audio file or stream at a time into interleaved stereo 16-bit samples at <see cref="SampleRate"/>, which
 /// the game engine pulls with <see cref="Read"/> to mix, analyse and play. LibVLC delivers in real time; when the
 /// buffer is full the decoder waits, so nothing is dropped.
 /// </summary>
@@ -36,8 +36,10 @@ public sealed class VlcAudioDecoder : IDisposable
     /// <summary>The length LibVLC found, in milliseconds, or 0 while unknown.</summary>
     public long Length => _player.Length > 0 ? _player.Length : _media?.Duration ?? 0;
     public bool Playing { get; private set; }
+    /// <summary>A file or stream is open, playing or paused.</summary>
+    public bool Loaded => _media is not null;
 
-    /// <summary>Starts a file from <paramref name="positionMs"/>.</summary>
+    /// <summary>Starts a file, or an HTTPS stream such as a YouTube audio link, from <paramref name="positionMs"/>.</summary>
     public bool Open(string path, long positionMs = 0)
     {
         Stop();
@@ -48,7 +50,10 @@ public sealed class VlcAudioDecoder : IDisposable
             _failed = false;
             _start = _count = 0;
         }
-        _media = new LibVLCSharp.Shared.Media(VlcEngine.Instance, path, FromType.FromPath);
+        bool remote = path.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+        _media = new LibVLCSharp.Shared.Media(VlcEngine.Instance, path, remote ? FromType.FromLocation : FromType.FromPath);
+        if (remote)
+            _media.AddOption(":network-caching=1500");
         if (positionMs > 0)
             _media.AddOption($":start-time={positionMs / 1000.0:0.###}".Replace(',', '.'));
         Playing = _player.Play(_media);

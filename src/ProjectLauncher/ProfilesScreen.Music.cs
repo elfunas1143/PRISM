@@ -117,7 +117,7 @@ public partial class ProfilesScreen
         var favoriteTracks = _database.Music.FavoriteTracks(profileId);
         bool favoriteSongs = false;
 
-        Button play = null!, shuffle = null!, enqueue = null!, toPlaylist = null!, favorite = null!, edit = null!, editTrack = null!, inspect = null!, remove = null!, newPlaylist = null!, renamePlaylist = null!, removeSong = null!, moveUp = null!, moveDown = null!;
+        Button play = null!, shuffle = null!, enqueue = null!, toPlaylist = null!, favorite = null!, edit = null!, editTrack = null!, inspect = null!, download = null!, downloadTrack = null!, remove = null!, newPlaylist = null!, renamePlaylist = null!, removeSong = null!, moveUp = null!, moveDown = null!;
         Button Action(string name, string text, Action pressed)
         {
             var button = new Button { Name = name, Text = text };
@@ -149,6 +149,19 @@ public partial class ProfilesScreen
         {
             if (CurrentAlbum() is { } album)
                 ShowVinylInspection(profile, album, actions);
+        });
+        download = Action("MusicDownload", T("Descargar álbum", "Download album"), () =>
+        {
+            if (CurrentAlbum() is { } album)
+                DownloadYouTube(album, null, status, () => Refresh(album.Id, Math.Max(0, Selected(tracks))));
+        });
+        downloadTrack = Action("MusicDownloadTrack", T("Descargar canción", "Download song"), () =>
+        {
+            if (Selected(tracks) is int index and >= 0 && index < shown.Count && _database.Music.Album(shown[index].AlbumId) is { } album)
+            {
+                long selected = CurrentAlbum()?.Id ?? CurrentPlaylist()?.Id ?? 0;
+                DownloadYouTube(album, shown[index], status, () => Refresh(selected, index));
+            }
         });
         remove = Action("MusicDelete", "", () =>
         {
@@ -293,7 +306,7 @@ public partial class ProfilesScreen
             foreach (var item in shown)
             {
                 string number = item.Number > 0 ? (showDisc ? $"{item.Disc}-{item.Number:00}. " : $"{item.Number:00}. ") : "";
-                tracks.AddItem($"{(favoriteTracks.Contains(item.Id) ? "♥ " : "")}{number}{item.Title}{(item.Artist.Length > 0 ? " — " + item.Artist : "")}  {MusicTime(item.DurationMs)}");
+                tracks.AddItem($"{(favoriteTracks.Contains(item.Id) ? "♥ " : "")}{number}{item.Title}{(item.Artist.Length > 0 ? " — " + item.Artist : "")}  {MusicTime(item.DurationMs)}{(YouTubeLinks.IsStream(item.Path) ? " · YouTube" : "")}");
             }
             if (tracks.ItemCount > 0)
                 tracks.Select(Math.Clamp(track, 0, tracks.ItemCount - 1));
@@ -318,6 +331,8 @@ public partial class ProfilesScreen
             favorite.Visible = !statistics && !playlistTab && (album || songs);
             favorite.Text = FavoriteTextFor();
             edit.Visible = inspect.Visible = album;
+            download.Visible = album && shown.Any(item => YouTubeLinks.IsStream(item.Path));
+            downloadTrack.Visible = !statistics && Selected(tracks) is int song and >= 0 && song < shown.Count && YouTubeLinks.IsStream(shown[song].Path);
             editTrack.Visible = songs && !statistics;
             remove.Visible = album || playlistTab && CurrentPlaylist() is not null;
             remove.Text = playlistTab ? T("Eliminar lista…", "Delete playlist…") : T("Quitar de la biblioteca…", "Remove from library…");
@@ -470,7 +485,7 @@ public partial class ProfilesScreen
                 return;
             updating = true;
             now.Text = _music.Track is { } track
-                ? $"{(_music.Playing ? "▶" : "⏸")} {track.Title}{(track.Artist.Length > 0 ? " — " + track.Artist : "")}{(_music.Album is { } album ? " · " + album.Title : "")}"
+                ? $"{(_music.Loading ? T("Cargando…", "Loading…") : _music.Playing ? "▶" : "⏸")} {track.Title}{(track.Artist.Length > 0 ? " — " + track.Artist : "")}{(_music.Album is { } album ? " · " + album.Title : "")}"
                 : T("Sin reproducción. Elige un álbum o una lista.", "Nothing playing. Choose an album or a playlist.");
             toggle.Text = _music.Playing ? "⏸" : "▶";
             toggle.TooltipText = _music.Playing ? T("Pausa", "Pause") : T("Reproducir", "Play");
@@ -596,7 +611,7 @@ public partial class ProfilesScreen
 
     private void ShowMusicImport(LauncherProfile profile, Control opener, Action done)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicImportDialog", T("Importar música local", "Import local music"), opener);
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicImportDialog", T("Importar música", "Import music"), opener);
         apply.Text = T("Buscar", "Search");
         body.AddChild(new Label
         {
@@ -613,6 +628,13 @@ public partial class ProfilesScreen
         body.AddChild(row);
         var subfolders = new CheckBox { Name = "MusicImportSubfolders", Text = T("Incluir subcarpetas", "Include subfolders"), ButtonPressed = true };
         body.AddChild(subfolders);
+        var youtube = new Button { Name = "MusicImportYouTube", Text = T("Desde YouTube…", "From YouTube…") };
+        youtube.Pressed += () =>
+        {
+            dialog.Hide();
+            ShowYouTubeImport(profile, opener, done);
+        };
+        body.AddChild(youtube);
         var status = new Label { Name = "MusicImportStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
         apply.Pressed += async () =>
@@ -642,7 +664,7 @@ public partial class ProfilesScreen
                 apply.Disabled = false;
             }
         };
-        SetPreferencesFocus(apply, cancel, browse, subfolders);
+        SetPreferencesFocus(apply, cancel, browse, subfolders, youtube);
         folder.FocusNeighborBottom = folder.GetPathTo(browse);
         OpenPreferencesDialog(dialog, new Vector2I(620, 380), folder);
     }

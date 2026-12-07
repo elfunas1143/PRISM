@@ -91,6 +91,7 @@ public partial class ProfilesScreen : CenterContainer
             _music = new LauncherMusic { Name = "LauncherMusic" };
             AddChild(_music);
             _music.Initialize(_database, () => _store.GetActiveProfile()?.Id);
+            InitializeYouTubeMusic();
             InitializeControls();
             StartBackgroundWork();
             var active = _store.GetActiveProfile();

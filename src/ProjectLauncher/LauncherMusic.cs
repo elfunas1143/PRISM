@@ -32,6 +32,11 @@ public sealed partial class LauncherMusic : Node
     public bool Suspended { get; private set; }
     public bool Active => Track is not null;
     public string? Error { get; private set; }
+    /// <summary>A streamed song is waiting for its audio link.</summary>
+    public bool Loading { get; private set; }
+    /// <summary>Finds where a song plays from: its file, or a fresh link for a song streamed from YouTube.</summary>
+    public Func<MusicTrack, CancellationToken, Task<string>>? Locate { get; set; }
+    private CancellationTokenSource? _locating;
     public MusicQueue Queue => _queue;
     public long PositionMs => _startMs + _frameCount * 1000 / VlcAudioDecoder.SampleRate;
     public long LengthMs => Track is { DurationMs: > 0 } track ? track.DurationMs : _decoder?.Length ?? 0;
@@ -118,6 +123,13 @@ public sealed partial class LauncherMusic : Node
 
     public void Pause()
     {
+        if (Loading)
+        {
+            // Pausing a song that is still being located simply waits; resuming locates it again.
+            CancelLocating();
+            Changed?.Invoke();
+            return;
+        }
         if (!Playing)
             return;
         _decoder?.Pause();
@@ -135,9 +147,14 @@ public sealed partial class LauncherMusic : Node
                 Start();
             return;
         }
-        if (Playing)
+        if (Playing || Loading)
             return;
-        _decoder?.Resume();
+        if (_decoder is not { Loaded: true })
+        {
+            Start();
+            return;
+        }
+        _decoder.Resume();
         _output.StreamPaused = false;
         Playing = true;
         Suspended = false;
@@ -212,8 +229,16 @@ public sealed partial class LauncherMusic : Node
         SavePreferences(preferences => preferences with { Volume = Volume });
     }
 
+    private void CancelLocating()
+    {
+        _locating?.Cancel();
+        _locating = null;
+        Loading = false;
+    }
+
     public void Stop()
     {
+        CancelLocating();
         Finish();
         _decoder?.Stop();
         _output.Stop();
@@ -247,7 +272,7 @@ public sealed partial class LauncherMusic : Node
 
     public override void _Process(double delta)
     {
-        if (_decoder is null || !Active)
+        if (_decoder is null || !Active || Loading)
             return;
         if (Playing && _playback is not null)
         {
@@ -304,13 +329,63 @@ public sealed partial class LauncherMusic : Node
         _frameCount = 0;
         _listenedFrames = 0;
         _counted = false;
-        if (!File.Exists(track.Path) || !_decoder.Open(track.Path))
+        CancelLocating();
+        if (YouTubeLinks.IsStream(track.Path))
         {
-            Error = track.Path;
+            // A streamed song first needs a fresh audio link; it starts when the link arrives, if still current.
+            if (Locate is null)
+            {
+                Fail(track);
+                return;
+            }
+            _decoder.Stop();
+            _output.Stop();
+            Loading = true;
             Playing = false;
+            var cancel = _locating = new CancellationTokenSource();
             Changed?.Invoke();
-            // A missing file is skipped on the next frame, like a decoding failure.
-            CallDeferred(MethodName.SkipMissing);
+            _ = LocateAndOpen(track, cancel);
+            return;
+        }
+        if (!File.Exists(track.Path))
+        {
+            Fail(track);
+            return;
+        }
+        Open(track, track.Path);
+    }
+
+    private async Task LocateAndOpen(MusicTrack track, CancellationTokenSource cancel)
+    {
+        string? location = null;
+        try { location = await Locate!(track, cancel.Token); }
+        catch (OperationCanceledException) { return; }
+        catch (Exception error) when (error is YouTubeException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            GD.Print($"Music stream unavailable: {error.Message}");
+        }
+        if (cancel.IsCancellationRequested || !IsInstanceValid(this))
+            return;
+        CallDeferred(MethodName.OpenLocated, track.Id, location ?? "");
+    }
+
+    private void OpenLocated(long trackId, string location)
+    {
+        if (!Loading || Track?.Id != trackId)
+            return;
+        Loading = false;
+        _locating = null;
+        if (location.Length == 0)
+            Fail(Track);
+        else
+            Open(Track, location);
+    }
+
+    private void Open(MusicTrack track, string location)
+    {
+        if (_decoder is null || !_decoder.Open(location))
+        {
+            Fail(track);
             return;
         }
         _output.StreamPaused = false;
@@ -319,6 +394,16 @@ public sealed partial class LauncherMusic : Node
         Playing = true;
         Suspended = false;
         Changed?.Invoke();
+    }
+
+    private void Fail(MusicTrack track)
+    {
+        Error = track.Path;
+        Playing = false;
+        Loading = false;
+        Changed?.Invoke();
+        // A missing file is skipped on the next frame, like a decoding failure.
+        CallDeferred(MethodName.SkipMissing);
     }
 
     private void SkipMissing()

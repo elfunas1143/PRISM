@@ -391,6 +391,7 @@ public partial class ProfilesScreen
             await CheckXmbPresentation();
             await CheckMusic();
             await CheckXmbMusic();
+            await CheckYouTubeMusic();
             await CheckShelf();
             await CheckMetadataBatch();
             await CheckSteamImport();
@@ -1428,6 +1429,93 @@ public partial class ProfilesScreen
             _music.Stop();
             await Frame();
             Require(!Named("XmbNowPlaying").Visible && !visualizer.Visible, "the player line and the visualizer leave when the music stops");
+        }
+
+        // YouTube without the network: a fake tool answers like yt-dlp, streams a local tone and "downloads" by copying it.
+        async Task CheckYouTubeMusic()
+        {
+            var profile = _store.GetActiveProfile()!;
+            string tone = Path.Combine(_dataDirectory, "MusicFixture", "youtube-tone.wav");
+            WriteTone(tone, 2);
+            var fake = new SmokeYouTube(tone, MusicCover(Colors.Teal).SavePngToBuffer());
+            YouTubeBackendOverride = fake;
+            ShowXmb(profile);
+            await Frame();
+            var open = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "InterfaceMusic");
+            open.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
+            async Task Press(string name)
+            {
+                Find<Button>(name).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            async Task Until(Func<bool> condition)
+            {
+                for (int wait = 0; wait < 200 && !condition(); wait++)
+                    await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            }
+
+            await Press("MusicImport");
+            var import = Dialog("MusicImportDialog");
+            var fromYouTube = FindChildrenIn<Button>(import).Single(button => button.Name == "MusicImportYouTube");
+            fromYouTube.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var dialog = Dialog("MusicYouTubeDialog");
+            var link = FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "MusicYouTubeLink");
+            Require(link.HasFocus() && !FindChildrenIn<Button>(dialog).Single(button => button.Name == "MusicYouTubeInstall").Visible,
+                "the YouTube import opens on the link field");
+            link.Text = "https://example.com/not-youtube";
+            await Apply(dialog);
+            Require(FindChildrenIn<Label>(dialog).Single(label => label.Name == "MusicYouTubeStatus").Text.Length > 0 && dialog.Visible,
+                "a link that is not from YouTube is explained and the dialog stays");
+            link.Text = "https://music.youtube.com/playlist?list=OLAK5uy_smokeplaylist01";
+            await Apply(dialog);
+            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
+            var classify = Dialog("MusicClassify");
+            var kind = FindChildrenIn<OptionButton>(classify).Single();
+            Require(kind.Selected == (int)MusicKind.OtherMedia && FindChildrenIn<CheckBox>(classify).Single().Text.StartsWith("Starfall Original Soundtrack"),
+                "a YouTube album also needs its classification, starting on the suggestion");
+            kind.Select((int)MusicKind.Game);
+            await Apply(classify);
+            var album = _database.Music.Albums(MusicSection.Soundtracks).Single(item => item.Title == "Starfall Original Soundtrack");
+            Require(album is { Artist: "Nova Composer", TrackCount: 2, Cover: not null }
+                && _database.Music.Tracks(album.Id).All(track => YouTubeLinks.IsStream(track.Path)), "the playlist is stored as streamed songs with its cover");
+
+            var list = Find<ItemList>("MusicList");
+            int index = Enumerable.Range(0, list.ItemCount).First(item => list.GetItemText(item).StartsWith("Starfall"));
+            list.Select(index);
+            list.EmitSignal(ItemList.SignalName.ItemSelected, index);
+            var tracks = Find<ItemList>("MusicTracks");
+            Require(tracks.GetItemText(0).EndsWith("· YouTube") && Find<Button>("MusicDownload").Visible && Find<Button>("MusicDownloadTrack").Visible,
+                "streamed songs are marked and can be downloaded by album or by song");
+
+            // Hidden playback: no player is shown; the song plays through the launcher and feeds the visualizers.
+            await Press("MusicPlay");
+            await Until(() => _music.Playing);
+            Require(_music.Playing && !_music.Loading && _music.Track?.Title == "Starfall Overture" && fake.Resolved == 1,
+                "a streamed song is located and plays without a visible player");
+
+            tracks.Select(1);
+            tracks.EmitSignal(ItemList.SignalName.ItemSelected, 1);
+            await Press("MusicDownloadTrack");
+            var second = _database.Music.Tracks(album.Id)[1];
+            await Until(() => !YouTubeLinks.IsStream(_database.Music.Track(second.Id)!.Path));
+            string saved = _database.Music.Track(second.Id)!.Path;
+            Require(File.Exists(saved) && saved.StartsWith(Path.Combine(_dataDirectory, "music-downloads")), "a song is downloaded and then plays from its file");
+            await Until(() => !Find<Button>("MusicDownloadTrack").Visible);
+            Require(!Find<Button>("MusicDownloadTrack").Visible, "a downloaded song no longer offers its download");
+            await Press("MusicDownload");
+            await Until(() => _database.Music.Tracks(album.Id).All(track => !YouTubeLinks.IsStream(track.Path)));
+            await Until(() => !Find<Button>("MusicDownload").Visible);
+            Require(_database.Music.Tracks(album.Id).All(track => File.Exists(track.Path)) && fake.Downloads == 2 && !Find<Button>("MusicDownload").Visible,
+                "the album download saves the remaining songs for offline listening");
+            Require(Find<Label>("MusicStatus").Text.Length > 0, "the download reports its result");
+
+            _music.Stop();
+            _database.Music.DeleteAlbum(album.Id);
+            YouTubeBackendOverride = null;
+            await Press("MusicBack");
         }
 
         Image MusicCover(Color color)
@@ -2717,5 +2805,36 @@ public partial class ProfilesScreen
     {
         if (!passed)
             throw new InvalidOperationException($"Controller smoke: {checkpoint}.");
+    }
+
+    /// <summary>Answers like yt-dlp for the controller regression, without the network.</summary>
+    private sealed class SmokeYouTube(string tone, byte[] cover) : IYouTubeBackend
+    {
+        public int Resolved, Downloads;
+        public bool Available => true;
+
+        public Task<string> ReadAsync(string url, CancellationToken cancellation) => Task.FromResult("""
+            {"_type": "playlist", "title": "Album - Starfall Original Soundtrack", "channel": "Nova Composer - Topic",
+             "thumbnails": [{"url": "https://i.ytimg.com/starfall.jpg", "width": 544}],
+             "entries": [{"id": "SmokeTrack1", "title": "Starfall Overture", "duration": 2},
+                         {"id": "SmokeTrack2", "title": "Comet Lullaby", "duration": 2}]}
+            """);
+
+        public Task<string> ResolveAudioAsync(string videoId, CancellationToken cancellation)
+        {
+            Resolved++;
+            return Task.FromResult(tone);
+        }
+
+        public async Task<string> DownloadAsync(string videoId, string target, IProgress<double>? progress, CancellationToken cancellation)
+        {
+            Downloads++;
+            progress?.Report(0.5);
+            await Task.Delay(50, cancellation);
+            File.Copy(tone, target + ".wav", overwrite: true);
+            return target + ".wav";
+        }
+
+        public Task<byte[]?> ImageAsync(string url, CancellationToken cancellation) => Task.FromResult<byte[]?>(cover);
     }
 }

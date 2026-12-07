@@ -281,7 +281,7 @@ public sealed class MusicStore
             insert.Parameters.AddWithValue("$disc", Math.Clamp(track.Disc, 1, 99));
             insert.Parameters.AddWithValue("$number", Math.Clamp(track.Number, 0, 9999));
             insert.Parameters.AddWithValue("$duration", Math.Max(0, track.DurationMs));
-            insert.Parameters.AddWithValue("$path", Path.GetFullPath(track.Path));
+            insert.Parameters.AddWithValue("$path", YouTubeLinks.IsStream(track.Path) ? track.Path : Path.GetFullPath(track.Path));
             insert.ExecuteNonQuery();
         }
         transaction.Commit();
@@ -378,6 +378,14 @@ public sealed class MusicStore
             ("$id", id), ("$title", Required(title, 300)), ("$artist", Clip(artist.Trim())), ("$disc", Math.Clamp(disc, 1, 99)), ("$number", Math.Clamp(number, 0, 9999)));
 
     /// <summary>The measured length, learnt when a song plays if its file did not declare one.</summary>
+    /// <summary>Points a song at its new file, for example once a streamed song has been downloaded.</summary>
+    public void SetTrackPath(long trackId, string path)
+    {
+        if (!YouTubeLinks.IsStream(path))
+            path = Path.GetFullPath(path);
+        Execute("UPDATE music_tracks SET path=$path WHERE id=$id;", ("$path", path), ("$id", trackId));
+    }
+
     public void SetDuration(long trackId, long milliseconds) =>
         Execute("UPDATE music_tracks SET duration_ms=$duration WHERE id=$id AND duration_ms=0;", ("$id", trackId), ("$duration", Math.Max(0, milliseconds)));
 
