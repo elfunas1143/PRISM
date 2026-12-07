@@ -23,6 +23,17 @@
           "GodotSharp": "4.6.3"
         }
       },
+      "VideoLAN.LibVLC.Windows": {
+        "type": "Direct",
+        "requested": "[3.0.24, )",
+        "resolved": "3.0.24",
+        "contentHash": "U8SHuJr8eAC3x4+gEtOJD2heReo0tTWP3v21NunYNTzjmHpVp7qELs8phohqazxHMkaSIN8LufdIpAhldiLL/A=="
+      },
+      "LibVLCSharp": {
+        "type": "Transitive",
+        "resolved": "3.10.2",
+        "contentHash": "WNLHBIK5QcOH0kNGBGupKC9Ds3hksPthHyp6ueE8zG5Hy/6EBwAU0BbMqukBCdLatCOY+V9DYHDwSVSXSmPGSA=="
+      },
       "Microsoft.Data.Sqlite": {
         "type": "Transitive",
         "resolved": "10.0.12",
@@ -78,6 +89,13 @@
         "dependencies": {
           "Microsoft.Data.Sqlite": "[10.0.12, )",
           "ValveKeyValue": "[0.80.0.542, )"
+        }
+      },
+      "projectlauncher.media.windows": {
+        "type": "Project",
+        "dependencies": {
+          "LibVLCSharp": "[3.10.2, )",
+          "ProjectLauncher.Core": "[1.0.0, )"
         }
       },
       "projectlauncher.pdf.windows": {

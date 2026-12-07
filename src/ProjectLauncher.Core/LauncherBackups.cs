@@ -66,6 +66,14 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM grid_folders;
             DELETE FROM grid_widgets;
             DELETE FROM manual_positions;
+            DELETE FROM music_plays;
+            DELETE FROM music_playlist_tracks;
+            DELETE FROM music_playlists;
+            DELETE FROM music_favorite_tracks;
+            DELETE FROM music_favorite_albums;
+            DELETE FROM music_tracks;
+            DELETE FROM music_albums;
+            DELETE FROM music_preferences;
             DELETE FROM xmb_game_representations;
             DELETE FROM xmb_preferences;
             DELETE FROM shelf_decorations;

@@ -8,6 +8,7 @@
     <Compile Include="../Fixtures/ManualPdfFixture.cs" Link="Fixtures/ManualPdfFixture.cs" />
     <ProjectReference Include="../../src/ProjectLauncher.Core/ProjectLauncher.Core.csproj" />
     <ProjectReference Include="../../src/ProjectLauncher.Pdf.Windows/ProjectLauncher.Pdf.Windows.csproj" />
+    <ProjectReference Include="../../src/ProjectLauncher.Media.Windows/ProjectLauncher.Media.Windows.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

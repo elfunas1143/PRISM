@@ -29,7 +29,17 @@ public sealed class GridMedia
             throw new FileNotFoundException("The image was not found.", source);
         if (info.Length is 0 or > SizeLimit)
             throw new InvalidDataException("Unsupported image size.");
-        byte[] bytes = File.ReadAllBytes(source);
+        return ImportBytes(File.ReadAllBytes(source), extension);
+    }
+
+    /// <summary>Stores image bytes, such as artwork embedded in an audio file, and returns the stored name.</summary>
+    public string ImportBytes(byte[] bytes, string extension)
+    {
+        extension = extension.ToLowerInvariant();
+        if (!Extensions.Contains(extension))
+            throw new InvalidDataException("Unsupported image format.");
+        if (bytes.Length is 0 or > (int)SizeLimit)
+            throw new InvalidDataException("Unsupported image size.");
         if (extension == ".gif")
             GifDecoder.Decode(bytes);
         string name = Convert.ToHexStringLower(SHA256.HashData(bytes)) + (extension == ".jpeg" ? ".jpg" : extension);
@@ -72,7 +82,11 @@ public sealed class GridMedia
         {
             using (var command = new SqliteCommand("""
                 SELECT media FROM grid_widgets WHERE media IS NOT NULL
-                UNION SELECT media FROM shelf_decorations WHERE media IS NOT NULL;
+                UNION SELECT media FROM shelf_decorations WHERE media IS NOT NULL
+                UNION SELECT cover FROM music_albums WHERE cover IS NOT NULL
+                UNION SELECT back FROM music_albums WHERE back IS NOT NULL
+                UNION SELECT vinyl FROM music_albums WHERE vinyl IS NOT NULL
+                UNION SELECT cd FROM music_albums WHERE cd IS NOT NULL;
                 """, connection))
             using (var reader = command.ExecuteReader())
             {

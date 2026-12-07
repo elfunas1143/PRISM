@@ -399,6 +399,67 @@ public sealed class LauncherDatabase
             representation INTEGER NOT NULL CHECK(representation BETWEEN 0 AND 2),
             PRIMARY KEY(profile_id, game_id)
         );
+        """,
+        """
+        CREATE TABLE music_albums (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 300),
+            artist TEXT NOT NULL DEFAULT '' CHECK(length(artist) <= 300),
+            year TEXT NOT NULL DEFAULT '' CHECK(length(year) <= 20),
+            genre TEXT NOT NULL DEFAULT '' CHECK(length(genre) <= 120),
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 9),
+            cover TEXT,
+            back TEXT,
+            vinyl TEXT,
+            cd TEXT,
+            added INTEGER NOT NULL
+        );
+        CREATE INDEX music_albums_kind ON music_albums(kind);
+        CREATE TABLE music_tracks (
+            id INTEGER PRIMARY KEY,
+            album_id INTEGER NOT NULL REFERENCES music_albums(id) ON DELETE CASCADE,
+            title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 300),
+            artist TEXT NOT NULL DEFAULT '' CHECK(length(artist) <= 300),
+            disc INTEGER NOT NULL DEFAULT 1 CHECK(disc BETWEEN 1 AND 99),
+            number INTEGER NOT NULL DEFAULT 0 CHECK(number BETWEEN 0 AND 9999),
+            duration_ms INTEGER NOT NULL DEFAULT 0 CHECK(duration_ms >= 0),
+            path TEXT NOT NULL UNIQUE COLLATE NOCASE
+        );
+        CREATE INDEX music_tracks_album ON music_tracks(album_id, disc, number);
+        CREATE TABLE music_favorite_albums (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            album_id INTEGER NOT NULL REFERENCES music_albums(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, album_id)
+        );
+        CREATE TABLE music_favorite_tracks (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            track_id INTEGER NOT NULL REFERENCES music_tracks(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, track_id)
+        );
+        CREATE TABLE music_playlists (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            name TEXT NOT NULL COLLATE NOCASE CHECK(length(name) BETWEEN 1 AND 80),
+            UNIQUE(profile_id, name)
+        );
+        CREATE TABLE music_playlist_tracks (
+            playlist_id INTEGER NOT NULL REFERENCES music_playlists(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL CHECK(position >= 0),
+            track_id INTEGER NOT NULL REFERENCES music_tracks(id) ON DELETE CASCADE,
+            PRIMARY KEY(playlist_id, position)
+        );
+        CREATE TABLE music_plays (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            track_id INTEGER NOT NULL REFERENCES music_tracks(id) ON DELETE CASCADE,
+            plays INTEGER NOT NULL DEFAULT 0 CHECK(plays >= 0),
+            seconds INTEGER NOT NULL DEFAULT 0 CHECK(seconds >= 0),
+            last_played INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(profile_id, track_id)
+        );
+        CREATE TABLE music_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL
+        );
         """
     ];
 
@@ -439,6 +500,7 @@ public sealed class LauncherDatabase
         UserCollections = new UserCollections(this);
         Shelves = new ShelfStore(this);
         Xmb = new XmbStore(this);
+        Music = new MusicStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -461,6 +523,7 @@ public sealed class LauncherDatabase
     public UserCollections UserCollections { get; }
     public ShelfStore Shelves { get; }
     public XmbStore Xmb { get; }
+    public MusicStore Music { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {
