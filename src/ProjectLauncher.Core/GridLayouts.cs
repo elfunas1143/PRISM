@@ -21,12 +21,18 @@ public sealed record GridFolder(long Id, string Name, GameFilter? Filter, bool F
     public bool Automatic => Filter is not null;
 }
 
-/// <summary>What a Grid cell holds: a game or a folder.</summary>
-public sealed record GridItem(GameEntry? Game, GridFolder? Folder)
+public enum GridWidgetKind { Clock = 1, LastGame = 2, PlayTime = 3, Image = 4 }
+
+/// <summary>An official Grid widget. Image widgets show a managed copy of a local image or GIF.</summary>
+public sealed record GridWidget(long Id, GridWidgetKind Kind, string? Media);
+
+/// <summary>What a Grid cell holds: a game, a folder or a widget.</summary>
+public sealed record GridItem(GameEntry? Game, GridFolder? Folder, GridWidget? Widget = null)
 {
     public static GridItem Of(GameEntry game) => new(game, null);
     public static GridItem Of(GridFolder folder) => new(null, folder);
-    public string Title => Game?.Title ?? Folder!.Name;
+    public static GridItem Of(GridWidget widget) => new(null, null, widget);
+    public string Title => Game?.Title ?? Folder?.Name ?? Widget!.Kind.ToString();
 }
 
 public sealed class InvalidGridFolderException(string field) : ArgumentException($"Invalid folder {field}.", field);
@@ -56,22 +62,29 @@ public sealed class GridLayouts
     public IReadOnlyList<GridItem?> Arrange(long profileId, IReadOnlyList<GameEntry> games)
     {
         var folders = Folders(profileId);
+        var widgets = Widgets(profileId);
+        var byWidget = widgets.ToDictionary(widget => widget.Id);
         var filed = FiledGames(profileId);
         var byGame = games.Where(game => !filed.Contains(game.Id)).ToDictionary(game => game.Id);
         var byFolder = folders.ToDictionary(folder => folder.Id);
         var slots = new SortedDictionary<int, GridItem>();
-        foreach (var (slot, game, folder) in ReadSlots(profileId))
+        foreach (var (slot, game, folder, widget) in ReadSlots(profileId))
         {
             if (game is { } gameId && byGame.TryGetValue(gameId, out var entry))
                 slots[slot] = GridItem.Of(entry);
             else if (folder is { } folderId && byFolder.TryGetValue(folderId, out var item))
                 slots[slot] = GridItem.Of(item);
+            else if (widget is { } widgetId && byWidget.TryGetValue(widgetId, out var cell))
+                slots[slot] = GridItem.Of(cell);
         }
         int next = slots.Count == 0 ? 0 : slots.Keys.Max() + 1;
         var placedGames = slots.Values.Where(item => item.Game is not null).Select(item => item.Game!.Id).ToHashSet();
         var placedFolders = slots.Values.Where(item => item.Folder is not null).Select(item => item.Folder!.Id).ToHashSet();
+        var placedWidgets = slots.Values.Where(item => item.Widget is not null).Select(item => item.Widget!.Id).ToHashSet();
         foreach (var folder in folders.Where(folder => !placedFolders.Contains(folder.Id)))
             slots[next++] = GridItem.Of(folder);
+        foreach (var widget in widgets.Where(widget => !placedWidgets.Contains(widget.Id)))
+            slots[next++] = GridItem.Of(widget);
         foreach (var game in games.Where(game => byGame.ContainsKey(game.Id) && !placedGames.Contains(game.Id)))
             slots[next++] = GridItem.Of(game);
         var result = new GridItem?[slots.Count == 0 ? 0 : slots.Keys.Max() + 1];
@@ -144,8 +157,8 @@ public sealed class GridLayouts
     }
 
     /// <summary>
-    /// Creates a folder. With an arrangement and a slot it is placed there when that cell is free; otherwise it goes
-    /// after the last cell.
+    /// Creates a folder. With an arrangement it is placed at <paramref name="slot"/> when that cell is free and
+    /// otherwise after the last cell; without one it is shown before the games without a position.
     /// </summary>
     public long CreateFolder(long profileId, string name, GameFilter? filter, bool fullScreen,
         IReadOnlyList<GridItem?>? arrangement = null, int? slot = null)
@@ -166,10 +179,12 @@ public sealed class GridLayouts
             command.Parameters.AddWithValue("$full", fullScreen);
             id = (long)command.ExecuteScalar()!;
         }
-        if (arrangement is not null && slot is int at && at is >= 0 and <= SlotLimit && (at >= arrangement.Count || arrangement[at] is null))
+        if (arrangement is not null)
         {
+            int at = slot is int wanted && wanted is >= 0 and <= SlotLimit && (wanted >= arrangement.Count || arrangement[wanted] is null)
+                ? wanted : arrangement.Count;
             var slots = ToList(arrangement, Math.Max(arrangement.Count, at + 1));
-            slots[at] = (null, id);
+            slots[at] = (null, id, null);
             Save(profileId, slots);
         }
         return id;
@@ -282,15 +297,16 @@ public sealed class GridLayouts
         return name;
     }
 
-    private static List<(long? Game, long? Folder)?> ToList(IReadOnlyList<GridItem?> arrangement, int length)
+    private static List<(long? Game, long? Folder, long? Widget)?> ToList(IReadOnlyList<GridItem?> arrangement, int length)
     {
-        var slots = arrangement.Select(item => item is null ? null : ((long? Game, long? Folder)?)(item.Game?.Id, item.Folder?.Id)).ToList();
+        var slots = arrangement.Select(item => item is null ? null
+            : ((long? Game, long? Folder, long? Widget)?)(item.Game?.Id, item.Folder?.Id, item.Widget?.Id)).ToList();
         while (slots.Count < length)
             slots.Add(null);
         return slots;
     }
 
-    private void Save(long profileId, IReadOnlyList<(long? Game, long? Folder)?> slots)
+    private void Save(long profileId, IReadOnlyList<(long? Game, long? Folder, long? Widget)?> slots)
     {
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -299,12 +315,13 @@ public sealed class GridLayouts
             clear.Parameters.AddWithValue("$profile", profileId);
             clear.ExecuteNonQuery();
         }
-        using var insert = new SqliteCommand("INSERT INTO grid_cells(profile_id, slot, game_id, folder_id) VALUES($profile, $slot, $game, $folder);",
+        using var insert = new SqliteCommand("INSERT INTO grid_cells(profile_id, slot, game_id, folder_id, widget_id) VALUES($profile, $slot, $game, $folder, $widget);",
             connection, transaction);
         insert.Parameters.AddWithValue("$profile", profileId);
         var slotParameter = insert.Parameters.Add("$slot", SqliteType.Integer);
         var game = insert.Parameters.Add("$game", SqliteType.Integer);
         var folder = insert.Parameters.Add("$folder", SqliteType.Integer);
+        var widget = insert.Parameters.Add("$widget", SqliteType.Integer);
         for (int slot = 0; slot < slots.Count; slot++)
         {
             if (slots[slot] is not { } cell)
@@ -312,6 +329,7 @@ public sealed class GridLayouts
             slotParameter.Value = slot;
             game.Value = (object?)cell.Game ?? DBNull.Value;
             folder.Value = (object?)cell.Folder ?? DBNull.Value;
+            widget.Value = (object?)cell.Widget ?? DBNull.Value;
             insert.ExecuteNonQuery();
         }
         transaction.Commit();
@@ -331,15 +349,73 @@ public sealed class GridLayouts
         return games;
     }
 
-    private List<(int Slot, long? Game, long? Folder)> ReadSlots(long profileId)
+    private List<(int Slot, long? Game, long? Folder, long? Widget)> ReadSlots(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT slot, game_id, folder_id FROM grid_cells WHERE profile_id=$profile ORDER BY slot;", connection);
+        using var command = new SqliteCommand("SELECT slot, game_id, folder_id, widget_id FROM grid_cells WHERE profile_id=$profile ORDER BY slot;",
+            connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
-        var slots = new List<(int, long?, long?)>();
+        var slots = new List<(int, long?, long?, long?)>();
         while (reader.Read())
-            slots.Add((reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetInt64(2)));
+            slots.Add((reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetInt64(2),
+                reader.IsDBNull(3) ? null : reader.GetInt64(3)));
         return slots;
+    }
+
+    public IReadOnlyList<GridWidget> Widgets(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT id, kind, media FROM grid_widgets WHERE profile_id=$profile ORDER BY id;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        using var reader = command.ExecuteReader();
+        var widgets = new List<GridWidget>();
+        while (reader.Read())
+            widgets.Add(new GridWidget(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+        return widgets;
+    }
+
+    /// <summary>
+    /// Adds a widget. An image widget takes a managed copy of <paramref name="image"/>. With an arrangement and a free
+    /// slot it is placed there; otherwise it goes after the last cell.
+    /// </summary>
+    public long CreateWidget(long profileId, GridWidgetKind kind, string? image = null,
+        IReadOnlyList<GridItem?>? arrangement = null, int? slot = null)
+    {
+        if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null))
+            throw new ArgumentException("Invalid widget.", nameof(kind));
+        string? media = image is null ? null : _database.GridMedia.Import(image);
+        long id;
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("INSERT INTO grid_widgets(profile_id, kind, media) VALUES($profile, $kind, $media) RETURNING id;", connection))
+        {
+            command.Parameters.AddWithValue("$profile", profileId);
+            command.Parameters.AddWithValue("$kind", (int)kind);
+            command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
+            id = (long)command.ExecuteScalar()!;
+        }
+        if (arrangement is not null)
+        {
+            int at = slot is int wanted && wanted is >= 0 and <= SlotLimit && (wanted >= arrangement.Count || arrangement[wanted] is null)
+                ? wanted : arrangement.Count;
+            var slots = ToList(arrangement, Math.Max(arrangement.Count, at + 1));
+            slots[at] = (null, null, id);
+            Save(profileId, slots);
+        }
+        return id;
+    }
+
+    /// <summary>Removes a widget and its image copy when no other widget uses it.</summary>
+    public void DeleteWidget(long profileId, long widgetId)
+    {
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("DELETE FROM grid_widgets WHERE id=$id AND profile_id=$profile;", connection))
+        {
+            command.Parameters.AddWithValue("$id", widgetId);
+            command.Parameters.AddWithValue("$profile", profileId);
+            if (command.ExecuteNonQuery() != 1)
+                throw new KeyNotFoundException();
+        }
+        _database.GridMedia.PruneUnused();
     }
 }

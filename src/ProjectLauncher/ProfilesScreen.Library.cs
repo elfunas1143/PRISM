@@ -246,7 +246,7 @@ public partial class ProfilesScreen
         return field;
     }
 
-    private void SelectPath(LineEdit location, GameSource source, bool folder)
+    private void SelectPath(LineEdit location, GameSource source, bool folder, string? filter = null, string? filterName = null)
     {
         var dialog = new FileDialog
         {
@@ -256,6 +256,8 @@ public partial class ProfilesScreen
         };
         if (source == GameSource.Windows)
             dialog.AddFilter("*.exe,*.lnk", T("Ejecutables y accesos directos", "Executables and shortcuts"));
+        if (filter is not null)
+            dialog.AddFilter(filter, filterName ?? "");
         dialog.FileSelected += path => location.Text = path;
         dialog.DirSelected += path => location.Text = path;
         dialog.VisibilityChanged += () =>

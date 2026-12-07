@@ -1,0 +1,148 @@
+using Godot;
+using ProjectLauncher.Core;
+
+public partial class ProfilesScreen
+{
+    private const int WidgetIconLimit = 256;
+
+    private string WidgetName(GridWidgetKind kind) => kind switch
+    {
+        GridWidgetKind.Clock => T("Reloj", "Clock"),
+        GridWidgetKind.LastGame => T("Último juego", "Last game"),
+        GridWidgetKind.PlayTime => T("Tiempo jugado", "Time played"),
+        _ => T("Imagen o GIF", "Image or GIF")
+    };
+
+    private string WidgetText(LauncherProfile profile, GridWidget widget)
+    {
+        switch (widget.Kind)
+        {
+            case GridWidgetKind.Clock:
+                var now = DateTime.Now;
+                return $"{now.ToString("t", PlayCulture())}\n{now.ToString("ddd d MMM", PlayCulture())}";
+            case GridWidgetKind.LastGame:
+                var last = _database.Sessions.History(profile.Id, limit: 1).FirstOrDefault();
+                return last is null ? $"{WidgetName(widget.Kind)}\n{T("Todavía no hay partidas", "No sessions yet")}"
+                    : $"{WidgetName(widget.Kind)}\n{last.Title}";
+            case GridWidgetKind.PlayTime:
+                var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));
+                return $"{WidgetName(widget.Kind)}\n{FormatPlayTime(total)}";
+            default:
+                return "";
+        }
+    }
+
+    private string WidgetCaption(GridWidget widget) => widget.Kind switch
+    {
+        GridWidgetKind.LastGame => T("Confirma para volver a jugar", "Confirm to play it again"),
+        GridWidgetKind.PlayTime => T("Confirma para ver las estadísticas", "Confirm to see the statistics"),
+        GridWidgetKind.Image => T("Imagen de la cuadrícula", "Grid image"),
+        _ => T("Widget", "Widget")
+    };
+
+    /// <summary>
+    /// Loads a managed Grid image. A GIF returns all its frames and their durations, or only the first frame when the
+    /// profile reduces motion.
+    /// </summary>
+    private (Texture2D[] Frames, float[] Delays)? LoadGridMedia(string? name, bool reduceMotion)
+    {
+        if (name is null || _database.GridMedia.PathOf(name) is not { } path)
+            return null;
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            if (GifDecoder.IsGif(bytes))
+            {
+                var animation = GifDecoder.Decode(bytes);
+                int count = reduceMotion ? 1 : animation.Frames.Count;
+                var frames = new Texture2D[count];
+                var delays = new float[count];
+                for (int index = 0; index < count; index++)
+                {
+                    using var frame = Image.CreateFromData(animation.Width, animation.Height, false, Image.Format.Rgba8, animation.Frames[index].Rgba);
+                    Shrink(frame);
+                    frames[index] = ImageTexture.CreateFromImage(frame);
+                    delays[index] = Math.Max(0.02f, animation.Frames[index].DelayMilliseconds / 1000f);
+                }
+                return (frames, delays);
+            }
+            using var image = new Image();
+            var loaded = Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".png" => image.LoadPngFromBuffer(bytes),
+                ".jpg" => image.LoadJpgFromBuffer(bytes),
+                ".webp" => image.LoadWebpFromBuffer(bytes),
+                ".bmp" => image.LoadBmpFromBuffer(bytes),
+                _ => Error.FileUnrecognized
+            };
+            if (loaded != Error.Ok)
+                return null;
+            Shrink(image);
+            return ([ImageTexture.CreateFromImage(image)], [1f]);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            GD.PushWarning($"Grid image unavailable ({error.GetType().Name}).");
+            return null;
+        }
+
+        static void Shrink(Image image)
+        {
+            int side = Math.Max(image.GetWidth(), image.GetHeight());
+            if (side > WidgetIconLimit)
+                image.Resize(Math.Max(1, image.GetWidth() * WidgetIconLimit / side), Math.Max(1, image.GetHeight() * WidgetIconLimit / side));
+        }
+    }
+
+    private void ShowAddWidget(LauncherProfile profile, Control? opener, IReadOnlyList<GridItem?> arrangement, int? slot, Action<long> added)
+    {
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("GridWidgetAdd", T("Añadir widget", "Add widget"), opener);
+        apply.Text = T("Añadir", "Add");
+        var kind = new OptionButton { Name = "GridWidgetKind", AccessibilityName = T("Widget", "Widget") };
+        foreach (var value in Enum.GetValues<GridWidgetKind>())
+            kind.AddItem(WidgetName(value), (int)value);
+        kind.Select(0);
+        body.AddChild(kind);
+        var imageBox = new VBoxContainer { Name = "GridWidgetImageBox" };
+        body.AddChild(imageBox);
+        imageBox.AddChild(new Label { Text = T("Archivo PNG, JPEG, WebP, BMP o GIF (hasta 20 MB)", "PNG, JPEG, WebP, BMP or GIF file (up to 20 MB)") });
+        var path = new LineEdit { Name = "GridWidgetImage", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        imageBox.AddChild(path);
+        var browse = new Button { Name = "GridWidgetBrowse", Text = T("Explorar…", "Browse…") };
+        browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
+        imageBox.AddChild(browse);
+        var status = new Label { Name = "GridWidgetStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        body.AddChild(status);
+        kind.ItemSelected += _ => Refresh();
+        apply.Pressed += () =>
+        {
+            var chosen = (GridWidgetKind)kind.GetSelectedId();
+            try
+            {
+                long id = _database.GridLayouts.CreateWidget(profile.Id, chosen, chosen == GridWidgetKind.Image ? path.Text : null, arrangement, slot);
+                dialog.Hide();
+                added(id);
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+            {
+                status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
+                    : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
+            }
+        };
+        Refresh();
+        OpenPreferencesDialog(dialog, new Vector2I(520, 360), kind);
+
+        void Refresh()
+        {
+            imageBox.Visible = kind.GetSelectedId() == (int)GridWidgetKind.Image;
+            SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : [kind]);
+            if (imageBox.Visible)
+            {
+                kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);
+                path.FocusNeighborTop = path.FocusPrevious = path.GetPathTo(kind);
+                path.FocusNeighborBottom = path.FocusNext = path.GetPathTo(browse);
+                browse.FocusNeighborTop = browse.FocusPrevious = browse.GetPathTo(path);
+            }
+        }
+    }
+}

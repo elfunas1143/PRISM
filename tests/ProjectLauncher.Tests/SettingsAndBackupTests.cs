@@ -127,6 +127,7 @@ public sealed class SettingsAndBackupTests : IDisposable
                 DROP TABLE grid_folder_games;
                 DROP TABLE grid_cells;
                 DROP TABLE grid_folders;
+                DROP TABLE grid_widgets;
                 DROP TABLE grid_preferences;
                 DROP TABLE game_emulator_arguments;
                 DROP TABLE game_emulator_choice;

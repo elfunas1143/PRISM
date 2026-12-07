@@ -1,0 +1,93 @@
+using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
+
+namespace ProjectLauncher.Core;
+
+/// <summary>
+/// Managed copies of the images and GIFs placed in Grid cells, named by their SHA-256 so identical files are stored
+/// once. Like other managed resources, backups keep the reference and exclude the bytes.
+/// </summary>
+public sealed class GridMedia
+{
+    public const long SizeLimit = 20L * 1024 * 1024;
+    public static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"];
+    private readonly LauncherDatabase _database;
+
+    internal GridMedia(LauncherDatabase database) => _database = database;
+
+    public string Folder => Path.Combine(Path.GetDirectoryName(_database.FilePath)!, "grid-media");
+
+    /// <summary>Copies a local image into managed storage and returns its stored name.</summary>
+    public string Import(string source)
+    {
+        source = Path.GetFullPath(source.Trim().Trim('"'));
+        string extension = Path.GetExtension(source).ToLowerInvariant();
+        if (!Extensions.Contains(extension))
+            throw new InvalidDataException("Unsupported image format.");
+        var info = new FileInfo(source);
+        if (!info.Exists)
+            throw new FileNotFoundException("The image was not found.", source);
+        if (info.Length is 0 or > SizeLimit)
+            throw new InvalidDataException("Unsupported image size.");
+        byte[] bytes = File.ReadAllBytes(source);
+        if (extension == ".gif")
+            GifDecoder.Decode(bytes);
+        string name = Convert.ToHexStringLower(SHA256.HashData(bytes)) + (extension == ".jpeg" ? ".jpg" : extension);
+        Directory.CreateDirectory(Folder);
+        string target = Path.Combine(Folder, name);
+        if (!File.Exists(target))
+        {
+            string staged = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(staged, bytes);
+                File.Move(staged, target, overwrite: false);
+            }
+            catch (IOException) when (File.Exists(target)) { }
+            finally
+            {
+                File.Delete(staged);
+            }
+        }
+        return name;
+    }
+
+    /// <summary>The full path of a stored image, or null when the name is not a managed file.</summary>
+    public string? PathOf(string name)
+    {
+        if (name.Length < 65 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name.Contains("..", StringComparison.Ordinal)
+            || !Extensions.Contains(Path.GetExtension(name)))
+            return null;
+        string path = Path.Combine(Folder, name);
+        return File.Exists(path) ? path : null;
+    }
+
+    /// <summary>Deletes stored images that no widget references any more.</summary>
+    public int PruneUnused()
+    {
+        if (!Directory.Exists(Folder))
+            return 0;
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("SELECT DISTINCT media FROM grid_widgets WHERE media IS NOT NULL;", connection))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+                used.Add(reader.GetString(0));
+        }
+        int removed = 0;
+        foreach (string file in Directory.EnumerateFiles(Folder))
+        {
+            if (used.Contains(Path.GetFileName(file)) || file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase))
+                continue;
+            try
+            {
+                File.Delete(file);
+                removed++;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return removed;
+    }
+}

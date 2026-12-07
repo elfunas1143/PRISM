@@ -294,6 +294,34 @@ public sealed class LauncherDatabase
         ALTER TABLE grid_cells_v2 RENAME TO grid_cells;
         CREATE INDEX grid_cells_game ON grid_cells(game_id);
         CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
+        """,
+        """
+        CREATE TABLE grid_widgets (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 4),
+            media TEXT,
+            CHECK((kind = 4) = (media IS NOT NULL))
+        );
+        CREATE INDEX grid_widgets_profile ON grid_widgets(profile_id);
+        CREATE TABLE grid_cells_v3 (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 999999),
+            game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+            folder_id INTEGER REFERENCES grid_folders(id) ON DELETE CASCADE,
+            widget_id INTEGER REFERENCES grid_widgets(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, slot),
+            UNIQUE(profile_id, game_id),
+            UNIQUE(profile_id, folder_id),
+            UNIQUE(profile_id, widget_id),
+            CHECK((game_id IS NOT NULL) + (folder_id IS NOT NULL) + (widget_id IS NOT NULL) = 1)
+        );
+        INSERT INTO grid_cells_v3(profile_id, slot, game_id, folder_id) SELECT profile_id, slot, game_id, folder_id FROM grid_cells;
+        DROP TABLE grid_cells;
+        ALTER TABLE grid_cells_v3 RENAME TO grid_cells;
+        CREATE INDEX grid_cells_game ON grid_cells(game_id);
+        CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
+        CREATE INDEX grid_cells_widget ON grid_cells(widget_id);
         """
     ];
 
@@ -329,6 +357,7 @@ public sealed class LauncherDatabase
         Emulators = new EmulatorStore(this);
         Collections = new GameCollections(this);
         GridLayouts = new GridLayouts(this);
+        GridMedia = new GridMedia(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -346,6 +375,7 @@ public sealed class LauncherDatabase
     public EmulatorStore Emulators { get; }
     public GameCollections Collections { get; }
     public GridLayouts GridLayouts { get; }
+    public GridMedia GridMedia { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

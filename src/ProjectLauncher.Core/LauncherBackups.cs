@@ -64,6 +64,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM grid_cells;
             DELETE FROM grid_folder_games;
             DELETE FROM grid_folders;
+            DELETE FROM grid_widgets;
             DELETE FROM game_emulator_arguments;
             DELETE FROM game_emulator_choice;
             DELETE FROM emulators;
@@ -83,6 +84,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
         clear.ExecuteNonQuery();
         transaction.Commit();
         database.Resources.PruneAfterWrite();
+        database.GridMedia.PruneUnused();
         try { database.Presentation.Clear(); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }

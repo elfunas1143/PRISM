@@ -52,8 +52,11 @@ public partial class ProfilesScreen
             GD.PushWarning($"Game statistics unavailable ({error.GetType().Name}).");
             _content.AddChild(new Label { Text = T("No se pudieron leer las estadísticas.", "Could not read the statistics.") });
         }
+        bool shown = list.IsInsideTree();
+        if (!shown)
+            list.Free();
         var back = AddButton(T("Volver", "Back"), () => ShowProfiles(active));
-        if (list.IsInsideTree() && list.ItemCount > 0)
+        if (shown && list.ItemCount > 0)
         {
             list.FocusNeighborBottom = list.FocusNext = list.GetPathTo(back);
             back.FocusNeighborTop = back.FocusPrevious = back.GetPathTo(list);

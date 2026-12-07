@@ -170,11 +170,25 @@ public partial class ProfilesScreen
         var fallback = ImageTexture.CreateFromImage(tileFill);
         var byId = games.ToDictionary(game => game.Id);
         var byFolder = folders.ToDictionary(item => item.Id);
+        var byWidget = arrangement.Where(item => item?.Widget is not null).Select(item => item!.Widget!).ToDictionary(widget => widget.Id);
         surface.Configure(visible.Select(item => item is null ? null
                 : item.Folder is { } cellFolder ? new GridSurface.Tile(cellFolder.Id, cellFolder.Name, Folder: true)
+                : item.Widget is { } widget ? new GridSurface.Tile(widget.Id, WidgetText(profile!, widget), Widget: true,
+                    Image: widget.Kind == GridWidgetKind.Image)
                 : new GridSurface.Tile(item.Game!.Id, item.Game.Title)).ToArray(),
             firstSlot, preferences.Navigation, preferences.TileSize, editing,
-            id => byId.TryGetValue(id, out var game) ? Art(game, ResourceKind.Icon) : null, fallback, CreateFolderIcon());
+            id => byId.TryGetValue(id, out var game) ? Art(game, ResourceKind.Icon) : null, fallback, CreateFolderIcon(),
+            id => byWidget.TryGetValue(id, out var widget) ? LoadGridMedia(widget.Media, profile!.Settings.Display.ReduceMotion) : null);
+        if (byWidget.Values.Any(widget => widget.Kind == GridWidgetKind.Clock))
+        {
+            var clock = new Godot.Timer { Name = "GridClock", WaitTime = 15, Autostart = true };
+            clock.Timeout += () =>
+            {
+                foreach (var widget in byWidget.Values.Where(widget => widget.Kind == GridWidgetKind.Clock))
+                    surface.SetWidgetText(widget.Id, WidgetText(profile!, widget));
+            };
+            browser.AddChild(clock);
+        }
         int lastSlot = -1;
         surface.Focused += slot =>
         {
@@ -185,6 +199,13 @@ public partial class ProfilesScreen
             {
                 title.Text = cellFolder.Name;
                 caption.Text = FolderCaption(profile!, cellFolder);
+                artwork.Texture = null;
+                logo.Visible = false;
+            }
+            else if (surface.WidgetAt(slot) is { } widgetId && byWidget.TryGetValue(widgetId, out var widget))
+            {
+                title.Text = WidgetName(widget.Kind);
+                caption.Text = WidgetCaption(widget);
                 artwork.Texture = null;
                 logo.Visible = false;
             }
@@ -265,6 +286,13 @@ public partial class ProfilesScreen
                 int? focusedSlot = surface.FocusedSlot ?? (lastSlot >= 0 ? lastSlot : null);
                 var focusedFolder = focusedSlot is int folderSlot && surface.FolderAt(folderSlot) is { } folderId ? byFolder.GetValueOrDefault(folderId) : null;
                 var focusedGame = focusedSlot is int gameSlot && surface.GameAt(gameSlot) is { } gameId ? byId.GetValueOrDefault(gameId) : null;
+                var focusedWidget = focusedSlot is int widgetSlot && surface.WidgetAt(widgetSlot) is { } widgetId ? byWidget.GetValueOrDefault(widgetId) : null;
+                if (focusedWidget is not null)
+                    actions.Add((T("Quitar widget", "Remove widget"), () =>
+                    {
+                        _database.GridLayouts.DeleteWidget(profile!.Id, focusedWidget.Id);
+                        ShowGrid(profile!, page);
+                    }));
                 if (focusedFolder is not null)
                 {
                     actions.Insert(0, (T("Abrir carpeta", "Open folder"), () => OpenGridFolder(profile!, focusedFolder, opener)));
@@ -292,6 +320,8 @@ public partial class ProfilesScreen
                     if (focusedGame is not null && manualFolders.Length > 0)
                         actions.Add((T("Mover a carpeta", "Move to folder"), () => ShowMoveToFolder(profile!, focusedGame, manualFolders, opener,
                             () => ShowGrid(profile!, page))));
+                    actions.Add((T("Añadir widget", "Add widget"), () => ShowAddWidget(profile!, opener, arrangement, editing ? focusedSlot : null,
+                        id => ShowGrid(profile!, page))));
                     actions.Add((T("Nueva carpeta", "New folder"), () => ShowGridFolderEditor(profile!, null, opener, arrangement,
                         editing ? focusedSlot : null, id => ShowGrid(profile!, -1, 0, selectedFolder: id))));
                 }
@@ -332,6 +362,14 @@ public partial class ProfilesScreen
                     PlayGame(profile!, game, GetViewport().GuiGetFocusOwner() ?? surface, launchStatus, () => { });
                 else if (surface.FolderAt(slot) is { } folderId && byFolder.TryGetValue(folderId, out var cellFolder))
                     OpenGridFolder(profile!, cellFolder, GetViewport().GuiGetFocusOwner() ?? surface);
+                else if (surface.WidgetAt(slot) is { } widgetId && byWidget.TryGetValue(widgetId, out var widget))
+                {
+                    if (widget.Kind == GridWidgetKind.PlayTime)
+                        ShowStatistics(profile!);
+                    else if (widget.Kind == GridWidgetKind.LastGame && _database.Sessions.History(profile!.Id, limit: 1).FirstOrDefault() is { } last
+                        && _database.Library.ListAll(profile.Id).FirstOrDefault(game => game.Id == last.GameId) is { } lastGame)
+                        PlayGame(profile, lastGame, GetViewport().GuiGetFocusOwner() ?? surface, launchStatus, () => { });
+                }
             };
             surface.MoveRequested += (from, to) =>
             {

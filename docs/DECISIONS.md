@@ -38,3 +38,7 @@ El usuario alterna entre Codex y Claude Code. AGENTS.md pasa a ser la referencia
 ## 2026-12-06 · Confirmar lanza el juego en las interfaces
 
 El usuario decidió que Confirmar inicie el juego directamente en Cuadrícula, Librero y XMB, como piden los requisitos de XMB y Librero. La ficha se abre con el botón **Ficha** de la barra superior de cada interfaz y, en Cuadrícula, también desde Opciones. Biblioteca conserva el acceso a la ficha, donde Jugar sigue siendo la primera acción. Documentos afectados: README.md, PHASE_3.md, INTERFACE_GRID.md, INTERFACE_SHELF.md e INTERFACE_XMB.md.
+
+## 2026-12-06 · Decodificador GIF propio
+
+Los requisitos piden un decodificador GIF compatible sin fijar biblioteca, y Godot no lee GIF. Se implementa `GifDecoder` en el núcleo: GIF87a/89a, LZW, paletas global y local, transparencia, entrelazado y los tres métodos de eliminación. Tiene límites de tamaño (4096 px por lado, 256 fotogramas y 128 MB decodificados). El formato es público y sus patentes expiraron, así que no añade dependencias ni licencias que validar. Las pruebas generan GIF con un codificador LZW real. La animación cambia el icono de la celda según la duración de cada fotograma, porque `AnimatedTexture` está marcada como obsoleta en Godot 4.6 con el aviso de que no funciona correctamente. Si un recurso animado futuro necesita otro formato, se evaluará entonces.

@@ -386,6 +386,7 @@ public partial class ProfilesScreen
             await CheckGridCollection();
             await CheckGridLayout();
             await CheckGridFolders();
+            await CheckGridWidgets();
             await CheckXmb();
             await CheckShelf();
             await CheckMetadataBatch();
@@ -780,6 +781,85 @@ public partial class ProfilesScreen
             await Frame();
             Require(layouts.Folders(profile.Id).All(item => item.Id != cloud.Id), "Options deletes the focused folder");
             layouts.DeleteFolder(profile.Id, manual.Id);
+            layouts.Reset(profile.Id);
+            ShowGrid(profile);
+            await Frame();
+        }
+
+        async Task CheckGridWidgets()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var layouts = _database.GridLayouts;
+            string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
+            string gif = Path.Combine(directory, "widget fixture.gif");
+            File.WriteAllBytes(gif, Convert.FromBase64String(
+                "R0lGODlhAgACAIEAAP8AAAD/AAAA/wAAACH5BAQKAAAALAAAAAACAAIAAAIDRBgUACH5BAQKAAAALAAAAAACAAIAAAIDlCgVADs="));
+            async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null)
+            {
+                await GridOption("Añadir widget", "Add widget");
+                var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridWidgetAdd" && panel.Visible);
+                var choice = FindChildrenIn<OptionButton>(dialog).Single(option => option.Name == "GridWidgetKind");
+                Require(choice.HasFocus(), "the widget dialog opens with the widget type focused");
+                choice.Select(choice.GetItemIndex((int)kind));
+                choice.EmitSignal(OptionButton.SignalName.ItemSelected, choice.Selected);
+                if (image is not null)
+                    FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "GridWidgetImage").Text = image;
+                FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                return dialog;
+            }
+            async Task ShowWidget(long id)
+            {
+                var arrangement = layouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+                int slot = arrangement.ToList().FindIndex(item => item?.Widget?.Id == id);
+                ShowGrid(profile, slot / GridShape.For(GridTileSize.Medium).PageCapacity);
+                await Frame();
+                await Frame();
+                GridTiles().FocusSlot(slot);
+            }
+
+            ShowGrid(profile, 0);
+            await Frame();
+            await AddWidget(GridWidgetKind.Clock);
+            var clock = layouts.Widgets(profile.Id).Single();
+            await ShowWidget(clock.Id);
+            Require(clock.Kind == GridWidgetKind.Clock && GridTiles().WidgetAt(GridTiles().FocusedSlot ?? -1) == clock.Id
+                && FindChildrenIn<GridTileButton>(_interfaceBrowser!).Single(button => button.WidgetId == clock.Id).Text.Contains(':')
+                && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridSelectionTitle").Text == T("Reloj", "Clock"),
+                "the controller adds a clock widget that shows the time");
+
+            var rejected = await AddWidget(GridWidgetKind.Image, Path.Combine(directory, "launcher.sqlite"));
+            Require(rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0
+                && layouts.Widgets(profile.Id).Count == 1, "the widget dialog rejects a file that is not an image");
+            rejected.Hide();
+            await AddWidget(GridWidgetKind.Image, gif);
+            var image = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Image);
+            await ShowWidget(image.Id);
+            await Frame();
+            bool reduced = profile.Settings.Display.ReduceMotion;
+            Require(image.Media!.EndsWith(".gif") && _database.GridMedia.PathOf(image.Media) is not null
+                && GridTiles().AnimatedAt(GridTiles().FocusedSlot ?? -1) == !reduced, "a GIF widget is copied to managed storage and follows Reduce motion");
+            _store.UpdateSettings(profile.Id, profile.Settings with { Display = profile.Settings.Display with { ReduceMotion = !reduced } });
+            profile = _store.GetActiveProfile()!;
+            await ShowWidget(image.Id);
+            Require(GridTiles().AnimatedAt(GridTiles().FocusedSlot ?? -1) == reduced, "the GIF animates only when motion is not reduced");
+            _store.UpdateSettings(profile.Id, profile.Settings with { Display = profile.Settings.Display with { ReduceMotion = reduced } });
+            profile = _store.GetActiveProfile()!;
+
+            await AddWidget(GridWidgetKind.PlayTime);
+            var playTime = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.PlayTime);
+            await ShowWidget(playTime.Id);
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(FindChildrenIn<Label>(_content).Any(label => label.Name == "StatisticsSummary"), "confirming the play time widget opens the statistics");
+
+            await ShowWidget(clock.Id);
+            await GridOption("Quitar widget", "Remove widget");
+            Require(layouts.Widgets(profile.Id).All(widget => widget.Id != clock.Id), "Options removes the focused widget");
+            layouts.DeleteWidget(profile.Id, image.Id);
+            layouts.DeleteWidget(profile.Id, playTime.Id);
+            Require(_database.GridMedia.PathOf(image.Media) is null, "removing the last widget that uses an image deletes its copy");
             layouts.Reset(profile.Id);
             ShowGrid(profile);
             await Frame();

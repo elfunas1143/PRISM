@@ -168,6 +168,57 @@ public sealed class CollectionTests : IDisposable
         Assert.Equal(["Mis favoritos", "Carreras", "Plataformas", "Alpha", "Beta", "Gamma"], Titles());
     }
 
+    [Fact]
+    public void WidgetsAreCellsAndImagesAreManagedCopies()
+    {
+        var (database, profile, _) = Library();
+        var layouts = database.GridLayouts;
+        IReadOnlyList<GridItem?> Current() => layouts.Arrange(profile, database.Collections.List(profile, GameFilter.All));
+        string png = Path.Combine(_temp.FullName, "poster.png");
+        File.WriteAllBytes(png, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="));
+        string copy = Path.Combine(_temp.FullName, "copy.PNG");
+        File.Copy(png, copy);
+        string badGif = Path.Combine(_temp.FullName, "broken.gif");
+        File.WriteAllText(badGif, "GIF89a");
+
+        Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.Image));
+        Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.Clock, png));
+        Assert.Throws<InvalidDataException>(() => layouts.CreateWidget(profile, GridWidgetKind.Image, Path.ChangeExtension(png, ".txt")));
+        Assert.Throws<InvalidDataException>(() => layouts.CreateWidget(profile, GridWidgetKind.Image, badGif));
+        Assert.Throws<FileNotFoundException>(() => layouts.CreateWidget(profile, GridWidgetKind.Image, Path.Combine(_temp.FullName, "none.png")));
+        Assert.Empty(layouts.Widgets(profile));
+
+        long busy = layouts.CreateWidget(profile, GridWidgetKind.PlayTime, null, Current(), 1);
+        Assert.Equal(busy, Current()[4]!.Widget!.Id);
+        layouts.DeleteWidget(profile, busy);
+        long clock = layouts.CreateWidget(profile, GridWidgetKind.Clock, null, Current(), 6);
+        Assert.Equal(GridWidgetKind.Clock, Current()[6]!.Widget!.Kind);
+        Assert.Null(Current()[5]);
+        long image = layouts.CreateWidget(profile, GridWidgetKind.Image, png);
+        long same = layouts.CreateWidget(profile, GridWidgetKind.Image, copy);
+        var widgets = layouts.Widgets(profile);
+        string media = widgets.Single(widget => widget.Id == image).Media!;
+        Assert.Equal(media, widgets.Single(widget => widget.Id == same).Media);
+        Assert.Equal(".png", Path.GetExtension(media));
+        Assert.NotNull(database.GridMedia.PathOf(media));
+        Assert.Null(database.GridMedia.PathOf("../launcher.sqlite"));
+        Assert.Equal(new[] { GridWidgetKind.Image, GridWidgetKind.Image }, Current().Skip(Current().Count - 2).Select(item => item!.Widget!.Kind));
+
+        layouts.Move(profile, Current(), 6, 0);
+        Assert.Equal(clock, Current()[0]!.Widget!.Id);
+        layouts.DeleteWidget(profile, image);
+        Assert.NotNull(database.GridMedia.PathOf(media));
+        layouts.DeleteWidget(profile, same);
+        Assert.Null(database.GridMedia.PathOf(media));
+        Assert.Throws<KeyNotFoundException>(() => layouts.DeleteWidget(profile, same));
+
+        string backup = Path.Combine(_temp.FullName, "widgets" + LauncherBackups.Extension);
+        database.Backups.Export(backup);
+        layouts.DeleteWidget(profile, clock);
+        database.Backups.Restore(backup);
+        Assert.Equal(clock, Current()[0]!.Widget!.Id);
+    }
+
     private (LauncherDatabase Database, long Profile, Dictionary<string, long> Games) Library()
     {
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
