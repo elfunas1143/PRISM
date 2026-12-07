@@ -19,7 +19,7 @@ Inspección 3D compartida, formatos físicos, cajas virtuales, folletos, manuale
 - F5-01 a F5-06: verificados con pruebas automáticas y regresión de mando. Esquema 24 (`game_physical_formats`).
 - F5-07: lectura de manuales en imagen y CBZ verificada con pruebas automáticas y regresión de mando. Falta PDF: el recurso se acepta y el lector explica que todavía no puede paginarlo (ver [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).
 - F5-08: verificado el cargador. `data/models/<formato>.glb|.gltf` (del usuario) y `models/` junto al ejecutable (oficiales) sustituyen al modelo procedural si cumplen el contrato: el pivote de su plantilla, `Medium1`…`MediumN` hasta la capacidad del formato y medidas exteriores cerradas con una diferencia máxima del 15 %. Los que no lo cumplen se ignoran y se registra el motivo en el log. La regresión exporta el modelo procedural a GLB, lo carga con arte y discos, lo abre y rechaza un GLB sin pivote. Siguen pendientes los modelos artísticos con PBR y licencia compatible, y los paquetes comunitarios seguros (fase 11).
-- F5-09: pendiente.
+- F5-09: bloqueado por falta de medidas verificables. Las fuentes públicas consultadas el 2026-12-06 no coinciden: el artículo de Wikipedia sobre cajas de DVD da 171,5 × 135 × 13 mm para Blu-ray, mientras que proveedores y anuncios dan para PS3 y PS4 entre 167 y 190 mm de alto y entre 13 y 15 mm de lomo. No hay medidas oficiales de las cajas de DS o 3DS ni de la caja de cartón de N64, y la medida del cartucho de N64 varía entre fuentes. Hace falta medir cajas reales (ancho × alto × grosor) o una ficha técnica del fabricante antes de añadir variantes o marcar formatos como verificados.
 
 ## Contrato de modelos (F5-01)
 

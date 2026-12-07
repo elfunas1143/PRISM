@@ -11,8 +11,8 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 - **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo).
 - **Última funcionalidad completada:** F5-08, carga de modelos GLB/glTF que cumplen el contrato (`LoadPhysicalModel` en `ProfilesScreen.Inspection.cs`), con respaldo procedural. Antes: manuales en imagen y CBZ (F5-07).
 - **En desarrollo:** nada a medias.
-- **Siguiente tarea recomendada:** F5-09. Añadir variantes y formatos pendientes al catálogo de `PhysicalFormats.cs`: long box de PS1, Big Box de PC, SteelBook y variantes regionales de GameCube, DS y Switch, más la asignación por región o edición usando `GameDetails.Region` y `GameEntry.Edition`. Solo se marcan como verificadas las medidas comprobadas con una fuente fiable. Después, el renderizador de PDF ([TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)) y la fase 6 (Librero).
-- **Decisiones pendientes del usuario:** ninguna.
+- **Siguiente tarea recomendada:** fase 6 (Librero procedural, navegación y cámara, personalización, base decorativa e iluminación), que no depende de lo bloqueado. El Librero ya puede abrir la inspección con X/F4. F5-09 espera medidas reales (ver [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)) y el renderizador de PDF espera elegir entre `Windows.Data.Pdf` y PDFium.
+- **Decisiones pendientes del usuario:** medidas reales de cajas para F5-09 y el renderizador de PDF (`Windows.Data.Pdf` del sistema o PDFium empaquetado).
 
 ## Pendientes de fase 2
 
