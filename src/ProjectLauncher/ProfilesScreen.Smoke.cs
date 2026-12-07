@@ -2955,6 +2955,9 @@ public partial class ProfilesScreen
 
         public int Delay;
         public bool Offline;
+        /// <summary>The local picture and sound a "YouTube" video streams and downloads in the regression.</summary>
+        public string VideoFile = "", AudioFile = "";
+        public int VideoResolved, VideoDownloads, LastHeight;
 
         private async Task Wait(CancellationToken cancellation)
         {
@@ -2985,6 +2988,14 @@ public partial class ProfilesScreen
         public async Task<string> ListAsync(string url, int limit, CancellationToken cancellation)
         {
             await Wait(cancellation);
+            if (url.StartsWith("ytsearch", StringComparison.Ordinal))
+                return """
+                    {"_type": "playlist", "entries": [
+                     {"id": "SmokeVid001", "title": "Smoke Quest - Official Launch Trailer", "duration": 95, "channel": "Smoke Studio"},
+                     {"id": "SmokeVid002", "title": "Smoke Quest Gameplay Walkthrough Part 1", "duration": 1800, "channel": "Player One"},
+                     {"id": "SmokeVid003", "title": "Smoke Quest developer interview", "duration": 300, "channel": "Smoke Studio"},
+                     {"id": "SmokeVid004", "title": "Smoke Quest tráiler oficial español", "duration": 90, "channel": "Smoke Studio ES"}]}
+                    """;
             return url.StartsWith("https://music.youtube.com/search", StringComparison.Ordinal)
                 ? """{"_type": "playlist", "entries": [{"_type": "url", "url": "https://music.youtube.com/browse/MPREb_SmokeOfficial1"}]}"""
                 : """{"_type": "playlist", "entries": [{"_type": "url", "url": "https://www.youtube.com/playlist?list=PLsmokefanlist01", "title": "Smoke Quest OST piano covers", "channel": "Fan Pianist"}]}""";
@@ -3013,5 +3024,25 @@ public partial class ProfilesScreen
         }
 
         public Task<byte[]?> ImageAsync(string url, CancellationToken cancellation) => Task.FromResult<byte[]?>(cover);
+
+        public async Task<VideoStreams> ResolveVideoAsync(string videoId, int maxHeight, CancellationToken cancellation)
+        {
+            await Wait(cancellation);
+            VideoResolved++;
+            LastHeight = maxHeight;
+            return new VideoStreams(VideoFile, AudioFile, Math.Min(maxHeight, 480));
+        }
+
+        public async Task<VideoStreams> DownloadVideoAsync(string videoId, string target, int maxHeight, IProgress<double>? progress, CancellationToken cancellation)
+        {
+            await Wait(cancellation);
+            VideoDownloads++;
+            progress?.Report(0.5);
+            await Task.Delay(50, cancellation);
+            File.Copy(VideoFile, target + ".video.avi", overwrite: true);
+            File.Copy(AudioFile, target + ".audio.wav", overwrite: true);
+            progress?.Report(1);
+            return new VideoStreams(target + ".video.avi", target + ".audio.wav", Math.Min(maxHeight, 480));
+        }
     }
 }

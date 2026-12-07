@@ -31,6 +31,9 @@ public sealed class RangedHttpStream : Stream
         _retryDelay = retryDelay ?? TimeSpan.FromMilliseconds(500);
     }
 
+    /// <summary>Reports each range fetched: its bytes and how long the request took, to measure the connection.</summary>
+    public Action<long, TimeSpan>? Measured { get; set; }
+
     /// <summary>Attempts per range: a freshly resolved YouTube link answers 403 for about a second before it works.</summary>
     public const int Attempts = 6;
 
@@ -145,6 +148,7 @@ public sealed class RangedHttpStream : Stream
         {
             try
             {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
                 using var request = new HttpRequestMessage(HttpMethod.Get, _uri);
                 long end = start + ChunkSize - 1;
                 if (_length > 0)
@@ -164,6 +168,7 @@ public sealed class RangedHttpStream : Stream
                 using var copy = new MemoryStream();
                 body.CopyTo(copy);
                 _chunk = copy.ToArray();
+                Measured?.Invoke(_chunk.Length, clock.Elapsed);
                 // A server that ignores the range sends everything from the start.
                 _chunkStart = response.StatusCode == HttpStatusCode.PartialContent ? start : 0;
                 if (_chunkStart == 0 && response.StatusCode == HttpStatusCode.OK && _length == 0)

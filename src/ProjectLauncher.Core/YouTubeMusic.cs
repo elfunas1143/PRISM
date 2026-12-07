@@ -111,7 +111,20 @@ public interface IYouTubeBackend
     Task<string> DownloadAsync(string videoId, string target, IProgress<double>? progress, CancellationToken cancellation);
     /// <summary>The bytes of an image link, or null.</summary>
     Task<byte[]?> ImageAsync(string url, CancellationToken cancellation);
+    /// <summary>The picture and sound links of a video no taller than <paramref name="maxHeight"/>.</summary>
+    Task<VideoStreams> ResolveVideoAsync(string videoId, int maxHeight, CancellationToken cancellation);
+    /// <summary>
+    /// Downloads a video no taller than <paramref name="maxHeight"/> as YouTube serves it: the picture to
+    /// <paramref name="target"/>.video.ext and, when YouTube sends the sound apart, the sound to <paramref name="target"/>.audio.ext.
+    /// </summary>
+    Task<VideoStreams> DownloadVideoAsync(string videoId, string target, int maxHeight, IProgress<double>? progress, CancellationToken cancellation);
 }
+
+/// <summary>
+/// A video's picture and, when YouTube serves it apart, its sound: links while streaming, files once downloaded.
+/// <see cref="Audio"/> is null when the picture carries its own sound.
+/// </summary>
+public sealed record VideoStreams(string Video, string? Audio, int Height);
 
 public sealed class YouTubeException(string message) : Exception(message);
 
@@ -407,6 +420,65 @@ public sealed class YtDlpBackend(string executable, HttpClient http, string? den
          "--print", "after_move:filepath", "--no-simulate", "--", YouTubeLinks.WatchUrl(videoId)];
 
     public Task<string> ReadAsync(string url, CancellationToken cancellation) => RunAsync(ReadArguments(url), null, cancellation);
+
+    /// <summary>
+    /// The picture and sound formats, preferring H.264 with AAC (the lightest to decode) and never re-encoding: separate
+    /// streams are played or kept as two files instead of being merged, so FFmpeg is not needed.
+    /// </summary>
+    public static string VideoFormat(int maxHeight) =>
+        $"bv[height<={maxHeight}][vcodec^=avc1]+ba[ext=m4a]/bv[height<={maxHeight}]+ba/b[height<={maxHeight}]/b";
+
+    public static IReadOnlyList<string> ResolveVideoArguments(string videoId, int maxHeight) =>
+        ["--format", VideoFormat(maxHeight), "--print", "%(height)s", "--print", "urls", "--no-playlist", "--no-warnings", "--", YouTubeLinks.WatchUrl(videoId)];
+
+    public static IReadOnlyList<string> DownloadFormatArguments(string videoId, string format, string output) =>
+        ["--format", format, "--no-playlist", "--no-warnings", "--no-part", "--force-overwrites", "--newline",
+         "--output", output, "--progress-template", "download:PL %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s",
+         "--print", "after_move:%(acodec)s|%(height)s|%(filepath)s", "--no-simulate", "--", YouTubeLinks.WatchUrl(videoId)];
+
+    public async Task<VideoStreams> ResolveVideoAsync(string videoId, int maxHeight, CancellationToken cancellation)
+    {
+        string output = await RunAsync(ResolveVideoArguments(videoId, maxHeight), null, cancellation).ConfigureAwait(false);
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var links = lines.Where(line => line.StartsWith("https://", StringComparison.Ordinal)).ToArray();
+        int height = lines.Select(line => int.TryParse(line, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : 0).FirstOrDefault(value => value > 0);
+        if (links.Length == 0)
+            throw new YouTubeException("YouTube did not offer a video stream.");
+        return new VideoStreams(links[0], links.Length > 1 ? links[1] : null, height);
+    }
+
+    public async Task<VideoStreams> DownloadVideoAsync(string videoId, string target, int maxHeight, IProgress<double>? progress, CancellationToken cancellation)
+    {
+        var picture = await DownloadFormatAsync(videoId, $"bv[height<={maxHeight}][vcodec^=avc1]/bv[height<={maxHeight}]/b[height<={maxHeight}]/b",
+            target + ".video.%(ext)s", value => progress?.Report(value * 0.85), cancellation).ConfigureAwait(false);
+        if (picture.Audio)
+        {
+            progress?.Report(1);
+            return new VideoStreams(picture.File, null, picture.Height);
+        }
+        var sound = await DownloadFormatAsync(videoId, "ba[ext=m4a]/ba", target + ".audio.%(ext)s",
+            value => progress?.Report(0.85 + value * 0.15), cancellation).ConfigureAwait(false);
+        return new VideoStreams(picture.File, sound.File, picture.Height);
+    }
+
+    private async Task<(string File, bool Audio, int Height)> DownloadFormatAsync(string videoId, string format, string output, Action<double> progress,
+        CancellationToken cancellation)
+    {
+        (string File, bool Audio, int Height)? result = null;
+        await RunAsync(DownloadFormatArguments(videoId, format, output), line =>
+        {
+            if (line.StartsWith("PL ", StringComparison.Ordinal))
+            {
+                var parts = line.Split(' ');
+                if (parts.Length >= 3 && double.TryParse(parts[1], CultureInfo.InvariantCulture, out double done)
+                    && double.TryParse(parts[2], CultureInfo.InvariantCulture, out double total) && total > 0)
+                    progress(Math.Clamp(done / total, 0, 1));
+            }
+            else if (line.Split('|', 3) is [var codec, var height, var file] && Path.IsPathFullyQualified(file))
+                result = (file, codec is not ("none" or "NA" or ""), int.TryParse(height, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) ? value : 0);
+        }, cancellation, TimeSpan.FromHours(2)).ConfigureAwait(false);
+        return result ?? throw new YouTubeException("The download did not produce a file.");
+    }
 
     public async Task<string> ResolveAudioAsync(string videoId, CancellationToken cancellation)
     {

@@ -471,6 +471,27 @@ public sealed class LauncherDatabase
             PRIMARY KEY(game_id, album_id)
         );
         CREATE INDEX game_soundtracks_album ON game_soundtracks(album_id);
+        """,
+        """
+        CREATE TABLE game_videos (
+            id INTEGER PRIMARY KEY,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            title TEXT NOT NULL CHECK(length(title) BETWEEN 1 AND 200),
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 5),
+            source TEXT NOT NULL CHECK(length(source) BETWEEN 1 AND 1000),
+            channel TEXT NOT NULL DEFAULT '' CHECK(length(channel) <= 200),
+            duration_ms INTEGER NOT NULL DEFAULT 0 CHECK(duration_ms >= 0),
+            video_file TEXT CHECK(video_file IS NULL OR length(video_file) <= 1000),
+            audio_file TEXT CHECK(audio_file IS NULL OR length(audio_file) <= 1000),
+            thumbnail BLOB CHECK(thumbnail IS NULL OR length(thumbnail) <= 4000000),
+            added INTEGER NOT NULL,
+            UNIQUE(game_id, source)
+        );
+        CREATE INDEX game_videos_source ON game_videos(source);
+        CREATE TABLE video_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL
+        );
         """
     ];
 
@@ -512,6 +533,7 @@ public sealed class LauncherDatabase
         Shelves = new ShelfStore(this);
         Xmb = new XmbStore(this);
         Music = new MusicStore(this);
+        Videos = new GameVideoStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -535,6 +557,7 @@ public sealed class LauncherDatabase
     public ShelfStore Shelves { get; }
     public XmbStore Xmb { get; }
     public MusicStore Music { get; }
+    public GameVideoStore Videos { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

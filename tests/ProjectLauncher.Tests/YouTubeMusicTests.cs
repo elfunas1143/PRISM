@@ -360,6 +360,19 @@ public sealed class YouTubeMusicTests : IDisposable
 
         public Task<byte[]?> ImageAsync(string url, CancellationToken cancellation) => Task.FromResult<byte[]?>(Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+
+        public Task<VideoStreams> ResolveVideoAsync(string videoId, int maxHeight, CancellationToken cancellation) =>
+            Offline ? throw new YouTubeException("ERROR: Unable to download webpage: [Errno 11001] getaddrinfo failed")
+                : Task.FromResult(new VideoStreams($"https://video.example/{videoId}?h={maxHeight}", $"https://audio.example/{videoId}", maxHeight));
+
+        public Task<VideoStreams> DownloadVideoAsync(string videoId, string target, int maxHeight, IProgress<double>? progress, CancellationToken cancellation)
+        {
+            Downloads++;
+            File.WriteAllText(target + ".video.mp4", videoId);
+            File.WriteAllText(target + ".audio.m4a", videoId);
+            progress?.Report(1);
+            return Task.FromResult(new VideoStreams(target + ".video.mp4", target + ".audio.m4a", maxHeight));
+        }
     }
 
     public void Dispose()
