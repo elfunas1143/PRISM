@@ -19,14 +19,26 @@ public partial class ProfilesScreen
         Control focus = firstFocus ?? library;
         focus.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Grid, browser, focus, "GridTutorial",
-            T("Muévete entre los juegos para ver su presentación y confirma para jugar. Opciones permite abrir la ficha, cambiar de página, ajustar la vista o acceder al selector. Usa Biblioteca para importar juegos.",
-                "Move between games to see their presentation and confirm to play. Options lets you open the game details, change pages, adjust the view or open the interface selector. Use Library to import games."));
+            T("Muévete entre los juegos para ver su presentación y confirma para jugar. Opciones permite elegir la colección, abrir la ficha, cambiar de página, ajustar la vista o acceder al selector. Usa Biblioteca para importar juegos.",
+                "Move between games to see their presentation and confirm to play. Options lets you choose the collection, open the game details, change pages, adjust the view or open the interface selector. Use Library to import games."));
     }
 
     private Control? BuildGrid(VBoxContainer browser, LauncherProfile? profile, bool preview, int page = 0, long selected = 0,
         Control? above = null, Button? libraryButton = null, Button? detailsButton = null)
     {
-        GamePage results = _library.ListPage(page: page);
+        GameFilter collection = GameFilter.All;
+        GamePage results;
+        if (preview || profile is null)
+            results = _library.ListPage(page: page);
+        else
+        {
+            collection = _database.Collections.GetGridPreferences(profile.Id).Collection;
+            var matching = _database.Collections.List(profile.Id, collection);
+            page = Math.Clamp(page, 0, Math.Max(0, (matching.Count - 1) / LibraryStore.PageSize));
+            results = new GamePage(matching.Skip(page * LibraryStore.PageSize).Take(LibraryStore.PageSize).ToArray(),
+                matching.Count > (page + 1) * LibraryStore.PageSize);
+        }
+        bool filtered = !collection.IsEmpty;
         bool samples = preview && results.Entries.Count == 0;
         IReadOnlyList<GameEntry> entries = samples
             ? [new(0, GameSource.Windows, "", T("Carrera nocturna", "Night race"), "Windows", ""),
@@ -70,7 +82,12 @@ public partial class ProfilesScreen
             MaxTextLines = 2, SizeFlagsVertical = SizeFlags.ExpandFill, Visible = entries.Count > 0
         };
         split.AddChild(tiles);
-        var empty = new Label { Text = T("Importa juegos desde Biblioteca.", "Import games from Library."), Visible = entries.Count == 0 };
+        var empty = new Label
+        {
+            Name = "GridEmpty", Visible = entries.Count == 0, AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = filtered ? T("Ningún juego coincide con la colección. Cámbiala desde Opciones → Colección.",
+                "No game matches the collection. Change it from Options → Collection.") : T("Importa juegos desde Biblioteca.", "Import games from Library.")
+        };
         browser.AddChild(empty);
         var bar = new HBoxContainer();
         browser.AddChild(bar);
@@ -87,6 +104,12 @@ public partial class ProfilesScreen
             if (entries.Count > 0)
                 bar.AddChild(new Label { Text = (page + 1).ToString() });
             bar.AddChild(next);
+            bar.AddChild(new Label
+            {
+                Name = "GridCollection", Text = T("Colección: ", "Collection: ") + CollectionSummary(collection),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right,
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
+            });
         }
         if (entries.Count > 0)
             ConnectGridFocus();
@@ -108,7 +131,7 @@ public partial class ProfilesScreen
             RenderSelection(index);
         }
         else
-            title.Text = T("Biblioteca vacía", "Library is empty");
+            title.Text = filtered ? T("Colección vacía", "Empty collection") : T("Biblioteca vacía", "Library is empty");
 
         if (!preview)
         {
@@ -134,6 +157,7 @@ public partial class ProfilesScreen
                     actions.Add((T("Página anterior", "Previous page"), () => ShowGrid(profile!, page - 1)));
                 if (results.HasMore)
                     actions.Add((T("Página siguiente", "Next page"), () => ShowGrid(profile!, page + 1)));
+                actions.Add((T("Colección", "Collection"), () => ShowGridCollection(profile!, opener, () => ShowGrid(profile!))));
                 actions.Add((T("Cambiar de interfaz", "Switch interface"), () => ShowInterfaceSelector(profile!, opener)));
                 actions.Add((T("Biblioteca de juegos", "Game library"), OpenLibrary));
                 if (entries.Count > 0)

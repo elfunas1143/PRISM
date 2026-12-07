@@ -382,6 +382,7 @@ public partial class ProfilesScreen
             Require(_database.Resources.Usage() is { UniqueFiles: 0, MissingFiles: 1 }, "backup preserves the resource link and excludes bytes");
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
             await CheckGridPagination();
+            await CheckGridCollection();
             await CheckXmb();
             await CheckShelf();
             await CheckMetadataBatch();
@@ -510,6 +511,60 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadRight);
             await Tap((JoyButton)_controls.Confirm);
             Require(FindChildrenIn<ItemList>(_interfaceBrowser!).Single().ItemCount == LibraryStore.PageSize, "confirming Previous opens the preceding Grid page");
+        }
+
+        async Task CheckGridCollection()
+        {
+            var profile = _store.GetActiveProfile()!;
+            async Task<PopupPanel> OpenCollection()
+            {
+                FindChildrenIn<ItemList>(_interfaceBrowser!).Single().GrabFocus();
+                await Tap(JoyButton.Y);
+                var options = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridOptions" && panel.Visible);
+                var actions = FindChildrenIn<OptionButton>(options).Single();
+                actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T("Colección", "Collection")));
+                await Tap(JoyButton.DpadDown);
+                await Tap((JoyButton)_controls.Confirm);
+                var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridCollection" && panel.Visible);
+                Require(FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "CollectionPlatform").HasFocus(),
+                    "the collection dialog opens with the platform focused");
+                return dialog;
+            }
+
+            var dialog = await OpenCollection();
+            var platform = FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "CollectionPlatform");
+            platform.Select(Enumerable.Range(0, platform.ItemCount).Single(index => platform.GetItemText(index) == "Windows"));
+            var expected = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Windows"] });
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            var tiles = FindChildrenIn<ItemList>(_interfaceBrowser!).Single();
+            Require(expected.Count > 0 && tiles.ItemCount == expected.Count
+                && Enumerable.Range(0, tiles.ItemCount).All(index => tiles.GetItemText(index) == expected[index].Title)
+                && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridCollection").Text.Contains("Windows"),
+                "the Grid shows only the chosen collection and names it");
+            Require(_database.Collections.GetGridPreferences(profile.Id).Collection.Platforms.SequenceEqual(["Windows"]),
+                "the collection is saved for the profile");
+
+            dialog = await OpenCollection();
+            FindChildrenIn<CheckBox>(dialog).Single(check => check.Name == "CollectionFavorites").ButtonPressed = true;
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            bool anyFavorite = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Windows"], FavoritesOnly = true }).Count > 0;
+            Require(anyFavorite || FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridEmpty").Visible,
+                "an empty combination explains how to change the collection");
+
+            dialog = await OpenCollection();
+            var clear = FindChildrenIn<Button>(dialog).Single(button => button.Name == "CollectionClear");
+            clear.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(_database.Collections.GetGridPreferences(profile.Id).Collection.IsEmpty
+                && FindChildrenIn<ItemList>(_interfaceBrowser!).Single().ItemCount == LibraryStore.PageSize,
+                "All games restores the full library from the controller");
         }
 
         async Task CheckXmb()

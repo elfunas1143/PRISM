@@ -6,12 +6,12 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 
 ## Situación
 
-- **Fase actual:** 3 implementada (F3-10 bloqueado); siguiente, fase 4. Matriz de fase 3 en [PHASE_3.md](PHASE_3.md).
+- **Fase actual:** 4, Cuadrícula funcional. Matriz en [PHASE_4.md](PHASE_4.md). La fase 3 está implementada; F3-10 sigue bloqueado.
 - **Fases 0 y 1:** completas y validadas, incluida la prueba física del mando.
 - **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo).
-- **Última funcionalidad completada:** F3-09, estadísticas de juego e historial de partidas. Antes: emuladores (esquema 19), lanzamiento directo en las tres interfaces, sesiones observadas.
+- **Última funcionalidad completada:** F4-03, colecciones combinadas de Cuadrícula guardadas por perfil (esquema 20). Antes: estadísticas de juego (F3-09) y emuladores (F3-04/05).
 - **En desarrollo:** nada a medias.
-- **Siguiente tarea recomendada:** fase 4 (Cuadrícula funcional: carpetas, filtros, layouts, widgets básicos, edición y selector). Crear antes `docs/PHASE_4.md` con IDs trazables a partir de INTERFACE_GRID.md, que ya tiene F4-01 y F4-02 parciales.
+- **Siguiente tarea recomendada:** F4-04 y F4-05. Sustituir el `ItemList` de `ProfilesScreen.Grid.cs` por un control propio de celdas, porque `ItemList` no admite huecos ni desplazamiento horizontal. Debe cubrir páginas, desplazamiento horizontal y vertical continuo, tamaños pequeño/mediano/grande (`GridPreferences`, ya en el esquema 20) y un diseño por perfil con posiciones libres y huecos. Mantener la regresión de Cuadrícula, que hoy busca el `ItemList` `GridTiles`. Después F4-06 (carpetas) y F4-07 (widgets).
 - **Decisiones pendientes del usuario:** ninguna.
 
 ## Pendientes de fase 2
@@ -27,8 +27,8 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Últimos resultados (2026-12-06, Claude Code, Windows local)
 
-- `Test.ps1 -Desktop`: compilación sin avisos; 78/78 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento directo, emuladores y estadísticas); Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-d5bedc2e/ProjectLauncher.exe` verificado (esquema 19).
+- `Test.ps1 -Desktop`: compilación sin avisos; 80/80 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento, emuladores, estadísticas y colecciones); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-833feca5/ProjectLauncher.exe` verificado. Migración 19 → 20 sin pérdida.
 - Prueba manual del usuario: lanzamiento real de Steam y Epic, suspensión y retorno, correctos. Pendiente: un emulador real y la instalación de un juego de Epic no instalado.
 - Errores conocidos: ninguno abierto. Lección: nunca pedir a Windows que ejecute el EXE sintético de la regresión (muestra un diálogo modal que bloquea el portable); `GameLauncher` valida la cabecera PE antes de lanzar.
 
@@ -46,7 +46,7 @@ Ninguno tras el último commit. Comprobar con `git status`.
 
 ## Archivos clave
 
-- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs`, el lanzamiento, las sesiones y los emuladores).
+- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs` y `GameCollections.cs`: lanzamiento, sesiones, emuladores y colecciones).
 - Lanzamiento en la interfaz: `src/ProjectLauncher/ProfilesScreen.Launch.cs`; la regresión usa `_sessionPoll` corto y sustituye `_startGame` para registrar enlaces y URI sin abrirlos. Tope de la regresión: 2400 fotogramas. Con PowerShell 5.1 cualquier `GD.PushWarning` durante la regresión hace fallar `Test.ps1`: no emitir avisos para errores de validación previstos.
 - Interfaz Godot: `src/ProjectLauncher/ProfilesScreen.*.cs` (clase parcial por pantalla); regresión en `ProfilesScreen.Smoke.cs`.
 - Pruebas: `tests/ProjectLauncher.Tests/`.

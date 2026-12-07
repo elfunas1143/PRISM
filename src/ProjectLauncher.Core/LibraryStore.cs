@@ -127,6 +127,22 @@ public sealed class LibraryStore
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Every game with this profile's personal details, ordered by title.</summary>
+    public IReadOnlyList<GameEntry> ListAll(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, coalesce(s.install_path,e.install_path),
+                e.product_key, p.favorite, p.rating, p.status
+            FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
+            LEFT JOIN epic_installations e ON e.game_id=g.id
+            LEFT JOIN profile_game_preferences p ON p.game_id=g.id AND p.profile_id=$profile
+            ORDER BY title_key, g.id;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        return ReadEntries(command);
+    }
+
     public IReadOnlyList<GameEntry> ListByPlatform(string platform)
     {
         using var connection = _database.Open();

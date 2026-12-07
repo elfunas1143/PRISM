@@ -261,3 +261,11 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Test.ps1 -Desktop` compiló sin avisos ni errores y pasó 78 pruebas .NET. La prueba nueva combina dos perfiles, plataformas con distinta capitalización y partidas sin duración. La regresión de mando abrió las estadísticas, comprobó plataformas, juegos y resumen, y el historial desde la ficha de XMB. Pasaron Windows y WebView2.
 - `Package.ps1` generó y verificó `build/portable-d5bedc2e/ProjectLauncher.exe`. No cambió el esquema.
 - La fase 3 queda implementada: F3-01 a F3-09 verificados. F3-10 (RetroAchievements) sigue bloqueado por credenciales. Quedan pruebas manuales con un emulador real y con la instalación de un juego de Epic. [Fase 3](PHASE_3.md)
+
+### 2026-12-06 · Fase 4, colecciones de Cuadrícula
+
+- Se creó la matriz [PHASE_4.md](PHASE_4.md) (F4-01 a F4-08). F4-01, F4-02 y F4-08 venían de la fase 1.
+- F4-03. **Opciones → Colección** combina plataforma, género, franquicia, etiqueta, tienda u origen, estado personal y las casillas disponibles, favoritos y jugados recientemente. Entre criterios deben cumplirse todos. Los valores de género, franquicia y etiquetas salen de los metadatos y aceptan comas o punto y coma. Recientes ordena por el último lanzamiento del perfil. La colección se guarda por perfil (esquema 20) y aparece junto a la paginación. Si la combinación queda vacía, el mensaje explica cómo cambiarla. **Todos los juegos** la restablece.
+- `Test.ps1 -Desktop` compiló sin avisos y pasó 80 pruebas .NET: combinaciones por perfil, valores disponibles, normalización, límites y respaldo. La regresión de mando filtró por plataforma, combinó con favoritos y restableció la biblioteca. Pasaron Windows y WebView2.
+- `Package.ps1` generó y verificó `build/portable-833feca5/ProjectLauncher.exe`. El portable migró una copia del esquema 19 al 20 con integridad y claves foráneas correctas.
+- Siguiente: F4-04 y F4-05, un control de cuadrícula propio con modos de navegación, tamaños y diseño editable.

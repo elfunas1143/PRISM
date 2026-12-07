@@ -1,0 +1,183 @@
+using System.Text.Json;
+using Microsoft.Data.Sqlite;
+
+namespace ProjectLauncher.Core;
+
+public enum GridNavigation { Pages, Horizontal, Vertical }
+public enum GridTileSize { Small, Medium, Large }
+
+/// <summary>
+/// A combination of criteria. A game must match every criterion that has values, and within a criterion one value is enough.
+/// </summary>
+public sealed record GameFilter
+{
+    public const int ValueLimit = 50;
+    public string[] Platforms { get; init; } = [];
+    public string[] Genres { get; init; } = [];
+    public string[] Franchises { get; init; } = [];
+    public string[] Tags { get; init; } = [];
+    public GameSource[] Sources { get; init; } = [];
+    public GameStatus[] Statuses { get; init; } = [];
+    /// <summary>Only games that can be played right away: an existing file, an installed store game or a saved link.</summary>
+    public bool PlayableOnly { get; init; }
+    public bool FavoritesOnly { get; init; }
+    /// <summary>Only games this profile has launched, most recent first.</summary>
+    public bool RecentOnly { get; init; }
+
+    public static GameFilter All { get; } = new();
+
+    public bool IsEmpty => Platforms.Length + Genres.Length + Franchises.Length + Tags.Length + Sources.Length + Statuses.Length == 0
+        && !PlayableOnly && !FavoritesOnly && !RecentOnly;
+
+    public bool Equivalent(GameFilter other) => ToJson() == other.ToJson();
+
+    public string ToJson() => JsonSerializer.Serialize(Normalize());
+
+    public static GameFilter FromJson(string json) => (JsonSerializer.Deserialize<GameFilter>(json) ?? All).Normalize();
+
+    /// <summary>Trims, removes duplicates and checks limits so stored filters are always valid.</summary>
+    public GameFilter Normalize()
+    {
+        static string[] Text(string[]? values) => (values ?? []).Select(value => value.Trim()).Where(value => value.Length > 0)
+            .GroupBy(LibraryStore.Fold).Select(group => group.First()).OrderBy(LibraryStore.Fold, StringComparer.Ordinal).ToArray();
+        var result = this with
+        {
+            Platforms = Text(Platforms), Genres = Text(Genres), Franchises = Text(Franchises), Tags = Text(Tags),
+            Sources = (Sources ?? []).Distinct().Order().ToArray(), Statuses = (Statuses ?? []).Distinct().Order().ToArray()
+        };
+        string[][] texts = [result.Platforms, result.Genres, result.Franchises, result.Tags];
+        if (texts.Any(values => values.Length > ValueLimit || values.Any(value => value.Length > 160))
+            || result.Sources.Length > ValueLimit || result.Sources.Any(source => !Enum.IsDefined(source))
+            || result.Statuses.Any(status => !Enum.IsDefined(status)))
+            throw new ArgumentException("Invalid game filter.");
+        return result;
+    }
+}
+
+/// <summary>Values present in the library for each text criterion.</summary>
+public sealed record CollectionValues(IReadOnlyList<string> Platforms, IReadOnlyList<string> Genres,
+    IReadOnlyList<string> Franchises, IReadOnlyList<string> Tags, IReadOnlyList<GameSource> Sources);
+
+public sealed record GridPreferences(GameFilter Collection, GridNavigation Navigation = GridNavigation.Pages,
+    GridTileSize TileSize = GridTileSize.Medium);
+
+public sealed class GameCollections
+{
+    private static readonly char[] Separators = [',', ';'];
+    private readonly LauncherDatabase _database;
+
+    internal GameCollections(LauncherDatabase database) => _database = database;
+
+    public IReadOnlyList<GameEntry> List(long profileId, GameFilter filter)
+    {
+        filter = filter.Normalize();
+        IEnumerable<GameEntry> games = _database.Library.ListAll(profileId);
+        if (filter.Platforms.Length > 0)
+        {
+            var keys = filter.Platforms.Select(LibraryStore.Fold).ToHashSet();
+            games = games.Where(game => keys.Contains(LibraryStore.Fold(game.Platform)));
+        }
+        if (filter.Sources.Length > 0)
+            games = games.Where(game => filter.Sources.Contains(game.Source));
+        if (filter.Statuses.Length > 0)
+            games = games.Where(game => filter.Statuses.Contains(game.Personal.Status));
+        if (filter.FavoritesOnly)
+            games = games.Where(game => game.Personal.Favorite);
+        if (filter.PlayableOnly)
+            games = games.Where(game => game.Availability is GameAvailability.LocalFile or GameAvailability.Installed or GameAvailability.SavedLink);
+        if (filter.Genres.Length + filter.Franchises.Length + filter.Tags.Length > 0)
+        {
+            var details = ReadDetails();
+            games = games.Where(game => details.TryGetValue(game.Id, out var item)
+                && Matches(filter.Genres, item.Genre) && Matches(filter.Franchises, item.Franchise) && Matches(filter.Tags, item.Tags));
+        }
+        if (!filter.RecentOnly)
+            return games.ToArray();
+        var recent = LastLaunches(profileId);
+        return games.Where(game => recent.ContainsKey(game.Id)).OrderByDescending(game => recent[game.Id]).ThenBy(game => game.Id).ToArray();
+    }
+
+    public CollectionValues Values()
+    {
+        var games = _database.Library.ListAll(0);
+        var details = ReadDetails().Values.ToArray();
+        return new CollectionValues(Distinct(games.Select(game => game.Platform)),
+            Distinct(details.SelectMany(item => Split(item.Genre))), Distinct(details.SelectMany(item => Split(item.Franchise))),
+            Distinct(details.SelectMany(item => Split(item.Tags))), games.Select(game => game.Source).Distinct().Order().ToArray());
+    }
+
+    public GridPreferences GetGridPreferences(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT collection, navigation, tile_size FROM grid_preferences WHERE profile_id=$profile;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+            return new GridPreferences(GameFilter.All);
+        GameFilter collection;
+        try
+        {
+            collection = GameFilter.FromJson(reader.GetString(0));
+        }
+        catch (Exception error) when (error is JsonException or ArgumentException)
+        {
+            collection = GameFilter.All;
+        }
+        return new GridPreferences(collection, (GridNavigation)reader.GetInt32(1), (GridTileSize)reader.GetInt32(2));
+    }
+
+    public void SaveGridPreferences(long profileId, GridPreferences preferences)
+    {
+        if (!Enum.IsDefined(preferences.Navigation) || !Enum.IsDefined(preferences.TileSize))
+            throw new ArgumentOutOfRangeException(nameof(preferences));
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            INSERT INTO grid_preferences(profile_id, collection, navigation, tile_size) VALUES($profile, $collection, $navigation, $size)
+            ON CONFLICT(profile_id) DO UPDATE SET collection=excluded.collection, navigation=excluded.navigation, tile_size=excluded.tile_size;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$collection", preferences.Collection.ToJson());
+        command.Parameters.AddWithValue("$navigation", (int)preferences.Navigation);
+        command.Parameters.AddWithValue("$size", (int)preferences.TileSize);
+        command.ExecuteNonQuery();
+    }
+
+    public static IEnumerable<string> Split(string value) =>
+        value.Split(Separators, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+    private static bool Matches(string[] wanted, string value) => wanted.Length == 0
+        || Split(value).Select(LibraryStore.Fold).Intersect(wanted.Select(LibraryStore.Fold)).Any();
+
+    private static string[] Distinct(IEnumerable<string> values) => values.Select(value => value.Trim()).Where(value => value.Length > 0)
+        .GroupBy(LibraryStore.Fold).Select(group => group.First()).OrderBy(value => value, StringComparer.CurrentCultureIgnoreCase).ToArray();
+
+    private Dictionary<long, GameDetails> ReadDetails()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT game_id, details FROM game_metadata;", connection);
+        using var reader = command.ExecuteReader();
+        var details = new Dictionary<long, GameDetails>();
+        while (reader.Read())
+        {
+            try
+            {
+                if (JsonSerializer.Deserialize<GameDetails>(reader.GetString(1)) is { } item)
+                    details[reader.GetInt64(0)] = item;
+            }
+            catch (JsonException) { }
+        }
+        return details;
+    }
+
+    private Dictionary<long, long> LastLaunches(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT game_id, max(launched_at) FROM game_sessions WHERE profile_id=$profile GROUP BY game_id;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        using var reader = command.ExecuteReader();
+        var launches = new Dictionary<long, long>();
+        while (reader.Read())
+            launches[reader.GetInt64(0)] = reader.GetInt64(1);
+        return launches;
+    }
+}

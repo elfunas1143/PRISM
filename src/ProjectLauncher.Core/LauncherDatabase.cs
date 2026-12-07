@@ -242,6 +242,14 @@ public sealed class LauncherDatabase
             arguments TEXT NOT NULL,
             PRIMARY KEY(game_id, emulator_id)
         );
+        """,
+        """
+        CREATE TABLE grid_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            collection TEXT NOT NULL,
+            navigation INTEGER NOT NULL CHECK(navigation BETWEEN 0 AND 2),
+            tile_size INTEGER NOT NULL CHECK(tile_size BETWEEN 0 AND 2)
+        );
         """
     ];
 
@@ -275,6 +283,7 @@ public sealed class LauncherDatabase
         Epic = new EpicLibrary(this);
         Sessions = new GameSessions(this);
         Emulators = new EmulatorStore(this);
+        Collections = new GameCollections(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -290,6 +299,7 @@ public sealed class LauncherDatabase
     public EpicLibrary Epic { get; }
     public GameSessions Sessions { get; }
     public EmulatorStore Emulators { get; }
+    public GameCollections Collections { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {
