@@ -184,8 +184,7 @@ public partial class ProfilesScreen
     {
         if (stats.Launches == 0)
             return T("Sin partidas registradas.", "No sessions recorded.");
-        string last = stats.LastLaunched!.Value.ToLocalTime().ToString("d", System.Globalization.CultureInfo.GetCultureInfo(
-            _language == LauncherLanguage.Spanish ? "es-ES" : "en-US"));
+        string last = FormatDate(stats.LastLaunched!.Value);
         string summary = T($"Tiempo jugado: {FormatPlayTime(stats.Observed)} · Última partida: {last} · Partidas: {stats.Launches}",
             $"Time played: {FormatPlayTime(stats.Observed)} · Last session: {last} · Sessions: {stats.Launches}");
         return stats.UnmeasuredLaunches == 0 ? summary

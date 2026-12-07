@@ -7,6 +7,13 @@ namespace ProjectLauncher.Core;
 public sealed record GamePlayStats(int Launches, int UnmeasuredLaunches, TimeSpan Observed, DateTimeOffset? LastLaunched,
     TimeSpan? LastObserved);
 
+/// <summary>One launch. Duration is null when the game could not be observed running.</summary>
+public sealed record SessionRecord(long GameId, string Title, string Platform, DateTimeOffset LaunchedAt, TimeSpan? Duration);
+
+public sealed record PlatformPlayStats(string Platform, int Games, int Launches, int UnmeasuredLaunches, TimeSpan Observed);
+
+public sealed record GameRanking(long GameId, string Title, string Platform, int Launches, TimeSpan Observed, DateTimeOffset LastLaunched);
+
 public sealed record SessionObservation(DateTimeOffset From, DateTimeOffset Until)
 {
     public TimeSpan Duration => Until - From;
@@ -79,6 +86,69 @@ public sealed class GameSessions
         return new GamePlayStats(reader.GetInt32(0), reader.GetInt32(1), TimeSpan.FromSeconds(reader.GetInt64(2)),
             reader.IsDBNull(3) ? null : DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(3)),
             reader.IsDBNull(4) ? null : TimeSpan.FromSeconds(reader.GetInt64(4)));
+    }
+
+    /// <summary>Most recent launches first, for one game or for the whole profile.</summary>
+    public IReadOnlyList<SessionRecord> History(long profileId, long? gameId = null, int limit = 50)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT s.game_id, g.title, g.platform, s.launched_at, s.observed_until - s.observed_from
+            FROM game_sessions s JOIN games g ON g.id=s.game_id
+            WHERE s.profile_id=$profile AND ($game IS NULL OR s.game_id=$game)
+            ORDER BY s.launched_at DESC, s.id DESC LIMIT $limit;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$game", (object?)gameId ?? DBNull.Value);
+        command.Parameters.AddWithValue("$limit", limit);
+        using var reader = command.ExecuteReader();
+        var records = new List<SessionRecord>();
+        while (reader.Read())
+            records.Add(new SessionRecord(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
+                DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(3)), reader.IsDBNull(4) ? null : TimeSpan.FromSeconds(reader.GetInt64(4))));
+        return records;
+    }
+
+    /// <summary>Totals per platform for one profile. Platforms group case-insensitively like the library.</summary>
+    public IReadOnlyList<PlatformPlayStats> ByPlatform(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT min(g.platform), count(DISTINCT s.game_id), count(*), count(*) - count(s.observed_from),
+                coalesce(sum(s.observed_until - s.observed_from), 0)
+            FROM game_sessions s JOIN games g ON g.id=s.game_id
+            WHERE s.profile_id=$profile GROUP BY g.platform_key
+            ORDER BY sum(s.observed_until - s.observed_from) DESC, count(*) DESC, g.platform_key;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        using var reader = command.ExecuteReader();
+        var platforms = new List<PlatformPlayStats>();
+        while (reader.Read())
+            platforms.Add(new PlatformPlayStats(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3),
+                TimeSpan.FromSeconds(reader.GetInt64(4))));
+        return platforms;
+    }
+
+    /// <summary>Games with the most observed time for one profile, then the most launched.</summary>
+    public IReadOnlyList<GameRanking> MostPlayed(long profileId, int limit = 10)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT s.game_id, g.title, g.platform, count(*), coalesce(sum(s.observed_until - s.observed_from), 0), max(s.launched_at)
+            FROM game_sessions s JOIN games g ON g.id=s.game_id
+            WHERE s.profile_id=$profile GROUP BY s.game_id
+            ORDER BY 5 DESC, 4 DESC, 6 DESC, g.title_key LIMIT $limit;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$limit", limit);
+        using var reader = command.ExecuteReader();
+        var games = new List<GameRanking>();
+        while (reader.Read())
+            games.Add(new GameRanking(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3),
+                TimeSpan.FromSeconds(reader.GetInt64(4)), DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(5))));
+        return games;
     }
 
     /// <summary>

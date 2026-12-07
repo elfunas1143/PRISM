@@ -153,6 +153,7 @@ public partial class ProfilesScreen : CenterContainer
         _content.AddChild(switchInterface);
         AddButton(T("Biblioteca de juegos", "Game library"), () => ShowLibrary(active));
         AddButton(T("Emuladores", "Emulators"), () => ShowEmulators(active));
+        AddButton(T("Estadísticas de juego", "Game statistics"), () => ShowStatistics(active));
         AddButton(T("Nuevo perfil", "New profile"), () => ShowEditor(previous: active));
         AddButton(T("Ajustes del perfil", "Profile settings"), () => ShowEditor(editing: active, previous: active));
         AddButton(T("Repetir asistente", "Run setup again"), () => ShowEditor(editing: active, previous: active, repeat: true));

@@ -204,6 +204,49 @@ public sealed class LaunchTests : IDisposable
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), stats.LastLaunched);
     }
 
+    [Fact]
+    public void StatisticsGroupPlatformsAndSeparateUnmeasuredLaunches()
+    {
+        var (database, profile) = Library();
+        long other = database.Profiles.CreateAndActivate("Other", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid));
+        string Rom(string name) => File(Path.Combine(Folder("Roms"), name));
+        database.Library.Import(new GameImport(GameSource.Rom, Rom("a.sfc"), "Super Console", Title: "Alpha"));
+        database.Library.Import(new GameImport(GameSource.Rom, Rom("b.sfc"), "super console", Title: "Beta"));
+        database.Library.Import(new GameImport(GameSource.Cloud, "https://play.example.test/gamma", "Cloud", Title: "Gamma"));
+        var games = database.Library.ListPage().Entries.ToDictionary(entry => entry.Title, entry => entry.Id);
+        var start = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        void Play(long who, string title, int minutesAfter, int? minutes)
+        {
+            long session = database.Sessions.Begin(who, games[title], start.AddMinutes(minutesAfter));
+            if (minutes is { } length)
+                database.Sessions.Observe(session, new(start.AddMinutes(minutesAfter), start.AddMinutes(minutesAfter + length)));
+            database.Sessions.Close(session);
+        }
+        Play(profile, "Alpha", 0, 30);
+        Play(profile, "Alpha", 100, 15);
+        Play(profile, "Beta", 200, 60);
+        Play(profile, "Gamma", 300, null);
+        Play(other, "Gamma", 400, 90);
+
+        var platforms = database.Sessions.ByPlatform(profile);
+        Assert.Equal(2, platforms.Count);
+        Assert.Equal(new PlatformPlayStats("Super Console", 2, 3, 0, TimeSpan.FromMinutes(105)), platforms[0] with { Platform = "Super Console" });
+        Assert.Equal(new PlatformPlayStats("Cloud", 1, 1, 1, TimeSpan.Zero), platforms[1]);
+
+        var history = database.Sessions.History(profile);
+        Assert.Equal(["Gamma", "Beta", "Alpha", "Alpha"], history.Select(record => record.Title));
+        Assert.Null(history[0].Duration);
+        Assert.Equal(TimeSpan.FromMinutes(60), history[1].Duration);
+        Assert.Equal([TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(30)],
+            database.Sessions.History(profile, games["Alpha"]).Select(record => record.Duration!.Value));
+        Assert.Single(database.Sessions.History(profile, limit: 1));
+
+        var ranking = database.Sessions.MostPlayed(profile);
+        Assert.Equal(["Beta", "Alpha", "Gamma"], ranking.Select(game => game.Title));
+        Assert.Equal((2, TimeSpan.FromMinutes(45), start.AddMinutes(100)), (ranking[1].Launches, ranking[1].Observed, ranking[1].LastLaunched));
+        Assert.Equal(TimeSpan.FromMinutes(90), Assert.Single(database.Sessions.MostPlayed(other)).Observed);
+    }
+
     private (LauncherDatabase Database, long Profile) Library()
     {
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));

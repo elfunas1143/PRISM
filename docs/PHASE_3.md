@@ -21,7 +21,9 @@ Lanzamiento de juegos EXE, tiendas, emuladores y enlaces cloud, seguimiento de s
 - F3-03 y F3-07: el usuario confirmó el 2026-12-06 que lanzar juegos reales de Steam y Epic, la suspensión durante la partida y el retorno funcionan correctamente. El URI de instalación de Epic sigue sin prueba con un juego no instalado.
 - F3-08: verificado con la regresión de mando en las tres interfaces.
 - F3-04 y F3-05: verificados con pruebas automáticas, una ejecución real con una ROM en una ruta con espacios y símbolos, y la regresión de mando. Falta probarlos con un emulador real del usuario.
-- F3-09: pendiente. F3-10: bloqueado por credenciales.
+- F3-09: verificado con pruebas automáticas y regresión de mando.
+- F3-10: bloqueado por credenciales de RetroAchievements.
+- La fase 3 queda implementada. Quedan abiertos F3-10 (bloqueado), la prueba con un emulador real del usuario y la instalación de un juego de Epic no instalado.
 
 ## Decisiones de diseño
 

@@ -6,12 +6,12 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 
 ## Situación
 
-- **Fase actual:** 3, lanzamiento y sesiones. Matriz y estado por criterio en [PHASE_3.md](PHASE_3.md).
+- **Fase actual:** 3 implementada (F3-10 bloqueado); siguiente, fase 4. Matriz de fase 3 en [PHASE_3.md](PHASE_3.md).
 - **Fases 0 y 1:** completas y validadas, incluida la prueba física del mando.
 - **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo).
-- **Última funcionalidad completada:** F3-04 y F3-05, emuladores y lanzamiento de ROM (esquema 19). Antes: F3-08, Confirmar lanza en las tres interfaces; sesiones observadas y lanzamiento de EXE/Steam/Epic, confirmados por el usuario.
+- **Última funcionalidad completada:** F3-09, estadísticas de juego e historial de partidas. Antes: emuladores (esquema 19), lanzamiento directo en las tres interfaces, sesiones observadas.
 - **En desarrollo:** nada a medias.
-- **Siguiente tarea recomendada:** F3-09, estadísticas: historial de sesiones por juego, totales por plataforma y perfil en una pantalla accesible desde Perfiles locales y desde la ficha, separando las partidas sin duración. Después, cerrar la fase 3 y seguir con la fase 4 según ROADMAP.
+- **Siguiente tarea recomendada:** fase 4 (Cuadrícula funcional: carpetas, filtros, layouts, widgets básicos, edición y selector). Crear antes `docs/PHASE_4.md` con IDs trazables a partir de INTERFACE_GRID.md, que ya tiene F4-01 y F4-02 parciales.
 - **Decisiones pendientes del usuario:** ninguna.
 
 ## Pendientes de fase 2
@@ -27,9 +27,9 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Últimos resultados (2026-12-06, Claude Code, Windows local)
 
-- `Test.ps1 -Desktop`: compilación sin avisos; 77/77 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento directo en las tres interfaces y ROM con emulador); Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-5a6bcc0f/ProjectLauncher.exe` verificado. Migración de una copia del esquema 18 al 19 sin pérdida.
-- Prueba manual del usuario: lanzamiento real de Steam y Epic, suspensión y retorno, correctos.
+- `Test.ps1 -Desktop`: compilación sin avisos; 78/78 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento directo, emuladores y estadísticas); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-d5bedc2e/ProjectLauncher.exe` verificado (esquema 19).
+- Prueba manual del usuario: lanzamiento real de Steam y Epic, suspensión y retorno, correctos. Pendiente: un emulador real y la instalación de un juego de Epic no instalado.
 - Errores conocidos: ninguno abierto. Lección: nunca pedir a Windows que ejecute el EXE sintético de la regresión (muestra un diálogo modal que bloquea el portable); `GameLauncher` valida la cabecera PE antes de lanzar.
 
 ## Cambios sin confirmar

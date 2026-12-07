@@ -392,6 +392,7 @@ public partial class ProfilesScreen
             await CheckPresentationCache();
             await CheckLaunch();
             await CheckEmulators();
+            await CheckStatistics();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -1126,6 +1127,43 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(_database.Emulators.GetGameArguments(game.Id, emulator!.Id) == "/c exit 0" && _database.Emulators.GetGameEmulator(game.Id) is null,
                 "the controller saves custom arguments for this game and keeps the platform default");
+        }
+
+        async Task CheckStatistics()
+        {
+            var active = _store.GetActiveProfile()!;
+            var game = _library.ListPage("LaunchFixture").Entries.Single();
+            ShowProfiles(active);
+            await FocusAndConfirm("Estadísticas de juego", "Game statistics");
+            var list = FindChildrenIn<ItemList>(_content).Single(node => node.Name == "StatisticsList");
+            string Item(int index) => list.GetItemText(index);
+            var items = Enumerable.Range(0, list.ItemCount).Select(Item).ToArray();
+            Require(list.HasFocus() && list.IsItemSelectable(list.GetSelectedItems().Single()) && !list.IsItemSelectable(0),
+                "statistics open with the first entry selected and section headers skipped");
+            Require(items.Any(text => text.StartsWith("Windows · ")) && items.Any(text => text.StartsWith("Fixture console · "))
+                && items.Any(text => text.Contains("LaunchFixture")) && items.Any(text => text.Contains("Fixture Quest (USA)")),
+                "statistics list platforms, most played games and recent sessions");
+            var totals = _database.Sessions.ByPlatform(active.Id);
+            string summary = FindChildrenIn<Label>(_content).Single(label => label.Name == "StatisticsSummary").Text;
+            Require(totals.Sum(platform => platform.Launches) >= 3 && summary.Contains($": {totals.Sum(platform => platform.Launches)}")
+                && summary.Contains($"({totals.Sum(platform => platform.UnmeasuredLaunches)} "),
+                "the summary counts measured sessions and the cloud launch without a duration");
+            await Tap(JoyButton.DpadDown);
+            Require(list.HasFocus(), "the controller scrolls through the statistics");
+            await Tap((JoyButton)_controls.Back);
+            Require(_content.GetChildren().OfType<Button>().Any(button => button.Text is "Estadísticas de juego" or "Game statistics"),
+                "Back returns to the profiles menu");
+
+            ShowXmb(active, "Windows", game.Id);
+            await Frame();
+            await OpenInterfaceDetails();
+            await FocusAndConfirm("Historial de partidas", "Session history");
+            var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "SessionHistory" && panel.Visible);
+            var history = FindChildrenIn<ItemList>(popup).Single();
+            Require(history.ItemCount == 1 && history.HasFocus() && !history.GetItemText(0).Contains("sin duración") && !history.GetItemText(0).Contains("no measured"),
+                "the game details list its measured session");
+            await Tap((JoyButton)_controls.Back);
+            Require(!IsInstanceValid(popup) || !popup.Visible, "Back closes the session history");
         }
 
         async Task CheckPresentationCache()

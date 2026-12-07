@@ -254,3 +254,10 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Test.ps1 -Desktop` compiló sin avisos ni errores y pasó 77 pruebas .NET. Las nuevas cubren validación, predeterminados únicos y su promoción, elección y argumentos por juego, borrado, respaldo y una ejecución real en la que el emulador simulado recibe intacta la ruta `My ROMs\Space & Time (USA).sfc`. La regresión de mando añadió un emulador con una ruta errónea y otra correcta, lanzó una ROM desde XMB con sesión medida y guardó argumentos propios. Pasaron Windows y WebView2.
 - `Package.ps1` generó y verificó `build/portable-5a6bcc0f/ProjectLauncher.exe`. El portable migró una copia del esquema 18 al 19 y conservó las filas de las 21 tablas previas. SQLite validó la integridad y las claves foráneas.
 - Falta la prueba con un emulador real del usuario. Siguiente: F3-09, estadísticas.
+
+### 2026-12-06 · Estadísticas de juego y cierre de la fase 3
+
+- F3-09. **Perfiles locales → Estadísticas de juego** muestra para el perfil activo el tiempo observado total, las partidas por plataforma con número de juegos, los más jugados con su última partida y las 30 partidas más recientes. Las partidas sin duración medible se cuentan aparte. La ficha incluye **Historial de partidas** con las sesiones del juego. Las listas se recorren con el mando. Las plataformas se agrupan sin distinguir mayúsculas, igual que la biblioteca. Los datos están en el respaldo desde el esquema 18.
+- `Test.ps1 -Desktop` compiló sin avisos ni errores y pasó 78 pruebas .NET. La prueba nueva combina dos perfiles, plataformas con distinta capitalización y partidas sin duración. La regresión de mando abrió las estadísticas, comprobó plataformas, juegos y resumen, y el historial desde la ficha de XMB. Pasaron Windows y WebView2.
+- `Package.ps1` generó y verificó `build/portable-d5bedc2e/ProjectLauncher.exe`. No cambió el esquema.
+- La fase 3 queda implementada: F3-01 a F3-09 verificados. F3-10 (RetroAchievements) sigue bloqueado por credenciales. Quedan pruebas manuales con un emulador real y con la instalación de un juego de Epic. [Fase 3](PHASE_3.md)
