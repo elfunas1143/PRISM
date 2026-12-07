@@ -14,7 +14,7 @@ public partial class ProfilesScreen
     {
         switch (type)
         {
-            case LauncherInterface.Grid: ShowGrid(profile); break;
+            case LauncherInterface.Grid: _gridEditing = false; ShowGrid(profile); break;
             case LauncherInterface.Shelf: ShowShelf(profile); break;
             case LauncherInterface.Xmb: ShowXmb(profile); break;
         }

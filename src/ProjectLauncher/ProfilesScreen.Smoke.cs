@@ -52,10 +52,10 @@ public partial class ProfilesScreen
 
             await FocusAndConfirm("Vista previa de Cuadrícula", "Preview Grid");
             var gridPreview = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridPreview");
-            var previewTiles = FindChildrenIn<ItemList>(gridPreview).Single();
+            var previewTiles = FindChildrenIn<GridSurface>(gridPreview).Single();
             var previewTitle = FindChildrenIn<Label>(gridPreview).Single(label => label.Name == "GridSelectionTitle");
             var originalPreviewTitle = previewTitle.Text;
-            Require(previewTiles.ItemCount == 3 && previewTiles.HasFocus(), "the assistant opens the real grid with sample games when empty");
+            Require(previewTiles.TileCount == 3 && previewTiles.ContainsFocus, "the assistant opens the real grid with sample games when empty");
             // Headless windows can be one pixel wide, so try the next row if the tiles use one column.
             await Tap(JoyButton.DpadRight);
             if (previewTitle.Text == originalPreviewTitle)
@@ -207,20 +207,21 @@ public partial class ProfilesScreen
             await Tap(JoyButton.A);
             Require(_interfaceBrowser is not null && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible),
                 "the quick selector opens Grid without repeating its tutorial");
-            var gridTiles = FindChildrenIn<ItemList>(_interfaceBrowser!).Single();
-            Require(gridTiles.ItemCount == 1 && gridTiles.GetItemText(0) == imported.Title, "Grid uses the same game imported in Library");
-            Require(gridTiles.GetItemIcon(0).GetWidth() == 12
+            var gridTiles = FindChildrenIn<GridSurface>(_interfaceBrowser!).Single();
+            await Frame();
+            Require(gridTiles.TileCount == 1 && gridTiles.TileTitles[0] == imported.Title, "Grid uses the same game imported in Library");
+            Require(gridTiles.TileIcon(0)?.GetWidth() == 12
                 && FindChildrenIn<TextureRect>(_interfaceBrowser!).Any(rect => rect.Texture is not null), "Grid loads the actual icon and background from managed storage");
             var gridPresentation = FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "GridPresentation");
             await Tap(JoyButton.Y);
             Require(GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridOptions" && panel.Visible), "the options shortcut works from a focused tile");
             await Tap(JoyButton.DpadDown);
             await Tap(JoyButton.A);
-            Require(!gridPresentation.Visible && gridTiles.HasFocus(), "the controller can hide the presentation and return focus to the grid");
+            Require(!gridPresentation.Visible && gridTiles.ContainsFocus, "the controller can hide the presentation and return focus to the grid");
             await Tap(JoyButton.A);
             Require(LaunchStatusText().Contains("programa de Windows") || LaunchStatusText().Contains("Windows program"),
                 "confirming a grid tile launches the game and reports a file that cannot run");
-            Require(gridTiles.HasFocus() && _interfaceBrowser is not null, "Grid keeps the selection after a failed launch");
+            Require(gridTiles.ContainsFocus && _interfaceBrowser is not null, "Grid keeps the selection after a failed launch");
             await OpenInterfaceDetails();
             Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == imported.Title), "the Grid Details button opens the actual game details");
             await Tap(JoyButton.B);
@@ -383,6 +384,7 @@ public partial class ProfilesScreen
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 0, "restoring does not restore transient download URLs");
             await CheckGridPagination();
             await CheckGridCollection();
+            await CheckGridLayout();
             await CheckXmb();
             await CheckShelf();
             await CheckMetadataBatch();
@@ -479,6 +481,20 @@ public partial class ProfilesScreen
             Require(!_noticePanel.Visible && _inputHints.Visible, "clearing the connection notice keeps the input hints visible");
         }
 
+        GridSurface GridTiles() => FindChildrenIn<GridSurface>(_interfaceBrowser!).Single();
+
+        async Task GridOption(string spanish, string english)
+        {
+            if (!GridTiles().ContainsFocus)
+                FindChildrenIn<GridTileButton>(_interfaceBrowser!).First(button => button.FocusMode != FocusModeEnum.None).GrabFocus();
+            await Tap(JoyButton.Y);
+            var options = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridOptions" && panel.Visible);
+            var actions = FindChildrenIn<OptionButton>(options).Single();
+            actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T(spanish, english)));
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+        }
+
         async Task CheckGridPagination()
         {
             for (int index = 0; index < LibraryStore.PageSize; index++)
@@ -487,18 +503,14 @@ public partial class ProfilesScreen
             await Tap(JoyButton.Back);
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
-            var tiles = FindChildrenIn<ItemList>(_interfaceBrowser!).Single();
-            Require(tiles.ItemCount == LibraryStore.PageSize, "the selector opens the first Grid page from Library");
-            await Tap(JoyButton.Y);
-            var options = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridOptions");
-            var actions = FindChildrenIn<OptionButton>(options).Single();
-            int next = Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T("Página siguiente", "Next page"));
-            actions.Select(next);
-            await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
-            Require(FindChildrenIn<ItemList>(_interfaceBrowser!).Single().ItemCount == 1, "the last Grid page is reachable from the controller options");
-            await Tap(JoyButton.DpadDown);
+            int total = _database.Collections.List(_store.GetActiveProfile()!.Id, GameFilter.All).Count;
+            int capacity = GridShape.For(GridTileSize.Medium).PageCapacity;
+            Require(total > capacity && GridTiles().TileCount == capacity, "the selector opens the first Grid page from Library");
+            await GridOption("Página siguiente", "Next page");
+            Require(GridTiles().TileCount == Math.Min(capacity, total - capacity), "the next Grid page is reachable from the controller options");
             var show = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Text == T("Ocultar presentación", "Hide presentation"));
+            for (int step = 0; step < GridShape.For(GridTileSize.Medium).Rows && !show.HasFocus(); step++)
+                await Tap(JoyButton.DpadDown);
             Require(show.HasFocus(), "down from the last row reaches Hide presentation directly");
             await Tap((JoyButton)_controls.Confirm);
             Require(show.Text == T("Mostrar presentación", "Show presentation") && show.HasFocus(), "hiding the presentation keeps focus on its button");
@@ -506,11 +518,15 @@ public partial class ProfilesScreen
             var previous = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Text == T("Anterior", "Previous"));
             Require(previous.HasFocus(), "right from the presentation button reaches Previous directly");
             await Tap(JoyButton.DpadUp);
-            Require(FindChildrenIn<ItemList>(_interfaceBrowser!).Single().HasFocus(), "up from Previous returns to the tiles");
-            await Tap(JoyButton.DpadDown);
-            await Tap(JoyButton.DpadRight);
+            Require(GridTiles().ContainsFocus, "up from Previous returns to the tiles");
+            GridTiles().FocusSlot(capacity);
+            await Tap(JoyButton.DpadLeft);
+            Require(GridTiles().TileCount == capacity && GridTiles().FocusedSlot < capacity, "left from the first column turns to the previous page");
+            ShowGrid(_store.GetActiveProfile()!, 1);
+            await Frame();
+            FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Text == T("Anterior", "Previous")).GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            Require(FindChildrenIn<ItemList>(_interfaceBrowser!).Single().ItemCount == LibraryStore.PageSize, "confirming Previous opens the preceding Grid page");
+            Require(GridTiles().TileCount == capacity, "confirming Previous opens the preceding Grid page");
         }
 
         async Task CheckGridCollection()
@@ -518,13 +534,7 @@ public partial class ProfilesScreen
             var profile = _store.GetActiveProfile()!;
             async Task<PopupPanel> OpenCollection()
             {
-                FindChildrenIn<ItemList>(_interfaceBrowser!).Single().GrabFocus();
-                await Tap(JoyButton.Y);
-                var options = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridOptions" && panel.Visible);
-                var actions = FindChildrenIn<OptionButton>(options).Single();
-                actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T("Colección", "Collection")));
-                await Tap(JoyButton.DpadDown);
-                await Tap((JoyButton)_controls.Confirm);
+                await GridOption("Colección", "Collection");
                 var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridCollection" && panel.Visible);
                 Require(FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "CollectionPlatform").HasFocus(),
                     "the collection dialog opens with the platform focused");
@@ -538,9 +548,8 @@ public partial class ProfilesScreen
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
-            var tiles = FindChildrenIn<ItemList>(_interfaceBrowser!).Single();
-            Require(expected.Count > 0 && tiles.ItemCount == expected.Count
-                && Enumerable.Range(0, tiles.ItemCount).All(index => tiles.GetItemText(index) == expected[index].Title)
+            var tiles = GridTiles();
+            Require(expected.Count > 0 && tiles.TileTitles.SequenceEqual(expected.Take(GridShape.For(GridTileSize.Medium).PageCapacity).Select(game => game.Title))
                 && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridCollection").Text.Contains("Windows"),
                 "the Grid shows only the chosen collection and names it");
             Require(_database.Collections.GetGridPreferences(profile.Id).Collection.Platforms.SequenceEqual(["Windows"]),
@@ -563,8 +572,106 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             Require(_database.Collections.GetGridPreferences(profile.Id).Collection.IsEmpty
-                && FindChildrenIn<ItemList>(_interfaceBrowser!).Single().ItemCount == LibraryStore.PageSize,
+                && GridTiles().TileCount == GridShape.For(GridTileSize.Medium).PageCapacity,
                 "All games restores the full library from the controller");
+        }
+
+        async Task CheckGridLayout()
+        {
+            var profile = _store.GetActiveProfile()!;
+            int total = _database.Collections.List(profile.Id, GameFilter.All).Count;
+            async Task SetView(GridNavigation navigation, GridTileSize size)
+            {
+                await GridOption("Vista de cuadrícula", "Grid view");
+                var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridView" && panel.Visible);
+                var mode = FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "GridNavigation");
+                Require(mode.HasFocus(), "the Grid view dialog opens with the scrolling mode focused");
+                mode.Select(mode.GetItemIndex((int)navigation));
+                var tileSize = FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "GridTileSize");
+                tileSize.Select(tileSize.GetItemIndex((int)size));
+                FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                Require(_database.Collections.GetGridPreferences(profile.Id) is var saved && saved.Navigation == navigation && saved.TileSize == size,
+                    "the Grid view is saved for the profile");
+            }
+
+            await SetView(GridNavigation.Vertical, GridTileSize.Small);
+            var tiles = GridTiles();
+            Require(tiles.TileCount == total && tiles.VerticalScrollMode == ScrollContainer.ScrollMode.Auto
+                && !FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "GridPage"),
+                "vertical scrolling shows the whole library without pages");
+            tiles.FocusSlot(0);
+            await Tap(JoyButton.DpadRight);
+            Require(tiles.FocusedSlot == 1, "right moves to the next cell in vertical mode");
+            await Tap(JoyButton.DpadDown);
+            Require(tiles.FocusedSlot == 1 + GridShape.For(GridTileSize.Small).Columns, "down moves one row of the small preset");
+
+            await SetView(GridNavigation.Horizontal, GridTileSize.Large);
+            tiles = GridTiles();
+            tiles.FocusSlot(0);
+            await Tap(JoyButton.DpadDown);
+            Require(tiles.FocusedSlot == 1 && tiles.HorizontalScrollMode == ScrollContainer.ScrollMode.Auto, "down moves within a column in horizontal mode");
+            await Tap(JoyButton.DpadRight);
+            Require(tiles.FocusedSlot == 1 + GridShape.For(GridTileSize.Large).Rows, "right moves one column of the large preset");
+            for (int step = 0; step < 30; step++)
+                await Tap(JoyButton.DpadRight);
+            Require(tiles.ContainsFocus && tiles.GetHScrollBar().Value > 0, "continuous horizontal scrolling follows the focus");
+
+            await SetView(GridNavigation.Pages, GridTileSize.Medium);
+            ShowGrid(profile, 0);
+            await Frame();
+            var first = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+            await GridOption("Editar diseño", "Edit layout");
+            tiles = GridTiles();
+            Require(FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "GridEditHint")
+                && FindChildrenIn<GridTileButton>(_interfaceBrowser!).Count() == GridShape.For(GridTileSize.Medium).PageCapacity,
+                "editing shows every cell of the page");
+            tiles.FocusSlot(0);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(tiles.Holding == 0, "Confirm picks up a game");
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            var swapped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+            Require(swapped[2]?.Id == first[0]!.Id && swapped[0]?.Id == first[2]!.Id && GridTiles().FocusedSlot == 2,
+                "dropping on an occupied cell swaps the games and keeps the moved one focused");
+
+            await GridOption("Insertar hueco aquí", "Insert gap here");
+            var gapped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+            Require(gapped[2] is null && gapped[3]?.Id == first[0]!.Id && GridTiles().FocusedSlot == 2,
+                "Options inserts a gap at the focused cell");
+            var target = FindChildrenIn<GridTileButton>(_interfaceBrowser!).Single(button => button.Slot == 2);
+            target._DropData(Vector2.Zero, 4);
+            await Frame();
+            var dropped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+            Require(dropped[2]?.Id == gapped[4]!.Id && dropped[4] is null, "dropping a dragged game on a gap moves it there");
+            GridTiles().FocusSlot(4);
+            await GridOption("Quitar este hueco", "Remove this gap");
+            var closed = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+            Require(closed.Take(dropped.Count - 1).Select(game => game?.Id).SequenceEqual(dropped.Where((_, index) => index != 4).Select(game => game?.Id)),
+                "Options removes the focused gap");
+
+            GridTiles().FocusSlot(1);
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap((JoyButton)_controls.Back);
+            Require(GridTiles().Holding is null && _gridEditing, "Back first drops the picked-up game");
+            await Tap((JoyButton)_controls.Back);
+            Require(!_gridEditing && _interfaceBrowser is not null && GridTiles().ContainsFocus
+                && !FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "GridEditHint"),
+                "Back finishes editing and stays in the Grid");
+            _database.GridLayouts.Move(profile.Id, closed, 0, closed.Count + 2);
+            var withGap = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+            ShowGrid(profile, -1, withGap[1]!.Id);
+            await Frame();
+            Require(FindChildrenIn<GridTileButton>(_interfaceBrowser!).Single(button => button.Slot == 0).FocusMode == FocusModeEnum.None,
+                "gaps cannot take focus outside the editor");
+            await Tap(JoyButton.DpadLeft);
+            Require(GridTiles().FocusedSlot == 1, "left skips a gap at the start of the row");
+            _database.GridLayouts.Reset(profile.Id);
+            ShowGrid(profile);
+            await Frame();
         }
 
         async Task CheckXmb()

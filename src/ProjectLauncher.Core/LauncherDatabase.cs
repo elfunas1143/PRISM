@@ -250,6 +250,16 @@ public sealed class LauncherDatabase
             navigation INTEGER NOT NULL CHECK(navigation BETWEEN 0 AND 2),
             tile_size INTEGER NOT NULL CHECK(tile_size BETWEEN 0 AND 2)
         );
+        """,
+        """
+        CREATE TABLE grid_cells (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 999999),
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, slot),
+            UNIQUE(profile_id, game_id)
+        );
+        CREATE INDEX grid_cells_game ON grid_cells(game_id);
         """
     ];
 
@@ -284,6 +294,7 @@ public sealed class LauncherDatabase
         Sessions = new GameSessions(this);
         Emulators = new EmulatorStore(this);
         Collections = new GameCollections(this);
+        GridLayouts = new GridLayouts(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -300,6 +311,7 @@ public sealed class LauncherDatabase
     public GameSessions Sessions { get; }
     public EmulatorStore Emulators { get; }
     public GameCollections Collections { get; }
+    public GridLayouts GridLayouts { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

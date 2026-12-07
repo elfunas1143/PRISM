@@ -65,6 +65,54 @@ public sealed class CollectionTests : IDisposable
         Assert.Equal(GridTileSize.Large, collections.GetGridPreferences(profile).TileSize);
     }
 
+    [Fact]
+    public void FreeLayoutKeepsGapsAndAppendsNewGames()
+    {
+        var (database, profile, games) = Library();
+        long other = database.Profiles.CreateAndActivate("Other", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid));
+        var layouts = database.GridLayouts;
+        string?[] Titles(long who = 0) => layouts.Arrange(who == 0 ? profile : who, database.Collections.List(who == 0 ? profile : who, GameFilter.All))
+            .Select(game => game?.Title).ToArray();
+        IReadOnlyList<GameEntry?> Current() => layouts.Arrange(profile, database.Collections.List(profile, GameFilter.All));
+
+        Assert.Equal(["Alpha", "Beta", "Delta", "Gamma"], Titles());
+        Assert.False(layouts.IsCustom(profile));
+        layouts.Move(profile, Current(), 0, 5);
+        Assert.Equal([null, "Beta", "Delta", "Gamma", null, "Alpha"], Titles());
+        layouts.Move(profile, Current(), 1, 3);
+        Assert.Equal([null, "Gamma", "Delta", "Beta", null, "Alpha"], Titles());
+        layouts.InsertGap(profile, Current(), 1);
+        Assert.Equal([null, null, "Gamma", "Delta", "Beta", null, "Alpha"], Titles());
+        layouts.RemoveGap(profile, Current(), 0);
+        Assert.Equal([null, "Gamma", "Delta", "Beta", null, "Alpha"], Titles());
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.RemoveGap(profile, Current(), 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.Move(profile, Current(), 0, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.Move(profile, Current(), 1, -1));
+        Assert.Equal(["Alpha", "Beta", "Delta", "Gamma"], Titles(other));
+
+        string folder = Path.Combine(_temp.FullName, "Games");
+        System.IO.File.WriteAllText(Path.Combine(folder, "aardvark.exe"), "game");
+        database.Library.Import(new GameImport(GameSource.Windows, Path.Combine(folder, "aardvark.exe"), "Windows", Title: "Aardvark"));
+        Assert.Equal([null, "Gamma", "Delta", "Beta", null, "Alpha", "Aardvark"], Titles());
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_temp.FullName, "launcher.sqlite")};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = $"PRAGMA foreign_keys=ON; DELETE FROM games WHERE id={games["Delta"]};";
+            command.ExecuteNonQuery();
+        }
+        Assert.Equal([null, "Gamma", null, "Beta", null, "Alpha", "Aardvark"], Titles());
+
+        string backup = Path.Combine(_temp.FullName, "layout" + LauncherBackups.Extension);
+        database.Backups.Export(backup);
+        layouts.Reset(profile);
+        Assert.Equal(["Aardvark", "Alpha", "Beta", "Gamma"], Titles());
+        database.Backups.Restore(backup);
+        Assert.True(layouts.IsCustom(profile));
+        Assert.Equal("Gamma", Titles()[1]);
+        Assert.Equal((6, 3), (GridShape.For(GridTileSize.Medium).Columns, GridShape.For(GridTileSize.Medium).Rows));
+    }
+
     private (LauncherDatabase Database, long Profile, Dictionary<string, long> Games) Library()
     {
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
