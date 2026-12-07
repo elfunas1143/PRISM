@@ -108,6 +108,12 @@ public partial class ProfilesScreen : CenterContainer
                 && Path.GetFileName(directory).StartsWith("controller-test-", StringComparison.Ordinal))
                 _ = RunControllerSmoke();
 
+            // Real YouTube verification, only in a throwaway data folder (scripts/YouTubeLive.ps1).
+            if (OS.GetCmdlineUserArgs().Contains("--youtube-live-check")
+                && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
+                && Path.GetFileName(directory).StartsWith("youtube-live-", StringComparison.Ordinal))
+                _ = RunYouTubeLiveCheck();
+
             if (OS.GetCmdlineUserArgs().Contains("--startup-smoke"))
             {
                 GD.Print("PROJECT_LAUNCHER_STARTUP_OK");

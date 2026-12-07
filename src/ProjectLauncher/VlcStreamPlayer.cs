@@ -52,7 +52,10 @@ public sealed partial class VlcStreamPlayer : AudioStreamPlayer
             _playback.PushBuffer(frames);
         }
         if (_decoder.Failed)
+        {
+            GD.Print("Stream player: the media could not be played.");
             Close();
+        }
         else if (_decoder.Ended)
         {
             if (_loop)

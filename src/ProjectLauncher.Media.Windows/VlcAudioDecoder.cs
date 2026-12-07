@@ -16,6 +16,8 @@ public sealed class VlcAudioDecoder : IDisposable
     private readonly object _gate = new();
     private readonly MediaPlayer _player;
     private LibVLCSharp.Shared.Media? _media;
+    private RangedHttpStream? _remote;
+    private StreamMediaInput? _input;
     private int _start, _count;
     private bool _stopping;
     private volatile bool _ended;
@@ -51,9 +53,15 @@ public sealed class VlcAudioDecoder : IDisposable
             _start = _count = 0;
         }
         bool remote = path.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
-        _media = new LibVLCSharp.Shared.Media(VlcEngine.Instance, path, remote ? FromType.FromLocation : FromType.FromPath);
         if (remote)
-            _media.AddOption(":network-caching=1500");
+        {
+            // Read through bounded range requests: YouTube refuses LibVLC's open-ended ones for some clients.
+            _remote = new RangedHttpStream(path);
+            _input = new StreamMediaInput(_remote);
+            _media = new LibVLCSharp.Shared.Media(VlcEngine.Instance, _input);
+        }
+        else
+            _media = new LibVLCSharp.Shared.Media(VlcEngine.Instance, path, FromType.FromPath);
         if (positionMs > 0)
             _media.AddOption($":start-time={positionMs / 1000.0:0.###}".Replace(',', '.'));
         Playing = _player.Play(_media);
@@ -96,12 +104,17 @@ public sealed class VlcAudioDecoder : IDisposable
             _stopping = true;
             Monitor.PulseAll(_gate);
         }
+        _remote?.Cancel();
         if (_media is not null)
         {
             _player.Stop();
             _media.Dispose();
             _media = null;
         }
+        _input?.Dispose();
+        _input = null;
+        _remote?.Dispose();
+        _remote = null;
         lock (_gate)
             _start = _count = 0;
         Playing = false;

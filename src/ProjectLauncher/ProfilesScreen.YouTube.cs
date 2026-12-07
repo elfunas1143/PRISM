@@ -11,6 +11,7 @@ public partial class ProfilesScreen
 {
     private static readonly HttpClient YouTubeHttp = CreateYouTubeHttp();
     private YouTubeMusic? _youtube;
+    private IYouTubeBackend? _youtubeOverrideInUse;
     /// <summary>Replaces yt-dlp in the controller regression, which must not depend on the network.</summary>
     internal IYouTubeBackend? YouTubeBackendOverride { get; set; }
     private string? _youtubeTask;
@@ -27,9 +28,11 @@ public partial class ProfilesScreen
         get
         {
             var wanted = YouTubeBackendOverride;
-            if (_youtube is null || (wanted is not null ? !ReferenceEquals(_youtube.Backend, wanted) : _youtube.Backend is not YtDlpBackend))
-                _youtube = new YouTubeMusic(_database.Music, wanted ?? new YtDlpBackend(YtDlpBackend.ManagedPath(_dataDirectory), YouTubeHttp),
+            // Rebuilt whenever the override changes, including back to the launcher's own yt-dlp.
+            if (_youtube is null || !ReferenceEquals(_youtubeOverrideInUse, wanted))
+                _youtube = new YouTubeMusic(_database.Music, wanted ?? new YtDlpBackend(YtDlpBackend.ManagedPath(_dataDirectory), YouTubeHttp, YtDlpBackend.DenoPath(_dataDirectory)),
                     Path.Combine(_dataDirectory, "music-downloads"));
+            _youtubeOverrideInUse = wanted;
             return _youtube;
         }
     }
@@ -52,6 +55,8 @@ public partial class ProfilesScreen
         body.AddChild(tool);
         var install = new Button { Name = "MusicYouTubeInstall" };
         body.AddChild(install);
+        var deno = new Button { Name = "MusicYouTubeDeno" };
+        body.AddChild(deno);
         var status = new Label { Name = "MusicYouTubeStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
 
@@ -64,6 +69,13 @@ public partial class ProfilesScreen
                     "yt-dlp is needed (about 18 MB). It is downloaded from its official GitHub page and its SHA-256 sum is checked before use.");
             install.Text = ready ? T("Actualizar yt-dlp", "Update yt-dlp") : T("Descargar yt-dlp", "Download yt-dlp");
             install.Visible = YouTubeBackendOverride is null;
+            bool hasDeno = File.Exists(YtDlpBackend.DenoPath(_dataDirectory));
+            tool.Text += System.Environment.NewLine + (hasDeno
+                ? T("Deno está instalado: yt-dlp lo usa para que YouTube ofrezca todos los formatos.", "Deno is installed: yt-dlp uses it so YouTube offers every format.")
+                : T("Opcional: Deno (unos 45 MB, de su página oficial en GitHub, con la suma SHA-256 comprobada) evita que falten formatos cuando YouTube cambia.",
+                    "Optional: Deno (about 45 MB, from its official GitHub page, SHA-256 checked) prevents missing formats when YouTube changes."));
+            deno.Text = hasDeno ? T("Actualizar Deno", "Update Deno") : T("Descargar Deno (opcional)", "Download Deno (optional)");
+            deno.Visible = YouTubeBackendOverride is null;
         }
         ShowTool();
 
@@ -88,6 +100,29 @@ public partial class ProfilesScreen
             if (!IsInstanceValid(dialog))
                 return;
             install.Disabled = apply.Disabled = false;
+            ShowTool();
+        };
+
+        deno.Pressed += async () =>
+        {
+            install.Disabled = deno.Disabled = apply.Disabled = true;
+            status.Text = T("Descargando Deno…", "Downloading Deno…");
+            try
+            {
+                string version = await YtDlpBackend.InstallDenoAsync(YouTubeHttp, YtDlpBackend.DenoPath(_dataDirectory));
+                if (IsInstanceValid(dialog))
+                    status.Text = T($"Deno {version} instalado y verificado.", $"Deno {version} installed and verified.");
+            }
+            catch (Exception error) when (error is YouTubeException or HttpRequestException or IOException or UnauthorizedAccessException
+                or System.Text.Json.JsonException or KeyNotFoundException or TaskCanceledException or InvalidDataException)
+            {
+                GD.Print($"Deno install failed: {error.GetType().Name}: {error.Message}");
+                if (IsInstanceValid(dialog))
+                    status.Text = T($"No se pudo instalar Deno: {error.Message}", $"Deno could not be installed: {error.Message}");
+            }
+            if (!IsInstanceValid(dialog))
+                return;
+            install.Disabled = deno.Disabled = apply.Disabled = false;
             ShowTool();
         };
 
@@ -125,7 +160,7 @@ public partial class ProfilesScreen
             if (IsInstanceValid(dialog))
                 apply.Disabled = install.Disabled = false;
         };
-        SetPreferencesFocus(apply, cancel, install);
+        SetPreferencesFocus(apply, cancel, install, deno);
         link.FocusNeighborBottom = link.GetPathTo(install);
         OpenPreferencesDialog(dialog, new Vector2I(640, 420), link);
     }

@@ -133,15 +133,63 @@ public sealed class YouTubeMusic(MusicStore store, IYouTubeBackend backend, stri
         if (!YouTubeLinks.TryNormalize(link, out string url))
             throw new YouTubeException("The link is not a YouTube playlist, album or video.");
         string json = await backend.ReadAsync(url, cancellation).ConfigureAwait(false);
-        var (proposal, thumbnail) = Parse(json, url);
-        if (thumbnail is not null)
+        var (proposal, _) = Parse(json, url);
+        return await WithCover(backend, proposal, Thumbnails(json), cancellation).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Gives the album the first cover that downloads: YouTube lists sizes it does not always serve (the 1200 px
+    /// cover of a YouTube Music album can answer 404), so each one is tried from the largest down.
+    /// </summary>
+    public static async Task<MusicAlbumProposal> WithCover(IYouTubeBackend backend, MusicAlbumProposal proposal, IEnumerable<string> links,
+        CancellationToken cancellation)
+    {
+        if (proposal.EmbeddedCover is not null)
+            return proposal;
+        return await FirstImageAsync(backend, links, cancellation).ConfigureAwait(false) is { } image
+            ? proposal with { EmbeddedCover = image.Bytes, EmbeddedExtension = image.Extension }
+            : proposal;
+    }
+
+    public static async Task<(byte[] Bytes, string Extension)?> FirstImageAsync(IYouTubeBackend backend, IEnumerable<string> links, CancellationToken cancellation)
+    {
+        foreach (string link in links.Distinct(StringComparer.Ordinal).Take(6))
+            if (await backend.ImageAsync(link, cancellation).ConfigureAwait(false) is { } bytes && ImageExtension(bytes) is { } extension)
+                return (bytes, extension);
+        return null;
+    }
+
+    /// <summary>Every cover link of an answer, largest first, then the songs' own, then the first video's standard one.</summary>
+    public static IReadOnlyList<string> Thumbnails(string json)
+    {
+        try
         {
-            byte[]? bytes = await backend.ImageAsync(thumbnail, cancellation).ConfigureAwait(false);
-            string? extension = bytes is null ? null : ImageExtension(bytes);
-            if (extension is not null)
-                proposal = proposal with { EmbeddedCover = bytes, EmbeddedExtension = extension };
+            using var document = JsonDocument.Parse(json);
+            var root = document.RootElement;
+            var links = new List<string>(AllThumbnails(root));
+            if (root.TryGetProperty("entries", out var entries) && entries.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var entry in entries.EnumerateArray().Take(3))
+                    links.AddRange(AllThumbnails(entry));
+                if (entries.EnumerateArray().Select(entry => Text(entry, "id")).FirstOrDefault(id => id is not null) is { } first)
+                    links.Add($"https://i.ytimg.com/vi/{first}/hqdefault.jpg");
+            }
+            else if (Text(root, "id") is { } id)
+                links.Add($"https://i.ytimg.com/vi/{id}/hqdefault.jpg");
+            return links.Distinct(StringComparer.Ordinal).ToArray();
         }
-        return proposal;
+        catch (JsonException) { return []; }
+    }
+
+    private static IEnumerable<string> AllThumbnails(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+            return [];
+        if (!element.TryGetProperty("thumbnails", out var list) || list.ValueKind != JsonValueKind.Array)
+            return Text(element, "thumbnail") is { } single && Https(single) ? [single] : [];
+        return list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object && Text(item, "url") is { } link && Https(link))
+            .OrderByDescending(item => item.TryGetProperty("width", out var width) && width.TryGetInt32(out int pixels) ? pixels : 0)
+            .Select(item => Text(item, "url")!).ToArray();
     }
 
     /// <summary>The playable location of a song: its file, or a fresh stream link for a streamed song.</summary>
@@ -329,7 +377,7 @@ public sealed class YouTubeMusic(MusicStore store, IYouTubeBackend backend, stri
 /// Runs yt-dlp. The launcher keeps its own copy in the data folder, downloaded from the project's releases and checked
 /// against the published SHA-256 sums; no ffmpeg is needed because the audio is kept as YouTube serves it.
 /// </summary>
-public sealed class YtDlpBackend(string executable, HttpClient http, string? deno = null) : IYouTubeBackend
+public sealed class YtDlpBackend(string executable, HttpClient http, string? deno = null, IReadOnlyDictionary<string, string>? environment = null) : IYouTubeBackend
 {
     public const string ReleaseApi = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromMinutes(3);
@@ -399,6 +447,27 @@ public sealed class YtDlpBackend(string executable, HttpClient http, string? den
         catch (TaskCanceledException) when (!cancellation.IsCancellationRequested) { return null; }
     }
 
+    /// <summary>The audio-only formats YouTube offers for a video, and the one yt-dlp picks as the best.</summary>
+    public async Task<(string Chosen, IReadOnlyList<(string Id, string Extension, double Bitrate, long Size)> Formats)> AudioFormatsAsync(string videoId,
+        CancellationToken cancellation = default)
+    {
+        string json = await RunAsync(["--dump-single-json", "--format", "bestaudio/best", "--no-playlist", "--no-warnings", "--", YouTubeLinks.WatchUrl(videoId)],
+            null, cancellation).ConfigureAwait(false);
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        string chosen = root.TryGetProperty("format_id", out var id) ? id.GetString() ?? "" : "";
+        var formats = new List<(string, string, double, long)>();
+        foreach (var format in root.GetProperty("formats").EnumerateArray())
+        {
+            string Text(string name) => format.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
+            double Number(string name) => format.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;
+            if (Text("vcodec") != "none" || Text("acodec") is "" or "none")
+                continue;
+            formats.Add((Text("format_id"), Text("ext"), Number("abr"), (long)Math.Max(Number("filesize"), Number("filesize_approx"))));
+        }
+        return (chosen, formats);
+    }
+
     public async Task<string> VersionAsync(CancellationToken cancellation = default) =>
         (await RunAsync(["--version"], null, cancellation).ConfigureAwait(false)).Trim();
 
@@ -413,6 +482,8 @@ public sealed class YtDlpBackend(string executable, HttpClient http, string? den
         };
         start.Environment["PYTHONUTF8"] = "1";
         start.Environment["PYTHONIOENCODING"] = "utf-8";
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+            start.Environment[name] = value;
         if (HasDeno)
         {
             start.ArgumentList.Add("--js-runtimes");
@@ -451,9 +522,25 @@ public sealed class YtDlpBackend(string executable, HttpClient http, string? den
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             throw;
         }
-        if (process.ExitCode != 0 && (line is not null || output.Length == 0))
+        // With --ignore-errors a list with some unavailable videos still exits with an error but returns its JSON;
+        // without JSON (no connection, private or removed list) yt-dlp's own error is reported.
+        string text = output.ToString().TrimStart();
+        bool empty = process.ExitCode != 0 && text.StartsWith('{') && !HasEntries(text);
+        if (process.ExitCode != 0 && (line is not null || !text.StartsWith('{') || empty))
             throw new YouTubeException(Summary(error.ToString()));
         return output.ToString();
+    }
+
+    /// <summary>True for a video, or for a list with at least one readable entry (failed entries come as null).</summary>
+    private static bool HasEntries(string json)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            return !document.RootElement.TryGetProperty("entries", out var entries) || entries.ValueKind != JsonValueKind.Array
+                || entries.EnumerateArray().Any(entry => entry.ValueKind == JsonValueKind.Object);
+        }
+        catch (JsonException) { return false; }
     }
 
     /// <summary>The first error line of yt-dlp, which says what went wrong (private video, region, network…).</summary>

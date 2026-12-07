@@ -1,4 +1,4 @@
-param([switch]$Desktop)
+﻿param([switch]$Desktop)
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
 New-Item -ItemType Directory -Force $BuildRoot | Out-Null
@@ -10,9 +10,17 @@ function Test-Controller([switch]$Windowed) {
         $controllerLog = Join-Path $BuildRoot $name
         $arguments = @('--path', $LauncherRoot, '--quit-after', '6000', '--log-file', $controllerLog, '--', '--controller-smoke')
         if (!$Windowed) { $arguments = @('--headless') + $arguments }
-        Invoke-Checked $Godot $arguments
+        & $Godot @arguments
+        $code = $LASTEXITCODE
         if (!(Select-String -LiteralPath $controllerLog -SimpleMatch 'PROJECT_LAUNCHER_CONTROLLER_OK' -Quiet)) {
-            throw 'Falló la comprobación de mando, ratón y biblioteca.'
+            throw "Falló la comprobación de mando, ratón y biblioteca (código $code)."
+        }
+        if ($code -eq -1073740791) {
+            # 0xC0000409 después de completar toda la prueba: el controlador gráfico AMD (amdxx64.dll) falla al cerrar
+            # el proceso desde el 2026-12-07, también en el commit 9fa358a sin cambios. Ver docs/TECHNICAL_PENDING.md.
+            Write-Warning "La prueba de mando terminó correctamente, pero Godot se cerró con 0xC0000409 al salir (fallo conocido del controlador gráfico)."
+        } elseif ($code -ne 0) {
+            throw "Godot terminó con código $code."
         }
     }
     finally { $env:PROJECT_LAUNCHER_DATA = $oldDataPath }
