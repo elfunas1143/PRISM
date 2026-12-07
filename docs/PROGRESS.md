@@ -320,3 +320,14 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - Corregidos avisos CS8631 de nulabilidad en `CollectionTests.cs` que solo aparecían al recompilar desde cero. Al empaquetar, la regresión del portable superaba por poco el límite de 30 s (tardó 30,5 s y pasó al repetirla a mano), así que el límite subió a 120 s.
 - `Test.ps1 -Desktop` compiló sin avisos y pasó 90 pruebas .NET. La regresión de mando exportó el modelo procedural a GLB y lo volvió a cargar con dos de sus cuatro discos visibles y la portada. Lo abrió, sacó un disco y rechazó un GLB sin pivote. Pasaron Windows y WebView2. `Package.ps1` generó y verificó `build/portable-b64ad9f7/ProjectLauncher.exe`.
 - Pendiente: modelos artísticos con PBR y licencia compatible (evaluar calidad), animaciones incluidas en el archivo y paquetes comunitarios seguros (fase 11).
+
+### 2026-12-06 · Cierre de sesión de Claude Code y traspaso a Codex
+
+- El usuario probó la inspección 3D en su pantalla: funciona.
+- Decisiones del usuario registradas en DECISIONS y resumidas en AGENTS:
+  - Medidas verificadas, aproximadas o personalizadas, con fuente, sin bloquear el desarrollo.
+  - Variantes de formato con evidencia y medidas personalizadas.
+  - Lector de PDF con `Windows.Data.Pdf` sustituible por PDFium, con zoom, pantalla completa y última página.
+- PHASE_5 y TECHNICAL_PENDING actualizados: F5-07 parcial y F5-09 pendiente, ya desbloqueado.
+- HANDOFF reescrito con la siguiente tarea exacta (PDF) y el plan de F5-09.
+- No se implementó código nuevo en este bloque. `Test.ps1 -Desktop` se volvió a ejecutar antes del commit de cierre; el resultado está en HANDOFF.

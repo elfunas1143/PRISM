@@ -46,3 +46,20 @@ Los requisitos piden un decodificador GIF compatible sin fijar biblioteca, y God
 ## 2026-12-06 · Modelos físicos procedurales primero
 
 La fase 5 empieza con modelos procedurales construidos en código a partir de un catálogo de formatos con medidas reales, en lugar de importar recursos externos. El usuario no modela y todavía no hay paquetes con licencia validada. El contrato de nodos, pivotes y superficies ([PHASE_5.md](PHASE_5.md)) es el mismo que deberán cumplir los GLB/glTF oficiales o comunitarios (F5-08), para que el visor no cambie. La equivalencia entre consolas se decide por formato físico y nunca por nombre; las medidas sin comprobar se muestran como aproximadas.
+
+## 2026-12-06 · Medidas físicas: verificadas, aproximadas y personalizadas (decisión del usuario)
+
+El desarrollo no se detiene por falta de mediciones exactas.
+- Se usan medidas verificadas cuando hay una fuente concluyente y, si no la hay, medidas aproximadas razonables.
+- Cada medida se clasifica como **verificada**, **aproximada** o **personalizada**. Se registra la fuente y se puede corregir después. Una medida aproximada nunca se marca como verificada.
+- Se implementan las variantes regionales y de edición cuando hay evidencia suficiente de que el formato físico es distinto, aunque sus medidas sean aproximadas.
+- El usuario puede introducir medidas personalizadas para cajas especiales, Big Box, SteelBook y modelos comunitarios.
+- Las plataformas con el mismo formato físico reutilizan el mismo modelo base. Las que tienen diferencias físicas relevantes usan modelos independientes.
+
+## 2026-12-06 · Lector de PDF con Windows.Data.Pdf (decisión del usuario)
+
+El usuario autoriza `Windows.Data.Pdf` como primera opción y los cambios de compilación necesarios, siempre que se mantengan Windows 10 y 11, Godot, las pruebas automáticas y la distribución portable.
+- El motor de PDF será modular para poder sustituirlo por PDFium.
+- Funcionará sin conexión, integrado en el launcher y sin aplicaciones externas.
+- Los manuales PDF, CBZ y en imagen ofrecerán navegación con mando, teclado y ratón, zoom, pantalla completa, cambio de página y recuperación de la última página leída.
+- Si `Windows.Data.Pdf` causa incompatibilidades importantes con la arquitectura o la distribución, se usará PDFium, documentando los motivos y sus requisitos de licencia.

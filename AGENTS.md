@@ -10,3 +10,10 @@ El desarrollo alterna entre Codex y Claude Code, y una sesión puede interrumpir
 - Si encuentras cambios sin confirmar de otra sesión, compruébalos con build y pruebas y confírmalos en un commit propio, separado del trabajo nuevo. Si no superan las pruebas, documenta el estado en HANDOFF antes de tocarlos.
 - Los commits usan la identidad local `Project Launcher <project-launcher@local.invalid>` mediante `git -c user.name=... -c user.email=...`, sin cambiar la configuración global.
 - Las instrucciones propias de cada agente (CLAUDE.md para Claude Code) remiten a este archivo y no lo contradicen.
+
+## Decisiones vigentes del usuario que afectan a todo agente
+Detalle en docs/DECISIONS.md. Resumen:
+- Confirmar lanza el juego directamente en Cuadrícula, Librero y XMB; la ficha se abre con su propio botón.
+- Medidas físicas: no bloquear el desarrollo por falta de mediciones. Clasifica cada medida como verificada, aproximada o personalizada, con su fuente, y nunca marques como verificada una aproximada. El mismo formato físico comparte modelo base; las diferencias físicas relevantes llevan modelo propio. Las medidas personalizadas del usuario están permitidas.
+- Manuales PDF: primero `Windows.Data.Pdf`, en un motor sustituible por PDFium, sin conexión, integrado y compatible con Windows 10 y 11, Godot, las pruebas y el portable. Si no es viable, usa PDFium y documenta el motivo y la licencia.
+- No pedir credenciales de servicios externos (Steam, Epic, Twitch, etc.) hasta que el usuario lo indique.
