@@ -62,18 +62,38 @@ public sealed class GridMedia
         return File.Exists(path) ? path : null;
     }
 
-    /// <summary>Deletes stored images that no widget references any more.</summary>
+    /// <summary>Deletes stored images that no widget, base decoration or shelf texture references any more.</summary>
     public int PruneUnused()
     {
         if (!Directory.Exists(Folder))
             return 0;
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         using (var connection = _database.Open())
-        using (var command = new SqliteCommand("SELECT DISTINCT media FROM grid_widgets WHERE media IS NOT NULL;", connection))
-        using (var reader = command.ExecuteReader())
         {
-            while (reader.Read())
-                used.Add(reader.GetString(0));
+            using (var command = new SqliteCommand("""
+                SELECT media FROM grid_widgets WHERE media IS NOT NULL
+                UNION SELECT media FROM shelf_decorations WHERE media IS NOT NULL;
+                """, connection))
+            using (var reader = command.ExecuteReader())
+            {
+                while (reader.Read())
+                    used.Add(reader.GetString(0));
+            }
+            // Shelf textures live in the preferences; an unreadable entry keeps every file rather than risk losing one.
+            using var settings = new SqliteCommand("SELECT settings FROM shelf_preferences;", connection);
+            using var rows = settings.ExecuteReader();
+            while (rows.Read())
+            {
+                try
+                {
+                    if (System.Text.Json.JsonSerializer.Deserialize<ShelfPreferences>(rows.GetString(0)) is { } preferences)
+                        used.UnionWith(preferences.Textures);
+                }
+                catch (System.Text.Json.JsonException)
+                {
+                    return 0;
+                }
+            }
         }
         int removed = 0;
         foreach (string file in Directory.EnumerateFiles(Folder))

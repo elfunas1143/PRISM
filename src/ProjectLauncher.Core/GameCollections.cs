@@ -151,7 +151,7 @@ public sealed class GameCollections
     private static string[] Distinct(IEnumerable<string> values) => values.Select(value => value.Trim()).Where(value => value.Length > 0)
         .GroupBy(LibraryStore.Fold).Select(group => group.First()).OrderBy(value => value, StringComparer.CurrentCultureIgnoreCase).ToArray();
 
-    private Dictionary<long, GameDetails> ReadDetails()
+    internal Dictionary<long, GameDetails> ReadDetails()
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("SELECT game_id, details FROM game_metadata;", connection);
@@ -169,7 +169,7 @@ public sealed class GameCollections
         return details;
     }
 
-    private Dictionary<long, long> LastLaunches(long profileId)
+    internal Dictionary<long, long> LastLaunches(long profileId)
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("SELECT game_id, max(launched_at) FROM game_sessions WHERE profile_id=$profile GROUP BY game_id;", connection);

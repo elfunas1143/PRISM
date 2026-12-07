@@ -179,26 +179,49 @@ public sealed class PhysicalFormats
         return 1;
     }
 
-    public PhysicalAssignment Assign(GameEntry game)
+    public PhysicalAssignment Assign(GameEntry game) => AssignMany([game])[game.Id];
+
+    /// <summary>
+    /// The assignment of many games with a fixed number of queries, for views that place a whole shelf at once.
+    /// </summary>
+    public IReadOnlyDictionary<long, PhysicalAssignment> AssignMany(IReadOnlyCollection<GameEntry> games)
     {
-        var details = _database.Metadata.GetDetails(game.Id);
-        var proposed = Propose(game, details);
-        using var connection = _database.Open();
-        using var command = new SqliteCommand("""
-            SELECT f.format,d.width,d.height,d.depth FROM games g
+        var wanted = games.Select(game => game.Id).ToHashSet();
+        var chosen = new Dictionary<long, (string? Format, PhysicalDimensions? Dimensions)>();
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("""
+            SELECT g.id, f.format, d.width, d.height, d.depth FROM games g
             LEFT JOIN game_physical_formats f ON f.game_id=g.id
-            LEFT JOIN game_physical_dimensions d ON d.game_id=g.id WHERE g.id=$game;
-            """, connection);
-        command.Parameters.AddWithValue("$game", game.Id);
-        using var reader = command.ExecuteReader();
-        bool found = reader.Read();
-        var manual = found && !reader.IsDBNull(0) ? Find(reader.GetString(0)) : null;
-        var format = manual ?? proposed;
-        if (found && !reader.IsDBNull(1))
-            format = format with { Width = reader.GetFloat(1), Height = reader.GetFloat(2), Depth = reader.GetFloat(3),
-                DimensionSource = DimensionSource.Custom, SourceSpanish = "Usuario", SourceEnglish = "User" };
-        int media = format.Media == PhysicalMedia.None ? 0 : Math.Clamp(DiscCount(details), 1, format.Capacity);
-        return new PhysicalAssignment(format, media, manual is not null, proposed);
+            LEFT JOIN game_physical_dimensions d ON d.game_id=g.id
+            WHERE f.game_id IS NOT NULL OR d.game_id IS NOT NULL;
+            """, connection))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                long id = reader.GetInt64(0);
+                if (wanted.Contains(id))
+                    chosen[id] = (reader.IsDBNull(1) ? null : reader.GetString(1),
+                        reader.IsDBNull(2) ? null : new PhysicalDimensions(reader.GetFloat(2), reader.GetFloat(3), reader.GetFloat(4)));
+            }
+        }
+        var details = games.Count == 1 ? new Dictionary<long, GameDetails> { [games.First().Id] = _database.Metadata.GetDetails(games.First().Id) }
+            : _database.Collections.ReadDetails();
+        var result = new Dictionary<long, PhysicalAssignment>();
+        foreach (var game in games)
+        {
+            var info = details.GetValueOrDefault(game.Id) ?? new GameDetails();
+            var proposed = Propose(game, info);
+            var (key, dimensions) = chosen.GetValueOrDefault(game.Id);
+            var manual = key is null ? null : Find(key);
+            var format = manual ?? proposed;
+            if (dimensions is not null)
+                format = format with { Width = dimensions.Width, Height = dimensions.Height, Depth = dimensions.Depth,
+                    DimensionSource = DimensionSource.Custom, SourceSpanish = "Usuario", SourceEnglish = "User" };
+            int media = format.Media == PhysicalMedia.None ? 0 : Math.Clamp(DiscCount(info), 1, format.Capacity);
+            result[game.Id] = new PhysicalAssignment(format, media, manual is not null, proposed);
+        }
+        return result;
     }
 
     /// <summary>Stores the user's format for a game, or returns it to the automatic proposal with null.</summary>

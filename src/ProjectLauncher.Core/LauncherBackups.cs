@@ -66,6 +66,12 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM grid_folders;
             DELETE FROM grid_widgets;
             DELETE FROM manual_positions;
+            DELETE FROM shelf_decorations;
+            DELETE FROM shelf_game_positions;
+            DELETE FROM shelf_rows;
+            DELETE FROM user_collection_games;
+            DELETE FROM user_collections;
+            DELETE FROM shelf_preferences;
             DELETE FROM game_physical_dimensions;
             DELETE FROM game_physical_formats;
             DELETE FROM game_emulator_arguments;

@@ -344,6 +344,49 @@ public sealed class LauncherDatabase
             height REAL NOT NULL CHECK(height BETWEEN 1 AND 600),
             depth REAL NOT NULL CHECK(depth BETWEEN 0.5 AND 600)
         );
+        """,
+        """
+        CREATE TABLE shelf_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL
+        );
+        CREATE TABLE user_collections (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            name TEXT NOT NULL COLLATE NOCASE CHECK(length(name) BETWEEN 1 AND 80),
+            filter TEXT,
+            UNIQUE(profile_id, name)
+        );
+        CREATE TABLE user_collection_games (
+            collection_id INTEGER NOT NULL REFERENCES user_collections(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL CHECK(position >= 0),
+            PRIMARY KEY(collection_id, game_id)
+        );
+        CREATE TABLE shelf_rows (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            shelf_key TEXT NOT NULL,
+            position INTEGER NOT NULL CHECK(position >= 0),
+            PRIMARY KEY(profile_id, shelf_key)
+        );
+        CREATE TABLE shelf_game_positions (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            shelf_key TEXT NOT NULL,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL CHECK(position >= 0),
+            PRIMARY KEY(profile_id, shelf_key, game_id)
+        );
+        CREATE TABLE shelf_decorations (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 4),
+            media TEXT,
+            x REAL NOT NULL CHECK(x BETWEEN 0 AND 100000),
+            y REAL NOT NULL CHECK(y BETWEEN 0 AND 1),
+            scale REAL NOT NULL CHECK(scale BETWEEN 0.25 AND 4),
+            rotation REAL NOT NULL CHECK(rotation BETWEEN -180 AND 180),
+            CHECK((kind = 4) = (media IS NOT NULL))
+        );
         """
     ];
 
@@ -381,6 +424,8 @@ public sealed class LauncherDatabase
         GridLayouts = new GridLayouts(this);
         GridMedia = new GridMedia(this);
         PhysicalFormats = new PhysicalFormats(this);
+        UserCollections = new UserCollections(this);
+        Shelves = new ShelfStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -400,6 +445,8 @@ public sealed class LauncherDatabase
     public GridLayouts GridLayouts { get; }
     public GridMedia GridMedia { get; }
     public PhysicalFormats PhysicalFormats { get; }
+    public UserCollections UserCollections { get; }
+    public ShelfStore Shelves { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

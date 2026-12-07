@@ -74,3 +74,10 @@ Aplicación técnica de la decisión del usuario del 2026-12-06:
 - Las notas de fuente son bilingües porque se muestran en la ficha del formato.
 - La 3DS se separa de la DS porque es 3 mm más delgada. La caja europea de DS (20 mm) tiene su propio modelo.
 - Un GLB/glTF puede incluir las animaciones `Open` y `Medium<N>Extract`. Si existen, sustituyen al giro y al desplazamiento procedurales: se reproducen hacia delante para abrir o extraer y hacia atrás para cerrar o guardar. Con Reducir movimiento saltan a su estado final.
+
+## 2026-12-07 · Lanzamiento e inspección en el Librero (decisión del usuario)
+
+Resuelve la aparente contradicción entre «Confirmar lanza directamente» y «los juegos físicos del Librero se lanzan abriendo la caja»:
+- El Librero tiene un botón para iniciar el juego directamente y otro para inspeccionar la caja. En la inspección se abre la caja, se saca el disco o cartucho y desde ahí se inicia el juego.
+- En Cuadrícula y XMB el juego se abre directamente. Como también muestran cajas 3D, tienen la misma inspección, donde al sacar el disco o cartucho se puede iniciar el juego.
+- Las dos vías conviven: Confirmar lanza y el botón de inspección (X o F4) abre la caja. Ambas acciones están visibles también como botones para el ratón.
