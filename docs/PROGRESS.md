@@ -337,3 +337,25 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - Renderizado paginado con Windows.Data.Pdf y motor sustituible. Imagen, CBZ y PDF comparten zoom, desplazamiento, pantalla completa y última página por perfil y juego (migración 25).
 - Build con archivos de bloqueo y cero avisos. `Test.ps1 -Desktop` pasó 91/91, Windows, WebView2 y la regresión de mando sin ventana y en escritorio. El PDF sintético verifica dos orientaciones, cambio de página, zoom y reapertura. `Package.ps1` verificó el mismo recorrido en `build/portable-0dbc22bb/ProjectLauncher.exe`.
 - Pendiente de prueba física en una instalación separada de Windows 10 1809.
+
+### 2026-12-07 · Variantes, medidas y animaciones de los GLB (F5-09, F5-08). Cierre de la fase 5
+
+- **Recuperación del trabajo de Codex.** Al agotar su límite, Codex dejó sin confirmar el avance de F5-09 (8 archivos):
+  - Enum de procedencia y tabla `game_physical_dimensions` (esquema 26).
+  - Formatos nuevos, asignación por región y edición, y diálogo de medidas personalizadas.
+  - Claude Code lo compiló y lo probó: 92/92 pruebas y regresión de mando sin ventana y en escritorio. Se confirmó en el commit 67413aa sin cambios.
+- **Fuentes revisadas.**
+  - Wikipedia (Keep case, Optical disc packaging), psxpaldb, duplication.com e iFixit cargaron; steelbook.com no publica medidas y generalstaff.org devolvió 403.
+  - Correcciones: la DS es 122 × 135 × 15 (Codex había intercambiado ancho y alto) y la DS europea, 20 mm. La Switch pasa a 104 × 170 × 10, la jewel de CD a 142 × 125 × 10 y la GameCube japonesa queda en 107 × 149 × 17, ahora verificada. La long box de PS1 se deduce de la vitrina: unos 144,5 × 206,4 × 20,6.
+  - La jewel PAL baja a aproximada porque su fuente se contradice. Las SteelBook y la Big Box quedan como estimaciones explícitas, y las fuentes inventadas («Project Launcher · F5-02») se sustituyen por referencias reales.
+- **Catálogo.** Nueva caja de 3DS (12 mm, separada de la DS). Las plantillas virtuales tienen su propia categoría y nunca figuran como verificadas. Las fuentes son bilingües y la ficha del formato muestra la clasificación y la fuente.
+- **F5-08.** Los GLB/glTF pueden incluir las animaciones `Open` y `Medium<N>Extract`, que sustituyen a las procedurales (se invierten para cerrar o guardar y saltan al final con Reducir movimiento). Se conservan sus materiales PBR.
+- **Pruebas.** `Test.ps1 -Desktop` compiló sin avisos y pasó 93/93 pruebas .NET.
+  - La nueva prueba cubre la clasificación y las fuentes, las medidas de referencia y que ninguna estimación figure como verificada. También se amplió la de región y edición: DS y 3DS, GameCube PAL, PS1 con dos discos en NTSC-U y PAL, y PC jewel, Big Box o folleto. Otra cubre las medidas personalizadas sobre la propuesta automática y su restablecimiento.
+  - La regresión de mando, sin ventana y en escritorio, comprobó:
+    - Activar las medidas personalizadas con el mando, el rechazo de 0 mm con explicación y la aplicación de 147,5 mm.
+    - La ficha con «medidas personalizadas», el restablecimiento al desmarcar (plantilla virtual con su fuente) y el material PBR del GLB.
+    - La apertura a -120° y la extracción vertical, que solo pueden venir de las animaciones del archivo.
+  - Pasaron Windows y WebView2.
+- **Portable.** `Package.ps1` generó y verificó `build/portable-3bca9232/ProjectLauncher.exe`.
+- **Fase 5 cerrada:** F5-01 a F5-09 verificados. Las medidas aproximadas, los modelos artísticos y la prueba en Windows 10 1809 están en [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md). Siguiente: fase 6, Librero.

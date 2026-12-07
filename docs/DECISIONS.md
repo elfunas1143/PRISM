@@ -63,3 +63,14 @@ El usuario autoriza `Windows.Data.Pdf` como primera opción y los cambios de com
 - Funcionará sin conexión, integrado en el launcher y sin aplicaciones externas.
 - Los manuales PDF, CBZ y en imagen ofrecerán navegación con mando, teclado y ratón, zoom, pantalla completa, cambio de página y recuperación de la última página leída.
 - Si `Windows.Data.Pdf` causa incompatibilidades importantes con la arquitectura o la distribución, se usará PDFium, documentando los motivos y sus requisitos de licencia.
+
+## 2026-12-07 · Criterio de clasificación de medidas y animaciones de los GLB (F5-09, F5-08)
+
+Aplicación técnica de la decisión del usuario del 2026-12-06:
+- **Verificada:** una referencia publicada da la medida exterior de ese formato concreto, con su URL. Hoy la fuente es la tabla de Wikipedia «Keep case» o el artículo «Optical disc packaging». Es el caso de la jewel de CD, el DVD con la medida de Wii y Wii U, la GameCube japonesa, las DS de América/Japón y de Europa, la 3DS y la Switch.
+- **Aproximada:** la medida es una estimación, se deduce de otra, la fuente se contradice o procede de una caja de repuesto. Es el caso de la jewel multidisco, la GameCube de América y Europa, el Blu-ray de PS4, PS5 y Xbox, la PS3, las SteelBook, la caja de N64, la long box de PS1, la jewel PAL de PS1 y la Big Box de PC.
+- **Personalizada:** la introduce el usuario por juego (`game_physical_dimensions`, esquema 26) y se aplica sobre el formato elegido o propuesto.
+- **Plantilla virtual:** el folleto digital y la caja virtual no tienen equivalente físico. Tienen su propia categoría para no presentarlos nunca como «verificados».
+- Las notas de fuente son bilingües porque se muestran en la ficha del formato.
+- La 3DS se separa de la DS porque es 3 mm más delgada. La caja europea de DS (20 mm) tiene su propio modelo.
+- Un GLB/glTF puede incluir las animaciones `Open` y `Medium<N>Extract`. Si existen, sustituyen al giro y al desplazamiento procedurales: se reproducen hacia delante para abrir o extraer y hacia atrás para cerrar o guardar. Con Reducir movimiento saltan a su estado final.

@@ -44,6 +44,33 @@ public sealed class PhysicalFormatTests : IDisposable
     }
 
     [Fact]
+    public void DimensionsCarryTheirClassificationAndSource()
+    {
+        foreach (var format in PhysicalFormats.All)
+        {
+            // Only the virtual templates are designs; nothing physical is ever classified as one.
+            Assert.Equal(format.Template is PhysicalTemplate.CodeCard or PhysicalTemplate.VirtualCase, format.DimensionSource == DimensionSource.Design);
+            Assert.NotEqual(DimensionSource.Custom, format.DimensionSource);
+            // A verified size always names a published reference.
+            if (format.DimensionSource == DimensionSource.Verified)
+                Assert.Contains("https://", format.SourceSpanish);
+            Assert.Equal(format.SourceSpanish.Contains("https://"), format.SourceEnglish.Contains("https://"));
+            Assert.Equal(format.SourceEnglish, format.Source(LauncherLanguage.English));
+        }
+        PhysicalFormat Get(string key) => PhysicalFormats.Find(key)!;
+        // Sizes from the references: DS and 3DS cases are taller than wide, 3DS is thinner, Europe's DS case thicker.
+        Assert.Equal((122f, 135f, 15f), (Get("ds-case").Width, Get("ds-case").Height, Get("ds-case").Depth));
+        Assert.Equal(20f, Get("ds-eu").Depth);
+        Assert.Equal(12f, Get("3ds-case").Depth);
+        Assert.Equal((104f, 170f, 10f), (Get("switch-case").Width, Get("switch-case").Height, Get("switch-case").Depth));
+        Assert.Equal((107f, 149f, 17f), (Get("gamecube-jp").Width, Get("gamecube-jp").Height, Get("gamecube-jp").Depth));
+        Assert.Equal(171.5f, Get("bluray-game").Height);
+        // Estimates and contradicted sources are never presented as verified.
+        foreach (string key in new[] { "steelbook", "switch-steelbook", "pc-bigbox", "ps1-longbox", "ps1-pal", "ps3-case", "bluray-game", "gamecube-case", "cd-jewel-multi", "n64-box" })
+            Assert.Equal(DimensionSource.Approximate, Get(key).DimensionSource);
+    }
+
+    [Fact]
     public void RegionAndPackagingIdentifyDistinctCases()
     {
         string Format(string console, string region, string edition) => PhysicalFormats.Propose(
@@ -53,11 +80,24 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("ps1-pal", Format("PS1", "Europa", ""));
         Assert.Equal("gamecube-jp", Format("GameCube", "Japón", ""));
         Assert.Equal("ds-eu", Format("DS", "Europe", ""));
+        Assert.Equal("ds-case", Format("Nintendo DS", "USA", ""));
+        Assert.Equal("3ds-case", Format("Nintendo 3DS", "Europe", ""));
+        Assert.Equal("gamecube-case", Format("GameCube", "PAL", ""));
+        // Two discs need the multi-disc case in America, while the PAL jewel case holds two.
+        string Discs(string region) => PhysicalFormats.Propose(new GameEntry(1, GameSource.Rom, "game", "Game", "PS1", ""),
+            new GameDetails(Region: region, DiscCount: "2")).Key;
+        Assert.Equal("cd-jewel-multi", Discs("NTSC-U"));
+        Assert.Equal("ps1-pal", Discs("PAL"));
+        Assert.Equal("cd-jewel", Format("PC", "", "Jewel case"));
+        // A Windows game keeps the digital booklet unless its edition names a physical PC package.
+        string Windows(string edition) => PhysicalFormats.Propose(new GameEntry(1, GameSource.Windows, "game.exe", "Game", "PC", edition), new GameDetails()).Key;
+        Assert.Equal(PhysicalFormats.CodeCardKey, Windows(""));
+        Assert.Equal("pc-bigbox", Windows("Big Box"));
         Assert.Equal("switch-steelbook", Format("Switch", "JP", "SteelBook"));
         Assert.Equal("steelbook", Format("PS5", "", "SteelBook Edition"));
         Assert.Equal("pc-bigbox", Format("PC", "", "Big Box"));
         Assert.Equal("dvd-case", Format("PC", "", "DVD"));
-        Assert.All(PhysicalFormats.All, format => Assert.False(string.IsNullOrWhiteSpace(format.Source)));
+        Assert.All(PhysicalFormats.All, format => Assert.False(string.IsNullOrWhiteSpace(format.SourceSpanish) || string.IsNullOrWhiteSpace(format.SourceEnglish)));
     }
 
     [Fact]
@@ -93,6 +133,14 @@ public sealed class PhysicalFormatTests : IDisposable
         database.Backups.Restore(backup);
         Assert.Equal(PhysicalFormats.CodeCardKey, formats.Assign(game).Format.Key);
         Assert.Equal(1.5f, formats.Assign(game).Format.Depth);
+
+        // Custom dimensions also apply over the automatic proposal, keep the proposed format and are cleared with it.
+        formats.Choose(game.Id, null, new PhysicalDimensions(200, 260, 60));
+        var custom = formats.Assign(game);
+        Assert.Equal((false, 200f, DimensionSource.Custom, "User"), (custom.Manual, custom.Format.Width, custom.Format.DimensionSource, custom.Format.SourceEnglish));
+        Assert.Equal(custom.Proposed.Key, custom.Format.Key);
+        formats.Choose(game.Id, null);
+        Assert.NotEqual(DimensionSource.Custom, formats.Assign(game).Format.DimensionSource);
     }
 
     [Fact]

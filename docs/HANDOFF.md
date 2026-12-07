@@ -2,63 +2,49 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-06 · Codex. F5-07 verificado en Windows. En curso F5-09.
+Última actualización: 2026-12-07 · Claude Code. **Fase 5 cerrada.** Por indicación del usuario, la sesión se detuvo al terminar la fase 5; la fase 6 no se ha empezado.
 
 ## Situación
 
-- **Fase actual:** 5 ([PHASE_5.md](PHASE_5.md)), casi terminada. Fases 0 a 4 implementadas.
+- **Fase actual:** 5 cerrada ([PHASE_5.md](PHASE_5.md)). Siguiente: fase 6, Librero.
 - **Completado y verificado:**
   - Fases 0 y 1, incluida la prueba física del mando.
   - Fase 2, salvo lo bloqueado (ver abajo).
   - Fase 3, salvo F3-10.
-  - Fase 4 completa (F4-01 a F4-08).
-  - F5-01 a F5-06: contrato de modelos, catálogo de formatos, asignación corregible, visor 3D compartido, multidisco, folleto digital y caja virtual.
-  - F5-08: cargador de modelos GLB/glTF.
-  - El usuario probó el visor en su pantalla y funciona.
-- **Parcial:**
-  - F5-08: el cargador está hecho; faltan modelos artísticos con PBR y licencia compatible, y usar las animaciones incluidas en el archivo.
-- **Pendiente:** F5-09, variantes regionales y de edición, medidas personalizadas y procedencia de las medidas. Está desbloqueado por la decisión del usuario.
+  - Fase 4 completa.
+  - Fase 5 completa: F5-01 a F5-09.
+- **Última tarea completada:** F5-09 (variantes, procedencia de medidas y medidas personalizadas) y las animaciones y el PBR de los GLB de F5-08.
+- **En desarrollo:** nada.
 - **Bloqueado:** F3-10 (RetroAchievements, requiere credenciales) y los puntos de fase 2 de abajo.
-- **En desarrollo:** variantes físicas y medidas de F5-09.
 - **Decisiones pendientes del usuario:** ninguna.
+- **Errores conocidos:** ninguno abierto.
 
-## Decisiones del usuario del 2026-12-06
+## Siguiente tarea exacta: fase 6, Librero
 
-Están registradas en [DECISIONS.md](DECISIONS.md) y resumidas en `AGENTS.md`:
-1. Confirmar lanza el juego directamente en las tres interfaces.
-2. Medidas físicas:
-   - Clasificación verificada, aproximada o personalizada, con su fuente; nunca se marca como verificada una aproximada.
-   - Variantes regionales y de edición cuando el formato es físicamente distinto.
-   - Medidas personalizadas del usuario.
-   - Modelo base compartido por formato equivalente.
-   - No bloquear el desarrollo por falta de mediciones.
-3. PDF con `Windows.Data.Pdf` en un motor sustituible por PDFium:
-   - Sin conexión, integrado y compatible con Windows 10 y 11, Godot, las pruebas y el portable.
-   - Mando, teclado, ratón, zoom, pantalla completa y recordar la última página.
-   - Si no es viable, PDFium, documentando el motivo y la licencia.
+1. Crear `docs/PHASE_6.md` desglosando [INTERFACE_SHELF.md](INTERFACE_SHELF.md):
+   - F6-01 y F6-02 ya están hechos (adelantados en F1-13).
+   - Pendientes:
+     - Dimensiones reales por formato en las fichas del estante con `PhysicalFormats.Assign`, incluidas las medidas personalizadas. La altura común del estante debe bastar para el formato más alto admitido (hoy, la Big Box de PC con 225 mm).
+     - Juegos físicos que se lanzan solo abriendo la caja y eligiendo el disco o cartucho (reutilizar el visor de `ProfilesScreen.Inspection.cs`). Los digitales usan el folleto.
+     - Colecciones manuales y automáticas como estantes.
+     - Orden manual y automático, y presets de zoom.
+     - Cámara limitada a la habitación, con paredes y suelo en los extremos.
+     - Nombre del estante grabado en la madera y panel flotante de información.
+     - Personalización de color, material y textura del mueble, las paredes y el suelo.
+     - Iluminación personalizable con ciclo de día y noche.
+     - Base decorativa como lienzo de stickers, imágenes, GIF y widgets.
+     - Carga solo de los recursos próximos.
+2. Revisar si «Confirmar lanza directamente» (decisión del 2026-12-06) choca con «los juegos físicos se lanzan solo abriendo la caja» en el Librero. Si choca, consultar al usuario antes de implementar.
+3. Después, fase 7, XMB ([INTERFACE_XMB.md](INTERFACE_XMB.md)).
 
-## Incremento verificado de Codex
+## Últimos resultados (2026-12-07, Claude Code, Windows local)
 
-F5-07 completo. `Test.ps1 -Desktop` pasó 91/91, la regresión de mando en Godot sin ventana y en escritorio, Windows y WebView2. `Package.ps1` verificó `build/portable-0dbc22bb/ProjectLauncher.exe` con el PDF. Esquema 25. Ver PROGRESS.
-
-## Siguiente tarea: F5-09, formatos y medidas
-
-1. **Procedencia de las medidas.** En `src/ProjectLauncher.Core/PhysicalFormats.cs`, sustituir `bool Verified` por un enum `DimensionSource { Verified, Approximate, Custom }` más un texto de fuente (URL o nota). La interfaz (`FormatSummary` en `ProfilesScreen.Inspection.cs`) ya muestra «medidas aproximadas»; añadir «personalizadas». Actualizar `PhysicalFormatTests`.
-2. **Medidas personalizadas por juego.** Migración `game_physical_dimensions(game_id PK → games ON DELETE CASCADE, width, height, depth)` en mm con CHECK de rango, por ejemplo de 10 a 600. Añadirla a `Reset` y a los DROP de las pruebas antiguas. `PhysicalFormats.Assign` devuelve las medidas efectivas. En el diálogo **Formato físico** del visor, añadir ancho, alto y grosor con teclado virtual (`TextEntry.KeyboardButton`) y la opción de restablecer. El modelo GLB valida contra las medidas efectivas.
-3. **Formatos nuevos, aproximados, con fuente:** `ps1-longbox` (NTSC-U temprano), `pc-bigbox` (sobre todo con medidas personalizadas), `steelbook` y `pc-dvd` (equivale a `dvd-case`, que debe reutilizarse en lugar de duplicarlo).
-4. **Asignación por región y edición** con `GameDetails.Region` y `GameEntry.Edition`. Solo cuando haya evidencia de un formato físico distinto, por ejemplo la long box de PS1 en NTSC-U o «SteelBook» en la edición. Si no la hay, se conserva el modelo compartido.
-5. **Medidas de referencia en [PHASE_5.md](PHASE_5.md):**
-   - Blu-ray 171,5 × 135 × 13 según Wikipedia. Hoy `bluray-game` usa 135 × 170 × 11 aproximado; corregir con fuente.
-   - PS3 133 × 167 × 14 según un proveedor.
-   - Cartucho de N64 de unos 117 × 89 × 20.
-
-## Orden recomendado
-
-1. F5-07 completo.
-2. F5-09.
-3. Cerrar la fase 5 en PHASE_5, PROGRESS y HANDOFF.
-4. Fase 6, Librero ([ROADMAP.md](ROADMAP.md), [INTERFACE_SHELF.md](INTERFACE_SHELF.md)): dimensiones reales por formato con `PhysicalFormats`, apertura de cajas y lanzamiento desde el disco (reutilizar el visor), cámara, personalización e iluminación.
-5. Fase 7, XMB.
+- `Build.ps1 -Restore`: sin avisos.
+- `Test.ps1 -Desktop`: 93/93 pruebas .NET. Regresión de mando sin ventana y en escritorio, Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-3bca9232/ProjectLauncher.exe` verificado.
+- Esquema 26.
+- Detalle en la última entrada de [PROGRESS.md](PROGRESS.md).
+- Pruebas manuales del usuario pendientes: un emulador real, instalar un juego de Epic no instalado y el PDF en Windows 10 1809.
 
 ## Pendientes de fase 2
 
@@ -71,43 +57,32 @@ Bloqueados (no pedir credenciales al usuario hasta que él lo indique):
 Independientes, sin credenciales, pendientes de priorizar:
 - Prioridad regional del arte fuera de Steam. Recompresión PNG sin pérdida conservando ICC y metadatos.
 
-## Últimos resultados (2026-12-06, Claude Code, Windows local)
+## Lecciones
 
-Ver la entrada de cierre en [PROGRESS.md](PROGRESS.md).
-- `Test.ps1 -Desktop`: compilación sin avisos; 90/90 pruebas .NET. Regresión de mando sin ventana y en escritorio, que cubre:
-  - Lanzamiento, emuladores y estadísticas.
-  - Toda la Cuadrícula.
-  - Inspección 3D desde XMB, Librero, Cuadrícula y ficha.
-  - Manual CBZ y GLB.
-  - Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-b64ad9f7/ProjectLauncher.exe` verificado. La regresión del portable tarda unos 30 s; su límite es de 120 s.
-- Pruebas manuales del usuario: lanzamiento real de Steam y Epic, suspensión y retorno, e inspección 3D en su pantalla, todas correctas. Pendiente: un emulador real y la instalación de un juego de Epic no instalado.
-- Errores conocidos: ninguno abierto.
-- Lecciones:
-  - Nunca pedir a Windows que ejecute el EXE sintético de la regresión: muestra un diálogo modal que bloquea el portable. `GameLauncher` valida la cabecera PE antes de lanzar.
-  - `Package.ps1` no tiene BOM, así que PowerShell 5.1 muestra los acentos de sus mensajes mal codificados. Es cosmético.
+- Nunca pedir a Windows que ejecute el EXE sintético de la regresión: muestra un diálogo modal que bloquea el portable. `GameLauncher` valida la cabecera PE antes de lanzar.
+- `Package.ps1` no tiene BOM, así que PowerShell 5.1 muestra los acentos de sus mensajes mal codificados. Es cosmético.
 
 ## Cambios sin confirmar
 
-Revisar `git status`. El catálogo de F5-09 se trabaja en un incremento separado.
+Ninguno al cierre de la fase 5. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
 1. `git status` y `git log --oneline -10`. Si hay cambios ajenos, verificarlos antes de confirmarlos en un commit separado.
 2. `scripts/Build.ps1 -Restore` y `scripts/Test.ps1 -Desktop`. Al cerrar un incremento, `scripts/Package.ps1`.
-3. Seguir el orden recomendado de arriba.
+3. Seguir la siguiente tarea exacta de arriba.
 4. Toda interfaz nueva necesita textos en español e inglés, acceso desde Cuadrícula, Librero y XMB y su paso en la regresión de `src/ProjectLauncher/ProfilesScreen.Smoke.cs`.
 5. Commits con `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit`.
 
 ## Archivos clave
 
 - Núcleo, en `src/ProjectLauncher.Core/`:
-  - `LauncherDatabase.cs`: migraciones (esquema 24).
+  - `LauncherDatabase.cs`: migraciones (esquema 26).
   - `LauncherBackups.cs`: Reset y respaldos.
   - `LibraryStore.cs`: biblioteca.
   - `ResourceStore.cs`: recursos y `OpenManual`.
   - `GameManual.cs`: páginas de manuales.
-  - `PhysicalFormats.cs`: catálogo, propuesta y elección de formato.
+  - `PhysicalFormats.cs`: catálogo con clasificación y fuente de las medidas, propuesta por plataforma, región y edición, elección de formato y medidas personalizadas.
   - `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs`: lanzamiento y sesiones.
   - `GameCollections.cs`, `GridLayouts.cs`, `GridMedia.cs` y `GifDecoder.cs`: Cuadrícula.
 - Inspección y manuales: `src/ProjectLauncher/ProfilesScreen.Inspection.cs` (visor, modelos procedurales, `LoadPhysicalModel` y validación GLB) y `ProfilesScreen.Manual.cs` (lector). La acción `launcher_inspect` está en `LauncherInput.cs` y `_inspect` se asigna en Grid, Shelf y Xmb.

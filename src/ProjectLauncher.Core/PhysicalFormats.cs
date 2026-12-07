@@ -17,7 +17,11 @@ public enum PhysicalTemplate
     VirtualCase
 }
 
-public enum DimensionSource { Verified, Approximate, Custom }
+/// <summary>
+/// How the dimensions are known. Design marks the virtual templates (booklet, virtual case), which have no physical
+/// counterpart and are never presented as verified.
+/// </summary>
+public enum DimensionSource { Verified, Approximate, Custom, Design }
 public sealed record PhysicalDimensions(float Width, float Height, float Depth);
 
 public enum PhysicalMedia { None, Disc, Cartridge }
@@ -28,9 +32,12 @@ public enum PhysicalMedia { None, Disc, Cartridge }
 /// </summary>
 public sealed record PhysicalFormat(string Key, string Spanish, string English, PhysicalTemplate Template,
     float Width, float Height, float Depth, PhysicalMedia Media, float MediaWidth, float MediaHeight, float MediaDepth,
-    int Capacity, DimensionSource DimensionSource, string Source)
+    int Capacity, DimensionSource DimensionSource, string SourceSpanish, string SourceEnglish)
 {
     public string Name(LauncherLanguage language) => language == LauncherLanguage.Spanish ? Spanish : English;
+
+    /// <summary>Where the dimensions come from, with the note that explains an approximation.</summary>
+    public string Source(LauncherLanguage language) => language == LauncherLanguage.Spanish ? SourceSpanish : SourceEnglish;
 }
 
 /// <summary>The format shown for a game, how many media it holds and whether the user chose it.</summary>
@@ -41,34 +48,74 @@ public sealed class PhysicalFormats
     public const string CodeCardKey = "code-card";
     public const string VirtualCaseKey = "virtual-case";
 
-    private const string InitialCatalog = "Project Launcher · F5-02";
-    private const string KeepCase = "https://en.wikipedia.org/wiki/Keep_case";
-    private const string SteelBook = "https://steelbook.com/faq/";
+    // Sources of the catalogue dimensions. Verified means a published reference gives the outer size of that exact
+    // format; Approximate means the size is estimated, derived, contradicted between sources or taken from a
+    // replacement case. Measuring a real unit can promote an approximate size to verified.
+    private const string KeepCase = "Wikipedia, Keep case (https://en.wikipedia.org/wiki/Keep_case)";
+    private const string DiscPackaging = "Wikipedia, Optical disc packaging (https://en.wikipedia.org/wiki/Optical_disc_packaging)";
+    private const string Design = "Project Launcher";
 
     public static readonly IReadOnlyList<PhysicalFormat> All =
     [
-        new("cd-jewel", "Caja jewel de CD", "CD jewel case", PhysicalTemplate.HingedCase, 142, 125, 10.4f, PhysicalMedia.Disc, 120, 120, 1.2f, 1, DimensionSource.Verified, InitialCatalog),
-        new("cd-jewel-multi", "Caja jewel multidisco", "Multi-disc jewel case", PhysicalTemplate.HingedCase, 142, 125, 24, PhysicalMedia.Disc, 120, 120, 1.2f, 4, DimensionSource.Verified, InitialCatalog),
-        new("dvd-case", "Caja de DVD", "DVD keep case", PhysicalTemplate.HingedCase, 135, 190, 14, PhysicalMedia.Disc, 120, 120, 1.2f, 2, DimensionSource.Verified, InitialCatalog),
-        new("gamecube-case", "Caja de GameCube", "GameCube case", PhysicalTemplate.HingedCase, 135, 190, 14, PhysicalMedia.Disc, 80, 80, 1.2f, 2, DimensionSource.Approximate, InitialCatalog),
-        new("bluray-game", "Caja de Blu-ray de consola", "Console Blu-ray case", PhysicalTemplate.HingedCase, 135, 171.5f, 13, PhysicalMedia.Disc, 120, 120, 1.2f, 2, DimensionSource.Approximate, KeepCase),
-        new("ds-case", "Caja de DS", "DS case", PhysicalTemplate.HingedCase, 135, 122, 14, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1, DimensionSource.Approximate, KeepCase),
-        new("switch-case", "Caja de Switch", "Switch case", PhysicalTemplate.HingedCase, 105, 170, 11, PhysicalMedia.Cartridge, 31, 21, 3.3f, 1, DimensionSource.Verified, InitialCatalog),
-        new("n64-box", "Caja de cartón de N64", "N64 cardboard box", PhysicalTemplate.CardboardBox, 180, 128, 36, PhysicalMedia.Cartridge, 117, 89, 20, 1, DimensionSource.Approximate, InitialCatalog),
-        new("ps1-longbox", "Caja larga de PlayStation", "PlayStation long box", PhysicalTemplate.HingedCase, 145, 205, 26, PhysicalMedia.Disc, 120, 120, 1.2f, 1, DimensionSource.Approximate, "https://www.cgagrading.com/playstation-ps1-video-game-long-box-sega-saturn-cd-acrylic-display-case/"),
-        new("ps1-pal", "Caja jewel PAL de PlayStation", "PlayStation PAL jewel case", PhysicalTemplate.HingedCase, 142, 129, 17, PhysicalMedia.Disc, 120, 120, 1.2f, 2, DimensionSource.Verified, "https://www.psxpaldb.com/case-types/full-jewel-pal/"),
-        new("ps3-case", "Caja de PS3", "PS3 case", PhysicalTemplate.HingedCase, 133, 167, 14, PhysicalMedia.Disc, 120, 120, 1.2f, 2, DimensionSource.Approximate, "https://www.duplication.ca/PS3-CL-3.html"),
-        new("pc-bigbox", "Big Box de PC", "PC big box", PhysicalTemplate.CardboardBox, 180, 225, 55, PhysicalMedia.Disc, 120, 120, 1.2f, 4, DimensionSource.Approximate, "https://generalstaff.org/Games/Retro/PCGameBoxes.htm"),
-        new("steelbook", "SteelBook de disco", "Disc SteelBook", PhysicalTemplate.HingedCase, 136, 171, 15, PhysicalMedia.Disc, 120, 120, 1.2f, 2, DimensionSource.Approximate, SteelBook),
-        new("switch-steelbook", "SteelBook de Switch", "Switch SteelBook", PhysicalTemplate.HingedCase, 105, 170, 12, PhysicalMedia.Cartridge, 31, 21, 3.3f, 1, DimensionSource.Approximate, "https://steelbook.com/releases/steelbook-switch/"),
-        new("ds-eu", "Caja europea de DS", "European DS case", PhysicalTemplate.HingedCase, 135, 122, 20, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1, DimensionSource.Approximate, KeepCase),
-        new("gamecube-jp", "Caja japonesa de GameCube", "Japanese GameCube case", PhysicalTemplate.HingedCase, 107, 149, 17, PhysicalMedia.Disc, 80, 80, 1.2f, 1, DimensionSource.Approximate, KeepCase),
-        new(CodeCardKey, "Folleto digital", "Digital booklet", PhysicalTemplate.CodeCard, 100, 150, 1.2f, PhysicalMedia.None, 0, 0, 0, 0, DimensionSource.Verified, InitialCatalog),
-        new(VirtualCaseKey, "Caja virtual", "Virtual case", PhysicalTemplate.VirtualCase, 135, 170, 12, PhysicalMedia.None, 0, 0, 0, 0, DimensionSource.Verified, InitialCatalog)
+        new("cd-jewel", "Caja jewel de CD", "CD jewel case", PhysicalTemplate.HingedCase, 142, 125, 10, PhysicalMedia.Disc, 120, 120, 1.2f, 1,
+            DimensionSource.Verified, DiscPackaging + ": 142 × 125 × 10 mm",
+            DiscPackaging + ": 142 × 125 × 10 mm"),
+        new("cd-jewel-multi", "Caja jewel multidisco", "Multi-disc jewel case", PhysicalTemplate.HingedCase, 142, 125, 24, PhysicalMedia.Disc, 120, 120, 1.2f, 4,
+            DimensionSource.Approximate, DiscPackaging + ": «algo más gruesa que dos cajas jewel apiladas», de 2 a 6 discos; grosor estimado",
+            DiscPackaging + ": \"slightly thicker than two normal jewel cases\", 2 to 6 discs; estimated depth"),
+        new("dvd-case", "Caja de DVD", "DVD keep case", PhysicalTemplate.HingedCase, 135, 190, 14, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
+            DimensionSource.Verified, KeepCase + ": 190 × 135 mm fijos; Wii y Wii U 190 × 135 × 14 mm",
+            KeepCase + ": fixed 190 × 135 mm; Wii and Wii U 190 × 135 × 14 mm"),
+        new("gamecube-case", "Caja de GameCube", "GameCube case", PhysicalTemplate.HingedCase, 135, 190, 14, PhysicalMedia.Disc, 80, 80, 1.2f, 2,
+            DimensionSource.Approximate, KeepCase + ": sin medida para América y Europa; se toma la caja de tamaño completo",
+            KeepCase + ": no size for America and Europe; the full-size case is used"),
+        new("gamecube-jp", "Caja japonesa de GameCube", "Japanese GameCube case", PhysicalTemplate.HingedCase, 107, 149, 17, PhysicalMedia.Disc, 80, 80, 1.2f, 1,
+            DimensionSource.Verified, KeepCase + ": GameCube, Japón, 149 × 107 × 17 mm",
+            KeepCase + ": GameCube, Japan, 149 × 107 × 17 mm"),
+        new("bluray-game", "Caja de Blu-ray de consola", "Console Blu-ray case", PhysicalTemplate.HingedCase, 135, 171.5f, 13, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
+            DimensionSource.Approximate, KeepCase + ": Blu-ray de vídeo 171,5 × 135 × 13 mm; sin medida propia de PS4, PS5 ni Xbox",
+            KeepCase + ": Blu-ray video 171.5 × 135 × 13 mm; no own size for PS4, PS5 or Xbox"),
+        new("ps3-case", "Caja de PS3", "PS3 case", PhysicalTemplate.HingedCase, 133, 167, 14, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
+            DimensionSource.Approximate, "Caja de repuesto, https://www.duplication.com/PS3-CL-3.html: 133 × 167 × 14 mm",
+            "Replacement case, https://www.duplication.com/PS3-CL-3.html: 133 × 167 × 14 mm"),
+        new("ds-case", "Caja de DS", "DS case", PhysicalTemplate.HingedCase, 122, 135, 15, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1,
+            DimensionSource.Verified, KeepCase + ": Nintendo DS, América y Japón, 135 × 122 × 15 mm",
+            KeepCase + ": Nintendo DS, America and Japan, 135 × 122 × 15 mm"),
+        new("ds-eu", "Caja europea de DS", "European DS case", PhysicalTemplate.HingedCase, 122, 135, 20, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1,
+            DimensionSource.Verified, KeepCase + ": Nintendo DS, Europa, 135 × 122 × 20 mm",
+            KeepCase + ": Nintendo DS, Europe, 135 × 122 × 20 mm"),
+        new("3ds-case", "Caja de 3DS", "3DS case", PhysicalTemplate.HingedCase, 122, 135, 12, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1,
+            DimensionSource.Verified, KeepCase + ": Nintendo 3DS, todas las regiones, 135 × 122 × 12 mm",
+            KeepCase + ": Nintendo 3DS, all regions, 135 × 122 × 12 mm"),
+        new("switch-case", "Caja de Switch", "Switch case", PhysicalTemplate.HingedCase, 104, 170, 10, PhysicalMedia.Cartridge, 31, 21, 3.3f, 1,
+            DimensionSource.Verified, KeepCase + ": Nintendo Switch, 170 × 104 × 10 mm",
+            KeepCase + ": Nintendo Switch, 170 × 104 × 10 mm"),
+        new("switch-steelbook", "SteelBook de Switch", "Switch SteelBook", PhysicalTemplate.HingedCase, 105, 170, 12, PhysicalMedia.Cartridge, 31, 21, 3.3f, 1,
+            DimensionSource.Approximate, "Estimación a partir de la caja de Switch; https://steelbook.com/releases/steelbook-switch/ no publica medidas",
+            "Estimated from the Switch case; https://steelbook.com/releases/steelbook-switch/ gives no size"),
+        new("steelbook", "SteelBook de disco", "Disc SteelBook", PhysicalTemplate.HingedCase, 136, 171, 15, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
+            DimensionSource.Approximate, "Estimación a partir de la caja Blu-ray (" + KeepCase + "); https://steelbook.com/faq/ no publica medidas",
+            "Estimated from the Blu-ray case (" + KeepCase + "); https://steelbook.com/faq/ gives no size"),
+        new("n64-box", "Caja de cartón de N64", "N64 cardboard box", PhysicalTemplate.CardboardBox, 180, 128, 36, PhysicalMedia.Cartridge, 117, 89, 20, 1,
+            DimensionSource.Approximate, "Caja estimada; cartucho 117 × 89 × 20 mm según https://www.ifixit.com/Device/Nintendo_64_Cartridges",
+            "Estimated box; 117 × 89 × 20 mm cartridge per https://www.ifixit.com/Device/Nintendo_64_Cartridges"),
+        new("ps1-longbox", "Caja larga de PlayStation", "PlayStation long box", PhysicalTemplate.HingedCase, 144.5f, 206.4f, 20.6f, PhysicalMedia.Disc, 120, 120, 1.2f, 1,
+            DimensionSource.Approximate, "Deducida de la vitrina para long box de https://www.cgagrading.com/playstation-ps1-video-game-long-box-sega-saturn-cd-acrylic-display-case/ (5 11/16 × 8 1/8 × 13/16 in)",
+            "Derived from the long box display case at https://www.cgagrading.com/playstation-ps1-video-game-long-box-sega-saturn-cd-acrylic-display-case/ (5 11/16 × 8 1/8 × 13/16 in)"),
+        new("ps1-pal", "Caja jewel PAL de PlayStation", "PlayStation PAL jewel case", PhysicalTemplate.HingedCase, 142, 129, 17, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
+            DimensionSource.Approximate, "https://www.psxpaldb.com/case-types/full-jewel-pal/: 142 × 129 × 17 mm, contradicha en la misma página; " + DiscPackaging + ": 18 mm de grosor",
+            "https://www.psxpaldb.com/case-types/full-jewel-pal/: 142 × 129 × 17 mm, contradicted on the same page; " + DiscPackaging + ": 18 mm thick"),
+        new("pc-bigbox", "Big Box de PC", "PC big box", PhysicalTemplate.CardboardBox, 180, 225, 55, PhysicalMedia.Disc, 120, 120, 1.2f, 4,
+            DimensionSource.Approximate, "Estimación; el tamaño varía según el editor: usar medidas personalizadas",
+            "Estimate; the size varies by publisher: use custom dimensions"),
+        new(CodeCardKey, "Folleto digital", "Digital booklet", PhysicalTemplate.CodeCard, 100, 150, 1.2f, PhysicalMedia.None, 0, 0, 0, 0,
+            DimensionSource.Design, Design, Design),
+        new(VirtualCaseKey, "Caja virtual", "Virtual case", PhysicalTemplate.VirtualCase, 135, 170, 12, PhysicalMedia.None, 0, 0, 0, 0,
+            DimensionSource.Design, Design, Design)
     ];
 
     // Platform aliases, compared folded and without spaces or punctuation. Equivalence comes from the real format,
-    // never from the name alone: PS3, PS4 and PS5 share a case only after the dimensions are checked (Verified).
+    // never from the name alone: PS3 keeps its own case; PS4, PS5 and Xbox One share the console Blu-ray case.
     private static readonly (string Format, string[] Platforms)[] Proposals =
     [
         ("cd-jewel", ["playstation", "ps1", "psx", "psone", "playstation1", "sonyplaystation"]),
@@ -76,7 +123,8 @@ public sealed class PhysicalFormats
         ("gamecube-case", ["gamecube", "nintendogamecube", "ngc", "gc"]),
         ("ps3-case", ["playstation3", "ps3"]),
         ("bluray-game", ["playstation4", "ps4", "playstation5", "ps5", "xboxone", "xboxseriesx", "xboxseries"]),
-        ("ds-case", ["nintendods", "ds", "nds", "nintendo3ds", "3ds"]),
+        ("ds-case", ["nintendods", "ds", "nds"]),
+        ("3ds-case", ["nintendo3ds", "3ds", "new3ds", "newnintendo3ds"]),
         ("switch-case", ["nintendoswitch", "switch"]),
         ("n64-box", ["nintendo64", "n64"])
     ];
@@ -116,7 +164,7 @@ public sealed class PhysicalFormats
             else if (european) key = "ps1-pal";
         }
         else if (key == "gamecube-case" && region is "japan" or "japon" or "jp" or "ntscj") key = "gamecube-jp";
-        else if (key == "ds-case" && european && platform is "nintendods" or "ds" or "nds") key = "ds-eu";
+        else if (key == "ds-case" && european) key = "ds-eu";
         return Find(key)!;
     }
 
@@ -148,7 +196,7 @@ public sealed class PhysicalFormats
         var format = manual ?? proposed;
         if (found && !reader.IsDBNull(1))
             format = format with { Width = reader.GetFloat(1), Height = reader.GetFloat(2), Depth = reader.GetFloat(3),
-                DimensionSource = DimensionSource.Custom, Source = "user" };
+                DimensionSource = DimensionSource.Custom, SourceSpanish = "Usuario", SourceEnglish = "User" };
         int media = format.Media == PhysicalMedia.None ? 0 : Math.Clamp(DiscCount(details), 1, format.Capacity);
         return new PhysicalAssignment(format, media, manual is not null, proposed);
     }

@@ -107,6 +107,9 @@ public partial class ProfilesScreen
         var media = new List<(Node3D Node, Vector3 Home)>();
         Vector3 mediaOut = Vector3.Zero, openShift = Vector3.Zero;
         string? modelFile = null;
+        // Animations included in a GLB/glTF model: Open for the lid and Medium<N>Extract for each medium.
+        AnimationPlayer? openAnimation = null;
+        var mediumAnimations = new Dictionary<Node3D, AnimationPlayer>();
         bool open = false;
         int extracted = -1;
         var view = InspectionView.Front;
@@ -159,6 +162,8 @@ public partial class ProfilesScreen
             }
             media.Clear();
             hinge = null;
+            openAnimation = null;
+            mediumAnimations.Clear();
             openShift = Vector3.Zero;
             open = false;
             extracted = -1;
@@ -199,6 +204,7 @@ public partial class ProfilesScreen
             var shell = PhysicalMaterial(virtualCase ? new Color("27486b") : jewel ? new Color(0.85f, 0.9f, 0.95f, 0.35f) : format.Key switch
             {
                 "switch-case" => new Color("c8202a"),
+                "3ds-case" => new Color("e8e8e6"),
                 "steelbook" or "switch-steelbook" => new Color("a6abb3"),
                 "bluray-game" or "ps3-case" => new Color("1f4fa8"),
                 "gamecube-case" => new Color("1d1d1f"),
@@ -250,6 +256,21 @@ public partial class ProfilesScreen
                 if (art is not null)
                     surface.MaterialOverride = new StandardMaterial3D { AlbedoTexture = art, Roughness = 0.55f };
             }
+            // Each animation of the file gets its own player, so opening and extracting can run independently.
+            var included = FindNodes<AnimationPlayer>(loaded).FirstOrDefault();
+            included?.Stop();
+            AnimationPlayer? FileAnimation(string name)
+            {
+                if (included is null || !included.HasAnimation(name) || included.GetParent() is not { } parent)
+                    return null;
+                var library = new AnimationLibrary();
+                library.AddAnimation(name, included.GetAnimation(name));
+                var player = new AnimationPlayer { Name = name + "Animation", RootNode = included.RootNode };
+                parent.AddChild(player);
+                player.AddAnimationLibrary("", library);
+                return player;
+            }
+            openAnimation = FileAnimation("Open");
             var discArt = FindArt(ResourceKind.Disc);
             for (int index = 1; FindNode<Node3D>(loaded, $"Medium{index}") is { } medium; index++)
             {
@@ -269,6 +290,8 @@ public partial class ProfilesScreen
                         };
                 }
                 media.Add((medium, medium.Position));
+                if (FileAnimation($"Medium{index}Extract") is { } extract)
+                    mediumAnimations[medium] = extract;
             }
             openShift = flap ? Vector3.Zero : new Vector3(size.X / 2, 0, 0);
             mediaOut = flap ? new Vector3(0, size.Y / 2 + format.MediaHeight * Millimetre * 0.7f, 0.2f) : new Vector3(-size.X * 0.1f, 0, size.Z / 2 + 0.55f);
@@ -394,9 +417,10 @@ public partial class ProfilesScreen
             {
                 DimensionSource.Custom => T("medidas personalizadas", "custom dimensions"),
                 DimensionSource.Verified => T("medidas verificadas", "verified dimensions"),
+                DimensionSource.Design => T("plantilla virtual", "virtual template"),
                 _ => T("medidas aproximadas", "approximate dimensions")
             };
-            string reference = format.DimensionSource == DimensionSource.Custom ? T("Usuario", "User") : format.Source;
+            string reference = format.Source(_language);
             string source = modelFile is null ? T("Modelo procedural", "Procedural model") : T($"Modelo 3D: {Path.GetFileName(modelFile)}", $"3D model: {Path.GetFileName(modelFile)}");
             return $"{format.Name(_language)} ({origin}){mediaText}\n{size} · {classification}\n{T("Fuente", "Source")}: {reference}\n{source}";
         }
@@ -544,7 +568,10 @@ public partial class ProfilesScreen
             if (!value)
                 Extract(-1);
             open = value;
-            Animate(hinge, "rotation_degrees", hingeAxis * (value ? hingeOpen : 0));
+            if (openAnimation is not null)
+                PlayIncluded(openAnimation, value);
+            else
+                Animate(hinge, "rotation_degrees", hingeAxis * (value ? hingeOpen : 0));
             Animate(model, "position", value ? openShift : Vector3.Zero);
             RefreshActions();
         }
@@ -558,12 +585,36 @@ public partial class ProfilesScreen
 
         void Extract(int index)
         {
+            void Move(Node3D node, bool outward)
+            {
+                if (mediumAnimations.TryGetValue(node, out var included))
+                    PlayIncluded(included, outward);
+                else
+                    Animate(node, "position", outward ? mediaOut : media.First(item => item.Node == node).Home);
+            }
             if (extracted >= 0)
-                Animate(media[extracted].Node, "position", media[extracted].Home);
+                Move(media[extracted].Node, false);
             extracted = index;
             if (index >= 0)
-                Animate(media[index].Node, "position", mediaOut);
+                Move(media[index].Node, true);
             RefreshActions();
+        }
+
+        // An included animation runs forwards to open or extract and backwards to close or put away; with reduced
+        // motion it jumps to its final state.
+        void PlayIncluded(AnimationPlayer player, bool forward)
+        {
+            string name = player.GetAnimationList()[0];
+            if (reduceMotion)
+            {
+                player.Play(name);
+                player.Seek(forward ? player.CurrentAnimationLength : 0, true);
+                player.Pause();
+            }
+            else if (forward)
+                player.Play(name);
+            else
+                player.PlayBackwards(name);
         }
 
         void Animate(Node3D node, string property, Vector3 target)

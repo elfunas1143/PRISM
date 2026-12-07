@@ -1485,15 +1485,41 @@ public partial class ProfilesScreen
             var choice = FindChildrenIn<OptionButton>(dialog).Single();
             Require(choice.HasFocus() && choice.Selected == 0, "the format dialog starts on the automatic proposal");
             choice.Select(PhysicalFormats.All.ToList().FindIndex(format => format.Key == PhysicalFormats.CodeCardKey) + 1);
-            FindChildrenIn<CheckBox>(dialog).Single(button => button.Name == "CustomDimensions").ButtonPressed = true;
-            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "PhysicalWidth").Text = "147,5";
+            var customDimensions = FindChildrenIn<CheckBox>(dialog).Single(button => button.Name == "CustomDimensions");
+            customDimensions.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var widthField = FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "PhysicalWidth");
+            Require(customDimensions.ButtonPressed && widthField.IsVisibleInTree(), "Confirm on the check box shows the custom dimension fields");
+            widthField.Text = "0";
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+            Require(dialog.Visible && !_database.PhysicalFormats.Assign(game).Manual
+                && FindChildrenIn<Label>(dialog).Any(label => label.Text.Contains("600 mm")),
+                "a dimension out of range is rejected with an explanation and keeps the dialog open");
+            widthField.Text = "147,5";
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            string FormatText() => FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text;
+            Require(FormatText().Contains(T("medidas personalizadas", "custom dimensions")) && FormatText().Contains("147"),
+                "the format summary classifies custom dimensions");
             Require(_database.PhysicalFormats.Assign(game).Format is { Width: 147.5f, DimensionSource: DimensionSource.Custom }
                 && Part("DecorativeCode") is Label3D code
                 && code.Text.Contains(PhysicalFormats.DecorativeCode(game.Id)) && Part("BackMetadata") is Label3D back && back.Text.Contains("Fixture Studio")
                 && !Action("InspectionPlay").Disabled && !Action("InspectionOpen").Visible,
                 "a manual format change rebuilds the model as a booklet with metadata, a decorative code and direct play");
+            // Unticking the custom dimensions restores the catalogue size of the chosen format.
+            Action("InspectionFormatButton").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
+            customDimensions = FindChildrenIn<CheckBox>(dialog).Single(button => button.Name == "CustomDimensions");
+            Require(customDimensions.ButtonPressed, "the format dialog remembers the custom dimensions");
+            customDimensions.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.PhysicalFormats.Assign(game) is { Manual: true, Format: { Key: PhysicalFormats.CodeCardKey, Width: 100, DimensionSource: DimensionSource.Design } }
+                && FormatText().Contains(T("plantilla virtual", "virtual template")) && FormatText().Contains(T("Fuente", "Source")),
+                "resetting the custom dimensions restores the catalogue size and its source");
             Action("InspectionClose").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             Require(Overlay() is null && _interfaceBrowser?.Name == "ShelfBrowser", "the Back action closes the inspection in Shelf");
@@ -1519,6 +1545,34 @@ public partial class ProfilesScreen
             await Tap(inspect);
             string models = Directory.CreateDirectory(Path.Combine(directory, "models")).FullName;
             string glb = Path.Combine(models, "cd-jewel-multi.glb");
+            // The fixture carries its own animations, distinct from the procedural ones: the lid opens to -120° and the
+            // first disc rises instead of coming forward.
+            var fixtureModel = Part("InspectionModel");
+            var fixtureDisc = Part("Medium1");
+            Vector3 discHome = fixtureDisc.Position;
+            var included = new AnimationLibrary();
+            Animation Included(Node3D node, bool rotation, float length)
+            {
+                var animation = new Animation { Length = length };
+                int track = animation.AddTrack(rotation ? Animation.TrackType.Rotation3D : Animation.TrackType.Position3D);
+                animation.TrackSetPath(track, fixtureModel.GetPathTo(node));
+                if (rotation)
+                {
+                    animation.RotationTrackInsertKey(track, 0, Quaternion.Identity);
+                    animation.RotationTrackInsertKey(track, length, Quaternion.FromEuler(new Vector3(0, Mathf.DegToRad(-120), 0)));
+                }
+                else
+                {
+                    animation.PositionTrackInsertKey(track, 0, discHome);
+                    animation.PositionTrackInsertKey(track, length, discHome + new Vector3(0, 0.5f, 0));
+                }
+                return animation;
+            }
+            included.AddAnimation("Open", Included(Part("CaseHinge"), true, 0.3f));
+            included.AddAnimation("Medium1Extract", Included(fixtureDisc, false, 0.3f));
+            var fixturePlayer = new AnimationPlayer { Name = "FixtureAnimations" };
+            fixtureModel.AddChild(fixturePlayer);
+            fixturePlayer.AddAnimationLibrary("", included);
             var document = new GltfDocument();
             var state = new GltfState();
             Require(document.AppendFromScene(Part("InspectionModel"), state) == Error.Ok && document.WriteToFilesystem(state, glb) == Error.Ok,
@@ -1529,10 +1583,13 @@ public partial class ProfilesScreen
             Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("cd-jewel-multi.glb")
                 && Part("Medium2").Visible && !Part("Medium3").Visible && Part("FrontCover").Visible,
                 "a GLB that meets the contract is used, with the game's discs and artwork");
+            Require(Part("CaseBack") is MeshInstance3D caseBack && caseBack.GetActiveMaterial(0) is BaseMaterial3D { Roughness: < 0.2f },
+                "the GLB keeps its own PBR material for the jewel case plastic");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, -165), "the GLB hinge opens the case");
+            await Until(() => Math.Abs(Part("CaseHinge").RotationDegrees.Y + 120) < 0.5f, "the GLB's own Open animation opens the case");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => Part("Medium1").Position.Z > 0.2f, "a disc of the GLB comes out");
+            await Until(() => Part("Medium1").Position.Y > discHome.Y + 0.45f && Math.Abs(Part("Medium1").Position.Z - discHome.Z) < 0.01f,
+                "the GLB's own Medium1Extract animation takes the disc out");
             var lone = new GltfState();
             Require(new GltfDocument().AppendFromScene(Part("Medium1"), lone) == Error.Ok && new GltfDocument().WriteToFilesystem(lone, glb) == Error.Ok,
                 "a disc alone exports to GLB");
