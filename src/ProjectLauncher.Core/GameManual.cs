@@ -4,8 +4,7 @@ namespace ProjectLauncher.Core;
 
 /// <summary>
 /// A game manual opened for reading, one page at a time. Images are a single page; CBZ files are read as a ZIP of
-/// images in natural name order. PDF is accepted as a resource but cannot be paged until a renderer is chosen
-/// (docs/TECHNICAL_PENDING.md), so it opens with <see cref="Supported"/> false.
+/// images in natural name order. Platform renderers provide additional paged formats.
 /// </summary>
 public sealed class GameManual : IDisposable
 {
@@ -15,27 +14,30 @@ public sealed class GameManual : IDisposable
     private readonly ZipArchive? _archive;
     private readonly IReadOnlyList<ZipArchiveEntry> _pages = [];
     private readonly PresentationImage? _image;
+    private readonly IManualDocument? _document;
 
     public string Format { get; }
-    public bool Supported => Format != ".pdf";
-    public int PageCount => _image is not null ? 1 : _pages.Count;
+    public bool Supported => Format != ".pdf" || _document is not null;
+    public int PageCount => _document?.PageCount ?? (_image is not null ? 1 : _pages.Count);
 
-    private GameManual(string format, PresentationImage? image, Stream? stream, ZipArchive? archive, IReadOnlyList<ZipArchiveEntry> pages)
+    private GameManual(string format, PresentationImage? image, Stream? stream, ZipArchive? archive, IReadOnlyList<ZipArchiveEntry> pages, IManualDocument? document = null)
     {
         Format = format;
         _image = image;
         _stream = stream;
         _archive = archive;
         _pages = pages;
+        _document = document;
     }
 
     /// <summary>Opens a stored manual. <paramref name="open"/> returns the resource bytes as a stream.</summary>
-    internal static GameManual Open(string name, Func<Stream> open, long length)
+    internal static GameManual Open(string name, Func<Stream> open, long length, IManualRenderer? renderer)
     {
         string extension = Path.GetExtension(name).ToLowerInvariant();
-        if (extension == ".pdf")
+        bool rendered = renderer?.CanOpen(extension) == true;
+        if (extension == ".pdf" && !rendered)
             return new GameManual(extension, null, null, null, []);
-        if (extension != ".cbz")
+        if (extension != ".cbz" && !rendered)
         {
             if (length > ResourceStore.MaxPresentationImageBytes || !PageExtensions.Contains(extension))
                 throw new InvalidDataException("Unsupported manual page.");
@@ -51,12 +53,19 @@ public sealed class GameManual : IDisposable
             if (!stream.CanSeek)
             {
                 // Compressed portable objects cannot seek; ZIP needs to, so the archive goes to a temporary file.
-                var copy = new FileStream(Path.Combine(Path.GetTempPath(), "project-launcher-manual-" + Guid.NewGuid().ToString("N") + ".cbz"),
+                using var compressed = stream;
+                stream = new FileStream(Path.Combine(Path.GetTempPath(), "project-launcher-manual-" + Guid.NewGuid().ToString("N")),
                     FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose);
-                stream.CopyTo(copy);
-                stream.Dispose();
-                copy.Position = 0;
-                stream = copy;
+                compressed.CopyTo(stream);
+                stream.Position = 0;
+            }
+            if (rendered)
+            {
+                var document = renderer!.Open(stream);
+                if (document.PageCount is > 0 and <= MaxPages)
+                    return new GameManual(extension, null, stream, null, [], document);
+                document.Dispose();
+                throw new InvalidDataException("Unsupported manual page count.");
             }
             var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
             var pages = archive.Entries
@@ -80,12 +89,14 @@ public sealed class GameManual : IDisposable
     }
 
     /// <summary>The page as image bytes, or null when the page is damaged or too large to show.</summary>
-    public PresentationImage? ReadPage(int index)
+    public PresentationImage? ReadPage(int index, int maxSide = 2048)
     {
         if (index < 0 || index >= PageCount)
             throw new ArgumentOutOfRangeException(nameof(index));
         if (_image is not null)
             return _image;
+        if (_document is not null)
+            return _document.RenderPage(index, Math.Clamp(maxSide, 1, 4096));
         var entry = _pages[index];
         if (entry.Length is <= 0 or > ResourceStore.MaxPresentationImageBytes)
             return null;
@@ -105,6 +116,7 @@ public sealed class GameManual : IDisposable
 
     public void Dispose()
     {
+        _document?.Dispose();
         _archive?.Dispose();
         _stream?.Dispose();
     }

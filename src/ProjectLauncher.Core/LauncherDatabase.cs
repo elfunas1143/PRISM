@@ -328,6 +328,14 @@ public sealed class LauncherDatabase
             game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
             format TEXT NOT NULL CHECK(length(format) BETWEEN 1 AND 40)
         );
+        """,
+        """
+        CREATE TABLE manual_positions (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            page INTEGER NOT NULL CHECK(page >= 0),
+            PRIMARY KEY(profile_id, game_id)
+        );
         """
     ];
 

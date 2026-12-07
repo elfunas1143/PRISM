@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-06 · Claude Code (cierre de sesión ordenado para continuar con Codex)
+Última actualización: 2026-12-06 · Codex. F5-07 verificado en Windows. En curso F5-09.
 
 ## Situación
 
@@ -16,11 +16,10 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - F5-08: cargador de modelos GLB/glTF.
   - El usuario probó el visor en su pantalla y funciona.
 - **Parcial:**
-  - F5-07: manuales en imagen y CBZ funcionan. Falta PDF, zoom, pantalla completa, rueda y teclado completos, y recordar la última página.
   - F5-08: el cargador está hecho; faltan modelos artísticos con PBR y licencia compatible, y usar las animaciones incluidas en el archivo.
 - **Pendiente:** F5-09, variantes regionales y de edición, medidas personalizadas y procedencia de las medidas. Está desbloqueado por la decisión del usuario.
 - **Bloqueado:** F3-10 (RetroAchievements, requiere credenciales) y los puntos de fase 2 de abajo.
-- **En desarrollo:** nada a medias. No hay código sin confirmar.
+- **En desarrollo:** variantes físicas y medidas de F5-09.
 - **Decisiones pendientes del usuario:** ninguna.
 
 ## Decisiones del usuario del 2026-12-06
@@ -38,28 +37,11 @@ Están registradas en [DECISIONS.md](DECISIONS.md) y resumidas en `AGENTS.md`:
    - Mando, teclado, ratón, zoom, pantalla completa y recordar la última página.
    - Si no es viable, PDFium, documentando el motivo y la licencia.
 
-## Siguiente tarea exacta para Codex: lector de PDF (F5-07)
+## Incremento verificado de Codex
 
-1. **Interfaz del motor.** Crear en `src/ProjectLauncher.Core/` una interfaz de motor de documentos paginados: `IManualRenderer` con `CanOpen(extension)` y `Open(Stream)`, que devuelve el número de páginas y `RenderPage(index, maxSide)` con PNG en un `PresentationImage`. `GameManual.Open` (hoy en `GameManual.cs` devuelve `Supported = false` para `.pdf`) delega en el motor registrado para PDF y sigue resolviendo imagen y CBZ como ahora. El núcleo sigue en `net10.0`, sin dependencias de Windows.
-2. **Proyecto Windows.**
-   - Crear `src/ProjectLauncher.Pdf.Windows/` con TFM `net10.0-windows10.0.17763.0` (Windows 10 1809 o posterior).
-   - Implementación con `Windows.Data.Pdf.PdfDocument.LoadFromStreamAsync(stream.AsRandomAccessStream())` y `page.RenderToStreamAsync(InMemoryRandomAccessStream, new PdfPageRenderOptions { DestinationWidth = ... })`, codificando en PNG.
-   - El PDF puede ser un objeto comprimido que no admite búsqueda: copiarlo antes a memoria o a un temporal, como hace ya `GameManual` con los CBZ.
-3. **Compilación.**
-   - Cambiar `src/ProjectLauncher/ProjectLauncher.csproj` y `tests/ProjectLauncher.Tests/ProjectLauncher.Tests.csproj` al mismo TFM Windows para poder referenciar el proyecto.
-   - Regenerar los `packages.lock.json` con `scripts/Build.ps1 -Restore`.
-   - Comprobar `scripts/Test.ps1 -Desktop` y `scripts/Package.ps1`. El portable debe arrancar y pasar su regresión, que tarda unos 30 s.
-   - Si Godot no exporta o el portable falla con el TFM Windows, pasar a PDFium y documentarlo en DECISIONS y DEPENDENCIES.
-4. **Lector** (`src/ProjectLauncher/ProfilesScreen.Manual.cs`, `ShowManual`):
-   - Zoom con gatillos, +/- y rueda, desplazamiento de la página ampliada y pantalla completa.
-   - Teclado: flechas además de Re Pág y Av Pág.
-   - Ratón: los botones ya funcionan; añadir la rueda.
-   - Guardar la última página por perfil y juego con una migración 25, tabla `manual_positions(profile_id, game_id, page)`. Añadirla a `LauncherBackups.Reset` y a los DROP de las pruebas de esquema antiguo, en `MetadataTests` y `SettingsAndBackupTests`, antes de `game_physical_formats`.
-5. **Pruebas.**
-   - xUnit: un PDF mínimo de 2 páginas generado en la prueba. `%PDF-1.4` con dos objetos `/Page` vacíos es suficiente, y `Windows.Data.Pdf` lo abre.
-   - Regresión de mando en `ProfilesScreen.Smoke.cs`, dentro de `CheckInspection`, que ya prueba un CBZ con «Leer manual»: abrir un PDF, pasar página, hacer zoom y volver a abrir en la última página.
+F5-07 completo. `Test.ps1 -Desktop` pasó 91/91, la regresión de mando en Godot sin ventana y en escritorio, Windows y WebView2. `Package.ps1` verificó `build/portable-0dbc22bb/ProjectLauncher.exe` con el PDF. Esquema 25. Ver PROGRESS.
 
-## Después: F5-09, formatos y medidas
+## Siguiente tarea: F5-09, formatos y medidas
 
 1. **Procedencia de las medidas.** En `src/ProjectLauncher.Core/PhysicalFormats.cs`, sustituir `bool Verified` por un enum `DimensionSource { Verified, Approximate, Custom }` más un texto de fuente (URL o nota). La interfaz (`FormatSummary` en `ProfilesScreen.Inspection.cs`) ya muestra «medidas aproximadas»; añadir «personalizadas». Actualizar `PhysicalFormatTests`.
 2. **Medidas personalizadas por juego.** Migración `game_physical_dimensions(game_id PK → games ON DELETE CASCADE, width, height, depth)` en mm con CHECK de rango, por ejemplo de 10 a 600. Añadirla a `Reset` y a los DROP de las pruebas antiguas. `PhysicalFormats.Assign` devuelve las medidas efectivas. En el diálogo **Formato físico** del visor, añadir ancho, alto y grosor con teclado virtual (`TextEntry.KeyboardButton`) y la opción de restablecer. El modelo GLB valida contra las medidas efectivas.
@@ -72,7 +54,7 @@ Están registradas en [DECISIONS.md](DECISIONS.md) y resumidas en `AGENTS.md`:
 
 ## Orden recomendado
 
-1. F5-07 PDF y mejoras del lector.
+1. F5-07 completo.
 2. F5-09.
 3. Cerrar la fase 5 en PHASE_5, PROGRESS y HANDOFF.
 4. Fase 6, Librero ([ROADMAP.md](ROADMAP.md), [INTERFACE_SHELF.md](INTERFACE_SHELF.md)): dimensiones reales por formato con `PhysicalFormats`, apertura de cajas y lanzamiento desde el disco (reutilizar el visor), cámara, personalización e iluminación.
@@ -107,7 +89,7 @@ Ver la entrada de cierre en [PROGRESS.md](PROGRESS.md).
 
 ## Cambios sin confirmar
 
-Ninguno tras el commit de cierre. Comprobar con `git status`.
+Revisar `git status`. El catálogo de F5-09 se trabaja en un incremento separado.
 
 ## Cómo retomar
 

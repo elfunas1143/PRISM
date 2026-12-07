@@ -14,3 +14,7 @@ El portátil de fase 0 contiene la escena Godot. SQLite, LibVLC y WebView2 se ej
 ## Dependencia de la fase 2
 
 ValveKeyValue 0.80.0.542 usa licencia MIT y está fijado en los archivos de bloqueo de NuGet. Project Launcher lo utiliza para leer localmente los formatos de Steam en texto y binario. [Paquete ValveKeyValue](https://www.nuget.org/packages/ValveKeyValue/0.80.0.542)
+
+## Manuales PDF
+
+El lector usa Windows.Data.Pdf del sistema a través de Microsoft.Windows.SDK.NET.Ref 10.0.17763.57. El motor se compila por separado para Windows 10 1809 o posterior. El núcleo mantiene net10.0 y la interfaz `IManualRenderer`. La lectura funciona sin conexión.

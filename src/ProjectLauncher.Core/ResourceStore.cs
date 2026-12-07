@@ -201,7 +201,7 @@ public sealed class ResourceStore
     }
 
     /// <summary>Opens the game's manual for reading, or null when it has none or its file is missing.</summary>
-    public GameManual? OpenManual(long gameId)
+    public GameManual? OpenManual(long gameId, IManualRenderer? renderer = null)
     {
         ImageLinks? links;
         using (var connection = _database.Open())
@@ -213,7 +213,29 @@ public sealed class ResourceStore
         if (!Present(links.Original, links.OriginalSize))
             return null;
         string path = Path.Combine(_objects, links.Original);
-        return GameManual.Open(links.Name, () => PortableResourceEncoding.Open(path, links.OriginalSize), links.OriginalSize);
+        return GameManual.Open(links.Name, () => PortableResourceEncoding.Open(path, links.OriginalSize), links.OriginalSize, renderer);
+    }
+
+    public int GetManualPage(long profileId, long gameId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT page FROM manual_positions WHERE profile_id=$profile AND game_id=$game;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$game", gameId);
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    public void SaveManualPage(long profileId, long gameId, int page)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            INSERT INTO manual_positions(profile_id, game_id, page) VALUES($profile, $game, $page)
+            ON CONFLICT(profile_id, game_id) DO UPDATE SET page=excluded.page;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$page", page);
+        command.ExecuteNonQuery();
     }
 
     public PresentationImage? ReadPresentationSource(PresentationSource source)

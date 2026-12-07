@@ -14,5 +14,5 @@
 - Calidad de modelos automatizados, medidas físicas verificadas, formatos especiales y licencias; validar geometría del librero con cajas altas.
 - Licencia de código abierto y dependencias, nombre final, canal de distribución y firma de releases pendientes; no publicar sin autorización.
 - Propuestas no confirmadas: detalles de filtros, mapeo exacto, visuales/animaciones, alcance de controles por perfil, pausa musical al lanzar juego, detalles de iluminación, campos opcionales y métricas de rendimiento. Resolver técnicamente si no altera experiencia; consultar cuando corresponda.
-- Manuales PDF (F5-07): decidido `Windows.Data.Pdf` como primera opción. Validar que Godot 4.6.3 .NET compila, exporta y ejecuta las pruebas con un TFM `net10.0-windows10.0.17763.0` (Windows 10 1809 o posterior) y que el portable sigue funcionando. Si no es viable, usar PDFium y documentar el motivo y la licencia.
+- F5-07 pasó compilación, regresión de escritorio y portable con Windows.Data.Pdf. Queda la prueba de hardware en una instalación separada de Windows 10 1809.
 - Medidas físicas (F5-09): ya no bloquean. Se aceptan medidas aproximadas con fuente. Si el usuario puede medir cajas reales (PS3, PS4, PS5, GameCube, DS, 3DS, la caja y el cartucho de N64, la long box de PS1, la Big Box de PC y un SteelBook), esas medidas pasarán a verificadas.

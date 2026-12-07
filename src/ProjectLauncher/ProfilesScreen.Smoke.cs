@@ -1573,6 +1573,27 @@ public partial class ProfilesScreen
             FindChildrenIn<Button>(reader).Single(button => button.Name == "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             Require((!IsInstanceValid(reader) || !reader.Visible) && manualButton.HasFocus(), "closing the manual returns to the inspection actions");
+            string pdfPath = Path.Combine(directory, "Inspection", "manual.pdf");
+            File.WriteAllBytes(pdfPath, ProjectLauncher.Fixtures.ManualPdfFixture.TwoPages());
+            _database.Resources.Import(game.Id, ResourceKind.Manual, pdfPath);
+            await Tap((JoyButton)_controls.Confirm);
+            reader = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            var pdfPage = FindChildrenIn<TextureRect>(reader).Single();
+            Require(pdfPage.Texture is not null && PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "the PDF resumes at the saved page");
+            await Tap(JoyButton.LeftShoulder);
+            Require(pdfPage.Texture!.GetHeight() > pdfPage.Texture.GetWidth() && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
+                "the previous PDF page has portrait geometry");
+            float beforeZoom = pdfPage.Size.Y;
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 1 });
+            await Frame();
+            Require(pdfPage.Size.Y > beforeZoom, "the trigger zooms the PDF");
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 0 });
+            await Tap(JoyButton.RightShoulder);
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Confirm);
+            reader = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "reopening the PDF restores its last page");
+            await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
             Require(Overlay() is null && detailsButton.HasFocus(), "closing returns to the details button");
         }

@@ -331,3 +331,9 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - PHASE_5 y TECHNICAL_PENDING actualizados: F5-07 parcial y F5-09 pendiente, ya desbloqueado.
 - HANDOFF reescrito con la siguiente tarea exacta (PDF) y el plan de F5-09.
 - No se implementó código nuevo en este bloque. `Test.ps1 -Desktop` se volvió a ejecutar antes del commit de cierre; el resultado está en HANDOFF.
+
+### 2026-12-06 · F5-07, lector integrado
+
+- Renderizado paginado con Windows.Data.Pdf y motor sustituible. Imagen, CBZ y PDF comparten zoom, desplazamiento, pantalla completa y última página por perfil y juego (migración 25).
+- Build con archivos de bloqueo y cero avisos. `Test.ps1 -Desktop` pasó 91/91, Windows, WebView2 y la regresión de mando sin ventana y en escritorio. El PDF sintético verifica dos orientaciones, cambio de página, zoom y reapertura. `Package.ps1` verificó el mismo recorrido en `build/portable-0dbc22bb/ProjectLauncher.exe`.
+- Pendiente de prueba física en una instalación separada de Windows 10 1809.

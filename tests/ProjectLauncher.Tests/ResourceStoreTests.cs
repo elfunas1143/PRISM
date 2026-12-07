@@ -326,6 +326,34 @@ public sealed class ResourceStoreTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void PdfRendersBothOrientationsAndEachProfileResumesIndependently()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        var settings = new ProfileSettings(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid);
+        long first = database.Profiles.CreateAndActivate("First", settings);
+        long second = database.Profiles.CreateAndActivate("Second", settings);
+        long game = Game(database, "PDF", "Console");
+        database.Resources.PreferPortableCompression = true;
+        var renderer = new Pdf.Windows.WindowsPdfRenderer();
+        database.Resources.Import(game, ResourceKind.Manual, Fixture("book.pdf", Fixtures.ManualPdfFixture.TwoPages()));
+        using var manual = database.Resources.OpenManual(game, renderer)!;
+        Assert.Equal(2, manual.PageCount);
+        for (int index = 0; index < 2; index++)
+        {
+            var image = manual.ReadPage(index, 200)!;
+            Assert.Equal(".png", image.Extension);
+            Assert.Equal(index == 0 ? 100 : 200, BinaryPrimitives.ReadInt32BigEndian(image.Bytes.AsSpan(16)));
+            Assert.Equal(index == 0 ? 200 : 100, BinaryPrimitives.ReadInt32BigEndian(image.Bytes.AsSpan(20)));
+        }
+        database.Resources.SaveManualPage(first, game, 1);
+        var reopened = new LauncherDatabase(Local("library.sqlite"));
+        Assert.Equal(1, reopened.Resources.GetManualPage(first, game));
+        Assert.Equal(0, reopened.Resources.GetManualPage(second, game));
+        database.Resources.Import(game, ResourceKind.Manual, Fixture("broken.pdf", "invalid"u8.ToArray()));
+        Assert.Throws<InvalidDataException>(() => database.Resources.OpenManual(game, renderer));
+    }
+
+    [Fact]
     public void OptimizingExistingResourcesKeepsBytesAndReferences()
     {
         var database = new LauncherDatabase(Local("library.sqlite"));
