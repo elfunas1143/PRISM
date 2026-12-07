@@ -42,4 +42,6 @@ XMB. Requisitos de origen: [INTERFACE_XMB.md](INTERFACE_XMB.md), [MODELS_3D.md](
   - Inspección con clic (en escritorio) o desde Opciones.
   - Colección creada y eliminada desde la XMB.
   - Movimiento reducido.
-- F7-10: pendiente por dependencia. Cuando existan la biblioteca musical (fase 8) y los vídeos (fase 9), la XMB recibirá sus categorías de música, con visualizadores, y de vídeo.
+- F7-10:
+  - La parte de música quedó cerrada en la fase 8 ([PHASE_8.md](PHASE_8.md), F8-12): categorías, reproductor y visualizadores.
+  - La parte de vídeo depende de la fase 9.

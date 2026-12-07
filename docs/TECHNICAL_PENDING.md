@@ -19,6 +19,13 @@
 - Modelos GLB artísticos (F5-08): el cargador, el PBR y las animaciones están verificados con un modelo propio. Faltan modelos de calidad artística con licencia compatible y evaluar su calidad, junto con los paquetes comunitarios seguros (fases 11 y 12).
 
 - XMB (fase 7):
-  - Las categorías de música (con visualizadores) y de vídeo dependen de las fases 8 y 9.
-  - La música en FLAC, M4A y AAC queda en silencio hasta la fase 8.
-  - Validación visual de la presentación 3D y de las ondas en pantalla completa por parte del usuario: las capturas automáticas son de 640 × 360.
+  - La categoría de vídeo depende de la fase 9. La música quedó resuelta en la fase 8, incluidos FLAC, M4A y AAC.
+  - Falta la validación visual del usuario de la presentación 3D y de las ondas en pantalla completa: las capturas automáticas son de 640 × 360.
+- Biblioteca musical (fase 8):
+  - **F8-13, YouTube, bloqueado:**
+    - Importar listas requiere la YouTube Data API con clave o OAuth, que no se pide al usuario hasta que él lo indique.
+    - El embed oculto y la descarga contradicen las políticas de la API (el reproductor debe ser visible y no se permite descargar). No hay un método autorizado documentado.
+    - Requiere una decisión del usuario: mantener el bloqueo, limitarse al reproductor oficial visible, o aportar una vía autorizada.
+  - **Modelos de la tornamesa:** los oficiales o comunitarios llegarán con los paquetes de la fase 11.
+  - **Descarga automática de arte y metadatos musicales:** pendiente de un proveedor con licencia o credenciales (por ejemplo, MusicBrainz y Cover Art Archive), que habrá que evaluar.
+  - **Validación visual del usuario:** el mueble de vinilos, la tornamesa animada y los visualizadores en pantalla completa.

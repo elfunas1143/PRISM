@@ -20,6 +20,76 @@ Biblioteca musical. Requisitos de origen: [MUSIC_LIBRARY.md](MUSIC_LIBRARY.md), 
 
 ## Estado
 
-- **Núcleo (commit 90d667c, esquema 29):** `MusicStore`, `MusicQueue` y el motor LibVLC (`ProjectLauncher.Media.Windows`), cubiertos por `MusicTests`.
-- **Sección Música y reproductor global (commit 65f16b0):** F8-01 a F8-10 implementados y verificados con `Test.ps1` (sin ventana).
-- **En desarrollo:** F8-11 (Librero) y F8-12 (XMB).
+Fase cerrada el 2026-12-07, salvo F8-13, que está bloqueada. Todo lo demás está verificado con `Test.ps1 -Desktop` (sin ventana y en escritorio) y con la regresión del portable `build/portable-ad1b1033`, que importa y reproduce música con LibVLC.
+
+### Commits
+
+- **Núcleo (90d667c, esquema 29):** `MusicStore`, `MusicQueue` y el motor LibVLC (`ProjectLauncher.Media.Windows`), cubiertos por `MusicTests`.
+- **Sección Música, reproductor global y vinilo (65f16b0).**
+- **Librero (b66b0b6).**
+- **XMB (07e3adb).**
+- **Arte del CD en las fundas (posterior).**
+
+### Evidencia por criterio
+
+- **F8-01:**
+  - El escaneo agrupa por carpeta de álbum. Las subcarpetas CD1 y Disc2 cuentan como discos del mismo álbum.
+  - Separa los álbumes etiquetados de una carpeta compartida.
+  - Toma el arte de la carpeta (cover, back, vinyl, cd) y el embebido.
+  - Sin etiqueta de título, el nombre del archivo se limpia («01 Aurora.wav» → «Aurora»).
+  - Formatos admitidos: MP3, OGG, Opus, FLAC, WAV, M4A, AAC, WMA, AIFF, APE y WavPack.
+- **F8-02:**
+  - Pestañas separadas en la sección Música, el Librero y la XMB.
+  - Estadísticas por sección.
+- **F8-03:**
+  - Diálogo de clasificación obligatoria, con la sugerencia preseleccionada y una casilla por álbum.
+  - Reclasificar desde «Editar…» mueve las estadísticas; la regresión lo comprueba con una escucha real.
+- **F8-04:** las listas mezclan secciones, se reordenan, se quitan canciones y se renombran.
+- **F8-05:**
+  - Favoritos de álbumes y de canciones.
+  - Estadísticas por canción, álbum y artista, y por perfil.
+  - Una escucha cuenta como reproducción al pasar 30 s o la mitad de la canción.
+- **F8-06:**
+  - Título, artista, álbum, género, año, pista, disco y duración salen de las etiquetas.
+  - Editor de álbum y de canción, e imágenes de portada, reverso, vinilo y CD.
+  - Sin letras.
+- **F8-07:**
+  - `LauncherMusic` suena al navegar entre pantallas.
+  - La música propia de un juego en la XMB no suena mientras suena la biblioteca.
+  - Pausa al lanzar un juego y reanudación al volver, con la propuesta activada por defecto y desactivable en «Preferencias de música».
+  - La regresión lo comprueba con un lanzamiento real.
+- **F8-08:**
+  - Botón ♪ en la barra de Cuadrícula, Librero y XMB.
+  - Menú rápido con F5 o con el botón de música del mando: R3, o L3 o el botón extra si R3 ya tiene uso.
+- **F8-09:** la sección Música (la app moderna de la Cuadrícula) tiene:
+  - Búsqueda, cola, aleatorio, repetición (no, todo o una), volumen y barra de progreso.
+  - Todo guardado por perfil.
+- **F8-10:**
+  - Funda de 314 mm con portada y reverso; si faltan, usa el arte del CD.
+  - Vinilo con el arte propio del vinilo o una etiqueta generada con los colores de la portada. Nunca usa el arte del CD.
+  - Un vinilo por álbum.
+  - Inspección para girar, acercar y sacar o guardar el vinilo desde las tres interfaces.
+- **F8-11, el Librero:**
+  - Mueble a la derecha del librero, con dos compartimentos, fundas de canto y la funda elegida girada mostrando su portada.
+  - Se entra pulsando derecha al final de un estante.
+  - Tornamesa arriba:
+    - Al reproducir, la funda sale, el vinilo se posa en el plato, baja el brazo y el plato gira a 33⅓ rpm.
+    - Controles flotantes sincronizados.
+    - Se pueden inspeccionar otros álbumes y la funda actual durante la reproducción.
+  - Material, color y textura del mueble configurables.
+  - Con Reducir movimiento, el disco aparece colocado y el plato quieto.
+- **F8-12, la XMB:**
+  - Categorías Bandas sonoras y Álbumes con iconos propios; los álbumes se abren en canciones.
+  - Funda y vinilo 3D a los tres segundos.
+  - Reproductor de estilo PS3.
+  - Visualizadores:
+    - Seis: ondas, espectro, túnel, partículas, geometría y espacio.
+    - Reaccionan al espectro real: el tono de prueba de 440 Hz da su pico en la banda de unos 450 Hz, también en el portable.
+    - Cambio manual con LB y RB, o con Q y E, y cambio automático opcional cada 30 s.
+    - El menú se aparta tras 10 s.
+- **F8-13:** bloqueado (ver [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).
+
+### Dependencias diferidas
+
+- **Modelos oficiales o comunitarios de la tornamesa:** se cargarán con los paquetes comunitarios de la fase 11. La tornamesa actual es procedural.
+- **Descarga automática de portadas, reversos y arte de vinilo, y metadatos en línea:** necesitan un proveedor con licencia o credenciales. Hoy el arte viene de la carpeta, de las etiquetas o del usuario.

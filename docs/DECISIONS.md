@@ -99,3 +99,22 @@ Resuelve la aparente contradicción entre «Confirmar lanza directamente» y «l
 - **Ventana compacta.** Se considera compacta si mide menos de 500 px de alto, escalados por el tamaño del texto. Muestra tres juegos y oculta la pista de controles, porque el tutorial de la XMB ya explica los controles.
 - **Regresión.** Su límite de seguridad sube de 2400 a 6000 fotogramas, porque la regresión completa ya dura más de 40 s a 60 fps. Solo la primera presentación espera los 3 s reales; las demás disparan el temporizador en marcha.
 - **Imágenes escritas a mano.** En los diálogos de apariencia, una ruta escrita siempre se intenta importar. La casilla «sin imagen propia» solo retira la que ya estaba en uso.
+
+## 2026-12-07 · Biblioteca musical (fase 8)
+
+- **Motor de audio: LibVLC 3.0.24 mediante LibVLCSharp 3.10.2.**
+  - Decodifica cualquier formato local a PCM de 44,1 kHz en estéreo, que se envía a un `AudioStreamGenerator` de Godot en el bus `Music`.
+  - Así el volumen, la mezcla y el analizador de espectro de los visualizadores siguen dentro de Godot.
+  - Solo se copian los binarios nativos de win-x64: 108 MB en el portable.
+  - Motivo: Godot solo decodifica OGG, MP3 y WAV, y el requisito pide FLAC, M4A, AAC y otros formatos.
+  - Archivos: `ProjectLauncher.Media.Windows`, `LauncherMusic.cs` y `VlcStreamPlayer.cs`.
+- **Pausa al jugar.** La propuesta se implementa activada por defecto y se puede desactivar por perfil en «Preferencias de música». Solo se reanuda lo que el launcher pausó.
+- **Prioridad.** La biblioteca musical tiene prioridad sobre la música propia de los juegos en la XMB, que entonces no suena.
+- **Navegación:**
+  - **Librero:** el mueble de vinilos es una zona a la derecha del último juego de cada estante, con la tornamesa encima. En la tornamesa, izquierda y derecha cambian de canción.
+  - **XMB:** las categorías de música van después de las de juegos; los álbumes se abren en canciones.
+  - **Atajo:** el menú rápido usa F5, o R3; si R3 inspecciona, L3; y si L3 abre la barra, el botón extra.
+- **Arte.** Si faltan la portada o el reverso de la funda, se usa el arte del CD. La etiqueta del vinilo nunca lo usa: toma su propio arte o una etiqueta generada con dos colores de la portada.
+- **Fundas.** Las fundas del mueble tienen su tamaño real (314 mm y unos 5 mm de canto). Para que se lean, la funda elegida sale girada mostrando su portada.
+- **Visualizadores.** Se dibujan con un único shader y se cambian por perfil. Reducir movimiento deja una imagen fija sin seguir el audio.
+- **YouTube (F8-13).** Sigue bloqueado según la decisión del 2026-12-05 y TECHNICAL_PENDING: no se implementa ninguna elusión. Se consultará al usuario.

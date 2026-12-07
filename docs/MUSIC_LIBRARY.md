@@ -1,5 +1,10 @@
 # Biblioteca musical
 
+**Estado (2026-12-07):** implementada en la fase 8 con archivos locales ([PHASE_8.md](PHASE_8.md)). Siguen pendientes:
+- La integración con YouTube, por credenciales y autorización.
+- La descarga automática de arte y metadatos en línea, que necesita un proveedor.
+- Los modelos comunitarios de la tornamesa, previstos para la fase 11.
+
 La revisión del 2026-12-05 confirma el embed oculto y las descargas por álbum o pista para uso personal. La fase 8 validará su funcionamiento en Project Launcher. [Registro de decisiones](DECISIONS.md)
 Independiente de videojuegos, cualquier álbum. Soundtracks añadidos manualmente, importación playlists completas de YouTube y audio local. Separación obligatoria de soundtracks (juegos, películas, series, anime y otros medios) y álbumes convencionales (álbumes, singles, EP, recopilaciones, conciertos) en UI y estadísticas. Clasificación obligatoria al importar, sugerencia automática corregible; reclasificar mueve estadísticas. Playlists personalizadas pueden mezclar categorías; cada canción cuenta en categoría original. Favoritos de álbumes/canciones, estadísticas completas por canción/álbum/artista, metadatos automáticos editables. Sin letras. Reproducción en segundo plano al navegar, prioridad sobre música de juegos. Acceso por sección y menú rápido. Deseo de YouTube sin embed visible y descargas offline por álbum o pista a máxima calidad disponible: pendientes de método autorizado; no implementar elusión. Archivos locales soportados independientemente.
 ## Representación

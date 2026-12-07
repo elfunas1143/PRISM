@@ -410,3 +410,26 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - Corrección: LibVLC devuelve el nombre del archivo como título cuando no hay etiqueta. Ahora se descarta y el título se deriva del nombre.
 - Corrección: el botón Música ensanchaba la barra en ventanas compactas. El título de la barra ahora se recorta.
 - Pruebas: 120/120 .NET y regresión de mando sin ventana correctas.
+
+### 2026-12-07 · Fase 8: Librero, XMB y cierre
+
+- Librero (b66b0b6):
+  - Mueble de vinilos con dos compartimentos y fundas reales.
+  - Tornamesa con extracción animada, plato a 33⅓ rpm, brazo y controles flotantes sincronizados.
+  - Inspección durante la reproducción y material personalizable.
+- XMB (07e3adb):
+  - Categorías de bandas sonoras y álbumes, y álbumes que se abren en canciones.
+  - Funda 3D en la presentación.
+  - Reproductor de estilo PS3.
+  - Seis visualizadores reactivos, con cambio manual o automático y pantalla completa.
+  - Preferencias de música.
+- Arte del CD en fundas sin portada o reverso; nunca en el vinilo.
+- Correcciones:
+  - El botón Música ensanchaba la barra de la XMB en ventanas compactas. Ahora es un símbolo ♪ con nombre accesible.
+  - Los controles flotantes de la tornamesa tapaban la ficha. Ahora se apartan.
+  - Las fundas de 5 mm no se distinguían. La elegida sale girada mostrando su portada.
+- Pruebas:
+  - 120/120 .NET.
+  - Regresión de mando sin ventana y en escritorio.
+  - El portable `build/portable-ad1b1033` pasa la regresión completa, que incluye la reproducción con LibVLC.
+- Fase 8 cerrada salvo F8-13 (YouTube), bloqueado y pendiente de decisión del usuario.
