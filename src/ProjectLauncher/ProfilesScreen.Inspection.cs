@@ -106,6 +106,7 @@ public partial class ProfilesScreen
         Vector3 hingeAxis = Vector3.Up;
         var media = new List<(Node3D Node, Vector3 Home)>();
         Vector3 mediaOut = Vector3.Zero, openShift = Vector3.Zero;
+        string? modelFile = null;
         bool open = false;
         int extracted = -1;
         var view = InspectionView.Front;
@@ -167,7 +168,13 @@ public partial class ProfilesScreen
             var size = new Vector3(format.Width, format.Height, format.Depth) * Millimetre;
             distance = Math.Max(size.X, size.Y) * 2.6f + size.Z;
             bool contrast = profile.Settings.Display.HighContrast;
-            switch (format.Template)
+            modelFile = null;
+            if (format.Template is PhysicalTemplate.HingedCase or PhysicalTemplate.CardboardBox && LoadPhysicalModel(format, size) is var (loaded, path))
+            {
+                UseModel(loaded, format, size, contrast);
+                modelFile = path;
+            }
+            else switch (format.Template)
             {
                 case PhysicalTemplate.HingedCase:
                 case PhysicalTemplate.VirtualCase:
@@ -222,6 +229,48 @@ public partial class ProfilesScreen
             // Opened, the case is centred with both halves in view and a disc comes forward towards the camera.
             openShift = new Vector3(size.X / 2, 0, 0);
             mediaOut = new Vector3(-size.X * 0.1f, 0, half + 0.55f);
+        }
+
+        // A GLB/glTF model that met the contract: its surfaces take the game's artwork or hide, and its pivots animate.
+        void UseModel(Node3D loaded, PhysicalFormat format, Vector3 size, bool contrast)
+        {
+            model.AddChild(loaded);
+            hinge = FindNode<Node3D>(loaded, "CaseHinge") ?? FindNode<Node3D>(loaded, "BoxFlap");
+            bool flap = hinge?.Name == "BoxFlap";
+            hingeAxis = flap ? Vector3.Right : Vector3.Up;
+            hingeOpen = flap ? -115 : -165;
+            foreach (var kind in new[] { ResourceKind.FrontCover, ResourceKind.BackCover, ResourceKind.Spine, ResourceKind.Interior })
+            {
+                if (FindNode<MeshInstance3D>(loaded, kind.ToString()) is not { } surface)
+                    continue;
+                var art = FindArt(kind);
+                surface.Visible = art is not null;
+                if (art is not null)
+                    surface.MaterialOverride = new StandardMaterial3D { AlbedoTexture = art, Roughness = 0.55f };
+            }
+            var discArt = FindArt(ResourceKind.Disc);
+            for (int index = 1; FindNode<Node3D>(loaded, $"Medium{index}") is { } medium; index++)
+            {
+                medium.Visible = index <= assignment.MediaCount;
+                if (!medium.Visible)
+                    continue;
+                foreach (var label in new[] { "DiscLabel", "CartridgeLabel" })
+                {
+                    if (FindNode<MeshInstance3D>(medium, label) is not { } surface)
+                        continue;
+                    var art = discArt is null ? null : label == "DiscLabel" ? CircularLabel(discArt) : discArt;
+                    surface.Visible = art is not null;
+                    if (art is not null)
+                        surface.MaterialOverride = new StandardMaterial3D
+                        {
+                            AlbedoTexture = art, Roughness = 0.55f, Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor
+                        };
+                }
+                media.Add((medium, medium.Position));
+            }
+            openShift = flap ? Vector3.Zero : new Vector3(size.X / 2, 0, 0);
+            mediaOut = flap ? new Vector3(0, size.Y / 2 + format.MediaHeight * Millimetre * 0.7f, 0.2f) : new Vector3(-size.X * 0.1f, 0, size.Z / 2 + 0.55f);
+            _ = contrast;
         }
 
         void BuildCardboard(PhysicalFormat format, Vector3 size, bool contrast)
@@ -340,7 +389,8 @@ public partial class ProfilesScreen
             };
             string size = $"{format.Width:0.#} × {format.Height:0.#} × {format.Depth:0.#} mm";
             string pending = format.Verified ? "" : T(" · medidas aproximadas", " · approximate dimensions");
-            return $"{format.Name(_language)} ({origin}){mediaText}\n{size}{pending}";
+            string source = modelFile is null ? T("Modelo procedural", "Procedural model") : T($"Modelo 3D: {Path.GetFileName(modelFile)}", $"3D model: {Path.GetFileName(modelFile)}");
+            return $"{format.Name(_language)} ({origin}){mediaText}\n{size}{pending}\n{source}";
         }
 
         Texture2D? FindArt(ResourceKind kind) =>
@@ -576,6 +626,110 @@ public partial class ProfilesScreen
             _interfaceShortcut = previousShortcut;
             if (opener is not null && IsInstanceValid(opener) && opener.IsInsideTree())
                 opener.GrabFocus();
+        }
+    }
+
+    private const long PhysicalModelLimit = 64L * 1024 * 1024;
+
+    /// <summary>Folders searched for <c>&lt;format&gt;.glb</c> or <c>.gltf</c>: the user's data first, then the official models.</summary>
+    private IEnumerable<string> PhysicalModelFolders() =>
+    [
+        Path.Combine(_dataDirectory, "models"),
+        Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? "", "models")
+    ];
+
+    /// <summary>
+    /// Loads the GLB/glTF model of a format when one exists and meets the contract in docs/PHASE_5.md: the pivot of its
+    /// template, a node per medium the format holds, and closed outer dimensions within 15% of the real ones. Any
+    /// other file is ignored and the procedural model is used.
+    /// </summary>
+    private (Node3D Model, string Path)? LoadPhysicalModel(PhysicalFormat format, Vector3 size)
+    {
+        foreach (string folder in PhysicalModelFolders())
+        {
+            foreach (string extension in new[] { ".glb", ".gltf" })
+            {
+                string path = Path.Combine(folder, format.Key + extension);
+                var file = new FileInfo(path);
+                if (!file.Exists)
+                    continue;
+                if (file.Length is 0 or > PhysicalModelLimit)
+                {
+                    GD.Print($"Physical model ignored: {file.Name} has an unsupported size.");
+                    continue;
+                }
+                var document = new GltfDocument();
+                var state = new GltfState();
+                Node? scene = document.AppendFromFile(path, state) == Error.Ok ? document.GenerateScene(state) : null;
+                if (scene is Node3D model && PhysicalModelProblem(model, format, size) is not { } problem)
+                    return (model, path);
+                GD.Print($"Physical model ignored: {file.Name} ({(scene is null ? "unreadable" : PhysicalModelProblem((Node3D)scene, format, size))}).");
+                scene?.Free();
+            }
+        }
+        return null;
+    }
+
+    private static string? PhysicalModelProblem(Node3D model, PhysicalFormat format, Vector3 size)
+    {
+        string pivot = format.Template == PhysicalTemplate.CardboardBox ? "BoxFlap" : "CaseHinge";
+        if (FindNode<Node3D>(model, pivot) is null)
+            return $"missing {pivot}";
+        for (int index = 1; index <= format.Capacity; index++)
+        {
+            if (FindNode<Node3D>(model, $"Medium{index}") is null)
+                return $"missing Medium{index}";
+        }
+        Aabb? bounds = null;
+        foreach (var mesh in FindNodes<MeshInstance3D>(model))
+        {
+            if (mesh.Mesh is null || HasAncestorNamed(mesh, "Medium"))
+                continue;
+            var box = LocalTransform(model, mesh) * mesh.Mesh.GetAabb();
+            bounds = bounds is { } current ? current.Merge(box) : box;
+        }
+        if (bounds is not { } outer)
+            return "no meshes";
+        for (int axis = 0; axis < 3; axis++)
+        {
+            if (Math.Abs(outer.Size[axis] - size[axis]) > size[axis] * 0.15f + 0.01f)
+                return "dimensions differ from the format";
+        }
+        return null;
+    }
+
+    private static Transform3D LocalTransform(Node3D root, Node3D node)
+    {
+        var transform = Transform3D.Identity;
+        for (Node? current = node; current is not null && current != root; current = current.GetParent())
+        {
+            if (current is Node3D spatial)
+                transform = spatial.Transform * transform;
+        }
+        return transform;
+    }
+
+    private static bool HasAncestorNamed(Node node, string prefix)
+    {
+        for (Node? current = node; current is not null; current = current.GetParent())
+        {
+            if (current.Name.ToString().StartsWith(prefix, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
+
+    private static T? FindNode<T>(Node root, string name) where T : Node =>
+        FindNodes<T>(root).FirstOrDefault(node => node.Name == name);
+
+    private static IEnumerable<T> FindNodes<T>(Node root) where T : Node
+    {
+        foreach (var child in root.GetChildren())
+        {
+            if (child is T match)
+                yield return match;
+            foreach (var nested in FindNodes<T>(child))
+                yield return nested;
         }
     }
 

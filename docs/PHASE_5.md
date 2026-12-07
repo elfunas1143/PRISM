@@ -18,7 +18,8 @@ Inspección 3D compartida, formatos físicos, cajas virtuales, folletos, manuale
 
 - F5-01 a F5-06: verificados con pruebas automáticas y regresión de mando. Esquema 24 (`game_physical_formats`).
 - F5-07: lectura de manuales en imagen y CBZ verificada con pruebas automáticas y regresión de mando. Falta PDF: el recurso se acepta y el lector explica que todavía no puede paginarlo (ver [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).
-- F5-08 y F5-09: pendientes.
+- F5-08: verificado el cargador. `data/models/<formato>.glb|.gltf` (del usuario) y `models/` junto al ejecutable (oficiales) sustituyen al modelo procedural si cumplen el contrato: el pivote de su plantilla, `Medium1`…`MediumN` hasta la capacidad del formato y medidas exteriores cerradas con una diferencia máxima del 15 %. Los que no lo cumplen se ignoran y se registra el motivo en el log. La regresión exporta el modelo procedural a GLB, lo carga con arte y discos, lo abre y rechaza un GLB sin pivote. Siguen pendientes los modelos artísticos con PBR y licencia compatible, y los paquetes comunitarios seguros (fase 11).
+- F5-09: pendiente.
 
 ## Contrato de modelos (F5-01)
 
@@ -26,7 +27,7 @@ Inspección 3D compartida, formatos físicos, cajas virtuales, folletos, manuale
 - Nodos: `InspectionModel` contiene el cuerpo; la tapa gira en `CaseHinge` (eje Y, en el borde del lomo, -165° abierta) o `BoxFlap` (eje X, en el borde superior trasero, -115° abierta). Cada soporte es `Medium1`…`MediumN`, con su posición de reposo y una posición de extracción.
 - Superficies identificables: `FrontCover`, `BackCover`, `Spine`, `Interior`, `DiscLabel` y `CartridgeLabel`. Toman el recurso del mismo nombre y, si no existe, no se crean: la superficie física queda vacía.
 - Animaciones: abrir, cerrar, extraer y guardar duran 0,35 s. Con Reducir movimiento se aplican al instante.
-- Un paquete GLB/glTF (F5-08) deberá exponer los mismos nodos, pivotes y superficies para usar el mismo visor.
+- Un modelo GLB/glTF expone los mismos nodos. El visor le aplica el arte del juego a las superficies, oculta las que no tienen arte y los soportes que sobran, y anima sus pivotes. Las animaciones incluidas en el archivo todavía no se usan.
 
 ## Decisiones de diseño
 

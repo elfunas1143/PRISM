@@ -71,20 +71,21 @@ public sealed class CollectionTests : IDisposable
         var (database, profile, games) = Library();
         long other = database.Profiles.CreateAndActivate("Other", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid));
         var layouts = database.GridLayouts;
-        string?[] Titles(long who = 0) => layouts.Arrange(who == 0 ? profile : who, database.Collections.List(who == 0 ? profile : who, GameFilter.All))
-            .Select(game => game?.Title).ToArray();
+        // An empty cell reads as "" so the expected layouts stay plain string arrays.
+        string[] Titles(long who = 0) => layouts.Arrange(who == 0 ? profile : who, database.Collections.List(who == 0 ? profile : who, GameFilter.All))
+            .Select(game => game?.Title ?? "").ToArray();
         IReadOnlyList<GridItem?> Current() => layouts.Arrange(profile, database.Collections.List(profile, GameFilter.All));
 
         Assert.Equal(["Alpha", "Beta", "Delta", "Gamma"], Titles());
         Assert.False(layouts.IsCustom(profile));
         layouts.Move(profile, Current(), 0, 5);
-        Assert.Equal([null, "Beta", "Delta", "Gamma", null, "Alpha"], Titles());
+        Assert.Equal(["", "Beta", "Delta", "Gamma", "", "Alpha"], Titles());
         layouts.Move(profile, Current(), 1, 3);
-        Assert.Equal([null, "Gamma", "Delta", "Beta", null, "Alpha"], Titles());
+        Assert.Equal(["", "Gamma", "Delta", "Beta", "", "Alpha"], Titles());
         layouts.InsertGap(profile, Current(), 1);
-        Assert.Equal([null, null, "Gamma", "Delta", "Beta", null, "Alpha"], Titles());
+        Assert.Equal(["", "", "Gamma", "Delta", "Beta", "", "Alpha"], Titles());
         layouts.RemoveGap(profile, Current(), 0);
-        Assert.Equal([null, "Gamma", "Delta", "Beta", null, "Alpha"], Titles());
+        Assert.Equal(["", "Gamma", "Delta", "Beta", "", "Alpha"], Titles());
         Assert.Throws<ArgumentOutOfRangeException>(() => layouts.RemoveGap(profile, Current(), 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => layouts.Move(profile, Current(), 0, 2));
         Assert.Throws<ArgumentOutOfRangeException>(() => layouts.Move(profile, Current(), 1, -1));
@@ -93,7 +94,7 @@ public sealed class CollectionTests : IDisposable
         string folder = Path.Combine(_temp.FullName, "Games");
         System.IO.File.WriteAllText(Path.Combine(folder, "aardvark.exe"), "game");
         database.Library.Import(new GameImport(GameSource.Windows, Path.Combine(folder, "aardvark.exe"), "Windows", Title: "Aardvark"));
-        Assert.Equal([null, "Gamma", "Delta", "Beta", null, "Alpha", "Aardvark"], Titles());
+        Assert.Equal(["", "Gamma", "Delta", "Beta", "", "Alpha", "Aardvark"], Titles());
         using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={Path.Combine(_temp.FullName, "launcher.sqlite")};Pooling=False"))
         {
             connection.Open();
@@ -101,7 +102,7 @@ public sealed class CollectionTests : IDisposable
             command.CommandText = $"PRAGMA foreign_keys=ON; DELETE FROM games WHERE id={games["Delta"]};";
             command.ExecuteNonQuery();
         }
-        Assert.Equal([null, "Gamma", null, "Beta", null, "Alpha", "Aardvark"], Titles());
+        Assert.Equal(["", "Gamma", "", "Beta", "", "Alpha", "Aardvark"], Titles());
 
         string backup = Path.Combine(_temp.FullName, "layout" + LauncherBackups.Extension);
         database.Backups.Export(backup);
@@ -121,7 +122,7 @@ public sealed class CollectionTests : IDisposable
         var layouts = database.GridLayouts;
         IReadOnlyList<GridItem?> Current(long who = 0) => layouts.Arrange(who == 0 ? profile : who,
             database.Collections.List(who == 0 ? profile : who, GameFilter.All));
-        string?[] Titles(long who = 0) => Current(who).Select(item => item?.Title).ToArray();
+        string[] Titles(long who = 0) => Current(who).Select(item => item?.Title ?? "").ToArray();
 
         Assert.Throws<InvalidGridFolderException>(() => layouts.CreateFolder(profile, "  ", null, false));
         Assert.Throws<InvalidGridFolderException>(() => layouts.CreateFolder(profile, new string('x', 81), null, false));
@@ -135,7 +136,7 @@ public sealed class CollectionTests : IDisposable
         Assert.Equal(["Alpha", "Beta", "Delta", "Gamma"], Titles(other));
 
         long racing = layouts.CreateFolder(profile, "Carreras", new GameFilter { Genres = ["Racing"] }, fullScreen: true, Current(), 5);
-        Assert.Equal(["Mis favoritos", "Delta", "Gamma", null, null, "Carreras"], Titles());
+        Assert.Equal(["Mis favoritos", "Delta", "Gamma", "", "", "Carreras"], Titles());
         var automatic = layouts.Folders(profile).Single(item => item.Id == racing);
         Assert.True(automatic is { Automatic: true, FullScreen: true });
         Assert.Equal(["Beta"], layouts.FolderGames(profile, automatic).Select(game => game.Title));
@@ -146,7 +147,7 @@ public sealed class CollectionTests : IDisposable
         layouts.AddToFolder(profile, second, games["Alpha"]);
         Assert.Equal(["Beta"], layouts.FolderGames(profile, layouts.Folders(profile).Single(item => item.Id == favorites)).Select(game => game.Title));
         layouts.Move(profile, Current(), 5, 1);
-        Assert.Equal(["Mis favoritos", "Carreras", "Gamma", null, null, "Delta", "Otra"], Titles());
+        Assert.Equal(["Mis favoritos", "Carreras", "Gamma", "", "", "Delta", "Otra"], Titles());
 
         layouts.RemoveFromFolder(favorites, games["Beta"]);
         Assert.Equal("Beta", Titles()[^1]);

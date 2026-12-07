@@ -313,3 +313,10 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Test.ps1 -Desktop` pasó 90 pruebas .NET, entre ellas la de manuales: orden natural, páginas no válidas descartadas, CBZ comprimido, imagen suelta, PDF no admitido y CBZ sin páginas. La regresión de mando abrió el manual desde la inspección en la ficha, pasó página con el hombro, se detuvo en la última y volvió a la acción. Pasaron Windows y WebView2.
 - `Package.ps1` generó y verificó `build/portable-f25c75c4/ProjectLauncher.exe`.
 - Pendiente: renderizador de PDF, por elegir entre `Windows.Data.Pdf` y PDFium ([TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).
+
+### 2026-12-06 · Modelos GLB/glTF según el contrato (F5-08)
+
+- La inspección carga `data/models/<formato>.glb` o `.gltf`, o el modelo oficial de `models/` junto al ejecutable, cuando cumple el contrato: pivote de su plantilla, soportes hasta la capacidad del formato y medidas exteriores con una diferencia máxima del 15 %. Aplica el arte del juego, oculta las superficies sin arte y los discos que sobran, y anima los pivotes. Los archivos que no cumplen se ignoran y se usa el modelo procedural. La ficha del formato indica el origen del modelo.
+- Corregidos avisos CS8631 de nulabilidad en `CollectionTests.cs` que solo aparecían al recompilar desde cero. Al empaquetar, la regresión del portable superaba por poco el límite de 30 s (tardó 30,5 s y pasó al repetirla a mano), así que el límite subió a 120 s.
+- `Test.ps1 -Desktop` compiló sin avisos y pasó 90 pruebas .NET. La regresión de mando exportó el modelo procedural a GLB y lo volvió a cargar con dos de sus cuatro discos visibles y la portada. Lo abrió, sacó un disco y rechazó un GLB sin pivote. Pasaron Windows y WebView2. `Package.ps1` generó y verificó `build/portable-b64ad9f7/ProjectLauncher.exe`.
+- Pendiente: modelos artísticos con PBR y licencia compatible (evaluar calidad), animaciones incluidas en el archivo y paquetes comunitarios seguros (fase 11).

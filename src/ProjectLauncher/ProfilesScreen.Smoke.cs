@@ -1508,6 +1508,40 @@ public partial class ProfilesScreen
             await Tap(JoyButton.Start);
             Require(Overlay() is null, "the main menu closes the inspection");
 
+            // A GLB that meets the contract replaces the procedural model; the procedural model itself serves as the fixture.
+            var withFourDiscs = new GameDetails(DiscCount: "4", Developer: "Fixture Studio", Description: "Synthetic game.");
+            _database.Metadata.SaveDetails(game.Id, withFourDiscs);
+            ShowXmb(profile, "PlayStation", game.Id);
+            await Frame();
+            await Tap(inspect);
+            string models = Directory.CreateDirectory(Path.Combine(directory, "models")).FullName;
+            string glb = Path.Combine(models, "cd-jewel-multi.glb");
+            var document = new GltfDocument();
+            var state = new GltfState();
+            Require(document.AppendFromScene(Part("InspectionModel"), state) == Error.Ok && document.WriteToFilesystem(state, glb) == Error.Ok,
+                "the procedural jewel case exports to GLB");
+            await Tap((JoyButton)_controls.Back);
+            _database.Metadata.SaveDetails(game.Id, withFourDiscs with { DiscCount = "2" });
+            await Tap(inspect);
+            Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("cd-jewel-multi.glb")
+                && Part("Medium2").Visible && !Part("Medium3").Visible && Part("FrontCover").Visible,
+                "a GLB that meets the contract is used, with the game's discs and artwork");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, -165), "the GLB hinge opens the case");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Part("Medium1").Position.Z > 0.2f, "a disc of the GLB comes out");
+            var lone = new GltfState();
+            Require(new GltfDocument().AppendFromScene(Part("Medium1"), lone) == Error.Ok && new GltfDocument().WriteToFilesystem(lone, glb) == Error.Ok,
+                "a disc alone exports to GLB");
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Back);
+            await Tap(inspect);
+            Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains(T("Modelo procedural", "Procedural model"))
+                && Part("CaseHinge") is not null, "a GLB without the contract pivots falls back to the procedural model");
+            await Tap((JoyButton)_controls.Back);
+            File.Delete(glb);
+
             string comic = Path.Combine(directory, "Inspection", "manual.cbz");
             using (var zip = System.IO.Compression.ZipFile.Open(comic, System.IO.Compression.ZipArchiveMode.Create))
             {
