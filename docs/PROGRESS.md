@@ -375,3 +375,21 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - La regresión de mando, sin ventana y en escritorio, recorre todas las opciones del Librero (detalle en [PHASE_6.md](PHASE_6.md)). Pasaron Windows y WebView2.
 - **Portable.** `Package.ps1` generó y verificó `build/portable-55991a1c/ProjectLauncher.exe`.
 - **Fase 6 cerrada.** Pendiente: tu revisión visual en pantalla completa. Siguiente: fase 7, XMB.
+
+### 2026-12-07 · Fase 7: XMB completa
+
+- El usuario validó visualmente el Librero en pantalla completa.
+- **Núcleo (esquema 28).**
+  - `XmbStore`: apariencia (colores de ondas y fondo, imagen propia), representación global con excepciones por juego, música opcional y categorías compartidas con el Librero.
+  - `ResourceStore.ReadMusic`.
+  - `BuildPhysicalModel`: el modelo 3D sale de la inspección y se comparte.
+  - Los diálogos de colecciones del Librero pasan a ser métodos compartidos.
+- **Interfaz.**
+  - Categorías con icono procedural y nombre; colecciones manuales y automáticas.
+  - A los 3 s: fondo, música (OGG, MP3 o WAV) y la caja o el folleto 3D, que entra animado y gira hasta la inspección. Moverse lo cancela.
+  - Opciones: inspeccionar, apariencia, presentación global, presentación del juego y colecciones.
+  - Movimiento reducido y ventana compacta.
+- **Pruebas.** `Test.ps1 -Desktop`: compilación sin avisos y 103/103 pruebas .NET (nuevas: `XmbTests`). La regresión de mando sin ventana y en escritorio pasa con la nueva `CheckXmbPresentation`, y también Windows y WebView2.
+- **Regresión.** Su límite sube de 2400 a 6000 fotogramas, porque ya dura unos 42 s.
+- **Portable.** `Package.ps1` generó y verificó `build/portable-4b22b3a6/ProjectLauncher.exe`.
+- **Fase 7 cerrada.** F7-10 (categorías de música y vídeo) depende de las fases 8 y 9. Siguiente: fase 8, biblioteca musical.

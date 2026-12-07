@@ -2,44 +2,44 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 6 cerrada.** Por indicación del usuario («continúa hasta la fase 6»), la sesión se detuvo al terminarla; la fase 7 no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 7 cerrada.** La sesión se detuvo al terminarla; la fase 8 no se ha empezado.
 
 ## Situación
 
-- **Fase actual:** 6 cerrada ([PHASE_6.md](PHASE_6.md)). Siguiente: fase 7, XMB.
+- **Fase actual:** 7 cerrada ([PHASE_7.md](PHASE_7.md)). Siguiente: fase 8, biblioteca musical.
 - **Completado y verificado:**
   - Fases 0 y 1, incluida la prueba física del mando.
   - Fase 2, salvo lo bloqueado (ver abajo).
   - Fase 3, salvo F3-10.
-  - Fases 4, 5 y 6 completas.
-- **Última tarea completada:** Librero completo, F6-03 a F6-13.
+  - Fases 4, 5 y 6. El usuario validó visualmente el Librero el 2026-12-07.
+  - Fase 7, con F7-10 dependiente de las fases 8 y 9.
+- **Última tarea completada:** XMB completa, F7-03 a F7-09.
 - **En desarrollo:** nada.
 - **Bloqueado:** F3-10 (RetroAchievements, requiere credenciales) y los puntos de fase 2 de abajo.
+- **Dependencias abiertas:** F7-10, las categorías de música (con visualizadores) y de vídeo de la XMB, que se integran en las fases 8 y 9.
 - **Decisiones pendientes del usuario:** ninguna.
 - **Errores conocidos:** ninguno abierto.
-- **Pendiente visual del usuario:** revisar el Librero en pantalla completa. Las capturas automáticas son de la ventana de prueba de 640 × 360. La ejecución manual de Godot con `--resolution 1600x900` no llegó a lanzar la regresión: el registro solo tenía la cabecera.
+- **Pendiente visual del usuario:** revisar la presentación 3D y las ondas de la XMB en pantalla completa.
 
-## Siguiente tarea exacta: fase 7, XMB
+## Siguiente tarea exacta: fase 8, biblioteca musical
 
-1. Crear `docs/PHASE_7.md` desglosando [INTERFACE_XMB.md](INTERFACE_XMB.md):
-   - F7-01 y F7-02 ya están hechos (adelantados en F1-13).
-   - Pendientes:
-     - Iconos de consola o colección con el nombre debajo.
-     - Colecciones manuales y automáticas como categorías: reutilizar `UserCollections` y la vista `ShelfStore.Rows`, que ya combina plataformas y colecciones.
-     - Tras exactamente 3 segundos en un juego: entrada animada de la caja o el folleto 3D, rotación automática lenta hasta la inspección y música opcional del juego (silencio si no hay).
-     - Representación global con excepciones por juego.
-     - Personalización solo de colores y fondo de las ondas.
-     - Reducir movimiento debe afectar a las animaciones sin impedir la navegación.
-     - Lanzamiento directo desde la lista o la inspección, que ya existe.
-     - Las categorías de música y vídeo dependen de las fases 8 y 9.
-2. Para la caja 3D de la presentación, reutilizar los modelos de `ProfilesScreen.Inspection.cs`: conviene extraer la construcción del modelo a una función compartida en lugar de duplicarla.
+1. Crear `docs/PHASE_8.md` desglosando el punto 8 de [ROADMAP.md](ROADMAP.md) y [MUSIC_LIBRARY.md](MUSIC_LIBRARY.md):
+   - Biblioteca musical con archivos locales.
+   - Categorías y estadísticas.
+   - Vinilos y tornamesa: el mueble musical del Librero ya existe como geometría (`ShelfMusicCabinet` y `ShelfTurntable`).
+   - Visualizadores.
+   - Integraciones autorizadas según los prototipos.
+2. Al tener reproducción, añadir:
+   - FLAC, M4A y AAC a `XmbMusicStream` en `ProfilesScreen.Xmb.cs`; hoy quedan en silencio.
+   - Las categorías de música de la XMB (F7-10).
 
 ## Últimos resultados (2026-12-07, Claude Code, Windows local)
 
-- `Test.ps1 -Desktop`: sin avisos; 99/99 pruebas .NET; regresión de mando sin ventana y en escritorio; Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-55991a1c/ProjectLauncher.exe` verificado.
-- Esquema 27.
-- Capturas opcionales: definir `PROJECT_LAUNCHER_CAPTURE_DIR` antes de `Test.ps1 -Desktop` guarda `shelf-start.png`, `shelf-night-metal.png` y `shelf-decorate.png`.
+- `Test.ps1 -Desktop`: sin avisos; 103/103 pruebas .NET; regresión de mando sin ventana y en escritorio; Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-4b22b3a6/ProjectLauncher.exe` verificado.
+- Esquema 28.
+- La regresión de mando tiene un límite de 6000 fotogramas y dura unos 42 s.
+- Capturas opcionales: definir `PROJECT_LAUNCHER_CAPTURE_DIR` antes de `Test.ps1 -Desktop` guarda capturas del Librero y de la XMB (`xmb-presentation.png`, `xmb-appearance.png`).
 
 ## Pendientes de fase 2
 
@@ -59,7 +59,7 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de la fase 6. Revisar `git status` al empezar.
+Ninguno al cierre de la fase 7. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
@@ -72,7 +72,7 @@ Ninguno al cierre de la fase 6. Revisar `git status` al empezar.
 ## Archivos clave
 
 - Núcleo, en `src/ProjectLauncher.Core/`:
-  - `LauncherDatabase.cs`: migraciones (esquema 27).
+  - `LauncherDatabase.cs`: migraciones (esquema 28).
   - `LauncherBackups.cs`: Reset y respaldos.
   - `LibraryStore.cs`: biblioteca.
   - `ResourceStore.cs`: recursos y `OpenManual`.
@@ -81,9 +81,12 @@ Ninguno al cierre de la fase 6. Revisar `git status` al empezar.
   - `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs`: lanzamiento y sesiones.
   - `GameCollections.cs`, `GridLayouts.cs`, `GridMedia.cs` y `GifDecoder.cs`: Cuadrícula.
   - `ShelfStore.cs`, `ShelfLayout.cs` y `UserCollections.cs`: Librero y colecciones con nombre, compartidas con la XMB.
+  - `XmbStore.cs`: apariencia, representación y categorías de la XMB.
 - Inspección y manuales: `src/ProjectLauncher/ProfilesScreen.Inspection.cs` (visor, modelos procedurales, `LoadPhysicalModel` y validación GLB) y `ProfilesScreen.Manual.cs` (lector). La acción `launcher_inspect` está en `LauncherInput.cs` y `_inspect` se asigna en Grid, Shelf y Xmb.
 - Cuadrícula: `ProfilesScreen.Grid.cs`, `ProfilesScreen.Folders.cs`, `ProfilesScreen.Widgets.cs`, `ProfilesScreen.Collections.cs`, `GridSurface.cs` y `GridTileButton.cs`.
 - Lanzamiento en la interfaz: `ProfilesScreen.Launch.cs`.
+- XMB: `ProfilesScreen.Xmb.cs`, con categorías, presentación, música, opciones e iconos.
+- Modelo 3D compartido entre la inspección y la XMB: `ProfilesScreen.PhysicalModel.cs`.
 - Librero: `ProfilesScreen.Shelf.cs`. Contiene la escena, la navegación, los modos de mover y decorar, los diálogos de Opciones y `ShelfLighting`.
 - Regresión: `ProfilesScreen.Smoke.cs`.
   - Tope: 2400 fotogramas.

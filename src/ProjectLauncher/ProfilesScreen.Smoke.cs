@@ -1065,6 +1065,7 @@ public partial class ProfilesScreen
             Require(Music().Stream is AudioStreamWav && Music().Playing, "the game's music plays during the presentation");
             await Until(() => Turntable().Position.IsZeroApprox() && !Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, -20f, 0.5f),
                 "after entering, the case keeps turning slowly");
+            await Capture("xmb-presentation");
             float angle = Turntable().RotationDegrees.Y;
             await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
             Require(!Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, angle), "the automatic rotation continues until the user inspects");
@@ -1133,6 +1134,7 @@ public partial class ProfilesScreen
                 && ((Color)waves.GetShaderParameter("wave")).IsEqualApprox(new Color("ff8800"))
                 && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbCustomBackground").Visible
                 && Title().Text == windows.Title, "the wave colour and the background image apply to the XMB");
+            await Capture("xmb-appearance");
             await XmbOption("Apariencia…", "Appearance…");
             dialog = Dialog("XmbAppearance");
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "XmbAppearanceDefaults").GrabFocus();

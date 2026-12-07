@@ -373,7 +373,8 @@ public partial class ProfilesScreen
             if (representation == XmbRepresentation.Booklet)
                 assignment = assignment with { Format = PhysicalFormats.Find(PhysicalFormats.CodeCardKey)!, MediaCount = 0 };
             var built = BuildPhysicalModel(turntable, "XmbModel", profile, game, assignment, _database.Metadata.GetDetails(game.Id));
-            float distance = Math.Max(built.Size.X, built.Size.Y) * 2.6f + built.Size.Z;
+            // Closer than the inspection: the presentation has less room and shows the whole object at a glance.
+            float distance = Math.Max(built.Size.X, built.Size.Y) * 2.1f + built.Size.Z;
             camera.Position = new Vector3(0, 0, distance);
             art.Visible = false;
             view.Visible = true;

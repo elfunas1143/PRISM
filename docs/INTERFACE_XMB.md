@@ -10,4 +10,13 @@ La vista abre plataformas y juegos reales de la biblioteca. Confirmar inicia el 
 
 Arriba desde el primer juego enfoca Interfaces con la cruceta, el stick o el teclado. Izquierda y derecha recorren Interfaces, Biblioteca y Menú con un contorno de foco visible. Abajo devuelve el foco al juego seleccionado. Arriba desde la barra lleva al último juego de la plataforma, y abajo desde el último vuelve al primero. El botón superior y F3 siguen como atajos. Si el botón superior se usa para confirmar o volver, el atajo del mando es L3.
 
-Quedan pendientes los iconos específicos de consolas, las colecciones personalizadas, la música, la personalización de colores, la presentación 3D y el lanzamiento.
+La fase 7 ([PHASE_7.md](PHASE_7.md)) completó el resto:
+
+- Iconos por familia de consola y por tipo de colección.
+- Colecciones manuales y automáticas compartidas con el Librero.
+- Presentación a los tres segundos con fondo, música y la caja o el folleto 3D que entra y gira hasta la inspección.
+- Representación global con excepciones por juego.
+- Personalización de colores y fondo.
+- Movimiento reducido.
+
+Las categorías de música y vídeo llegarán con las fases 8 y 9.

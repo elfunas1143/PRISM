@@ -89,3 +89,13 @@ Resuelve la aparente contradicción entre «Confirmar lanza directamente» y «l
 - Las colecciones con nombre (`UserCollections`) pertenecen al perfil y no a una interfaz: el Librero las muestra como estantes y la XMB las usará como categorías en la fase 7. Son independientes de las carpetas de la Cuadrícula, que retiran sus juegos de la cuadrícula principal.
 - Los diálogos del Librero devuelven el foco al mueble. El panel flotante solo captura el ratón en sus botones, para no tapar las cajas vecinas.
 - Las texturas propias y los stickers se guardan en el mismo almacén gestionado que las imágenes de la Cuadrícula (`grid-media`), que solo borra los archivos que nada usa.
+
+## 2026-12-07 · XMB: representación, iconos, música y ventana compacta
+
+- **Representación.** Tiene tres valores: la caja o el formato físico asignado al juego (incluida la caja virtual de los juegos digitales), el folleto digital, o solo el fondo y la música. Es global por perfil y cada juego puede tener su excepción. El modelo 3D es exactamente el de la inspección (`BuildPhysicalModel`), para que la presentación y la inspección muestren el mismo objeto.
+- **Iconos.** No se incluyen logotipos de consolas, que son marcas de terceros. Cada categoría muestra un icono procedural de su familia: disco, cartucho, portátil u ordenador, deducida del nombre de la plataforma o del medio de su formato físico. Las colecciones usan una estrella (manuales) o un embudo (automáticas).
+- **Música.** Se reproducen OGG, MP3 y WAV, que Godot decodifica de forma nativa. FLAC, M4A y AAC quedan en silencio hasta que la fase 8 incorpore su reproducción; el juego no da error.
+- **Imagen de fondo propia.** Se muestra estática, con el primer fotograma de un GIF, para no competir con las ondas.
+- **Ventana compacta.** Se considera compacta si mide menos de 500 px de alto, escalados por el tamaño del texto. Muestra tres juegos y oculta la pista de controles, porque el tutorial de la XMB ya explica los controles.
+- **Regresión.** Su límite de seguridad sube de 2400 a 6000 fotogramas, porque la regresión completa ya dura más de 40 s a 60 fps. Solo la primera presentación espera los 3 s reales; las demás disparan el temporizador en marcha.
+- **Imágenes escritas a mano.** En los diálogos de apariencia, una ruta escrita siempre se intenta importar. La casilla «sin imagen propia» solo retira la que ya estaba en uso.
