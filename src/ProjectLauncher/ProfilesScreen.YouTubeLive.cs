@@ -80,7 +80,7 @@ public partial class ProfilesScreen
             // YouTube Music songs ("- Topic" art tracks) stream in the library too, at the first attempt.
             _music.Play(_database.Music.Tracks(musicAlbum).Take(2).Select(track => track.Id).ToArray());
             await Until(() => _music.Playing && _music.PositionMs > 3000 || _music.Error is not null, 40);
-            Need(_music.Playing && _music.Error is null && _music.Track?.Id == _database.Music.Tracks(musicAlbum)[0].Id,
+            Need(_music.Playing && _music.Error is null && _music.PositionMs > 3000 && _music.Track?.Id == _database.Music.Tracks(musicAlbum)[0].Id,
                 $"the imported YouTube Music album streams in the library: \"{_music.Track?.Title}\" at {_music.PositionMs / 1000} s");
             _music.Stop();
             var chrono = await Soundtracks.SearchAsync("Chrono Trigger original soundtrack", "Chrono Trigger");

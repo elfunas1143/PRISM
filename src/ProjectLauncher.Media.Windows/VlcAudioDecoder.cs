@@ -17,7 +17,7 @@ public sealed class VlcAudioDecoder : IDisposable
     private readonly MediaPlayer _player;
     private LibVLCSharp.Shared.Media? _media;
     private RangedHttpStream? _remote;
-    private StreamMediaInput? _input;
+    private RangedMediaInput? _input;
     private int _start, _count;
     private bool _stopping;
     private volatile bool _ended;
@@ -57,7 +57,7 @@ public sealed class VlcAudioDecoder : IDisposable
         {
             // Read through bounded range requests: YouTube refuses LibVLC's open-ended ones for some clients.
             _remote = new RangedHttpStream(path);
-            _input = new StreamMediaInput(_remote);
+            _input = new RangedMediaInput(_remote);
             _media = new LibVLCSharp.Shared.Media(VlcEngine.Instance, _input);
         }
         else
