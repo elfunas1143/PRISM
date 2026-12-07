@@ -28,7 +28,17 @@ internal static class LauncherInput
         ReplaceButton("launcher_view_options", OptionsButton(settings));
         AddShortcut("launcher_inspect", JoyButton.X, Key.F4);
         ReplaceButton("launcher_inspect", InspectButton(settings));
+        AddShortcut("launcher_music", JoyButton.RightStick, Key.F5);
+        ReplaceButton("launcher_music", MusicButton(settings));
     }
+
+    /// <summary>
+    /// The right stick press opens the music quick menu. When it inspects instead, the left stick press does, and
+    /// when that one opens the toolbar too, the extra button (Share, Capture or Create) does.
+    /// </summary>
+    public static JoyButton MusicButton(ControlPreferences settings) =>
+        InspectButton(settings) != JoyButton.RightStick ? JoyButton.RightStick
+        : OptionsButton(settings) != JoyButton.LeftStick ? JoyButton.LeftStick : JoyButton.Misc1;
 
     /// <summary>The left face button inspects, unless it confirms or goes back; then the right stick press does.</summary>
     public static JoyButton InspectButton(ControlPreferences settings) =>

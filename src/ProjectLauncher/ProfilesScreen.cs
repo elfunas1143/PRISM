@@ -25,6 +25,7 @@ public partial class ProfilesScreen : CenterContainer
     private string _backupDirectory = "";
     private LauncherLanguage _language = ProfileSettings.DetectLanguage(CultureInfo.CurrentUICulture);
     private Action? _back;
+    private LauncherMusic _music = null!;
 
     public override void _UnhandledInput(InputEvent input)
     {
@@ -38,6 +39,12 @@ public partial class ProfilesScreen : CenterContainer
         {
             GetViewport().SetInputAsHandled();
             inspect();
+            return;
+        }
+        if (input.IsActionPressed("launcher_music") && _store.GetActiveProfile() is { } listener && _back is not null)
+        {
+            GetViewport().SetInputAsHandled();
+            ShowMusicQuickMenu(listener);
             return;
         }
         if (input.IsActionPressed("launcher_interfaces") && _interfaceShortcut && _store.GetActiveProfile() is { } profile)
@@ -81,6 +88,9 @@ public partial class ProfilesScreen : CenterContainer
             _database.Sessions.CloseInterrupted();
             _store = _database.Profiles;
             _library = _database.Library;
+            _music = new LauncherMusic { Name = "LauncherMusic" };
+            AddChild(_music);
+            _music.Initialize(_database, () => _store.GetActiveProfile()?.Id);
             InitializeControls();
             StartBackgroundWork();
             var active = _store.GetActiveProfile();
@@ -145,6 +155,9 @@ public partial class ProfilesScreen : CenterContainer
             try
             {
                 _store.Activate(picker.GetItemMetadata((int)index).AsInt64());
+                // Listening belongs to a profile: the new profile starts silent with its own player settings.
+                _music.Stop();
+                _music.LoadPreferences();
                 ShowStartupInterface(_store.GetActiveProfile()!);
             }
             catch (Exception error)
@@ -329,7 +342,11 @@ public partial class ProfilesScreen : CenterContainer
                 {
                     MetadataPreferences? selected = metadata == originalMetadata ? null : metadata;
                     if (editing is null)
+                    {
                         _store.CreateAndActivate(name.Text, updated, metadataPreferences: selected);
+                        _music.Stop();
+                        _music.LoadPreferences();
+                    }
                     else
                         _store.UpdateSettings(editing.Id, updated, cleanDisabled, metadataPreferences: selected);
                     var active = _store.GetActiveProfile()!;

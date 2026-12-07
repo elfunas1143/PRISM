@@ -167,6 +167,8 @@ public partial class ProfilesScreen
         presentation.AddChild(subtitle);
         var music = new AudioStreamPlayer { Name = "XmbMusic", VolumeDb = -10 };
         surface.AddChild(music);
+        var vlcMusic = new VlcStreamPlayer { Name = "XmbVlcMusic", VolumeDb = -10 };
+        surface.AddChild(vlcMusic);
 
         var timer = new Godot.Timer { Name = "XmbPresentationDelay", OneShot = true, WaitTime = XmbPresentationDelay };
         surface.AddChild(timer);
@@ -404,6 +406,7 @@ public partial class ProfilesScreen
             fade = null;
             music.Stop();
             music.Stream = null;
+            vlcMusic.Close();
             foreach (var node in turntable.GetChildren())
             {
                 turntable.RemoveChild(node);
@@ -422,13 +425,23 @@ public partial class ProfilesScreen
 
         void PlayMusic(GameEntry game)
         {
-            if (!profile!.Settings.Resources.Allows(LauncherInterface.Xmb, ResourceKind.Music) || XmbMusicStream(game.Id) is not { } stream)
+            // The music library has priority: a game's own music never plays over it.
+            if (_music.Playing || !profile!.Settings.Resources.Allows(LauncherInterface.Xmb, ResourceKind.Music))
                 return;
-            music.Stream = stream;
-            music.VolumeDb = -40;
-            music.Play();
+            var (stream, file) = XmbMusicSource(game.Id);
+            AudioStreamPlayer player = music;
+            if (stream is not null)
+            {
+                music.Stream = stream;
+                music.Play();
+            }
+            else if (file is null || !vlcMusic.Open(file, loop: true))
+                return;
+            else
+                player = vlcMusic;
+            player.VolumeDb = -40;
             fade = surface.CreateTween();
-            fade.TweenProperty(music, "volume_db", -10f, 1.5);
+            fade.TweenProperty(player, "volume_db", -10f, 1.5);
         }
 
         void OpenGame()
@@ -436,6 +449,7 @@ public partial class ProfilesScreen
             if (preview || games.Count == 0 || launchStatus is null)
                 return;
             music.Stop();
+            vlcMusic.Close();
             PlayGame(profile!, games[current], surface, launchStatus, () => { });
         }
 
@@ -567,8 +581,8 @@ public partial class ProfilesScreen
             body.AddChild(new Label
             {
                 AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = T("Cada juego puede tener su propia excepción desde «Presentación de este juego». Los juegos sin música quedan en silencio; se reproducen OGG, MP3 y WAV.",
-                    "Each game can have its own exception from \"This game's presentation\". Games without music stay silent; OGG, MP3 and WAV are played.")
+                Text = T("Cada juego puede tener su propia excepción desde «Presentación de este juego». Los juegos sin música quedan en silencio. La música de la biblioteca tiene prioridad.",
+                    "Each game can have its own exception from \"This game's presentation\". Games without music stay silent. The music library takes priority.")
             });
             apply.Pressed += () =>
             {
@@ -628,33 +642,41 @@ public partial class ProfilesScreen
             (profile is not null && !profile.Settings.Resources.Allows(LauncherInterface.Xmb, kind)) ? null : LoadPresentationArt(game.Id, kind);
     }
 
-    /// <summary>The game's music as a looping stream, or null when it has none or Godot cannot play its format.</summary>
-    private AudioStream? XmbMusicStream(long gameId)
+    /// <summary>
+    /// The game's music: a looping Godot stream for OGG, MP3 and WAV, or a cached file LibVLC plays for the other
+    /// formats. Both are null when the game has no music.
+    /// </summary>
+    private (AudioStream? Stream, string? File) XmbMusicSource(long gameId)
     {
         try
         {
             if (_database.Resources.ReadMusic(gameId) is not var (extension, bytes))
-                return null;
+                return (null, null);
             switch (extension)
             {
                 case ".ogg":
                     var ogg = AudioStreamOggVorbis.LoadFromBuffer(bytes);
                     if (ogg is not null)
                         ogg.Loop = true;
-                    return ogg;
+                    return (ogg, null);
                 case ".mp3":
-                    return new AudioStreamMP3 { Data = bytes, Loop = true };
+                    return (new AudioStreamMP3 { Data = bytes, Loop = true }, null);
                 case ".wav":
-                    return AudioStreamWav.LoadFromBuffer(bytes);
+                    return (AudioStreamWav.LoadFromBuffer(bytes), null);
                 default:
-                    GD.Print($"XMB music skipped: {extension} is not played by the presentation");
-                    return null;
+                    // Managed resources may be stored compressed, so LibVLC gets a plain copy named by its content.
+                    string folder = Path.Combine(_dataDirectory, "cache", "music-v1");
+                    Directory.CreateDirectory(folder);
+                    string file = Path.Combine(folder, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)) + extension);
+                    if (!File.Exists(file))
+                        File.WriteAllBytes(file, bytes);
+                    return (null, file);
             }
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             GD.Print($"XMB music unavailable: {error.GetType().Name}");
-            return null;
+            return (null, null);
         }
     }
 

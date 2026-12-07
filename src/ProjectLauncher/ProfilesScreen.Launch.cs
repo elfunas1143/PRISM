@@ -95,11 +95,13 @@ public partial class ProfilesScreen
                 ? T("Enlace abierto en el navegador. Esta partida no tiene duración medible.", "Link opened in the browser. This session has no measurable duration.")
                 : T("Juego iniciado. Esta partida no tiene duración medible.", "Game started. This session has no measurable duration.");
             _awaitingReturn = true;
+            _music.SuspendForGame();
             UpdateRenderState();
             return;
         }
 
         _gameRunning = true;
+        _music.SuspendForGame();
         UpdateRenderState();
         status.Text = T($"En juego: {game.Title}", $"Playing: {game.Title}");
         var lifetime = _sessionCancellation = new CancellationTokenSource();
@@ -131,6 +133,7 @@ public partial class ProfilesScreen
     {
         _gameRunning = false;
         _awaitingReturn = false;
+        _music.ResumeAfterGame();
         UpdateRenderState();
         if (DisplayServer.GetName() != "headless")
             DisplayServer.WindowMoveToForeground();
@@ -146,8 +149,12 @@ public partial class ProfilesScreen
 
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusIn)
+        if (what == NotificationApplicationFocusIn && _awaitingReturn)
+        {
             _awaitingReturn = false;
+            if (!_gameRunning)
+                _music?.ResumeAfterGame();
+        }
         if (what is (int)NotificationApplicationFocusIn or (int)NotificationApplicationFocusOut)
             UpdateRenderState();
     }

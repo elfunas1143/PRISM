@@ -58,7 +58,8 @@ public partial class ProfilesScreen
     private (HBoxContainer Tools, Button Library, Button Details) AddInterfaceToolbar(VBoxContainer browser, LauncherProfile active, LauncherInterface type)
     {
         var tools = new HBoxContainer();
-        var heading = new Label { Text = InterfaceName(type), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        // The heading gives way first in narrow windows, so the toolbar never widens the interface.
+        var heading = new Label { Text = InterfaceName(type), SizeFlagsHorizontal = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         heading.AddThemeFontSizeOverride("font_size", HeadingSize);
         tools.AddChild(heading);
         var library = new Button { Text = T("Biblioteca", "Library") };
@@ -69,6 +70,10 @@ public partial class ProfilesScreen
         // Confirm launches the selected game, so its details have their own entry point.
         var details = new Button { Name = "InterfaceDetails", Text = T("Ficha", "Details") };
         tools.AddChild(details);
+        // The music section is reachable from every interface, and from anywhere with the quick menu.
+        var music = new Button { Name = "InterfaceMusic", Text = T("Música", "Music") };
+        music.Pressed += () => ShowMusic(active, () => ShowInterface(active, type));
+        tools.AddChild(music);
         browser.AddChild(tools);
         return (tools, library, details);
     }

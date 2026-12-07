@@ -225,6 +225,8 @@ public sealed class MusicTests : IDisposable
         var tags = new VlcAudioProbe().Read(path);
         Assert.NotNull(tags);
         Assert.InRange(tags.DurationMs, 900, 1100);
+        // An untagged file has no title of its own: the scan derives one from the file name.
+        Assert.Null(tags.Title);
 
         using var decoder = new VlcAudioDecoder();
         Assert.True(decoder.Open(path));

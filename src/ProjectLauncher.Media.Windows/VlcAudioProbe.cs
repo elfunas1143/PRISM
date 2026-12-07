@@ -40,7 +40,11 @@ public sealed class VlcAudioProbe : IAudioProbe
                         artwork = null;
                 }
             }
-            return new AudioTags(Meta(MetadataType.Title), Meta(MetadataType.Artist), Meta(MetadataType.AlbumArtist), Meta(MetadataType.Album),
+            // Without a title tag LibVLC reports the file name; the library derives a cleaner one from it instead.
+            string? title = Meta(MetadataType.Title);
+            if (title is not null && (title == Path.GetFileName(path) || title == Path.GetFileNameWithoutExtension(path)))
+                title = null;
+            return new AudioTags(title, Meta(MetadataType.Artist), Meta(MetadataType.AlbumArtist), Meta(MetadataType.Album),
                 Meta(MetadataType.Genre), Meta(MetadataType.Date), Number(MetadataType.TrackNumber), Number(MetadataType.DiscNumber),
                 Math.Max(0, media.Duration), artwork, extension);
         }

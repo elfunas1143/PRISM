@@ -389,6 +389,7 @@ public partial class ProfilesScreen
             await CheckGridWidgets();
             await CheckXmb();
             await CheckXmbPresentation();
+            await CheckMusic();
             await CheckShelf();
             await CheckMetadataBatch();
             await CheckSteamImport();
@@ -1190,6 +1191,177 @@ public partial class ProfilesScreen
             await Frame();
         }
 
+        async Task CheckMusic()
+        {
+            var profile = _store.GetActiveProfile()!;
+            string root = Path.Combine(_dataDirectory, "MusicFixture");
+            string soundtrack = Path.Combine(root, "Skyward Quest OST");
+            string album = Path.Combine(root, "Northern Lights");
+            Directory.CreateDirectory(soundtrack);
+            Directory.CreateDirectory(album);
+            WriteTone(Path.Combine(soundtrack, "01 Opening.wav"), 2);
+            WriteTone(Path.Combine(soundtrack, "02 Field.wav"), 2);
+            WriteTone(Path.Combine(album, "01 Aurora.wav"), 2);
+            WriteTone(Path.Combine(album, "02 Polar.wav"), 2);
+            WriteTone(Path.Combine(album, "03 Midnight.wav"), 2);
+            File.WriteAllBytes(Path.Combine(soundtrack, "cover.png"), MusicCover(Colors.DarkSlateBlue).SavePngToBuffer());
+
+            // The toolbar opens the music section from the XMB.
+            var open = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "InterfaceMusic");
+            open.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_interfaceBrowser?.Name == "MusicBrowser", "the toolbar opens the music section");
+            T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
+            async Task Press(string name)
+            {
+                Find<Button>(name).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            Require(Find<Label>("MusicTitle").Text.Contains(T("Importar", "Import")), "an empty section explains how to import music");
+
+            // Import asks for the classification of every album, starting on the suggestion.
+            await Press("MusicImport");
+            var import = Dialog("MusicImportDialog");
+            FindChildrenIn<LineEdit>(import).Single(field => field.Name == "MusicImportFolder").Text = root;
+            await Apply(import);
+            for (int wait = 0; wait < 200 && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "MusicClassify" && panel.Visible); wait++)
+                await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            var classify = Dialog("MusicClassify");
+            var kinds = FindChildrenIn<OptionButton>(classify).ToArray();
+            var includes = FindChildrenIn<CheckBox>(classify).ToArray();
+            Require(kinds.Length == 2 && includes.All(include => include.ButtonPressed), "every found album is proposed for import");
+            int quest = Array.FindIndex(includes, include => include.Text.StartsWith("Skyward Quest OST"));
+            int lights = 1 - quest;
+            Require(quest >= 0 && kinds[quest].Selected == (int)MusicKind.OtherMedia && kinds[lights].Selected == (int)MusicKind.Ep,
+                "the classification starts on the suggestion for each album");
+            kinds[quest].Select((int)MusicKind.Game);
+            kinds[lights].Select((int)MusicKind.Album);
+            await Apply(classify);
+            Require(_database.Music.Albums(MusicSection.Soundtracks).Single() is { Title: "Skyward Quest OST", Kind: MusicKind.Game, Cover: not null }
+                && _database.Music.Albums(MusicSection.Albums).Single() is { Title: "Northern Lights", Kind: MusicKind.Album, TrackCount: 3 },
+                "the confirmed classification and the folder cover are stored");
+            var list = Find<ItemList>("MusicList");
+            Require(list.ItemCount == 1 && Find<Label>("MusicTitle").Text == "Skyward Quest OST" && Find<ItemList>("MusicTracks").ItemCount == 2
+                && Find<TextureRect>("MusicCover").Texture is not null, "the soundtracks tab lists the soundtrack with its songs and cover");
+            await Press("MusicAlbums");
+            Require(_interfaceBrowser!.Name == "MusicBrowser" && Find<Label>("MusicTitle").Text == "Northern Lights", "albums are kept in their own tab");
+
+            // Playback, the transport controls and the queue.
+            await Press("MusicPlay");
+            Require(_music.Playing && _music.Track?.Title == "Aurora" && _music.Queue.Tracks.Count == 3, "Play starts the album from its first song");
+            await Press("MusicNext");
+            Require(_music.Track?.Title == "Polar", "Next moves to the following song");
+            await Press("MusicToggle");
+            Require(!_music.Playing && _music.Active, "the play button pauses");
+            await Press("MusicToggle");
+            Require(_music.Playing, "the play button resumes");
+            await Press("MusicRepeat");
+            Require(_music.Queue.Repeat == MusicRepeat.One && _database.Music.GetPreferences(profile.Id).Repeat == MusicRepeat.One, "repeat cycles and is saved");
+            await Press("MusicRepeat");
+            await Press("MusicQueueButton");
+            var queue = Dialog("MusicQueue");
+            Require(FindChildrenIn<ItemList>(queue).Single().ItemCount == 3, "the queue lists the songs to play");
+            await Tap((JoyButton)_controls.Back);
+            Find<HSlider>("MusicVolume").Value = 40;
+            Require(_music.Volume == 40 && _database.Music.GetPreferences(profile.Id).Volume == 40, "the volume is applied and saved");
+            // A real listen is recorded once enough of the song was heard.
+            for (int wait = 0; wait < 120 && _database.Music.Statistics(profile.Id, MusicSection.Albums).Plays == 0; wait++)
+                await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            Require(_database.Music.Statistics(profile.Id, MusicSection.Albums).Plays >= 1
+                && _database.Music.Statistics(profile.Id, MusicSection.Soundtracks).Plays == 0, "listening counts only in the album's own section");
+
+            // Favourites and playlists.
+            await Press("MusicFavorite");
+            var lightsId = _database.Music.Albums(MusicSection.Albums).Single().Id;
+            Require(_database.Music.FavoriteAlbums(profile.Id).Contains(lightsId), "an album is marked as a favourite");
+            await Press("MusicAddToPlaylist");
+            var naming = Dialog("MusicPlaylistName");
+            FindChildrenIn<LineEdit>(naming).Single().Text = "Viaje";
+            await Apply(naming);
+            var playlist = _database.Music.Playlists(profile.Id).Single();
+            Require(playlist is { Name: "Viaje", TrackCount: 3 }, "adding to a playlist creates the first one with the songs");
+            await Press("MusicSoundtracks");
+            await Press("MusicAddToPlaylist");
+            await Apply(Dialog("MusicAddToPlaylistDialog"));
+            await Press("MusicPlaylists");
+            Require(Find<ItemList>("MusicTracks").ItemCount == 5 && Find<Label>("MusicTitle").Text == "Viaje", "a playlist mixes soundtracks and albums");
+            Find<ItemList>("MusicTracks").Select(3);
+            await Press("MusicMoveUp");
+            Require(_database.Music.PlaylistTracks(playlist.Id)[2].Title == "Opening", "a song moves up in the playlist");
+            await Press("MusicFavorites");
+            Require(Find<ItemList>("MusicList").ItemCount == 1 && Find<Label>("MusicTitle").Text == "Northern Lights", "favourites lists the favourite album");
+            await Press("MusicStatistics");
+            Require(Find<RichTextLabel>("MusicStatisticsText").Text.Contains("Northern Lights"), "statistics names the album that was heard");
+
+            // The record is inspected: it slides out of its sleeve and is put away with Back.
+            await Press("MusicAlbums");
+            await Press("MusicInspect");
+            var inspection = GetChildren().OfType<Control>().Single(child => child.Name == "VinylInspection");
+            var record = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylRecord");
+            Require(FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "RecordLabelFront")
+                && FindChildrenIn<SubViewportContainer>(inspection).Single().HasFocus(), "the record inspection shows the sleeve and a generated label");
+            await Tap((JoyButton)_controls.Confirm);
+            await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
+            Require(record.Position.X > 2, "Confirm takes the record out of the sleeve");
+            await Tap((JoyButton)_controls.Back);
+            await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
+            Require(record.Position.IsZeroApprox() && IsInstanceValid(inspection) && !inspection.IsQueuedForDeletion(), "Back puts the record away first");
+            await Tap((JoyButton)_controls.Back);
+            Require(!IsInstanceValid(inspection) || inspection.IsQueuedForDeletion(), "a second Back closes the record inspection");
+
+            // Reclassifying moves the album and its statistics to the other section.
+            await Press("MusicEdit");
+            var edit = Dialog("MusicAlbumEditor");
+            FindChildrenIn<OptionButton>(edit).Single(option => option.Name == "MusicAlbumKind").Select((int)MusicKind.Movie);
+            await Apply(edit);
+            Require(_database.Music.Album(lightsId)!.Kind == MusicKind.Movie && _database.Music.Statistics(profile.Id, MusicSection.Soundtracks).Plays >= 1
+                && _database.Music.Statistics(profile.Id, MusicSection.Albums).Plays == 0, "reclassifying moves the album and its statistics");
+            _database.Music.UpdateAlbum(lightsId, "Northern Lights", "", "", "", MusicKind.Album);
+
+            // The quick menu controls the player from anywhere.
+            // Repeat ended up off, so the album finished on its own; play it again for the quick menu.
+            Require(!_music.Active, "without repeat the player stops after the last song");
+            _music.Play(_database.Music.Tracks(lightsId).Select(track => track.Id).ToArray());
+            await Tap(LauncherInput.MusicButton(_controls));
+            var quick = Dialog("MusicQuickMenu");
+            Require(FindChildrenIn<Button>(quick).Single(button => button.Name == "MusicToggle").HasFocus(), "the music button opens the quick menu on play/pause");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!_music.Playing, "the quick menu pauses the music");
+            await Tap((JoyButton)_controls.Back);
+            await Press("MusicBack");
+            Require(_interfaceBrowser?.Name == "XmbBrowser", "Back returns from the music section to the XMB");
+            _music.Stop();
+        }
+
+        Image MusicCover(Color color)
+        {
+            var image = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
+            image.Fill(color);
+            image.FillRect(new Rect2I(16, 16, 32, 32), Colors.Gold);
+            return image;
+        }
+
+        static void WriteTone(string path, int seconds)
+        {
+            const int rate = 16000;
+            int size = rate * seconds * sizeof(short);
+            using var writer = new BinaryWriter(File.Create(path));
+            writer.Write("RIFF"u8);
+            writer.Write(36 + size);
+            writer.Write("WAVEfmt "u8);
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(rate);
+            writer.Write(rate * sizeof(short));
+            writer.Write((short)sizeof(short));
+            writer.Write((short)16);
+            writer.Write("data"u8);
+            writer.Write(size);
+            for (int index = 0; index < rate * seconds; index++)
+                writer.Write((short)(Math.Sin(2 * Math.PI * 440 * index / rate) * 5000));
+        }
+
         async Task MoveStick(JoyAxis axis, float direction)
         {
             Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = direction });
@@ -1824,11 +1996,19 @@ public partial class ProfilesScreen
                 "XMB selects the game to launch");
             var surface = FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbNavigation");
             Require(surface.HasFocus(), "XMB focuses the game to launch");
+            // The music library pauses while a game runs and continues afterwards.
+            var songs = _database.Music.Albums(null).SelectMany(album => _database.Music.Tracks(album.Id)).Select(track => track.Id).ToArray();
+            _music.SetRepeat(MusicRepeat.All);
+            _music.Play(songs);
+            Require(_music.Playing, "music plays before launching a game");
             await Tap((JoyButton)_controls.Confirm);
             Require(_gameRunning || _database.Sessions.Get(active.Id, game.Id).Launches == 1, "XMB confirmation starts a tracked session directly");
+            Require(!_gameRunning || !_music.Playing && _music.Suspended, "music pauses while the game runs");
             for (int wait = 0; wait < 100 && _gameRunning; wait++)
                 await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
             await Frame();
+            Require(_music.Playing && !_music.Suspended, "music continues when the game ends");
+            _music.Stop();
             Require(!_gameRunning && RenderingServer.RenderLoopEnabled && surface.HasFocus(),
                 "the launcher draws again and returns focus to the same XMB game when it ends");
             Require(_database.Sessions.Get(active.Id, game.Id) is { Launches: 1, UnmeasuredLaunches: 0 } && LaunchStatusText().Contains("LaunchFixture"),
