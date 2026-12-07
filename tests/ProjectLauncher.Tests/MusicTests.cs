@@ -156,6 +156,13 @@ public sealed class MusicTests : IDisposable
         {
             Volume = 40, Shuffle = true, Repeat = MusicRepeat.One, Visualizer = MusicVisualizer.Tunnel, AutoVisualizer = true, PauseForGames = false
         });
+        // The cabinet texture is kept by the media cleanup while the preferences use it.
+        string wood = database.GridMedia.Import(image);
+        music.SavePreferences(profile, music.GetPreferences(profile) with { Cabinet = new("123456", ShelfMaterial.Metal, wood) });
+        Assert.NotNull(database.GridMedia.PathOf(wood));
+        Assert.Equal(ShelfMaterial.Metal, music.GetPreferences(profile).Cabinet.Material);
+        music.SavePreferences(profile, music.GetPreferences(profile) with { Cabinet = MusicPreferences.Default.Cabinet });
+        Assert.True(wood == cover || database.GridMedia.PathOf(wood) is null);
         Assert.Equal((40, MusicRepeat.One, MusicVisualizer.Tunnel), (music.GetPreferences(profile).Volume, music.GetPreferences(profile).Repeat, music.GetPreferences(profile).Visualizer));
 
         string backup = Path.Combine(_temp.FullName, "music" + LauncherBackups.Extension);

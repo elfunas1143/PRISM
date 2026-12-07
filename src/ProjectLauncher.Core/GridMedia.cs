@@ -111,6 +111,22 @@ public sealed class GridMedia
                     }
                 }
             }
+            using (var settings = new SqliteCommand("SELECT settings FROM music_preferences;", connection))
+            using (var rows = settings.ExecuteReader())
+            {
+                while (rows.Read())
+                {
+                    try
+                    {
+                        if (System.Text.Json.JsonSerializer.Deserialize<MusicPreferences>(rows.GetString(0))?.Cabinet?.Texture is { } texture)
+                            used.Add(texture);
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        return 0;
+                    }
+                }
+            }
             using (var settings = new SqliteCommand("SELECT settings FROM xmb_preferences;", connection))
             using (var rows = settings.ExecuteReader())
             {

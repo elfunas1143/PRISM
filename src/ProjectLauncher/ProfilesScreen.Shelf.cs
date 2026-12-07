@@ -62,6 +62,9 @@ public partial class ProfilesScreen
         var mode = ShelfMode.Browse;
         int row = 0, column = -1, decoration = -1;
         IReadOnlyList<ShelfDecoration> decorations = [];
+        // The record cabinet beside the shelf is a second zone: right from the end of a shelf enters it.
+        var records = new ShelfRecords(this, display.HighContrast, display.ReduceMotion);
+        bool inRecords = false;
 
         var stage = new Control { Name = "ShelfStage", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 100), ClipContents = true };
         browser.AddChild(stage);
@@ -114,6 +117,30 @@ public partial class ProfilesScreen
         actions.AddChild(playButton);
         actions.AddChild(inspectButton);
         actions.Visible = !preview;
+
+        // Floating controls above the turntable, in step with the global player.
+        var deckPanel = new PanelContainer { Name = "ShelfTurntableControls", Visible = false };
+        using (var deckStyle = new StyleBoxFlat { BgColor = display.HighContrast ? Colors.Black : new Color(0.05f, 0.05f, 0.07f, 0.82f),
+            ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4 })
+        {
+            deckStyle.SetCornerRadiusAll(6);
+            deckPanel.AddThemeStyleboxOverride("panel", deckStyle);
+        }
+        stage.AddChild(deckPanel);
+        var deckRow = new HBoxContainer();
+        deckPanel.AddChild(deckRow);
+        Button DeckButton(string name, string text, Action pressed)
+        {
+            var button = new Button { Name = name, Text = text, FocusMode = FocusModeEnum.None };
+            button.Pressed += () => { pressed(); surface.GrabFocus(); };
+            deckRow.AddChild(button);
+            return button;
+        }
+        DeckButton("ShelfDeckPrevious", "⏮", () => _music.Previous());
+        var deckToggle = DeckButton("ShelfDeckToggle", "⏯", () => _music.Toggle());
+        DeckButton("ShelfDeckNext", "⏭", () => _music.Next());
+        var deckTitle = new Label { Name = "ShelfDeckTitle", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, CustomMinimumSize = new Vector2(160, 0) };
+        deckRow.AddChild(deckTitle);
 
         var hint = new Label { Name = "ShelfModeHint", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         hint.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 4));
@@ -216,6 +243,20 @@ public partial class ProfilesScreen
 
         surface.Resized += Render;
         Render();
+        if (!preview)
+        {
+            void Follow()
+            {
+                if (!IsInstanceValid(surface))
+                    return;
+                records.Follow(force: false);
+                RenderDeck();
+                if (inRecords)
+                    RenderPanel();
+            }
+            _music.Changed += Follow;
+            surface.TreeExiting += () => _music.Changed -= Follow;
+        }
         playButton.Pressed += () => { surface.GrabFocus(); Play(); };
         inspectButton.Pressed += () => { surface.GrabFocus(); Inspect(); };
         if (!preview)
@@ -331,9 +372,15 @@ public partial class ProfilesScreen
             ShelfBox(room, "ShelfTelevisionStand", new Vector3(12f, 4.5f, 4f), new Vector3(-7.5f, 2.25f, back + 2.2f), furniture);
             var television = ShelfBox(room, "ShelfTelevision", new Vector3(12.2f, 6.9f, 0.3f), new Vector3(-7.5f, 4.5f + 0.6f + 3.45f, back + 1.2f), dark);
             ShelfBox(television, "ShelfTelevisionScreen", new Vector3(11.8f, 6.5f, 0.02f), new Vector3(0, 0, 0.16f), screen);
-            var cabinet = ShelfBox(room, "ShelfMusicCabinet", new Vector3(8f, 9f, 4f), new Vector3(width + 5f, 4.5f, back + 2.2f), furniture);
-            using (var turntable = new CylinderMesh { TopRadius = 1.5f, BottomRadius = 1.5f, Height = 0.12f })
+            if (preview)
+            {
+                var cabinet = ShelfBox(room, "ShelfMusicCabinet", new Vector3(8f, 9f, 4f), new Vector3(width + 5f, 4.5f, back + 2.2f), furniture);
+                using var turntable = new CylinderMesh { TopRadius = 1.5f, BottomRadius = 1.5f, Height = 0.12f };
                 cabinet.AddChild(new MeshInstance3D { Name = "ShelfTurntable", Mesh = turntable, MaterialOverride = dark, Position = new Vector3(0, 4.56f, 0) });
+            }
+            else
+                records.Build(room, new Vector3(width + 5f, 4.5f, back + 2.2f),
+                    ShelfSurfaceMaterial(_database.Music.GetPreferences(profileId).Cabinet, display.HighContrast, "a4a4a4", 2.5f));
             var window = new MeshInstance3D { Name = "ShelfWindow", Position = new Vector3(width + 5f, Math.Min(ceiling - 3.5f, 13f), back + 0.02f) };
             using (var pane = new QuadMesh { Size = new Vector2(7f, 4.5f) })
                 window.Mesh = pane;
@@ -425,7 +472,9 @@ public partial class ProfilesScreen
             var (left, right) = Walls();
             float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
             float y = Clamp(focus.Y, -0.6f + halfHeight, Ceiling() - halfHeight);
-            camera.LookAtFromPosition(new Vector3(x + 1.8f, y + 2.2f, 40f), new Vector3(x, y, 0), Vector3.Up);
+            // The turntable is seen from above so the record on the platter shows.
+            float elevation = inRecords && records.Row == ShelfRecords.Turntable ? 16f : 2.2f;
+            camera.LookAtFromPosition(new Vector3(x + 1.8f, y + elevation, 40f), new Vector3(x, y, 0), Vector3.Up);
 
             var accent = PhysicalMaterial(display.HighContrast ? new Color("ffff38") : new Color("f3ae65"), false, 0.6f);
             var engraving = display.HighContrast ? Colors.White : new Color("2a1c12");
@@ -447,7 +496,7 @@ public partial class ProfilesScreen
                 for (int index = first; index <= last; index++)
                 {
                     var slot = layout.Lines[line].Slots[index];
-                    bool selected = line == row && index == column && mode != ShelfMode.MoveShelf;
+                    bool selected = line == row && index == column && mode != ShelfMode.MoveShelf && !inRecords;
                     float boxDepth = Units(slot.Depth);
                     float z = Depth() / 2 - 0.05f - boxDepth / 2 + (selected ? ShelfOutset : 0);
                     var box = ShelfBox(rack, $"ShelfBox{slot.Game.Id}", new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth),
@@ -471,11 +520,42 @@ public partial class ProfilesScreen
                 if (mode == ShelfMode.MoveShelf && line == row)
                     ShelfBox(rack, "ShelfMovingShelf", new Vector3(Width(), 0.08f, 0.08f), new Vector3(Width() / 2, rest + Units(layout.RowHeight) - 0.1f, Depth() / 2), accent);
             }
+            if (!preview)
+                records.RenderSleeves(inRecords);
             RenderPanel();
+            RenderDeck();
+        }
+
+        void RenderDeck()
+        {
+            deckPanel.Visible = !preview && _music.Active && mode != ShelfMode.Decorate;
+            if (!deckPanel.Visible)
+                return;
+            deckToggle.Text = _music.Playing ? "⏸" : "▶";
+            deckTitle.Text = _music.Track?.Title ?? "";
+            deckPanel.ResetSize();
+            var point = camera.UnprojectPosition(new Vector3(records.Center.X - 1.2f, records.Top + 2.2f, records.Center.Z));
+            deckPanel.Position = new Vector2(Clamp(point.X - deckPanel.Size.X / 2, 8, Math.Max(8, stage.Size.X - deckPanel.Size.X - 8)),
+                Clamp(point.Y - deckPanel.Size.Y, 8, Math.Max(8, stage.Size.Y - deckPanel.Size.Y - 8)));
+            deckPanel.Visible = !camera.IsPositionBehind(records.Center) && point.X > -deckPanel.Size.X && point.X < stage.Size.X + deckPanel.Size.X;
+            // The floating panel of the selection has priority; the controls move to a free corner of the stage.
+            if (panel.Visible && deckPanel.GetRect().Intersects(panel.GetRect()))
+            {
+                deckPanel.Visible = true;
+                foreach (var corner in new[] { new Vector2(8, stage.Size.Y - deckPanel.Size.Y - 8), new Vector2(8, 8),
+                    new Vector2(stage.Size.X - deckPanel.Size.X - 8, stage.Size.Y - deckPanel.Size.Y - 8) })
+                {
+                    deckPanel.Position = corner;
+                    if (!deckPanel.GetRect().Intersects(panel.GetRect()))
+                        break;
+                }
+            }
         }
 
         Vector2 Focus()
         {
+            if (inRecords)
+                return records.Focus();
             if (mode == ShelfMode.Decorate)
             {
                 float focusX = decoration >= 0 && decoration < decorations.Count ? Units(decorations[decoration].X) : Width() / 2;
@@ -501,6 +581,13 @@ public partial class ProfilesScreen
                     $"Confirm: play · {InspectShortcut()}: inspect box · Toolbar: {ToolbarShortcut()}")
             };
             var slot = Selected();
+            if (inRecords)
+            {
+                RenderRecordsPanel();
+                return;
+            }
+            playButton.Text = T("Jugar", "Play");
+            inspectButton.Text = T("Inspeccionar caja", "Inspect box");
             if (rows.Count == 0)
             {
                 title.Text = T("Biblioteca vacía · Importa juegos desde Biblioteca.", "Library is empty · Import games from Library.");
@@ -540,6 +627,54 @@ public partial class ProfilesScreen
             panel.Visible = mode != ShelfMode.Decorate;
         }
 
+        void RenderRecordsPanel()
+        {
+            hint.Text = records.Row == ShelfRecords.Turntable
+                ? T($"Tornamesa · Confirmar: pausa o reproducir · Izquierda y derecha: canción anterior o siguiente · {InspectShortcut()}: inspeccionar la funda actual",
+                    $"Turntable · Confirm: pause or play · Left and right: previous or next song · {InspectShortcut()}: inspect the current sleeve")
+                : T($"Confirmar: reproducir el álbum · {InspectShortcut()}: inspeccionar vinilo · Arriba: tornamesa · Izquierda desde el primero: juegos",
+                    $"Confirm: play the album · {InspectShortcut()}: inspect record · Up: turntable · Left from the first one: games");
+            var album = records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected;
+            if (records.Row == ShelfRecords.Turntable)
+            {
+                title.Text = album?.Title ?? T("Tornamesa", "Turntable");
+                platformLabel.Text = _music.Track is { } track ? $"{(_music.Playing ? "▶" : "⏸")} {track.Title}" : T("Sin disco", "No record");
+                facts.Text = album is null ? T("Elige un álbum del mueble para escucharlo.", "Choose an album from the cabinet to listen to it.") : AlbumFacts(album);
+                playButton.Text = _music.Playing ? T("Pausa", "Pause") : T("Reproducir", "Play");
+                playButton.Disabled = !_music.Active;
+            }
+            else if (album is null)
+            {
+                title.Text = records.Row == ShelfRecords.Soundtracks ? T("Bandas sonoras", "Soundtracks") : T("Álbumes", "Albums");
+                platformLabel.Text = T("Compartimento vacío", "Empty compartment");
+                facts.Text = T("Importa música desde la sección Música.", "Import music from the Music section.");
+                playButton.Text = T("Reproducir", "Play");
+                playButton.Disabled = true;
+            }
+            else
+            {
+                title.Text = album.Title;
+                platformLabel.Text = $"{(records.Row == ShelfRecords.Soundtracks ? T("Bandas sonoras", "Soundtracks") : T("Álbumes", "Albums"))} · {records.Column + 1}/{records.Compartment(records.Row).Count}";
+                facts.Text = AlbumFacts(album);
+                playButton.Text = T("Reproducir", "Play");
+                playButton.Disabled = false;
+            }
+            inspectButton.Text = T("Inspeccionar vinilo", "Inspect record");
+            inspectButton.Disabled = album is null;
+            panel.ResetSize();
+            Vector2 anchor = camera.UnprojectPosition(records.Anchor()) + new Vector2(18, -panel.Size.Y / 2);
+            panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
+                Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
+            panel.Visible = mode != ShelfMode.Decorate;
+        }
+
+        string AlbumFacts(MusicAlbum album) => string.Join("\n", new[]
+        {
+            string.Join(" · ", new[] { album.Artist, album.Year }.Where(value => value.Length > 0)),
+            MusicKindName(album.Kind),
+            T($"{album.TrackCount} canción(es) · {MusicTime(album.DurationMs)}", $"{album.TrackCount} song(s) · {MusicTime(album.DurationMs)}")
+        }.Where(value => value.Length > 0));
+
         // Only the art of the boxes in view is loaded, and a bounded cache keeps it while browsing nearby.
         Texture2D? Art(GameEntry game, ResourceKind kind)
         {
@@ -557,16 +692,30 @@ public partial class ProfilesScreen
 
         void Horizontal(int step)
         {
-            if (rows.Count == 0)
+            if (inRecords)
+            {
+                if (!records.Horizontal(step))
+                    inRecords = rows.Count == 0;
+                Render();
                 return;
+            }
+            bool canEnter = !preview && mode == ShelfMode.Browse && step > 0;
+            if (rows.Count == 0 || layout.Lines[row].Slots.Count == 0)
+            {
+                if (canEnter)
+                    EnterRecords();
+                return;
+            }
             if (mode == ShelfMode.MoveShelf)
                 return;
             int count = layout.Lines[row].Slots.Count;
-            if (count == 0)
-                return;
             int target = Math.Clamp(column + step, 0, count - 1);
             if (target == column)
+            {
+                if (canEnter)
+                    EnterRecords();
                 return;
+            }
             if (mode == ShelfMode.MoveGame)
             {
                 long moving = layout.Lines[row].Slots[column].Game.Id;
@@ -579,8 +728,24 @@ public partial class ProfilesScreen
             Render();
         }
 
+        void EnterRecords()
+        {
+            inRecords = true;
+            if (records.Row != ShelfRecords.Turntable && records.Compartment(records.Row).Count == 0
+                && records.Compartment(ShelfRecords.Albums).Count > 0)
+                records.Row = ShelfRecords.Albums;
+            records.Column = 0;
+            Render();
+        }
+
         void Vertical(int step)
         {
+            if (inRecords)
+            {
+                records.Vertical(step);
+                Render();
+                return;
+            }
             if (rows.Count == 0)
                 return;
             int target = Math.Clamp(row + step, 0, rows.Count - 1);
@@ -618,6 +783,19 @@ public partial class ProfilesScreen
         {
             Vector3 start = camera.ProjectRayOrigin(local);
             Vector3 direction = camera.ProjectRayNormal(local);
+            if (!preview && mode == ShelfMode.Browse && records.Pick(start, direction) is var (recordRow, recordColumn))
+            {
+                if (inRecords && records.Row == recordRow && (recordRow == ShelfRecords.Turntable || records.Column == recordColumn))
+                    Play();
+                else
+                {
+                    inRecords = true;
+                    records.Row = recordRow;
+                    records.Column = recordColumn;
+                    Render();
+                }
+                return;
+            }
             for (int line = 0; line < rows.Count; line++)
             {
                 float rest = Rest(line);
@@ -650,6 +828,15 @@ public partial class ProfilesScreen
 
         void Play()
         {
+            if (inRecords && !preview && mode == ShelfMode.Browse)
+            {
+                if (records.Row == ShelfRecords.Turntable)
+                    _music.Toggle();
+                else if (records.Selected is { } album)
+                    records.Play(album);
+                Render();
+                return;
+            }
             if (preview || samples || launchStatus is null || mode != ShelfMode.Browse || Selected() is not { } slot)
                 return;
             PlayGame(profile!, slot.Game, surface, launchStatus, Render);
@@ -657,6 +844,13 @@ public partial class ProfilesScreen
 
         void Inspect()
         {
+            if (inRecords && !preview && mode == ShelfMode.Browse)
+            {
+                // During playback any album can be inspected, and the turntable inspects the current sleeve.
+                if ((records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
+                    ShowVinylInspection(profile!, album, surface);
+                return;
+            }
             if (preview || samples || mode != ShelfMode.Browse || Selected() is not { } slot)
                 return;
             string key = rows[row].Key;
@@ -705,6 +899,7 @@ public partial class ProfilesScreen
         void StartMode(ShelfMode next)
         {
             mode = next;
+            inRecords = false;
             if (next == ShelfMode.Decorate)
                 decoration = decorations.Count == 0 ? -1 : 0;
             BuildDecorations();
@@ -776,6 +971,7 @@ public partial class ProfilesScreen
                 actions.Add((T("Eliminar colección…", "Delete collection…"), () => ConfirmDeleteCollection(profileId, opener, shown, () => Reload(null, 0))));
             }
             actions.Add((T("Personalizar habitación…", "Customise room…"), () => ShowShelfRoom(opener)));
+            actions.Add((T("Mueble de vinilos…", "Record cabinet…"), () => ShowCabinetLook(opener)));
             actions.Add((T("Iluminación…", "Lighting…"), () => ShowShelfLighting(opener)));
             actions.Add((T("Decorar la base", "Decorate the base"), () => StartMode(ShelfMode.Decorate)));
             actions.Add((T("Añadir decoración…", "Add decoration…"), () => ShowAddDecoration(opener)));
@@ -824,32 +1020,7 @@ public partial class ProfilesScreen
                 ("Walls", T("Paredes", "Walls"), preferences.Walls),
                 ("Floor", T("Suelo", "Floor"), preferences.Floor)
             })
-            {
-                body.AddChild(new Label { Text = caption });
-                var color = new ColorPickerButton { Name = $"Shelf{key}Color", Color = new Color("#" + surfaceValue.Color), EditAlpha = false,
-                    CustomMinimumSize = new Vector2(120, 36), AccessibilityName = caption + " · " + T("color", "colour") };
-                var material = ShelfChoice(body, $"Shelf{key}Material", T("Material", "Material"), (int)surfaceValue.Material,
-                    T("Madera", "Wood"), T("Pintado", "Painted"), T("Lacado", "Lacquer"), T("Metal", "Metal"), T("Piedra", "Stone"), T("Tela", "Fabric"));
-                body.AddChild(color);
-                var texture = new LineEdit { Name = $"Shelf{key}Texture", PlaceholderText = T("Textura propia (opcional): PNG, JPEG, WebP, BMP o GIF", "Own texture (optional): PNG, JPEG, WebP, BMP or GIF"),
-                    SizeFlagsHorizontal = SizeFlags.ExpandFill };
-                var textureRow = new HBoxContainer();
-                textureRow.AddChild(texture);
-                var browse = new Button { Name = $"Shelf{key}Browse", Text = T("Explorar…", "Browse…") };
-                browse.Pressed += () => SelectPath(texture, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
-                textureRow.AddChild(browse);
-                var clear = new CheckBox { Name = $"Shelf{key}ClearTexture", Text = T("Sin textura propia", "No own texture"), ButtonPressed = surfaceValue.Texture is null };
-                body.AddChild(textureRow);
-                body.AddChild(clear);
-                fields.AddRange([color, material, browse, clear]);
-                string? kept = surfaceValue.Texture;
-                editors.Add(() =>
-                {
-                    string? name = clear.ButtonPressed ? null : texture.Text.Trim().Length > 0 ? _database.GridMedia.Import(texture.Text) : kept;
-                    return new ShelfSurface(color.Color.ToHtml(false), (ShelfMaterial)material.Selected, name);
-                });
-                texture.TextChanged += _ => clear.ButtonPressed = texture.Text.Trim().Length == 0 && kept is null;
-            }
+                editors.Add(SurfaceEditor(body, key, caption, surfaceValue, fields));
             var restore = new Button { Name = "ShelfRoomDefaults", Text = T("Restablecer apariencia", "Restore appearance") };
             body.AddChild(restore);
             body.AddChild(status);
@@ -879,6 +1050,32 @@ public partial class ProfilesScreen
             };
             SetPreferencesFocus(apply, cancel, [.. fields]);
             OpenPreferencesDialog(dialog, new Vector2I(620, 720), fields[0]);
+        }
+
+        void ShowCabinetLook(Control opener)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfCabinet", T("Mueble de vinilos", "Record cabinet"), opener);
+            var fields = new List<BaseButton>();
+            var music = _database.Music.GetPreferences(profileId);
+            var read = SurfaceEditor(body, "Cabinet", T("Mueble de vinilos", "Record cabinet"), music.Cabinet, fields);
+            var status = new Label { Name = "ShelfCabinetStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            body.AddChild(status);
+            apply.Pressed += () =>
+            {
+                try
+                {
+                    _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with { Cabinet = read() });
+                    dialog.Hide();
+                    Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+                {
+                    status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
+                        : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
+                }
+            };
+            SetPreferencesFocus(apply, cancel, [.. fields]);
+            OpenPreferencesDialog(dialog, new Vector2I(600, 420), fields[0]);
         }
 
         void ShowShelfLighting(Control opener)
@@ -1136,6 +1333,36 @@ public partial class ProfilesScreen
         };
         SetPreferencesFocus(apply, cancel, options);
         OpenPreferencesDialog(dialog, new Vector2I(480, 240), options);
+    }
+
+    /// <summary>Colour, material and own texture fields for one surface; the function reads the edited surface.</summary>
+    private Func<ShelfSurface> SurfaceEditor(VBoxContainer body, string key, string caption, ShelfSurface surfaceValue, List<BaseButton> fields)
+    {
+        body.AddChild(new Label { Text = caption });
+        var color = new ColorPickerButton { Name = $"Shelf{key}Color", Color = new Color("#" + surfaceValue.Color), EditAlpha = false,
+            CustomMinimumSize = new Vector2(120, 36), AccessibilityName = caption + " · " + T("color", "colour") };
+        var material = ShelfChoice(body, $"Shelf{key}Material", T("Material", "Material"), (int)surfaceValue.Material,
+            T("Madera", "Wood"), T("Pintado", "Painted"), T("Lacado", "Lacquer"), T("Metal", "Metal"), T("Piedra", "Stone"), T("Tela", "Fabric"));
+        body.AddChild(color);
+        var texture = new LineEdit { Name = $"Shelf{key}Texture", PlaceholderText = T("Textura propia (opcional): PNG, JPEG, WebP, BMP o GIF", "Own texture (optional): PNG, JPEG, WebP, BMP or GIF"),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var textureRow = new HBoxContainer();
+        textureRow.AddChild(texture);
+        var browse = new Button { Name = $"Shelf{key}Browse", Text = T("Explorar…", "Browse…") };
+        browse.Pressed += () => SelectPath(texture, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
+        textureRow.AddChild(browse);
+        var clear = new CheckBox { Name = $"Shelf{key}ClearTexture", Text = T("Sin textura propia", "No own texture"), ButtonPressed = surfaceValue.Texture is null };
+        body.AddChild(textureRow);
+        body.AddChild(clear);
+        fields.AddRange([color, material, browse, clear]);
+        string? kept = surfaceValue.Texture;
+        Func<ShelfSurface> read = () =>
+        {
+            string? name = clear.ButtonPressed ? null : texture.Text.Trim().Length > 0 ? _database.GridMedia.Import(texture.Text) : kept;
+            return new ShelfSurface(color.Color.ToHtml(false), (ShelfMaterial)material.Selected, name);
+        };
+        texture.TextChanged += _ => clear.ButtonPressed = texture.Text.Trim().Length == 0 && kept is null;
+        return read;
     }
 
     private static MeshInstance3D ShelfBox(Node3D parent, string name, Vector3 size, Vector3 position, Material material)

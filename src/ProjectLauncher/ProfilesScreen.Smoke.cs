@@ -1479,10 +1479,121 @@ public partial class ProfilesScreen
                 "Shelf restores the selected game after visiting details");
 
             await CheckShelfOptions(profile);
+            await CheckShelfRecords(profile);
             _store.UpdateSettings(profile.Id, profile.Settings with { StartupInterface = LauncherInterface.Shelf });
             ShowStartupInterface(_store.GetActiveProfile()!);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible),
                 "Librero can be the startup view without repeating its completed tutorial");
+        }
+
+        async Task CheckShelfRecords(LauncherProfile profile)
+        {
+            var settings = profile.Settings;
+            _store.UpdateSettings(profile.Id, settings with { Display = settings.Display with { ReduceMotion = false } });
+            profile = _store.GetActiveProfile()!;
+            ShowShelf(profile);
+            await Frame();
+            var browser = _interfaceBrowser!;
+            var info = FindChildrenIn<PanelContainer>(browser).Single(panel => panel.Name == "ShelfInfoPanel");
+            Label Title() => FindChildrenIn<Label>(info).Single(label => label.Name == "ShelfSelectedTitle");
+            Button InfoButton(string name) => FindChildrenIn<Button>(info).Single(button => button.Name == name);
+            Node3D Node(string name) => FindChildrenIn<Node3D>(_interfaceBrowser!).Single(node => node.Name == name);
+            // Right from the end of a shelf enters the record cabinet, on the soundtracks compartment.
+            for (int step = 0; step < 80 && InfoButton("ShelfInspect").Text != T("Inspeccionar vinilo", "Inspect record"); step++)
+                await Tap(JoyButton.DpadRight);
+            var quest = _database.Music.Albums(MusicSection.Soundtracks).Single();
+            var lights = _database.Music.Albums(MusicSection.Albums).Single();
+            Require(Title().Text == quest.Title && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{quest.Id}")
+                && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{lights.Id}"),
+                "right from the end of a shelf reaches the soundtracks compartment of the record cabinet");
+            var sleeve = FindChildrenIn<MeshInstance3D>(browser).Single(node => node.Name == $"ShelfSleeve{quest.Id}");
+            Require(((BoxMesh)sleeve.Mesh).Size.Y is > 3.13f and < 3.15f, "sleeves keep the real 314 mm size of a 12-inch record");
+            await Tap(JoyButton.DpadDown);
+            Require(Title().Text == lights.Title, "down moves to the albums compartment");
+
+            // Playing takes the record out of its sleeve and onto the turntable. Repeat keeps the short fixture songs going.
+            _music.SetRepeat(MusicRepeat.All);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_music.Playing && _music.Album?.Id == lights.Id, "Confirm plays the selected album");
+            for (int wait = 0; wait < 80 && !(Node("ShelfPlatter").GetNodeOrNull<Node3D>("VinylRecord") is { } placed
+                && placed.RotationDegrees.X < -89 && Node("ShelfTonearm").RotationDegrees.Y < -29.5f); wait++)
+                await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            Require(Node("ShelfPlatter").GetNodeOrNull("VinylRecord") is not null && Mathf.IsEqualApprox(Node("ShelfTonearm").RotationDegrees.Y, -30f, 0.5f)
+                && FindChildrenIn<Node3D>(browser).Any(node => node.Name == "ShelfNowPlaying"),
+                "the record rests on the platter, the arm is lowered and the sleeve stands by the turntable");
+            var platter = Node("ShelfPlatter");
+            float turn = platter.Rotation.Y;
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+            Require(!Mathf.IsEqualApprox(turn, platter.Rotation.Y), "the platter turns while the music plays");
+            var deck = FindChildrenIn<PanelContainer>(browser).Single(panel => panel.Name == "ShelfTurntableControls");
+            Require(deck.Visible && FindChildrenIn<Label>(deck).Single().Text == _music.Track!.Title, "the floating controls show the song");
+            if (DisplayServer.GetName() != "headless")
+            {
+                // The visual check uses a regular window, where the cabinet and the turntable are in full view.
+                var window = GetWindow();
+                var compact = window.Size;
+                window.Size = new Vector2I(1280, 720);
+                await Frame();
+                await Tap(JoyButton.DpadUp);
+                await Tap(JoyButton.DpadUp);
+                await Capture("shelf-turntable");
+                await Tap(JoyButton.DpadDown);
+                await Capture("shelf-records");
+                await Tap(JoyButton.DpadDown);
+                window.Size = compact;
+                await Frame();
+            }
+
+            // Other albums can be inspected during playback; the turntable inspects the current sleeve.
+            await Tap(JoyButton.DpadUp);
+            Require(Title().Text == quest.Title, "up returns to the soundtracks compartment");
+            await Tap(JoyButton.X);
+            var inspection = GetChildren().OfType<Control>().Single(child => child.Name == "VinylInspection");
+            Require(_music.Playing && _music.Album?.Id == lights.Id && FindChildrenIn<Label>(inspection).Any(label => label.Text.StartsWith(quest.Title)),
+                "another album is inspected while the music keeps playing");
+            await Tap((JoyButton)_controls.Back);
+            await Tap(JoyButton.DpadUp);
+            Require(Title().Text == lights.Title && InfoButton("ShelfPlay").Text == T("Pausa", "Pause"), "up again reaches the turntable with the current album");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!_music.Playing, "Confirm on the turntable pauses");
+            int before = _music.Queue.Current;
+            await Tap(JoyButton.DpadRight);
+            Require(_music.Playing && _music.Queue.Current == (before + 1) % 3, "right on the turntable moves to the next song");
+            FindChildrenIn<Button>(deck).Single(button => button.Name == "ShelfDeckToggle").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(!_music.Playing, "the floating controls pause");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadLeft);
+            Require(InfoButton("ShelfInspect").Text == T("Inspeccionar caja", "Inspect box"), "left from the first sleeve returns to the games");
+
+            // The cabinet look is customisable.
+            await ShelfOption("Mueble de vinilos…", "Record cabinet…");
+            var look = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ShelfCabinet" && panel.Visible);
+            FindChildrenIn<OptionButton>(look).Single().Select((int)ShelfMaterial.Metal);
+            await Apply(look);
+            Require(_database.Music.GetPreferences(profile.Id).Cabinet.Material == ShelfMaterial.Metal, "the record cabinet material is saved");
+            _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { Cabinet = MusicPreferences.Default.Cabinet });
+
+            // Stopping clears the turntable.
+            _music.Stop();
+            await Frame();
+            Require(Node("ShelfPlatter").GetNodeOrNull("VinylRecord") is null || Node("ShelfPlatter").GetNode("VinylRecord").IsQueuedForDeletion(),
+                "stopping the music takes the record off the turntable");
+
+            // Reduced motion places the record at once and keeps the platter still.
+            _store.UpdateSettings(profile.Id, settings with { Display = settings.Display with { ReduceMotion = true } });
+            ShowShelf(_store.GetActiveProfile()!);
+            await Frame();
+            _music.Play(_database.Music.Tracks(lights.Id).Select(track => track.Id).ToArray());
+            await Frame();
+            var still = Node("ShelfPlatter");
+            float angle = still.Rotation.Y;
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+            Require(still.GetNodeOrNull("VinylRecord") is not null && Mathf.IsEqualApprox(angle, still.Rotation.Y)
+                && Mathf.IsEqualApprox(Node("ShelfTonearm").RotationDegrees.Y, -30f, 0.5f), "reduced motion shows the record in place without turning");
+            _music.Stop();
+            _store.UpdateSettings(profile.Id, settings);
+            ShowShelf(_store.GetActiveProfile()!);
+            await Frame();
         }
 
         async Task ShelfOption(string spanish, string english)

@@ -71,7 +71,9 @@ public partial class ProfilesScreen
         var details = new Button { Name = "InterfaceDetails", Text = T("Ficha", "Details") };
         tools.AddChild(details);
         // The music section is reachable from every interface, and from anywhere with the quick menu.
-        var music = new Button { Name = "InterfaceMusic", Text = T("Música", "Music") };
+        // A compact symbol keeps the toolbar within small windows; the name is spoken and shown as a tooltip.
+        var music = new Button { Name = "InterfaceMusic", Text = "♪", TooltipText = T("Música (F5: menú rápido)", "Music (F5: quick menu)"),
+            AccessibilityName = T("Música", "Music") };
         music.Pressed += () => ShowMusic(active, () => ShowInterface(active, type));
         tools.AddChild(music);
         browser.AddChild(tools);
