@@ -69,4 +69,4 @@ Los scripts usan PowerShell y guardan herramientas y dependencias en la carpeta 
 - LIBRARY, MODELS_3D, MULTIMEDIA, MUSIC_LIBRARY, VIDEO_PLAYER: sistemas de contenido.
 - WINDOWS, ARCHITECTURE, COMMUNITY_CONTENT: integración y diseño técnico.
 - ROADMAP, TESTING, PROGRESS, TECHNICAL_PENDING: ejecución y seguimiento.
-Todos están en docs/. AGENTS.md rige el trabajo de Codex.
+Todos están en docs/. AGENTS.md rige el trabajo de los agentes (Codex y Claude Code) y [HANDOFF](docs/HANDOFF.md) indica dónde retomarlo.

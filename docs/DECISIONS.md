@@ -30,3 +30,7 @@ Favoritos, valoración personal y estado se guardan por perfil local y por regis
 ## 2026-12-06 · Prioridad regional del arte
 
 El ajuste global se puede anular por juego, incluso para dejarlo explícitamente sin preferencia. Para Steam se aplican las variantes que identifica el nombre del archivo. Las variantes sin etiqueta sirven como alternativa y el usuario puede seleccionar otra región. Cambiar la preferencia afecta a las próximas búsquedas de arte.
+
+## 2026-12-06 · Continuidad entre agentes y paso a la fase 3
+
+El usuario alterna entre Codex y Claude Code. AGENTS.md pasa a ser la referencia común y CLAUDE.md remite a él. Se añade docs/HANDOFF.md como estado vivo del trabajo, que se actualiza tras cada bloque significativo. Los pendientes de fase 2 dependen de credenciales, instalaciones de otras tiendas, una unidad exFAT o proveedores opcionales, de modo que el desarrollo continúa con la fase 3 y la fase 2 queda abierta solo por esos puntos. Documentos afectados: AGENTS.md, CLAUDE.md, README.md, HANDOFF.md y PHASE_3.md.

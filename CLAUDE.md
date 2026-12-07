@@ -1,0 +1,11 @@
+# Instrucciones para Claude Code
+
+[AGENTS.md](AGENTS.md) es la referencia compartida entre agentes y prevalece sobre este archivo. Léelo primero junto con los documentos que indica, empezando por [docs/HANDOFF.md](docs/HANDOFF.md). Aquí solo figuran indicaciones adicionales para Claude Code.
+
+- Comunícate con el usuario en español. Informa qué se implementó, qué se corrigió, qué pruebas se ejecutaron con su resultado real, qué queda pendiente y qué decisiones necesitan su intervención.
+- El desarrollo puede alternar entre Claude Code y Codex. No guardes contexto solo en la conversación: mantén `docs/HANDOFF.md` al día tras cada bloque de trabajo, y registra avances en `docs/PROGRESS.md`, decisiones en `docs/DECISIONS.md` y bloqueos o validaciones en `docs/TECHNICAL_PENDING.md`.
+- Antes de empezar, revisa `git status` y `git log`. Si hay cambios sin confirmar de una sesión anterior, compruébalos con build y pruebas antes de confirmarlos en un commit propio, separado del trabajo nuevo.
+- Usa siempre los scripts de `scripts/`: herramientas, SDK y paquetes NuGet viven en `.tools/` (ver `scripts/Common.ps1`). No uses un `dotnet` o Godot del sistema. Flujo habitual: `scripts/Build.ps1 -Restore`, `scripts/Test.ps1 -Desktop` y, al cerrar un incremento, `scripts/Package.ps1`.
+- Una funcionalidad solo se declara verificada si se ejecutaron el build y las pruebas en Windows. Si el entorno no permite ejecutarlas, márcala como "implementada sin verificar" en PROGRESS.
+- Cada cambio de interfaz debe mantener la regresión con mando simulado de `ProfilesScreen.Smoke.cs` y funcionar desde Cuadrícula, Librero y XMB. Los textos visibles necesitan español e inglés.
+- Los commits son locales y coherentes por incremento. No hagas push, releases ni publicaciones.
