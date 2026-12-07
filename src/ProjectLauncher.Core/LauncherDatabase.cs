@@ -460,6 +460,17 @@ public sealed class LauncherDatabase
             profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
             settings TEXT NOT NULL
         );
+        """,
+        """
+        ALTER TABLE music_albums ADD COLUMN source TEXT CHECK(source IS NULL OR length(source) <= 500);
+        CREATE UNIQUE INDEX music_albums_source ON music_albums(source) WHERE source IS NOT NULL;
+        CREATE TABLE game_soundtracks (
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            album_id INTEGER NOT NULL REFERENCES music_albums(id) ON DELETE CASCADE,
+            added INTEGER NOT NULL,
+            PRIMARY KEY(game_id, album_id)
+        );
+        CREATE INDEX game_soundtracks_album ON game_soundtracks(album_id);
         """
     ];
 

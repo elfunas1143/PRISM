@@ -148,6 +148,164 @@ public sealed class YouTubeMusicTests : IDisposable
         Assert.Equal("_", YouTubeMusic.SafeName(".."));
     }
 
+    // ---- Soundtrack search and game associations --------------------------------------------------------------
+
+    private const string AlbumSearch = """
+        {"_type": "playlist", "entries": [
+          {"_type": "url", "url": "https://music.youtube.com/browse/MPREb_OfficialAlbum1"},
+          {"_type": "url", "url": "https://music.youtube.com/browse/MPREb_BrokenAlbum99"}]}
+        """;
+    private const string OfficialAlbum = """
+        {"_type": "playlist", "id": "OLAK5uy_officialalbum0001", "title": "Album - Chrono Trigger Original Soundtrack",
+         "webpage_url": "https://www.youtube.com/playlist?list=OLAK5uy_officialalbum0001",
+         "thumbnails": [{"url": "https://i9.ytimg.com/cover.jpg", "width": 1200}],
+         "entries": [{"id": "AAAAAAAAAAA", "title": "Prelude", "duration": 35, "channel": "Yasunori Mitsuda - Topic"},
+                     {"id": "CCCCCCCCCCC", "title": "Main Theme", "duration": 153, "channel": "Yasunori Mitsuda - Topic"}]}
+        """;
+    private const string PlaylistSearch = """
+        {"_type": "playlist", "entries": [
+          {"_type": "url", "url": "https://www.youtube.com/playlist?list=PLfanmadeplaylist01", "title": "Chrono Trigger OST - Piano Arrangement", "channel": "Fan Pianist",
+           "thumbnails": [{"url": "https://i.ytimg.com/fan.jpg", "width": 336}]},
+          {"_type": "url", "url": "https://www.youtube.com/playlist?list=OLAK5uy_officialalbum0001", "title": "Chrono Trigger Original Soundtrack", "channel": "Somebody"},
+          {"_type": "url", "url": "https://www.youtube.com/playlist?list=PLunrelatedcooking1", "title": "Cooking videos", "channel": "Chef"},
+          {"_type": "url", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "title": "A video, not a list"}]}
+        """;
+
+    private static FakeBackend SearchBackend()
+    {
+        var backend = new FakeBackend(Playlist);
+        backend.Pages["https://music.youtube.com/search?"] = AlbumSearch;
+        backend.Pages["https://www.youtube.com/results?"] = PlaylistSearch;
+        backend.Pages["https://music.youtube.com/browse/MPREb_OfficialAlbum1"] = OfficialAlbum;
+        backend.Pages["https://music.youtube.com/browse/MPREb_BrokenAlbum99"] = "not json";
+        return backend;
+    }
+
+    [Fact]
+    public void SearchesComeFromTheGameTitleEditionOriginalTitleAndFranchise()
+    {
+        var game = new GameEntry(1, GameSource.Rom, "chrono.sfc", "Chrono Trigger: Remastered", "SNES", "Deluxe");
+        var queries = SoundtrackQueries.For(game, new GameDetails(OriginalTitle: "クロノ・トリガー", Franchise: "Chrono"));
+        Assert.Equal("Chrono Trigger: Remastered original soundtrack", queries[0]);
+        Assert.Contains("Chrono Trigger OST", queries.Select(query => query.Replace(": Remastered", "")));
+        Assert.Contains("Chrono Trigger original soundtrack", queries);
+        Assert.Contains("Chrono Trigger Deluxe soundtrack", queries);
+        Assert.Contains("クロノ・トリガー サウンドトラック", queries);
+        Assert.Equal(queries.Count, queries.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal("Halo", SoundtrackQueries.WithoutEdition("Halo (Game of the Year Edition)"));
+        Assert.Equal(["arranged", "piano"], SoundtrackQueries.VariantsOf("Piano Arranged Collection").Order().ToArray());
+    }
+
+    [Fact]
+    public async Task SearchFindsSeveralCandidatesAndRanksTheOfficialAlbumFirst()
+    {
+        var search = new SoundtrackSearch([new YouTubeSoundtrackProvider(SearchBackend())]);
+        var found = await search.SearchAsync("Chrono Trigger original soundtrack", "Chrono Trigger");
+        Assert.Equal(3, found.Count);
+        var album = found[0];
+        Assert.Equal(("Chrono Trigger Original Soundtrack", "Yasunori Mitsuda", SoundtrackSource.YouTubeMusicAlbum), (album.Title, album.Artist, album.Source));
+        Assert.True(album.Official);
+        Assert.Equal((2, 188_000L), (album.TrackCount!.Value, album.DurationMs!.Value));
+        Assert.Equal("https://www.youtube.com/playlist?list=OLAK5uy_officialalbum0001", album.Url);
+        Assert.Equal("https://i9.ytimg.com/cover.jpg", album.Thumbnail);
+        var fan = found.Single(candidate => candidate.Artist == "Fan Pianist");
+        Assert.False(fan.Official);
+        Assert.Contains("piano", fan.Variants);
+        Assert.Null(fan.TrackCount);
+        Assert.Equal("Cooking videos", found[^1].Title);
+        Assert.DoesNotContain(found, candidate => candidate.Url.Contains("watch", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task EmptyFailingAndCancelledSearchesAreReported()
+    {
+        var empty = new FakeBackend(Playlist);
+        Assert.Empty(await new SoundtrackSearch([new YouTubeSoundtrackProvider(empty)]).SearchAsync("nothing at all", "Nothing"));
+        var offline = SearchBackend();
+        offline.Offline = true;
+        var error = await Assert.ThrowsAsync<YouTubeException>(() => new SoundtrackSearch([new YouTubeSoundtrackProvider(offline)]).SearchAsync("Chrono", "Chrono"));
+        Assert.Contains("getaddrinfo", error.Message);
+        using var cancel = new CancellationTokenSource();
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            new SoundtrackSearch([new YouTubeSoundtrackProvider(SearchBackend())]).SearchAsync("Chrono", "Chrono", cancellation: cancel.Token));
+        await Assert.ThrowsAsync<ArgumentException>(() => new SoundtrackSearch([new YouTubeSoundtrackProvider(SearchBackend())]).SearchAsync("  ", "Chrono"));
+    }
+
+    [Fact]
+    public async Task ChosenSoundtracksAreReadImportedOnceAndAssociatedWithTheirGame()
+    {
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        database.Library.Import(new GameImport(GameSource.Cloud, "https://play.example.test/chrono", "Cloud", Title: "Chrono Trigger"));
+        database.Library.Import(new GameImport(GameSource.Cloud, "https://play.example.test/cross", "Cloud", Title: "Chrono Cross"));
+        var games = database.Library.ListAll(profile).ToDictionary(game => game.Title, game => game.Id);
+        var backend = SearchBackend();
+        var provider = new YouTubeSoundtrackProvider(backend);
+        var found = await new SoundtrackSearch([provider]).SearchAsync("Chrono Trigger OST", "Chrono Trigger");
+
+        // The album was read during the search; the fan playlist is read only when chosen.
+        int reads = backend.Reads;
+        var official = await provider.ReadAsync(found[0], default);
+        Assert.Equal(reads, backend.Reads);
+        backend.Pages["https://www.youtube.com/playlist?list=PLfanmadeplaylist01"] = Playlist;
+        var fan = await provider.ReadAsync(found.Single(candidate => candidate.Artist == "Fan Pianist"), default);
+        Assert.Equal(".png", fan.EmbeddedExtension);
+
+        long first = database.Music.Import(official with { Suggested = MusicKind.Game }, MusicKind.Game);
+        long second = database.Music.Import(fan, MusicKind.Game);
+        Assert.Equal(first, database.Music.Import(official, MusicKind.Game));
+        Assert.Equal(2, database.Music.Tracks(first).Count);
+        Assert.Equal(first, database.Music.AlbumsBySource([found[0].Url])[found[0].Url]);
+        Assert.Equal("https://www.youtube.com/playlist?list=OLAK5uy_officialalbum0001", database.Music.SourceOf(first));
+
+        database.Music.LinkGame(games["Chrono Trigger"], first);
+        database.Music.LinkGame(games["Chrono Trigger"], second);
+        database.Music.LinkGame(games["Chrono Trigger"], first);
+        Assert.Equal([first, second], database.Music.GameAlbums(games["Chrono Trigger"]).Select(album => album.Id).ToArray());
+
+        // Corrections: move one album to the right game and remove another association; albums stay in the library.
+        database.Music.MoveGameLink(games["Chrono Trigger"], second, games["Chrono Cross"]);
+        database.Music.UnlinkGame(games["Chrono Trigger"], first);
+        var reopened = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
+        Assert.Empty(reopened.Music.GameAlbums(games["Chrono Trigger"]));
+        Assert.Equal([second], reopened.Music.GameAlbums(games["Chrono Cross"]).Select(album => album.Id).ToArray());
+        Assert.Equal([games["Chrono Cross"]], reopened.Music.AlbumGames(second).ToArray());
+        Assert.NotNull(reopened.Music.Album(first));
+
+        // Deleting the album from the library removes its associations too.
+        reopened.Music.DeleteAlbum(second);
+        Assert.Empty(reopened.Music.GameAlbums(games["Chrono Cross"]));
+    }
+
+    [Fact]
+    public async Task DownloadedSongsPlayWithoutTheNetwork()
+    {
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
+        var backend = new FakeBackend(Playlist);
+        var youtube = new YouTubeMusic(database.Music, backend, Path.Combine(_temp.FullName, "downloads"));
+        long album = database.Music.Import(await youtube.ReadAsync("PLabcdefghij123"), MusicKind.Game);
+        await youtube.DownloadAlbumAsync(album);
+        backend.Offline = true;
+        foreach (var track in database.Music.Tracks(album))
+            Assert.Equal(track.Path, await youtube.LocationAsync(track));
+        var streamed = database.Music.Import(YouTubeMusic.Parse(OfficialAlbum, "https://music.youtube.com/browse/MPREb_OfficialAlbum1").Proposal, MusicKind.Game);
+        await Assert.ThrowsAsync<YouTubeException>(() => youtube.LocationAsync(database.Music.Tracks(streamed)[0]));
+    }
+
+    [Fact]
+    public void ChecksumFilesOfBothLayoutsAreRead()
+    {
+        Assert.Equal("CBA84B26E0DF5AE7F74FC66B86A95B866872A86292EBD84FA1E959927EDD93BF", YtDlpBackend.FirstSum(
+            "\r\nAlgorithm : SHA256\r\nHash      : CBA84B26E0DF5AE7F74FC66B86A95B866872A86292EBD84FA1E959927EDD93BF\r\nPath      : deno.zip\r\n"));
+        Assert.Equal(new string('a', 64), YtDlpBackend.FirstSum(new string('a', 64) + "  deno.zip"));
+        Assert.Null(YtDlpBackend.FirstSum("no sum here"));
+        Assert.Contains("--playlist-items", YtDlpBackend.ListArguments("https://music.youtube.com/search?q=x#albums", 6));
+        Assert.Equal("1:50", YtDlpBackend.ListArguments("u", 500)[5]);
+        Assert.True(YouTubeLinks.TryNormalize("https://music.youtube.com/browse/MPREb_OfficialAlbum1", out string album));
+        Assert.Equal("https://music.youtube.com/browse/MPREb_OfficialAlbum1", album);
+    }
+
     private sealed class SynchronousProgress<T>(Action<T> report) : IProgress<T>
     {
         public void Report(T value) => report(value);
@@ -158,10 +316,34 @@ public sealed class YouTubeMusicTests : IDisposable
         public int Resolved, Downloads;
         public string? Escape;
         public bool Available => true;
-        public Task<string> ReadAsync(string url, CancellationToken cancellation) => Task.FromResult(json);
+        public Dictionary<string, string> Pages { get; } = new(StringComparer.Ordinal);
+        public bool Offline;
+        public int Reads;
+
+        public Task<string> ReadAsync(string url, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            Reads++;
+            if (Offline)
+                throw new YouTubeException("ERROR: Unable to download API page: [Errno 11001] getaddrinfo failed");
+            return Task.FromResult(Pages.TryGetValue(url, out string? page) ? page : json);
+        }
+
+        public Task<string> ListAsync(string url, int limit, CancellationToken cancellation)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            if (Offline)
+                throw new YouTubeException("ERROR: Unable to download API page: [Errno 11001] getaddrinfo failed");
+            foreach (var (prefix, page) in Pages)
+                if (url.StartsWith(prefix, StringComparison.Ordinal))
+                    return Task.FromResult(page);
+            return Task.FromResult("""{"_type": "playlist", "entries": []}""");
+        }
 
         public Task<string> ResolveAudioAsync(string videoId, CancellationToken cancellation)
         {
+            if (Offline)
+                throw new YouTubeException("ERROR: Unable to download webpage: [Errno 11001] getaddrinfo failed");
             Resolved++;
             return Task.FromResult($"https://stream.example/{videoId}?expire=4102444800");
         }

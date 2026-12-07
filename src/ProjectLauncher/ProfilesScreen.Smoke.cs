@@ -393,6 +393,7 @@ public partial class ProfilesScreen
             await CheckXmbMusic();
             await CheckYouTubeMusic();
             await CheckShelf();
+            await CheckGameSoundtracks();
             await CheckMetadataBatch();
             await CheckSteamImport();
             await CheckEpicImport();
@@ -1516,6 +1517,145 @@ public partial class ProfilesScreen
             _database.Music.DeleteAlbum(album.Id);
             YouTubeBackendOverride = null;
             await Press("MusicBack");
+        }
+
+        // Soundtracks of a game: the details of every interface lead to the search; results are previewed, chosen,
+        // confirmed, classified and associated. The fake answers like yt-dlp, so no network is needed.
+        async Task CheckGameSoundtracks()
+        {
+            var profile = _store.GetActiveProfile()!;
+            string tone = Path.Combine(_dataDirectory, "MusicFixture", "youtube-tone.wav");
+            var fake = new SmokeYouTube(tone, MusicCover(Colors.Purple).SavePngToBuffer());
+            YouTubeBackendOverride = fake;
+            SoundtrackSearchOverride = new SoundtrackSearch([new YouTubeSoundtrackProvider(fake)]);
+            int albumsBefore = _database.Music.Albums().Count;
+            async Task Until(Func<bool> condition)
+            {
+                for (int wait = 0; wait < 200 && !condition(); wait++)
+                    await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            }
+            T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_content).Single(node => node.Name == name);
+            async Task Press(string name)
+            {
+                Find<Button>(name).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+
+            // Every interface's details offer the soundtracks.
+            ShowGrid(profile);
+            await Frame();
+            await OpenInterfaceDetails();
+            Require(FindChildrenIn<Button>(_content).Any(button => button.Name == "GameSoundtracks"), "the Grid game details offer its soundtracks");
+            string title = FindChildrenIn<Label>(_content).Skip(1).First().Text;
+            var game = _library.ListAll(profile.Id).First(entry => entry.Title == title);
+            foreach (var (name, show) in new (string, Action)[] { ("XMB", () => ShowXmb(profile, null, game.Id)), ("Shelf", () => ShowShelf(profile, game.Platform, game.Id)) })
+            {
+                show();
+                await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
+                var detailsButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "InterfaceDetails");
+                // The Shelf takes the focus for its surface once built; wait for it before moving to the toolbar.
+                for (int wait = 0; wait < 10 && !detailsButton.HasFocus(); wait++)
+                {
+                    detailsButton.GrabFocus();
+                    await Frame();
+                }
+                await Tap((JoyButton)_controls.Confirm);
+                Require(FindChildrenIn<Button>(_content).Any(button => button.Name == "GameSoundtracks"), $"the {name} game details offer its soundtracks");
+            }
+            await Press("GameSoundtracks");
+            Require(Find<Label>("SoundtrackLinkedStatus").Text.Length > 0 && Find<ItemList>("SoundtrackLinked").ItemCount == 0 && Find<Button>("SoundtrackSearchOpen").HasFocus(),
+                "a game without soundtracks explains how to add one");
+
+            await Press("SoundtrackSearchOpen");
+            var results = Find<ItemList>("SoundtrackResults");
+            Require(Find<LineEdit>("SoundtrackQuery").Text.StartsWith(game.Title), "the search starts from the game's title");
+            await Until(() => results.ItemCount >= 2);
+            Require(results.ItemCount == 2 && results.GetItemText(0).Contains(T("oficial", "official")) && !results.GetItemText(1).Contains(T("oficial", "official")),
+                "several candidates are listed, the verified official album first");
+            Require(_database.Music.Albums().Count == albumsBefore, "searching imports nothing");
+            var tracks = Find<ItemList>("SoundtrackTracks");
+            await Until(() => tracks.ItemCount == 2);
+            Require(tracks.ItemCount == 2 && Find<Label>("SoundtrackDetail").Text.Contains("https://www.youtube.com/playlist?list=OLAK5uy_"),
+                "the album shows its songs, source and original link");
+
+            // Preview a song, then choose both results.
+            tracks.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _soundtrackPreview is { Active: true });
+            Require(_soundtrackPreview is { Active: true } && !_music.Playing, "a song can be previewed before importing, without the library player");
+            await Press("SoundtrackPreviewStop");
+            Require(_soundtrackPreview is { Active: false }, "the preview stops");
+            results.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadDown);
+            await Until(() => tracks.ItemCount == 2 && !tracks.GetItemText(0).Contains("…"));
+            await Press("SoundtrackChoose");
+            Require(results.GetItemText(0).StartsWith("✓") && results.GetItemText(1).StartsWith("✓") && Find<Button>("SoundtrackImport").Text.Contains("2"),
+                "one or more soundtracks are chosen with Confirm or Choose");
+
+            await Press("SoundtrackImport");
+            var confirm = Dialog("SoundtrackImportConfirm");
+            await Apply(confirm);
+            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
+            var classify = Dialog("MusicClassify");
+            Require(FindChildrenIn<OptionButton>(classify).All(kind => kind.Selected == (int)MusicKind.Game), "a game's soundtracks are proposed as game soundtracks");
+            await Apply(classify);
+            await Until(() => _content.GetChildren().Count > 0 && FindChildrenIn<ItemList>(_content).Any(list => list.Name == "SoundtrackLinked"));
+            var linked = _database.Music.GameAlbums(game.Id);
+            Require(linked.Count == 2 && linked.All(album => album.Kind == MusicKind.Game) && Find<ItemList>("SoundtrackLinked").ItemCount == 2
+                && _database.Music.Albums().Count == albumsBefore + 2, "the confirmed soundtracks are imported and associated with the game");
+
+            // Searching again marks them, and choosing one again does not duplicate it.
+            await Press("SoundtrackSearchOpen");
+            results = Find<ItemList>("SoundtrackResults");
+            await Until(() => results.ItemCount >= 2);
+            Require(results.GetItemText(0).Contains(T("ya asociada", "already associated")), "results already in the library are marked");
+            results.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Press("SoundtrackImport");
+            await Apply(Dialog("SoundtrackImportConfirm"));
+            await Until(() => FindChildrenIn<ItemList>(_content).Any(list => list.Name == "SoundtrackLinked"));
+            Require(_database.Music.Albums().Count == albumsBefore + 2 && _database.Music.GameAlbums(game.Id).Count == 2, "importing a known soundtrack again does not duplicate it");
+
+            // Cancelling a slow search, and a failing search.
+            await Press("SoundtrackSearchOpen");
+            fake.Delay = 1500;
+            await Press("SoundtrackSearchButton");
+            await Press("SoundtrackCancel");
+            await Until(() => Find<Label>("SoundtrackStatus").Text.Contains(T("cancelada", "cancelled")));
+            Require(Find<Label>("SoundtrackStatus").Text.Contains(T("cancelada", "cancelled")) && Find<ItemList>("SoundtrackResults").ItemCount == 0, "a search can be cancelled");
+            fake.Delay = 0;
+            fake.Offline = true;
+            await Press("SoundtrackSearchButton");
+            await Until(() => Find<Label>("SoundtrackStatus").Text.Contains(T("falló", "failed")));
+            Require(Find<Label>("SoundtrackStatus").Text.Contains("getaddrinfo"), $"a connection problem is explained ({Find<Label>("SoundtrackStatus").Text})");
+            fake.Offline = false;
+            await Press("SoundtrackSearchBack");
+
+            // Removing an association keeps the album; associating it again from the library restores it.
+            var list = Find<ItemList>("SoundtrackLinked");
+            list.Select(0);
+            list.EmitSignal(ItemList.SignalName.ItemSelected, 0);
+            long removed = _database.Music.GameAlbums(game.Id)[0].Id;
+            await Press("SoundtrackUnlink");
+            await Apply(Dialog("SoundtrackUnlinkConfirm"));
+            Require(_database.Music.GameAlbums(game.Id).Count == 1 && _database.Music.Album(removed) is not null, "removing an association keeps the album in the library");
+            await Press("SoundtrackLinkExisting");
+            var link = Dialog("SoundtrackLinkDialog");
+            var choice = FindChildrenIn<OptionButton>(link).Single();
+            var options = _database.Music.Albums().Where(album => album.Id != _database.Music.GameAlbums(game.Id)[0].Id).ToArray();
+            choice.Select(Array.FindIndex(options, album => album.Id == removed));
+            await Apply(link);
+            Require(_database.Music.GameAlbums(game.Id).Any(album => album.Id == removed), "an album already in the library is associated again");
+            await Press("SoundtrackBack");
+            Require(FindChildrenIn<Button>(_content).Any(button => button.Name == "GameSoundtracks"), "Back returns to the game details");
+
+            foreach (var album in _database.Music.GameAlbums(game.Id))
+                _database.Music.DeleteAlbum(album.Id);
+            YouTubeBackendOverride = null;
+            SoundtrackSearchOverride = null;
+            ShowXmb(profile);
+            await Frame();
         }
 
         Image MusicCover(Color color)
@@ -2813,12 +2953,49 @@ public partial class ProfilesScreen
         public int Resolved, Downloads;
         public bool Available => true;
 
-        public Task<string> ReadAsync(string url, CancellationToken cancellation) => Task.FromResult("""
+        public int Delay;
+        public bool Offline;
+
+        private async Task Wait(CancellationToken cancellation)
+        {
+            if (Delay > 0)
+                await Task.Delay(Delay, cancellation);
+            if (Offline)
+                throw new YouTubeException("ERROR: Unable to download API page: [Errno 11001] getaddrinfo failed");
+        }
+
+        public async Task<string> ReadAsync(string url, CancellationToken cancellation)
+        {
+            await Wait(cancellation);
+            if (url.Contains("MPREb_", StringComparison.Ordinal))
+                return """
+                    {"_type": "playlist", "title": "Album - Smoke Quest Original Soundtrack", "webpage_url": "https://www.youtube.com/playlist?list=OLAK5uy_smokeofficial0001",
+                     "entries": [{"id": "SmokeTrack3", "title": "Title Screen", "duration": 2, "channel": "Smoke Composer - Topic"},
+                                 {"id": "SmokeTrack4", "title": "Overworld", "duration": 2, "channel": "Smoke Composer - Topic"}]}
+                    """;
+            if (url.Contains("PLsmokefanlist", StringComparison.Ordinal))
+                return """
+                    {"_type": "playlist", "title": "Smoke Quest OST piano covers", "channel": "Fan Pianist",
+                     "entries": [{"id": "SmokeTrack5", "title": "Title Screen (piano)", "duration": 2},
+                                 {"id": "SmokeTrack6", "title": "Overworld (piano)", "duration": 2}]}
+                    """;
+            return Starfall;
+        }
+
+        public async Task<string> ListAsync(string url, int limit, CancellationToken cancellation)
+        {
+            await Wait(cancellation);
+            return url.StartsWith("https://music.youtube.com/search", StringComparison.Ordinal)
+                ? """{"_type": "playlist", "entries": [{"_type": "url", "url": "https://music.youtube.com/browse/MPREb_SmokeOfficial1"}]}"""
+                : """{"_type": "playlist", "entries": [{"_type": "url", "url": "https://www.youtube.com/playlist?list=PLsmokefanlist01", "title": "Smoke Quest OST piano covers", "channel": "Fan Pianist"}]}""";
+        }
+
+        private const string Starfall = """
             {"_type": "playlist", "title": "Album - Starfall Original Soundtrack", "channel": "Nova Composer - Topic",
              "thumbnails": [{"url": "https://i.ytimg.com/starfall.jpg", "width": 544}],
              "entries": [{"id": "SmokeTrack1", "title": "Starfall Overture", "duration": 2},
                          {"id": "SmokeTrack2", "title": "Comet Lullaby", "duration": 2}]}
-            """);
+            """;
 
         public Task<string> ResolveAudioAsync(string videoId, CancellationToken cancellation)
         {

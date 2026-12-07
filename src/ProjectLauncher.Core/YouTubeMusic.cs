@@ -52,6 +52,12 @@ public static partial class YouTubeLinks
             url = $"https://www.youtube.com/playlist?list={list}";
             return true;
         }
+        if (host == "music.youtube.com" && uri.AbsolutePath.StartsWith("/browse/MPREb_", StringComparison.Ordinal)
+            && AlbumPattern().IsMatch(uri.AbsolutePath["/browse/".Length..]))
+        {
+            url = $"https://music.youtube.com/browse/{uri.AbsolutePath["/browse/".Length..]}";
+            return true;
+        }
         string? video = host switch
         {
             "youtu.be" => uri.AbsolutePath.Trim('/'),
@@ -80,6 +86,12 @@ public static partial class YouTubeLinks
     [GeneratedRegex("^[A-Za-z0-9_-]{11}$")]
     private static partial Regex VideoPattern();
 
+    [GeneratedRegex("^MPREb_[A-Za-z0-9_-]{8,40}$")]
+    private static partial Regex AlbumPattern();
+
+    /// <summary>The canonical link stored with an imported album, so the same list is not imported twice.</summary>
+    public static string? SourceOf(string url) => TryNormalize(url, out string normalized) ? normalized : null;
+
     [GeneratedRegex("^(PL|OLAK5uy_|UU|LL|RD|FL|OL|UL)[A-Za-z0-9_-]{8,70}$")]
     private static partial Regex PlaylistPattern();
 }
@@ -91,6 +103,8 @@ public interface IYouTubeBackend
     bool Available { get; }
     /// <summary>The playlist or video as yt-dlp's JSON (flat playlist).</summary>
     Task<string> ReadAsync(string url, CancellationToken cancellation);
+    /// <summary>The first <paramref name="limit"/> entries of a search or channel page, without reading each one.</summary>
+    Task<string> ListAsync(string url, int limit, CancellationToken cancellation);
     /// <summary>A direct link to the best audio stream of a video, for LibVLC to play.</summary>
     Task<string> ResolveAudioAsync(string videoId, CancellationToken cancellation);
     /// <summary>Downloads the best audio of a video to <paramref name="target"/> plus its own extension; returns the file.</summary>
@@ -240,6 +254,8 @@ public sealed class YouTubeMusic(MusicStore store, IYouTubeBackend backend, stri
             string genre = root.TryGetProperty("genres", out var genres) && genres.ValueKind == JsonValueKind.Array
                 ? genres.EnumerateArray().Select(value => value.ValueKind == JsonValueKind.String ? value.GetString() : null).OfType<string>().FirstOrDefault() ?? ""
                 : "";
+            if (playlist && Text(root, "webpage_url") is { } page && YouTubeLinks.TryNormalize(page, out string canonical))
+                url = canonical;
             var proposal = new MusicAlbumProposal(url, albumTitle, Clip(albumArtist, 200), year, Clip(genre, 120),
                 MusicKinds.Suggest(albumTitle, genre, "", tracks.Count), tracks, null, null, null, null);
             string? thumbnail = Thumbnail(root) ?? entries.Select(Thumbnail).FirstOrDefault(link => link is not null)
@@ -300,7 +316,7 @@ public sealed class YouTubeMusic(MusicStore store, IYouTubeBackend backend, stri
         return safe.Length == 0 || safe is "." or ".." ? "_" : safe;
     }
 
-    private static string? ImageExtension(byte[] bytes) => bytes switch
+    public static string? ImageExtension(byte[] bytes) => bytes switch
     {
         [0xFF, 0xD8, 0xFF, ..] => ".jpg",
         [0x89, 0x50, 0x4E, 0x47, ..] => ".png",
@@ -313,7 +329,7 @@ public sealed class YouTubeMusic(MusicStore store, IYouTubeBackend backend, stri
 /// Runs yt-dlp. The launcher keeps its own copy in the data folder, downloaded from the project's releases and checked
 /// against the published SHA-256 sums; no ffmpeg is needed because the audio is kept as YouTube serves it.
 /// </summary>
-public sealed class YtDlpBackend(string executable, HttpClient http) : IYouTubeBackend
+public sealed class YtDlpBackend(string executable, HttpClient http, string? deno = null) : IYouTubeBackend
 {
     public const string ReleaseApi = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest";
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromMinutes(3);
@@ -322,6 +338,14 @@ public sealed class YtDlpBackend(string executable, HttpClient http) : IYouTubeB
     public bool Available => File.Exists(executable);
 
     public static string ManagedPath(string dataFolder) => Path.Combine(dataFolder, "tools", "yt-dlp.exe");
+    /// <summary>Deno lets yt-dlp solve YouTube's JavaScript challenges, so every format stays available. It is optional.</summary>
+    public static string DenoPath(string dataFolder) => Path.Combine(dataFolder, "tools", "deno", "deno.exe");
+    public bool HasDeno => deno is not null && File.Exists(deno);
+
+    public static IReadOnlyList<string> ListArguments(string url, int limit) =>
+        ["--flat-playlist", "--dump-single-json", "--no-warnings", "--ignore-errors", "--playlist-items", $"1:{Math.Clamp(limit, 1, 50)}", "--", url];
+
+    public Task<string> ListAsync(string url, int limit, CancellationToken cancellation) => RunAsync(ListArguments(url, limit), null, cancellation);
 
     public static IReadOnlyList<string> ReadArguments(string url) =>
         ["--flat-playlist", "--dump-single-json", "--no-warnings", "--ignore-errors", "--", url];
@@ -389,6 +413,11 @@ public sealed class YtDlpBackend(string executable, HttpClient http) : IYouTubeB
         };
         start.Environment["PYTHONUTF8"] = "1";
         start.Environment["PYTHONIOENCODING"] = "utf-8";
+        if (HasDeno)
+        {
+            start.ArgumentList.Add("--js-runtimes");
+            start.ArgumentList.Add("deno:" + deno);
+        }
         foreach (string argument in arguments)
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new YouTubeException("yt-dlp could not be started.");
@@ -461,6 +490,37 @@ public sealed class YtDlpBackend(string executable, HttpClient http) : IYouTubeB
         File.Move(part, target, overwrite: true);
         return tag;
     }
+
+    /// <summary>Installs or updates Deno from its latest release, checked against the published SHA-256; returns the tag.</summary>
+    public static async Task<string> InstallDenoAsync(HttpClient http, string target, CancellationToken cancellation = default)
+    {
+        const string asset = "deno-x86_64-pc-windows-msvc.zip";
+        using var release = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/denoland/deno/releases/latest", cancellation).ConfigureAwait(false));
+        string tag = release.RootElement.GetProperty("tag_name").GetString() ?? throw new YouTubeException("The release has no version.");
+        string? Asset(string name) => release.RootElement.GetProperty("assets").EnumerateArray()
+            .Where(item => item.GetProperty("name").GetString() == name).Select(item => item.GetProperty("browser_download_url").GetString()).FirstOrDefault();
+        string zipUrl = Asset(asset) ?? throw new YouTubeException("The release has no Windows build.");
+        string sumUrl = Asset(asset + ".sha256sum") ?? throw new YouTubeException("The release has no checksum.");
+        foreach (string link in new[] { zipUrl, sumUrl })
+            if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.Host != "github.com")
+                throw new YouTubeException("The release links are not from GitHub.");
+        string expected = FirstSum(await http.GetStringAsync(sumUrl, cancellation).ConfigureAwait(false)) ?? throw new YouTubeException("The checksum is unreadable.");
+        byte[] bytes = await http.GetByteArrayAsync(zipUrl, cancellation).ConfigureAwait(false);
+        if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(expected, StringComparison.OrdinalIgnoreCase))
+            throw new YouTubeException("The downloaded Deno does not match its published checksum.");
+        using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
+        var entry = archive.GetEntry("deno.exe") ?? throw new YouTubeException("The archive has no deno.exe.");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        string part = target + ".part";
+        using (var output = File.Create(part))
+        using (var input = entry.Open())
+            await input.CopyToAsync(output, cancellation).ConfigureAwait(false);
+        File.Move(part, target, overwrite: true);
+        return tag;
+    }
+
+    /// <summary>The first SHA-256 in a checksum file, in the sha256sum or the PowerShell Get-FileHash layout.</summary>
+    public static string? FirstSum(string text) => Regex.Match(text, @"\b[0-9A-Fa-f]{64}\b") is { Success: true } match ? match.Value : null;
 
     public static string? ExpectedSum(string sums, string name) => sums.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
         .Select(line => line.Split(' ', 2, StringSplitOptions.TrimEntries))

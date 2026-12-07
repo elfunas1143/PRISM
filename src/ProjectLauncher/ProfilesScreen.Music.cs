@@ -670,7 +670,7 @@ public partial class ProfilesScreen
     }
 
     /// <summary>Every album needs a confirmed kind before it is stored; each starts on the suggestion.</summary>
-    private void ShowMusicClassification(Control opener, IReadOnlyList<MusicAlbumProposal> proposals, Action done)
+    private void ShowMusicClassification(Control opener, IReadOnlyList<MusicAlbumProposal> proposals, Action done, Action<IReadOnlyList<long>>? imported = null)
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicClassify", T("Clasificar antes de importar", "Classify before importing"), opener);
         apply.Text = T("Importar", "Import");
@@ -706,15 +706,14 @@ public partial class ProfilesScreen
         body.AddChild(status);
         apply.Pressed += () =>
         {
-            int imported = 0;
+            var stored = new List<long>();
             for (int index = 0; index < proposals.Count; index++)
             {
                 if (!choices[index].Include.ButtonPressed)
                     continue;
                 try
                 {
-                    _database.Music.Import(proposals[index], kinds[choices[index].Kind.Selected]);
-                    imported++;
+                    stored.Add(_database.Music.Import(proposals[index], kinds[choices[index].Kind.Selected]));
                 }
                 catch (Exception error) when (error is ArgumentException or Microsoft.Data.Sqlite.SqliteException or IOException)
                 {
@@ -722,8 +721,9 @@ public partial class ProfilesScreen
                 }
             }
             dialog.Hide();
+            imported?.Invoke(stored);
             done();
-            GD.Print($"Music import: {imported} album(s)");
+            GD.Print($"Music import: {stored.Count} album(s)");
         };
         SetPreferencesFocus(apply, cancel, [.. fields]);
         OpenPreferencesDialog(dialog, new Vector2I(700, 640), fields.Count > 0 ? fields[0] : apply);

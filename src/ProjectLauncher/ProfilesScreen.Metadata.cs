@@ -95,6 +95,9 @@ public partial class ProfilesScreen
         var history = new Button { Text = T("Historial de partidas", "Session history") };
         _content.AddChild(history);
         history.Pressed += () => ShowSessionHistory(active, game, history);
+        var soundtracks = new Button { Name = "GameSoundtracks", Text = T("Bandas sonoras…", "Soundtracks…") };
+        _content.AddChild(soundtracks);
+        soundtracks.Pressed += () => ShowGameSoundtracks(active, game, () => ShowMetadata(active, game, returnTo));
         if (game.Source == GameSource.Rom)
         {
             var emulatorSummary = new Label { Name = "GameEmulatorSummary", Text = GameEmulatorSummary(game), AutowrapMode = TextServer.AutowrapMode.WordSmart };

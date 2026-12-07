@@ -230,18 +230,26 @@ public sealed class MusicStore
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
         long id;
-        using (var find = new SqliteCommand("SELECT id FROM music_albums WHERE title=$title COLLATE NOCASE AND artist=$artist COLLATE NOCASE LIMIT 1;", connection, transaction))
+        // An album imported from a link is recognised by that link, so importing it again only adds what is missing.
+        string? source = YouTubeLinks.SourceOf(proposal.Folder);
+        using (var find = new SqliteCommand("""
+            SELECT id FROM music_albums WHERE ($source IS NOT NULL AND source=$source)
+                OR (title=$title COLLATE NOCASE AND artist=$artist COLLATE NOCASE AND ($source IS NULL OR source IS NULL))
+            ORDER BY source=$source DESC LIMIT 1;
+            """, connection, transaction))
         {
             find.Parameters.AddWithValue("$title", title);
             find.Parameters.AddWithValue("$artist", artist);
+            find.Parameters.AddWithValue("$source", (object?)source ?? DBNull.Value);
             id = find.ExecuteScalar() is long existing ? existing : 0;
         }
         if (id == 0)
         {
             using var insert = new SqliteCommand("""
-                INSERT INTO music_albums(title, artist, year, genre, kind, cover, back, vinyl, cd, added)
-                VALUES($title, $artist, $year, $genre, $kind, $cover, $back, $vinyl, $cd, $added) RETURNING id;
+                INSERT INTO music_albums(title, artist, year, genre, kind, cover, back, vinyl, cd, added, source)
+                VALUES($title, $artist, $year, $genre, $kind, $cover, $back, $vinyl, $cd, $added, $source) RETURNING id;
                 """, connection, transaction);
+            insert.Parameters.AddWithValue("$source", (object?)source ?? DBNull.Value);
             insert.Parameters.AddWithValue("$title", title);
             insert.Parameters.AddWithValue("$artist", artist);
             insert.Parameters.AddWithValue("$year", Clip(proposal.Year.Trim(), 20));
@@ -258,10 +266,11 @@ public sealed class MusicStore
         {
             // Art found now fills only what the existing album lacks.
             using var update = new SqliteCommand("""
-                UPDATE music_albums SET kind=$kind, cover=COALESCE(cover, $cover), back=COALESCE(back, $back),
+                UPDATE music_albums SET kind=$kind, source=COALESCE(source, $source), cover=COALESCE(cover, $cover), back=COALESCE(back, $back),
                     vinyl=COALESCE(vinyl, $vinyl), cd=COALESCE(cd, $cd) WHERE id=$id;
                 """, connection, transaction);
             update.Parameters.AddWithValue("$id", id);
+            update.Parameters.AddWithValue("$source", (object?)source ?? DBNull.Value);
             update.Parameters.AddWithValue("$kind", (int)kind);
             update.Parameters.AddWithValue("$cover", (object?)cover ?? DBNull.Value);
             update.Parameters.AddWithValue("$back", (object?)back ?? DBNull.Value);
@@ -378,6 +387,77 @@ public sealed class MusicStore
             ("$id", id), ("$title", Required(title, 300)), ("$artist", Clip(artist.Trim())), ("$disc", Math.Clamp(disc, 1, 99)), ("$number", Math.Clamp(number, 0, 9999)));
 
     /// <summary>The measured length, learnt when a song plays if its file did not declare one.</summary>
+    // ---- Sources and games -------------------------------------------------------------------------------------
+
+    /// <summary>The albums already imported from these links, by link.</summary>
+    public IReadOnlyDictionary<string, long> AlbumsBySource(IEnumerable<string> links)
+    {
+        var wanted = links.Select(YouTubeLinks.SourceOf).OfType<string>().Distinct().ToArray();
+        var found = new Dictionary<string, long>(StringComparer.Ordinal);
+        if (wanted.Length == 0)
+            return found;
+        using var connection = _database.Open();
+        foreach (string link in wanted)
+        {
+            using var command = new SqliteCommand("SELECT id FROM music_albums WHERE source=$source;", connection);
+            command.Parameters.AddWithValue("$source", link);
+            if (command.ExecuteScalar() is long id)
+                found[link] = id;
+        }
+        return found;
+    }
+
+    public string? SourceOf(long albumId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT source FROM music_albums WHERE id=$id;", connection);
+        command.Parameters.AddWithValue("$id", albumId);
+        return command.ExecuteScalar() as string;
+    }
+
+    /// <summary>Associates an album with a game; associating it twice changes nothing.</summary>
+    public void LinkGame(long gameId, long albumId) => Execute(
+        "INSERT INTO game_soundtracks(game_id, album_id, added) VALUES($game, $album, $added) ON CONFLICT DO NOTHING;",
+        ("$game", gameId), ("$album", albumId), ("$added", DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+
+    /// <summary>Removes only the association: the album stays in the music library.</summary>
+    public void UnlinkGame(long gameId, long albumId) =>
+        Execute("DELETE FROM game_soundtracks WHERE game_id=$game AND album_id=$album;", ("$game", gameId), ("$album", albumId));
+
+    /// <summary>Moves an association to another game, to correct a wrong match.</summary>
+    public void MoveGameLink(long fromGame, long albumId, long toGame)
+    {
+        LinkGame(toGame, albumId);
+        if (fromGame != toGame)
+            UnlinkGame(fromGame, albumId);
+    }
+
+    public IReadOnlyList<MusicAlbum> GameAlbums(long gameId)
+    {
+        var ids = new List<long>();
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("SELECT album_id FROM game_soundtracks WHERE game_id=$game ORDER BY added, album_id;", connection))
+        {
+            command.Parameters.AddWithValue("$game", gameId);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                ids.Add(reader.GetInt64(0));
+        }
+        return ids.Select(Album).OfType<MusicAlbum>().ToArray();
+    }
+
+    public IReadOnlyList<long> AlbumGames(long albumId)
+    {
+        var ids = new List<long>();
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT game_id FROM game_soundtracks WHERE album_id=$album ORDER BY game_id;", connection);
+        command.Parameters.AddWithValue("$album", albumId);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+            ids.Add(reader.GetInt64(0));
+        return ids;
+    }
+
     /// <summary>Points a song at its new file, for example once a streamed song has been downloaded.</summary>
     public void SetTrackPath(long trackId, string path)
     {
