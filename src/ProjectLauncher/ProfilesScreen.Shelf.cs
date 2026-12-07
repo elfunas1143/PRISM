@@ -172,6 +172,11 @@ public partial class ProfilesScreen
         {
             detailsButton.Disabled = rows.Length == 0;
             detailsButton.Pressed += () => OpenDetails();
+            _inspect = () =>
+            {
+                if (rows.Length > 0)
+                    ShowInspection(profile!, Entries(row)[column], surface);
+            };
         }
         return surface;
 

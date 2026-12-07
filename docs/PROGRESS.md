@@ -293,3 +293,16 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Test.ps1 -Desktop` compiló sin avisos y pasó 86 pruebas .NET. Las nuevas cubren el decodificador GIF (composición con transparencia y eliminación, entrelazado, LZW con códigos crecientes y archivos inválidos), widgets como celdas, copias deduplicadas, rechazo de formatos, rutas ajenas y GIF dañados, limpieza de copias y respaldo. La regresión de mando añadió el reloj, rechazó un archivo que no era imagen y añadió un GIF, comprobando que se anima solo sin Reducir movimiento. También abrió las estadísticas desde el widget y quitó un widget desde Opciones. Pasaron Windows y WebView2.
 - `Package.ps1` generó y verificó `build/portable-033a0374/ProjectLauncher.exe`. Migración 22 → 23 conservando la celda colocada, con integridad y claves foráneas correctas.
 - La fase 4 queda implementada: F4-01 a F4-08 verificados. [Fase 4](PHASE_4.md). Siguiente: fase 5, inspección 3D compartida.
+
+### 2026-12-06 · Fase 5: inspección 3D compartida y formatos físicos
+
+- [Fase 5](PHASE_5.md) desglosada en F5-01 a F5-09.
+- F5-01 a F5-06 implementados:
+  - Contrato de modelos (unidades, orientación, pivotes, superficies y animaciones).
+  - Catálogo de formatos con medidas reales, marcando las aproximadas: jewel, jewel multidisco, DVD, GameCube, Blu-ray de consola, DS, Switch, cartón de N64, folleto digital y caja virtual.
+  - Propuesta automática por plataforma, origen y número de discos, corregible por juego (esquema 24, `game_physical_formats`).
+  - Visor compartido con rotación libre y continua, cuatro vistas, zoom, apertura, extracción disco a disco y lanzamiento desde el soporte extraído. Se abre con X/F4 desde Cuadrícula, Librero y XMB, desde Opciones de la Cuadrícula y desde la ficha.
+  - Folleto y caja virtual con reverso de metadatos y código decorativo no canjeable. Las superficies sin arte quedan vacías y Reducir movimiento aplica las animaciones al instante.
+- `Test.ps1 -Desktop` compiló sin avisos y pasó 89 pruebas .NET (equivalencias y separaciones de formatos, discos, elección manual con respaldo y código decorativo). La regresión de mando abrió la inspección desde XMB, Librero, Cuadrícula y ficha. Comprobó la caja multidisco con dos discos, que el reverso sin arte queda vacío, el giro, las vistas, el zoom, abrir, sacar y guardar el disco, cerrar, volver a la misma selección y cambiar al folleto con metadatos y código. También comprobó que el menú principal cierra la inspección. Revisé capturas reales del visor en escritorio y corregí el tamaño del panel, el fondo, el desbordamiento del texto y el anclaje del reverso.
+- `Package.ps1` generó y verificó `build/portable-907f42e2/ProjectLauncher.exe`. Migración 23 → 24 con integridad y claves foráneas correctas.
+- Pendiente: F5-07 (manuales), F5-08 (GLB/glTF) y F5-09 (variantes y medidas por verificar). Falta la prueba visual en tu pantalla.

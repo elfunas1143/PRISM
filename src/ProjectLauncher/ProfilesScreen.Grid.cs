@@ -269,6 +269,7 @@ public partial class ProfilesScreen
                 detailsButton.Disabled = !hasGames;
                 detailsButton.Pressed += OpenDetails;
             }
+            _inspect = Inspect;
             _viewOptions = opener =>
             {
                 var actions = new List<(string Text, Action Run)>();
@@ -354,6 +355,8 @@ public partial class ProfilesScreen
                 actions.Add((T("Biblioteca de juegos", "Game library"), OpenLibrary));
                 if (hasGames)
                     actions.Add((T("Ficha del juego", "Game details"), OpenDetails));
+                if (byId.ContainsKey(SelectedGame()))
+                    actions.Add((T("Inspeccionar en 3D", "Inspect in 3D"), Inspect));
                 ShowGridOptions(opener, actions);
             };
             surface.Activated += slot =>
@@ -412,6 +415,12 @@ public partial class ProfilesScreen
             if (!byId.TryGetValue(id, out var game))
                 return;
             ShowMetadata(profile!, game, () => Reopen(game.Id));
+        }
+
+        void Inspect()
+        {
+            if (byId.TryGetValue(SelectedGame(), out var game))
+                ShowInspection(profile!, game, _gridSurface?.TileFor(_gridSurface.FocusedSlot ?? 0) ?? (Control)surface);
         }
 
         void OpenLibrary()

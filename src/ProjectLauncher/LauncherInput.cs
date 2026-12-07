@@ -26,7 +26,13 @@ internal static class LauncherInput
         AddShortcut("launcher_interfaces", JoyButton.Back, Key.F2);
         AddShortcut("launcher_view_options", JoyButton.Y, Key.F3);
         ReplaceButton("launcher_view_options", OptionsButton(settings));
+        AddShortcut("launcher_inspect", JoyButton.X, Key.F4);
+        ReplaceButton("launcher_inspect", InspectButton(settings));
     }
+
+    /// <summary>The left face button inspects, unless it confirms or goes back; then the right stick press does.</summary>
+    public static JoyButton InspectButton(ControlPreferences settings) =>
+        settings.Confirm == FaceButton.Left || settings.Back == FaceButton.Left ? JoyButton.RightStick : JoyButton.X;
 
     public static JoyButton OptionsButton(ControlPreferences settings) =>
         settings.Confirm == FaceButton.Top || settings.Back == FaceButton.Top ? JoyButton.LeftStick : JoyButton.Y;

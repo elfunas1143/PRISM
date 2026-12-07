@@ -89,6 +89,9 @@ public partial class ProfilesScreen
         var play = AddPlayButton(active, game, launchStatus, playStats);
         _content.AddChild(launchStatus);
         _content.AddChild(playStats);
+        var inspect = new Button { Name = "InspectGame", Text = T("Inspeccionar en 3D", "Inspect in 3D") };
+        _content.AddChild(inspect);
+        inspect.Pressed += () => ShowInspection(active, game, inspect);
         var history = new Button { Text = T("Historial de partidas", "Session history") };
         _content.AddChild(history);
         history.Pressed += () => ShowSessionHistory(active, game, history);

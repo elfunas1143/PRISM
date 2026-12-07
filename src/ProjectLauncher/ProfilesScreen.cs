@@ -34,6 +34,12 @@ public partial class ProfilesScreen : CenterContainer
             showOptions(GetViewport().GuiGetFocusOwner());
             return;
         }
+        if (input.IsActionPressed("launcher_inspect") && _inspect is { } inspect)
+        {
+            GetViewport().SetInputAsHandled();
+            inspect();
+            return;
+        }
         if (input.IsActionPressed("launcher_interfaces") && _interfaceShortcut && _store.GetActiveProfile() is { } profile)
         {
             GetViewport().SetInputAsHandled();
@@ -362,6 +368,8 @@ public partial class ProfilesScreen : CenterContainer
     {
         _interfaceShortcut = false;
         _viewOptions = null;
+        _inspect = null;
+        CloseInspection();
         if (_interfaceBrowser is not null)
         {
             RemoveChild(_interfaceBrowser);
@@ -385,6 +393,9 @@ public partial class ProfilesScreen : CenterContainer
         Vector2 viewport = GetViewportRect().Size;
         if (_interfaceBrowser is not null)
             _interfaceBrowser.CustomMinimumSize = (viewport - new Vector2(40, 92)).Max(Vector2.Zero);
+        // The screen centres its children at their minimum size, so the inspection asks for the whole window.
+        if (_inspection is not null)
+            _inspection.CustomMinimumSize = viewport;
         Vector2 minimum = _content.GetCombinedMinimumSize();
         float maxHeight = Mathf.Max(1, viewport.Y - 64);
         float scrollbar = minimum.Y > maxHeight ? _form.GetVScrollBar().GetCombinedMinimumSize().X : 0;

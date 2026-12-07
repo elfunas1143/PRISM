@@ -322,6 +322,12 @@ public sealed class LauncherDatabase
         CREATE INDEX grid_cells_game ON grid_cells(game_id);
         CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
         CREATE INDEX grid_cells_widget ON grid_cells(widget_id);
+        """,
+        """
+        CREATE TABLE game_physical_formats (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            format TEXT NOT NULL CHECK(length(format) BETWEEN 1 AND 40)
+        );
         """
     ];
 
@@ -358,6 +364,7 @@ public sealed class LauncherDatabase
         Collections = new GameCollections(this);
         GridLayouts = new GridLayouts(this);
         GridMedia = new GridMedia(this);
+        PhysicalFormats = new PhysicalFormats(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -376,6 +383,7 @@ public sealed class LauncherDatabase
     public GameCollections Collections { get; }
     public GridLayouts GridLayouts { get; }
     public GridMedia GridMedia { get; }
+    public PhysicalFormats PhysicalFormats { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

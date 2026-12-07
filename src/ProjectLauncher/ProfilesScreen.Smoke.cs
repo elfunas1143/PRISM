@@ -1414,6 +1414,108 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser is not null && FindChildrenIn<Label>(_interfaceBrowser).Single(label => label.Name == "XmbSelectedTitle").Text == "LaunchFixture",
                 "Back returns to the launched game in XMB");
+            await CheckInspection();
+        }
+
+        async Task CheckInspection()
+        {
+            var profile = _store.GetActiveProfile()!;
+            string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
+            string rom = Path.Combine(Directory.CreateDirectory(Path.Combine(directory, "Inspection")).FullName, "Inspect Fixture (Disc 1).cue");
+            File.WriteAllText(rom, "Synthetic cue sheet.");
+            _library.Import(new GameImport(GameSource.Rom, rom, "PlayStation", Title: "Inspect Fixture"));
+            var game = _library.ListPage("Inspect Fixture").Entries.Single();
+            _database.Metadata.SaveDetails(game.Id, new GameDetails(DiscCount: "2", Developer: "Fixture Studio", Description: "Synthetic game."));
+            string fixture = Path.Combine(directory, "fixture.png");
+            _database.Resources.Import(game.Id, ResourceKind.FrontCover, fixture);
+            _database.Resources.Import(game.Id, ResourceKind.Disc, fixture);
+            Control Overlay() => GetChildren().OfType<Control>().SingleOrDefault(child => child.Name == "GameInspection" && !child.IsQueuedForDeletion())!;
+            Node3D Part(string name) => FindChildrenIn<Node3D>(Overlay()).Single(node => node.Name == name);
+            Button Action(string name) => FindChildrenIn<Button>(Overlay()).Single(button => button.Name == name);
+            var inspect = (JoyButton)LauncherInput.InspectButton(_controls);
+
+            ShowXmb(profile, "PlayStation", game.Id);
+            await Frame();
+            var xmbFocus = GetViewport().GuiGetFocusOwner();
+            await Tap(inspect);
+            Require(Overlay() is not null && FindChildrenIn<SubViewportContainer>(Overlay()).Single().HasFocus(),
+                "the inspect button opens the shared 3D inspection from XMB with the view focused");
+            Require(Part("Medium1") is not null && Part("Medium2") is not null && Part("FrontCover") is not null
+                && FindChildrenIn<Node3D>(Overlay()).Count(node => node.Name == "DiscLabel") == 2
+                && FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains(T("multidisco", "Multi-disc")),
+                "a two-disc PlayStation game uses the multi-disc jewel case with its cover and every disc inside");
+            Require(!FindChildrenIn<Node3D>(Overlay()).Any(node => node.Name == "BackCover"), "a surface without artwork stays empty");
+            var turntable = Part("InspectionTurntable");
+            await Tap(JoyButton.DpadRight);
+            Require(Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 15), "the D-pad rotates the model freely");
+            await Tap(JoyButton.RightShoulder);
+            await Until(() => Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 180), "a bumper moves to the next preset view");
+            float distance = Part("InspectionCamera").Position.Z;
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 1 });
+            Input.FlushBufferedEvents();
+            await Frame();
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 0 });
+            Input.FlushBufferedEvents();
+            await Frame();
+            Require(Part("InspectionCamera").Position.Z < distance, "a trigger zooms in");
+            Require(Action("InspectionPlay").Disabled, "a physical game cannot launch before its disc is taken out");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, -165), "Confirm opens the case");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Part("Medium1").Position.Z > 0.2f && !Action("InspectionPlay").Disabled, "Confirm takes out the first disc and enables Play");
+            Require(Action("InspectionMedia").Text.Contains('2'), "the next disc of a multi-disc game is offered");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => Part("Medium1").Position.Z < 0.2f, "Back puts the disc away");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, 0), "Back closes the case");
+            await Tap((JoyButton)_controls.Back);
+            Require(Overlay() is null && GetViewport().GuiGetFocusOwner() == xmbFocus && _interfaceBrowser?.Name == "XmbBrowser",
+                "Back leaves the inspection and returns to the same XMB selection");
+
+            ShowShelf(profile, "PlayStation", game.Id);
+            await Frame();
+            await Tap(inspect);
+            Require(Overlay() is not null, "the inspect button opens the inspection from Shelf");
+            await Tap((JoyButton)LauncherInput.OptionsButton(_controls));
+            Require(Action("InspectionOpen").HasFocus(), "Options moves focus to the inspection actions");
+            var formatButton = Action("InspectionFormatButton");
+            formatButton.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
+            var choice = FindChildrenIn<OptionButton>(dialog).Single();
+            Require(choice.HasFocus() && choice.Selected == 0, "the format dialog starts on the automatic proposal");
+            choice.Select(PhysicalFormats.All.ToList().FindIndex(format => format.Key == PhysicalFormats.CodeCardKey) + 1);
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.PhysicalFormats.Assign(game).Manual && Part("DecorativeCode") is Label3D code
+                && code.Text.Contains(PhysicalFormats.DecorativeCode(game.Id)) && Part("BackMetadata") is Label3D back && back.Text.Contains("Fixture Studio")
+                && !Action("InspectionPlay").Disabled && !Action("InspectionOpen").Visible,
+                "a manual format change rebuilds the model as a booklet with metadata, a decorative code and direct play");
+            Action("InspectionClose").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(Overlay() is null && _interfaceBrowser?.Name == "ShelfBrowser", "the Back action closes the inspection in Shelf");
+            _database.PhysicalFormats.Choose(game.Id, null);
+
+            ShowGrid(profile, 0);
+            await Frame();
+            var arrangement = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
+            int slot = arrangement.ToList().FindIndex(item => item?.Game?.Id == game.Id);
+            ShowGrid(profile, slot / GridShape.For(_database.Collections.GetGridPreferences(profile.Id).TileSize).PageCapacity);
+            await Frame();
+            GridTiles().FocusSlot(slot);
+            await Tap(inspect);
+            Require(Overlay() is not null && !_database.PhysicalFormats.Assign(game).Manual, "the inspect button opens the inspection from the Grid");
+            await Tap(JoyButton.Start);
+            Require(Overlay() is null, "the main menu closes the inspection");
+
+            ShowMetadata(profile, game, () => ShowGrid(profile, 0));
+            await Frame();
+            var detailsButton = FindChildrenIn<Button>(_content).Single(button => button.Name == "InspectGame");
+            detailsButton.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(Overlay() is not null, "the details screen opens the inspection");
+            await Tap((JoyButton)_controls.Back);
+            Require(Overlay() is null && detailsButton.HasFocus(), "closing returns to the details button");
         }
 
         async Task CheckEmulators()

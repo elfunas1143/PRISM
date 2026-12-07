@@ -42,3 +42,7 @@ El usuario decidió que Confirmar inicie el juego directamente en Cuadrícula, L
 ## 2026-12-06 · Decodificador GIF propio
 
 Los requisitos piden un decodificador GIF compatible sin fijar biblioteca, y Godot no lee GIF. Se implementa `GifDecoder` en el núcleo: GIF87a/89a, LZW, paletas global y local, transparencia, entrelazado y los tres métodos de eliminación. Tiene límites de tamaño (4096 px por lado, 256 fotogramas y 128 MB decodificados). El formato es público y sus patentes expiraron, así que no añade dependencias ni licencias que validar. Las pruebas generan GIF con un codificador LZW real. La animación cambia el icono de la celda según la duración de cada fotograma, porque `AnimatedTexture` está marcada como obsoleta en Godot 4.6 con el aviso de que no funciona correctamente. Si un recurso animado futuro necesita otro formato, se evaluará entonces.
+
+## 2026-12-06 · Modelos físicos procedurales primero
+
+La fase 5 empieza con modelos procedurales construidos en código a partir de un catálogo de formatos con medidas reales, en lugar de importar recursos externos. El usuario no modela y todavía no hay paquetes con licencia validada. El contrato de nodos, pivotes y superficies ([PHASE_5.md](PHASE_5.md)) es el mismo que deberán cumplir los GLB/glTF oficiales o comunitarios (F5-08), para que el visor no cambie. La equivalencia entre consolas se decide por formato físico y nunca por nombre; las medidas sin comprobar se muestran como aproximadas.

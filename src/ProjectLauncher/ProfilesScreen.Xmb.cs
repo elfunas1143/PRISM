@@ -187,6 +187,11 @@ public partial class ProfilesScreen
         {
             detailsButton.Disabled = platforms.Length == 0;
             detailsButton.Pressed += () => OpenDetails();
+            _inspect = () =>
+            {
+                if (games.Count > 0)
+                    ShowInspection(profile!, games[current], GetViewport().GuiGetFocusOwner() ?? surface);
+            };
         }
         return surface;
 
