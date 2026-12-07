@@ -39,3 +39,15 @@ Librero tridimensional. Requisitos de origen: [INTERFACE_SHELF.md](INTERFACE_SHE
   - F6-11: base decorativa con stickers o pósteres (imagen o GIF animado) y widgets de reloj, último juego y tiempo jugado. Se mueven con la cruceta, se giran con los hombros y se escalan con los gatillos o +/-.
   - F6-12: TV a la izquierda y mueble musical con tocadiscos a la derecha. Su función llega en las fases 8 y 9.
   - F6-13: solo se dibujan las cajas y los estantes del encuadre, con búsqueda binaria; el arte se carga bajo demanda con una caché de 256 texturas; la disposición física se calcula con `AssignMany`.
+- Regresión de mando (sin ventana y en escritorio):
+  - Formato y tamaño real del folleto; panel con Jugar e Inspeccionar caja.
+  - Selección con el ratón a través del panel; zoom con los hombros, recordado; límite de la cámara en el extremo izquierdo.
+  - Jugar con Confirmar y con el botón; inspección con retorno a la misma caja; ficha y retorno.
+  - Colección: nombre vacío rechazado, creación, añadir un juego, quitarlo, renombrarla y eliminarla con confirmación.
+  - Mover juego y estante con el mando; vista y orden de vuelta al automático.
+  - Habitación: material metálico y color de las paredes, con rechazo de una textura inexistente. Iluminación nocturna sin sombras.
+  - Base: reloj movido, girado y escalado con el mando, GIF animado y retirada desde Opciones.
+- `Package.ps1`: `build/portable-55991a1c/ProjectLauncher.exe` verificado.
+- **Fase 6 cerrada el 2026-12-07.**
+  - Pendiente visual: tu revisión en pantalla completa. Las capturas automáticas son de la ventana de prueba de 640 × 360.
+  - Las transiciones animadas de la cámara son una propuesta visual a validar y quedan para el pulido de la fase 12; hoy la cámara salta a la selección, lo que también respeta Reducir movimiento.

@@ -81,3 +81,11 @@ Resuelve la aparente contradicción entre «Confirmar lanza directamente» y «l
 - El Librero tiene un botón para iniciar el juego directamente y otro para inspeccionar la caja. En la inspección se abre la caja, se saca el disco o cartucho y desde ahí se inicia el juego.
 - En Cuadrícula y XMB el juego se abre directamente. Como también muestran cajas 3D, tienen la misma inspección, donde al sacar el disco o cartucho se puede iniciar el juego.
 - Las dos vías conviven: Confirmar lanza y el botón de inspección (X o F4) abre la caja. Ambas acciones están visibles también como botones para el ratón.
+
+## 2026-12-07 · Librero: escala real, folletos de frente y colecciones compartidas
+
+- El Librero usa la misma escala que la inspección (1 unidad = 100 mm). Cada caja toma las medidas efectivas de su formato, incluidas las personalizadas. Todos los estantes comparten el ancho de la fila físicamente más larga y la altura de la caja más alta, más 35 mm de holgura.
+- Las cajas se colocan con el lomo hacia fuera. El folleto digital mide 1,2 mm de grosor y de canto sería casi invisible, así que se coloca de frente mostrando su portada, con su tamaño real.
+- Las colecciones con nombre (`UserCollections`) pertenecen al perfil y no a una interfaz: el Librero las muestra como estantes y la XMB las usará como categorías en la fase 7. Son independientes de las carpetas de la Cuadrícula, que retiran sus juegos de la cuadrícula principal.
+- Los diálogos del Librero devuelven el foco al mueble. El panel flotante solo captura el ratón en sus botones, para no tapar las cajas vecinas.
+- Las texturas propias y los stickers se guardan en el mismo almacén gestionado que las imágenes de la Cuadrícula (`grid-media`), que solo borra los archivos que nada usa.

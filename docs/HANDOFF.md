@@ -2,49 +2,44 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 5 cerrada.** Por indicación del usuario, la sesión se detuvo al terminar la fase 5; la fase 6 no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 6 cerrada.** Por indicación del usuario («continúa hasta la fase 6»), la sesión se detuvo al terminarla; la fase 7 no se ha empezado.
 
 ## Situación
 
-- **Fase actual:** 5 cerrada ([PHASE_5.md](PHASE_5.md)). Siguiente: fase 6, Librero.
+- **Fase actual:** 6 cerrada ([PHASE_6.md](PHASE_6.md)). Siguiente: fase 7, XMB.
 - **Completado y verificado:**
   - Fases 0 y 1, incluida la prueba física del mando.
   - Fase 2, salvo lo bloqueado (ver abajo).
   - Fase 3, salvo F3-10.
-  - Fase 4 completa.
-  - Fase 5 completa: F5-01 a F5-09.
-- **Última tarea completada:** F5-09 (variantes, procedencia de medidas y medidas personalizadas) y las animaciones y el PBR de los GLB de F5-08.
+  - Fases 4, 5 y 6 completas.
+- **Última tarea completada:** Librero completo, F6-03 a F6-13.
 - **En desarrollo:** nada.
 - **Bloqueado:** F3-10 (RetroAchievements, requiere credenciales) y los puntos de fase 2 de abajo.
 - **Decisiones pendientes del usuario:** ninguna.
 - **Errores conocidos:** ninguno abierto.
+- **Pendiente visual del usuario:** revisar el Librero en pantalla completa. Las capturas automáticas son de la ventana de prueba de 640 × 360. La ejecución manual de Godot con `--resolution 1600x900` no llegó a lanzar la regresión: el registro solo tenía la cabecera.
 
-## Siguiente tarea exacta: fase 6, Librero
+## Siguiente tarea exacta: fase 7, XMB
 
-1. Crear `docs/PHASE_6.md` desglosando [INTERFACE_SHELF.md](INTERFACE_SHELF.md):
-   - F6-01 y F6-02 ya están hechos (adelantados en F1-13).
+1. Crear `docs/PHASE_7.md` desglosando [INTERFACE_XMB.md](INTERFACE_XMB.md):
+   - F7-01 y F7-02 ya están hechos (adelantados en F1-13).
    - Pendientes:
-     - Dimensiones reales por formato en las fichas del estante con `PhysicalFormats.Assign`, incluidas las medidas personalizadas. La altura común del estante debe bastar para el formato más alto admitido (hoy, la Big Box de PC con 225 mm).
-     - Juegos físicos que se lanzan solo abriendo la caja y eligiendo el disco o cartucho (reutilizar el visor de `ProfilesScreen.Inspection.cs`). Los digitales usan el folleto.
-     - Colecciones manuales y automáticas como estantes.
-     - Orden manual y automático, y presets de zoom.
-     - Cámara limitada a la habitación, con paredes y suelo en los extremos.
-     - Nombre del estante grabado en la madera y panel flotante de información.
-     - Personalización de color, material y textura del mueble, las paredes y el suelo.
-     - Iluminación personalizable con ciclo de día y noche.
-     - Base decorativa como lienzo de stickers, imágenes, GIF y widgets.
-     - Carga solo de los recursos próximos.
-2. Revisar si «Confirmar lanza directamente» (decisión del 2026-12-06) choca con «los juegos físicos se lanzan solo abriendo la caja» en el Librero. Si choca, consultar al usuario antes de implementar.
-3. Después, fase 7, XMB ([INTERFACE_XMB.md](INTERFACE_XMB.md)).
+     - Iconos de consola o colección con el nombre debajo.
+     - Colecciones manuales y automáticas como categorías: reutilizar `UserCollections` y la vista `ShelfStore.Rows`, que ya combina plataformas y colecciones.
+     - Tras exactamente 3 segundos en un juego: entrada animada de la caja o el folleto 3D, rotación automática lenta hasta la inspección y música opcional del juego (silencio si no hay).
+     - Representación global con excepciones por juego.
+     - Personalización solo de colores y fondo de las ondas.
+     - Reducir movimiento debe afectar a las animaciones sin impedir la navegación.
+     - Lanzamiento directo desde la lista o la inspección, que ya existe.
+     - Las categorías de música y vídeo dependen de las fases 8 y 9.
+2. Para la caja 3D de la presentación, reutilizar los modelos de `ProfilesScreen.Inspection.cs`: conviene extraer la construcción del modelo a una función compartida en lugar de duplicarla.
 
 ## Últimos resultados (2026-12-07, Claude Code, Windows local)
 
-- `Build.ps1 -Restore`: sin avisos.
-- `Test.ps1 -Desktop`: 93/93 pruebas .NET. Regresión de mando sin ventana y en escritorio, Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-3bca9232/ProjectLauncher.exe` verificado.
-- Esquema 26.
-- Detalle en la última entrada de [PROGRESS.md](PROGRESS.md).
-- Pruebas manuales del usuario pendientes: un emulador real, instalar un juego de Epic no instalado y el PDF en Windows 10 1809.
+- `Test.ps1 -Desktop`: sin avisos; 99/99 pruebas .NET; regresión de mando sin ventana y en escritorio; Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-55991a1c/ProjectLauncher.exe` verificado.
+- Esquema 27.
+- Capturas opcionales: definir `PROJECT_LAUNCHER_CAPTURE_DIR` antes de `Test.ps1 -Desktop` guarda `shelf-start.png`, `shelf-night-metal.png` y `shelf-decorate.png`.
 
 ## Pendientes de fase 2
 
@@ -64,7 +59,7 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de la fase 5. Revisar `git status` al empezar.
+Ninguno al cierre de la fase 6. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
@@ -77,7 +72,7 @@ Ninguno al cierre de la fase 5. Revisar `git status` al empezar.
 ## Archivos clave
 
 - Núcleo, en `src/ProjectLauncher.Core/`:
-  - `LauncherDatabase.cs`: migraciones (esquema 26).
+  - `LauncherDatabase.cs`: migraciones (esquema 27).
   - `LauncherBackups.cs`: Reset y respaldos.
   - `LibraryStore.cs`: biblioteca.
   - `ResourceStore.cs`: recursos y `OpenManual`.
@@ -85,9 +80,11 @@ Ninguno al cierre de la fase 5. Revisar `git status` al empezar.
   - `PhysicalFormats.cs`: catálogo con clasificación y fuente de las medidas, propuesta por plataforma, región y edición, elección de formato y medidas personalizadas.
   - `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs`: lanzamiento y sesiones.
   - `GameCollections.cs`, `GridLayouts.cs`, `GridMedia.cs` y `GifDecoder.cs`: Cuadrícula.
+  - `ShelfStore.cs`, `ShelfLayout.cs` y `UserCollections.cs`: Librero y colecciones con nombre, compartidas con la XMB.
 - Inspección y manuales: `src/ProjectLauncher/ProfilesScreen.Inspection.cs` (visor, modelos procedurales, `LoadPhysicalModel` y validación GLB) y `ProfilesScreen.Manual.cs` (lector). La acción `launcher_inspect` está en `LauncherInput.cs` y `_inspect` se asigna en Grid, Shelf y Xmb.
 - Cuadrícula: `ProfilesScreen.Grid.cs`, `ProfilesScreen.Folders.cs`, `ProfilesScreen.Widgets.cs`, `ProfilesScreen.Collections.cs`, `GridSurface.cs` y `GridTileButton.cs`.
 - Lanzamiento en la interfaz: `ProfilesScreen.Launch.cs`.
+- Librero: `ProfilesScreen.Shelf.cs`. Contiene la escena, la navegación, los modos de mover y decorar, los diálogos de Opciones y `ShelfLighting`.
 - Regresión: `ProfilesScreen.Smoke.cs`.
   - Tope: 2400 fotogramas.
   - Si termina con «Object was deleted while awaiting a callback» repetido y señal 11, se bloqueó hasta el tope: buscar un bucle (por ejemplo, de tamaño) y no el cierre.

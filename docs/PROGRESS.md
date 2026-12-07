@@ -359,3 +359,19 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - Pasaron Windows y WebView2.
 - **Portable.** `Package.ps1` generó y verificó `build/portable-3bca9232/ProjectLauncher.exe`.
 - **Fase 5 cerrada:** F5-01 a F5-09 verificados. Las medidas aproximadas, los modelos artísticos y la prueba en Windows 10 1809 están en [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md). Siguiente: fase 6, Librero.
+
+### 2026-12-07 · Fase 6: Librero completo
+
+- Decisión del usuario: el Librero tiene un botón para jugar directamente y otro para inspeccionar la caja, desde donde se saca el disco y se juega. En Cuadrícula y XMB el juego se abre directamente y la inspección también permite jugar desde el disco.
+- **Núcleo (esquema 27).**
+  - `ShelfStore`: preferencias validadas, estantes por plataforma y colección, orden de juegos y estantes, y decoración.
+  - `UserCollections`: colecciones manuales y automáticas por perfil.
+  - `ShelfLayout`: disposición física.
+  - `PhysicalFormats.AssignMany`: asignación en bloque.
+- **Escena.** Cajas a tamaño real; los folletos se colocan de frente. La cámara queda limitada a la habitación, con presets de zoom. La caja seleccionada sobresale y un panel flotante ofrece Jugar e Inspeccionar caja.
+- **Opciones.** Vista y orden, mover juego o estante, colecciones, personalizar habitación (color, material y textura), iluminación (intensidad, temperatura, sombras y ciclo de día y noche) y base decorativa (stickers, GIF y widgets). La TV y el mueble musical quedan colocados.
+- **Pruebas.** `Test.ps1 -Desktop` compiló sin avisos y pasó 99/99 pruebas .NET.
+  - Las nuevas `ShelfTests` cubren filas y colecciones, órdenes, movimientos, validación de preferencias y texturas, decoración con límites y respaldo, asignación en bloque, la disposición con una Big Box y una fila de 400 cajas, y la lectura del año.
+  - La regresión de mando, sin ventana y en escritorio, recorre todas las opciones del Librero (detalle en [PHASE_6.md](PHASE_6.md)). Pasaron Windows y WebView2.
+- **Portable.** `Package.ps1` generó y verificó `build/portable-55991a1c/ProjectLauncher.exe`.
+- **Fase 6 cerrada.** Pendiente: tu revisión visual en pantalla completa. Siguiente: fase 7, XMB.
