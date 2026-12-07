@@ -216,6 +216,30 @@ public sealed class ResourceStore
         return GameManual.Open(links.Name, () => PortableResourceEncoding.Open(path, links.OriginalSize), links.OriginalSize, renderer);
     }
 
+    /// <summary>The largest music file the presentation loads whole into memory.</summary>
+    public const long MusicLimit = 64L * 1024 * 1024;
+
+    /// <summary>
+    /// The game's first music file as its lower-case extension and bytes, or null when it has none, its file is missing,
+    /// or it is larger than <see cref="MusicLimit"/>.
+    /// </summary>
+    public (string Extension, byte[] Bytes)? ReadMusic(long gameId)
+    {
+        ImageLinks? links;
+        using (var connection = _database.Open())
+            links = ReadImageLinks(connection, null, gameId, ResourceKind.Music, 0);
+        if (links is null || links.OriginalSize > MusicLimit)
+            return null;
+        VerifyDirectory(_mediaRoot);
+        VerifyDirectory(_objects);
+        if (!Present(links.Original, links.OriginalSize))
+            return null;
+        using var stream = PortableResourceEncoding.Open(Path.Combine(_objects, links.Original), links.OriginalSize);
+        using var copy = new MemoryStream((int)links.OriginalSize);
+        stream.CopyTo(copy);
+        return (Path.GetExtension(links.Name).ToLowerInvariant(), copy.ToArray());
+    }
+
     public int GetManualPage(long profileId, long gameId)
     {
         using var connection = _database.Open();

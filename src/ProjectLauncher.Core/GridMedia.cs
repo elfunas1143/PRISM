@@ -62,7 +62,7 @@ public sealed class GridMedia
         return File.Exists(path) ? path : null;
     }
 
-    /// <summary>Deletes stored images that no widget, base decoration or shelf texture references any more.</summary>
+    /// <summary>Deletes stored images that no widget, base decoration, shelf texture or XMB background references any more.</summary>
     public int PruneUnused()
     {
         if (!Directory.Exists(Folder))
@@ -79,19 +79,38 @@ public sealed class GridMedia
                 while (reader.Read())
                     used.Add(reader.GetString(0));
             }
-            // Shelf textures live in the preferences; an unreadable entry keeps every file rather than risk losing one.
-            using var settings = new SqliteCommand("SELECT settings FROM shelf_preferences;", connection);
-            using var rows = settings.ExecuteReader();
-            while (rows.Read())
+            // Shelf textures and the XMB background live in the preferences; an unreadable entry keeps every file rather
+            // than risk losing one.
+            using (var settings = new SqliteCommand("SELECT settings FROM shelf_preferences;", connection))
+            using (var rows = settings.ExecuteReader())
             {
-                try
+                while (rows.Read())
                 {
-                    if (System.Text.Json.JsonSerializer.Deserialize<ShelfPreferences>(rows.GetString(0)) is { } preferences)
-                        used.UnionWith(preferences.Textures);
+                    try
+                    {
+                        if (System.Text.Json.JsonSerializer.Deserialize<ShelfPreferences>(rows.GetString(0)) is { } preferences)
+                            used.UnionWith(preferences.Textures);
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        return 0;
+                    }
                 }
-                catch (System.Text.Json.JsonException)
+            }
+            using (var settings = new SqliteCommand("SELECT settings FROM xmb_preferences;", connection))
+            using (var rows = settings.ExecuteReader())
+            {
+                while (rows.Read())
                 {
-                    return 0;
+                    try
+                    {
+                        if (System.Text.Json.JsonSerializer.Deserialize<XmbPreferences>(rows.GetString(0))?.BackgroundImage is { } image)
+                            used.Add(image);
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        return 0;
+                    }
                 }
             }
         }

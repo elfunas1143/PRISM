@@ -121,9 +121,10 @@ public sealed class ShelfStore
     /// Every shelf of the profile: one per platform and one per collection, ordered as the profile chose, each with its
     /// games ordered by the profile's game order.
     /// </summary>
-    public IReadOnlyList<ShelfRow> Rows(long profileId)
+    public IReadOnlyList<ShelfRow> Rows(long profileId) => Rows(profileId, GetPreferences(profileId));
+
+    internal IReadOnlyList<ShelfRow> Rows(long profileId, ShelfPreferences preferences)
     {
-        var preferences = GetPreferences(profileId);
         var library = _database.Library.ListAll(profileId);
         var rows = library.GroupBy(game => PlatformKey(game.Platform))
             .Select(group => new ShelfRow(group.Key, group.First().Platform.Trim(), null, group.ToArray()))

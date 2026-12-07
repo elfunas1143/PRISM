@@ -387,6 +387,18 @@ public sealed class LauncherDatabase
             rotation REAL NOT NULL CHECK(rotation BETWEEN -180 AND 180),
             CHECK((kind = 4) = (media IS NOT NULL))
         );
+        """,
+        """
+        CREATE TABLE xmb_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL
+        );
+        CREATE TABLE xmb_game_representations (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            representation INTEGER NOT NULL CHECK(representation BETWEEN 0 AND 2),
+            PRIMARY KEY(profile_id, game_id)
+        );
         """
     ];
 
@@ -426,6 +438,7 @@ public sealed class LauncherDatabase
         PhysicalFormats = new PhysicalFormats(this);
         UserCollections = new UserCollections(this);
         Shelves = new ShelfStore(this);
+        Xmb = new XmbStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -447,6 +460,7 @@ public sealed class LauncherDatabase
     public PhysicalFormats PhysicalFormats { get; }
     public UserCollections UserCollections { get; }
     public ShelfStore Shelves { get; }
+    public XmbStore Xmb { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {
