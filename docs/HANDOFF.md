@@ -9,9 +9,9 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 - **Fase actual:** 4, Cuadrícula funcional. Matriz en [PHASE_4.md](PHASE_4.md). La fase 3 está implementada; F3-10 sigue bloqueado.
 - **Fases 0 y 1:** completas y validadas, incluida la prueba física del mando.
 - **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo).
-- **Última funcionalidad completada:** F4-04 y F4-05, vistas de Cuadrícula (páginas, horizontal y vertical, tres tamaños) y diseño libre por perfil con huecos (esquema 21). Antes: colecciones (F4-03).
+- **Última funcionalidad completada:** F4-06, carpetas manuales y automáticas de Cuadrícula (esquema 22). Antes: vistas y diseño libre (F4-04/05) y colecciones (F4-03).
 - **En desarrollo:** nada a medias.
-- **Siguiente tarea recomendada:** F4-06, carpetas manuales y automáticas (por filtro `GameFilter`) como celdas del diseño, abiertas en ventana o a pantalla completa. `grid_cells` solo guarda juegos: habrá que añadir el tipo de celda o una tabla de carpetas con su posición. Después F4-07 (widgets básicos e imágenes o GIF en celdas).
+- **Siguiente tarea recomendada:** F4-07. Widgets oficiales básicos (reloj, último juego, tiempo jugado) e imágenes o GIF locales como celdas del diseño. Seguir el patrón de las carpetas: tabla propia más una columna en `grid_cells` con CHECK de un solo contenido, y la celda en `GridSurface.Tile`. Godot no decodifica GIF; investigar antes una opción con licencia compatible. Después, cerrar la fase 4 y pasar a la fase 5 (inspección 3D).
 - **Decisiones pendientes del usuario:** ninguna.
 
 ## Pendientes de fase 2
@@ -27,8 +27,8 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Últimos resultados (2026-12-06, Claude Code, Windows local)
 
-- `Test.ps1 -Desktop`: compilación sin avisos; 81/81 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento, emuladores, estadísticas, colecciones, vistas y editor de Cuadrícula); Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-213b5a79/ProjectLauncher.exe` verificado. Migración 20 → 21 sin pérdida.
+- `Test.ps1 -Desktop`: compilación sin avisos; 82/82 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento, emuladores, estadísticas, colecciones, vistas, editor y carpetas de Cuadrícula); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-590e6223/ProjectLauncher.exe` verificado. Migración 21 → 22 conservando celdas.
 - Prueba manual del usuario: lanzamiento real de Steam y Epic, suspensión y retorno, correctos. Pendiente: un emulador real y la instalación de un juego de Epic no instalado.
 - Errores conocidos: ninguno abierto. Lección: nunca pedir a Windows que ejecute el EXE sintético de la regresión (muestra un diálogo modal que bloquea el portable); `GameLauncher` valida la cabecera PE antes de lanzar.
 
@@ -46,7 +46,7 @@ Ninguno tras el último commit. Comprobar con `git status`.
 
 ## Archivos clave
 
-- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs` `GameCollections.cs` y `GridLayouts.cs`: lanzamiento, sesiones, emuladores, colecciones y diseño de Cuadrícula). Cuadrícula: `ProfilesScreen.Grid.cs`, `GridSurface.cs` y `GridTileButton.cs`.
+- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs` `GameCollections.cs` y `GridLayouts.cs`: lanzamiento, sesiones, emuladores, colecciones y diseño de Cuadrícula). Cuadrícula: `ProfilesScreen.Grid.cs`, `ProfilesScreen.Folders.cs`, `ProfilesScreen.Collections.cs` (también el editor de filtros reutilizable), `GridSurface.cs` y `GridTileButton.cs`.
 - Lanzamiento en la interfaz: `src/ProjectLauncher/ProfilesScreen.Launch.cs`; la regresión usa `_sessionPoll` corto y sustituye `_startGame` para registrar enlaces y URI sin abrirlos. Tope de la regresión: 2400 fotogramas. Si la regresión termina con «Object was deleted while awaiting a callback» repetido y señal 11, es que se bloqueó hasta el tope: buscar un bucle (por ejemplo, de tamaño) y no el cierre. Con PowerShell 5.1 cualquier `GD.PushWarning` durante la regresión hace fallar `Test.ps1`: no emitir avisos para errores de validación previstos.
 - Interfaz Godot: `src/ProjectLauncher/ProfilesScreen.*.cs` (clase parcial por pantalla); regresión en `ProfilesScreen.Smoke.cs`.
 - Pruebas: `tests/ProjectLauncher.Tests/`.

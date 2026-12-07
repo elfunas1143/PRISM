@@ -21,7 +21,8 @@ Fuera de esta fase, según [ROADMAP.md](ROADMAP.md): la inspección 3D, las caja
 - F4-08: el selector de interfaces existe desde la fase 1 (Opciones → Cambiar de interfaz) y la regresión lo recorre.
 - F4-03: verificado con pruebas automáticas y regresión de mando. Esquema 20 (`grid_preferences`, que guarda también el modo de navegación y el tamaño de F4-04).
 - F4-04 y F4-05: verificados con pruebas automáticas y regresión de mando en los tres modos y los tres tamaños. Esquema 21 (`grid_cells`).
-- F4-06 y F4-07: pendientes.
+- F4-06: verificado con pruebas automáticas y regresión de mando. Esquema 22 (`grid_folders`, `grid_folder_games` y celdas de carpeta en `grid_cells`).
+- F4-07: pendiente.
 
 ## Decisiones de diseño
 
@@ -29,3 +30,4 @@ Fuera de esta fase, según [ROADMAP.md](ROADMAP.md): la inspección 3D, las caja
 - La Cuadrícula usa un control propio (`GridSurface`) en lugar de `ItemList`, que no admite huecos ni desplazamiento horizontal. Cada celda es un botón y la navegación se calcula por celdas: a lo largo de una línea se toma la siguiente celda enfocable, y al cruzar de línea, la más cercana de la siguiente línea que tenga alguna. Los iconos se cargan cuando la celda se acerca a la zona visible.
 - Cada tamaño fija la forma: pequeño 8 × 4, mediano 6 × 3 y grande 4 × 2. Las columnas (o las filas en horizontal) no dependen del ancho de la ventana, para que las posiciones del diseño sean estables; el tamaño de la celda se ajusta al espacio. Las posiciones son índices lineales: por filas en páginas y vertical, por columnas en horizontal.
 - El diseño libre pertenece a la biblioteca completa (colección Todos los juegos), con uno por perfil. Una colección filtrada se muestra en su propio orden y no se edita. Los juegos sin posición siguen al último colocado, de modo que los nuevos nunca ocupan un hueco elegido por el usuario. En la vista por páginas, la edición muestra la página entera y una página vacía adicional al final. Para mover entre páginas lejanas se recomienda la vista vertical.
+- Las carpetas son celdas del diseño libre de cada perfil. Una carpeta manual contiene los juegos que se le asignan, que salen de la cuadrícula principal; un juego está como mucho en una carpeta manual por perfil. Una carpeta automática guarda un `GameFilter` y solo muestra lo que coincide, sin mover nada. Al convertir una manual en automática o eliminarla, sus juegos vuelven al final de la cuadrícula. Soltar un juego sobre una carpeta manual en el editor lo mete dentro. Las carpetas solo aparecen en la colección Todos los juegos.

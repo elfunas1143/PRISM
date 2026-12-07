@@ -6,11 +6,13 @@ public partial class GridTileButton : Button
     public GridSurface? Surface { get; set; }
     public int Slot { get; set; }
     public long? GameId { get; set; }
+    public long? FolderId { get; set; }
+    public bool Occupied => GameId is not null || FolderId is not null;
     public bool IconLoaded { get; set; }
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (Surface is not { Editing: true } || GameId is null)
+        if (Surface is not { Editing: true } || !Occupied)
             return default;
         SetDragPreview(new Label { Text = Text });
         return Slot;

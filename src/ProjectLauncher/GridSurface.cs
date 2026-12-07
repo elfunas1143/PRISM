@@ -9,7 +9,8 @@ public partial class GridSurface : ScrollContainer
 {
     public enum Side { Up, Down, Left, Right }
 
-    public sealed record Tile(long Id, string Title);
+    /// <summary>A game cell, or a folder cell when <paramref name="Folder"/> is set.</summary>
+    public sealed record Tile(long Id, string Title, bool Folder = false);
 
     private const int Separation = 8;
     private const int CaptionHeight = 40;
@@ -25,6 +26,7 @@ public partial class GridSurface : ScrollContainer
     private int _tileSide;
     private Func<long, Texture2D?> _icon = _ => null;
     private Texture2D? _fallback;
+    private Texture2D? _folderIcon;
 
     public event Action<int>? Focused;
     public event Action<int>? Activated;
@@ -34,8 +36,8 @@ public partial class GridSurface : ScrollContainer
     public bool Editing { get; private set; }
     /// <summary>The slot picked up for moving with the controller, if any.</summary>
     public int? Holding { get; private set; }
-    public int TileCount => _buttons.Count(button => button.GameId is not null);
-    public IReadOnlyList<string> TileTitles => _buttons.Where(button => button.GameId is not null)
+    public int TileCount => _buttons.Count(button => button.Occupied);
+    public IReadOnlyList<string> TileTitles => _buttons.Where(button => button.Occupied)
         .OrderBy(button => button.Slot).Select(button => button.Text).ToArray();
     public int? FocusedSlot => _buttons.FirstOrDefault(button => button.HasFocus())?.Slot;
     public bool ContainsFocus => FocusedSlot is not null;
@@ -55,8 +57,9 @@ public partial class GridSurface : ScrollContainer
 
     /// <summary>Shows <paramref name="slots"/> starting at absolute slot <paramref name="firstSlot"/>; null entries are gaps.</summary>
     public void Configure(IReadOnlyList<Tile?> slots, int firstSlot, GridNavigation mode, GridTileSize size, bool editing,
-        Func<long, Texture2D?> icon, Texture2D fallback)
+        Func<long, Texture2D?> icon, Texture2D fallback, Texture2D? folderIcon = null)
     {
+        _folderIcon = folderIcon;
         _slots = slots;
         _firstSlot = firstSlot;
         _mode = mode;
@@ -82,6 +85,8 @@ public partial class GridSurface : ScrollContainer
 
     public long? GameAt(int slot) => _buttons.FirstOrDefault(button => button.Slot == slot)?.GameId;
 
+    public long? FolderAt(int slot) => _buttons.FirstOrDefault(button => button.Slot == slot)?.FolderId;
+
     public bool CancelHold()
     {
         if (Holding is null)
@@ -99,7 +104,7 @@ public partial class GridSurface : ScrollContainer
             MoveRequested?.Invoke(from, to);
     }
 
-    public Texture2D? TileIcon(int index) => _buttons.Where(button => button.GameId is not null).OrderBy(button => button.Slot)
+    public Texture2D? TileIcon(int index) => _buttons.Where(button => button.Occupied).OrderBy(button => button.Slot)
         .ElementAtOrDefault(index)?.Icon;
 
     private void Rebuild()
@@ -132,8 +137,9 @@ public partial class GridSurface : ScrollContainer
             var tile = index < _slots.Count ? _slots[index] : null;
             var button = new GridTileButton
             {
-                Surface = this, Slot = _firstSlot + index, GameId = tile?.Id, Text = tile?.Title ?? "",
-                Flat = tile is null, ExpandIcon = true, Icon = tile is null ? null : _fallback, IconAlignment = HorizontalAlignment.Center,
+                Surface = this, Slot = _firstSlot + index, GameId = tile is { Folder: false } ? tile.Id : null,
+                FolderId = tile is { Folder: true } ? tile.Id : null, Text = tile?.Title ?? "", IconLoaded = tile is { Folder: true },
+                Flat = tile is null, ExpandIcon = true, Icon = tile is null ? null : tile.Folder ? _folderIcon ?? _fallback : _fallback, IconAlignment = HorizontalAlignment.Center,
                 VerticalIconAlignment = VerticalAlignment.Top, ClipText = true,
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, AutowrapMode = TextServer.AutowrapMode.WordSmart,
                 TooltipText = tile?.Title ?? "", Name = tile is null ? $"GridGap{_firstSlot + index}" : $"GridTile{_firstSlot + index}"
@@ -167,7 +173,7 @@ public partial class GridSurface : ScrollContainer
         ? column * _shape.Rows + row
         : row * _shape.Columns + column;
 
-    private bool Focusable(GridTileButton button) => Editing || button.GameId is not null;
+    private bool Focusable(GridTileButton button) => Editing || button.Occupied;
 
     private GridTileButton? At(int index) => index >= 0 && index < _byIndex.Length ? _byIndex[index] : null;
 
@@ -228,13 +234,13 @@ public partial class GridSurface : ScrollContainer
     {
         if (!Editing)
         {
-            if (button.GameId is not null)
+            if (button.Occupied)
                 Activated?.Invoke(button.Slot);
             return;
         }
         if (Holding is int from)
             RequestMove(from, button.Slot);
-        else if (button.GameId is not null)
+        else if (button.Occupied)
         {
             Holding = button.Slot;
             RefreshHighlight();
@@ -245,7 +251,7 @@ public partial class GridSurface : ScrollContainer
     {
         foreach (var button in _buttons)
         {
-            if (button.GameId is not null)
+            if (button.Occupied)
                 button.Modulate = button.Slot == Holding ? new Color(1f, 0.85f, 0.35f) : Colors.White;
         }
     }

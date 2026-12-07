@@ -385,6 +385,7 @@ public partial class ProfilesScreen
             await CheckGridPagination();
             await CheckGridCollection();
             await CheckGridLayout();
+            await CheckGridFolders();
             await CheckXmb();
             await CheckShelf();
             await CheckMetadataBatch();
@@ -635,22 +636,22 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             var swapped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
-            Require(swapped[2]?.Id == first[0]!.Id && swapped[0]?.Id == first[2]!.Id && GridTiles().FocusedSlot == 2,
+            Require(swapped[2]?.Game?.Id == first[0]!.Game!.Id && swapped[0]?.Game?.Id == first[2]!.Game!.Id && GridTiles().FocusedSlot == 2,
                 "dropping on an occupied cell swaps the games and keeps the moved one focused");
 
             await GridOption("Insertar hueco aquí", "Insert gap here");
             var gapped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
-            Require(gapped[2] is null && gapped[3]?.Id == first[0]!.Id && GridTiles().FocusedSlot == 2,
+            Require(gapped[2] is null && gapped[3]?.Game?.Id == first[0]!.Game!.Id && GridTiles().FocusedSlot == 2,
                 "Options inserts a gap at the focused cell");
             var target = FindChildrenIn<GridTileButton>(_interfaceBrowser!).Single(button => button.Slot == 2);
             target._DropData(Vector2.Zero, 4);
             await Frame();
             var dropped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
-            Require(dropped[2]?.Id == gapped[4]!.Id && dropped[4] is null, "dropping a dragged game on a gap moves it there");
+            Require(dropped[2]?.Game?.Id == gapped[4]!.Game!.Id && dropped[4] is null, "dropping a dragged game on a gap moves it there");
             GridTiles().FocusSlot(4);
             await GridOption("Quitar este hueco", "Remove this gap");
             var closed = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
-            Require(closed.Take(dropped.Count - 1).Select(game => game?.Id).SequenceEqual(dropped.Where((_, index) => index != 4).Select(game => game?.Id)),
+            Require(closed.Take(dropped.Count - 1).Select(item => item?.Game?.Id).SequenceEqual(dropped.Where((_, index) => index != 4).Select(item => item?.Game?.Id)),
                 "Options removes the focused gap");
 
             GridTiles().FocusSlot(1);
@@ -663,13 +664,123 @@ public partial class ProfilesScreen
                 "Back finishes editing and stays in the Grid");
             _database.GridLayouts.Move(profile.Id, closed, 0, closed.Count + 2);
             var withGap = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
-            ShowGrid(profile, -1, withGap[1]!.Id);
+            ShowGrid(profile, -1, withGap[1]!.Game!.Id);
             await Frame();
             Require(FindChildrenIn<GridTileButton>(_interfaceBrowser!).Single(button => button.Slot == 0).FocusMode == FocusModeEnum.None,
                 "gaps cannot take focus outside the editor");
             await Tap(JoyButton.DpadLeft);
             Require(GridTiles().FocusedSlot == 1, "left skips a gap at the start of the row");
             _database.GridLayouts.Reset(profile.Id);
+            ShowGrid(profile);
+            await Frame();
+        }
+
+        async Task CheckGridFolders()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var layouts = _database.GridLayouts;
+            GridTileButton Cell(Func<GridTileButton, bool> match) => FindChildrenIn<GridTileButton>(_interfaceBrowser!).First(match);
+            async Task<PopupPanel> NewFolder(string name)
+            {
+                await GridOption("Nueva carpeta", "New folder");
+                var editor = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridFolderEditor" && panel.Visible);
+                var field = FindChildrenIn<LineEdit>(editor).Single(edit => edit.Name == "GridFolderName");
+                Require(field.HasFocus() && !FindChildrenIn<VBoxContainer>(editor).Single(box => box.Name == "GridFolderFilter").Visible,
+                    "a new folder starts as manual with its name focused");
+                field.Text = name;
+                return editor;
+            }
+            async Task Save(PopupPanel editor)
+            {
+                FindChildrenIn<Button>(editor).Single(button => button.Name == "Apply").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+            }
+
+            ShowGrid(profile, 0);
+            await Frame();
+            var editor = await NewFolder("");
+            await Save(editor);
+            Require(editor.Visible && FindChildrenIn<Label>(editor).Single(label => label.Name == "GridFolderStatus").Text.Length > 0 && layouts.Folders(profile.Id).Count == 0,
+                "a folder needs a name");
+            editor.Hide();
+            editor = await NewFolder("Smoke folder");
+            await Save(editor);
+            var manual = layouts.Folders(profile.Id).Single();
+            int folderSlot = GridTiles().FocusedSlot ?? -1;
+            Require(!manual.Automatic && GridTiles().FolderAt(folderSlot) == manual.Id, "the controller creates a manual folder and focuses it");
+
+            var game = Cell(button => button.GameId is not null);
+            long gameId = game.GameId!.Value;
+            game.GrabFocus();
+            await GridOption("Mover a carpeta", "Move to folder");
+            var move = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridMoveToFolder" && panel.Visible);
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(layouts.FolderGames(profile.Id, manual).Select(item => item.Id).SequenceEqual([gameId])
+                && !FindChildrenIn<GridTileButton>(_interfaceBrowser!).Any(button => button.GameId == gameId),
+                "Move to folder takes the game out of the grid");
+
+            GridTiles().FocusSlot(GridTiles().FolderAt(folderSlot) == manual.Id ? folderSlot
+                : Cell(button => button.FolderId == manual.Id).Slot);
+            await Tap((JoyButton)_controls.Confirm);
+            var view = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridFolderView" && panel.Visible);
+            var inside = FindChildrenIn<GridSurface>(view).Single();
+            Require(inside.TileCount == 1 && inside.ContainsFocus, "Confirm opens a window folder with its game focused");
+            await Tap(JoyButton.DpadDown);
+            var takeOut = FindChildrenIn<Button>(view).Single(button => button.Name == "GridFolderTakeOut");
+            Require(takeOut.HasFocus(), "down from the folder games reaches Take out");
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(layouts.FolderGames(profile.Id, manual).Count == 0, "Take out returns the game to the grid");
+            // The window is rebuilt; its new node may get another name while the old one is being freed.
+            var reopened = GetChildren().OfType<PopupPanel>().Single(panel => panel.Visible
+                && FindChildrenIn<GridSurface>(panel).Any(surface => surface.Name == "GridFolderTiles"));
+            await Tap((JoyButton)_controls.Back);
+            Require(!IsInstanceValid(reopened) || !reopened.Visible, "Back closes the folder window");
+
+            ShowGrid(profile, -1, 0, selectedFolder: manual.Id);
+            await Frame();
+            await GridOption("Editar diseño", "Edit layout");
+            var source = Cell(button => button.GameId is not null);
+            long dropped = source.GameId!.Value;
+            Cell(button => button.FolderId == manual.Id)._DropData(Vector2.Zero, source.Slot);
+            await Frame();
+            Require(layouts.FolderGames(profile.Id, manual).Select(item => item.Id).SequenceEqual([dropped]),
+                "dropping a game on a manual folder puts it inside");
+            await Tap((JoyButton)_controls.Back);
+
+            editor = await NewFolder("Smoke cloud");
+            var kind = FindChildrenIn<OptionButton>(editor).Single(choice => choice.Name == "GridFolderKind");
+            kind.Select(1);
+            kind.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
+            var platform = FindChildrenIn<OptionButton>(editor).Single(choice => choice.Name == "FolderPlatform");
+            Require(platform.IsVisibleInTree(), "an automatic folder shows the filter");
+            platform.Select(Enumerable.Range(0, platform.ItemCount).Single(index => platform.GetItemText(index) == "Cloud"));
+            FindChildrenIn<OptionButton>(editor).Single(choice => choice.Name == "GridFolderOpen").Select(1);
+            await Save(editor);
+            var cloud = layouts.Folders(profile.Id).Single(item => item.Name == "Smoke cloud");
+            Require(cloud is { Automatic: true, FullScreen: true } && GridTiles().FolderAt(GridTiles().FocusedSlot ?? -1) == cloud.Id,
+                "the controller creates an automatic full-screen folder");
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            var expected = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Cloud"] });
+            Require(GridTiles().TileTitles.SequenceEqual(expected.Take(GridShape.For(GridTileSize.Medium).PageCapacity).Select(item => item.Title))
+                && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridCollection").Text.Contains("Smoke cloud"),
+                "a full-screen folder shows the games of its filter");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(GridTiles().FolderAt(GridTiles().FocusedSlot ?? -1) == cloud.Id, "Back returns to the grid with the folder selected");
+
+            await GridOption("Eliminar carpeta", "Delete folder");
+            var confirm = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            confirm.GetOkButton().GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(layouts.Folders(profile.Id).All(item => item.Id != cloud.Id), "Options deletes the focused folder");
+            layouts.DeleteFolder(profile.Id, manual.Id);
+            layouts.Reset(profile.Id);
             ShowGrid(profile);
             await Frame();
         }

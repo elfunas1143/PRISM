@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace ProjectLauncher.Core;
@@ -14,13 +15,31 @@ public sealed record GridShape(int Columns, int Rows)
     };
 }
 
+/// <summary>A Grid folder. Manual folders hold the games put in them; automatic ones show what their filter matches.</summary>
+public sealed record GridFolder(long Id, string Name, GameFilter? Filter, bool FullScreen)
+{
+    public bool Automatic => Filter is not null;
+}
+
+/// <summary>What a Grid cell holds: a game or a folder.</summary>
+public sealed record GridItem(GameEntry? Game, GridFolder? Folder)
+{
+    public static GridItem Of(GameEntry game) => new(game, null);
+    public static GridItem Of(GridFolder folder) => new(null, folder);
+    public string Title => Game?.Title ?? Folder!.Name;
+}
+
+public sealed class InvalidGridFolderException(string field) : ArgumentException($"Invalid folder {field}.", field);
+
 /// <summary>
-/// The free Grid layout of each profile: games keep the slot the user gave them and gaps stay where they were left.
-/// Games without a slot follow the last placed one in the order they are given, so new games never fill a gap.
+/// The free Grid layout of each profile: cells keep the slot the user gave them and gaps stay where they were left.
+/// Items without a slot follow the last placed one, so new games never fill a gap. Games inside a manual folder
+/// leave the main layout; automatic folders are views and move nothing.
 /// </summary>
 public sealed class GridLayouts
 {
     public const int SlotLimit = 999_999;
+    public const int FolderNameLimit = 80;
     private readonly LauncherDatabase _database;
 
     internal GridLayouts(LauncherDatabase database) => _database = database;
@@ -33,29 +52,36 @@ public sealed class GridLayouts
         return (long)command.ExecuteScalar()! == 1;
     }
 
-    /// <summary>Places the games in their saved slots. Null entries are gaps; there are no trailing gaps.</summary>
-    public IReadOnlyList<GameEntry?> Arrange(long profileId, IReadOnlyList<GameEntry> games)
+    /// <summary>Places games and folders in their saved slots. Null entries are gaps; there are no trailing gaps.</summary>
+    public IReadOnlyList<GridItem?> Arrange(long profileId, IReadOnlyList<GameEntry> games)
     {
-        var saved = ReadSlots(profileId);
-        var byId = games.ToDictionary(game => game.Id);
-        var slots = new SortedDictionary<int, GameEntry>();
-        foreach (var (slot, game) in saved)
+        var folders = Folders(profileId);
+        var filed = FiledGames(profileId);
+        var byGame = games.Where(game => !filed.Contains(game.Id)).ToDictionary(game => game.Id);
+        var byFolder = folders.ToDictionary(folder => folder.Id);
+        var slots = new SortedDictionary<int, GridItem>();
+        foreach (var (slot, game, folder) in ReadSlots(profileId))
         {
-            if (byId.TryGetValue(game, out var entry))
-                slots[slot] = entry;
+            if (game is { } gameId && byGame.TryGetValue(gameId, out var entry))
+                slots[slot] = GridItem.Of(entry);
+            else if (folder is { } folderId && byFolder.TryGetValue(folderId, out var item))
+                slots[slot] = GridItem.Of(item);
         }
         int next = slots.Count == 0 ? 0 : slots.Keys.Max() + 1;
-        var placed = slots.Values.Select(game => game.Id).ToHashSet();
-        foreach (var game in games.Where(game => !placed.Contains(game.Id)))
-            slots[next++] = game;
-        var result = new GameEntry?[slots.Count == 0 ? 0 : slots.Keys.Max() + 1];
-        foreach (var (slot, game) in slots)
-            result[slot] = game;
+        var placedGames = slots.Values.Where(item => item.Game is not null).Select(item => item.Game!.Id).ToHashSet();
+        var placedFolders = slots.Values.Where(item => item.Folder is not null).Select(item => item.Folder!.Id).ToHashSet();
+        foreach (var folder in folders.Where(folder => !placedFolders.Contains(folder.Id)))
+            slots[next++] = GridItem.Of(folder);
+        foreach (var game in games.Where(game => byGame.ContainsKey(game.Id) && !placedGames.Contains(game.Id)))
+            slots[next++] = GridItem.Of(game);
+        var result = new GridItem?[slots.Count == 0 ? 0 : slots.Keys.Max() + 1];
+        foreach (var (slot, item) in slots)
+            result[slot] = item;
         return result;
     }
 
-    /// <summary>Moves a game to another slot. An occupied target swaps both games.</summary>
-    public void Move(long profileId, IReadOnlyList<GameEntry?> arrangement, int from, int to)
+    /// <summary>Moves a cell to another slot. An occupied target swaps both cells.</summary>
+    public void Move(long profileId, IReadOnlyList<GridItem?> arrangement, int from, int to)
     {
         if (from < 0 || from >= arrangement.Count || arrangement[from] is null)
             throw new ArgumentOutOfRangeException(nameof(from));
@@ -67,7 +93,7 @@ public sealed class GridLayouts
     }
 
     /// <summary>Opens a gap at a slot, pushing that slot and the following ones forward.</summary>
-    public void InsertGap(long profileId, IReadOnlyList<GameEntry?> arrangement, int slot)
+    public void InsertGap(long profileId, IReadOnlyList<GridItem?> arrangement, int slot)
     {
         if (slot < 0 || slot >= arrangement.Count)
             throw new ArgumentOutOfRangeException(nameof(slot));
@@ -79,7 +105,7 @@ public sealed class GridLayouts
     }
 
     /// <summary>Closes a gap, pulling the following slots back.</summary>
-    public void RemoveGap(long profileId, IReadOnlyList<GameEntry?> arrangement, int slot)
+    public void RemoveGap(long profileId, IReadOnlyList<GridItem?> arrangement, int slot)
     {
         if (slot < 0 || slot >= arrangement.Count || arrangement[slot] is not null)
             throw new ArgumentOutOfRangeException(nameof(slot));
@@ -88,7 +114,7 @@ public sealed class GridLayouts
         Save(profileId, slots);
     }
 
-    /// <summary>Forgets the custom layout so the Grid returns to the collection order.</summary>
+    /// <summary>Forgets the custom positions so the Grid returns to its default order. Folders and their games are kept.</summary>
     public void Reset(long profileId)
     {
         using var connection = _database.Open();
@@ -97,15 +123,174 @@ public sealed class GridLayouts
         command.ExecuteNonQuery();
     }
 
-    private static List<long?> ToList(IReadOnlyList<GameEntry?> arrangement, int length)
+    public IReadOnlyList<GridFolder> Folders(long profileId)
     {
-        var slots = arrangement.Select(game => game?.Id).ToList();
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT id, name, filter, full_screen FROM grid_folders WHERE profile_id=$profile ORDER BY id;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        using var reader = command.ExecuteReader();
+        var folders = new List<GridFolder>();
+        while (reader.Read())
+        {
+            GameFilter? filter = null;
+            if (!reader.IsDBNull(2))
+            {
+                try { filter = GameFilter.FromJson(reader.GetString(2)); }
+                catch (Exception error) when (error is JsonException or ArgumentException) { filter = GameFilter.All; }
+            }
+            folders.Add(new GridFolder(reader.GetInt64(0), reader.GetString(1), filter, reader.GetBoolean(3)));
+        }
+        return folders;
+    }
+
+    /// <summary>
+    /// Creates a folder. With an arrangement and a slot it is placed there when that cell is free; otherwise it goes
+    /// after the last cell.
+    /// </summary>
+    public long CreateFolder(long profileId, string name, GameFilter? filter, bool fullScreen,
+        IReadOnlyList<GridItem?>? arrangement = null, int? slot = null)
+    {
+        name = ValidateName(name);
+        filter = filter?.Normalize();
+        long id;
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("""
+            INSERT INTO grid_folders(profile_id, name, automatic, filter, full_screen) VALUES($profile, $name, $automatic, $filter, $full)
+            RETURNING id;
+            """, connection))
+        {
+            command.Parameters.AddWithValue("$profile", profileId);
+            command.Parameters.AddWithValue("$name", name);
+            command.Parameters.AddWithValue("$automatic", filter is not null);
+            command.Parameters.AddWithValue("$filter", (object?)filter?.ToJson() ?? DBNull.Value);
+            command.Parameters.AddWithValue("$full", fullScreen);
+            id = (long)command.ExecuteScalar()!;
+        }
+        if (arrangement is not null && slot is int at && at is >= 0 and <= SlotLimit && (at >= arrangement.Count || arrangement[at] is null))
+        {
+            var slots = ToList(arrangement, Math.Max(arrangement.Count, at + 1));
+            slots[at] = (null, id);
+            Save(profileId, slots);
+        }
+        return id;
+    }
+
+    public void UpdateFolder(long profileId, long folderId, string name, GameFilter? filter, bool fullScreen)
+    {
+        name = ValidateName(name);
+        filter = filter?.Normalize();
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using (var command = new SqliteCommand("""
+            UPDATE grid_folders SET name=$name, automatic=$automatic, filter=$filter, full_screen=$full
+            WHERE id=$id AND profile_id=$profile;
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue("$id", folderId);
+            command.Parameters.AddWithValue("$profile", profileId);
+            command.Parameters.AddWithValue("$name", name);
+            command.Parameters.AddWithValue("$automatic", filter is not null);
+            command.Parameters.AddWithValue("$filter", (object?)filter?.ToJson() ?? DBNull.Value);
+            command.Parameters.AddWithValue("$full", fullScreen);
+            if (command.ExecuteNonQuery() != 1)
+                throw new KeyNotFoundException();
+        }
+        if (filter is not null)
+        {
+            // An automatic folder holds no games of its own: they return to the main layout.
+            using var release = new SqliteCommand("DELETE FROM grid_folder_games WHERE folder_id=$id;", connection, transaction);
+            release.Parameters.AddWithValue("$id", folderId);
+            release.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    /// <summary>Deletes a folder. The games of a manual folder return to the main layout after the last cell.</summary>
+    public void DeleteFolder(long profileId, long folderId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("DELETE FROM grid_folders WHERE id=$id AND profile_id=$profile;", connection);
+        command.Parameters.AddWithValue("$id", folderId);
+        command.Parameters.AddWithValue("$profile", profileId);
+        if (command.ExecuteNonQuery() != 1)
+            throw new KeyNotFoundException();
+    }
+
+    /// <summary>Puts a game in a manual folder, taking it out of the main layout and of any other folder of the profile.</summary>
+    public void AddToFolder(long profileId, long folderId, long gameId)
+    {
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using (var check = new SqliteCommand("SELECT automatic FROM grid_folders WHERE id=$id AND profile_id=$profile;", connection, transaction))
+        {
+            check.Parameters.AddWithValue("$id", folderId);
+            check.Parameters.AddWithValue("$profile", profileId);
+            if (check.ExecuteScalar() is not long automatic)
+                throw new KeyNotFoundException();
+            if (automatic == 1)
+                throw new InvalidGridFolderException("automatic");
+        }
+        using (var command = new SqliteCommand("""
+            DELETE FROM grid_folder_games WHERE game_id=$game AND folder_id IN (SELECT id FROM grid_folders WHERE profile_id=$profile);
+            DELETE FROM grid_cells WHERE profile_id=$profile AND game_id=$game;
+            INSERT INTO grid_folder_games(folder_id, game_id, position)
+            VALUES($folder, $game, (SELECT coalesce(max(position), -1) + 1 FROM grid_folder_games WHERE folder_id=$folder));
+            """, connection, transaction))
+        {
+            command.Parameters.AddWithValue("$folder", folderId);
+            command.Parameters.AddWithValue("$game", gameId);
+            command.Parameters.AddWithValue("$profile", profileId);
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    /// <summary>Takes a game out of a manual folder; it returns to the main layout after the last cell.</summary>
+    public void RemoveFromFolder(long folderId, long gameId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("DELETE FROM grid_folder_games WHERE folder_id=$folder AND game_id=$game;", connection);
+        command.Parameters.AddWithValue("$folder", folderId);
+        command.Parameters.AddWithValue("$game", gameId);
+        if (command.ExecuteNonQuery() != 1)
+            throw new KeyNotFoundException();
+    }
+
+    /// <summary>The games a folder shows: the ones put in it, or the ones its filter matches.</summary>
+    public IReadOnlyList<GameEntry> FolderGames(long profileId, GridFolder folder)
+    {
+        if (folder.Filter is { } filter)
+            return _database.Collections.List(profileId, filter);
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT game_id FROM grid_folder_games WHERE folder_id=$folder ORDER BY position, game_id;", connection);
+        command.Parameters.AddWithValue("$folder", folder.Id);
+        var order = new List<long>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+                order.Add(reader.GetInt64(0));
+        }
+        var games = _database.Library.ListAll(profileId).ToDictionary(game => game.Id);
+        return order.Where(games.ContainsKey).Select(id => games[id]).ToArray();
+    }
+
+    private static string ValidateName(string name)
+    {
+        name = name.Trim();
+        if (name.Length is < 1 or > FolderNameLimit || name.Any(char.IsControl))
+            throw new InvalidGridFolderException("name");
+        return name;
+    }
+
+    private static List<(long? Game, long? Folder)?> ToList(IReadOnlyList<GridItem?> arrangement, int length)
+    {
+        var slots = arrangement.Select(item => item is null ? null : ((long? Game, long? Folder)?)(item.Game?.Id, item.Folder?.Id)).ToList();
         while (slots.Count < length)
             slots.Add(null);
         return slots;
     }
 
-    private void Save(long profileId, IReadOnlyList<long?> slots)
+    private void Save(long profileId, IReadOnlyList<(long? Game, long? Folder)?> slots)
     {
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -114,30 +299,47 @@ public sealed class GridLayouts
             clear.Parameters.AddWithValue("$profile", profileId);
             clear.ExecuteNonQuery();
         }
-        using var insert = new SqliteCommand("INSERT INTO grid_cells(profile_id, slot, game_id) VALUES($profile, $slot, $game);", connection, transaction);
-        var profile = insert.Parameters.AddWithValue("$profile", profileId);
+        using var insert = new SqliteCommand("INSERT INTO grid_cells(profile_id, slot, game_id, folder_id) VALUES($profile, $slot, $game, $folder);",
+            connection, transaction);
+        insert.Parameters.AddWithValue("$profile", profileId);
         var slotParameter = insert.Parameters.Add("$slot", SqliteType.Integer);
         var game = insert.Parameters.Add("$game", SqliteType.Integer);
+        var folder = insert.Parameters.Add("$folder", SqliteType.Integer);
         for (int slot = 0; slot < slots.Count; slot++)
         {
-            if (slots[slot] is not { } id)
+            if (slots[slot] is not { } cell)
                 continue;
             slotParameter.Value = slot;
-            game.Value = id;
+            game.Value = (object?)cell.Game ?? DBNull.Value;
+            folder.Value = (object?)cell.Folder ?? DBNull.Value;
             insert.ExecuteNonQuery();
         }
         transaction.Commit();
     }
 
-    private List<(int Slot, long Game)> ReadSlots(long profileId)
+    private HashSet<long> FiledGames(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT slot, game_id FROM grid_cells WHERE profile_id=$profile ORDER BY slot;", connection);
+        using var command = new SqliteCommand("""
+            SELECT f.game_id FROM grid_folder_games f JOIN grid_folders g ON g.id=f.folder_id WHERE g.profile_id=$profile;
+            """, connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
-        var slots = new List<(int, long)>();
+        var games = new HashSet<long>();
         while (reader.Read())
-            slots.Add((reader.GetInt32(0), reader.GetInt64(1)));
+            games.Add(reader.GetInt64(0));
+        return games;
+    }
+
+    private List<(int Slot, long? Game, long? Folder)> ReadSlots(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT slot, game_id, folder_id FROM grid_cells WHERE profile_id=$profile ORDER BY slot;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        using var reader = command.ExecuteReader();
+        var slots = new List<(int, long?, long?)>();
+        while (reader.Read())
+            slots.Add((reader.GetInt32(0), reader.IsDBNull(1) ? null : reader.GetInt64(1), reader.IsDBNull(2) ? null : reader.GetInt64(2)));
         return slots;
     }
 }

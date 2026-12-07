@@ -260,6 +260,40 @@ public sealed class LauncherDatabase
             UNIQUE(profile_id, game_id)
         );
         CREATE INDEX grid_cells_game ON grid_cells(game_id);
+        """,
+        """
+        CREATE TABLE grid_folders (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            automatic INTEGER NOT NULL CHECK(automatic IN (0,1)),
+            filter TEXT,
+            full_screen INTEGER NOT NULL CHECK(full_screen IN (0,1)),
+            CHECK((automatic = 1) = (filter IS NOT NULL))
+        );
+        CREATE INDEX grid_folders_profile ON grid_folders(profile_id);
+        CREATE TABLE grid_folder_games (
+            folder_id INTEGER NOT NULL REFERENCES grid_folders(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            PRIMARY KEY(folder_id, game_id)
+        );
+        CREATE INDEX grid_folder_games_game ON grid_folder_games(game_id);
+        CREATE TABLE grid_cells_v2 (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 999999),
+            game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+            folder_id INTEGER REFERENCES grid_folders(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, slot),
+            UNIQUE(profile_id, game_id),
+            UNIQUE(profile_id, folder_id),
+            CHECK((game_id IS NULL) <> (folder_id IS NULL))
+        );
+        INSERT INTO grid_cells_v2(profile_id, slot, game_id) SELECT profile_id, slot, game_id FROM grid_cells;
+        DROP TABLE grid_cells;
+        ALTER TABLE grid_cells_v2 RENAME TO grid_cells;
+        CREATE INDEX grid_cells_game ON grid_cells(game_id);
+        CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
         """
     ];
 

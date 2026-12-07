@@ -73,7 +73,7 @@ public sealed class CollectionTests : IDisposable
         var layouts = database.GridLayouts;
         string?[] Titles(long who = 0) => layouts.Arrange(who == 0 ? profile : who, database.Collections.List(who == 0 ? profile : who, GameFilter.All))
             .Select(game => game?.Title).ToArray();
-        IReadOnlyList<GameEntry?> Current() => layouts.Arrange(profile, database.Collections.List(profile, GameFilter.All));
+        IReadOnlyList<GridItem?> Current() => layouts.Arrange(profile, database.Collections.List(profile, GameFilter.All));
 
         Assert.Equal(["Alpha", "Beta", "Delta", "Gamma"], Titles());
         Assert.False(layouts.IsCustom(profile));
@@ -111,6 +111,61 @@ public sealed class CollectionTests : IDisposable
         Assert.True(layouts.IsCustom(profile));
         Assert.Equal("Gamma", Titles()[1]);
         Assert.Equal((6, 3), (GridShape.For(GridTileSize.Medium).Columns, GridShape.For(GridTileSize.Medium).Rows));
+    }
+
+    [Fact]
+    public void FoldersHoldGamesOrShowAFilter()
+    {
+        var (database, profile, games) = Library();
+        long other = database.Profiles.CreateAndActivate("Other", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid));
+        var layouts = database.GridLayouts;
+        IReadOnlyList<GridItem?> Current(long who = 0) => layouts.Arrange(who == 0 ? profile : who,
+            database.Collections.List(who == 0 ? profile : who, GameFilter.All));
+        string?[] Titles(long who = 0) => Current(who).Select(item => item?.Title).ToArray();
+
+        Assert.Throws<InvalidGridFolderException>(() => layouts.CreateFolder(profile, "  ", null, false));
+        Assert.Throws<InvalidGridFolderException>(() => layouts.CreateFolder(profile, new string('x', 81), null, false));
+        long favorites = layouts.CreateFolder(profile, "Mis favoritos", null, fullScreen: false);
+        Assert.Equal(["Mis favoritos", "Alpha", "Beta", "Delta", "Gamma"], Titles());
+        layouts.AddToFolder(profile, favorites, games["Beta"]);
+        layouts.AddToFolder(profile, favorites, games["Alpha"]);
+        var folder = layouts.Folders(profile).Single();
+        Assert.Equal(["Beta", "Alpha"], layouts.FolderGames(profile, folder).Select(game => game.Title));
+        Assert.Equal(["Mis favoritos", "Delta", "Gamma"], Titles());
+        Assert.Equal(["Alpha", "Beta", "Delta", "Gamma"], Titles(other));
+
+        long racing = layouts.CreateFolder(profile, "Carreras", new GameFilter { Genres = ["Racing"] }, fullScreen: true, Current(), 5);
+        Assert.Equal(["Mis favoritos", "Delta", "Gamma", null, null, "Carreras"], Titles());
+        var automatic = layouts.Folders(profile).Single(item => item.Id == racing);
+        Assert.True(automatic is { Automatic: true, FullScreen: true });
+        Assert.Equal(["Beta"], layouts.FolderGames(profile, automatic).Select(game => game.Title));
+        Assert.Throws<InvalidGridFolderException>(() => layouts.AddToFolder(profile, racing, games["Gamma"]));
+        Assert.Throws<KeyNotFoundException>(() => layouts.AddToFolder(other, favorites, games["Gamma"]));
+
+        long second = layouts.CreateFolder(profile, "Otra", null, false);
+        layouts.AddToFolder(profile, second, games["Alpha"]);
+        Assert.Equal(["Beta"], layouts.FolderGames(profile, layouts.Folders(profile).Single(item => item.Id == favorites)).Select(game => game.Title));
+        layouts.Move(profile, Current(), 5, 1);
+        Assert.Equal(["Mis favoritos", "Carreras", "Gamma", null, null, "Delta", "Otra"], Titles());
+
+        layouts.RemoveFromFolder(favorites, games["Beta"]);
+        Assert.Equal("Beta", Titles()[^1]);
+        Assert.Throws<KeyNotFoundException>(() => layouts.RemoveFromFolder(favorites, games["Beta"]));
+        layouts.UpdateFolder(profile, second, "Plataformas", new GameFilter { Genres = ["Platform"] }, false);
+        Assert.Contains("Alpha", Titles());
+        Assert.Equal(["Alpha", "Gamma"], layouts.FolderGames(profile, layouts.Folders(profile).Single(item => item.Id == second)).Select(game => game.Title));
+        Assert.Throws<KeyNotFoundException>(() => layouts.UpdateFolder(other, second, "x", null, false));
+
+        string backup = Path.Combine(_temp.FullName, "folders" + LauncherBackups.Extension);
+        layouts.AddToFolder(profile, favorites, games["Delta"]);
+        database.Backups.Export(backup);
+        layouts.DeleteFolder(profile, favorites);
+        Assert.Contains("Delta", Titles());
+        Assert.Throws<KeyNotFoundException>(() => layouts.DeleteFolder(profile, favorites));
+        database.Backups.Restore(backup);
+        Assert.Equal(["Delta"], layouts.FolderGames(profile, layouts.Folders(profile).Single(item => item.Id == favorites)).Select(game => game.Title));
+        layouts.Reset(profile);
+        Assert.Equal(["Mis favoritos", "Carreras", "Plataformas", "Alpha", "Beta", "Gamma"], Titles());
     }
 
     private (LauncherDatabase Database, long Profile, Dictionary<string, long> Games) Library()
