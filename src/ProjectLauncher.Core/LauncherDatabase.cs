@@ -202,6 +202,19 @@ public sealed class LauncherDatabase
             id INTEGER PRIMARY KEY CHECK(id=1),
             prefer_portable INTEGER NOT NULL CHECK(prefer_portable IN (0,1))
         );
+        """,
+        """
+        CREATE TABLE game_sessions (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            launched_at INTEGER NOT NULL,
+            observed_from INTEGER,
+            observed_until INTEGER,
+            open INTEGER NOT NULL CHECK(open IN (0,1)),
+            CHECK((observed_from IS NULL) = (observed_until IS NULL) AND (observed_until IS NULL OR observed_until >= observed_from))
+        );
+        CREATE INDEX game_sessions_profile_game ON game_sessions(profile_id, game_id, launched_at);
         """
     ];
 
@@ -233,6 +246,7 @@ public sealed class LauncherDatabase
         Metadata = new MetadataStore(this);
         Steam = new SteamLibrary(this);
         Epic = new EpicLibrary(this);
+        Sessions = new GameSessions(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -246,6 +260,7 @@ public sealed class LauncherDatabase
     public MetadataStore Metadata { get; }
     public SteamLibrary Steam { get; }
     public EpicLibrary Epic { get; }
+    public GameSessions Sessions { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

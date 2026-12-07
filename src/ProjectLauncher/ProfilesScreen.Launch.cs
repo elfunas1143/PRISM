@@ -1,0 +1,188 @@
+using Godot;
+using ProjectLauncher.Core;
+using System.IO;
+
+public partial class ProfilesScreen
+{
+    // The controller regression shortens the interval to finish within its frame budget.
+    private TimeSpan _sessionPoll = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan DirectLaunchGrace = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan StoreLaunchGrace = TimeSpan.FromMinutes(3);
+    private CancellationTokenSource? _sessionCancellation;
+    private string _dataDirectory = "";
+    private bool _gameRunning;
+    private bool _awaitingReturn;
+    private bool _renderSuspended;
+
+    private Button AddPlayButton(LauncherProfile active, GameEntry game, Label status, Label stats)
+    {
+        var plan = GameLauncher.Plan(game);
+        var play = new Button
+        {
+            Name = "PlayGame",
+            Text = plan.Action switch
+            {
+                LaunchAction.Install => game.Source == GameSource.Steam ? T("Instalar en Steam", "Install in Steam") : T("Instalar en Epic Games", "Install in Epic Games"),
+                LaunchAction.OpenLink => T("Abrir enlace", "Open link"),
+                _ => T("Jugar", "Play")
+            }
+        };
+        _content.AddChild(play);
+        stats.Text = PlayStatsSummary(_database.Sessions.Get(active.Id, game.Id));
+        play.Pressed += () => PlayGame(active, game, play, status, () => stats.Text = PlayStatsSummary(_database.Sessions.Get(active.Id, game.Id)));
+        return play;
+    }
+
+    private void PlayGame(LauncherProfile active, GameEntry game, Button opener, Label status, Action refreshStats)
+    {
+        if (_gameRunning)
+        {
+            status.Text = T("Ya hay un juego en curso.", "A game is already running.");
+            return;
+        }
+        LaunchResult result;
+        try
+        {
+            result = GameLauncher.Start(GameLauncher.Plan(game));
+        }
+        catch (Exception error)
+        {
+            LogLaunch(game, null, error.GetType().Name);
+            status.Text = T("No se pudo iniciar el juego. Los detalles están en el registro técnico.",
+                "Could not start the game. Details are in the technical log.");
+            return;
+        }
+        LogLaunch(game, result, result.TechnicalDetail);
+        if (!result.Started)
+        {
+            status.Text = result.Problem switch
+            {
+                LaunchProblem.MissingFile => T("No se encontró el archivo del juego.", "The game file was not found."),
+                LaunchProblem.InvalidExecutable => T("El archivo no es un programa de Windows que se pueda ejecutar.",
+                    "The file is not a Windows program that can run."),
+                LaunchProblem.NeedsEmulator => T("Este juego necesita un emulador configurado. La configuración de emuladores todavía no está disponible.",
+                    "This game needs a configured emulator. Emulator setup is not available yet."),
+                _ => T("No se pudo iniciar el juego. Los detalles están en el registro técnico.",
+                    "Could not start the game. Details are in the technical log.")
+            };
+            return;
+        }
+        if (result.Plan.Action == LaunchAction.Install)
+        {
+            result.Process?.Dispose();
+            status.Text = T("Se abrió la instalación en la tienda.", "The store opened the installation.");
+            return;
+        }
+
+        long session = _database.Sessions.Begin(active.Id, game.Id, DateTimeOffset.UtcNow);
+        if (result.Process is null && result.Plan.WatchFolder is null)
+        {
+            // Links and shortcuts without an observable process count as a launch without a duration.
+            _database.Sessions.Close(session);
+            refreshStats();
+            status.Text = result.Plan.Action == LaunchAction.OpenLink
+                ? T("Enlace abierto en el navegador. Esta partida no tiene duración medible.", "Link opened in the browser. This session has no measurable duration.")
+                : T("Juego iniciado. Esta partida no tiene duración medible.", "Game started. This session has no measurable duration.");
+            _awaitingReturn = true;
+            UpdateRenderState();
+            return;
+        }
+
+        _gameRunning = true;
+        UpdateRenderState();
+        status.Text = T($"En juego: {game.Title}", $"Playing: {game.Title}");
+        var lifetime = _sessionCancellation = new CancellationTokenSource();
+        TimeSpan grace = result.Process is null ? StoreLaunchGrace : DirectLaunchGrace;
+        _ = Task.Run(async () =>
+        {
+            SessionObservation? observed = null;
+            try
+            {
+                observed = await _database.Sessions.TrackAsync(session, result.Process, result.Plan.WatchFolder, grace, _sessionPoll, lifetime.Token);
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Game session tracking unavailable ({error.GetType().Name}).");
+            }
+            finally
+            {
+                result.Process?.Dispose();
+            }
+            if (!lifetime.IsCancellationRequested)
+                Callable.From(() => GameFinished(game, opener, status, refreshStats, observed)).CallDeferred();
+        });
+    }
+
+    private void GameFinished(GameEntry game, Button opener, Label status, Action refreshStats, SessionObservation? observed)
+    {
+        _gameRunning = false;
+        _awaitingReturn = false;
+        UpdateRenderState();
+        if (DisplayServer.GetName() != "headless")
+            DisplayServer.WindowMoveToForeground();
+        if (!IsInstanceValid(opener) || !opener.IsInsideTree())
+            return;
+        refreshStats();
+        status.Text = observed is null
+            ? T($"Terminó {game.Title}. No se observó el juego en ejecución.", $"{game.Title} ended. The game was not observed running.")
+            : T($"Terminó {game.Title}. Duración observada: {FormatPlayTime(observed.Duration)}.",
+                $"{game.Title} ended. Observed time: {FormatPlayTime(observed.Duration)}.");
+        opener.GrabFocus();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusIn)
+            _awaitingReturn = false;
+        if (what is (int)NotificationApplicationFocusIn or (int)NotificationApplicationFocusOut)
+            UpdateRenderState();
+    }
+
+    /// <summary>Stops drawing while a launched game has the foreground, and draws again when the launcher is back.</summary>
+    private void UpdateRenderState()
+    {
+        bool focused = DisplayServer.GetName() == "headless" || DisplayServer.WindowIsFocused();
+        bool suspend = (_gameRunning || _awaitingReturn) && !focused;
+        if (suspend == _renderSuspended)
+            return;
+        _renderSuspended = suspend;
+        RenderingServer.RenderLoopEnabled = !suspend;
+        OS.LowProcessorUsageMode = suspend;
+    }
+
+    private void LogLaunch(GameEntry game, LaunchResult? result, string? detail)
+    {
+        try
+        {
+            string folder = Path.Combine(_dataDirectory, "logs");
+            Directory.CreateDirectory(folder);
+            string line = string.Join(" | ", DateTimeOffset.UtcNow.ToString("O"), $"game {game.Id}", game.Source,
+                result?.Plan.Action.ToString() ?? "Unknown", result?.Problem.ToString() ?? "Exception", detail ?? "-");
+            File.AppendAllText(Path.Combine(folder, "launch.log"), line + System.Environment.NewLine);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Launch log unavailable ({error.GetType().Name}).");
+        }
+    }
+
+    private string PlayStatsSummary(GamePlayStats stats)
+    {
+        if (stats.Launches == 0)
+            return T("Sin partidas registradas.", "No sessions recorded.");
+        string last = stats.LastLaunched!.Value.ToLocalTime().ToString("d", System.Globalization.CultureInfo.GetCultureInfo(
+            _language == LauncherLanguage.Spanish ? "es-ES" : "en-US"));
+        string summary = T($"Tiempo jugado: {FormatPlayTime(stats.Observed)} · Última partida: {last} · Partidas: {stats.Launches}",
+            $"Time played: {FormatPlayTime(stats.Observed)} · Last session: {last} · Sessions: {stats.Launches}");
+        return stats.UnmeasuredLaunches == 0 ? summary
+            : summary + T($" ({stats.UnmeasuredLaunches} sin duración medida)", $" ({stats.UnmeasuredLaunches} without a measured duration)");
+    }
+
+    private string FormatPlayTime(TimeSpan time)
+    {
+        if (time < TimeSpan.FromMinutes(1))
+            return T("menos de 1 min", "under 1 min");
+        long hours = (long)time.TotalHours;
+        return hours == 0 ? $"{time.Minutes} min" : $"{hours} h {time.Minutes} min";
+    }
+}

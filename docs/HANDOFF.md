@@ -6,12 +6,13 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 
 ## Situación
 
-- **Fase actual:** 3, lanzamiento y sesiones. Matriz en [PHASE_3.md](PHASE_3.md).
+- **Fase actual:** 3, lanzamiento y sesiones. Matriz y estado por criterio en [PHASE_3.md](PHASE_3.md).
 - **Fases 0 y 1:** completas y validadas, incluida la prueba física del mando.
-- **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo). Queda abierta solo por esos bloqueos y por proveedores adicionales opcionales.
-- **Última funcionalidad completada:** F2-23, compresión portátil Brotli (commit `d3557cf`).
-- **En desarrollo:** preparación de la fase 3.
-- **Siguiente tarea recomendada:** F3-01, lanzamiento de EXE y accesos directos con registro técnico y error básico.
+- **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo).
+- **Última funcionalidad completada:** primer incremento de fase 3: Jugar en la ficha, EXE/LNK/cloud/Steam/Epic, sesiones observadas (esquema 18), registro técnico, suspensión del renderizado y retorno.
+- **En desarrollo:** nada a medias.
+- **Siguiente tarea recomendada:** F3-04 y F3-05, emuladores (tabla de emuladores por plataforma con uno predeterminado, plantilla de argumentos con la ROM sin pasar por shell, argumentos por juego, pantalla de configuración bilingüe accesible desde Perfiles locales y paso en la regresión). Después F3-09 (estadísticas).
+- **Decisión pendiente del usuario:** F3-08, si Confirmar en Cuadrícula, Librero y XMB debe lanzar el juego directamente (los requisitos de XMB y Librero lo piden) y la ficha pasar a Opciones, o mantener la ficha con Jugar como primera acción.
 
 ## Pendientes de fase 2
 
@@ -26,10 +27,10 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Últimos resultados (2026-12-06, Claude Code, Windows local)
 
-- `Build.ps1 -Restore`: sin avisos ni errores.
-- `Test.ps1 -Desktop`: 64/64 pruebas .NET; regresión de mando sin ventana y en escritorio; Forward+, Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-f85d7db3/ProjectLauncher.exe` verificado. Migración de una copia del esquema 16 al 17 conservando filas, integridad y claves foráneas.
-- Errores conocidos: ninguno abierto.
+- `Test.ps1 -Desktop`: compilación sin avisos; 72/72 pruebas .NET; regresión de mando sin ventana y en escritorio (incluye lanzamiento real desde XMB); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-83afd2d9/ProjectLauncher.exe` verificado. Migración de una copia del esquema 17 al 18 sin pérdida.
+- Prueba manual pendiente: lanzar juegos reales de Steam y Epic y observar la suspensión del renderizado. Ver [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
+- Errores conocidos: ninguno abierto. Lección: nunca pedir a Windows que ejecute el EXE sintético de la regresión (muestra un diálogo modal que bloquea el portable); `GameLauncher` valida la cabecera PE antes de lanzar.
 
 ## Cambios sin confirmar
 
@@ -45,6 +46,7 @@ Ninguno tras el último commit. Comprobar con `git status`.
 
 ## Archivos clave
 
-- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca).
+- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs` y `ProcessObserver.cs`, el lanzamiento y las sesiones).
+- Lanzamiento en la interfaz: `src/ProjectLauncher/ProfilesScreen.Launch.cs`; la regresión usa `_sessionPoll` corto para no agotar sus 1200 fotogramas.
 - Interfaz Godot: `src/ProjectLauncher/ProfilesScreen.*.cs` (clase parcial por pantalla); regresión en `ProfilesScreen.Smoke.cs`.
 - Pruebas: `tests/ProjectLauncher.Tests/`.

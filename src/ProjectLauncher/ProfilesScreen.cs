@@ -70,7 +70,9 @@ public partial class ProfilesScreen : CenterContainer
             string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")
                 ?? Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "data");
             _backupDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(directory)) ?? directory, "backups");
+            _dataDirectory = Path.GetFullPath(directory);
             _database = new LauncherDatabase(Path.Combine(directory, "launcher.sqlite"));
+            _database.Sessions.CloseInterrupted();
             _store = _database.Profiles;
             _library = _database.Library;
             InitializeControls();

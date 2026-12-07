@@ -59,6 +59,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
         using var clear = new SqliteCommand("""
             PRAGMA secure_delete = ON;
             DELETE FROM resource_downloads;
+            DELETE FROM game_sessions;
             DELETE FROM metadata_requests;
             DELETE FROM metadata_preferences;
             DELETE FROM app_state;

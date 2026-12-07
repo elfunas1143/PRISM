@@ -15,6 +15,11 @@ Lanzamiento de juegos EXE, tiendas, emuladores y enlaces cloud, seguimiento de s
 | F3-09 | Mostrar tiempo jugado, última sesión, historial y estadísticas por plataforma | Totales por perfil, sesiones sin duración separadas y conservación en respaldos |
 | F3-10 | Logros y progreso de RetroAchievements cuando el emulador sea compatible | Bloqueado: requiere cuenta y clave de API del usuario |
 
+## Estado
+
+- F3-01, F3-02 y F3-06: verificados con pruebas automáticas y regresión de mando. F3-03: implementado sin verificar con los clientes reales de Steam y Epic; el URI de instalación de Epic no está documentado oficialmente. F3-07: suspensión y retorno implementados; el retorno de foco y selección está verificado, la suspensión con pérdida real de foco queda para la prueba manual.
+- F3-04, F3-05, F3-08 y F3-09: pendientes. F3-10: bloqueado por credenciales.
+
 ## Decisiones de diseño
 
 - La duración se calcula desde la primera vez que se observa el juego en ejecución hasta la última. Si el launcher se cierra durante la partida, se conserva lo observado hasta ese momento. Un lanzamiento sin proceso observable se registra sin duración. Requisito: no inventar duración.

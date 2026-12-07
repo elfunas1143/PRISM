@@ -84,6 +84,11 @@ public partial class ProfilesScreen
         _back = returnTo;
         AddHeading(T("Ficha y metadatos", "Game details and metadata"));
         _content.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        var launchStatus = new Label { Name = "LaunchStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var playStats = new Label { Name = "PlayStats", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var play = AddPlayButton(active, game, launchStatus, playStats);
+        _content.AddChild(launchStatus);
+        _content.AddChild(playStats);
         var personalSummary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         var personalEdit = new Button { Text = T("Mis datos del juego", "My game details") };
         _content.AddChild(personalSummary);
@@ -171,7 +176,7 @@ public partial class ProfilesScreen
         status.AddChild(timer);
         timer.Timeout += Refresh;
         Render(_database.Metadata.Review(game.Id));
-        (matches.Visible ? (Control)matches : lookup).GrabFocus();
+        (matches.Visible ? (Control)matches : play).GrabFocus();
 
         void Refresh()
         {

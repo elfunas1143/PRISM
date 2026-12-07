@@ -110,6 +110,16 @@ public partial class ProfilesScreen
             Require(_database.Metadata.Review(imported.Id)?.State == MetadataState.Waiting, "the assistant default queues an automatic lookup");
             await FocusAndConfirm("Biblioteca de juegos", "Game library");
             await FocusAndConfirm("Ficha y metadatos", "Game details and metadata");
+            var playButton = _content.GetChildren().OfType<Button>().Single(button => button.Name == "PlayGame");
+            Require(playButton.HasFocus() && playButton.Text is "Jugar" or "Play", "the game details open with Play focused");
+            await Tap((JoyButton)_controls.Confirm);
+            var launchStatus = _content.GetChildren().OfType<Label>().Single(label => label.Name == "LaunchStatus");
+            Require(launchStatus.Text.Contains("programa de Windows") || launchStatus.Text.Contains("Windows program"),
+                "a file that is not a program shows a basic error without asking Windows to run it");
+            Require(File.ReadAllText(Path.Combine(directory, "logs", "launch.log")).Contains("InvalidExecutable"),
+                "the failed launch is written to the technical log");
+            Require(_database.Sessions.Get(profile.Id, imported.Id).Launches == 0 && !_gameRunning && RenderingServer.RenderLoopEnabled,
+                "a failed launch records no session and keeps drawing");
             await _database.Metadata.RunNextAsync(new FixtureMetadataProvider());
             await Until(() => _content.GetChildren().OfType<OptionButton>().Any(button => button.Visible && button.ItemCount == 1),
                 "metadata suggestions appear in the game details");
@@ -367,6 +377,7 @@ public partial class ProfilesScreen
             await CheckImageEditor();
             await CheckCoverSplit();
             await CheckPresentationCache();
+            await CheckLaunch();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -981,6 +992,43 @@ public partial class ProfilesScreen
                 Require(part.GetSize() == new Vector2I(width, 12) && part.GetPixel(0, 0).IsEqualApprox(color),
                     $"the stored {kind} has the selected dimensions and pixels");
             }
+        }
+
+        async Task CheckLaunch()
+        {
+            var active = _store.GetActiveProfile()!;
+            string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
+            string folder = Path.Combine(directory, "LaunchFixture");
+            Directory.CreateDirectory(folder);
+            string exe = Path.Combine(folder, "LaunchFixture.exe");
+            File.Copy(Path.Combine(System.Environment.SystemDirectory, "whoami.exe"), exe, overwrite: true);
+            _library.Import(new GameImport(GameSource.Windows, exe, "Windows"));
+            var game = _library.ListPage("LaunchFixture").Entries.Single();
+            _sessionPoll = TimeSpan.FromMilliseconds(100);
+            ShowXmb(active, "Windows", game.Id);
+            await Frame();
+            Require(FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedTitle").Text == "LaunchFixture",
+                "XMB selects the game to launch");
+            await Tap((JoyButton)_controls.Confirm);
+            var play = _content.GetChildren().OfType<Button>().SingleOrDefault(button => button.Name == "PlayGame");
+            Require(play is not null && play.HasFocus() && play.Text is "Jugar" or "Play", "an XMB game opens its details with Play focused");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_gameRunning || _database.Sessions.Get(active.Id, game.Id).Launches == 1, "Play starts a tracked session");
+            for (int wait = 0; wait < 100 && _gameRunning; wait++)
+                await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            await Frame();
+            Require(!_gameRunning && RenderingServer.RenderLoopEnabled && play!.HasFocus(),
+                "the launcher draws again and returns focus to Play when the game ends");
+            var launchStatus = _content.GetChildren().OfType<Label>().Single(label => label.Name == "LaunchStatus");
+            Require(_database.Sessions.Get(active.Id, game.Id) is { Launches: 1, UnmeasuredLaunches: 0 } && launchStatus.Text.Contains("LaunchFixture"),
+                "the session is recorded with its observed time");
+            Require(_content.GetChildren().OfType<Label>().Single(label => label.Name == "PlayStats").Text.Contains(": 1"),
+                "the details show the recorded session");
+            Require(File.ReadAllText(Path.Combine(directory, "logs", "launch.log")).Contains($"game {game.Id} | Windows | Play | None"),
+                "the successful launch is written to the technical log");
+            await Tap((JoyButton)_controls.Back);
+            Require(_interfaceBrowser is not null && FindChildrenIn<Label>(_interfaceBrowser).Single(label => label.Name == "XmbSelectedTitle").Text == "LaunchFixture",
+                "Back returns to the launched game in XMB");
         }
 
         async Task CheckPresentationCache()
