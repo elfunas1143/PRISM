@@ -326,6 +326,10 @@ public sealed class MetadataTests : IDisposable
             using (var legacy = connection.CreateCommand())
             {
                 legacy.CommandText = """
+                    DROP TABLE game_emulator_arguments;
+                    DROP TABLE game_emulator_choice;
+                    DROP TABLE emulator_platforms;
+                    DROP TABLE emulators;
                     DROP TABLE game_sessions;
                     DROP TABLE resource_storage_settings;
                     DROP TABLE artwork_region_overrides;

@@ -391,6 +391,7 @@ public partial class ProfilesScreen
             await CheckCoverSplit();
             await CheckPresentationCache();
             await CheckLaunch();
+            await CheckEmulators();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -1059,6 +1060,72 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser is not null && FindChildrenIn<Label>(_interfaceBrowser).Single(label => label.Name == "XmbSelectedTitle").Text == "LaunchFixture",
                 "Back returns to the launched game in XMB");
+        }
+
+        async Task CheckEmulators()
+        {
+            var active = _store.GetActiveProfile()!;
+            string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
+            string romFolder = Path.Combine(directory, "Emulator ROMs");
+            Directory.CreateDirectory(romFolder);
+            string rom = Path.Combine(romFolder, "Fixture Quest (USA).sfc");
+            File.WriteAllText(rom, "Synthetic ROM.");
+            _library.Import(new GameImport(GameSource.Rom, rom, "Fixture console"));
+            var game = _library.ListPage("Fixture Quest").Entries.Single();
+            string emulatorFolder = Path.Combine(directory, "Fixture emulator");
+            Directory.CreateDirectory(emulatorFolder);
+            string program = Path.Combine(emulatorFolder, "fixture-emu.exe");
+            // cmd.exe stands in for an emulator and exits at once; it only checks that the ROM path arrives intact.
+            File.Copy(Path.Combine(System.Environment.SystemDirectory, "cmd.exe"), program, overwrite: true);
+
+            ShowXmb(active, "Fixture console", game.Id);
+            await Frame();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(LaunchStatusText().Contains("Fixture console") && _database.Sessions.Get(active.Id, game.Id).Launches == 0,
+                "a ROM without an emulator explains where to add one");
+
+            ShowProfiles(active);
+            await FocusAndConfirm("Emuladores", "Emulators");
+            await FocusAndConfirm("Añadir emulador", "Add emulator");
+            LineEdit Field(string name) => FindChildrenIn<LineEdit>(_content).Single(field => field.Name == name);
+            Field("EmulatorName").Text = "Fixture emulator";
+            Field("EmulatorExecutable").Text = Path.Combine(emulatorFolder, "missing.exe");
+            Field("EmulatorArguments").Text = "/c if exist {rom} (exit 0) else (exit 3)";
+            var platformChoice = FindChildrenIn<OptionButton>(_content).Single(choice => choice.TooltipText == "Fixture console");
+            platformChoice.Select(2);
+            await FocusAndConfirm("Guardar", "Save");
+            Require(_database.Emulators.List().Count == 0 && FindChildrenIn<Label>(_content).Single(label => label.Name == "EmulatorStatus").Text.Length > 0,
+                "the emulator editor rejects a missing executable");
+            Field("EmulatorExecutable").Text = program;
+            await FocusAndConfirm("Guardar", "Save");
+            var emulator = _database.Emulators.List().SingleOrDefault();
+            Require(emulator is { Name: "Fixture emulator" } && emulator.Platforms.Single() is { Platform: "Fixture console", IsDefault: true }
+                && _content.GetChildren().OfType<Button>().Any(button => button.Name == "Emulator" + emulator.Id && button.HasFocus()),
+                "the controller saves an emulator as the platform default");
+
+            ShowXmb(active, "Fixture console", game.Id);
+            await Frame();
+            var surface = FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbNavigation");
+            await Tap((JoyButton)_controls.Confirm);
+            for (int wait = 0; wait < 100 && _gameRunning; wait++)
+                await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            await Frame();
+            Require(!_gameRunning && surface.HasFocus() && _database.Sessions.Get(active.Id, game.Id) is { Launches: 1, UnmeasuredLaunches: 0 },
+                "XMB launches the ROM with its emulator and records the session");
+            Require(File.ReadAllText(Path.Combine(directory, "logs", "launch.log")).Contains($"game {game.Id} | Rom | Play | None"),
+                "the emulator launch is written to the technical log");
+
+            await OpenInterfaceDetails();
+            Require(_content.GetChildren().OfType<Label>().Single(label => label.Name == "GameEmulatorSummary").Text.Contains("Fixture emulator"),
+                "the ROM details show the emulator in use");
+            await FocusAndConfirm("Emulador del juego", "Game emulator");
+            var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GameEmulator" && panel.Visible);
+            var (saveEmulator, _) = CheckPreferenceFooter(popup);
+            FindChildrenIn<LineEdit>(popup).Single(field => field.Name == "GameEmulatorArguments").Text = "/c exit 0";
+            saveEmulator.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.Emulators.GetGameArguments(game.Id, emulator!.Id) == "/c exit 0" && _database.Emulators.GetGameEmulator(game.Id) is null,
+                "the controller saves custom arguments for this game and keeps the platform default");
         }
 
         async Task CheckPresentationCache()

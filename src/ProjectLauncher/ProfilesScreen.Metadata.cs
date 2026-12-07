@@ -89,6 +89,14 @@ public partial class ProfilesScreen
         var play = AddPlayButton(active, game, launchStatus, playStats);
         _content.AddChild(launchStatus);
         _content.AddChild(playStats);
+        if (game.Source == GameSource.Rom)
+        {
+            var emulatorSummary = new Label { Name = "GameEmulatorSummary", Text = GameEmulatorSummary(game), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            _content.AddChild(emulatorSummary);
+            var emulatorButton = new Button { Text = T("Emulador del juego", "Game emulator") };
+            _content.AddChild(emulatorButton);
+            emulatorButton.Pressed += () => ShowGameEmulator(game, emulatorButton, emulatorSummary);
+        }
         var personalSummary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         var personalEdit = new Button { Text = T("Mis datos del juego", "My game details") };
         _content.AddChild(personalSummary);

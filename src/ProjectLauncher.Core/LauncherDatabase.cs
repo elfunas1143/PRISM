@@ -215,6 +215,33 @@ public sealed class LauncherDatabase
             CHECK((observed_from IS NULL) = (observed_until IS NULL) AND (observed_until IS NULL OR observed_until >= observed_from))
         );
         CREATE INDEX game_sessions_profile_game ON game_sessions(profile_id, game_id, launched_at);
+        """,
+        """
+        CREATE TABLE emulators (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            name_key TEXT NOT NULL UNIQUE,
+            executable TEXT NOT NULL,
+            arguments TEXT NOT NULL
+        );
+        CREATE TABLE emulator_platforms (
+            emulator_id INTEGER NOT NULL REFERENCES emulators(id) ON DELETE CASCADE,
+            platform TEXT NOT NULL,
+            platform_key TEXT NOT NULL,
+            is_default INTEGER NOT NULL CHECK(is_default IN (0,1)),
+            PRIMARY KEY(emulator_id, platform_key)
+        );
+        CREATE UNIQUE INDEX emulator_platform_default ON emulator_platforms(platform_key) WHERE is_default=1;
+        CREATE TABLE game_emulator_choice (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            emulator_id INTEGER NOT NULL REFERENCES emulators(id) ON DELETE CASCADE
+        );
+        CREATE TABLE game_emulator_arguments (
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            emulator_id INTEGER NOT NULL REFERENCES emulators(id) ON DELETE CASCADE,
+            arguments TEXT NOT NULL,
+            PRIMARY KEY(game_id, emulator_id)
+        );
         """
     ];
 
@@ -247,6 +274,7 @@ public sealed class LauncherDatabase
         Steam = new SteamLibrary(this);
         Epic = new EpicLibrary(this);
         Sessions = new GameSessions(this);
+        Emulators = new EmulatorStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -261,6 +289,7 @@ public sealed class LauncherDatabase
     public SteamLibrary Steam { get; }
     public EpicLibrary Epic { get; }
     public GameSessions Sessions { get; }
+    public EmulatorStore Emulators { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

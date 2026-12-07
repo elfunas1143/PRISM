@@ -9,9 +9,9 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 - **Fase actual:** 3, lanzamiento y sesiones. Matriz y estado por criterio en [PHASE_3.md](PHASE_3.md).
 - **Fases 0 y 1:** completas y validadas, incluida la prueba física del mando.
 - **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo).
-- **Última funcionalidad completada:** F3-08, Confirmar lanza el juego en las tres interfaces y la ficha se abre con el botón Ficha. Antes: Jugar en la ficha, EXE/LNK/cloud/Steam/Epic, sesiones observadas (esquema 18), suspensión y retorno, confirmados por el usuario con juegos reales.
+- **Última funcionalidad completada:** F3-04 y F3-05, emuladores y lanzamiento de ROM (esquema 19). Antes: F3-08, Confirmar lanza en las tres interfaces; sesiones observadas y lanzamiento de EXE/Steam/Epic, confirmados por el usuario.
 - **En desarrollo:** nada a medias.
-- **Siguiente tarea recomendada:** F3-04 y F3-05, emuladores (tabla de emuladores por plataforma con uno predeterminado, plantilla de argumentos con la ROM sin pasar por shell, argumentos por juego, pantalla de configuración bilingüe accesible desde Perfiles locales y paso en la regresión). Después F3-09 (estadísticas).
+- **Siguiente tarea recomendada:** F3-09, estadísticas: historial de sesiones por juego, totales por plataforma y perfil en una pantalla accesible desde Perfiles locales y desde la ficha, separando las partidas sin duración. Después, cerrar la fase 3 y seguir con la fase 4 según ROADMAP.
 - **Decisiones pendientes del usuario:** ninguna.
 
 ## Pendientes de fase 2
@@ -27,8 +27,8 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Últimos resultados (2026-12-06, Claude Code, Windows local)
 
-- `Test.ps1 -Desktop`: compilación sin avisos; 72/72 pruebas .NET; regresión de mando sin ventana y en escritorio (incluye lanzamiento real desde XMB); Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-2a247ad3/ProjectLauncher.exe` verificado (esquema 18).
+- `Test.ps1 -Desktop`: compilación sin avisos; 77/77 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento directo en las tres interfaces y ROM con emulador); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-5a6bcc0f/ProjectLauncher.exe` verificado. Migración de una copia del esquema 18 al 19 sin pérdida.
 - Prueba manual del usuario: lanzamiento real de Steam y Epic, suspensión y retorno, correctos.
 - Errores conocidos: ninguno abierto. Lección: nunca pedir a Windows que ejecute el EXE sintético de la regresión (muestra un diálogo modal que bloquea el portable); `GameLauncher` valida la cabecera PE antes de lanzar.
 
@@ -46,7 +46,7 @@ Ninguno tras el último commit. Comprobar con `git status`.
 
 ## Archivos clave
 
-- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs` y `ProcessObserver.cs`, el lanzamiento y las sesiones).
-- Lanzamiento en la interfaz: `src/ProjectLauncher/ProfilesScreen.Launch.cs`; la regresión usa `_sessionPoll` corto y sustituye `_startGame` para registrar enlaces y URI sin abrirlos. Tope de la regresión: 2400 fotogramas.
+- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs`, el lanzamiento, las sesiones y los emuladores).
+- Lanzamiento en la interfaz: `src/ProjectLauncher/ProfilesScreen.Launch.cs`; la regresión usa `_sessionPoll` corto y sustituye `_startGame` para registrar enlaces y URI sin abrirlos. Tope de la regresión: 2400 fotogramas. Con PowerShell 5.1 cualquier `GD.PushWarning` durante la regresión hace fallar `Test.ps1`: no emitir avisos para errores de validación previstos.
 - Interfaz Godot: `src/ProjectLauncher/ProfilesScreen.*.cs` (clase parcial por pantalla); regresión en `ProfilesScreen.Smoke.cs`.
 - Pruebas: `tests/ProjectLauncher.Tests/`.

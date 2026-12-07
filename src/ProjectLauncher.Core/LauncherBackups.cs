@@ -60,6 +60,9 @@ public sealed class LauncherBackups(LauncherDatabase database)
             PRAGMA secure_delete = ON;
             DELETE FROM resource_downloads;
             DELETE FROM game_sessions;
+            DELETE FROM game_emulator_arguments;
+            DELETE FROM game_emulator_choice;
+            DELETE FROM emulators;
             DELETE FROM metadata_requests;
             DELETE FROM metadata_preferences;
             DELETE FROM app_state;

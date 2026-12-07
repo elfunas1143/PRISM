@@ -25,7 +25,7 @@ public partial class ProfilesScreen
 
     private Button AddPlayButton(LauncherProfile active, GameEntry game, Label status, Label stats)
     {
-        var plan = GameLauncher.Plan(game);
+        var plan = PlanLaunch(game);
         var play = new Button
         {
             Name = "PlayGame",
@@ -52,7 +52,7 @@ public partial class ProfilesScreen
         LaunchResult result;
         try
         {
-            result = _startGame(GameLauncher.Plan(game));
+            result = _startGame(PlanLaunch(game));
         }
         catch (Exception error)
         {
@@ -69,8 +69,10 @@ public partial class ProfilesScreen
                 LaunchProblem.MissingFile => T("No se encontró el archivo del juego.", "The game file was not found."),
                 LaunchProblem.InvalidExecutable => T("El archivo no es un programa de Windows que se pueda ejecutar.",
                     "The file is not a Windows program that can run."),
-                LaunchProblem.NeedsEmulator => T("Este juego necesita un emulador configurado. La configuración de emuladores todavía no está disponible.",
-                    "This game needs a configured emulator. Emulator setup is not available yet."),
+                LaunchProblem.NeedsEmulator => T($"No hay emulador para {game.Platform}. Añádelo en Perfiles locales → Emuladores.",
+                    $"There is no emulator for {game.Platform}. Add one in Local profiles → Emulators."),
+                LaunchProblem.MissingEmulator => T("No se encontró el ejecutable del emulador. Revisa su ruta en Emuladores.",
+                    "The emulator executable was not found. Check its path in Emulators."),
                 _ => T("No se pudo iniciar el juego. Los detalles están en el registro técnico.",
                     "Could not start the game. Details are in the technical log.")
             };
@@ -121,6 +123,9 @@ public partial class ProfilesScreen
                 Callable.From(() => GameFinished(game, opener, status, refreshStats, observed)).CallDeferred();
         });
     }
+
+    private LaunchPlan PlanLaunch(GameEntry game) =>
+        GameLauncher.Plan(game, game.Source == GameSource.Rom ? _database.Emulators.Resolve(game) : null);
 
     private void GameFinished(GameEntry game, Control opener, Label status, Action refreshStats, SessionObservation? observed)
     {

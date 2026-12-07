@@ -20,9 +20,12 @@ Lanzamiento de juegos EXE, tiendas, emuladores y enlaces cloud, seguimiento de s
 - F3-01, F3-02 y F3-06: verificados con pruebas automáticas y regresión de mando.
 - F3-03 y F3-07: el usuario confirmó el 2026-12-06 que lanzar juegos reales de Steam y Epic, la suspensión durante la partida y el retorno funcionan correctamente. El URI de instalación de Epic sigue sin prueba con un juego no instalado.
 - F3-08: verificado con la regresión de mando en las tres interfaces.
-- F3-04, F3-05 y F3-09: pendientes. F3-10: bloqueado por credenciales.
+- F3-04 y F3-05: verificados con pruebas automáticas, una ejecución real con una ROM en una ruta con espacios y símbolos, y la regresión de mando. Falta probarlos con un emulador real del usuario.
+- F3-09: pendiente. F3-10: bloqueado por credenciales.
 
 ## Decisiones de diseño
+
+- Los emuladores se añaden manualmente con un .exe de Windows, una plantilla de argumentos y sus plataformas. Cada plataforma tiene exactamente un predeterminado mientras haya emuladores para ella; al eliminar el predeterminado se promueve otro. Cada juego puede elegir otro emulador y guardar argumentos propios para cada emulador. La plantilla admite `{rom}`, `{romdir}` y `{romname}` y se divide en argumentos independientes, sin intérprete de comandos, de modo que la ruta del juego nunca se interpreta. El directorio de trabajo es la carpeta del emulador. La configuración interna (BIOS, gráficos, partidas guardadas) se hace en el propio emulador, como establecen los requisitos.
 
 - La duración se calcula desde la primera vez que se observa el juego en ejecución hasta la última. Si el launcher se cierra durante la partida, se conserva lo observado hasta ese momento. Un lanzamiento sin proceso observable se registra sin duración. Requisito: no inventar duración.
 - Un juego en ejecución se identifica por el proceso iniciado o, en tiendas y ejecutables con lanzador intermedio, por procesos cuya imagen está dentro de la carpeta de instalación. No se observan carpetas raíz ni carpetas del sistema.

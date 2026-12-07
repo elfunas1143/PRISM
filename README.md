@@ -49,6 +49,8 @@ En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coinci
 
 En Cuadrícula, Librero y XMB, **Confirmar** inicia el juego seleccionado. El botón **Ficha** de la barra superior, y en Cuadrícula también Opciones, abre la ficha del juego, donde **Jugar** es la primera acción. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
 
+Para jugar ROM e imágenes de disco, añade tus emuladores ya instalados en **Perfiles locales → Emuladores**: nombre, ejecutable, argumentos (`{rom}` es la ruta del juego) y plataformas. Cada plataforma puede tener varios emuladores y uno predeterminado. En la ficha de una ROM, **Emulador del juego** permite elegir otro emulador y argumentos propios para ese juego.
+
 Al conectar o desconectar un mando con el programa abierto aparece un aviso breve. **Perfiles locales → Controles** muestra cuántos mandos detecta el programa en ese momento.
 
 ## Desarrollo en Windows x64

@@ -5,12 +5,14 @@ namespace ProjectLauncher.Core;
 
 public enum LaunchAction { Play, Install, OpenLink }
 
-public enum LaunchProblem { None, MissingFile, NeedsEmulator, InvalidLink, InvalidExecutable, StartFailed }
+public enum LaunchProblem { None, MissingFile, NeedsEmulator, MissingEmulator, InvalidLink, InvalidExecutable, StartFailed }
 
 /// <summary>What to start for a game, decided without touching the system.</summary>
 public sealed record LaunchPlan(LaunchAction Action, string Target, string? WorkingDirectory, bool UseShell, string? WatchFolder)
 {
     public LaunchProblem Problem { get; init; }
+    /// <summary>Arguments passed one by one to the program, never through a shell.</summary>
+    public IReadOnlyList<string> Arguments { get; init; } = [];
     public bool Ready => Problem == LaunchProblem.None;
     /// <summary>Whether a running game can be observed to measure the session.</summary>
     public bool Observable => Action == LaunchAction.Play && (!UseShell || WatchFolder is not null);
@@ -23,7 +25,7 @@ public sealed record LaunchResult(LaunchPlan Plan, Process? Process, LaunchProbl
 
 public static class GameLauncher
 {
-    public static LaunchPlan Plan(GameEntry game)
+    public static LaunchPlan Plan(GameEntry game, EmulatorLaunch? emulator = null)
     {
         switch (game.Source)
         {
@@ -56,7 +58,22 @@ public static class GameLauncher
                     : new LaunchPlan(LaunchAction.Install, apps + "?action=install", null, UseShell: true, WatchFolder: null);
             }
             case GameSource.Rom:
-                return Failed(LaunchProblem.NeedsEmulator, game.Location);
+            {
+                if (!File.Exists(game.Location))
+                    return Failed(LaunchProblem.MissingFile, game.Location);
+                if (emulator is null)
+                    return Failed(LaunchProblem.NeedsEmulator, game.Location);
+                string program = emulator.Emulator.Executable;
+                if (!File.Exists(program))
+                    return Failed(LaunchProblem.MissingEmulator, program);
+                if (!IsWindowsExecutable(program))
+                    return Failed(LaunchProblem.InvalidExecutable, program);
+                string folder = Path.GetDirectoryName(program)!;
+                return new LaunchPlan(LaunchAction.Play, program, folder, UseShell: false, WatchableFolder(folder))
+                {
+                    Arguments = EmulatorStore.Expand(emulator.Arguments, game.Location)
+                };
+            }
             default:
                 throw new ArgumentOutOfRangeException(nameof(game));
         }
@@ -67,6 +84,8 @@ public static class GameLauncher
         if (!plan.Ready)
             return new LaunchResult(plan, null, plan.Problem);
         var start = new ProcessStartInfo(plan.Target) { UseShellExecute = plan.UseShell };
+        foreach (string argument in plan.Arguments)
+            start.ArgumentList.Add(argument);
         if (plan.WorkingDirectory is not null)
             start.WorkingDirectory = plan.WorkingDirectory;
         try
