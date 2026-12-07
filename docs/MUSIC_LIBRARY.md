@@ -1,7 +1,7 @@
 # Biblioteca musical
 
 **Estado (2026-12-07):** implementada en la fase 8 con archivos locales ([PHASE_8.md](PHASE_8.md)). Siguen pendientes:
-- La integración con YouTube, por credenciales y autorización.
+- La integración con YouTube se implementó el 2026-12-07 con yt-dlp, por decisión del usuario; falta probarla contra YouTube real (ver PHASE_8, F8-13).
 - La descarga automática de arte y metadatos en línea, que necesita un proveedor.
 - Los modelos comunitarios de la tornamesa, previstos para la fase 11.
 

@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 8 cerrada.** El usuario pidió detenerse al terminarla; la fase 9 no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 8 cerrada, incluido F8-13 (YouTube).** El usuario pidió detenerse al terminarla; la fase 9 no se ha empezado.
 
 ## Situación
 
@@ -13,14 +13,14 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Fase 3, salvo F3-10.
   - Fases 4, 5 y 6. El usuario validó visualmente el Librero el 2026-12-07.
   - Fase 7. De F7-10 solo queda el vídeo, que depende de la fase 9.
-  - Fase 8, salvo F8-13.
-- **Última tarea completada:** cierre de la fase 8: biblioteca musical, sección Música, mueble de vinilos y tornamesa, y música en la XMB.
+  - Fase 8. F8-13 (YouTube con yt-dlp) se verificó con un yt-dlp simulado; falta la prueba contra YouTube real.
+- **Última tarea completada:** F8-13, YouTube en la biblioteca musical: importación, streaming sin reproductor visible y descargas (commit 16311e9).
 - **En desarrollo:** nada.
 - **Bloqueado:**
   - F3-10, RetroAchievements: requiere credenciales.
   - Los puntos de la fase 2 de abajo.
-  - F8-13, YouTube: credenciales, y políticas que impiden el embed oculto y las descargas.
-- **Decisiones pendientes del usuario:** F8-13. Mantener el bloqueo de YouTube, limitarse al reproductor oficial visible o aportar una vía autorizada (ver TECHNICAL_PENDING).
+- **Decisiones pendientes del usuario:** ninguna. F8-13 se resolvió el 2026-12-07 (ver DECISIONS).
+- **Validación pendiente:** probar F8-13 contra YouTube real. Los pasos están en TECHNICAL_PENDING; en esta sesión los permisos impidieron ejecutar yt-dlp.
 - **Errores conocidos:** ninguno abierto.
 - **Pendiente visual del usuario:**
   - De la fase 7: la presentación 3D y las ondas de la XMB.
@@ -34,7 +34,10 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 
 ## Últimos resultados (2026-12-07, Claude Code, Windows local)
 
-- `Test.ps1 -Desktop`: sin avisos; 120/120 pruebas .NET; regresión de mando correcta sin ventana y en escritorio.
+- Tras F8-13:
+  - `Test.ps1 -Desktop`: 140/140 pruebas .NET; regresión de mando correcta sin ventana y en escritorio, ahora con `CheckYouTubeMusic`.
+  - `Package.ps1`: `build/portable-e6773b23/ProjectLauncher.exe`, con las comprobaciones de motor, arranque y mando correctas.
+- Antes de F8-13: `Test.ps1 -Desktop`: sin avisos; 120/120 pruebas .NET; regresión de mando correcta sin ventana y en escritorio.
 - `Package.ps1`:
   - `build/portable-ad1b1033/ProjectLauncher.exe` verificado. Su regresión importó y reprodujo música con LibVLC, con el pico del espectro en la banda de 450 Hz.
   - LibVLC ocupa 108 MB en `data_ProjectLauncher_windows_x86_64/libvlc/win-x64`.
@@ -57,6 +60,11 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Las categorías de música usan las claves `music:soundtracks` y `music:albums`, con `GameEntry` sintéticos cuyo `Id` es el del álbum o la canción.
   - El código de juego se protege con `InMusic()`.
   - Los visualizadores están en `ProfilesScreen.XmbMusic.cs`.
+- YouTube (`ProfilesScreen.YouTube.cs` y `YouTubeMusic.cs`):
+  - Las canciones en streaming tienen la ruta `youtube:<id>`. `LauncherMusic.Locate` obtiene el enlace de audio de forma asíncrona y, mientras tanto, `Loading` es verdadero.
+  - Al descargar, `MusicStore.SetTrackPath` apunta la canción al archivo.
+  - La regresión sustituye yt-dlp con `YouTubeBackendOverride` (`SmokeYouTube`).
+  - En la fase 9, los vídeos de YouTube pueden reutilizar `YtDlpBackend`.
 - La regresión genera tonos WAV de 2 s, así que pone la repetición en «todo» antes de comprobar estados que duran varios segundos.
 
 ## Últimos resultados (2026-12-07, Claude Code, Windows local)

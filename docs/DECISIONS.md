@@ -1,6 +1,16 @@
 # Registro inicial de decisiones
 Las especificaciones funcionales de los documentos son la línea base acordada; las opciones señaladas como propuestas o pendientes no son aprobaciones definitivas. Últimas decisiones: nombre provisional (Project Launcher elegido por planificación), uso personal y posible publicación, código abierto, autonomía de Codex salvo necesidad, funcionalidad antes de pulido, ES/EN. Tres interfaces iniciales, biblioteca compartida, varios perfiles locales, modo consola reversible. Modelos por formato físico equivalente, no por consola; distintos formatos propios y ediciones especiales específicas. Soundtracks y álbumes separados incluso en estadísticas, playlists mixtas permitidas. Excluir gameplays. YouTube oculto para música y offline solicitados pero no resueltos; video respeta reproductor oficial. Tecnologías propuestas delegadas a Codex para validación. Licencia de código y distribución exacta pendientes. Registrar nuevas decisiones con fecha, motivo, alcance y archivos afectados; no borrar historial.
 
+## 2026-12-07 · YouTube con yt-dlp (F8-13)
+
+El usuario indicó: «no me importa si va en contra de las políticas, realízalo». Se implementa F8-13 para uso personal:
+- **Importación:** listas, álbumes y vídeos se leen con yt-dlp, sin la YouTube Data API ni credenciales.
+- **Reproducción:** streaming de audio por LibVLC, sin reproductor visible.
+- **Descargas:** por canción o por álbum, con el mejor audio disponible y sin recodificar.
+- **Herramienta:** yt-dlp no se incluye en el paquete. Se descarga cuando el usuario lo pide y se verifica con su suma SHA-256 publicada, como hace Bookshelf con sus binarios.
+- **Distribución:** antes de una publicación hay que reevaluar esta función, por las políticas de YouTube y por los derechos del contenido.
+Archivos: `YouTubeMusic.cs`, `ProfilesScreen.YouTube.cs`, `LauncherMusic.cs`, `VlcAudioDecoder.cs`, `MusicStore.cs`, PHASE_8, TECHNICAL_PENDING y MUSIC_LIBRARY. La entrada del 2026-12-05 y la nota de la fase 8 quedan como historial.
+
 ## 2026-12-05 · YouTube para uso personal
 
 El usuario pide incorporar reproducción con embed oculto y descargas, tomando Bookshelf como referencia. Se mantiene el alcance previo de música y video y se programa el trabajo en las fases 8 y 9. Se localizó el código de Bookshelf y se identificó su asistente de clips locales, que obtiene sus propios binarios y verifica su suma. La viabilidad de ambas funciones en Godot sigue pendiente de prueba. Documentos afectados: MULTIMEDIA.md, MUSIC_LIBRARY.md, VIDEO_PLAYER.md y TECHNICAL_PENDING.md.

@@ -22,8 +22,11 @@
   - La categoría de vídeo depende de la fase 9. La música quedó resuelta en la fase 8, incluidos FLAC, M4A y AAC.
   - Falta la validación visual del usuario de la presentación 3D y de las ondas en pantalla completa: las capturas automáticas son de 640 × 360.
 - Biblioteca musical (fase 8):
-  - **F8-13, YouTube, bloqueado:**
-    - Importar listas requiere la YouTube Data API con clave o OAuth, que no se pide al usuario hasta que él lo indique.
+  - **F8-13, YouTube: implementado (2026-12-07), pendiente de prueba real.**
+    - El usuario autorizó implementarlo aunque contradiga las políticas de YouTube (ver DECISIONS). Se hizo con yt-dlp, sin clave de API.
+    - Falta probarlo contra YouTube real: el sistema de permisos de Claude Code bloqueó descargar y ejecutar yt-dlp durante el desarrollo. Prueba manual: en el portable, Música › Importar… › Desde YouTube… › «Descargar yt-dlp», pegar una lista pública, clasificar, reproducir una canción y descargar una canción y un álbum.
+    - Riesgos conocidos: YouTube cambia con frecuencia, así que yt-dlp debe actualizarse con el mismo botón. Las versiones recientes de yt-dlp pueden necesitar un entorno de JavaScript (Deno) para algunos formatos; si la resolución falla, el mensaje de yt-dlp se muestra en el diálogo.
+    - Texto anterior, conservado como historial:
     - El embed oculto y la descarga contradicen las políticas de la API (el reproductor debe ser visible y no se permite descargar). No hay un método autorizado documentado.
     - Requiere una decisión del usuario: mantener el bloqueo, limitarse al reproductor oficial visible, o aportar una vía autorizada.
   - **Modelos de la tornamesa:** los oficiales o comunitarios llegarán con los paquetes de la fase 11.

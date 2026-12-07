@@ -433,3 +433,16 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - Regresión de mando sin ventana y en escritorio.
   - El portable `build/portable-ad1b1033` pasa la regresión completa, que incluye la reproducción con LibVLC.
 - Fase 8 cerrada salvo F8-13 (YouTube), bloqueado y pendiente de decisión del usuario.
+
+### 2026-12-07 · Fase 8, F8-13: YouTube (implementado; verificado sin red)
+
+- Por decisión del usuario, YouTube se integra con yt-dlp:
+  - Importación de listas, álbumes y vídeos con la clasificación obligatoria.
+  - Streaming de audio sin reproductor visible a través del reproductor global.
+  - Descargas por canción y por álbum con el mejor audio, sin recodificar.
+  - Instalación y actualización de yt-dlp bajo petición, verificada con SHA-256.
+- Pruebas en Windows:
+  - `Test.ps1 -Desktop`: 140/140 pruebas .NET (20 nuevas en `YouTubeMusicTests`). La regresión de mando pasa sin ventana y en escritorio, con `CheckYouTubeMusic` sobre un yt-dlp simulado.
+  - `Package.ps1`: `build/portable-e6773b23` con las comprobaciones de motor, arranque y mando correctas.
+- Commit: 16311e9.
+- Pendiente: prueba contra YouTube real. Los permisos de la sesión bloquearon descargar y ejecutar yt-dlp.

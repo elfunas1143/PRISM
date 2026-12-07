@@ -16,11 +16,11 @@ Biblioteca musical. Requisitos de origen: [MUSIC_LIBRARY.md](MUSIC_LIBRARY.md), 
 | F8-10 | Funda y vinilo 3D inspeccionables en todas las interfaces; arte de portada, reverso y vinilo; arte de CD solo para portada y reverso; diseño generado con los colores de la portada; un vinilo por álbum | Regresión de la inspección |
 | F8-11 | Librero: mueble de vinilos con dos compartimentos, materiales personalizables y tornamesa; animación de extraer el vinilo y colocarlo; giro, brazo y controles flotantes; inspeccionar otros álbumes durante la reproducción | Regresión con mando |
 | F8-12 | XMB: dos categorías de música, reproductor de estilo PS3 y visualizadores (ondas, espectro, túnel, partículas, geometría, espacio) con cambio manual o automático, reactivos al audio | Regresión con mando |
-| F8-13 | YouTube: importar listas, embed oculto y descargas por álbum o pista | Bloqueado: ver [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md) |
+| F8-13 | YouTube: importar listas, embed oculto y descargas por álbum o pista | Pruebas del núcleo con un yt-dlp simulado; regresión con mando de la importación, el streaming y las descargas. Pendiente la prueba contra YouTube real |
 
 ## Estado
 
-Fase cerrada el 2026-12-07, salvo F8-13, que está bloqueada. Todo lo demás está verificado con `Test.ps1 -Desktop` (sin ventana y en escritorio) y con la regresión del portable `build/portable-ad1b1033`, que importa y reproduce música con LibVLC.
+Fase cerrada el 2026-12-07. F8-13 se implementó el mismo día, tras la autorización del usuario (ver DECISIONS); falta su prueba contra YouTube real. Todo lo demás está verificado con `Test.ps1 -Desktop` (sin ventana y en escritorio) y con la regresión del portable `build/portable-ad1b1033`, que importa y reproduce música con LibVLC.
 
 ### Commits
 
@@ -87,7 +87,15 @@ Fase cerrada el 2026-12-07, salvo F8-13, que está bloqueada. Todo lo demás est
     - Reaccionan al espectro real: el tono de prueba de 440 Hz da su pico en la banda de unos 450 Hz, también en el portable.
     - Cambio manual con LB y RB, o con Q y E, y cambio automático opcional cada 30 s.
     - El menú se aparta tras 10 s.
-- **F8-13:** bloqueado (ver [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).
+- **F8-13, YouTube (commit 16311e9), con yt-dlp:**
+  - «Importar… › Desde YouTube…» acepta listas, álbumes de YouTube Music (`OLAK5uy_…`), vídeos, enlaces `youtu.be` y `music.youtube.com`, e identificadores de lista.
+  - La lista se convierte en un álbum que pasa por la clasificación obligatoria. La portada sale de la miniatura de mayor tamaño.
+  - Las canciones se guardan con la ruta `youtube:<id>`, se marcan «· YouTube» y suenan en streaming por LibVLC, sin reproductor visible. El enlace de audio se resuelve al reproducir y se reutiliza hasta que caduca.
+  - Funcionan en las tres interfaces, en el menú rápido, en la tornamesa y en los visualizadores, porque pasan por `LauncherMusic`.
+  - «Descargar canción» y «Descargar álbum» guardan el mejor audio que ofrece YouTube, sin recodificar ni usar ffmpeg, en `<datos>/music-downloads/<Artista - Álbum>/`. Después la canción apunta al archivo y suena sin conexión.
+  - yt-dlp no se incluye en el paquete. Se descarga bajo petición desde la última versión en GitHub, se verifica con `SHA2-256SUMS` y se guarda en `<datos>/tools/yt-dlp.exe`. El mismo botón lo actualiza.
+  - Verificado con `YouTubeMusicTests` (enlaces, análisis del JSON, caché de enlaces, descargas, rechazo de archivos fuera de la carpeta, argumentos y sumas) y con `CheckYouTubeMusic` de la regresión, que usa un yt-dlp simulado sin red.
+  - **No verificado contra YouTube real:** el sistema de permisos de esta sesión bloqueó descargar y ejecutar yt-dlp (ver TECHNICAL_PENDING).
 
 ### Dependencias diferidas
 
