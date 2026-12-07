@@ -446,3 +446,27 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - `Package.ps1`: `build/portable-e6773b23` con las comprobaciones de motor, arranque y mando correctas.
 - Commit: 16311e9.
 - Pendiente: prueba contra YouTube real. Los permisos de la sesión bloquearon descargar y ejecutar yt-dlp.
+
+### 2026-12-07 · Fase 8: YouTube verificado contra el servicio real y bandas sonoras por juego (F8-13, F8-14). Cierre definitivo
+
+- **Bandas sonoras por juego (F8-14, commits 9fa358a y 0d84e44, esquema 30):**
+  - Búsqueda desde la ficha con el nombre del juego y sus variantes.
+  - Varios resultados de álbumes de YouTube Music y listas de YouTube, con marca «oficial» solo con evidencia.
+  - Vista previa, selección múltiple, confirmación, cancelación y sin duplicados.
+  - Asociaciones editables que nunca borran el álbum.
+- **Deno opcional** con SHA-256. FFmpeg innecesario porque no se recodifica.
+- **Verificación real (`scripts/YouTubeLive.ps1`, contenido CC BY de Kevin MacLeod):**
+  - Cubre instalación y actualización de yt-dlp y Deno, lectura e importación de vídeo, lista y álbum con portadas, búsqueda y vista previa, streaming con cambio, pausa, reanudación y salto, y las tres interfaces con la tornamesa, el visualizador y el menú rápido.
+  - Cubre también la descarga de una canción sin recodificar (formato 251, tamaño idéntico al anunciado) y de un álbum completo, la reproducción sin conexión y los errores sin conexión y con un vídeo inexistente.
+  - Correcta sin ventana, en escritorio y en el portable `build/portable-ab9b5fe4`.
+- **Correcciones que salieron de la prueba real:**
+  - Los enlaces recién resueltos daban 403 a LibVLC. Ahora LibVLC lee por `RangedHttpStream`, con rangos, reintentos y la familia IP del enlace.
+  - La portada de 1200 px de YouTube Music daba 404. Ahora se prueba por tamaños.
+  - La búsqueda sin conexión parecía vacía. Ahora muestra el error.
+  - Se afinaron la regla «oficial» y el orden.
+- **Pruebas simuladas (sin red):**
+  - `Test.ps1 -Desktop`: 152/152 .NET. Incluye `YouTubeMusicTests` (consultas, varios resultados, orden, asociaciones, duplicados, errores, vacíos, cancelación, reproducción sin conexión) y `RangedHttpStreamTests`.
+  - Regresión de mando sin ventana y en escritorio, con la pantalla de bandas sonoras desde Cuadrícula, Librero y XMB.
+- **Portable:** `Package.ps1` generó `build/portable-ab9b5fe4`, que pasa las comprobaciones de motor, arranque y mando.
+- **Aviso:** el controlador AMD a veces falla al cerrar Godot tras completar la regresión (0xC0000409 en `amdxx64.dll`). Se reprodujo también sin cambios en 9fa358a; ver TECHNICAL_PENDING.
+- **Fase 8 cerrada.** No se empezó la fase 9, por indicación del usuario.

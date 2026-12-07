@@ -11,6 +11,18 @@ El usuario indicó: «no me importa si va en contra de las políticas, realízal
 - **Distribución:** antes de una publicación hay que reevaluar esta función, por las políticas de YouTube y por los derechos del contenido.
 Archivos: `YouTubeMusic.cs`, `ProfilesScreen.YouTube.cs`, `LauncherMusic.cs`, `VlcAudioDecoder.cs`, `MusicStore.cs`, PHASE_8, TECHNICAL_PENDING y MUSIC_LIBRARY. La entrada del 2026-12-05 y la nota de la fase 8 quedan como historial.
 
+## 2026-12-07 · Verificación real de YouTube, Deno, FFmpeg y búsqueda de bandas sonoras
+
+El usuario autorizó descargar y ejecutar yt-dlp desde su repositorio oficial para pruebas reales. También autorizó Deno y FFmpeg si hacen falta, siempre que vengan de fuentes oficiales, con integridad comprobada, licencia documentada, compatibles con Windows 10 y 11, sin comprometer el portable e instalables y actualizables desde el programa. Sin credenciales, cookies ni vías para eludir restricciones; con contenido autorizado. Pidió además buscar bandas sonoras por juego sin salir del launcher.
+- **Deno:** opcional. Se descarga bajo petición desde la última versión en GitHub (`deno-x86_64-pc-windows-msvc.zip`), se verifica con su `.sha256sum` y se guarda en `<datos>/tools/deno/deno.exe`. yt-dlp lo usa con `--js-runtimes deno:<ruta>`. Sin Deno, yt-dlp avisa pero los formatos de audio siguen disponibles. Licencia MIT.
+- **FFmpeg:** no se incorpora. El audio se guarda tal como lo sirve YouTube (`bestaudio`), sin recodificar ni remultiplexar, y LibVLC reproduce Opus/WebM y AAC/M4A.
+- **Búsqueda de bandas sonoras:** con yt-dlp, sin clave de API. Se comprobaron sus capacidades reales: la búsqueda de álbumes de YouTube Music devuelve enlaces `MPREb_…` que hay que leer uno a uno (unos 3 s), y la de listas usa el filtro de listas de YouTube. La arquitectura admite otros proveedores (`ISoundtrackProvider`).
+- **Contenido «oficial»:** solo con evidencia, según la regla de PHASE_8 (F8-14). Sin evidencia no se marca.
+- **Nada se importa ni se descarga sin confirmación del usuario.**
+- **Contenido de prueba:** música de Kevin MacLeod con licencia CC BY. De juegos comerciales solo se busca.
+- **Streaming:** LibVLC ya no pide los enlaces de YouTube por sí mismo, sino a través de `RangedHttpStream`. Motivo: en las pruebas reales YouTube rechazaba su rango abierto y los enlaces recién resueltos.
+Archivos: `YouTubeMusic.cs`, `SoundtrackSearch.cs`, `MusicStore.cs`, `LauncherDatabase.cs` (esquema 30), `RangedHttpStream.cs`, `VlcAudioDecoder.cs`, `ProfilesScreen.YouTube.cs`, `ProfilesScreen.Soundtracks.cs`, `ProfilesScreen.YouTubeLive.cs` y `scripts/YouTubeLive.ps1`.
+
 ## 2026-12-05 · YouTube para uso personal
 
 El usuario pide incorporar reproducción con embed oculto y descargas, tomando Bookshelf como referencia. Se mantiene el alcance previo de música y video y se programa el trabajo en las fases 8 y 9. Se localizó el código de Bookshelf y se identificó su asistente de clips locales, que obtiene sus propios binarios y verifica su suma. La viabilidad de ambas funciones en Godot sigue pendiente de prueba. Documentos afectados: MULTIMEDIA.md, MUSIC_LIBRARY.md, VIDEO_PLAYER.md y TECHNICAL_PENDING.md.

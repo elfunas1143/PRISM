@@ -22,13 +22,17 @@
   - La categoría de vídeo depende de la fase 9. La música quedó resuelta en la fase 8, incluidos FLAC, M4A y AAC.
   - Falta la validación visual del usuario de la presentación 3D y de las ondas en pantalla completa: las capturas automáticas son de 640 × 360.
 - Biblioteca musical (fase 8):
-  - **F8-13, YouTube: implementado (2026-12-07), pendiente de prueba real.**
-    - El usuario autorizó implementarlo aunque contradiga las políticas de YouTube (ver DECISIONS). Se hizo con yt-dlp, sin clave de API.
-    - Falta probarlo contra YouTube real: el sistema de permisos de Claude Code bloqueó descargar y ejecutar yt-dlp durante el desarrollo. Prueba manual: en el portable, Música › Importar… › Desde YouTube… › «Descargar yt-dlp», pegar una lista pública, clasificar, reproducir una canción y descargar una canción y un álbum.
-    - Riesgos conocidos: YouTube cambia con frecuencia, así que yt-dlp debe actualizarse con el mismo botón. Las versiones recientes de yt-dlp pueden necesitar un entorno de JavaScript (Deno) para algunos formatos; si la resolución falla, el mensaje de yt-dlp se muestra en el diálogo.
-    - Texto anterior, conservado como historial:
-    - El embed oculto y la descarga contradicen las políticas de la API (el reproductor debe ser visible y no se permite descargar). No hay un método autorizado documentado.
-    - Requiere una decisión del usuario: mantener el bloqueo, limitarse al reproductor oficial visible, o aportar una vía autorizada.
+  - **F8-13 y F8-14, YouTube y bandas sonoras: verificados contra YouTube real el 2026-12-07** (`scripts/YouTubeLive.ps1`, sin ventana, en escritorio y en el portable; detalle en PHASE_8). Queda:
+    - **Interfaz de búsqueda frente a YouTube real:** la pantalla de bandas sonoras (escribir, elegir, vista previa, confirmar, cancelar) se probó con mando, teclado y ratón contra un proveedor simulado en la regresión. Contra YouTube real se probaron con el código del launcher la búsqueda, la vista previa, la importación y la asociación, pero no pulsando esa pantalla. Prueba manual sugerida: ficha de un juego › Bandas sonoras… › Buscar.
+    - **Windows 10:** todo se verificó en Windows 11. yt-dlp, Deno y LibVLC declaran compatibilidad con Windows 10 x64; falta probarlo en un equipo real.
+    - **Riesgos que persisten:** YouTube cambia con frecuencia, y yt-dlp y Deno se actualizan con sus botones. Los enlaces de audio caducan (se resuelven de nuevo) y rechazan peticiones durante ~1 s tras resolverse (se reintenta). La búsqueda de álbumes de YouTube Music lee cada álbum (unos 3 s cada uno, de tres en tres), así que una búsqueda tarda entre 10 y 20 s.
+    - **La marca «oficial»** es una heurística con evidencia (álbum `OLAK5uy_` con canales «- Topic» o del artista). Un lanzamiento oficial puede ser un arreglo de otro artista; se señala como versión alternativa, pero puede haber falsos negativos.
+  - **Antes de una distribución pública (legal y licencias):**
+    - El streaming sin reproductor visible y las descargas contradicen los Términos de Servicio de YouTube y las políticas de su API. El usuario los autorizó para uso personal; para publicar hay que reevaluarlos o desactivarlos.
+    - Los derechos del contenido son del titular. El launcher no debe animar a descargar música protegida. Las bandas sonoras comerciales solo se usaron como búsqueda en las pruebas.
+    - yt-dlp (Unlicense) y Deno (MIT) no se incluyen en el paquete: se descargan bajo petición de sus repositorios oficiales y se verifican con SHA-256. Si algún día se incluyeran, habría que añadir sus avisos de licencia. LibVLC (LGPL 2.1+) ya se distribuye en el portable y su cumplimiento debe revisarse junto con la licencia del proyecto.
+    - Los avisos de licencia de terceros deberán reunirse en un archivo de créditos antes de publicar.
+  - **Fallo del controlador AMD al salir (desde el 2026-12-07):** Godot termina a veces con 0xC0000409 en `amdxx64.dll` (RX 6600, controlador 32.0.21045.29003) después de completar la regresión de mando. Se reprodujo en el commit 9fa358a sin cambios, así que no es una regresión del código. Probablemente lo provoca la renderización de PDF de Windows, que usa Direct3D incluso sin ventana. `Test.ps1` lo muestra como advertencia solo si la prueba ya escribió `PROJECT_LAUNCHER_CONTROLLER_OK`. Hay que investigarlo si aparece al cerrar el launcher en uso normal.
   - **Modelos de la tornamesa:** los oficiales o comunitarios llegarán con los paquetes de la fase 11.
   - **Descarga automática de arte y metadatos musicales:** pendiente de un proveedor con licencia o credenciales (por ejemplo, MusicBrainz y Cover Art Archive), que habrá que evaluar.
   - **Validación visual del usuario:** el mueble de vinilos, la tornamesa animada y los visualizadores en pantalla completa.

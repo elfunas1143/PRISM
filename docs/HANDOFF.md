@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 8 cerrada, incluido F8-13 (YouTube).** El usuario pidió detenerse al terminarla; la fase 9 no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 8 cerrada definitivamente: F8-13 (YouTube) verificado contra YouTube real y F8-14 (bandas sonoras por juego) añadido.** El usuario pidió detenerse al terminarla; la fase 9 no se ha empezado.
 
 ## Situación
 
@@ -13,15 +13,21 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Fase 3, salvo F3-10.
   - Fases 4, 5 y 6. El usuario validó visualmente el Librero el 2026-12-07.
   - Fase 7. De F7-10 solo queda el vídeo, que depende de la fase 9.
-  - Fase 8. F8-13 (YouTube con yt-dlp) se verificó con un yt-dlp simulado; falta la prueba contra YouTube real.
-- **Última tarea completada:** F8-13, YouTube en la biblioteca musical: importación, streaming sin reproductor visible y descargas (commit 16311e9).
+  - Fase 8, incluidos F8-13 (YouTube) y F8-14 (bandas sonoras por juego), verificados contra YouTube real con `scripts/YouTubeLive.ps1`.
+- **Última tarea completada:** verificación real de YouTube y búsqueda de bandas sonoras (commits 9fa358a, 0d84e44 y 6e31321).
 - **En desarrollo:** nada.
 - **Bloqueado:**
   - F3-10, RetroAchievements: requiere credenciales.
   - Los puntos de la fase 2 de abajo.
 - **Decisiones pendientes del usuario:** ninguna. F8-13 se resolvió el 2026-12-07 (ver DECISIONS).
-- **Validación pendiente:** probar F8-13 contra YouTube real. Los pasos están en TECHNICAL_PENDING; en esta sesión los permisos impidieron ejecutar yt-dlp.
-- **Errores conocidos:** ninguno abierto.
+- **Validación pendiente:**
+  - La pantalla de bandas sonoras contra YouTube real, pulsándola (su lógica sí se probó en real).
+  - Windows 10.
+  - Detalle en TECHNICAL_PENDING.
+- **Errores conocidos:**
+  - El controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409 en `amdxx64.dll`).
+  - También ocurre sin cambios, en 9fa358a.
+  - `Test.ps1` lo muestra como advertencia; ver TECHNICAL_PENDING.
 - **Pendiente visual del usuario:**
   - De la fase 7: la presentación 3D y las ondas de la XMB.
   - De la fase 8: el mueble de vinilos, la tornamesa animada y los visualizadores en pantalla completa.
@@ -34,6 +40,11 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 
 ## Últimos resultados (2026-12-07, Claude Code, Windows local)
 
+- Verificación real y F8-14:
+  - `Test.ps1 -Desktop`: 152/152 pruebas .NET; regresión de mando correcta sin ventana y en escritorio (con `CheckGameSoundtracks`); Windows correcto.
+  - `scripts/YouTubeLive.ps1`: correcta sin ventana, con `-Windowed` y con `-Portable build/portable-ab9b5fe4/ProjectLauncher.exe`. Necesita conexión y tarda unos 5 minutos.
+  - `Package.ps1`: `build/portable-ab9b5fe4/ProjectLauncher.exe`, con las comprobaciones de motor, arranque y mando correctas.
+  - Esquema 30.
 - Tras F8-13:
   - `Test.ps1 -Desktop`: 140/140 pruebas .NET; regresión de mando correcta sin ventana y en escritorio, ahora con `CheckYouTubeMusic`.
   - `Package.ps1`: `build/portable-e6773b23/ProjectLauncher.exe`, con las comprobaciones de motor, arranque y mando correctas.
@@ -63,7 +74,16 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 - YouTube (`ProfilesScreen.YouTube.cs` y `YouTubeMusic.cs`):
   - Las canciones en streaming tienen la ruta `youtube:<id>`. `LauncherMusic.Locate` obtiene el enlace de audio de forma asíncrona y, mientras tanto, `Loading` es verdadero.
   - Al descargar, `MusicStore.SetTrackPath` apunta la canción al archivo.
-  - La regresión sustituye yt-dlp con `YouTubeBackendOverride` (`SmokeYouTube`).
+  - La regresión sustituye yt-dlp con `YouTubeBackendOverride` (`SmokeYouTube`). El servicio `YouTube` se reconstruye cuando cambia ese sustituto.
+  - Deno es opcional: `<datos>/tools/deno/deno.exe`, con el botón `MusicYouTubeDeno` del diálogo de YouTube.
+  - Los enlaces HTTPS llegan a LibVLC a través de `RangedHttpStream` y `RangedMediaInput` (`ProjectLauncher.Media.Windows`), no con su acceso HTTP propio.
+  - La verificación real está en `ProfilesScreen.YouTubeLive.cs`. Solo se ejecuta con `--youtube-live-check` y una carpeta de datos `youtube-live-*` (`scripts/YouTubeLive.ps1`).
+- Bandas sonoras por juego (`SoundtrackSearch.cs` y `ProfilesScreen.Soundtracks.cs`):
+  - Botón `GameSoundtracks` en la ficha.
+  - Pantallas `ShowGameSoundtracks` (asociaciones) y `ShowSoundtrackSearch` (búsqueda).
+  - Proveedores `ISoundtrackProvider`; el actual es `YouTubeSoundtrackProvider`.
+  - Asociaciones en `game_soundtracks` (`MusicStore.LinkGame`, `UnlinkGame`, `MoveGameLink`, `GameAlbums`).
+  - `music_albums.source` evita importar dos veces la misma lista.
   - En la fase 9, los vídeos de YouTube pueden reutilizar `YtDlpBackend`.
 - La regresión genera tonos WAV de 2 s, así que pone la repetición en «todo» antes de comprobar estados que duran varios segundos.
 
@@ -93,7 +113,7 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de la fase 7. Revisar `git status` al empezar.
+Ninguno al cierre de la fase 8. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
@@ -106,7 +126,7 @@ Ninguno al cierre de la fase 7. Revisar `git status` al empezar.
 ## Archivos clave
 
 - Núcleo, en `src/ProjectLauncher.Core/`:
-  - `LauncherDatabase.cs`: migraciones (esquema 28).
+  - `LauncherDatabase.cs`: migraciones (esquema 30).
   - `LauncherBackups.cs`: Reset y respaldos.
   - `LibraryStore.cs`: biblioteca.
   - `ResourceStore.cs`: recursos y `OpenManual`.
