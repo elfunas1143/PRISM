@@ -2,36 +2,49 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 7 cerrada.** La sesión se detuvo al terminarla; la fase 8 no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 8 en desarrollo.** El usuario pidió avanzar hasta cerrar la fase 8 y detenerse.
 
 ## Situación
 
-- **Fase actual:** 7 cerrada ([PHASE_7.md](PHASE_7.md)). Siguiente: fase 8, biblioteca musical.
+- **Fase actual:** 8, biblioteca musical ([PHASE_8.md](PHASE_8.md)).
 - **Completado y verificado:**
   - Fases 0 y 1, incluida la prueba física del mando.
   - Fase 2, salvo lo bloqueado (ver abajo).
   - Fase 3, salvo F3-10.
   - Fases 4, 5 y 6. El usuario validó visualmente el Librero el 2026-12-07.
   - Fase 7, con F7-10 dependiente de las fases 8 y 9.
-- **Última tarea completada:** XMB completa, F7-03 a F7-09.
-- **En desarrollo:** nada.
-- **Bloqueado:** F3-10 (RetroAchievements, requiere credenciales) y los puntos de fase 2 de abajo.
-- **Dependencias abiertas:** F7-10, las categorías de música (con visualizadores) y de vídeo de la XMB, que se integran en las fases 8 y 9.
-- **Decisiones pendientes del usuario:** ninguna.
+  - Fase 8: núcleo (90d667c); sección Música, reproductor global, menú rápido y vinilo inspeccionable (65f16b0).
+- **Última tarea completada:** sección Música (F8-01 a F8-10).
+- **En desarrollo:** F8-11, mueble de vinilos y tornamesa del Librero.
+- **Bloqueado:** F3-10 (RetroAchievements, requiere credenciales), los puntos de fase 2 de abajo y F8-13 (YouTube).
+- **Decisiones pendientes del usuario:** F8-13, YouTube (ver TECHNICAL_PENDING).
 - **Errores conocidos:** ninguno abierto.
-- **Pendiente visual del usuario:** revisar la presentación 3D y las ondas de la XMB en pantalla completa.
+- **Pendiente visual del usuario:** la presentación 3D y las ondas de la XMB en pantalla completa.
 
-## Siguiente tarea exacta: fase 8, biblioteca musical
+## Siguiente tarea exacta
 
-1. Crear `docs/PHASE_8.md` desglosando el punto 8 de [ROADMAP.md](ROADMAP.md) y [MUSIC_LIBRARY.md](MUSIC_LIBRARY.md):
-   - Biblioteca musical con archivos locales.
-   - Categorías y estadísticas.
-   - Vinilos y tornamesa: el mueble musical del Librero ya existe como geometría (`ShelfMusicCabinet` y `ShelfTurntable`).
-   - Visualizadores.
-   - Integraciones autorizadas según los prototipos.
-2. Al tener reproducción, añadir:
-   - FLAC, M4A y AAC a `XmbMusicStream` en `ProfilesScreen.Xmb.cs`; hoy quedan en silencio.
-   - Las categorías de música de la XMB (F7-10).
+1. F8-11, Librero:
+   - `ShelfMusicCabinet` con dos compartimentos (bandas sonoras y álbumes) y fundas reales, con material de `MusicPreferences.Cabinet`.
+   - Seleccionar un álbum: inspeccionar o reproducir.
+   - Reproducir: animación de extraer el vinilo y colocarlo en `ShelfTurntable`, con plato que gira, brazo y controles flotantes.
+2. F8-12, XMB:
+   - Categorías Bandas sonoras y Álbumes tras las de juegos.
+   - Reproductor de estilo PS3.
+   - Visualizadores con `LauncherMusic.Spectrum()`.
+   - Diálogo de preferencias de música, que incluya la pausa al jugar.
+3. Cerrar la fase:
+   - Documentación: PHASE_8, MUSIC_LIBRARY, DECISIONS, TECHNICAL_PENDING y PROGRESS.
+   - `Test.ps1 -Desktop` y `Package.ps1`.
+   - Comprobar que la carpeta `libvlc` está en el portable.
+
+## Notas técnicas de la fase 8
+
+- `LauncherMusic` es un nodo hijo de `ProfilesScreen` (`_music`):
+  - Decodifica con LibVLC (`VlcAudioDecoder`, 44,1 kHz estéreo) hacia un `AudioStreamGenerator` en el bus `Music`, que lleva un analizador de espectro.
+  - Al cambiar de perfil se detiene y carga las preferencias del nuevo perfil.
+- `VlcStreamPlayer` reproduce la música propia de un juego en la XMB cuando Godot no puede decodificarla (FLAC, M4A, AAC). La copia se guarda en `cache/music-v1`.
+- Atajo del menú rápido: F5, o `LauncherInput.MusicButton`. Es R3, salvo que R3 inspeccione; entonces L3, y si también está ocupado, el botón extra.
+- El botón `InterfaceMusic` va después de Ficha en la barra de las tres interfaces. El título de la barra se recorta para no ensanchar la interfaz.
 
 ## Últimos resultados (2026-12-07, Claude Code, Windows local)
 

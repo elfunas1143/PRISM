@@ -393,3 +393,20 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - **Regresión.** Su límite sube de 2400 a 6000 fotogramas, porque ya dura unos 42 s.
 - **Portable.** `Package.ps1` generó y verificó `build/portable-4b22b3a6/ProjectLauncher.exe`.
 - **Fase 7 cerrada.** F7-10 (categorías de música y vídeo) depende de las fases 8 y 9. Siguiente: fase 8, biblioteca musical.
+
+### 2026-12-07 · Fase 8: núcleo, sección Música y vinilo
+
+- Núcleo (90d667c):
+  - Esquema 29 con álbumes, canciones, favoritos, listas, escuchas y preferencias por perfil.
+  - Escaneo de carpetas con etiquetas leídas por LibVLC; cola de reproducción.
+  - Motor LibVLC 3.0.24, solo con los binarios nativos de win-x64.
+- Sección Música (65f16b0):
+  - Reproductor global con pausa al jugar.
+  - Pestañas de bandas sonoras, álbumes, listas, favoritos y estadísticas; búsqueda, cola, aleatorio, repetición y volumen.
+  - Importación con clasificación obligatoria; edición de álbum, canción e imágenes.
+  - Menú rápido.
+  - Funda y vinilo 3D inspeccionables.
+  - La música de juego de la XMB suena en FLAC, M4A y AAC.
+- Corrección: LibVLC devuelve el nombre del archivo como título cuando no hay etiqueta. Ahora se descarta y el título se deriva del nombre.
+- Corrección: el botón Música ensanchaba la barra en ventanas compactas. El título de la barra ahora se recorta.
+- Pruebas: 120/120 .NET y regresión de mando sin ventana correctas.
