@@ -24,7 +24,7 @@ public partial class ProfilesScreen
         overlay.QueueFree();
     }
 
-    private void ShowInspection(LauncherProfile profile, GameEntry game, Control? opener, Action? refreshStats = null)
+    private void ShowInspection(LauncherProfile profile, GameEntry game, Control? opener, Action? refreshStats = null, Action? closed = null)
     {
         CloseInspection();
         var previousBack = _back;
@@ -733,6 +733,7 @@ public partial class ProfilesScreen
             _interfaceShortcut = previousShortcut;
             if (opener is not null && IsInstanceValid(opener) && opener.IsInsideTree())
                 opener.GrabFocus();
+            closed?.Invoke();
         }
     }
 

@@ -3,12 +3,24 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private const float ShelfPitch = 1.45f;
-    private const float ShelfCardPitch = 0.24f;
-    private const float ShelfFirstCard = 0.48f;
-    private const float ShelfCardHeight = 0.88f;
+    // One unit is 100 mm, as in the inspection contract, so boxes keep the real size of their format.
+    private const float ShelfMm = 0.01f;
+    private const float ShelfBoard = 0.22f;
+    private const float ShelfSide = 0.25f;
+    private const float ShelfBaseHeight = 3.4f;
+    private const float ShelfOutset = 0.45f;
+    private const float ShelfTvZone = 15f;
+    private const float ShelfMusicZone = 10f;
+    private const int ShelfSpineCacheLimit = 256;
+    private static readonly float[] ShelfZoomSizes = [5.5f, 8f, 12f];
 
-    private void ShowShelf(LauncherProfile active, string? initialPlatform = null, long initialGame = 0)
+    private enum ShelfMode { Browse, MoveGame, MoveShelf, Decorate }
+
+    /// <summary>Leaves a move or decoration mode of the Shelf; false when the Shelf is already browsing.</summary>
+    private Func<bool>? _shelfCancelMode;
+
+    /// <summary>Opens the Shelf on <paramref name="initialShelf"/> (a shelf key or name) and <paramref name="initialGame"/>.</summary>
+    private void ShowShelf(LauncherProfile active, string? initialShelf = null, long initialGame = 0)
     {
         var browser = BeginInterface(active, "ShelfBrowser");
         var (tools, library, details) = AddInterfaceToolbar(browser, active, LauncherInterface.Shelf);
@@ -16,113 +28,144 @@ public partial class ProfilesScreen
         selector.Pressed += () => ShowInterfaceSelector(active, selector);
         tools.AddChild(selector);
         tools.MoveChild(selector, 1);
-        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialPlatform, initialGame, library, details);
+        var options = new Button { Name = "ShelfOptionsButton", Text = T("Opciones", "Options") };
+        tools.AddChild(options);
+        tools.MoveChild(options, 2);
+        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialShelf, initialGame, library, details, options);
         ConnectInterfaceToolbar(tools, surface);
+        var exit = _back;
+        _back = () =>
+        {
+            if (_shelfCancelMode?.Invoke() == true)
+                return;
+            exit?.Invoke();
+        };
         surface.GrabFocus();
         ScheduleInterfaceTutorial(active, LauncherInterface.Shelf, browser, surface, "ShelfTutorial",
-            T($"Arriba y abajo cambian de estante. Izquierda y derecha recorren los juegos. Confirma para jugar. Usa {ToolbarShortcut()} para enfocar la barra superior, donde Ficha abre los datos del juego.",
-                $"Up and down change shelves. Left and right browse games. Confirm to play. Use {ToolbarShortcut()} to focus the toolbar, where Details opens the game information."));
+            T($"Arriba y abajo cambian de estante. Izquierda y derecha recorren los juegos. Confirma para jugar o pulsa {InspectShortcut()} para inspeccionar la caja, sacar el disco y jugar desde él. Los hombros, + y - cambian el zoom. Usa {ToolbarShortcut()} para la barra superior, donde Opciones ordena, crea colecciones, personaliza la habitación y decora la base.",
+                $"Up and down change shelves. Left and right browse games. Confirm to play or press {InspectShortcut()} to inspect the box, take the disc out and play from it. The shoulders, + and - change the zoom. Use {ToolbarShortcut()} for the toolbar, where Options sorts, creates collections, customises the room and decorates the base."));
     }
 
-    private Control BuildShelf(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialPlatform = null, long initialGame = 0, Button? libraryButton = null, Button? detailsButton = null)
-    {
-        var rows = _library.CountByPlatform().ToArray();
-        bool samples = preview && rows.Length == 0;
-        if (samples)
-            rows = [("Windows", 3), (T("Consola", "Console"), 2)];
+    private string InspectShortcut() => LauncherInput.InspectButton(_controls) == JoyButton.RightStick
+        ? "F4 / R3"
+        : T("F4 / botón izquierdo", "F4 / left face button");
 
+    private Control BuildShelf(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
+        string? initialShelf = null, long initialGame = 0, Button? libraryButton = null, Button? detailsButton = null, Button? optionsButton = null)
+    {
+        long profileId = profile?.Id ?? 0;
+        var preferences = preview ? ShelfPreferences.Default : _database.Shelves.GetPreferences(profileId);
+        IReadOnlyList<ShelfRow> rows = [];
+        ShelfLayout layout = null!;
+        bool samples = false;
+        var spines = new Dictionary<long, Texture2D?>();
+        var mode = ShelfMode.Browse;
+        int row = 0, column = -1, decoration = -1;
+        IReadOnlyList<ShelfDecoration> decorations = [];
+
+        var stage = new Control { Name = "ShelfStage", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 100), ClipContents = true };
+        browser.AddChild(stage);
         var surface = new SubViewportContainer
         {
-            Name = "ShelfNavigation", Stretch = true, MouseTarget = true, ClipContents = true,
-            FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 100)
+            Name = "ShelfNavigation", Stretch = true, MouseTarget = true, ClipContents = true, FocusMode = FocusModeEnum.All,
+            AccessibilityName = T("Librero", "Shelf")
         };
-        browser.AddChild(surface);
+        stage.AddChild(surface);
+        surface.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var viewport = new SubViewport { Name = "ShelfViewport", OwnWorld3D = true, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible };
         surface.AddChild(viewport);
         var scene = new Node3D { Name = "ShelfScene" };
         viewport.AddChild(scene);
-        var camera = new Camera3D { Name = "ShelfCamera", Projection = Camera3D.ProjectionType.Orthogonal, Current = true, Size = 3.6f };
+        var camera = new Camera3D { Name = "ShelfCamera", Projection = Camera3D.ProjectionType.Orthogonal, Current = true, Size = ShelfZoomSizes[1], Far = 120 };
         scene.AddChild(camera);
-        var light = new DirectionalLight3D { RotationDegrees = new Vector3(-34, -20, 0), LightEnergy = 1.15f };
-        scene.AddChild(light);
-        var environment = new WorldEnvironment();
-        using (var settings = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("171512"),
-            AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("fff0dd"), AmbientLightEnergy = 0.58f
-        })
-            environment.Environment = settings;
-        scene.AddChild(environment);
-
-        var details = new HBoxContainer();
-        var title = new Label
-        {
-            Name = "ShelfSelectedTitle", SizeFlagsHorizontal = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
-        };
-        var platformLabel = new Label { Name = "ShelfSelectedPlatform", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-        details.AddChild(title);
-        details.AddChild(platformLabel);
-        browser.AddChild(details);
-        Label? launchStatus = null;
-        if (!preview)
-        {
-            browser.AddChild(new Label { Text = T("Barra superior · ", "Toolbar · ") + ToolbarShortcut() });
-            launchStatus = AddLaunchStatus(browser);
-        }
-
+        var lighting = new ShelfLighting(scene);
+        var room = new Node3D { Name = "ShelfRoom" };
+        scene.AddChild(room);
         var rack = new Node3D { Name = "ShelfGeometry" };
         scene.AddChild(rack);
-        using var wood = new StandardMaterial3D { AlbedoColor = display.HighContrast ? new Color("a4a4a4") : new Color("936344"), Roughness = 0.83f };
-        using var walls = new StandardMaterial3D { AlbedoColor = display.HighContrast ? new Color("242424") : new Color("53483e"), Roughness = 0.95f };
-        int rowCount = Math.Max(1, rows.Length);
-        int largestRow = rows.Length == 0 ? 0 : rows.Max(row => row.Count);
-        float width = Math.Max(2.35f, ShelfFirstCard * 2 + largestRow * ShelfCardPitch);
-        float lowest = RowY(rowCount - 1);
-        float height = -lowest + ShelfPitch + 0.9f;
-        ShelfBox(scene, new Vector3(width + 4, height, 0.18f), new Vector3(width / 2, lowest + height / 2 - 0.2f, -0.89f), walls);
-        ShelfBox(scene, new Vector3(width + 4, 0.18f, 5.5f), new Vector3(width / 2, lowest - 0.40f, 1.65f), walls);
-        foreach (float edge in new[] { -1.40f, width + 1.40f })
-            ShelfBox(scene, new Vector3(0.18f, height, 4.4f), new Vector3(edge, lowest + height / 2 - 0.2f, 1.29f), walls);
-        ShelfBox(scene, new Vector3(width, 0.27f, 0.77f), new Vector3(width / 2, lowest - 0.19f, 0.02f), wood);
-        ShelfBox(scene, new Vector3(width, 0.17f, 0.71f), new Vector3(width / 2, ShelfPitch, 0), wood);
-        foreach (float edge in new[] { 0f, width })
-            ShelfBox(scene, new Vector3(0.17f, -lowest + ShelfPitch, 0.71f), new Vector3(edge, (lowest + ShelfPitch) / 2, 0), wood);
+        var decor = new Node3D { Name = "ShelfDecorations" };
+        scene.AddChild(decor);
 
-        var library = new Dictionary<string, IReadOnlyList<GameEntry>>();
-        int row = initialPlatform is null ? rows.Length / 2 : Array.FindIndex(rows, item => item.Name == initialPlatform);
-        row = Math.Max(0, row);
-        int column = rows.Length == 0 ? 0 : rows[row].Count / 2;
+        // The floating panel follows the selected box; its buttons play directly or open the inspection.
+        // Only its buttons take the mouse, so clicks on the boxes it overlaps still reach the shelf.
+        var panel = new PanelContainer { Name = "ShelfInfoPanel", MouseFilter = MouseFilterEnum.Ignore };
+        using (var style = new StyleBoxFlat { BgColor = display.HighContrast ? Colors.Black : new Color(0.07f, 0.07f, 0.09f, 0.88f),
+            BorderColor = display.HighContrast ? Colors.Yellow : new Color("f3ae65"), ContentMarginLeft = 12, ContentMarginRight = 12,
+            ContentMarginTop = 8, ContentMarginBottom = 8 })
+        {
+            style.SetBorderWidthAll(2);
+            style.SetCornerRadiusAll(6);
+            panel.AddThemeStyleboxOverride("panel", style);
+        }
+        stage.AddChild(panel);
+        var info = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        panel.AddChild(info);
+        var title = new Label { Name = "ShelfSelectedTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(260, 0) };
+        var platformLabel = new Label { Name = "ShelfSelectedPlatform", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var facts = new Label { Name = "ShelfSelectedFacts", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        facts.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 4));
+        info.AddChild(title);
+        info.AddChild(platformLabel);
+        info.AddChild(facts);
+        var actions = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        info.AddChild(actions);
+        var playButton = new Button { Name = "ShelfPlay", Text = T("Jugar", "Play"), FocusMode = FocusModeEnum.None };
+        var inspectButton = new Button { Name = "ShelfInspect", Text = T("Inspeccionar caja", "Inspect box"), FocusMode = FocusModeEnum.None };
+        actions.AddChild(playButton);
+        actions.AddChild(inspectButton);
+        actions.Visible = !preview;
+
+        var hint = new Label { Name = "ShelfModeHint", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        hint.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 4));
+        browser.AddChild(hint);
+        Label? launchStatus = null;
+        if (!preview)
+            launchStatus = AddLaunchStatus(browser);
+
+        var clock = new Godot.Timer { Name = "ShelfClock", WaitTime = 30, Autostart = true };
+        stage.AddChild(clock);
+        clock.Timeout += () =>
+        {
+            lighting.Apply(preferences, display.HighContrast);
+            RefreshWidgets();
+        };
+
         Vector2? dragOrigin = null;
         Vector2 dragTravel = Vector2.Zero;
         bool dragged = false;
+
+        Load();
+        SelectInitial();
         if (libraryButton is not null)
             libraryButton.Pressed += () => ShowLibrary(profile!, returnTo: ReturnToSelection());
 
-        if (rows.Length > 0 && initialGame != 0)
-        {
-            var games = Entries(row);
-            column = Enumerable.Range(0, games.Count).FirstOrDefault(index => games[index].Id == initialGame);
-        }
-
         surface.GuiInput += input =>
         {
-            if (rows.Length == 0)
+            if (mode == ShelfMode.Decorate)
+            {
+                if (Decorate(input))
+                    surface.AcceptEvent();
                 return;
+            }
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
-                Move(0, -1);
+                Horizontal(-1);
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
-                Move(0, 1);
+                Horizontal(1);
             else if (input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true))
-                Move(-1, 0);
+                Vertical(-1);
             else if (input.IsActionPressed("ui_down", allowEcho: true, exactMatch: true))
-                Move(1, 0);
+                Vertical(1);
             else if (input.IsActionPressed("ui_accept"))
             {
                 surface.AcceptEvent();
-                Open();
+                if (mode == ShelfMode.Browse)
+                    Play();
+                else
+                    EndMode();
                 return;
             }
+            else if (ZoomStep(input) is int step and not 0)
+                Zoom(step);
             else if (input is InputEventMouseButton button && button.ButtonIndex == MouseButton.Left)
             {
                 if (button.Pressed)
@@ -149,18 +192,23 @@ public partial class ProfilesScreen
                 if (Mathf.Abs(dragTravel.X) >= 46)
                 {
                     dragged = true;
-                    Move(0, -Math.Sign(dragTravel.X));
+                    Horizontal(-Math.Sign(dragTravel.X));
                     dragTravel.X = 0;
                 }
                 if (Mathf.Abs(dragTravel.Y) >= 65)
                 {
                     dragged = true;
-                    Move(-Math.Sign(dragTravel.Y), 0);
+                    Vertical(-Math.Sign(dragTravel.Y));
                     dragTravel.Y = 0;
                 }
             }
             else if (input is InputEventMouseButton { Pressed: true } scroll && scroll.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
-                Move(scroll.ButtonIndex == MouseButton.WheelUp ? -1 : 1, 0);
+            {
+                if (scroll.CtrlPressed)
+                    Zoom(scroll.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
+                else
+                    Vertical(scroll.ButtonIndex == MouseButton.WheelUp ? -1 : 1);
+            }
             else
                 return;
             surface.AcceptEvent();
@@ -168,86 +216,199 @@ public partial class ProfilesScreen
 
         surface.Resized += Render;
         Render();
-        if (detailsButton is not null)
+        playButton.Pressed += () => { surface.GrabFocus(); Play(); };
+        inspectButton.Pressed += () => { surface.GrabFocus(); Inspect(); };
+        if (!preview)
         {
-            detailsButton.Disabled = rows.Length == 0;
-            detailsButton.Pressed += () => OpenDetails();
-            _inspect = () =>
+            if (detailsButton is not null)
+                detailsButton.Pressed += OpenDetails;
+            _inspect = Inspect;
+            _shelfCancelMode = () =>
             {
-                if (rows.Length > 0)
-                    ShowInspection(profile!, Entries(row)[column], surface);
+                if (!IsInstanceValid(surface) || mode == ShelfMode.Browse)
+                    return false;
+                EndMode();
+                return true;
             };
+            if (optionsButton is not null)
+                // Every Shelf dialog returns the focus to the shelf when it closes.
+                optionsButton.Pressed += () => ShowShelfOptions(surface);
         }
         return surface;
 
-        IReadOnlyList<GameEntry> Entries(int shelf)
+        void Load()
         {
-            string platform = rows[shelf].Name;
-            if (!library.TryGetValue(platform, out var entries))
+            if (preview && _library.CountByPlatform().Count == 0)
             {
-                entries = samples
-                    ? Enumerable.Range(0, rows[shelf].Count).Select(index => new GameEntry(0, GameSource.Rom, "",
-                        T($"Juego de ejemplo {index + 1}", $"Sample game {index + 1}"), platform, "")).ToArray()
-                    : _library.ListByPlatform(platform);
-                library.Add(platform, entries);
+                samples = true;
+                var sample = (string platform, int count, int offset) => Enumerable.Range(0, count)
+                    .Select(index => new GameEntry(-(offset + index + 1), GameSource.Rom, "", T($"Juego de ejemplo {offset + index + 1}", $"Sample game {offset + index + 1}"), platform, ""))
+                    .ToArray();
+                rows = [new ShelfRow("sample:pc", "Windows", null, sample("Windows", 3, 0)), new ShelfRow("sample:console", T("Consola", "Console"), null, sample("PlayStation", 2, 3))];
+                layout = ShelfLayout.Build(rows, rows.SelectMany(item => item.Games).ToDictionary(game => game.Id, game =>
+                {
+                    var format = PhysicalFormats.Propose(game, new GameDetails());
+                    return new PhysicalAssignment(format, format.Capacity > 0 ? 1 : 0, false, format);
+                }));
             }
-            return entries;
-        }
-
-        void Move(int vertical, int horizontal)
-        {
-            int targetRow = Math.Clamp(row + vertical, 0, rows.Length - 1);
-            int targetColumn = Math.Clamp(column + horizontal, 0, rows[targetRow].Count - 1);
-            Select(targetRow, targetColumn);
-        }
-
-        void Select(int targetRow, int targetColumn)
-        {
-            if (row == targetRow && column == targetColumn)
-                return;
-            row = targetRow;
-            column = targetColumn;
-            Render();
-        }
-
-        void Pick(Vector2 local)
-        {
-            Vector3 start = camera.ProjectRayOrigin(local);
-            Vector3 direction = camera.ProjectRayNormal(local);
-            if (Mathf.IsZeroApprox(direction.Z))
-                return;
-            Vector3 point = start + direction * ((0.31f - start.Z) / direction.Z);
-            int hitRow = Mathf.RoundToInt(-(point.Y - 0.55f) / ShelfPitch);
-            int hitColumn = Mathf.RoundToInt((point.X - ShelfFirstCard) / ShelfCardPitch);
-            if (hitRow < 0 || hitRow >= rows.Length || hitColumn < 0 || hitColumn >= rows[hitRow].Count
-                || Mathf.Abs(point.Y - (RowY(hitRow) + 0.55f)) > ShelfCardHeight / 2
-                || Mathf.Abs(point.X - CardX(hitColumn)) > 0.10f)
-                return;
-            if (hitRow == row && hitColumn == column)
-                Open();
             else
-                Select(hitRow, hitColumn);
+            {
+                rows = _database.Shelves.Rows(profileId);
+                layout = ShelfLayout.Build(rows, _database.PhysicalFormats.AssignMany(rows.SelectMany(item => item.Games).DistinctBy(game => game.Id).ToArray()));
+            }
+            decorations = preview ? [] : _database.Shelves.Decorations(profileId);
+            BuildRoom();
+            BuildDecorations();
+            lighting.Apply(preferences, display.HighContrast);
+            if (detailsButton is not null)
+                detailsButton.Disabled = !rows.Any(item => item.Games.Count > 0);
         }
 
-        void Open()
+        void SelectInitial()
         {
-            if (preview || rows.Length == 0 || launchStatus is null)
+            row = 0;
+            if (initialShelf is not null)
+                row = Math.Max(0, rows.ToList().FindIndex(item => item.Key == initialShelf
+                    || string.Equals(item.Name, initialShelf, StringComparison.CurrentCultureIgnoreCase)));
+            else if (rows.Count > 0)
+            {
+                // Without a previous selection the Shelf opens in its central zone, on a shelf that has games.
+                row = rows.Count / 2;
+                if (rows[row].Games.Count == 0 && rows.ToList().FindIndex(item => item.Games.Count > 0) is int filled and >= 0)
+                    row = filled;
+            }
+            if (rows.Count == 0)
+            {
+                column = -1;
                 return;
-            PlayGame(profile!, Entries(row)[column], surface, launchStatus, () => { });
+            }
+            var slots = layout.Lines[row].Slots;
+            column = slots.Count == 0 ? -1 : slots.Count / 2;
+            if (initialGame != 0 && slots.ToList().FindIndex(slot => slot.Game.Id == initialGame) is int found and >= 0)
+                column = found;
         }
 
-        void OpenDetails()
+        ShelfSlot? Selected() => rows.Count > 0 && column >= 0 && column < layout.Lines[row].Slots.Count ? layout.Lines[row].Slots[column] : null;
+
+        float Units(float millimetres) => millimetres * ShelfMm;
+        float Pitch() => Units(layout.RowHeight) + ShelfBoard;
+        float Rest(int line) => ShelfBaseHeight + (Math.Max(1, rows.Count) - 1 - line) * Pitch();
+        float Top() => ShelfBaseHeight + Math.Max(1, rows.Count) * Pitch();
+        float Width() => Units(layout.Width);
+        float Depth() => Units(layout.Depth);
+        float Ceiling() => Math.Max(Top() + 4f, 16f);
+        (float Left, float Right) Walls() => (-ShelfTvZone - 1f, Width() + ShelfMusicZone + 1f);
+
+        void BuildRoom()
         {
-            if (preview || rows.Length == 0)
-                return;
-            ShowMetadata(profile!, Entries(row)[column], ReturnToSelection());
+            foreach (var node in room.GetChildren())
+            {
+                room.RemoveChild(node);
+                node.QueueFree();
+            }
+            var furniture = ShelfSurfaceMaterial(preferences.Furniture, display.HighContrast, "a4a4a4", 2.5f);
+            var walls = ShelfSurfaceMaterial(preferences.Walls, display.HighContrast, "242424", 6f);
+            var floor = ShelfSurfaceMaterial(preferences.Floor, display.HighContrast, "3a3a3a", 4f);
+            float width = Width(), depth = Depth(), top = Top(), ceiling = Ceiling();
+            var (left, right) = Walls();
+            float back = -depth / 2 - 0.3f;
+            ShelfBox(room, "ShelfBackWall", new Vector3(right - left, ceiling + 1, 0.2f), new Vector3((left + right) / 2, ceiling / 2 - 0.5f, back - 0.1f), walls);
+            ShelfBox(room, "ShelfFloor", new Vector3(right - left, 0.2f, 16f), new Vector3((left + right) / 2, -0.1f, back + 8f), floor);
+            ShelfBox(room, "ShelfLeftWall", new Vector3(0.2f, ceiling + 1, 16f), new Vector3(left - 0.1f, ceiling / 2 - 0.5f, back + 8f), walls);
+            ShelfBox(room, "ShelfRightWall", new Vector3(0.2f, ceiling + 1, 16f), new Vector3(right + 0.1f, ceiling / 2 - 0.5f, back + 8f), walls);
+            // Furniture: back panel, sides, top, decorative base and one board under each upper shelf.
+            ShelfBox(room, "ShelfBackPanel", new Vector3(width + 2 * ShelfSide, top, 0.08f), new Vector3(width / 2, top / 2, -depth / 2 - 0.04f), furniture);
+            foreach (var (name, x) in new[] { ("ShelfLeftSide", -ShelfSide / 2), ("ShelfRightSide", width + ShelfSide / 2) })
+                ShelfBox(room, name, new Vector3(ShelfSide, top, depth), new Vector3(x, top / 2, 0), furniture);
+            ShelfBox(room, "ShelfTop", new Vector3(width + 2 * ShelfSide, ShelfBoard, depth), new Vector3(width / 2, top - ShelfBoard / 2, 0), furniture);
+            ShelfBox(room, "ShelfBase", new Vector3(width, ShelfBaseHeight, depth), new Vector3(width / 2, ShelfBaseHeight / 2, 0), furniture);
+            for (int line = 0; line < rows.Count - 1; line++)
+                ShelfBox(room, $"ShelfBoard{line}", new Vector3(width, ShelfBoard, depth), new Vector3(width / 2, Rest(line) - ShelfBoard / 2, 0), furniture);
+            // The TV stands at its place on the left and the music cabinet beside the shelf; they gain their media in
+            // later phases.
+            var dark = PhysicalMaterial(new Color("111216"), display.HighContrast, 0.35f);
+            var screen = PhysicalMaterial(new Color("05070a"), display.HighContrast, 0.15f);
+            ShelfBox(room, "ShelfTelevisionStand", new Vector3(12f, 4.5f, 4f), new Vector3(-7.5f, 2.25f, back + 2.2f), furniture);
+            var television = ShelfBox(room, "ShelfTelevision", new Vector3(12.2f, 6.9f, 0.3f), new Vector3(-7.5f, 4.5f + 0.6f + 3.45f, back + 1.2f), dark);
+            ShelfBox(television, "ShelfTelevisionScreen", new Vector3(11.8f, 6.5f, 0.02f), new Vector3(0, 0, 0.16f), screen);
+            var cabinet = ShelfBox(room, "ShelfMusicCabinet", new Vector3(8f, 9f, 4f), new Vector3(width + 5f, 4.5f, back + 2.2f), furniture);
+            using (var turntable = new CylinderMesh { TopRadius = 1.5f, BottomRadius = 1.5f, Height = 0.12f })
+                cabinet.AddChild(new MeshInstance3D { Name = "ShelfTurntable", Mesh = turntable, MaterialOverride = dark, Position = new Vector3(0, 4.56f, 0) });
+            var window = new MeshInstance3D { Name = "ShelfWindow", Position = new Vector3(width + 5f, Math.Min(ceiling - 3.5f, 13f), back + 0.02f) };
+            using (var pane = new QuadMesh { Size = new Vector2(7f, 4.5f) })
+                window.Mesh = pane;
+            room.AddChild(window);
+            lighting.Window = window;
+            lighting.Room = new Aabb(new Vector3(left, 0, back), new Vector3(right - left, ceiling, 16f));
         }
 
-        Action ReturnToSelection()
+        void BuildDecorations()
         {
-            string? platform = rows.Length > 0 ? rows[row].Name : null;
-            long game = rows.Length > 0 ? Entries(row)[column].Id : 0;
-            return () => ShowShelf(profile!, platform, game);
+            foreach (var node in decor.GetChildren())
+            {
+                decor.RemoveChild(node);
+                node.QueueFree();
+            }
+            float z = Depth() / 2 + 0.01f;
+            for (int index = 0; index < decorations.Count; index++)
+            {
+                var item = decorations[index];
+                var holder = new Node3D
+                {
+                    Name = $"ShelfDecoration{item.Id}",
+                    Position = new Vector3(Math.Min(Units(item.X), Width()), 0.3f + item.Y * (ShelfBaseHeight - 0.6f), z + index * 0.002f),
+                    RotationDegrees = new Vector3(0, 0, -item.Rotation), Scale = Vector3.One * item.Scale
+                };
+                decor.AddChild(holder);
+                bool selected = mode == ShelfMode.Decorate && index == decoration;
+                if (item.Kind == GridWidgetKind.Image && LoadGridMedia(item.Media, profile?.Settings.Display.ReduceMotion ?? true) is var (frames, delays))
+                {
+                    float aspect = frames[0].GetWidth() / (float)Math.Max(1, frames[0].GetHeight());
+                    var size = aspect >= 1 ? new Vector2(2.2f, 2.2f / aspect) : new Vector2(2.2f * aspect, 2.2f);
+                    if (selected)
+                        ShelfPlate(holder, "ShelfDecorationFocus", size + Vector2.One * 0.25f, -0.001f, display.HighContrast ? Colors.Yellow : new Color("f3ae65"));
+                    var material = new StandardMaterial3D { AlbedoTexture = frames[0], Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
+                    using var quad = new QuadMesh { Size = size };
+                    holder.AddChild(new MeshInstance3D { Name = "ShelfDecorationImage", Mesh = quad, MaterialOverride = material });
+                    if (frames.Length > 1)
+                        AnimateDecoration(holder, material, frames, delays);
+                }
+                else if (item.Kind != GridWidgetKind.Image)
+                {
+                    if (selected)
+                        ShelfPlate(holder, "ShelfDecorationFocus", new Vector2(3.05f, 1.35f), -0.001f, display.HighContrast ? Colors.Yellow : new Color("f3ae65"));
+                    ShelfPlate(holder, "ShelfDecorationPlate", new Vector2(2.8f, 1.1f), 0, display.HighContrast ? Colors.Black : new Color(0.08f, 0.08f, 0.1f));
+                    holder.AddChild(new Label3D
+                    {
+                        Name = "ShelfDecorationText", Text = WidgetText(profile!, new GridWidget(item.Id, item.Kind, null)), FontSize = 40, PixelSize = 0.006f,
+                        Position = new Vector3(0, 0, 0.003f), Modulate = Colors.White, Width = 2.6f / 0.006f,
+                        AutowrapMode = TextServer.AutowrapMode.WordSmart
+                    });
+                }
+            }
+        }
+
+        void AnimateDecoration(Node3D holder, StandardMaterial3D material, Texture2D[] frames, float[] delays)
+        {
+            int frame = 0;
+            var timer = new Godot.Timer { Name = "ShelfDecorationAnimation", WaitTime = Math.Max(0.02f, delays[0]), Autostart = true };
+            holder.AddChild(timer);
+            timer.Timeout += () =>
+            {
+                frame = (frame + 1) % frames.Length;
+                material.AlbedoTexture = frames[frame];
+                timer.WaitTime = Math.Max(0.02f, delays[frame]);
+            };
+        }
+
+        void RefreshWidgets()
+        {
+            foreach (var item in decorations.Where(item => item.Kind != GridWidgetKind.Image))
+            {
+                if (decor.GetNodeOrNull<Label3D>($"ShelfDecoration{item.Id}/ShelfDecorationText") is { } text)
+                    text.Text = WidgetText(profile!, new GridWidget(item.Id, item.Kind, null));
+            }
         }
 
         void Render()
@@ -257,67 +418,913 @@ public partial class ProfilesScreen
                 rack.RemoveChild(node);
                 node.QueueFree();
             }
-            // These materials are rebuilt with the visible portion of the rack; meshes retain their own references.
-            using var board = new StandardMaterial3D { AlbedoColor = display.HighContrast ? new Color("a4a4a4") : new Color("936344"), Roughness = 0.83f };
-            using var idle = new StandardMaterial3D { AlbedoColor = display.HighContrast ? new Color("e2e2e2") : new Color("63727a"), Roughness = 0.72f };
-            using var accent = new StandardMaterial3D { AlbedoColor = display.HighContrast ? new Color("ffff38") : new Color("f3ae65"), Roughness = 0.65f };
-            float x = rows.Length == 0 ? width / 2 : CardX(column);
-            float y = RowY(row) + 0.64f;
-            camera.LookAtFromPosition(new Vector3(x + 0.33f, y + 0.40f, 7.2f), new Vector3(x, y, 0), Vector3.Up);
-            int first = Math.Max(0, row - 2);
-            int last = Math.Min(rowCount - 1, row + 2);
-            float aspect = surface.Size.X / Math.Max(1f, surface.Size.Y);
-            int radius = Mathf.CeilToInt(camera.Size * Math.Clamp(aspect, 1f, 4f) / ShelfCardPitch / 2) + 2;
-            radius = Math.Clamp(radius, 12, 36);
-            for (int shelf = first; shelf <= last; shelf++)
+            camera.Size = ShelfZoomSizes[(int)preferences.Zoom];
+            float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
+            float halfHeight = camera.Size / 2, halfWidth = halfHeight * aspect;
+            Vector2 focus = Focus();
+            var (left, right) = Walls();
+            float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
+            float y = Clamp(focus.Y, -0.6f + halfHeight, Ceiling() - halfHeight);
+            camera.LookAtFromPosition(new Vector3(x + 1.8f, y + 2.2f, 40f), new Vector3(x, y, 0), Vector3.Up);
+
+            var accent = PhysicalMaterial(display.HighContrast ? new Color("ffff38") : new Color("f3ae65"), false, 0.6f);
+            var engraving = display.HighContrast ? Colors.White : new Color("2a1c12");
+            for (int line = 0; line < rows.Count; line++)
             {
-                float elevation = RowY(shelf);
-                ShelfBox(rack, new Vector3(width, 0.15f, 0.72f), new Vector3(width / 2, elevation, 0), board);
-                if (rows.Length == 0)
+                float rest = Rest(line);
+                if (rest > y + halfHeight + 1 || rest + Units(layout.RowHeight) < y - halfHeight - 1)
                     continue;
-                var engraved = new Label3D
+                // The shelf name is engraved on the front edge of the board it stands on.
+                rack.AddChild(new Label3D
                 {
-                    Text = rows[shelf].Name, FontSize = 36, PixelSize = 0.004f,
-                    Position = new Vector3(x, elevation + 0.01f, 0.365f), Modulate = new Color("291c14"), OutlineSize = 0
-                };
-                rack.AddChild(engraved);
-                for (int slot = Math.Max(0, column - radius); slot < Math.Min(rows[shelf].Count, column + radius + 1); slot++)
+                    Name = $"ShelfName{line}", Text = rows[line].Name + (rows[line].Collection is { } collection
+                        ? collection.Automatic ? T(" · colección automática", " · automatic collection") : T(" · colección", " · collection") : ""),
+                    FontSize = 34, PixelSize = 0.0045f, OutlineSize = 0, Modulate = engraving,
+                    Position = new Vector3(Clamp(x - halfWidth + 2.2f, 1.6f, Math.Max(1.6f, Width() - 1.6f)), rest - ShelfBoard / 2, Depth() / 2 + 0.003f),
+                    HorizontalAlignment = HorizontalAlignment.Left
+                });
+                var (first, last) = layout.Visible(line, (x - halfWidth - 1) / ShelfMm, (x + halfWidth + 1) / ShelfMm);
+                for (int index = first; index <= last; index++)
                 {
-                    bool selected = shelf == row && slot == column;
-                    ShelfBox(rack, new Vector3(0.183f, ShelfCardHeight, 0.41f),
-                        new Vector3(CardX(slot), elevation + 0.54f, selected ? 0.20f : 0.02f), selected ? accent : idle);
+                    var slot = layout.Lines[line].Slots[index];
+                    bool selected = line == row && index == column && mode != ShelfMode.MoveShelf;
+                    float boxDepth = Units(slot.Depth);
+                    float z = Depth() / 2 - 0.05f - boxDepth / 2 + (selected ? ShelfOutset : 0);
+                    var box = ShelfBox(rack, $"ShelfBox{slot.Game.Id}", new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth),
+                        new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2, z),
+                        selected && mode == ShelfMode.MoveGame ? accent : ShelfBoxMaterial(slot.Assignment.Format, display.HighContrast));
+                    box.SetMeta("game", slot.Game.Id);
+                    // The visible face takes its art, or stays empty when there is none.
+                    if (Art(slot.Game, slot.FaceOut ? ResourceKind.FrontCover : ResourceKind.Spine) is { } art)
+                    {
+                        using var quad = new QuadMesh { Size = new Vector2(Units(slot.Thickness), Units(slot.Height)) };
+                        box.AddChild(new MeshInstance3D
+                        {
+                            Name = slot.FaceOut ? "ShelfCover" : "ShelfSpine", Mesh = quad, Position = new Vector3(0, 0, boxDepth / 2 + 0.002f),
+                            MaterialOverride = new StandardMaterial3D { AlbedoTexture = art, Roughness = 0.6f }
+                        });
+                    }
+                    if (selected)
+                        ShelfBox(box, "ShelfSelection", new Vector3(Units(slot.Thickness) + 0.06f, 0.05f, 0.05f),
+                            new Vector3(0, -Units(slot.Height) / 2 - 0.05f, boxDepth / 2), accent);
                 }
+                if (mode == ShelfMode.MoveShelf && line == row)
+                    ShelfBox(rack, "ShelfMovingShelf", new Vector3(Width(), 0.08f, 0.08f), new Vector3(Width() / 2, rest + Units(layout.RowHeight) - 0.1f, Depth() / 2), accent);
             }
-            if (rows.Length == 0)
+            RenderPanel();
+        }
+
+        Vector2 Focus()
+        {
+            if (mode == ShelfMode.Decorate)
+            {
+                float focusX = decoration >= 0 && decoration < decorations.Count ? Units(decorations[decoration].X) : Width() / 2;
+                return new Vector2(focusX, ShelfBaseHeight / 2 + 0.6f);
+            }
+            if (rows.Count == 0)
+                return new Vector2(Width() / 2, ShelfBaseHeight + Pitch() / 2);
+            float rowMiddle = Rest(row) + Units(layout.RowHeight) / 2;
+            return Selected() is { } slot ? new Vector2(Units(slot.Center), rowMiddle) : new Vector2(Units(ShelfLayout.Margin) + 2f, rowMiddle);
+        }
+
+        void RenderPanel()
+        {
+            hint.Text = mode switch
+            {
+                ShelfMode.MoveGame => T("Mover juego: izquierda y derecha lo desplazan. Confirmar o Atrás terminan.", "Move game: left and right shift it. Confirm or Back finish."),
+                ShelfMode.MoveShelf => T("Mover estante: arriba y abajo lo desplazan. Confirmar o Atrás terminan.", "Move shelf: up and down shift it. Confirm or Back finish."),
+                ShelfMode.Decorate => decorations.Count == 0
+                    ? T("La base no tiene decoraciones. Añade una desde Opciones. Atrás termina.", "The base has no decorations. Add one from Options. Back finishes.")
+                    : T("Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, Confirmar elige la siguiente y Atrás termina.",
+                        "Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, Confirm picks the next one and Back finishes."),
+                _ => T($"Confirmar: jugar · {InspectShortcut()}: inspeccionar caja · Barra superior: {ToolbarShortcut()}",
+                    $"Confirm: play · {InspectShortcut()}: inspect box · Toolbar: {ToolbarShortcut()}")
+            };
+            var slot = Selected();
+            if (rows.Count == 0)
             {
                 title.Text = T("Biblioteca vacía · Importa juegos desde Biblioteca.", "Library is empty · Import games from Library.");
+                platformLabel.Text = facts.Text = "";
+            }
+            else if (slot is null)
+            {
+                title.Text = rows[row].Name;
+                platformLabel.Text = T("Estante vacío", "Empty shelf");
+                facts.Text = rows[row].Collection is { Automatic: false }
+                    ? T("Añade juegos desde Opciones con otro juego seleccionado.", "Add games from Options with another game selected.") : "";
+            }
+            else
+            {
+                var game = slot.Game;
+                title.Text = game.Title;
+                platformLabel.Text = $"{rows[row].Name} · {column + 1}/{layout.Lines[row].Slots.Count}";
+                var format = slot.Assignment.Format;
+                var parts = new List<string> { $"{format.Name(_language)} · {format.Width:0.#} × {format.Height:0.#} × {format.Depth:0.#} mm" };
+                if (!samples && game.Id > 0)
+                {
+                    if (ShelfStore.ReleaseYear(_database.Metadata.GetDetails(game.Id)) is int year)
+                        parts.Add(year.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    if (profile is not null && _database.Sessions.Get(profile.Id, game.Id) is { Launches: > 0 } stats)
+                        parts.Add(T($"{FormatPlayTime(stats.Observed)} jugado", $"{FormatPlayTime(stats.Observed)} played"));
+                }
+                facts.Text = string.Join("\n", parts);
+            }
+            playButton.Disabled = inspectButton.Disabled = slot is null || samples;
+            panel.ResetSize();
+            Vector2 anchor = slot is null
+                ? new Vector2(stage.Size.X - panel.Size.X - 12, 12)
+                : camera.UnprojectPosition(new Vector3(Units(slot.Center) + Units(slot.Thickness) / 2,
+                    Rest(row) + Units(slot.Height), Depth() / 2 + ShelfOutset)) + new Vector2(18, -panel.Size.Y / 2);
+            panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
+                Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
+            panel.Visible = mode != ShelfMode.Decorate;
+        }
+
+        // Only the art of the boxes in view is loaded, and a bounded cache keeps it while browsing nearby.
+        Texture2D? Art(GameEntry game, ResourceKind kind)
+        {
+            if (samples || game.Id <= 0 || (profile is not null && !profile.Settings.Resources.Allows(LauncherInterface.Shelf, kind)))
+                return null;
+            long key = kind == ResourceKind.Spine ? game.Id : -game.Id;
+            if (spines.TryGetValue(key, out var cached))
+                return cached;
+            if (spines.Count >= ShelfSpineCacheLimit)
+                spines.Clear();
+            var loaded = LoadPresentationArt(game.Id, kind);
+            spines[key] = loaded;
+            return loaded;
+        }
+
+        void Horizontal(int step)
+        {
+            if (rows.Count == 0)
+                return;
+            if (mode == ShelfMode.MoveShelf)
+                return;
+            int count = layout.Lines[row].Slots.Count;
+            if (count == 0)
+                return;
+            int target = Math.Clamp(column + step, 0, count - 1);
+            if (target == column)
+                return;
+            if (mode == ShelfMode.MoveGame)
+            {
+                long moving = layout.Lines[row].Slots[column].Game.Id;
+                _database.Shelves.MoveGame(profileId, rows, rows[row].Key, column, target);
+                preferences = _database.Shelves.GetPreferences(profileId);
+                Reload(rows[row].Key, moving);
                 return;
             }
-            GameEntry game = Entries(row)[column];
-            title.Text = game.Title;
-            platformLabel.Text = $"{rows[row].Name} · {column + 1}/{rows[row].Count}";
-            if (!samples && (profile is null || profile.Settings.Resources.Allows(LauncherInterface.Shelf, ResourceKind.Spine)))
+            column = target;
+            Render();
+        }
+
+        void Vertical(int step)
+        {
+            if (rows.Count == 0)
+                return;
+            int target = Math.Clamp(row + step, 0, rows.Count - 1);
+            if (target == row)
+                return;
+            if (mode == ShelfMode.MoveGame)
+                return;
+            if (mode == ShelfMode.MoveShelf)
             {
-                using var spine = LoadPresentationArt(game.Id, ResourceKind.Spine);
-                if (spine is not null)
-                    AddSpine(rack, new Vector3(x, RowY(row) + 0.54f, 0.407f), spine);
+                string key = rows[row].Key;
+                long game = Selected()?.Game.Id ?? 0;
+                _database.Shelves.MoveRow(profileId, rows, row, target);
+                preferences = _database.Shelves.GetPreferences(profileId);
+                Reload(key, game);
+                return;
+            }
+            float x = Selected()?.Center ?? ShelfLayout.Margin;
+            row = target;
+            column = layout.Nearest(row, x);
+            Render();
+        }
+
+        void Zoom(int step)
+        {
+            int zoom = Math.Clamp((int)preferences.Zoom + step, 0, ShelfZoomSizes.Length - 1);
+            if (zoom == (int)preferences.Zoom)
+                return;
+            preferences = preferences with { Zoom = (ShelfZoom)zoom };
+            if (!preview)
+                _database.Shelves.SavePreferences(profileId, preferences);
+            Render();
+        }
+
+        void Pick(Vector2 local)
+        {
+            Vector3 start = camera.ProjectRayOrigin(local);
+            Vector3 direction = camera.ProjectRayNormal(local);
+            for (int line = 0; line < rows.Count; line++)
+            {
+                float rest = Rest(line);
+                // Test the spine plane of the shelf, with the selected box further forward.
+                foreach (float outset in new[] { ShelfOutset, 0f })
+                {
+                    float plane = Depth() / 2 - 0.05f + outset;
+                    if (Mathf.IsZeroApprox(direction.Z))
+                        return;
+                    Vector3 point = start + direction * ((plane - start.Z) / direction.Z);
+                    if (point.Y < rest || point.Y > rest + Units(layout.RowHeight))
+                        continue;
+                    int index = layout.SlotAt(line, point.X / ShelfMm);
+                    if (index < 0 || point.Y > rest + Units(layout.Lines[line].Slots[index].Height))
+                        continue;
+                    if ((outset > 0) != (line == row && index == column))
+                        continue;
+                    if (line == row && index == column)
+                        Play();
+                    else
+                    {
+                        row = line;
+                        column = index;
+                        Render();
+                    }
+                    return;
+                }
+            }
+        }
+
+        void Play()
+        {
+            if (preview || samples || launchStatus is null || mode != ShelfMode.Browse || Selected() is not { } slot)
+                return;
+            PlayGame(profile!, slot.Game, surface, launchStatus, Render);
+        }
+
+        void Inspect()
+        {
+            if (preview || samples || mode != ShelfMode.Browse || Selected() is not { } slot)
+                return;
+            string key = rows[row].Key;
+            ShowInspection(profile!, slot.Game, surface, closed: () =>
+            {
+                if (IsInstanceValid(surface) && surface.IsInsideTree())
+                    Reload(key, slot.Game.Id);
+            });
+        }
+
+        void OpenDetails()
+        {
+            if (preview || Selected() is not { } slot)
+                return;
+            ShowMetadata(profile!, slot.Game, ReturnToSelection());
+        }
+
+        Action ReturnToSelection()
+        {
+            string? key = rows.Count > 0 ? rows[row].Key : null;
+            long game = Selected()?.Game.Id ?? 0;
+            return () => ShowShelf(profile!, key, game);
+        }
+
+        void Reload(string? key, long game)
+        {
+            spines.Clear();
+            Load();
+            initialShelf = key;
+            initialGame = game;
+            SelectInitial();
+            if (mode == ShelfMode.Decorate)
+                decoration = Math.Clamp(decoration, -1, decorations.Count - 1);
+            BuildDecorations();
+            Render();
+        }
+
+        void EndMode()
+        {
+            mode = ShelfMode.Browse;
+            decoration = -1;
+            BuildDecorations();
+            Render();
+        }
+
+        void StartMode(ShelfMode next)
+        {
+            mode = next;
+            if (next == ShelfMode.Decorate)
+                decoration = decorations.Count == 0 ? -1 : 0;
+            BuildDecorations();
+            Render();
+            surface.GrabFocus();
+        }
+
+        bool Decorate(InputEvent input)
+        {
+            if (input.IsActionPressed("ui_accept"))
+            {
+                if (decorations.Count > 0)
+                    decoration = (decoration + 1) % decorations.Count;
+                BuildDecorations();
+                Render();
+                return true;
+            }
+            if (decoration < 0 || decoration >= decorations.Count)
+                return false;
+            var item = decorations[decoration];
+            ShelfDecoration? changed = null;
+            if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
+                changed = item with { X = item.X - 20 };
+            else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
+                changed = item with { X = item.X + 20 };
+            else if (input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true))
+                changed = item with { Y = item.Y + 0.05f };
+            else if (input.IsActionPressed("ui_down", allowEcho: true, exactMatch: true))
+                changed = item with { Y = item.Y - 0.05f };
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } || input is InputEventKey { Pressed: true, Keycode: Key.Q })
+                changed = item with { Rotation = item.Rotation - 15 };
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } || input is InputEventKey { Pressed: true, Keycode: Key.E })
+                changed = item with { Rotation = item.Rotation + 15 };
+            else if (ScaleStep(input) is int scale and not 0)
+                changed = item with { Scale = item.Scale * (scale > 0 ? 1.1f : 1 / 1.1f) };
+            if (changed is null)
+                return false;
+            changed = changed with { X = Math.Min(changed.X, layout.Width) };
+            var placed = _database.Shelves.PlaceDecoration(profileId, changed);
+            decorations = decorations.Select(existing => existing.Id == placed.Id ? placed : existing).ToArray();
+            BuildDecorations();
+            Render();
+            return true;
+        }
+
+        void ShowShelfOptions(Control opener)
+        {
+            var actions = new List<(string Text, Action Run)>();
+            var slot = Selected();
+            var current = rows.Count > 0 ? rows[row] : null;
+            actions.Add((T("Vista y orden…", "View and order…"), () => ShowShelfView(opener)));
+            if (slot is not null)
+                actions.Add((T("Mover juego", "Move game"), () => StartMode(ShelfMode.MoveGame)));
+            if (rows.Count > 1)
+                actions.Add((T("Mover estante", "Move shelf"), () => StartMode(ShelfMode.MoveShelf)));
+            var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic && item.Id != current?.Collection?.Id).ToArray();
+            if (slot is not null && manual.Length > 0)
+                actions.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(opener, slot.Game, manual)));
+            if (slot is not null && current?.Collection is { Automatic: false } from)
+                actions.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
+                {
+                    _database.UserCollections.Remove(from.Id, slot.Game.Id);
+                    Reload(current.Key, 0);
+                }));
+            actions.Add((T("Nueva colección…", "New collection…"), () => ShowCollectionEditor(opener, null)));
+            if (current?.Collection is { } shown)
+            {
+                actions.Add((T("Editar colección…", "Edit collection…"), () => ShowCollectionEditor(opener, shown)));
+                actions.Add((T("Eliminar colección…", "Delete collection…"), () => ConfirmDeleteCollection(opener, shown)));
+            }
+            actions.Add((T("Personalizar habitación…", "Customise room…"), () => ShowShelfRoom(opener)));
+            actions.Add((T("Iluminación…", "Lighting…"), () => ShowShelfLighting(opener)));
+            actions.Add((T("Decorar la base", "Decorate the base"), () => StartMode(ShelfMode.Decorate)));
+            actions.Add((T("Añadir decoración…", "Add decoration…"), () => ShowAddDecoration(opener)));
+            if (mode == ShelfMode.Decorate && decoration >= 0 && decoration < decorations.Count)
+                actions.Add((T("Quitar decoración", "Remove decoration"), () =>
+                {
+                    _database.Shelves.DeleteDecoration(profileId, decorations[decoration].Id);
+                    Reload(current?.Key, slot?.Game.Id ?? 0);
+                }));
+            ShowShelfActionList(opener, actions);
+        }
+
+        void ShowShelfView(Control opener)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfView", T("Vista y orden del librero", "Shelf view and order"), opener);
+            var order = ShelfChoice(body, "ShelfGameOrder", T("Orden de los juegos", "Game order"), (int)preferences.Order,
+                T("Título", "Title"), T("Año de lanzamiento", "Release year"), T("Jugado recientemente", "Recently played"), T("Manual", "Manual"));
+            var rowOrder = ShelfChoice(body, "ShelfRowOrder", T("Orden de los estantes", "Shelf order"), (int)preferences.RowOrder,
+                T("Automático: plataformas y después colecciones", "Automatic: platforms, then collections"), T("Manual", "Manual"));
+            var zoom = ShelfChoice(body, "ShelfZoom", T("Zoom", "Zoom"), (int)preferences.Zoom, T("Cercano", "Near"), T("Normal", "Normal"), T("Lejano", "Far"));
+            body.AddChild(new Label
+            {
+                Text = T("Mover un juego o un estante cambia ese orden a manual.", "Moving a game or a shelf switches that order to manual."),
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            });
+            apply.Pressed += () =>
+            {
+                preferences = preferences with { Order = (ShelfGameOrder)order.Selected, RowOrder = (ShelfRowOrder)rowOrder.Selected, Zoom = (ShelfZoom)zoom.Selected };
+                _database.Shelves.SavePreferences(profileId, preferences);
+                dialog.Hide();
+                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+            };
+            SetPreferencesFocus(apply, cancel, order, rowOrder, zoom);
+            OpenPreferencesDialog(dialog, new Vector2I(560, 420), order);
+        }
+
+        void ShowAddToCollection(Control opener, GameEntry game, UserCollection[] manual)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfAddToCollection", T("Añadir a una colección", "Add to a collection"), opener);
+            apply.Text = T("Añadir", "Add");
+            body.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+            var choice = new OptionButton { Name = "ShelfCollectionChoice", AccessibilityName = T("Colección", "Collection") };
+            foreach (var collection in manual)
+                choice.AddItem(collection.Name);
+            choice.Select(0);
+            body.AddChild(choice);
+            apply.Pressed += () =>
+            {
+                _database.UserCollections.Add(profileId, manual[choice.Selected].Id, game.Id);
+                dialog.Hide();
+                Reload(rows[row].Key, game.Id);
+            };
+            SetPreferencesFocus(apply, cancel, choice);
+            OpenPreferencesDialog(dialog, new Vector2I(460, 260), choice);
+        }
+
+        void ShowCollectionEditor(Control opener, UserCollection? existing)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfCollectionEditor",
+                existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection"), opener);
+            apply.Text = T("Guardar", "Save");
+            body.AddChild(new Label { Text = T("Nombre", "Name") });
+            var name = new LineEdit { Name = "ShelfCollectionName", Text = existing?.Name ?? "", MaxLength = UserCollections.NameLimit,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var nameRow = new HBoxContainer();
+            nameRow.AddChild(name);
+            var keyboard = TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish);
+            nameRow.AddChild(keyboard);
+            body.AddChild(nameRow);
+            var kind = new OptionButton { Name = "ShelfCollectionKind", AccessibilityName = T("Tipo", "Type") };
+            kind.AddItem(T("Manual: contiene los juegos que añadas", "Manual: holds the games you add"));
+            kind.AddItem(T("Automática: muestra los juegos de un filtro", "Automatic: shows the games of a filter"));
+            kind.Select(existing?.Automatic == true ? 1 : 0);
+            body.AddChild(kind);
+            var filterBox = new VBoxContainer { Name = "ShelfCollectionFilter" };
+            body.AddChild(filterBox);
+            var editor = AddFilterEditor(filterBox, existing?.Filter ?? GameFilter.All, "ShelfCollection");
+            var status = new Label { Name = "ShelfCollectionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            body.AddChild(status);
+            if (existing is { Automatic: false })
+                body.AddChild(new Label
+                {
+                    Text = T("Si la conviertes en automática, se olvidarán los juegos añadidos a mano.", "If you make it automatic, the games added by hand are forgotten."),
+                    AutowrapMode = TextServer.AutowrapMode.WordSmart
+                });
+            kind.ItemSelected += _ => Refresh();
+            apply.Pressed += () =>
+            {
+                GameFilter? filter = kind.Selected == 1 ? editor.Read() : null;
+                try
+                {
+                    long id = existing?.Id ?? 0;
+                    if (existing is null)
+                        id = _database.UserCollections.Create(profileId, name.Text, filter);
+                    else
+                        _database.UserCollections.Update(profileId, existing.Id, name.Text, filter);
+                    dialog.Hide();
+                    Reload(ShelfStore.CollectionKey(id), 0);
+                }
+                catch (InvalidCollectionNameException error)
+                {
+                    status.Text = error.Message == "duplicate"
+                        ? T("Ya existe una colección con ese nombre.", "A collection with that name already exists.")
+                        : error.Message == "limit" ? T("Has alcanzado el límite de colecciones.", "You have reached the collection limit.")
+                        : T("Escribe un nombre para la colección.", "Enter a name for the collection.");
+                }
+            };
+            Refresh();
+            OpenPreferencesDialog(dialog, new Vector2I(580, 680), name);
+
+            void Refresh()
+            {
+                filterBox.Visible = kind.Selected == 1;
+                BaseButton[] fields = filterBox.Visible ? [keyboard, kind, .. editor.Fields] : [keyboard, kind];
+                SetPreferencesFocus(apply, cancel, fields);
+                name.FocusNeighborBottom = name.FocusNext = name.GetPathTo(kind);
+                name.FocusNeighborRight = name.GetPathTo(keyboard);
+                kind.FocusNeighborTop = kind.FocusPrevious = kind.GetPathTo(name);
+            }
+        }
+
+        void ConfirmDeleteCollection(Control opener, UserCollection collection)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfDeleteCollection", T("Eliminar colección", "Delete collection"), opener);
+            apply.Text = T("Eliminar", "Delete");
+            body.AddChild(new Label
+            {
+                Text = T($"¿Eliminar «{collection.Name}»? Los juegos siguen en la biblioteca.", $"Delete \"{collection.Name}\"? The games stay in the library."),
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            });
+            apply.Pressed += () =>
+            {
+                _database.UserCollections.Delete(profileId, collection.Id);
+                dialog.Hide();
+                Reload(null, 0);
+            };
+            SetPreferencesFocus(apply, cancel);
+            OpenPreferencesDialog(dialog, new Vector2I(460, 240), cancel);
+        }
+
+        void ShowShelfRoom(Control opener)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfRoom", T("Personalizar habitación", "Customise room"), opener);
+            var fields = new List<BaseButton>();
+            var editors = new List<Func<ShelfSurface>>();
+            var status = new Label { Name = "ShelfRoomStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            foreach (var (key, caption, surfaceValue) in new[]
+            {
+                ("Furniture", T("Mueble", "Furniture"), preferences.Furniture),
+                ("Walls", T("Paredes", "Walls"), preferences.Walls),
+                ("Floor", T("Suelo", "Floor"), preferences.Floor)
+            })
+            {
+                body.AddChild(new Label { Text = caption });
+                var color = new ColorPickerButton { Name = $"Shelf{key}Color", Color = new Color("#" + surfaceValue.Color), EditAlpha = false,
+                    CustomMinimumSize = new Vector2(120, 36), AccessibilityName = caption + " · " + T("color", "colour") };
+                var material = ShelfChoice(body, $"Shelf{key}Material", T("Material", "Material"), (int)surfaceValue.Material,
+                    T("Madera", "Wood"), T("Pintado", "Painted"), T("Lacado", "Lacquer"), T("Metal", "Metal"), T("Piedra", "Stone"), T("Tela", "Fabric"));
+                body.AddChild(color);
+                var texture = new LineEdit { Name = $"Shelf{key}Texture", PlaceholderText = T("Textura propia (opcional): PNG, JPEG, WebP, BMP o GIF", "Own texture (optional): PNG, JPEG, WebP, BMP or GIF"),
+                    SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                var textureRow = new HBoxContainer();
+                textureRow.AddChild(texture);
+                var browse = new Button { Name = $"Shelf{key}Browse", Text = T("Explorar…", "Browse…") };
+                browse.Pressed += () => SelectPath(texture, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
+                textureRow.AddChild(browse);
+                var clear = new CheckBox { Name = $"Shelf{key}ClearTexture", Text = T("Sin textura propia", "No own texture"), ButtonPressed = surfaceValue.Texture is null };
+                body.AddChild(textureRow);
+                body.AddChild(clear);
+                fields.AddRange([color, material, browse, clear]);
+                string? kept = surfaceValue.Texture;
+                editors.Add(() =>
+                {
+                    string? name = clear.ButtonPressed ? null : texture.Text.Trim().Length > 0 ? _database.GridMedia.Import(texture.Text) : kept;
+                    return new ShelfSurface(color.Color.ToHtml(false), (ShelfMaterial)material.Selected, name);
+                });
+                texture.TextChanged += _ => clear.ButtonPressed = texture.Text.Trim().Length == 0 && kept is null;
+            }
+            var restore = new Button { Name = "ShelfRoomDefaults", Text = T("Restablecer apariencia", "Restore appearance") };
+            body.AddChild(restore);
+            body.AddChild(status);
+            fields.Add(restore);
+            restore.Pressed += () =>
+            {
+                preferences = preferences with { Furniture = ShelfPreferences.Default.Furniture, Walls = ShelfPreferences.Default.Walls, Floor = ShelfPreferences.Default.Floor };
+                _database.Shelves.SavePreferences(profileId, preferences);
+                dialog.Hide();
+                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+            };
+            apply.Pressed += () =>
+            {
+                try
+                {
+                    var surfaces = editors.Select(read => read()).ToArray();
+                    preferences = preferences with { Furniture = surfaces[0], Walls = surfaces[1], Floor = surfaces[2] };
+                    _database.Shelves.SavePreferences(profileId, preferences);
+                    dialog.Hide();
+                    Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+                {
+                    status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
+                        : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
+                }
+            };
+            SetPreferencesFocus(apply, cancel, [.. fields]);
+            OpenPreferencesDialog(dialog, new Vector2I(620, 720), fields[0]);
+        }
+
+        void ShowShelfLighting(Control opener)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfLighting", T("Iluminación", "Lighting"), opener);
+            var intensity = ShelfChoice(body, "ShelfLightIntensity", T("Intensidad", "Intensity"),
+                Array.IndexOf(ShelfIntensities, ShelfIntensities.MinBy(value => Math.Abs(value - preferences.LightIntensity))),
+                [.. ShelfIntensities.Select(value => $"{value * 100:0} %")]);
+            var temperature = ShelfChoice(body, "ShelfLightTemperature", T("Temperatura de color", "Colour temperature"),
+                Array.IndexOf(ShelfTemperatures, ShelfTemperatures.MinBy(value => Math.Abs(value - preferences.LightTemperature))),
+                [.. ShelfTemperatures.Select(value => value switch
+                {
+                    <= 3000 => T($"{value} K · cálida", $"{value} K · warm"),
+                    >= 5500 => T($"{value} K · fría", $"{value} K · cool"),
+                    _ => T($"{value} K · neutra", $"{value} K · neutral")
+                })]);
+            var shadows = new CheckBox { Name = "ShelfShadows", Text = T("Sombras", "Shadows"), ButtonPressed = preferences.Shadows };
+            body.AddChild(shadows);
+            var cycle = ShelfChoice(body, "ShelfDayCycle", T("Ciclo de día y noche", "Day and night cycle"), (int)preferences.DayCycle,
+                T("Desactivado", "Off"), T("Según la hora del equipo", "Follow the computer's clock"), T("Siempre de día", "Always day"), T("Siempre de noche", "Always night"));
+            apply.Pressed += () =>
+            {
+                preferences = preferences with
+                {
+                    LightIntensity = ShelfIntensities[intensity.Selected], LightTemperature = ShelfTemperatures[temperature.Selected],
+                    Shadows = shadows.ButtonPressed, DayCycle = (ShelfDayCycle)cycle.Selected
+                };
+                _database.Shelves.SavePreferences(profileId, preferences);
+                dialog.Hide();
+                lighting.Apply(preferences, display.HighContrast);
+                Render();
+            };
+            SetPreferencesFocus(apply, cancel, intensity, temperature, shadows, cycle);
+            OpenPreferencesDialog(dialog, new Vector2I(520, 440), intensity);
+        }
+
+        void ShowAddDecoration(Control opener)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfDecorationAdd", T("Añadir decoración", "Add decoration"), opener);
+            apply.Text = T("Añadir", "Add");
+            var kinds = new[] { GridWidgetKind.Image, GridWidgetKind.Clock, GridWidgetKind.LastGame, GridWidgetKind.PlayTime };
+            var kind = new OptionButton { Name = "ShelfDecorationKind", AccessibilityName = T("Decoración", "Decoration") };
+            foreach (var value in kinds)
+                kind.AddItem(value == GridWidgetKind.Image ? T("Sticker o póster: imagen o GIF", "Sticker or poster: image or GIF") : WidgetName(value));
+            kind.Select(0);
+            body.AddChild(kind);
+            var imageBox = new VBoxContainer();
+            body.AddChild(imageBox);
+            var path = new LineEdit { Name = "ShelfDecorationImage", SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                PlaceholderText = T("Archivo PNG, JPEG, WebP, BMP o GIF (hasta 20 MB)", "PNG, JPEG, WebP, BMP or GIF file (up to 20 MB)") };
+            imageBox.AddChild(path);
+            var browse = new Button { Name = "ShelfDecorationBrowse", Text = T("Explorar…", "Browse…") };
+            browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
+            imageBox.AddChild(browse);
+            var status = new Label { Name = "ShelfDecorationStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            body.AddChild(status);
+            kind.ItemSelected += _ => Refresh();
+            apply.Pressed += () =>
+            {
+                var chosen = kinds[kind.Selected];
+                // A new decoration appears in front of the current view so it can be placed right away.
+                float x = Math.Clamp((camera.Position.X - 1.8f) / ShelfMm, 0, layout.Width);
+                try
+                {
+                    _database.Shelves.AddDecoration(profileId, chosen, chosen == GridWidgetKind.Image ? path.Text : null, x, 0.5f);
+                    dialog.Hide();
+                    decorations = _database.Shelves.Decorations(profileId);
+                    mode = ShelfMode.Decorate;
+                    decoration = decorations.Count - 1;
+                    BuildDecorations();
+                    Render();
+                    surface.GrabFocus();
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+                {
+                    status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
+                        : error is InvalidOperationException ? T("La base está llena.", "The base is full.")
+                        : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
+                }
+            };
+            Refresh();
+            OpenPreferencesDialog(dialog, new Vector2I(520, 360), kind);
+
+            void Refresh()
+            {
+                imageBox.Visible = kind.Selected == 0;
+                SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : [kind]);
+                if (imageBox.Visible)
+                {
+                    kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);
+                    path.FocusNeighborTop = path.FocusPrevious = path.GetPathTo(kind);
+                    path.FocusNeighborBottom = path.FocusNext = path.GetPathTo(browse);
+                    browse.FocusNeighborTop = browse.FocusPrevious = browse.GetPathTo(path);
+                }
             }
         }
     }
 
-    private static float RowY(int row) => -row * ShelfPitch;
-    private static float CardX(int column) => ShelfFirstCard + column * ShelfCardPitch;
+    private static readonly float[] ShelfIntensities = [0.2f, 0.4f, 0.6f, 0.8f, 1f, 1.25f, 1.5f, 1.75f, 2f];
+    private static readonly int[] ShelfTemperatures = [2700, 3000, 3500, 4200, 5000, 5500, 6500];
 
-    private static void ShelfBox(Node3D parent, Vector3 size, Vector3 position, StandardMaterial3D material)
+    private static float Clamp(float value, float minimum, float maximum) =>
+        minimum > maximum ? (minimum + maximum) / 2 : Math.Clamp(value, minimum, maximum);
+
+    /// <summary>Zoom with the shoulders, + and - or the numeric keypad: -1 closer, +1 further.</summary>
+    private static int ZoomStep(InputEvent input) => input switch
     {
-        using var mesh = new BoxMesh { Size = size };
-        parent.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = position });
+        InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } => -1,
+        InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } => 1,
+        InputEventKey { Pressed: true, Keycode: Key.Plus or Key.KpAdd or Key.Equal } => -1,
+        InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract } => 1,
+        _ => 0
+    };
+
+    /// <summary>Scale with the triggers, + and -: +1 larger, -1 smaller.</summary>
+    private static int ScaleStep(InputEvent input) => input switch
+    {
+        InputEventJoypadMotion { Axis: JoyAxis.TriggerRight, AxisValue: > 0.6f } => 1,
+        InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft, AxisValue: > 0.6f } => -1,
+        InputEventKey { Pressed: true, Keycode: Key.Plus or Key.KpAdd or Key.Equal } => 1,
+        InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract } => -1,
+        _ => 0
+    };
+
+    private OptionButton ShelfChoice(VBoxContainer body, string name, string caption, int selected, params string[] options)
+    {
+        var row = new HBoxContainer();
+        row.AddChild(new Label { Text = caption, CustomMinimumSize = new Vector2(200, 0) });
+        var choice = new OptionButton { Name = name, AccessibilityName = caption, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        foreach (string option in options)
+            choice.AddItem(option);
+        choice.Select(Math.Clamp(selected, 0, options.Length - 1));
+        row.AddChild(choice);
+        body.AddChild(row);
+        return choice;
     }
 
-    private static void AddSpine(Node3D parent, Vector3 position, Texture2D texture)
+    private void ShowShelfActionList(Control opener, IReadOnlyList<(string Text, Action Run)> actions)
     {
-        using var mesh = new QuadMesh { Size = new Vector2(0.165f, 0.81f) };
-        using var material = new StandardMaterial3D { AlbedoTexture = texture, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded };
-        parent.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material, Position = position });
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfOptions", T("Opciones del librero", "Shelf options"), opener);
+        var options = new OptionButton { Name = "ShelfOptionsChoice" };
+        foreach (var action in actions)
+            options.AddItem(action.Text);
+        options.Select(0);
+        body.AddChild(options);
+        apply.Pressed += () =>
+        {
+            var action = actions[options.Selected].Run;
+            dialog.Hide();
+            action();
+        };
+        SetPreferencesFocus(apply, cancel, options);
+        OpenPreferencesDialog(dialog, new Vector2I(480, 240), options);
+    }
+
+    private static MeshInstance3D ShelfBox(Node3D parent, string name, Vector3 size, Vector3 position, Material material)
+    {
+        using var mesh = new BoxMesh { Size = size };
+        var instance = new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, Position = position };
+        parent.AddChild(instance);
+        return instance;
+    }
+
+    private static void ShelfPlate(Node3D parent, string name, Vector2 size, float z, Color color)
+    {
+        using var quad = new QuadMesh { Size = size };
+        parent.AddChild(new MeshInstance3D
+        {
+            Name = name, Mesh = quad, Position = new Vector3(0, 0, z),
+            MaterialOverride = new StandardMaterial3D { AlbedoColor = color, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded }
+        });
+    }
+
+    /// <summary>The shell of a box on the shelf, in the colour of its real case.</summary>
+    private static StandardMaterial3D ShelfBoxMaterial(PhysicalFormat format, bool contrast) => PhysicalMaterial(format.Key switch
+    {
+        "cd-jewel" or "cd-jewel-multi" or "ps1-pal" => new Color("c9ced4"),
+        "switch-case" or "switch-steelbook" => new Color("c8202a"),
+        "3ds-case" => new Color("e8e8e6"),
+        "steelbook" => new Color("a6abb3"),
+        "bluray-game" or "ps3-case" => new Color("1f4fa8"),
+        "n64-box" or "pc-bigbox" => new Color("d9d2c3"),
+        PhysicalFormats.CodeCardKey => new Color("e9e4da"),
+        PhysicalFormats.VirtualCaseKey => new Color("27486b"),
+        _ => new Color("16171a")
+    }, contrast, 0.5f);
+
+    /// <summary>
+    /// The material of a room surface: its colour and material, with a procedural grain for wood, stone and fabric, or
+    /// the user's own texture tiled over the surface.
+    /// </summary>
+    private StandardMaterial3D ShelfSurfaceMaterial(ShelfSurface surface, bool contrast, string contrastColor, float tile)
+    {
+        var color = contrast ? new Color("#" + contrastColor) : new Color("#" + surface.Color);
+        var material = new StandardMaterial3D
+        {
+            AlbedoColor = color, Uv1Triplanar = true, Uv1WorldTriplanar = true, Uv1Scale = Vector3.One / tile,
+            Roughness = surface.Material switch
+            {
+                ShelfMaterial.Lacquer => 0.18f, ShelfMaterial.Metal => 0.32f, ShelfMaterial.Wood => 0.72f, ShelfMaterial.Painted => 0.88f, _ => 0.96f
+            },
+            Metallic = surface.Material == ShelfMaterial.Metal ? 0.85f : 0
+        };
+        if (surface.Material == ShelfMaterial.Lacquer)
+        {
+            material.ClearcoatEnabled = true;
+            material.Clearcoat = 0.8f;
+        }
+        if (contrast)
+            return material;
+        if (surface.Texture is { } texture && LoadGridMedia(texture, reduceMotion: true) is var (frames, _))
+        {
+            material.AlbedoTexture = frames[0];
+            material.AlbedoColor = Colors.White.Lerp(color, 0.25f);
+        }
+        else if (surface.Material is ShelfMaterial.Wood or ShelfMaterial.Stone or ShelfMaterial.Fabric)
+            material.AlbedoTexture = ShelfGrain(surface.Material);
+        return material;
+    }
+
+    private static readonly Dictionary<ShelfMaterial, ImageTexture> ShelfGrains = [];
+
+    /// <summary>A small greyscale pattern, generated once per material, that the albedo colour tints.</summary>
+    private static ImageTexture ShelfGrain(ShelfMaterial kind)
+    {
+        if (ShelfGrains.TryGetValue(kind, out var cached) && IsInstanceValid(cached))
+            return cached;
+        const int size = 128;
+        using var noise = new FastNoiseLite { Seed = (int)kind + 7, Frequency = kind == ShelfMaterial.Fabric ? 0.35f : 0.045f };
+        using var image = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float n = noise.GetNoise2D(x, y);
+                float value = kind switch
+                {
+                    // Wood: long rings bent by the noise. Stone: soft speckles. Fabric: a fine weave.
+                    ShelfMaterial.Wood => 0.84f + 0.16f * Mathf.Sin((y * 0.22f + n * 9f) * Mathf.Pi),
+                    ShelfMaterial.Stone => 0.8f + 0.2f * n,
+                    _ => 0.86f + 0.08f * (((x + y) & 1) == 0 ? 1 : -1) + 0.06f * n
+                };
+                image.SetPixel(x, y, new Color(value, value, value));
+            }
+        }
+        var texture = ImageTexture.CreateFromImage(image);
+        ShelfGrains[kind] = texture;
+        return texture;
+    }
+
+    /// <summary>
+    /// The room light, with the profile's intensity, colour temperature and shadows, and the daylight of the window when
+    /// the day and night cycle is on.
+    /// </summary>
+    private sealed class ShelfLighting
+    {
+        private readonly DirectionalLight3D _lamp;
+        private readonly DirectionalLight3D _sun;
+        private readonly OmniLight3D _ceiling;
+        private readonly Godot.Environment _environment;
+
+        public MeshInstance3D? Window { get; set; }
+        public Aabb Room { get; set; }
+
+        /// <summary>From 0 at night to 1 at full day; null while the cycle is off.</summary>
+        public float? Daylight { get; private set; }
+
+        public ShelfLighting(Node3D scene)
+        {
+            _lamp = new DirectionalLight3D { Name = "ShelfLamp", RotationDegrees = new Vector3(-34, -20, 0) };
+            _sun = new DirectionalLight3D { Name = "ShelfSun", RotationDegrees = new Vector3(-28, 52, 0) };
+            _ceiling = new OmniLight3D { Name = "ShelfCeilingLight", OmniRange = 40 };
+            scene.AddChild(_lamp);
+            scene.AddChild(_sun);
+            scene.AddChild(_ceiling);
+            _environment = new Godot.Environment
+            {
+                BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("171512"),
+                AmbientLightSource = Godot.Environment.AmbientSource.Color
+            };
+            scene.AddChild(new WorldEnvironment { Name = "ShelfEnvironment", Environment = _environment });
+        }
+
+        public void Apply(ShelfPreferences preferences, bool contrast)
+        {
+            Color warm = Temperature(preferences.LightTemperature);
+            Daylight = preferences.DayCycle switch
+            {
+                ShelfDayCycle.Day => 1,
+                ShelfDayCycle.Night => 0,
+                ShelfDayCycle.Clock => DaylightAt(DateTime.Now.TimeOfDay),
+                _ => null
+            };
+            float day = Daylight ?? 0.6f;
+            float intensity = preferences.LightIntensity;
+            _lamp.LightColor = warm;
+            _lamp.LightEnergy = intensity * (Daylight is null ? 1.1f : 0.55f + 0.45f * day);
+            _lamp.ShadowEnabled = preferences.Shadows;
+            _sun.Visible = Daylight is > 0.05f;
+            _sun.LightColor = new Color("fff4e0");
+            _sun.LightEnergy = 0.9f * day;
+            _sun.ShadowEnabled = preferences.Shadows;
+            // At night the ceiling lamp lights the room in the chosen colour.
+            _ceiling.Visible = Daylight is < 0.95f;
+            _ceiling.LightColor = warm;
+            _ceiling.LightEnergy = intensity * 1.6f * (1 - (Daylight ?? 1));
+            _ceiling.Position = Room.GetCenter() with { Y = Room.End.Y - 0.5f, Z = Room.Position.Z + 6f };
+            _environment.AmbientLightColor = warm.Lerp(new Color("dfe9ff"), Daylight is null ? 0 : 0.5f * day);
+            _environment.AmbientLightEnergy = contrast ? 1 : intensity * (Daylight is null ? 0.58f : 0.25f + 0.4f * day);
+            if (Window is not null)
+            {
+                var sky = new Color("0c1430").Lerp(new Color("9cc8f0"), Daylight ?? 0.7f);
+                Window.MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoColor = sky, EmissionEnabled = true, Emission = sky, EmissionEnergyMultiplier = 0.6f + day,
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
+                };
+            }
+        }
+
+        /// <summary>Night until 6:00, dawn until 8:00, day until 18:00, dusk until 20:00.</summary>
+        public static float DaylightAt(TimeSpan time)
+        {
+            double hours = time.TotalHours;
+            return (float)(hours switch
+            {
+                < 6 or >= 20 => 0,
+                < 8 => (hours - 6) / 2,
+                < 18 => 1,
+                _ => (20 - hours) / 2
+            });
+        }
+
+        /// <summary>The colour of a black body at <paramref name="kelvin"/>, by the usual curve fit.</summary>
+        public static Color Temperature(int kelvin)
+        {
+            double t = kelvin / 100.0;
+            double red = t <= 66 ? 255 : 329.698727446 * Math.Pow(t - 60, -0.1332047592);
+            double green = t <= 66 ? 99.4708025861 * Math.Log(t) - 161.1195681661 : 288.1221695283 * Math.Pow(t - 60, -0.0755148492);
+            double blue = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.Log(t - 10) - 305.0447927307;
+            static float Channel(double value) => (float)Math.Clamp(value, 0, 255) / 255f;
+            return new Color(Channel(red), Channel(green), Channel(blue));
+        }
     }
 }

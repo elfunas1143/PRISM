@@ -1009,10 +1009,21 @@ public partial class ProfilesScreen
             var camera = FindChildrenIn<Camera3D>(viewport).Single();
             var rack = FindChildrenIn<Node3D>(viewport).Single(node => node.Name == "ShelfGeometry");
             var title = FindChildrenIn<Label>(browser).Single(label => label.Name == "ShelfSelectedTitle");
-            var longBoard = rack.GetChildren().OfType<MeshInstance3D>().First();
+            MeshInstance3D Room(string name) => FindChildrenIn<MeshInstance3D>(viewport).Single(node => node.Name == name);
+            MeshInstance3D BoxOf(string game) => FindChildrenIn<MeshInstance3D>(_interfaceBrowser!)
+                .Single(node => node.Name == $"ShelfBox{_library.ListAll(profile.Id).Single(entry => entry.Title == game).Id}");
             Require(viewport.GetCamera3D() == camera && rack.GetChildren().OfType<Label3D>().Count() == 2
-                && ((BoxMesh)longBoard.Mesh).Size.X > 6, "Shelf creates live 3D geometry wide enough for its longest row");
+                && ((BoxMesh)Room("ShelfBase").Mesh).Size.X > 6 && Room("ShelfTelevision") is not null && Room("ShelfMusicCabinet") is not null,
+                "Shelf creates the room, the furniture as wide as its longest row, the TV and the music cabinet");
             Require(surface.HasFocus() && title.Text == _library.ListByPlatform("Windows").Single().Title, "Shelf starts centered on a real game's shelf");
+            // Digital games get the booklet at its real size, standing face out.
+            var booklet = (BoxMesh)BoxOf(title.Text).Mesh;
+            Require(booklet.Size.IsEqualApprox(new Vector3(1f, 1.5f, 0.012f)), "a booklet keeps its real 100 × 150 × 1.2 mm size on the shelf");
+            var info = FindChildrenIn<PanelContainer>(browser).Single(panel => panel.Name == "ShelfInfoPanel");
+            Require(info.Visible && FindChildrenIn<Button>(info).Any(button => button.Name == "ShelfPlay" && !button.Disabled)
+                && FindChildrenIn<Button>(info).Any(button => button.Name == "ShelfInspect" && !button.Disabled)
+                && FindChildrenIn<Label>(info).Single(label => label.Name == "ShelfSelectedFacts").Text.Contains("100 × 150 × 1.2 mm"),
+                "the floating panel shows the format and offers Play and Inspect box");
             if (DisplayServer.GetName() != "headless")
             {
                 await Frame();
@@ -1023,38 +1034,243 @@ public partial class ProfilesScreen
                 Require(levels.Max() - levels.Min() > 0.025f, "the desktop viewport renders a lit rack and room");
             }
 
+            await Capture("shelf-start");
             var originalCamera = camera.Position;
             await Tap(JoyButton.DpadUp);
-            Require(title.Text.StartsWith("Test game", StringComparison.Ordinal) && camera.Position.Y > originalCamera.Y,
-                "up selects a game on the previous shelf and moves the camera");
+            Require(title.Text == "Test game 00" && camera.Position.Y > originalCamera.Y,
+                "up selects the nearest game on the previous shelf and moves the camera");
             var before = title.Text;
             await Tap(JoyButton.DpadRight);
-            Require(title.Text != before && camera.Position.X > originalCamera.X, "right changes game on the selected shelf");
+            Require(title.Text == "Test game 01" && camera.Position.X > originalCamera.X, "right changes game on the selected shelf");
+            Require(BoxOf("Test game 01").Position.Z > BoxOf("Test game 00").Position.Z, "the selected box sticks out of the shelf");
             if (DisplayServer.GetName() != "headless")
             {
-                Vector2 card = camera.UnprojectPosition(new Vector3(0.48f + 2 * 0.24f, 0.54f, 0.31f)) + surface.GetGlobalRect().Position;
+                var target = BoxOf("Test game 03");
+                Vector2 card = camera.UnprojectPosition(target.GlobalPosition + new Vector3(0, 0, ((BoxMesh)target.Mesh).Size.Z / 2)) + surface.GetGlobalRect().Position;
                 Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = card, GlobalPosition = card, Pressed = true });
                 Input.FlushBufferedEvents();
                 await Frame();
                 Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = card, GlobalPosition = card });
                 Input.FlushBufferedEvents();
                 await Frame();
-                Require(title.Text == "Test game 02", "mouse selects a game at its projected position in the Shelf");
+                Require(title.Text == "Test game 03", "mouse selects a game at its projected position in the Shelf");
+                await Tap(JoyButton.DpadLeft);
+                await Tap(JoyButton.DpadLeft);
             }
+            await Tap(JoyButton.DpadRight);
+            Require(title.Text == "Test game 02", "the controller keeps browsing after the mouse");
+
+            // Zoom presets follow the shoulders and are remembered.
+            float size = camera.Size;
+            await Tap(JoyButton.RightShoulder);
+            Require(camera.Size > size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Far, "the right shoulder zooms out and saves the preset");
+            await Tap(JoyButton.LeftShoulder);
+            await Tap(JoyButton.LeftShoulder);
+            Require(camera.Size < size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Near, "the left shoulder zooms in");
+            await Tap(JoyButton.RightShoulder);
+            // At the left end the camera stops at the room: it shows the left wall but never goes past it.
+            for (int step = 0; step < 4; step++)
+                await Tap(JoyButton.DpadLeft);
+            float halfWidth = camera.Size / 2 * Math.Clamp(surface.Size.X / Math.Max(1, surface.Size.Y), 0.5f, 4f);
+            Require(title.Text == "Test game 00" && camera.Position.X - 1.8f - halfWidth >= Room("ShelfLeftWall").Position.X - 0.2f,
+                "the camera is limited to the room at the left end");
+
             var selected = title.Text;
             int shellBefore = shellLaunches.Count;
             await Tap((JoyButton)_controls.Confirm);
-            Require(shellLaunches.Count == shellBefore + 1 && shellLaunches[^1].StartsWith("https://example.test/game-", StringComparison.Ordinal)
-                && (LaunchStatusText().Contains("navegador") || LaunchStatusText().Contains("browser")), "Shelf confirmation opens the cloud link of the selected game");
+            Require(shellLaunches.Count == shellBefore + 1 && shellLaunches[^1] == "https://example.test/game-0"
+                && (LaunchStatusText().Contains("navegador") || LaunchStatusText().Contains("browser")), "Shelf confirmation plays the selected game directly");
+            FindChildrenIn<Button>(info).Single(button => button.Name == "ShelfPlay").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(shellLaunches.Count == shellBefore + 2 && surface.HasFocus(), "the Play button of the panel plays directly");
+            FindChildrenIn<Button>(info).Single(button => button.Name == "ShelfInspect").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(GetChildren().OfType<PanelContainer>().Any(panel => panel.Name == "GameInspection"), "the Inspect box button opens the inspection");
+            await Tap((JoyButton)_controls.Back);
+            Require(!GetChildren().OfType<PanelContainer>().Any(panel => panel.Name == "GameInspection" && panel.IsInsideTree()) && title.Text == selected,
+                "Back returns from the inspection to the same box");
             await OpenInterfaceDetails();
             Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == selected), "the Shelf Details button opens the real game details");
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "ShelfSelectedTitle" && label.Text == selected),
                 "Shelf restores the selected game after visiting details");
+
+            await CheckShelfOptions(profile);
             _store.UpdateSettings(profile.Id, profile.Settings with { StartupInterface = LauncherInterface.Shelf });
             ShowStartupInterface(_store.GetActiveProfile()!);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible),
                 "Librero can be the startup view without repeating its completed tutorial");
+        }
+
+        async Task ShelfOption(string spanish, string english)
+        {
+            var options = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfOptionsButton");
+            options.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ShelfOptions" && panel.Visible);
+            var actions = FindChildrenIn<OptionButton>(dialog).Single();
+            actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T(spanish, english)));
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+        }
+
+        // Saves what a viewport shows when PROJECT_LAUNCHER_CAPTURE_DIR is set, for visual review on a desktop run.
+        async Task Capture(string name)
+        {
+            string? folder = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_CAPTURE_DIR");
+            if (string.IsNullOrEmpty(folder) || DisplayServer.GetName() == "headless")
+                return;
+            await Frame();
+            await Frame();
+            using var image = GetViewport().GetTexture().GetImage();
+            Directory.CreateDirectory(folder);
+            image.SavePng(Path.Combine(folder, name + ".png"));
+        }
+
+        PopupPanel Dialog(string name) => GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == name && panel.Visible);
+
+        async Task Apply(PopupPanel dialog)
+        {
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+        }
+
+        async Task CheckShelfOptions(LauncherProfile profile)
+        {
+            Label Title() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfSelectedTitle");
+            Label Platform() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfSelectedPlatform");
+            Control Surface() => FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single();
+            Node3D Node(string name) => FindChildrenIn<Node3D>(_interfaceBrowser!).Single(node => node.Name == name);
+            string[] Shelves() => _database.Shelves.Rows(profile.Id).Select(row => row.Name).ToArray();
+
+            // A manual collection becomes a shelf; a game is added to it from another shelf.
+            await ShelfOption("Nueva colección…", "New collection…");
+            var editor = Dialog("ShelfCollectionEditor");
+            await Apply(editor);
+            Require(editor.Visible && FindChildrenIn<Label>(editor).Single(label => label.Name == "ShelfCollectionStatus").Text.Length > 0,
+                "a collection without a name is rejected with an explanation");
+            FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Favoritas";
+            await Apply(editor);
+            Require(Shelves().Contains("Favoritas") && Title().Text == "Favoritas" && Platform().Text == T("Estante vacío", "Empty shelf")
+                && Surface().HasFocus(), "the new collection is an empty shelf, selected");
+            await Tap(JoyButton.DpadUp);
+            string game = Title().Text;
+            await ShelfOption("Añadir a una colección…", "Add to a collection…");
+            await Apply(Dialog("ShelfAddToCollection"));
+            Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "Favoritas").Games.Single().Title == game,
+                "a game is added to the manual collection from its platform shelf");
+
+            // Moving a game switches to the manual order.
+            await Tap(JoyButton.DpadUp);
+            Require(Title().Text == "Test game 00", "the first game of the platform shelf is selected");
+            await ShelfOption("Mover juego", "Move game");
+            await Tap(JoyButton.DpadRight);
+            var cloud = _database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud");
+            Require(cloud.Games[1].Title == "Test game 00" && Title().Text == "Test game 00"
+                && _database.Shelves.GetPreferences(profile.Id).Order == ShelfGameOrder.Manual, "right moves the game and keeps it selected");
+            await Tap((JoyButton)_controls.Back);
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfModeHint").Text
+                .Contains(T("Confirmar: jugar", "Confirm: play")), "Back ends the move mode without leaving the Shelf");
+            await ShelfOption("Mover estante", "Move shelf");
+            string[] order = Shelves();
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(Shelves()[Array.IndexOf(order, "Cloud") + 1] == "Cloud" && _database.Shelves.GetPreferences(profile.Id).RowOrder == ShelfRowOrder.Manual,
+                "down moves the shelf and Confirm ends the move mode");
+
+            // View and order: the automatic order returns.
+            await ShelfOption("Vista y orden…", "View and order…");
+            var view = Dialog("ShelfView");
+            FindChildrenIn<OptionButton>(view).Single(choice => choice.Name == "ShelfGameOrder").Select(0);
+            FindChildrenIn<OptionButton>(view).Single(choice => choice.Name == "ShelfRowOrder").Select(0);
+            await Apply(view);
+            Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud").Games[0].Title == "Test game 00"
+                && Shelves()[0] == "Cloud", "the automatic orders sort games by title and shelves by platform");
+
+            // Room appearance and lighting.
+            await ShelfOption("Personalizar habitación…", "Customise room…");
+            var roomDialog = Dialog("ShelfRoom");
+            FindChildrenIn<OptionButton>(roomDialog).Single(choice => choice.Name == "ShelfFurnitureMaterial").Select((int)ShelfMaterial.Metal);
+            FindChildrenIn<ColorPickerButton>(roomDialog).Single(picker => picker.Name == "ShelfWallsColor").Color = new Color("335577");
+            FindChildrenIn<LineEdit>(roomDialog).Single(field => field.Name == "ShelfFloorTexture").Text = Path.Combine(_dataDirectory, "missing texture.png");
+            FindChildrenIn<CheckBox>(roomDialog).Single(check => check.Name == "ShelfFloorClearTexture").ButtonPressed = false;
+            await Apply(roomDialog);
+            Require(roomDialog.Visible && FindChildrenIn<Label>(roomDialog).Single(label => label.Name == "ShelfRoomStatus").Text.Length > 0,
+                "a missing texture is rejected and the room dialog stays open");
+            FindChildrenIn<CheckBox>(roomDialog).Single(check => check.Name == "ShelfFloorClearTexture").ButtonPressed = true;
+            await Apply(roomDialog);
+            var stored = _database.Shelves.GetPreferences(profile.Id);
+            Require(stored.Furniture.Material == ShelfMaterial.Metal && stored.Walls.Color == "335577"
+                && ((StandardMaterial3D)((MeshInstance3D)Node("ShelfLeftSide")).MaterialOverride).Metallic > 0.5f,
+                "the furniture material and wall colour are saved and rebuilt");
+            await ShelfOption("Iluminación…", "Lighting…");
+            var lightDialog = Dialog("ShelfLighting");
+            FindChildrenIn<OptionButton>(lightDialog).Single(choice => choice.Name == "ShelfDayCycle").Select((int)ShelfDayCycle.Night);
+            FindChildrenIn<OptionButton>(lightDialog).Single(choice => choice.Name == "ShelfLightTemperature").Select(0);
+            FindChildrenIn<CheckBox>(lightDialog).Single(check => check.Name == "ShelfShadows").ButtonPressed = false;
+            await Apply(lightDialog);
+            Require(_database.Shelves.GetPreferences(profile.Id) is { DayCycle: ShelfDayCycle.Night, LightTemperature: 2700, Shadows: false }
+                && Node("ShelfCeilingLight").Visible && !Node("ShelfSun").Visible && !((DirectionalLight3D)Node("ShelfLamp")).ShadowEnabled,
+                "night lighting turns the ceiling light on, the sun off and the shadows off");
+            await Capture("shelf-night-metal");
+
+            // The decorative base: a clock is added, moved, rotated, scaled and removed.
+            await ShelfOption("Añadir decoración…", "Add decoration…");
+            var add = Dialog("ShelfDecorationAdd");
+            await Apply(add);
+            Require(add.Visible && FindChildrenIn<Label>(add).Single(label => label.Name == "ShelfDecorationStatus").Text.Length > 0,
+                "a sticker without an image is rejected");
+            FindChildrenIn<OptionButton>(add).Single().Select(1);
+            await Apply(add);
+            var placed = _database.Shelves.Decorations(profile.Id).Single();
+            Require(placed.Kind == GridWidgetKind.Clock && Node($"ShelfDecoration{placed.Id}") is not null && Surface().HasFocus(),
+                "the clock is placed on the base and the decoration mode starts");
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadUp);
+            await Tap(JoyButton.RightShoulder);
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 1 });
+            Input.FlushBufferedEvents();
+            await Frame();
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 0 });
+            Input.FlushBufferedEvents();
+            await Frame();
+            var moved = _database.Shelves.Decorations(profile.Id).Single();
+            Require(moved.X == Math.Min(placed.X + 20, ShelfStore.MaxDecorationX) && moved.Y > placed.Y && moved.Rotation == 15 && moved.Scale > 1.05f
+                && Mathf.IsEqualApprox(Node($"ShelfDecoration{placed.Id}").RotationDegrees.Z, -15), "the controller moves, rotates and scales the decoration");
+            await Capture("shelf-decorate");
+            await ShelfOption("Quitar decoración", "Remove decoration");
+            Require(_database.Shelves.Decorations(profile.Id).Count == 0, "the decoration is removed from Options");
+            // A GIF sticker is copied to managed storage and animates on the base unless motion is reduced.
+            string gif = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "widget fixture.gif");
+            await ShelfOption("Añadir decoración…", "Add decoration…");
+            add = Dialog("ShelfDecorationAdd");
+            FindChildrenIn<LineEdit>(add).Single(field => field.Name == "ShelfDecorationImage").Text = gif;
+            await Apply(add);
+            var sticker = _database.Shelves.Decorations(profile.Id).Single();
+            var stickerNode = Node($"ShelfDecoration{sticker.Id}");
+            Require(sticker is { Kind: GridWidgetKind.Image, Media: not null } && _database.GridMedia.PathOf(sticker.Media) is not null
+                && FindChildrenIn<MeshInstance3D>(stickerNode).Any(node => node.Name == "ShelfDecorationImage")
+                && FindChildrenIn<Godot.Timer>(stickerNode).Any() != profile.Settings.Display.ReduceMotion,
+                "a GIF sticker is placed on the base and animates only without reduced motion");
+            await ShelfOption("Quitar decoración", "Remove decoration");
+            await Tap((JoyButton)_controls.Back);
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
+                "Back ends the decoration mode");
+
+            // A game leaves the collection, the collection is renamed, and deleting it asks first and removes its shelf.
+            ShowShelf(profile, "Favoritas");
+            await Frame();
+            Require(Title().Text == _library.ListByPlatform("Windows").Single().Title, "the collection shelf shows its game");
+            await ShelfOption("Quitar de esta colección", "Remove from this collection");
+            Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "Favoritas").Games.Count == 0
+                && Platform().Text == T("Estante vacío", "Empty shelf"), "a game is removed from the manual collection");
+            await ShelfOption("Editar colección…", "Edit collection…");
+            editor = Dialog("ShelfCollectionEditor");
+            FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Favoritas del salón";
+            await Apply(editor);
+            Require(Shelves().Contains("Favoritas del salón") && Title().Text == "Favoritas del salón", "the collection is renamed and stays selected");
+            await ShelfOption("Eliminar colección…", "Delete collection…");
+            await Apply(Dialog("ShelfDeleteCollection"));
+            Require(!Shelves().Any(name => name.StartsWith("Favoritas", StringComparison.Ordinal)), "the collection is deleted after confirming");
+            _database.Shelves.SavePreferences(profile.Id, ShelfPreferences.Default);
         }
 
         async Task CheckMetadataBatch()

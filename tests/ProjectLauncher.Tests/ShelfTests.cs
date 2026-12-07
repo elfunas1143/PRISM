@@ -138,6 +138,44 @@ public sealed class ShelfTests : IDisposable
     }
 
     [Fact]
+    public void LayoutKeepsRealSizesAndSharesWidthAndHeight()
+    {
+        var (database, profile, games) = Library();
+        // A Big Box among PlayStation jewel cases sets the common height; Windows gets the digital booklet.
+        database.PhysicalFormats.Choose(games["Beta"], "pc-bigbox");
+        var rows = database.Shelves.Rows(profile);
+        var layout = ShelfLayout.Build(rows, database.PhysicalFormats.AssignMany(database.Library.ListAll(profile)));
+        var playstation = layout.Lines[0];
+        Assert.Equal(["Alpha", "Beta", "Gamma"], playstation.Slots.Select(slot => slot.Game.Title).ToArray());
+        // Alpha has two discs: multi-disc jewel case, 24 mm thick, 142 mm deep.
+        Assert.Equal((ShelfLayout.Margin, 24f, 125f, 142f), (playstation.Slots[0].X, playstation.Slots[0].Thickness, playstation.Slots[0].Height, playstation.Slots[0].Depth));
+        Assert.Equal(ShelfLayout.Margin + 24 + ShelfLayout.Gap, playstation.Slots[1].X);
+        Assert.Equal(24 + 55 + 10 + 2 * ShelfLayout.Gap, playstation.Length);
+        Assert.Equal(225 + ShelfLayout.Clearance, layout.RowHeight);
+        Assert.Equal(180 + ShelfLayout.BackSpace, layout.Depth);
+        Assert.Equal(ShelfLayout.MinimumWidth, layout.Width);
+
+        Assert.Equal(1, layout.SlotAt(0, playstation.Slots[1].Center));
+        Assert.Equal(0, layout.SlotAt(0, playstation.Slots[0].X - 1));
+        Assert.Equal(-1, layout.SlotAt(0, 5));
+        Assert.Equal(-1, layout.SlotAt(0, 700));
+        Assert.Equal((1, 2), layout.Visible(0, playstation.Slots[1].X + 1, 600));
+        Assert.Equal((0, -1), layout.Visible(0, 600, 700));
+        Assert.Equal(2, layout.Nearest(0, 600));
+        // The Windows game gets the digital booklet, which stands face out at its real size.
+        Assert.Equal((true, 100f, 150f, 1.2f), (layout.Lines[1].Slots[0].FaceOut, layout.Lines[1].Slots[0].Thickness,
+            layout.Lines[1].Slots[0].Height, layout.Lines[1].Slots[0].Depth));
+        Assert.Equal(0, layout.Nearest(1, 600));
+
+        // A long row widens every shelf.
+        var many = Enumerable.Range(0, 400).Select(index => new GameEntry(index + 1000, GameSource.Rom, "", $"Game {index}", "PlayStation", "")).ToArray();
+        var wide = ShelfLayout.Build([new ShelfRow("x", "x", null, many)], many.ToDictionary(game => game.Id,
+            game => new PhysicalAssignment(PhysicalFormats.Find("dvd-case")!, 1, false, PhysicalFormats.Find("dvd-case")!)));
+        Assert.Equal(400 * 14 + 399 * ShelfLayout.Gap + 2 * ShelfLayout.Margin, wide.Width, 2);
+        Assert.Equal((100, 106), wide.Visible(0, ShelfLayout.Margin + 100 * 16 + 1, ShelfLayout.Margin + 106 * 16 + 1));
+    }
+
+    [Fact]
     public void ReleaseYearsAreReadFromYearOrDate()
     {
         Assert.Equal(1998, ShelfStore.ReleaseYear(new GameDetails(ReleaseYear: "1998")));

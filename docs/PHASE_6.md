@@ -27,3 +27,15 @@ Librero tridimensional. Requisitos de origen: [INTERFACE_SHELF.md](INTERFACE_SHE
   - `PhysicalFormats.AssignMany`: asignación en bloque.
   - `GridMedia` conserva las imágenes y texturas que usa el Librero.
   - Cubierto por `ShelfTests`.
+- Escena (2026-12-07), verificada con `Test.ps1 -Desktop` y su regresión de mando:
+  - F6-03: cajas con las medidas efectivas de su formato, con el lomo hacia fuera. El folleto digital se coloca de frente con su portada, a su tamaño real de 100 × 150 × 1,2 mm.
+  - F6-04: colecciones manuales y automáticas como estantes. Se crean, se editan, se les añaden y quitan juegos y se eliminan con confirmación.
+  - F6-05: orden por título, año, jugado recientemente o manual. Mover un juego o un estante pasa el orden a manual.
+  - F6-06: panel flotante con los botones Jugar e Inspeccionar caja. Confirmar juega directamente y F4/X inspecciona. Al cerrar la inspección, el Librero se recoloca.
+  - F6-07: cámara limitada por las paredes, el techo y el suelo; presets Cercano, Normal y Lejano con los hombros, +/- o Ctrl+rueda, recordados por perfil.
+  - F6-08: la caja seleccionada sobresale 45 mm; el panel muestra el título, el estante y la posición, el formato con sus medidas, el año y el tiempo jugado.
+  - F6-09: color, material (madera, pintado, lacado, metal, piedra o tela, con veta procedural) y textura propia para el mueble, las paredes y el suelo.
+  - F6-10: intensidad, temperatura de color (2700–6500 K), sombras y ciclo de día y noche desactivado, por la hora del equipo, de día o de noche, con ventana, sol y lámpara de techo.
+  - F6-11: base decorativa con stickers o pósteres (imagen o GIF animado) y widgets de reloj, último juego y tiempo jugado. Se mueven con la cruceta, se giran con los hombros y se escalan con los gatillos o +/-.
+  - F6-12: TV a la izquierda y mueble musical con tocadiscos a la derecha. Su función llega en las fases 8 y 9.
+  - F6-13: solo se dibujan las cajas y los estantes del encuadre, con búsqueda binaria; el arte se carga bajo demanda con una caché de 256 texturas; la disposición física se calcula con `AssignMany`.
