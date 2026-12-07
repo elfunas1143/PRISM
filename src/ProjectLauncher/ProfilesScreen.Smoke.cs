@@ -388,6 +388,7 @@ public partial class ProfilesScreen
             await CheckGridFolders();
             await CheckGridWidgets();
             await CheckXmb();
+            await CheckXmbPresentation();
             await CheckShelf();
             await CheckMetadataBatch();
             await CheckSteamImport();
@@ -975,6 +976,216 @@ public partial class ProfilesScreen
             Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == T("Perfiles locales", "Local profiles")), "the XMB Menu button opens local profiles");
             ShowStartupInterface(profile);
             Require(_interfaceBrowser?.Name == "XmbBrowser", "the startup preference opens XMB");
+        }
+
+        async Task XmbOption(string spanish, string english)
+        {
+            var options = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "XmbOptionsButton");
+            options.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "XmbOptions" && panel.Visible);
+            var actions = FindChildrenIn<OptionButton>(dialog).Single();
+            actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T(spanish, english)));
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+        }
+
+        // Categories with icons, the three-second presentation with its 3D model and music, the global representation
+        // and its per-game exceptions, the appearance and collections, all from the controller.
+        async Task CheckXmbPresentation()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var previous = profile.Settings;
+            _store.UpdateSettings(profile.Id, previous with { Display = new DisplayPreferences(100, false, false, 60) });
+            profile = _store.GetActiveProfile()!;
+            var windows = _library.ListByPlatform("Windows").Single();
+            string data = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
+            // Half a second of 8-bit mono silence as a WAV file: the music the presentation plays for this game.
+            string wav = Path.Combine(data, "theme.wav");
+            byte[] samples = Enumerable.Repeat((byte)128, 4000).ToArray();
+            using (var stream = new MemoryStream())
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write("RIFF"u8.ToArray());
+                writer.Write(36 + samples.Length);
+                writer.Write("WAVEfmt "u8.ToArray());
+                writer.Write(16);
+                writer.Write((short)1);
+                writer.Write((short)1);
+                writer.Write(8000);
+                writer.Write(8000);
+                writer.Write((short)1);
+                writer.Write((short)8);
+                writer.Write("data"u8.ToArray());
+                writer.Write(samples.Length);
+                writer.Write(samples);
+                writer.Flush();
+                File.WriteAllBytes(wav, stream.ToArray());
+            }
+            _database.Resources.Import(windows.Id, ResourceKind.Music, wav);
+            long favorites = _database.UserCollections.Create(profile.Id, "Favoritas XMB", null);
+            _database.UserCollections.Add(profile.Id, favorites, windows.Id);
+            _database.UserCollections.Create(profile.Id, "Solo Windows", new GameFilter { Platforms = ["Windows"] });
+
+            Label Title() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedTitle");
+            Label Subtitle() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedPlatform");
+            Godot.Timer Delay() => FindChildrenIn<Godot.Timer>(_interfaceBrowser!).Single(node => node.Name == "XmbPresentationDelay");
+            Control View() => FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single(node => node.Name == "XmbPresentation");
+            Node3D Turntable() => FindChildrenIn<Node3D>(_interfaceBrowser!).Single(node => node.Name == "XmbTurntable");
+            AudioStreamPlayer Music() => FindChildrenIn<AudioStreamPlayer>(_interfaceBrowser!).Single(node => node.Name == "XmbMusic");
+            bool HasPart(string name) => FindChildrenIn<Node3D>(Turntable()).Any(node => node.Name == name);
+            // The first presentation waits the real three seconds; the rest fire the running delay at once to keep the
+            // regression within its frame budget.
+            async Task Presented(bool wait = false)
+            {
+                var delay = Delay();
+                Require(!delay.IsStopped() && delay.TimeLeft > 2.5, "each selection starts its own three-second delay");
+                if (wait)
+                {
+                    ulong started = Time.GetTicksMsec();
+                    await ToSignal(delay, Godot.Timer.SignalName.Timeout);
+                    Require(Time.GetTicksMsec() - started >= 2500, "the presentation waits for the three seconds");
+                    return;
+                }
+                delay.Stop();
+                delay.EmitSignal(Godot.Timer.SignalName.Timeout);
+                await Frame();
+            }
+
+            ShowXmb(profile, "Windows", windows.Id);
+            await Frame();
+            var slots = FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal) && button.Visible).ToArray();
+            Require(slots.Length > 1 && slots.All(slot => slot.Icon is not null && slot.Text.Length > 0)
+                && slots.Single(slot => slot.Text == "Windows").Icon == XmbIcon(XmbIconKind.Computer),
+                "each XMB category shows an icon with its name below");
+            Require(Title().Text == windows.Title && !View().Visible && Delay().TimeLeft > 2.5, "opening a game starts its delay without a presentation");
+            await Presented(wait: true);
+            Require(View().Visible && HasPart("XmbModel") && Turntable().Position.X > 0.01f,
+                "after three seconds the game's case enters the presentation from the side");
+            Require(Music().Stream is AudioStreamWav && Music().Playing, "the game's music plays during the presentation");
+            await Until(() => Turntable().Position.IsZeroApprox() && !Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, -20f, 0.5f),
+                "after entering, the case keeps turning slowly");
+            float angle = Turntable().RotationDegrees.Y;
+            await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
+            Require(!Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, angle), "the automatic rotation continues until the user inspects");
+
+            // Collections are categories after the platforms; moving cancels the presentation and restarts the delay.
+            for (int step = 0; step < 12 && !Subtitle().Text.Contains("Favoritas XMB"); step++)
+                await Tap(JoyButton.DpadRight);
+            Require(Subtitle().Text == T("Colección · Favoritas XMB", "Collection · Favoritas XMB") && Title().Text == windows.Title
+                && !View().Visible && !HasPart("XmbModel") && !Music().Playing && Delay().TimeLeft > 2.5,
+                "a manual collection is an XMB category and changing category cancels the presentation");
+            Require(FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal)
+                && button.ButtonPressed).Icon == XmbIcon(XmbIconKind.Collection), "a manual collection has its own icon");
+            await Tap(JoyButton.DpadRight);
+            Require(Subtitle().Text == T("Colección automática · Solo Windows", "Automatic collection · Solo Windows") && Title().Text == windows.Title,
+                "an automatic collection shows the games of its filter");
+
+            // A per-game exception overrides the global representation.
+            await XmbOption("Presentación de este juego…", "This game's presentation…");
+            var dialog = Dialog("XmbGamePresentation");
+            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbGameRepresentation").Select(3);
+            await Apply(dialog);
+            Require(_database.Xmb.GetException(profile.Id, windows.Id) == XmbRepresentation.None && Title().Text == windows.Title,
+                "the controller saves a game's own presentation and keeps the selection");
+            await Presented();
+            Require(!View().Visible && !HasPart("XmbModel") && Music().Playing
+                && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbBackground").Texture is not null,
+                "a game set to background and music only shows no model");
+            await XmbOption("Presentación de este juego…", "This game's presentation…");
+            dialog = Dialog("XmbGamePresentation");
+            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbGameRepresentation").Select(2);
+            await Apply(dialog);
+            await Presented();
+            Require(View().Visible && HasPart("CardBody"), "a game set to the booklet shows the digital booklet");
+            await XmbOption("Presentación de este juego…", "This game's presentation…");
+            dialog = Dialog("XmbGamePresentation");
+            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbGameRepresentation").Select(0);
+            await Apply(dialog);
+            Require(_database.Xmb.GetException(profile.Id, windows.Id) is null, "a game can follow the global choice again");
+
+            // The global choice: nothing but the background, without music.
+            await XmbOption("Presentación…", "Presentation…");
+            dialog = Dialog("XmbPresentationSettings");
+            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbRepresentation").Select(2);
+            FindChildrenIn<CheckBox>(dialog).Single(box => box.Name == "XmbMusicEnabled").ButtonPressed = false;
+            await Apply(dialog);
+            await Presented();
+            Require(!View().Visible && !Music().Playing && _database.Xmb.GetPreferences(profile.Id) is { Representation: XmbRepresentation.None, Music: false },
+                "the global presentation choice and the music switch apply to every game");
+            _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default);
+
+            // Appearance: only colours and a background.
+            ShowXmb(profile, "Windows", windows.Id);
+            await Frame();
+            await XmbOption("Apariencia…", "Appearance…");
+            dialog = Dialog("XmbAppearance");
+            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "XmbBackgroundImage").Text = Path.Combine(data, "missing.png");
+            await Apply(dialog);
+            Require(dialog.Visible && FindChildrenIn<Label>(dialog).Single(label => label.Name == "XmbAppearanceStatus").Text.Length > 0,
+                "a missing background image is rejected with an explanation");
+            FindChildrenIn<ColorPickerButton>(dialog).Single(picker => picker.Name == "XmbWaveColor").Color = new Color("ff8800");
+            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "XmbBackgroundImage").Text = Path.Combine(data, "fixture.png");
+            await Apply(dialog);
+            var look = _database.Xmb.GetPreferences(profile.Id);
+            var waves = (ShaderMaterial)FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbWaves").Material;
+            Require(look.WaveColor == "ff8800" && look.BackgroundImage is not null && _database.GridMedia.PathOf(look.BackgroundImage) is not null
+                && ((Color)waves.GetShaderParameter("wave")).IsEqualApprox(new Color("ff8800"))
+                && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbCustomBackground").Visible
+                && Title().Text == windows.Title, "the wave colour and the background image apply to the XMB");
+            await XmbOption("Apariencia…", "Appearance…");
+            dialog = Dialog("XmbAppearance");
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "XmbAppearanceDefaults").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.Xmb.GetPreferences(profile.Id) == XmbPreferences.Default && _database.GridMedia.PathOf(look.BackgroundImage!) is null,
+                "restoring the appearance removes the unused background image");
+
+            // The presented model opens the inspection with the mouse.
+            await Presented();
+            var view = View();
+            var centre = view.GetGlobalRect().GetCenter();
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = centre, GlobalPosition = centre });
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = centre, GlobalPosition = centre });
+            Input.FlushBufferedEvents();
+            await Frame();
+            if (DisplayServer.GetName() != "headless")
+                Require(GetChildren().OfType<Control>().Any(child => child.Name == "GameInspection"), "clicking the presented case opens its inspection");
+            else
+                await XmbOption("Inspeccionar caja", "Inspect case");
+            Require(GetChildren().OfType<Control>().Any(child => child.Name == "GameInspection" && !child.IsQueuedForDeletion()),
+                "the XMB opens the inspection of the presented game");
+            await Tap((JoyButton)_controls.Back);
+
+            // Collections from the XMB itself.
+            await XmbOption("Nueva colección…", "New collection…");
+            var editor = Dialog("ShelfCollectionEditor");
+            FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Desde XMB";
+            await Apply(editor);
+            Require(Subtitle().Text == T("Colección · Desde XMB", "Collection · Desde XMB")
+                && Title().Text == T("Sin juegos en esta categoría", "No games in this category"), "a collection created from the XMB opens as its category");
+            await XmbOption("Eliminar colección…", "Delete collection…");
+            await Apply(Dialog("ShelfDeleteCollection"));
+            Require(!_database.UserCollections.List(profile.Id).Any(item => item.Name == "Desde XMB"), "the XMB deletes a collection after confirming");
+
+            // Reduced motion places the model at once and keeps it still; navigation is unchanged.
+            _store.UpdateSettings(profile.Id, profile.Settings with { Display = new DisplayPreferences(100, false, true, 60) });
+            profile = _store.GetActiveProfile()!;
+            ShowXmb(profile, "Windows", windows.Id);
+            await Frame();
+            await Presented();
+            Require(View().Visible && Turntable().Position.IsZeroApprox() && Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, -20f, 0.01f),
+                "reduced motion shows the case without its entrance");
+            await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
+            Require(Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, -20f, 0.01f), "reduced motion keeps the case still");
+            await Tap(JoyButton.DpadRight);
+            Require(Title().Text != windows.Title || Subtitle().Text != "Windows", "reduced motion does not prevent navigation");
+
+            foreach (var collection in _database.UserCollections.List(profile.Id))
+                _database.UserCollections.Delete(profile.Id, collection.Id);
+            _database.Resources.Remove(windows.Id, ResourceKind.Music, 0);
+            _store.UpdateSettings(profile.Id, previous);
+            ShowXmb(_store.GetActiveProfile()!);
+            await Frame();
         }
 
         async Task MoveStick(JoyAxis axis, float direction)

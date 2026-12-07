@@ -762,18 +762,18 @@ public partial class ProfilesScreen
                 actions.Add((T("Mover estante", "Move shelf"), () => StartMode(ShelfMode.MoveShelf)));
             var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic && item.Id != current?.Collection?.Id).ToArray();
             if (slot is not null && manual.Length > 0)
-                actions.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(opener, slot.Game, manual)));
+                actions.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, slot.Game, manual, () => Reload(rows[row].Key, slot.Game.Id))));
             if (slot is not null && current?.Collection is { Automatic: false } from)
                 actions.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
                 {
                     _database.UserCollections.Remove(from.Id, slot.Game.Id);
                     Reload(current.Key, 0);
                 }));
-            actions.Add((T("Nueva colección…", "New collection…"), () => ShowCollectionEditor(opener, null)));
+            actions.Add((T("Nueva colección…", "New collection…"), () => ShowCollectionEditor(profileId, opener, null, id => Reload(ShelfStore.CollectionKey(id), 0))));
             if (current?.Collection is { } shown)
             {
-                actions.Add((T("Editar colección…", "Edit collection…"), () => ShowCollectionEditor(opener, shown)));
-                actions.Add((T("Eliminar colección…", "Delete collection…"), () => ConfirmDeleteCollection(opener, shown)));
+                actions.Add((T("Editar colección…", "Edit collection…"), () => ShowCollectionEditor(profileId, opener, shown, id => Reload(ShelfStore.CollectionKey(id), 0))));
+                actions.Add((T("Eliminar colección…", "Delete collection…"), () => ConfirmDeleteCollection(profileId, opener, shown, () => Reload(null, 0))));
             }
             actions.Add((T("Personalizar habitación…", "Customise room…"), () => ShowShelfRoom(opener)));
             actions.Add((T("Iluminación…", "Lighting…"), () => ShowShelfLighting(opener)));
@@ -810,110 +810,6 @@ public partial class ProfilesScreen
             };
             SetPreferencesFocus(apply, cancel, order, rowOrder, zoom);
             OpenPreferencesDialog(dialog, new Vector2I(560, 420), order);
-        }
-
-        void ShowAddToCollection(Control opener, GameEntry game, UserCollection[] manual)
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfAddToCollection", T("Añadir a una colección", "Add to a collection"), opener);
-            apply.Text = T("Añadir", "Add");
-            body.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-            var choice = new OptionButton { Name = "ShelfCollectionChoice", AccessibilityName = T("Colección", "Collection") };
-            foreach (var collection in manual)
-                choice.AddItem(collection.Name);
-            choice.Select(0);
-            body.AddChild(choice);
-            apply.Pressed += () =>
-            {
-                _database.UserCollections.Add(profileId, manual[choice.Selected].Id, game.Id);
-                dialog.Hide();
-                Reload(rows[row].Key, game.Id);
-            };
-            SetPreferencesFocus(apply, cancel, choice);
-            OpenPreferencesDialog(dialog, new Vector2I(460, 260), choice);
-        }
-
-        void ShowCollectionEditor(Control opener, UserCollection? existing)
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfCollectionEditor",
-                existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection"), opener);
-            apply.Text = T("Guardar", "Save");
-            body.AddChild(new Label { Text = T("Nombre", "Name") });
-            var name = new LineEdit { Name = "ShelfCollectionName", Text = existing?.Name ?? "", MaxLength = UserCollections.NameLimit,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            var nameRow = new HBoxContainer();
-            nameRow.AddChild(name);
-            var keyboard = TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish);
-            nameRow.AddChild(keyboard);
-            body.AddChild(nameRow);
-            var kind = new OptionButton { Name = "ShelfCollectionKind", AccessibilityName = T("Tipo", "Type") };
-            kind.AddItem(T("Manual: contiene los juegos que añadas", "Manual: holds the games you add"));
-            kind.AddItem(T("Automática: muestra los juegos de un filtro", "Automatic: shows the games of a filter"));
-            kind.Select(existing?.Automatic == true ? 1 : 0);
-            body.AddChild(kind);
-            var filterBox = new VBoxContainer { Name = "ShelfCollectionFilter" };
-            body.AddChild(filterBox);
-            var editor = AddFilterEditor(filterBox, existing?.Filter ?? GameFilter.All, "ShelfCollection");
-            var status = new Label { Name = "ShelfCollectionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            body.AddChild(status);
-            if (existing is { Automatic: false })
-                body.AddChild(new Label
-                {
-                    Text = T("Si la conviertes en automática, se olvidarán los juegos añadidos a mano.", "If you make it automatic, the games added by hand are forgotten."),
-                    AutowrapMode = TextServer.AutowrapMode.WordSmart
-                });
-            kind.ItemSelected += _ => Refresh();
-            apply.Pressed += () =>
-            {
-                GameFilter? filter = kind.Selected == 1 ? editor.Read() : null;
-                try
-                {
-                    long id = existing?.Id ?? 0;
-                    if (existing is null)
-                        id = _database.UserCollections.Create(profileId, name.Text, filter);
-                    else
-                        _database.UserCollections.Update(profileId, existing.Id, name.Text, filter);
-                    dialog.Hide();
-                    Reload(ShelfStore.CollectionKey(id), 0);
-                }
-                catch (InvalidCollectionNameException error)
-                {
-                    status.Text = error.Message == "duplicate"
-                        ? T("Ya existe una colección con ese nombre.", "A collection with that name already exists.")
-                        : error.Message == "limit" ? T("Has alcanzado el límite de colecciones.", "You have reached the collection limit.")
-                        : T("Escribe un nombre para la colección.", "Enter a name for the collection.");
-                }
-            };
-            Refresh();
-            OpenPreferencesDialog(dialog, new Vector2I(580, 680), name);
-
-            void Refresh()
-            {
-                filterBox.Visible = kind.Selected == 1;
-                BaseButton[] fields = filterBox.Visible ? [keyboard, kind, .. editor.Fields] : [keyboard, kind];
-                SetPreferencesFocus(apply, cancel, fields);
-                name.FocusNeighborBottom = name.FocusNext = name.GetPathTo(kind);
-                name.FocusNeighborRight = name.GetPathTo(keyboard);
-                kind.FocusNeighborTop = kind.FocusPrevious = kind.GetPathTo(name);
-            }
-        }
-
-        void ConfirmDeleteCollection(Control opener, UserCollection collection)
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfDeleteCollection", T("Eliminar colección", "Delete collection"), opener);
-            apply.Text = T("Eliminar", "Delete");
-            body.AddChild(new Label
-            {
-                Text = T($"¿Eliminar «{collection.Name}»? Los juegos siguen en la biblioteca.", $"Delete \"{collection.Name}\"? The games stay in the library."),
-                AutowrapMode = TextServer.AutowrapMode.WordSmart
-            });
-            apply.Pressed += () =>
-            {
-                _database.UserCollections.Delete(profileId, collection.Id);
-                dialog.Hide();
-                Reload(null, 0);
-            };
-            SetPreferencesFocus(apply, cancel);
-            OpenPreferencesDialog(dialog, new Vector2I(460, 240), cancel);
         }
 
         void ShowShelfRoom(Control opener)
@@ -1107,6 +1003,110 @@ public partial class ProfilesScreen
         _ => 0
     };
 
+    private void ShowAddToCollection(long profileId, Control opener, GameEntry game, UserCollection[] manual, Action added)
+    {
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfAddToCollection", T("Añadir a una colección", "Add to a collection"), opener);
+        apply.Text = T("Añadir", "Add");
+        body.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        var choice = new OptionButton { Name = "ShelfCollectionChoice", AccessibilityName = T("Colección", "Collection") };
+        foreach (var collection in manual)
+            choice.AddItem(collection.Name);
+        choice.Select(0);
+        body.AddChild(choice);
+        apply.Pressed += () =>
+        {
+            _database.UserCollections.Add(profileId, manual[choice.Selected].Id, game.Id);
+            dialog.Hide();
+            added();
+        };
+        SetPreferencesFocus(apply, cancel, choice);
+        OpenPreferencesDialog(dialog, new Vector2I(460, 260), choice);
+    }
+
+    private void ShowCollectionEditor(long profileId, Control opener, UserCollection? existing, Action<long> saved)
+    {
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfCollectionEditor",
+            existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection"), opener);
+        apply.Text = T("Guardar", "Save");
+        body.AddChild(new Label { Text = T("Nombre", "Name") });
+        var name = new LineEdit { Name = "ShelfCollectionName", Text = existing?.Name ?? "", MaxLength = UserCollections.NameLimit,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var nameRow = new HBoxContainer();
+        nameRow.AddChild(name);
+        var keyboard = TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish);
+        nameRow.AddChild(keyboard);
+        body.AddChild(nameRow);
+        var kind = new OptionButton { Name = "ShelfCollectionKind", AccessibilityName = T("Tipo", "Type") };
+        kind.AddItem(T("Manual: contiene los juegos que añadas", "Manual: holds the games you add"));
+        kind.AddItem(T("Automática: muestra los juegos de un filtro", "Automatic: shows the games of a filter"));
+        kind.Select(existing?.Automatic == true ? 1 : 0);
+        body.AddChild(kind);
+        var filterBox = new VBoxContainer { Name = "ShelfCollectionFilter" };
+        body.AddChild(filterBox);
+        var editor = AddFilterEditor(filterBox, existing?.Filter ?? GameFilter.All, "ShelfCollection");
+        var status = new Label { Name = "ShelfCollectionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        body.AddChild(status);
+        if (existing is { Automatic: false })
+            body.AddChild(new Label
+            {
+                Text = T("Si la conviertes en automática, se olvidarán los juegos añadidos a mano.", "If you make it automatic, the games added by hand are forgotten."),
+                AutowrapMode = TextServer.AutowrapMode.WordSmart
+            });
+        kind.ItemSelected += _ => Refresh();
+        apply.Pressed += () =>
+        {
+            GameFilter? filter = kind.Selected == 1 ? editor.Read() : null;
+            try
+            {
+                long id = existing?.Id ?? 0;
+                if (existing is null)
+                    id = _database.UserCollections.Create(profileId, name.Text, filter);
+                else
+                    _database.UserCollections.Update(profileId, existing.Id, name.Text, filter);
+                dialog.Hide();
+                saved(id);
+            }
+            catch (InvalidCollectionNameException error)
+            {
+                status.Text = error.Message == "duplicate"
+                    ? T("Ya existe una colección con ese nombre.", "A collection with that name already exists.")
+                    : error.Message == "limit" ? T("Has alcanzado el límite de colecciones.", "You have reached the collection limit.")
+                    : T("Escribe un nombre para la colección.", "Enter a name for the collection.");
+            }
+        };
+        Refresh();
+        OpenPreferencesDialog(dialog, new Vector2I(580, 680), name);
+
+        void Refresh()
+        {
+            filterBox.Visible = kind.Selected == 1;
+            BaseButton[] fields = filterBox.Visible ? [keyboard, kind, .. editor.Fields] : [keyboard, kind];
+            SetPreferencesFocus(apply, cancel, fields);
+            name.FocusNeighborBottom = name.FocusNext = name.GetPathTo(kind);
+            name.FocusNeighborRight = name.GetPathTo(keyboard);
+            kind.FocusNeighborTop = kind.FocusPrevious = kind.GetPathTo(name);
+        }
+    }
+
+    private void ConfirmDeleteCollection(long profileId, Control opener, UserCollection collection, Action deleted)
+    {
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfDeleteCollection", T("Eliminar colección", "Delete collection"), opener);
+        apply.Text = T("Eliminar", "Delete");
+        body.AddChild(new Label
+        {
+            Text = T($"¿Eliminar «{collection.Name}»? Los juegos siguen en la biblioteca.", $"Delete \"{collection.Name}\"? The games stay in the library."),
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        });
+        apply.Pressed += () =>
+        {
+            _database.UserCollections.Delete(profileId, collection.Id);
+            dialog.Hide();
+            deleted();
+        };
+        SetPreferencesFocus(apply, cancel);
+        OpenPreferencesDialog(dialog, new Vector2I(460, 240), cancel);
+    }
+
     private OptionButton ShelfChoice(VBoxContainer body, string name, string caption, int selected, params string[] options)
     {
         var row = new HBoxContainer();
@@ -1120,10 +1120,10 @@ public partial class ProfilesScreen
         return choice;
     }
 
-    private void ShowShelfActionList(Control opener, IReadOnlyList<(string Text, Action Run)> actions)
+    private void ShowShelfActionList(Control opener, IReadOnlyList<(string Text, Action Run)> actions, string name = "ShelfOptions", string? title = null)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfOptions", T("Opciones del librero", "Shelf options"), opener);
-        var options = new OptionButton { Name = "ShelfOptionsChoice" };
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog(name, title ?? T("Opciones del librero", "Shelf options"), opener);
+        var options = new OptionButton { Name = name + "Choice" };
         foreach (var action in actions)
             options.AddItem(action.Text);
         options.Select(0);
