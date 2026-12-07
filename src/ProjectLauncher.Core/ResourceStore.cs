@@ -200,6 +200,22 @@ public sealed class ResourceStore
         return AvailableImage(links.Original, links.OriginalSize) ? new PresentationSource(links.Original, links.OriginalSize, extension) : null;
     }
 
+    /// <summary>Opens the game's manual for reading, or null when it has none or its file is missing.</summary>
+    public GameManual? OpenManual(long gameId)
+    {
+        ImageLinks? links;
+        using (var connection = _database.Open())
+            links = ReadImageLinks(connection, null, gameId, ResourceKind.Manual, 0);
+        if (links is null)
+            return null;
+        VerifyDirectory(_mediaRoot);
+        VerifyDirectory(_objects);
+        if (!Present(links.Original, links.OriginalSize))
+            return null;
+        string path = Path.Combine(_objects, links.Original);
+        return GameManual.Open(links.Name, () => PortableResourceEncoding.Open(path, links.OriginalSize), links.OriginalSize);
+    }
+
     public PresentationImage? ReadPresentationSource(PresentationSource source)
     {
         VerifyDirectory(_mediaRoot);

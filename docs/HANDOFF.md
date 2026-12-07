@@ -6,12 +6,12 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 
 ## Situación
 
-- **Fase actual:** 5 en curso ([PHASE_5.md](PHASE_5.md)): F5-01 a F5-06 verificados; quedan F5-07 (manuales), F5-08 (GLB/glTF) y F5-09 (variantes regionales y formatos pendientes). Las fases 3 y 4 están implementadas; F3-10 sigue bloqueado.
+- **Fase actual:** 5 en curso ([PHASE_5.md](PHASE_5.md)): F5-01 a F5-06 verificados y F5-07 verificado salvo PDF. Quedan F5-08 (GLB/glTF) y F5-09 (variantes regionales y formatos pendientes). Las fases 3 y 4 están implementadas; F3-10 sigue bloqueado.
 - **Fases 0 y 1:** completas y validadas, incluida la prueba física del mando.
 - **Fase 2:** implementada salvo lo bloqueado por credenciales o hardware (ver abajo).
-- **Última funcionalidad completada:** visor de inspección 3D compartido con catálogo de formatos físicos, asignación automática corregible (esquema 24), multidisco, folleto digital y caja virtual (F5-01 a F5-06). Antes: F4-07, que cerró la fase 4.
+- **Última funcionalidad completada:** F5-07, lector de manuales (imagen y CBZ, paginado con mando) desde la inspección 3D, con `GameManual` y `ResourceStore.OpenManual`. Antes: inspección 3D compartida y formatos físicos (F5-01 a F5-06, esquema 24).
 - **En desarrollo:** nada a medias.
-- **Siguiente tarea recomendada:** F5-07, leer el manual desde la inspección. Los recursos `Manual` ya admiten imagen, `.pdf` y `.cbz` (`ResourceStore`). Empezar por imagen y CBZ (ZIP de imágenes, sin dependencias) con paginación por mando. Para PDF hay que evaluar PDFium o `Windows.Data.Pdf` en [DEPENDENCIES.md](DEPENDENCIES.md). Después F5-09 y F5-08. El visor está en `ProfilesScreen.Inspection.cs`; el contrato, en [PHASE_5.md](PHASE_5.md).
+- **Siguiente tarea recomendada:** F5-09. Añadir variantes y formatos pendientes al catálogo de `PhysicalFormats.cs`: long box de PS1, Big Box de PC, SteelBook y variantes regionales de GameCube, DS y Switch, más la asignación por región o edición usando `GameDetails.Region` y `GameEntry.Edition`. Solo se marcan como verificadas las medidas comprobadas. Después, F5-08 (cargar GLB/glTF con `GltfDocument` respetando el contrato) y el renderizador de PDF ([TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).
 - **Decisiones pendientes del usuario:** ninguna.
 
 ## Pendientes de fase 2
@@ -27,8 +27,8 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Últimos resultados (2026-12-06, Claude Code, Windows local)
 
-- `Test.ps1 -Desktop`: compilación sin avisos; 89/89 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento, emuladores, estadísticas, toda la Cuadrícula e inspección 3D desde XMB, Librero, Cuadrícula y ficha); Windows y WebView2 correctos.
-- `Package.ps1`: `build/portable-907f42e2/ProjectLauncher.exe` verificado. Migración 23 → 24 conservando celdas (copia en `build/migration-physical`).
+- `Test.ps1 -Desktop`: compilación sin avisos; 90/90 pruebas .NET; regresión de mando sin ventana y en escritorio (lanzamiento, emuladores, estadísticas, toda la Cuadrícula, inspección 3D desde XMB, Librero, Cuadrícula y ficha, y manual CBZ); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-f25c75c4/ProjectLauncher.exe` verificado. Esquema 24 sin cambios en este incremento (migración 23 → 24 comprobada en `build/migration-physical`).
 - Prueba manual del usuario: lanzamiento real de Steam y Epic, suspensión y retorno, correctos. Pendiente: un emulador real y la instalación de un juego de Epic no instalado.
 - Errores conocidos: ninguno abierto. Lección: nunca pedir a Windows que ejecute el EXE sintético de la regresión (muestra un diálogo modal que bloquea el portable); `GameLauncher` valida la cabecera PE antes de lanzar.
 
@@ -46,7 +46,7 @@ Ninguno tras el último commit. Comprobar con `git status`.
 
 ## Archivos clave
 
-- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs` `GameCollections.cs`, `GridLayouts.cs`, `GridMedia.cs`, `GifDecoder.cs` y `PhysicalFormats.cs`: lanzamiento, sesiones, emuladores, colecciones y diseño de Cuadrícula). Cuadrícula: `ProfilesScreen.Grid.cs`, `ProfilesScreen.Folders.cs`, `ProfilesScreen.Widgets.cs`, `ProfilesScreen.Inspection.cs`, `ProfilesScreen.Collections.cs` (también el editor de filtros reutilizable), `GridSurface.cs` y `GridTileButton.cs`.
+- Núcleo: `src/ProjectLauncher.Core/` (`LauncherDatabase.cs` contiene las migraciones; `LibraryStore.cs`, la biblioteca; `GameLauncher.cs`, `GameSessions.cs`, `ProcessObserver.cs` y `EmulatorStore.cs` `GameCollections.cs`, `GridLayouts.cs`, `GridMedia.cs`, `GifDecoder.cs` `PhysicalFormats.cs` y `GameManual.cs`: lanzamiento, sesiones, emuladores, colecciones y diseño de Cuadrícula). Cuadrícula: `ProfilesScreen.Grid.cs`, `ProfilesScreen.Folders.cs`, `ProfilesScreen.Widgets.cs`, `ProfilesScreen.Inspection.cs`, `ProfilesScreen.Manual.cs`, `ProfilesScreen.Collections.cs` (también el editor de filtros reutilizable), `GridSurface.cs` y `GridTileButton.cs`.
 - Lanzamiento en la interfaz: `src/ProjectLauncher/ProfilesScreen.Launch.cs`; la regresión usa `_sessionPoll` corto y sustituye `_startGame` para registrar enlaces y URI sin abrirlos. Tope de la regresión: 2400 fotogramas. Si la regresión termina con «Object was deleted while awaiting a callback» repetido y señal 11, es que se bloqueó hasta el tope: buscar un bucle (por ejemplo, de tamaño) y no el cierre. Con PowerShell 5.1 cualquier `GD.PushWarning` durante la regresión hace fallar `Test.ps1`: no emitir avisos para errores de validación previstos.
 - Interfaz Godot: `src/ProjectLauncher/ProfilesScreen.*.cs` (clase parcial por pantalla); regresión en `ProfilesScreen.Smoke.cs`.
 - Pruebas: `tests/ProjectLauncher.Tests/`.

@@ -306,3 +306,10 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - `Test.ps1 -Desktop` compiló sin avisos y pasó 89 pruebas .NET (equivalencias y separaciones de formatos, discos, elección manual con respaldo y código decorativo). La regresión de mando abrió la inspección desde XMB, Librero, Cuadrícula y ficha. Comprobó la caja multidisco con dos discos, que el reverso sin arte queda vacío, el giro, las vistas, el zoom, abrir, sacar y guardar el disco, cerrar, volver a la misma selección y cambiar al folleto con metadatos y código. También comprobó que el menú principal cierra la inspección. Revisé capturas reales del visor en escritorio y corregí el tamaño del panel, el fondo, el desbordamiento del texto y el anclaje del reverso.
 - `Package.ps1` generó y verificó `build/portable-907f42e2/ProjectLauncher.exe`. Migración 23 → 24 con integridad y claves foráneas correctas.
 - Pendiente: F5-07 (manuales), F5-08 (GLB/glTF) y F5-09 (variantes y medidas por verificar). Falta la prueba visual en tu pantalla.
+
+### 2026-12-06 · Manuales desde la inspección (F5-07)
+
+- **Leer manual** aparece en la inspección cuando el juego tiene un recurso Manual. El lector pagina imágenes y CBZ (ZIP de imágenes en orden natural, sin carpetas `__MACOSX`, hasta 2000 páginas de 16 MB) con los botones, los hombros o Re Pág y Av Pág, y escala cada página a 2048 px como máximo. Si el CBZ está guardado con compresión portátil, se copia a un archivo temporal que se borra al cerrarlo. Un PDF se acepta, pero el lector explica que todavía no puede paginarlo.
+- `Test.ps1 -Desktop` pasó 90 pruebas .NET, entre ellas la de manuales: orden natural, páginas no válidas descartadas, CBZ comprimido, imagen suelta, PDF no admitido y CBZ sin páginas. La regresión de mando abrió el manual desde la inspección en la ficha, pasó página con el hombro, se detuvo en la última y volvió a la acción. Pasaron Windows y WebView2.
+- `Package.ps1` generó y verificó `build/portable-f25c75c4/ProjectLauncher.exe`.
+- Pendiente: renderizador de PDF, por elegir entre `Windows.Data.Pdf` y PDFium ([TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).

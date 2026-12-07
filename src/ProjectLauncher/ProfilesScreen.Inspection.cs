@@ -122,6 +122,9 @@ public partial class ProfilesScreen
         openButton = Action("InspectionOpen", "", () => Advance(fromButton: true));
         mediaButton = Action("InspectionMedia", "", NextMedium);
         playButton = Action("InspectionPlay", T("Jugar", "Play"), Play);
+        Button manualButton = null!;
+        manualButton = Action("InspectionManual", T("Leer manual", "Read manual"), () => ShowManual(game, manualButton));
+        manualButton.Visible = HasManual(game);
         var viewButton = Action("InspectionViewPreset", T("Cambiar vista", "Change view"), () => SetView((InspectionView)(((int)view + 1) % 4)));
         formatButton = Action("InspectionFormatButton", T("Formato físico", "Physical format"), ChooseFormat);
         var closeButton = Action("InspectionClose", T("Volver", "Back"), Close);

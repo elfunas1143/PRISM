@@ -14,3 +14,4 @@
 - Calidad de modelos automatizados, medidas físicas verificadas, formatos especiales y licencias; validar geometría del librero con cajas altas.
 - Licencia de código abierto y dependencias, nombre final, canal de distribución y firma de releases pendientes; no publicar sin autorización.
 - Propuestas no confirmadas: detalles de filtros, mapeo exacto, visuales/animaciones, alcance de controles por perfil, pausa musical al lanzar juego, detalles de iluminación, campos opcionales y métricas de rendimiento. Resolver técnicamente si no altera experiencia; consultar cuando corresponda.
+- Manuales PDF (F5-07): falta elegir el renderizador. Las opciones sin coste son `Windows.Data.Pdf`, incluido en Windows 10/11 pero que obliga a usar un TFM `net10.0-windows10.0.x` con la proyección del SDK de Windows, y PDFium, con licencia BSD/Apache y una DLL nativa que habría que empaquetar y validar. Imagen y CBZ ya funcionan.

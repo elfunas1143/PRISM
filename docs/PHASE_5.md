@@ -17,7 +17,8 @@ Inspección 3D compartida, formatos físicos, cajas virtuales, folletos, manuale
 ## Estado
 
 - F5-01 a F5-06: verificados con pruebas automáticas y regresión de mando. Esquema 24 (`game_physical_formats`).
-- F5-07 a F5-09: pendientes.
+- F5-07: lectura de manuales en imagen y CBZ verificada con pruebas automáticas y regresión de mando. Falta PDF: el recurso se acepta y el lector explica que todavía no puede paginarlo (ver [TECHNICAL_PENDING.md](TECHNICAL_PENDING.md)).
+- F5-08 y F5-09: pendientes.
 
 ## Contrato de modelos (F5-01)
 

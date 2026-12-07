@@ -1508,12 +1508,37 @@ public partial class ProfilesScreen
             await Tap(JoyButton.Start);
             Require(Overlay() is null, "the main menu closes the inspection");
 
+            string comic = Path.Combine(directory, "Inspection", "manual.cbz");
+            using (var zip = System.IO.Compression.ZipFile.Open(comic, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                using (var entry = zip.CreateEntry("page2.png").Open())
+                    entry.Write(File.ReadAllBytes(fixture));
+                using (var entry = zip.CreateEntry("page1.png").Open())
+                    entry.Write(File.ReadAllBytes(fixture));
+            }
+            _database.Resources.Import(game.Id, ResourceKind.Manual, comic);
             ShowMetadata(profile, game, () => ShowGrid(profile, 0));
             await Frame();
             var detailsButton = FindChildrenIn<Button>(_content).Single(button => button.Name == "InspectGame");
             detailsButton.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             Require(Overlay() is not null, "the details screen opens the inspection");
+            var manualButton = Action("InspectionManual");
+            Require(manualButton.Visible, "a game with a manual offers to read it");
+            manualButton.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var reader = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            Label PageNumber() => FindChildrenIn<Label>(reader).Single(label => label.Name == "ManualPageNumber");
+            Require(FindChildrenIn<Button>(reader).Single(button => button.Name == "ManualNext").HasFocus()
+                && FindChildrenIn<TextureRect>(reader).Single().Texture is not null && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
+                "the manual opens on its first page with Next focused");
+            await Tap(JoyButton.RightShoulder);
+            Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "a bumper turns the manual page");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "the last page does not go further");
+            FindChildrenIn<Button>(reader).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require((!IsInstanceValid(reader) || !reader.Visible) && manualButton.HasFocus(), "closing the manual returns to the inspection actions");
             await Tap((JoyButton)_controls.Back);
             Require(Overlay() is null && detailsButton.HasFocus(), "closing returns to the details button");
         }

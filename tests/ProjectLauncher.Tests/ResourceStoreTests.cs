@@ -282,6 +282,50 @@ public sealed class ResourceStoreTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void ManualsOpenAsPagesFromImagesAndComicArchives()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long game = Game(database, "Manual fixture", "Console");
+        Assert.Null(database.Resources.OpenManual(game));
+        byte[] Page(byte value) => Enumerable.Repeat(value, 64 * 1024).ToArray();
+        string archive = Local("manual.cbz");
+        using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            foreach (var (name, value) in new[] { ("pages/page10.png", (byte)3), ("pages/Page2.jpg", (byte)2), ("pages/page1.png", (byte)1),
+                         ("notes.txt", (byte)9), ("__MACOSX/pages/page0.png", (byte)9) })
+            {
+                using var entry = zip.CreateEntry(name, System.IO.Compression.CompressionLevel.NoCompression).Open();
+                entry.Write(Page(value));
+            }
+        }
+        // The compressed portable copy cannot seek, so it exercises the temporary archive path too.
+        database.Resources.PreferPortableCompression = true;
+        database.Resources.Import(game, ResourceKind.Manual, archive);
+        byte[] archiveBytes = File.ReadAllBytes(archive);
+        Assert.True(new FileInfo(Local("media/objects/" + Convert.ToHexString(SHA256.HashData(archiveBytes)))).Length < archiveBytes.Length);
+        using (var manual = database.Resources.OpenManual(game)!)
+        {
+            Assert.True(manual.Supported);
+            Assert.Equal(3, manual.PageCount);
+            Assert.Equal([1, 2, 3], Enumerable.Range(0, 3).Select(index => manual.ReadPage(index)!.Bytes[0]));
+            Assert.Equal(".jpg", manual.ReadPage(1)!.Extension);
+            Assert.Throws<ArgumentOutOfRangeException>(() => manual.ReadPage(3));
+        }
+
+        database.Resources.Import(game, ResourceKind.Manual, Fixture("manual.png", Page(7)));
+        using (var single = database.Resources.OpenManual(game)!)
+            Assert.Equal((1, (byte)7), (single.PageCount, single.ReadPage(0)!.Bytes[0]));
+        database.Resources.Import(game, ResourceKind.Manual, Fixture("manual.pdf", "%PDF-1.4"u8.ToArray()));
+        using (var pdf = database.Resources.OpenManual(game)!)
+            Assert.Equal((false, 0), (pdf.Supported, pdf.PageCount));
+        string empty = Local("empty.cbz");
+        using (var zip = System.IO.Compression.ZipFile.Open(empty, System.IO.Compression.ZipArchiveMode.Create))
+            zip.CreateEntry("readme.txt");
+        database.Resources.Import(game, ResourceKind.Manual, empty);
+        Assert.Throws<InvalidDataException>(() => database.Resources.OpenManual(game));
+    }
+
+    [Fact]
     public void OptimizingExistingResourcesKeepsBytesAndReferences()
     {
         var database = new LauncherDatabase(Local("library.sqlite"));
