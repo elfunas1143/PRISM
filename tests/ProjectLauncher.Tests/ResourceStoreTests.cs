@@ -227,6 +227,61 @@ public sealed class ResourceStoreTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public void PortableStorageKeepsImageHashAndRepairsCorruptObjectsOnReimport()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long first = Game(database, "First", "Console");
+        long second = Game(database, "Second", "Console");
+        database.Resources.PreferPortableCompression = true;
+        byte[] image = Enumerable.Repeat((byte)0x6b, 180 * 1024).ToArray();
+        string input = Fixture("image.bmp", image);
+        database.Resources.Import(first, ResourceKind.Background, input);
+        database.Resources.Import(second, ResourceKind.Background, input);
+        string stored = Assert.Single(Directory.EnumerateFiles(Local("media/objects")));
+        var encoded = File.ReadAllBytes(stored);
+        Assert.True(encoded.AsSpan().StartsWith("PLMEDIA1"u8));
+        Assert.Equal(Convert.ToHexString(SHA256.HashData(image)), Path.GetFileName(stored));
+        Assert.Equal(image.Length - encoded.Length, database.Resources.Usage().CompressionSavings);
+        Assert.Equal(image, database.Resources.ReadPresentationImage(first, ResourceKind.Background)!.Bytes);
+        Assert.Equal(image, File.ReadAllBytes(input));
+
+        encoded[16] ^= 0xff;
+        File.WriteAllBytes(stored, encoded);
+        Assert.Null(database.Resources.ReadPresentationImage(first, ResourceKind.Background));
+        database.Resources.Import(first, ResourceKind.Background, input);
+        var reopened = new LauncherDatabase(Local("library.sqlite"));
+        Assert.True(reopened.Resources.PreferPortableCompression);
+        Assert.Equal(image, reopened.Resources.ReadPresentationImage(second, ResourceKind.Background)!.Bytes);
+        reopened.Resources.Remove(first, ResourceKind.Background, 0);
+        Assert.True(File.Exists(stored));
+        reopened.Resources.Remove(second, ResourceKind.Background, 0);
+        Assert.False(File.Exists(stored));
+    }
+
+    [Fact]
+    public void PortableModeOptimizesLegacyCopiesAndLeavesIncompressibleDataRaw()
+    {
+        var database = new LauncherDatabase(Local("library.sqlite"));
+        long game = Game(database, "Fixture", "Console");
+        byte[] compressible = Enumerable.Repeat((byte)0x45, 128 * 1024).ToArray();
+        string legacy = Fixture("legacy.bmp", compressible);
+        database.Resources.Import(game, ResourceKind.Background, legacy);
+        database.Resources.PreferPortableCompression = true;
+        byte[] random = new byte[128 * 1024];
+        new Random(218).NextBytes(random);
+        database.Resources.Import(game, ResourceKind.Icon, Fixture("random.bmp", random));
+        string raw = Local("media/objects/" + Convert.ToHexString(SHA256.HashData(random)));
+        Assert.Equal(random, File.ReadAllBytes(raw));
+
+        var optimized = database.Resources.OptimizeStoredResources();
+        Assert.Equal(1, optimized.Files);
+        Assert.True(optimized.Bytes > 0);
+        Assert.Equal(compressible, database.Resources.ReadPresentationImage(game, ResourceKind.Background)!.Bytes);
+        Assert.Equal(0, database.Resources.OptimizeStoredResources().Files);
+        Assert.Equal(random, File.ReadAllBytes(raw));
+    }
+
+    [Fact]
     public void OptimizingExistingResourcesKeepsBytesAndReferences()
     {
         var database = new LauncherDatabase(Local("library.sqlite"));

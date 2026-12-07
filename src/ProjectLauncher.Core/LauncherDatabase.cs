@@ -196,6 +196,12 @@ public sealed class LauncherDatabase
             game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
             region INTEGER NOT NULL CHECK(region BETWEEN 0 AND 5)
         );
+        """,
+        """
+        CREATE TABLE resource_storage_settings (
+            id INTEGER PRIMARY KEY CHECK(id=1),
+            prefer_portable INTEGER NOT NULL CHECK(prefer_portable IN (0,1))
+        );
         """
     ];
 

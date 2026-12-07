@@ -29,7 +29,7 @@ En **Perfiles locales → Almacenamiento**, la caché de presentación muestra s
 
 En unidades compatibles con la compresión de Windows, los recursos administrados nuevos se comprimen automáticamente sin cambiar su contenido. **Almacenamiento** indica el ahorro cuando Windows lo reporta.
 
-**Perfiles locales → Almacenamiento → Optimizar recursos guardados** aplica esa compresión a recursos existentes cuando el volumen la admite y la copia ocupa menos espacio.
+**Perfiles locales → Almacenamiento → Optimizar recursos guardados** reduce copias existentes cuando hay ahorro. **Preferir compresión portátil** usa la compresión interna de Project Launcher incluso en NTFS. La aplicación también recurre a ella si Windows rechaza la compresión nativa.
 
 Para un juego importado desde Steam, abre **Recursos del juego → Buscar arte local de Steam**. Puedes revisar imágenes de la caché y elegir cuáles copiar a los tipos habilitados que todavía están vacíos.
 

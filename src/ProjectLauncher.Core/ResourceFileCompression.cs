@@ -11,11 +11,11 @@ internal static class ResourceFileCompression
     private const long MaximumBytes = 30L * 1024 * 1024 * 1024;
 
     // Called only on an exclusively opened staging file, before storing its contents.
-    internal static bool Eligible(long length) => OperatingSystem.IsWindows() && length is >= MinimumBytes and <= MaximumBytes;
+    internal static bool Eligible(long length) => length is >= MinimumBytes and <= MaximumBytes;
 
     internal static bool EnableOnNewFile(SafeFileHandle handle, long length)
     {
-        if (!Eligible(length))
+        if (!OperatingSystem.IsWindows() || !Eligible(length))
             return false;
 
         ushort format = DefaultCompression;

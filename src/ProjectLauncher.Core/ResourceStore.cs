@@ -38,6 +38,31 @@ public sealed class ResourceStore
         _objects = Path.Combine(_mediaRoot, "objects");
     }
 
+    public bool PreferPortableCompression
+    {
+        get
+        {
+            using var connection = _database.Open();
+            return ReadPortablePreference(connection, null);
+        }
+        set
+        {
+            using var connection = _database.Open();
+            using var command = new SqliteCommand("""
+                INSERT INTO resource_storage_settings(id, prefer_portable) VALUES(1,$value)
+                ON CONFLICT(id) DO UPDATE SET prefer_portable=excluded.prefer_portable;
+                """, connection);
+            command.Parameters.AddWithValue("$value", value);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    private static bool ReadPortablePreference(SqliteConnection connection, SqliteTransaction? transaction)
+    {
+        using var command = new SqliteCommand("SELECT prefer_portable FROM resource_storage_settings WHERE id=1;", connection, transaction);
+        return command.ExecuteScalar() is 1L;
+    }
+
     public void Import(long gameId, ResourceKind kind, string source)
     {
         if (!Path.IsPathFullyQualified(source) || !AcceptsFileName(kind, Path.GetFileName(source)))
@@ -303,10 +328,22 @@ public sealed class ResourceStore
     {
         if (!AvailableImage(hash, bytes))
             return null;
-        using var file = File.Open(Path.Combine(_objects, hash), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-        var data = new byte[(int)bytes];
-        file.ReadExactly(data);
-        return new PresentationImage(extension, data);
+        try
+        {
+            using var file = PortableResourceEncoding.Open(Path.Combine(_objects, hash), bytes);
+            var data = new byte[(int)bytes];
+            try
+            {
+                file.ReadExactly(data);
+                if (!file.CanSeek && (file.ReadByte() != -1 || Convert.ToHexString(SHA256.HashData(data)) != hash))
+                    return null;
+            }
+            catch (InvalidOperationException) when (!file.CanSeek) { return null; }
+            return new PresentationImage(extension, data);
+        }
+        catch (InvalidDataException) { return null; }
+        catch (EndOfStreamException) { return null; }
+        catch (FileNotFoundException) { return null; }
     }
 
     private bool AvailableImage(string hash, long bytes) => bytes is > 0 and <= MaxPresentationImageBytes && Present(hash, bytes);
@@ -339,7 +376,7 @@ public sealed class ResourceStore
             if (FindObject(hash, bytes) is { } file)
             {
                 total += bytes;
-                savings += ResourceFileCompression.SavedBytes(file, bytes);
+                savings += bytes - StoredLength(file);
             }
             else
                 missing++;
@@ -362,9 +399,8 @@ public sealed class ResourceStore
 
     public ResourceCleanup OptimizeStoredResources(CancellationToken cancellation = default)
     {
-        if (!OperatingSystem.IsWindows())
-            return new ResourceCleanup(0, 0);
         using var connection = _database.Open();
+        bool portable = ReadPortablePreference(connection, null);
         using var command = new SqliteCommand("""
             SELECT hash,bytes FROM media_objects
             WHERE hash IN (SELECT hash FROM game_media UNION SELECT hash FROM game_media_edits);
@@ -383,9 +419,10 @@ public sealed class ResourceStore
             using var transaction = connection.BeginTransaction(deferred: false);
             VerifyDirectory(_mediaRoot);
             VerifyDirectory(_objects);
-            if (FindObject(hash, length) is not { } file || file.Attributes.HasFlag(FileAttributes.Compressed))
+            if (FindObject(hash, length) is not { } file || file.Length != length
+                || (!portable && file.Attributes.HasFlag(FileAttributes.Compressed)))
                 continue;
-            long saved = CompressExisting(file, hash);
+            long saved = CompressExisting(file, length, hash, portable);
             transaction.Commit();
             if (saved > 0)
             {
@@ -396,35 +433,26 @@ public sealed class ResourceStore
         return new ResourceCleanup(count, savings);
     }
 
-    private long CompressExisting(FileInfo file, string hash)
+    private long CompressExisting(FileInfo file, long length, string hash, bool portable)
     {
-        long length = file.Length;
-        string root = Path.GetPathRoot(_objects)!;
-        if (!root.StartsWith(@"\\", StringComparison.Ordinal) && new DriveInfo(root).AvailableFreeSpace < length)
+        if (!HasFreeSpace(length))
             return 0;
 
         string staged = Path.Combine(_objects, Guid.NewGuid().ToString("N") + ".stage");
         try
         {
             using (var input = File.Open(file.FullName, FileMode.Open, FileAccess.Read, FileShare.Read))
-            using (var output = File.Open(staged, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
-            {
-                if (!ResourceFileCompression.EnableOnNewFile(output.SafeFileHandle, length))
-                    return 0;
-                input.CopyTo(output);
-                output.Flush(flushToDisk: true);
-                output.Position = 0;
-                if (output.Length != length || Convert.ToHexString(SHA256.HashData(output)) != hash)
-                    return 0;
-            }
-            long saved = ResourceFileCompression.SavedBytes(new FileInfo(staged), length);
+                WriteStaged(staged, input, portable);
+            long saved = StoredLength(file) - StoredLength(new FileInfo(staged));
             if (saved > 0)
             {
+                if (!MatchesObject(staged, length, hash))
+                    return 0;
                 try { File.Move(staged, file.FullName, overwrite: true); }
                 catch (IOException) { return 0; }
                 catch (UnauthorizedAccessException) { return 0; }
             }
-            return saved;
+            return Math.Max(0, saved);
         }
         finally
         {
@@ -457,11 +485,10 @@ public sealed class ResourceStore
                 bool stageFile = file.Name.EndsWith(".stage", StringComparison.Ordinal) && Guid.TryParseExact(Path.GetFileNameWithoutExtension(file.Name), "N", out _);
                 if ((!objectFile && !stageFile) || file.Attributes.HasFlag(FileAttributes.ReparsePoint))
                     continue;
-                long length = file.Length;
-                long saved = ResourceFileCompression.SavedBytes(file, length);
+                long length = StoredLength(file);
                 file.Delete();
                 count++;
-                bytes += length - saved;
+                bytes += length;
             }
         }
 
@@ -490,11 +517,11 @@ public sealed class ResourceStore
         add.Parameters.AddWithValue("$hash", hash);
         add.Parameters.AddWithValue("$bytes", input.Length);
         add.ExecuteNonQuery();
-        WriteObject(hash, input);
+        WriteObject(hash, input, ReadPortablePreference(connection, transaction));
         return hash;
     }
 
-    private void WriteObject(string hash, Stream input)
+    private void WriteObject(string hash, Stream input, bool portable)
     {
         string final = Path.Combine(_objects, hash);
         if (File.Exists(final))
@@ -502,26 +529,18 @@ public sealed class ResourceStore
             var attributes = File.GetAttributes(final);
             if (attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new IOException("Unexpected link in the resource folder.");
-            using var existing = File.OpenRead(final);
-            if (existing.Length == input.Length && Convert.ToHexString(SHA256.HashData(existing)) == hash)
+            if (MatchesObject(final, input.Length, hash))
                 return;
         }
 
-        string driveRoot = Path.GetPathRoot(_objects)!;
-        if (!driveRoot.StartsWith(@"\\", StringComparison.Ordinal)
-            && new DriveInfo(driveRoot).AvailableFreeSpace < input.Length)
+        if (!HasFreeSpace(input.Length))
             throw new IOException("Insufficient free space.");
 
         string staged = Path.Combine(_objects, Guid.NewGuid().ToString("N") + ".stage");
         try
         {
-            input.Position = 0;
-            using (var output = File.Open(staged, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
-            {
-                ResourceFileCompression.EnableOnNewFile(output.SafeFileHandle, input.Length);
-                input.CopyTo(output);
-                output.Flush(flushToDisk: true);
-            }
+            if (WriteStaged(staged, input, portable) && !MatchesObject(staged, input.Length, hash))
+                throw new InvalidDataException("Could not verify the portable resource.");
             File.Move(staged, final, overwrite: true);
         }
         finally
@@ -530,6 +549,46 @@ public sealed class ResourceStore
         }
     }
 
+    private static bool WriteStaged(string staged, Stream input, bool portable)
+    {
+        input.Position = 0;
+        using var output = File.Open(staged, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        if (ResourceFileCompression.Eligible(input.Length) && (portable || !ResourceFileCompression.EnableOnNewFile(output.SafeFileHandle, input.Length)))
+        {
+            PortableResourceEncoding.Encode(input, output);
+            if (output.Position < input.Length)
+            {
+                output.Flush(flushToDisk: true);
+                return true;
+            }
+            output.SetLength(0);
+            output.Position = input.Position = 0;
+        }
+        input.CopyTo(output);
+        output.Flush(flushToDisk: true);
+        return false;
+    }
+
+    private bool HasFreeSpace(long length)
+    {
+        string root = Path.GetPathRoot(_objects)!;
+        return root.StartsWith(@"\\", StringComparison.Ordinal) || new DriveInfo(root).AvailableFreeSpace >= length;
+    }
+
+    private static bool MatchesObject(string path, long length, string hash)
+    {
+        try
+        {
+            using var existing = PortableResourceEncoding.Open(path, length);
+            try { return PortableResourceEncoding.Matches(existing, length, hash); }
+            catch (InvalidOperationException) when (!existing.CanSeek) { return false; }
+        }
+        catch (InvalidDataException) { return false; }
+        catch (EndOfStreamException) { return false; }
+    }
+
+    private static long StoredLength(FileInfo file) => file.Length - ResourceFileCompression.SavedBytes(file, file.Length);
+
     private bool Present(string hash, long bytes) => FindObject(hash, bytes) is not null;
 
     private FileInfo? FindObject(string hash, long bytes)
@@ -537,7 +596,8 @@ public sealed class ResourceStore
         if (!IsHash(hash))
             return null;
         var file = new FileInfo(Path.Combine(_objects, hash));
-        return file.Exists && !file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.Length == bytes ? file : null;
+        return file.Exists && !file.Attributes.HasFlag(FileAttributes.ReparsePoint)
+            && (file.Length == bytes || PortableResourceEncoding.IsCandidate(file, bytes)) ? file : null;
     }
 
     private void EnsureObjectDirectory()

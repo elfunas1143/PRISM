@@ -248,11 +248,28 @@ public partial class ProfilesScreen
             ConfirmDataChange(T("¿Limpiar caché de presentación?", "Clear presentation cache?"),
                 T("Se borrarán las copias temporales que se generan al mostrar imágenes.", "Temporary copies generated when displaying images will be deleted."),
                 T("Limpiar", "Clean up"), () => _ = RefreshCache(clear: true));
+        var portable = new CheckButton
+        {
+            Name = "PreferPortableCompression", Text = T("Preferir compresión portátil", "Prefer portable compression"),
+            ButtonPressed = _database.Resources.PreferPortableCompression
+        };
+        _content.AddChild(portable);
+        portable.Toggled += enabled =>
+        {
+            try { _database.Resources.PreferPortableCompression = enabled; }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Storage preference unavailable ({error.GetType().Name}).");
+                portable.SetPressedNoSignal(!enabled);
+                status.Text = T("No se pudo guardar la preferencia.", "Could not save the preference.");
+            }
+        };
         var optimize = new Button { Text = T("Optimizar recursos guardados", "Optimize stored resources") };
         _content.AddChild(optimize);
         optimize.Pressed += async () =>
         {
             optimize.Disabled = true;
+            portable.Disabled = true;
             status.Text = T("Comprobando recursos guardados…", "Checking stored resources…");
             try
             {
@@ -270,7 +287,7 @@ public partial class ProfilesScreen
             finally
             {
                 if (IsInstanceValid(optimize) && optimize.IsInsideTree())
-                    optimize.Disabled = false;
+                    optimize.Disabled = portable.Disabled = false;
             }
         };
         AddButton(T("Volver", "Back"), () => ShowProfiles(active));

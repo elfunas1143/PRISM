@@ -24,6 +24,7 @@
 | F2-20 | Optimizar recursos administrados ya guardados | Verificar el hash y la longitud de la copia, medir el ahorro y conservar las referencias existentes |
 | F2-21 | Buscar y descargar imágenes CC0 de Wikimedia Commons | Verificar licencia, tamaño, origen, checksum, descarga bajo demanda y conservación de la ficha fuente |
 | F2-22 | Priorizar variantes regionales de arte con excepciones por juego | Probar variantes locales de Steam, archivo genérico de reserva, respaldo y herencia |
+| F2-23 | Comprimir recursos mediante un formato independiente del volumen | Verificar lectura, hash, deduplicación, reparación por reimportación y conservación de archivos sin ahorro |
 
 ## Primer incremento
 
@@ -54,7 +55,7 @@
 
 - F2-08. Los enlaces HTTPS agregados a un juego se conservan al cerrar la aplicación. Se inician de forma explícita en modo bajo demanda o en segundo plano en modo anticipado. Se procesan hasta tres a la vez y solo para tipos admitidos por el perfil activo. Las descargas se asocian al juego sin reemplazar una copia local existente de un tipo único.
 - La cola reintenta los fallos temporales y respeta el plazo de reintento comunicado por el servidor. Los parciales se guardan en la caché y se reanudan con un ETag fuerte y una respuesta de rango válida. Cuando el servidor devuelve el recurso completo, la copia parcial se reemplaza. Los respaldos excluyen la cola y los enlaces transitorios. [Semántica HTTP de If-Range](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Range)
-- Aún faltan proveedores adicionales de recursos en línea, cobertura adicional de metadatos, tiendas, cálculo de descargas a partir de catálogos y optimización en volúmenes sin compresión transparente. La cola acepta enlaces directos y resultados confirmados de Commons. Las integraciones autenticadas mantienen sus requisitos de credenciales.
+- Aún faltan proveedores adicionales de recursos en línea, cobertura adicional de metadatos, tiendas y cálculo de descargas a partir de catálogos. La cola acepta enlaces directos y resultados confirmados de Commons. Las integraciones autenticadas mantienen sus requisitos de credenciales.
 
 ## Imágenes de Wikimedia Commons
 
@@ -98,6 +99,7 @@
 
 ## Compresión sin pérdida
 
-- F2-15. Las escrituras nuevas habilitan la compresión transparente de Windows en la copia administrada temporal si el volumen admite la operación y el tamaño está entre 64 KiB y 30 GiB. Aplican el mismo proceso a importaciones, descargas y ediciones guardadas. El contenido leído, el tamaño lógico, los perfiles de color y el SHA-256 se conservan. Si el volumen rechaza la compresión, la copia se guarda normalmente.
+- F2-15. Las escrituras nuevas habilitan la compresión transparente de Windows en la copia administrada temporal si el volumen admite la operación y el tamaño está entre 64 KiB y 30 GiB. Aplican el mismo proceso a importaciones, descargas y ediciones guardadas. El contenido leído, el tamaño lógico, los perfiles de color y el SHA-256 se conservan.
 - Almacenamiento muestra el ahorro que reporta Windows y cuenta una sola vez cada hash dentro de los filtros. [Control de compresión de Windows](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_set_compression)
-- F2-20. **Optimizar recursos guardados** comprime las copias existentes en volúmenes compatibles. El programa comprueba el hash, el tamaño lógico y el ahorro antes de sustituir el objeto administrado. Un recurso abierto o que no reduce su tamaño permanece como estaba. Sigue pendiente la alternativa para unidades sin compresión transparente.
+- F2-20. **Optimizar recursos guardados** comprime las copias existentes. El programa comprueba el hash, el tamaño lógico y el ahorro antes de sustituir el objeto administrado. Un recurso abierto o que no reduce su tamaño permanece como estaba.
+- F2-23. Si el volumen rechaza la compresión nativa, Project Launcher intenta guardar una representación interna Brotli. La opción **Preferir compresión portátil** permite usar ese mismo camino en NTFS. Si no hay ahorro, se conservan los bytes sin comprimir. El archivo administrado sigue identificado por el SHA-256 del contenido original. La lectura de imágenes comprimidas valida su tamaño y hash. El formato portátil se comprobó en NTFS con la preferencia activada. La prueba en una unidad exFAT real queda pendiente. [BrotliStream de .NET](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.brotlistream)

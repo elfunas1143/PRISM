@@ -1025,6 +1025,38 @@ public partial class ProfilesScreen
             await Until(() => !button.Disabled && cache.Inspect().Files == 0, "the controller clears the derivatives through Storage");
             Require(resources.ReadImageForEdit(game.Id, ResourceKind.Icon, 0)!.EditedHash == edited.Hash
                 && File.ReadAllBytes(path).SequenceEqual(originalBytes), "cache cleanup preserves both the edit and original");
+
+            await FocusAndConfirm("Preferir compresión portátil", "Prefer portable compression");
+            Require(resources.PreferPortableCompression, "the portable storage setting saves through Storage");
+            string bitmap = Path.ChangeExtension(path, ".bmp");
+            const int width = 384;
+            const int height = 192;
+            byte[] pixels = new byte[width * height * 3];
+            for (int offset = 2; offset < pixels.Length; offset += 3)
+                pixels[offset] = 255;
+            using (var writer = new BinaryWriter(File.Create(bitmap)))
+            {
+                writer.Write("BM"u8);
+                writer.Write(54 + pixels.Length);
+                writer.Write(0);
+                writer.Write(54);
+                writer.Write(40);
+                writer.Write(width);
+                writer.Write(height);
+                writer.Write((ushort)1);
+                writer.Write((ushort)24);
+                writer.Write(0);
+                writer.Write(pixels.Length);
+                writer.Write(new byte[16]);
+                writer.Write(pixels);
+            }
+            resources.Import(game.Id, ResourceKind.Background, bitmap);
+            Require(resources.Usage(gameId: game.Id, kind: ResourceKind.Background).CompressionSavings > 0,
+                "a large artwork item is stored in a smaller portable representation");
+            using var originalArt = DecodePresentationImage(resources.ReadPresentationImage(game.Id, ResourceKind.Background)!)!;
+            using var portableArt = LoadPresentationArt(game.Id, ResourceKind.Background);
+            Require(originalArt.GetPixel(0, 0).IsEqualApprox(Colors.Red) && portableArt?.GetSize() == new Vector2(width, height),
+                "the compressed bitmap keeps its pixels and displays in the presentation loader");
         }
 
         async Task Until(Func<bool> condition, string checkpoint)
