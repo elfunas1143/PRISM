@@ -505,6 +505,20 @@ public sealed class LauncherDatabase
             arguments TEXT NOT NULL DEFAULT '' CHECK(length(arguments) <= 2000),
             added INTEGER NOT NULL
         );
+        """,
+        """
+        CREATE TABLE community_packages (
+            id TEXT PRIMARY KEY CHECK(length(id) BETWEEN 3 AND 64),
+            manifest TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            official INTEGER NOT NULL DEFAULT 0,
+            installed INTEGER NOT NULL
+        );
+        CREATE TABLE package_choices (
+            slot TEXT PRIMARY KEY CHECK(length(slot) BETWEEN 1 AND 100),
+            package_id TEXT NOT NULL REFERENCES community_packages(id) ON DELETE CASCADE,
+            file TEXT NOT NULL
+        );
         """
     ];
 
@@ -548,6 +562,7 @@ public sealed class LauncherDatabase
         Music = new MusicStore(this);
         Videos = new GameVideoStore(this);
         Apps = new ExternalAppStore(this);
+        Packages = new PackageStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -573,6 +588,7 @@ public sealed class LauncherDatabase
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }
     public ExternalAppStore Apps { get; }
+    public PackageStore Packages { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

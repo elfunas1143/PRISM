@@ -69,6 +69,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM game_soundtracks;
             DELETE FROM game_videos;
             DELETE FROM video_preferences;
+            DELETE FROM package_choices;
             DELETE FROM external_apps;
             DELETE FROM windows_preferences;
             DELETE FROM music_plays;
