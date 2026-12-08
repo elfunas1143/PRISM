@@ -1,0 +1,245 @@
+using Microsoft.Data.Sqlite;
+using ProjectLauncher.Core;
+using Xunit;
+
+namespace ProjectLauncher.Tests;
+
+/// <summary>R3: the data behind the redesigned Grid.</summary>
+public sealed class GridRedesignTests : IDisposable
+{
+    private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory("launcher-grid-r3-test-");
+
+    private string DatabasePath => Path.Combine(_temp.FullName, "launcher.sqlite");
+
+    [Fact]
+    public void Schema35MigrationPreservesRowsWrittenAt34()
+    {
+        long profile;
+        long game;
+        long folder;
+        long widget;
+        {
+            // Build at 34 through SQL only, so the rows exist before the R3 migration runs.
+            using var connection = new SqliteConnection($"Data Source={DatabasePath};Pooling=False;Foreign Keys=True");
+            connection.Open();
+            using (var transaction = connection.BeginTransaction(deferred: false))
+            {
+                LauncherDatabase.Migrate(connection, transaction, 34);
+                transaction.Commit();
+            }
+        }
+        {
+            // The stores need the current schema, so the rows are written with plain SQL that matches schema 34.
+            using var connection = new SqliteConnection($"Data Source={DatabasePath};Pooling=False;Foreign Keys=True");
+            connection.Open();
+            profile = Insert(connection, "INSERT INTO profiles(name, language, interfaces, startup) VALUES('Main', 1, 7, 1) RETURNING id;");
+            game = Insert(connection, "INSERT INTO games(source, location, location_key, title, title_key, platform, platform_key, edition, edition_key) VALUES(1, 'C:/g.exe', 'c:/g.exe', 'Game', 'game', 'Windows', 'windows', '', '') RETURNING id;");
+            folder = Insert(connection, $"INSERT INTO grid_folders(profile_id, name, automatic, filter, full_screen) VALUES({profile}, 'Full', 0, NULL, 1) RETURNING id;");
+            widget = Insert(connection, $"INSERT INTO grid_widgets(profile_id, kind, media) VALUES({profile}, 1, NULL) RETURNING id;");
+            Execute(connection, $"""
+                INSERT INTO grid_cells(profile_id, slot, game_id) VALUES({profile}, 3, {game});
+                INSERT INTO grid_cells(profile_id, slot, folder_id) VALUES({profile}, 0, {folder});
+                INSERT INTO grid_cells(profile_id, slot, widget_id) VALUES({profile}, 1, {widget});
+                """);
+            Execute(connection, "INSERT INTO grid_preferences(profile_id, collection, navigation, tile_size) VALUES(" + profile + ", '{}', 1, 2);");
+        }
+        var database = new LauncherDatabase(DatabasePath);
+        Assert.Equal(LauncherDatabase.SchemaVersion, Version());
+        var preferences = database.Collections.GetGridPreferences(profile);
+        Assert.Equal((GridNavigation.Horizontal, GridTileSize.Large), (preferences.Navigation, preferences.TileSize));
+        Assert.Equal(GridAppearance.Default, preferences.Appearance);
+        var savedFolder = Assert.Single(database.GridLayouts.Folders(profile));
+        Assert.Equal((GridFolderOpen.FullScreen, GridFolderLook.Thumbnails), (savedFolder.Open, savedFolder.Look));
+        var savedWidget = Assert.Single(database.GridLayouts.Widgets(profile));
+        Assert.Equal((widget, GridWidgetKind.Clock, 1, 1), (savedWidget.Id, savedWidget.Kind, savedWidget.Width, savedWidget.Height));
+        var layout = database.GridLayouts.Arrange(profile, database.Library.ListAll(profile));
+        Assert.Equal(folder, layout[0]?.Folder?.Id);
+        Assert.Equal(widget, layout[1]?.Widget?.Id);
+        Assert.Null(layout[2]);
+        Assert.Equal(game, layout[3]?.Game?.Id);
+        using var check = new SqliteConnection($"Data Source={DatabasePath};Pooling=False");
+        check.Open();
+        using var integrity = check.CreateCommand();
+        integrity.CommandText = "PRAGMA integrity_check;";
+        Assert.Equal("ok", integrity.ExecuteScalar());
+        integrity.CommandText = "PRAGMA foreign_key_check;";
+        using var reader = integrity.ExecuteReader();
+        Assert.False(reader.Read());
+    }
+
+    [Fact]
+    public void AppearanceIsValidatedSavedAndKeptPerProfile()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        long other = database.Profiles.CreateAndActivate("Other", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid));
+        var appearance = new GridAppearance
+        {
+            Distribution = GridDistribution.Full, PresentationHeight = 90, Background = GridBackgroundKind.Game, Color = "#ABCDEF",
+            Color2 = "nope", BackgroundImage = "../escape.png", IconStyle = GridIconStyle.Logo, FolderOpen = GridFolderOpen.FullScreen,
+            Trailer = GridTrailerMode.Window, Sounds = false, Dots = false,
+            LogoBackground = new GridIconBackground(GridIconBackgroundKind.Solid, "112233", "445566")
+        };
+        foreach (var size in GridTileSizes.Ordered)
+        {
+            database.Collections.SaveGridPreferences(profile, new GridPreferences(GameFilter.All, GridNavigation.Vertical, size) { Appearance = appearance });
+            Assert.Equal(size, database.Collections.GetGridPreferences(profile).TileSize);
+        }
+        var saved = database.Collections.GetGridPreferences(profile).Appearance;
+        Assert.Equal(GridDistribution.Full, saved.Distribution);
+        Assert.Equal(GridAppearance.MaximumPresentation, saved.PresentationHeight);
+        Assert.Equal(("abcdef", "dfe6f1", null), (saved.Color, saved.Color2, saved.BackgroundImage));
+        Assert.Equal((GridIconStyle.Logo, GridFolderOpen.FullScreen, GridTrailerMode.Window, false, false),
+            (saved.IconStyle, saved.FolderOpen, saved.Trailer, saved.Sounds, saved.Dots));
+        Assert.Equal(GridIconBackgroundKind.Solid, saved.LogoBackground.Kind);
+        Assert.Equal(GridAppearance.Default, database.Collections.GetGridPreferences(other).Appearance);
+        Assert.Equal(GridAppearance.Default, GridAppearance.FromJson("{ not json"));
+        Assert.Equal(GridDistribution.Presentation, GridAppearance.FromJson("{\"Distribution\":\"Unknown\"}").Distribution);
+        Assert.True(GridTileSizes.Ordered.Select(GridTileSizes.NominalSide).SequenceEqual(GridTileSizes.Ordered.Select(GridTileSizes.NominalSide).Order()));
+    }
+
+    [Fact]
+    public void PlanKeepsGapsAndPushesItemsAroundWideWidgets()
+    {
+        // Slots: wide widget (2×2), game, gap, game; four columns.
+        (int, int)?[] spans = [(2, 2), (1, 1), null, (1, 1), (1, 1), (1, 1)];
+        var plan = new GridPlan(spans, 4, horizontal: false);
+        Assert.Equal(new GridRect(0, 0, 2, 2), plan.Rects[0]);
+        // Slot 1 falls on the widget: it and every later item move forward by the same amount, so the gap that
+        // followed it is taken. Once saved as placed (SavePlaced) the cells are kept exactly.
+        Assert.Equal(new GridRect(2, 0, 1, 1), plan.Rects[1]);
+        Assert.Equal(new GridRect(2, 1, 1, 1), plan.Rects[2]);
+        Assert.Equal(new GridRect(3, 1, 1, 1), plan.Rects[3]);
+        Assert.Equal(new GridRect(0, 2, 1, 1), plan.Rects[4]);
+        Assert.Equal(3, plan.Lines);
+        Assert.Equal(0, plan.ItemAt(1, 1));
+        Assert.Equal(-1, plan.ItemAt(3, 0));
+        var exact = new GridPlan([(2, 2), null, (1, 1), null, null, null, (1, 1)], 4, horizontal: false);
+        Assert.Equal(new GridRect(2, 0, 1, 1), exact.Rects[1]);
+        Assert.Equal(new GridRect(2, 1, 1, 1), exact.Rects[2]);
+
+        // A widget wider than what is left of the row moves to the next row.
+        var wrapped = new GridPlan([(1, 1), (1, 1), (1, 1), (2, 1)], 4, horizontal: false);
+        Assert.Equal(new GridRect(0, 1, 2, 1), wrapped.Rects[3]);
+
+        // Horizontal: lines are columns; a 2×1 widget spans two columns of one row.
+        var horizontal = new GridPlan([(2, 1), (1, 1), (1, 1)], 2, horizontal: true);
+        Assert.Equal(new GridRect(0, 0, 2, 1), horizontal.Rects[0]);
+        Assert.Equal(new GridRect(0, 1, 1, 1), horizontal.Rects[1]);
+        Assert.Equal(new GridRect(1, 1, 1, 1), horizontal.Rects[2]);
+
+        // Pages: a 2-row widget never splits across pages.
+        var pages = new GridPlan([(1, 1), (1, 1), (1, 1), (1, 1), (2, 2)], 2, horizontal: false, pageLines: 3);
+        Assert.Equal(new GridRect(0, 3, 2, 2), pages.Rects[4]);
+        Assert.Equal(2, pages.Pages);
+        Assert.Equal(1, pages.PageOf(pages.Rects[4]));
+    }
+
+    [Fact]
+    public void NavigationSkipsGapsAndHandlesWideItems()
+    {
+        var plan = new GridPlan([(1, 1), null, (1, 1), (1, 1), (2, 2), (1, 1)], 3, horizontal: false);
+        var rects = plan.Rects;
+        // Row 0: item0 at 0, gap, item1 at 2. Right from item0 skips the gap.
+        Assert.Equal(1, GridPlan.Neighbor(rects[0], GridDirection.Right, rects));
+        Assert.Equal(-1, GridPlan.Neighbor(rects[1], GridDirection.Right, rects));
+        // Down from item0 reaches the row below; up from the wide widget returns to the nearest above.
+        int down = GridPlan.Neighbor(rects[0], GridDirection.Down, rects);
+        Assert.Equal(1, rects[down].Y);
+        Assert.Equal(-1, GridPlan.Neighbor(rects[0], GridDirection.Up, rects));
+        Assert.Equal(-1, GridPlan.Neighbor(rects[0], GridDirection.Left, rects));
+        int wide = rects.ToList().FindIndex(rect => rect.Width == 2);
+        Assert.True(GridPlan.Neighbor(rects[wide], GridDirection.Up, rects) >= 0);
+    }
+
+    [Fact]
+    public void WidgetsResizeOnlyToTheirSizesAndShortcutsNeedATarget()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        var layouts = database.GridLayouts;
+        long clock = layouts.CreateWidget(profile, GridWidgetKind.Clock);
+        layouts.ResizeWidget(profile, clock, 2, 1);
+        Assert.Equal((2, 1), layouts.Widgets(profile).Single().Width is var w ? (w, layouts.Widgets(profile).Single().Height) : default);
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.ResizeWidget(profile, clock, 2, 2));
+        Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.App));
+        long app = layouts.CreateWidget(profile, GridWidgetKind.App, target: "app:7");
+        long music = layouts.CreateWidget(profile, GridWidgetKind.Music, target: "playlist:3");
+        var widgets = layouts.Widgets(profile).ToDictionary(widget => widget.Id);
+        Assert.Equal(7, widgets[app].TargetId("app"));
+        Assert.Equal(3, widgets[music].TargetId("playlist"));
+        Assert.Null(widgets[music].TargetId("album"));
+    }
+
+    [Fact]
+    public void PlacedLayoutAndIconsArePersisted()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        string folder = Directory.CreateDirectory(Path.Combine(_temp.FullName, "Games")).FullName;
+        foreach (string name in new[] { "a", "b", "c" })
+        {
+            File.WriteAllText(Path.Combine(folder, name + ".exe"), "game");
+            database.Library.Import(new GameImport(GameSource.Windows, Path.Combine(folder, name + ".exe"), "Windows", Title: name.ToUpperInvariant()));
+        }
+        var layouts = database.GridLayouts;
+        var games = database.Library.ListAll(profile);
+        var arrangement = layouts.Arrange(profile, games);
+        layouts.SavePlaced(profile, arrangement, [(0, 5), (1, 0), (2, 2)]);
+        var placed = layouts.Arrange(profile, games);
+        Assert.Equal(6, placed.Count);
+        Assert.Equal(arrangement[0]!.Game!.Id, placed[5]!.Game!.Id);
+        Assert.Null(placed[1]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.SavePlaced(profile, arrangement, [(0, 1), (1, 1)]));
+
+        string image = Path.Combine(_temp.FullName, "back.png");
+        File.WriteAllBytes(image, [137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+        long first = games[0].Id;
+        layouts.SetGameIcon(profile, first, GridIconStyle.Logo, new GridIconBackground(GridIconBackgroundKind.Image, Image: image));
+        var icon = layouts.GameIcons(profile)[first];
+        Assert.Equal(GridIconStyle.Logo, icon.Style);
+        Assert.NotNull(database.GridMedia.PathOf(icon.Background!.Image!));
+        layouts.SetGameIcon(profile, first, GridIconStyle.Auto, null);
+        Assert.Empty(layouts.GameIcons(profile));
+        Assert.Null(database.GridMedia.PathOf(icon.Background.Image!));
+
+        long box = layouts.CreateFolder(profile, "Box", null, GridFolderOpen.Inline);
+        layouts.SetFolderLook(profile, box, GridFolderLook.Image, image);
+        var withImage = layouts.Folders(profile).Single();
+        Assert.Equal((GridFolderOpen.Inline, GridFolderLook.Image), (withImage.Open, withImage.Look));
+        Assert.NotNull(database.GridMedia.PathOf(withImage.Image!));
+        layouts.SetFolderLook(profile, box, GridFolderLook.Platform, platform: "Nintendo 64");
+        var console = layouts.Folders(profile).Single();
+        Assert.Equal(("Nintendo 64", null), (console.Platform, console.Image));
+        Assert.Null(database.GridMedia.PathOf(withImage.Image!));
+    }
+
+    private long Version()
+    {
+        using var connection = new SqliteConnection($"Data Source={DatabasePath};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA user_version;";
+        return (long)command.ExecuteScalar()!;
+    }
+
+    private static long Insert(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return (long)command.ExecuteScalar()!;
+    }
+
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    public void Dispose()
+    {
+        try { _temp.Delete(recursive: true); }
+        catch (IOException) { }
+    }
+}

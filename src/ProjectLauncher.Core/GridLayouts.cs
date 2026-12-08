@@ -3,28 +3,35 @@ using Microsoft.Data.Sqlite;
 
 namespace ProjectLauncher.Core;
 
-public sealed record GridShape(int Columns, int Rows)
-{
-    public int PageCapacity => Columns * Rows;
-
-    public static GridShape For(GridTileSize size) => size switch
-    {
-        GridTileSize.Small => new(8, 4),
-        GridTileSize.Large => new(4, 2),
-        _ => new(6, 3)
-    };
-}
-
 /// <summary>A Grid folder. Manual folders hold the games put in them; automatic ones show what their filter matches.</summary>
-public sealed record GridFolder(long Id, string Name, GameFilter? Filter, bool FullScreen)
+public sealed record GridFolder(long Id, string Name, GameFilter? Filter, GridFolderOpen Open = GridFolderOpen.Window,
+    GridFolderLook Look = GridFolderLook.Thumbnails, string? Image = null, string? Platform = null)
 {
     public bool Automatic => Filter is not null;
+    public bool FullScreen => Open == GridFolderOpen.FullScreen;
 }
 
-public enum GridWidgetKind { Clock = 1, LastGame = 2, PlayTime = 3, Image = 4 }
+/// <summary>Grid widgets. Application and music widgets are shortcuts: their target names what they open.</summary>
+public enum GridWidgetKind { Clock = 1, LastGame = 2, PlayTime = 3, Image = 4, App = 5, Music = 6 }
 
-/// <summary>An official Grid widget. Image widgets show a managed copy of a local image or GIF.</summary>
-public sealed record GridWidget(long Id, GridWidgetKind Kind, string? Media);
+/// <summary>
+/// A Grid widget, <paramref name="Width"/> × <paramref name="Height"/> cells. Image widgets show a managed copy of a local
+/// image or GIF; application widgets target «app:id» and music widgets «album:id» or «playlist:id».
+/// </summary>
+public sealed record GridWidget(long Id, GridWidgetKind Kind, string? Media, int Width = 1, int Height = 1, string? Target = null)
+{
+    /// <summary>The sizes each kind can take, from the smallest.</summary>
+    public static IReadOnlyList<(int Width, int Height)> Sizes(GridWidgetKind kind) => kind switch
+    {
+        GridWidgetKind.Clock or GridWidgetKind.PlayTime => [(1, 1), (2, 1)],
+        GridWidgetKind.LastGame or GridWidgetKind.Music => [(1, 1), (2, 1), (2, 2)],
+        GridWidgetKind.Image => [(1, 1), (2, 1), (2, 2), (3, 2)],
+        _ => [(1, 1)]
+    };
+
+    public long? TargetId(string prefix) => Target is { } target && target.StartsWith(prefix + ":", StringComparison.Ordinal)
+        && long.TryParse(target.AsSpan(prefix.Length + 1), out long id) ? id : null;
+}
 
 /// <summary>What a Grid cell holds: a game, a folder or a widget.</summary>
 public sealed record GridItem(GameEntry? Game, GridFolder? Folder, GridWidget? Widget = null)
@@ -139,7 +146,7 @@ public sealed class GridLayouts
     public IReadOnlyList<GridFolder> Folders(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT id, name, filter, full_screen FROM grid_folders WHERE profile_id=$profile ORDER BY id;", connection);
+        using var command = new SqliteCommand("SELECT id, name, filter, full_screen, open_mode, look, image, platform FROM grid_folders WHERE profile_id=$profile ORDER BY id;", connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         var folders = new List<GridFolder>();
@@ -151,7 +158,9 @@ public sealed class GridLayouts
                 try { filter = GameFilter.FromJson(reader.GetString(2)); }
                 catch (Exception error) when (error is JsonException or ArgumentException) { filter = GameFilter.All; }
             }
-            folders.Add(new GridFolder(reader.GetInt64(0), reader.GetString(1), filter, reader.GetBoolean(3)));
+            var open = reader.IsDBNull(4) ? reader.GetBoolean(3) ? GridFolderOpen.FullScreen : GridFolderOpen.Window : (GridFolderOpen)reader.GetInt32(4);
+            folders.Add(new GridFolder(reader.GetInt64(0), reader.GetString(1), filter, open, (GridFolderLook)reader.GetInt32(5),
+                reader.IsDBNull(6) ? null : reader.GetString(6), reader.IsDBNull(7) ? null : reader.GetString(7)));
         }
         return folders;
     }
@@ -160,7 +169,7 @@ public sealed class GridLayouts
     /// Creates a folder. With an arrangement it is placed at <paramref name="slot"/> when that cell is free and
     /// otherwise after the last cell; without one it is shown before the games without a position.
     /// </summary>
-    public long CreateFolder(long profileId, string name, GameFilter? filter, bool fullScreen,
+    public long CreateFolder(long profileId, string name, GameFilter? filter, GridFolderOpen open,
         IReadOnlyList<GridItem?>? arrangement = null, int? slot = null)
     {
         name = ValidateName(name);
@@ -168,7 +177,7 @@ public sealed class GridLayouts
         long id;
         using (var connection = _database.Open())
         using (var command = new SqliteCommand("""
-            INSERT INTO grid_folders(profile_id, name, automatic, filter, full_screen) VALUES($profile, $name, $automatic, $filter, $full)
+            INSERT INTO grid_folders(profile_id, name, automatic, filter, full_screen, open_mode) VALUES($profile, $name, $automatic, $filter, $full, $open)
             RETURNING id;
             """, connection))
         {
@@ -176,7 +185,8 @@ public sealed class GridLayouts
             command.Parameters.AddWithValue("$name", name);
             command.Parameters.AddWithValue("$automatic", filter is not null);
             command.Parameters.AddWithValue("$filter", (object?)filter?.ToJson() ?? DBNull.Value);
-            command.Parameters.AddWithValue("$full", fullScreen);
+            command.Parameters.AddWithValue("$full", open == GridFolderOpen.FullScreen);
+            command.Parameters.AddWithValue("$open", (int)open);
             id = (long)command.ExecuteScalar()!;
         }
         if (arrangement is not null)
@@ -184,20 +194,25 @@ public sealed class GridLayouts
             int at = slot is int wanted && wanted is >= 0 and <= SlotLimit && (wanted >= arrangement.Count || arrangement[wanted] is null)
                 ? wanted : arrangement.Count;
             var slots = ToList(arrangement, Math.Max(arrangement.Count, at + 1));
+            for (int index = 0; index < slots.Count; index++)
+                if (slots[index]?.Folder == id)
+                    slots[index] = null;
             slots[at] = (null, id, null);
             Save(profileId, slots);
         }
         return id;
     }
 
-    public void UpdateFolder(long profileId, long folderId, string name, GameFilter? filter, bool fullScreen)
+    public void UpdateFolder(long profileId, long folderId, string name, GameFilter? filter, GridFolderOpen open)
     {
+        if (!Enum.IsDefined(open))
+            throw new InvalidGridFolderException("open");
         name = ValidateName(name);
         filter = filter?.Normalize();
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
         using (var command = new SqliteCommand("""
-            UPDATE grid_folders SET name=$name, automatic=$automatic, filter=$filter, full_screen=$full
+            UPDATE grid_folders SET name=$name, automatic=$automatic, filter=$filter, full_screen=$full, open_mode=$open
             WHERE id=$id AND profile_id=$profile;
             """, connection, transaction))
         {
@@ -206,7 +221,8 @@ public sealed class GridLayouts
             command.Parameters.AddWithValue("$name", name);
             command.Parameters.AddWithValue("$automatic", filter is not null);
             command.Parameters.AddWithValue("$filter", (object?)filter?.ToJson() ?? DBNull.Value);
-            command.Parameters.AddWithValue("$full", fullScreen);
+            command.Parameters.AddWithValue("$full", open == GridFolderOpen.FullScreen);
+            command.Parameters.AddWithValue("$open", (int)open);
             if (command.ExecuteNonQuery() != 1)
                 throw new KeyNotFoundException();
         }
@@ -220,6 +236,34 @@ public sealed class GridLayouts
         transaction.Commit();
     }
 
+    /// <summary>
+    /// Sets how a folder cell looks. A custom image takes a managed copy of <paramref name="image"/>; the console look uses
+    /// <paramref name="platform"/> for its colour and label.
+    /// </summary>
+    public void SetFolderLook(long profileId, long folderId, GridFolderLook look, string? image = null, string? platform = null)
+    {
+        if (!Enum.IsDefined(look) || (look == GridFolderLook.Image && image is null))
+            throw new InvalidGridFolderException("look");
+        string? media = look == GridFolderLook.Image ? GridColors.IsMediaName(image) && _database.GridMedia.PathOf(image!) is not null
+            ? image : _database.GridMedia.Import(image!) : null;
+        platform = look == GridFolderLook.Platform ? (platform ?? "").Trim() : null;
+        if (platform is { Length: > 80 })
+            throw new InvalidGridFolderException("platform");
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("UPDATE grid_folders SET look=$look, image=$image, platform=$platform WHERE id=$id AND profile_id=$profile;",
+            connection))
+        {
+            command.Parameters.AddWithValue("$id", folderId);
+            command.Parameters.AddWithValue("$profile", profileId);
+            command.Parameters.AddWithValue("$look", (int)look);
+            command.Parameters.AddWithValue("$image", (object?)media ?? DBNull.Value);
+            command.Parameters.AddWithValue("$platform", (object?)platform ?? DBNull.Value);
+            if (command.ExecuteNonQuery() != 1)
+                throw new KeyNotFoundException();
+        }
+        _database.GridMedia.PruneUnused();
+    }
+
     /// <summary>Deletes a folder. The games of a manual folder return to the main layout after the last cell.</summary>
     public void DeleteFolder(long profileId, long folderId)
     {
@@ -229,6 +273,7 @@ public sealed class GridLayouts
         command.Parameters.AddWithValue("$profile", profileId);
         if (command.ExecuteNonQuery() != 1)
             throw new KeyNotFoundException();
+        _database.GridMedia.PruneUnused();
     }
 
     /// <summary>Puts a game in a manual folder, taking it out of the main layout and of any other folder of the profile.</summary>
@@ -366,12 +411,14 @@ public sealed class GridLayouts
     public IReadOnlyList<GridWidget> Widgets(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT id, kind, media FROM grid_widgets WHERE profile_id=$profile ORDER BY id;", connection);
+        using var command = new SqliteCommand("SELECT id, kind, media, width, height, target FROM grid_widgets WHERE profile_id=$profile ORDER BY id;",
+            connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         var widgets = new List<GridWidget>();
         while (reader.Read())
-            widgets.Add(new GridWidget(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2)));
+            widgets.Add(new GridWidget(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2),
+                reader.GetInt32(3), reader.GetInt32(4), reader.IsDBNull(5) ? null : reader.GetString(5)));
         return widgets;
     }
 
@@ -380,15 +427,18 @@ public sealed class GridLayouts
     /// slot it is placed there; otherwise it goes after the last cell.
     /// </summary>
     public long CreateWidget(long profileId, GridWidgetKind kind, string? image = null,
-        IReadOnlyList<GridItem?>? arrangement = null, int? slot = null)
+        IReadOnlyList<GridItem?>? arrangement = null, int? slot = null, string? target = null)
     {
-        if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null))
+        if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null)
+            || (kind is GridWidgetKind.App or GridWidgetKind.Music) != (target is not null) || target is { Length: > 100 })
             throw new ArgumentException("Invalid widget.", nameof(kind));
         string? media = image is null ? null : _database.Packages.StoreMedia(image);
         long id;
         using (var connection = _database.Open())
-        using (var command = new SqliteCommand("INSERT INTO grid_widgets(profile_id, kind, media) VALUES($profile, $kind, $media) RETURNING id;", connection))
+        using (var command = new SqliteCommand("INSERT INTO grid_widgets(profile_id, kind, media, target) VALUES($profile, $kind, $media, $target) RETURNING id;",
+            connection))
         {
+            command.Parameters.AddWithValue("$target", (object?)target ?? DBNull.Value);
             command.Parameters.AddWithValue("$profile", profileId);
             command.Parameters.AddWithValue("$kind", (int)kind);
             command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
@@ -399,10 +449,92 @@ public sealed class GridLayouts
             int at = slot is int wanted && wanted is >= 0 and <= SlotLimit && (wanted >= arrangement.Count || arrangement[wanted] is null)
                 ? wanted : arrangement.Count;
             var slots = ToList(arrangement, Math.Max(arrangement.Count, at + 1));
+            // A layout read before a widget was deleted may still name its id, which SQLite can give to the new one.
+            for (int index = 0; index < slots.Count; index++)
+                if (slots[index]?.Widget == id)
+                    slots[index] = null;
             slots[at] = (null, null, id);
             Save(profileId, slots);
         }
         return id;
+    }
+
+    /// <summary>Changes the number of cells a widget takes; only the sizes its kind allows.</summary>
+    public void ResizeWidget(long profileId, long widgetId, int width, int height)
+    {
+        var widget = Widgets(profileId).FirstOrDefault(item => item.Id == widgetId) ?? throw new KeyNotFoundException();
+        if (!GridWidget.Sizes(widget.Kind).Contains((width, height)))
+            throw new ArgumentOutOfRangeException(nameof(width));
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("UPDATE grid_widgets SET width=$width, height=$height WHERE id=$id AND profile_id=$profile;", connection);
+        command.Parameters.AddWithValue("$id", widgetId);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$width", width);
+        command.Parameters.AddWithValue("$height", height);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Saves the layout as placed on screen: each cell keeps the slot it is shown in, so wide widgets and gaps stay where
+    /// they are seen. <paramref name="cells"/> pairs each arrangement slot with its on-screen cell index.
+    /// </summary>
+    public void SavePlaced(long profileId, IReadOnlyList<GridItem?> arrangement, IReadOnlyList<(int Slot, int Cell)> cells)
+    {
+        int length = cells.Count == 0 ? 0 : cells.Max(cell => cell.Cell) + 1;
+        if (length > SlotLimit + 1)
+            throw new InvalidOperationException("The layout is full.");
+        var slots = new List<(long? Game, long? Folder, long? Widget)?>(new (long?, long?, long?)?[length]);
+        foreach (var (slot, cell) in cells)
+        {
+            if (slot < 0 || slot >= arrangement.Count || arrangement[slot] is not { } item || cell < 0 || slots[cell] is not null)
+                throw new ArgumentOutOfRangeException(nameof(cells));
+            slots[cell] = (item.Game?.Id, item.Folder?.Id, item.Widget?.Id);
+        }
+        Save(profileId, slots);
+    }
+
+    /// <summary>The icon chosen for each game of a profile; games without an entry follow the Grid default.</summary>
+    public IReadOnlyDictionary<long, GridGameIcon> GameIcons(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT game_id, style, background FROM grid_game_icons WHERE profile_id=$profile;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        using var reader = command.ExecuteReader();
+        var icons = new Dictionary<long, GridGameIcon>();
+        while (reader.Read())
+        {
+            var style = (GridIconStyle)reader.GetInt32(1);
+            icons[reader.GetInt64(0)] = new GridGameIcon(reader.GetInt64(0), Enum.IsDefined(style) ? style : GridIconStyle.Auto,
+                GridAppearance.BackgroundFromJson(reader.IsDBNull(2) ? null : reader.GetString(2)));
+        }
+        return icons;
+    }
+
+    /// <summary>
+    /// Sets the icon of one game. A background image is copied into managed storage. Auto without a background removes
+    /// the entry so the game follows the Grid default again.
+    /// </summary>
+    public void SetGameIcon(long profileId, long gameId, GridIconStyle style, GridIconBackground? background)
+    {
+        if (!Enum.IsDefined(style))
+            throw new ArgumentOutOfRangeException(nameof(style));
+        if (background is { Kind: GridIconBackgroundKind.Image, Image: { } image } && !(GridColors.IsMediaName(image) && _database.GridMedia.PathOf(image) is not null))
+            background = background with { Image = _database.GridMedia.Import(image) };
+        using (var connection = _database.Open())
+        {
+            using var command = style == GridIconStyle.Auto && background is null
+                ? new SqliteCommand("DELETE FROM grid_game_icons WHERE profile_id=$profile AND game_id=$game;", connection)
+                : new SqliteCommand("""
+                    INSERT INTO grid_game_icons(profile_id, game_id, style, background) VALUES($profile, $game, $style, $background)
+                    ON CONFLICT(profile_id, game_id) DO UPDATE SET style=excluded.style, background=excluded.background;
+                    """, connection);
+            command.Parameters.AddWithValue("$profile", profileId);
+            command.Parameters.AddWithValue("$game", gameId);
+            command.Parameters.AddWithValue("$style", (int)style);
+            command.Parameters.AddWithValue("$background", background is null ? DBNull.Value : GridAppearance.BackgroundToJson(background));
+            command.ExecuteNonQuery();
+        }
+        _database.GridMedia.PruneUnused();
     }
 
     /// <summary>Removes a widget and its image copy when no other widget uses it.</summary>

@@ -45,10 +45,34 @@ public partial class ProfilesScreen
         kind.Select(existing?.Automatic == true ? 1 : 0);
         body.AddChild(kind);
         var open = new OptionButton { Name = "GridFolderOpen", AccessibilityName = T("Al abrirla", "When opened") };
-        open.AddItem(T("Abrir en ventana", "Open in a window"));
-        open.AddItem(T("Abrir a pantalla completa", "Open full screen"));
-        open.Select(existing?.FullScreen == true ? 1 : 0);
+        open.AddItem(T("Abrir expandida dentro de la cuadrícula", "Open expanded inside the grid"), (int)GridFolderOpen.Inline);
+        open.AddItem(T("Abrir en ventana", "Open in a window"), (int)GridFolderOpen.Window);
+        open.AddItem(T("Abrir a pantalla completa", "Open full screen"), (int)GridFolderOpen.FullScreen);
+        var defaultOpen = _database.Collections.GetGridPreferences(profile.Id).Appearance.FolderOpen;
+        open.Select(open.GetItemIndex((int)(existing?.Open ?? defaultOpen)));
         body.AddChild(open);
+        var look = new OptionButton { Name = "GridFolderLook", AccessibilityName = T("Aspecto", "Look") };
+        look.AddItem(T("Aspecto: miniaturas de sus juegos", "Look: thumbnails of its games"), (int)GridFolderLook.Thumbnails);
+        look.AddItem(T("Aspecto: imagen propia", "Look: own image"), (int)GridFolderLook.Image);
+        look.AddItem(T("Aspecto: carpeta de consola", "Look: console folder"), (int)GridFolderLook.Platform);
+        look.Select(look.GetItemIndex((int)(existing?.Look ?? GridFolderLook.Thumbnails)));
+        body.AddChild(look);
+        var lookImage = new LineEdit
+        {
+            Name = "GridFolderImage", SizeFlagsHorizontal = SizeFlags.ExpandFill, AccessibilityName = T("Imagen de la carpeta", "Folder image"),
+            PlaceholderText = existing?.Image is null ? T("Ruta de la imagen", "Image path") : T("Imagen actual (elige otra para cambiarla)", "Current image (choose another to change it)")
+        };
+        body.AddChild(lookImage);
+        var lookBrowse = new Button { Name = "GridFolderBrowse", Text = T("Explorar…", "Browse…") };
+        lookBrowse.Pressed += () => SelectPath(lookImage, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
+        body.AddChild(lookBrowse);
+        var platforms = _database.Library.ListAll(profile.Id).Select(game => game.Platform).Where(value => value.Length > 0).Distinct().Order().ToList();
+        var lookPlatform = new OptionButton { Name = "GridFolderPlatform", AccessibilityName = T("Consola", "Console") };
+        foreach (var platform in platforms.DefaultIfEmpty("Windows"))
+            lookPlatform.AddItem(platform);
+        int platformIndex = existing?.Platform is { } chosenPlatform ? platforms.IndexOf(chosenPlatform) : -1;
+        lookPlatform.Select(Math.Max(0, platformIndex));
+        body.AddChild(lookPlatform);
         var filterBox = new VBoxContainer { Name = "GridFolderFilter" };
         body.AddChild(filterBox);
         var editor = AddFilterEditor(filterBox, existing?.Filter ?? GameFilter.All, "Folder");
@@ -61,22 +85,34 @@ public partial class ProfilesScreen
                 AutowrapMode = TextServer.AutowrapMode.WordSmart
             });
         kind.ItemSelected += _ => Refresh();
+        look.ItemSelected += _ => Refresh();
         apply.Pressed += () =>
         {
             GameFilter? filter = kind.GetSelectedId() == FolderAutomatic ? editor.Read() : null;
             try
             {
                 long id = existing?.Id ?? 0;
+                var openMode = (GridFolderOpen)open.GetSelectedId();
                 if (existing is null)
-                    id = _database.GridLayouts.CreateFolder(profile.Id, name.Text, filter, open.Selected == 1, arrangement, slot);
+                    id = _database.GridLayouts.CreateFolder(profile.Id, name.Text, filter, openMode, arrangement, slot);
                 else
-                    _database.GridLayouts.UpdateFolder(profile.Id, existing.Id, name.Text, filter, open.Selected == 1);
+                    _database.GridLayouts.UpdateFolder(profile.Id, existing.Id, name.Text, filter, openMode);
+                var chosenLook = (GridFolderLook)look.GetSelectedId();
+                string? image = chosenLook == GridFolderLook.Image ? lookImage.Text.Trim().Length > 0 ? lookImage.Text.Trim() : existing?.Image : null;
+                if (chosenLook == GridFolderLook.Image && image is null)
+                    chosenLook = GridFolderLook.Thumbnails;
+                _database.GridLayouts.SetFolderLook(profile.Id, id, chosenLook, image,
+                    chosenLook == GridFolderLook.Platform ? lookPlatform.GetItemText(lookPlatform.Selected) : null);
                 dialog.Hide();
                 saved(id);
             }
             catch (InvalidGridFolderException)
             {
                 status.Text = T("Escribe un nombre para la carpeta.", "Enter a name for the folder.");
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                status.Text = T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
             }
         };
         Refresh();
@@ -85,7 +121,14 @@ public partial class ProfilesScreen
         void Refresh()
         {
             filterBox.Visible = kind.GetSelectedId() == FolderAutomatic;
-            BaseButton[] fields = filterBox.Visible ? [keyboard, kind, open, .. editor.Fields] : [keyboard, kind, open];
+            lookImage.Visible = lookBrowse.Visible = look.GetSelectedId() == (int)GridFolderLook.Image;
+            lookPlatform.Visible = look.GetSelectedId() == (int)GridFolderLook.Platform;
+            var lookFields = new List<BaseButton> { look };
+            if (lookBrowse.Visible)
+                lookFields.Add(lookBrowse);
+            if (lookPlatform.Visible)
+                lookFields.Add(lookPlatform);
+            BaseButton[] fields = filterBox.Visible ? [keyboard, kind, open, .. lookFields, .. editor.Fields] : [keyboard, kind, open, .. lookFields];
             SetPreferencesFocus(apply, cancel, fields);
             name.FocusNeighborBottom = name.FocusNext = name.GetPathTo(kind);
             name.FocusNeighborRight = name.GetPathTo(keyboard);
@@ -108,8 +151,25 @@ public partial class ProfilesScreen
         close.Pressed += dialog.Hide;
         var caption = new Label { Text = FolderCaption(profile, folder), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(caption);
-        var surface = new GridSurface { Name = "GridFolderTiles", CustomMinimumSize = new Vector2(0, 300), Visible = games.Count > 0 };
-        body.AddChild(surface);
+        // The folder keeps the Grid's look inside the window: its background colours and rounded icons.
+        var appearance = preferences.Appearance;
+        var viewport = GetViewportRect().Size;
+        var frame = new PanelContainer { Name = "GridFolderFrame", Visible = games.Count > 0 };
+        var frameBox = new StyleBoxFlat { BgColor = new Color(appearance.Color), AntiAliasing = true };
+        if (appearance.Background is GridBackgroundKind.Gradient or GridBackgroundKind.Solid && !profile.Settings.Display.HighContrast)
+            frameBox.BgColor = new Color(appearance.Color).Lerp(new Color(appearance.Color2), 0.4f);
+        else
+            frameBox.BgColor = new Color("eef2f8");
+        frameBox.SetCornerRadiusAll(22);
+        frame.AddThemeStyleboxOverride("panel", frameBox);
+        var surface = new GridSurface
+        {
+            Name = "GridFolderTiles", AccessibilityName = folder.Name, CustomMinimumSize = new Vector2(Mathf.Min(viewport.X * 0.6f, 1100), Mathf.Clamp(viewport.Y * 0.45f, 240, 620)),
+            IconScale = Mathf.Clamp(viewport.Y / 1080f, 0.55f, 2.4f) * 0.8f, TileFont = GridFont(), ReduceMotion = profile.Settings.Display.ReduceMotion,
+            Indicators = appearance.Indicators, Sounds = appearance.Sounds && _controls.Sounds ? GridServices().Sounds : null
+        };
+        frame.AddChild(surface);
+        body.AddChild(frame);
         if (games.Count == 0)
             body.AddChild(new Label
             {
@@ -125,13 +185,15 @@ public partial class ProfilesScreen
             takeOut = new Button { Name = "GridFolderTakeOut", Text = T("Sacar de la carpeta", "Take out of the folder") };
             body.AddChild(takeOut);
         }
-        using var fill = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
-        fill.Fill(new Color(0.20f, 0.32f, 0.44f));
         var byId = games.ToDictionary(game => game.Id);
-        surface.Configure(games.Select(game => (GridSurface.Tile?)new GridSurface.Tile(game.Id, game.Title)).ToArray(), 0,
-            GridNavigation.Vertical, preferences.TileSize, editing: false,
-            id => byId.TryGetValue(id, out var game) && profile.Settings.Resources.Allows(LauncherInterface.Grid, ResourceKind.Icon)
-                ? LoadPresentationArt(game.Id, ResourceKind.Icon) : null, ImageTexture.CreateFromImage(fill));
+        var icons = _database.GridLayouts.GameIcons(profile.Id);
+        surface.Binder = (tile, cell) =>
+        {
+            if (byId.TryGetValue(cell.Id, out var game))
+                BindGameTile(tile, game, profile, appearance, icons);
+        };
+        surface.Configure(games.Select(game => (GridSurface.Tile?)new GridSurface.Tile(game.Id, game.Title)).ToArray(),
+            GridNavigation.Vertical, preferences.TileSize, editing: false);
         int lastSlot = 0;
         surface.Focused += slot => lastSlot = slot;
         surface.Activated += slot =>

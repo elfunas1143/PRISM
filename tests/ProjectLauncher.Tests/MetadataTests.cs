@@ -353,6 +353,7 @@ public sealed class MetadataTests : IDisposable
                     DROP TABLE manual_positions;
                     DROP TABLE game_physical_dimensions;
                     DROP TABLE game_physical_formats;
+                    DROP TABLE grid_game_icons;
                     DROP TABLE grid_folder_games;
                     DROP TABLE grid_cells;
                     DROP TABLE grid_folders;

@@ -2,101 +2,289 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// Grid cells in fixed columns (pages and vertical scrolling) or fixed rows (horizontal scrolling).
-/// Gaps are kept as empty cells. Directional input moves cell by cell and reports when it leaves the grid.
+/// The Grid surface (R3). One focusable control that draws the free layout with reused <see cref="GridTile"/> nodes:
+/// only the cells near the screen exist, so large libraries scroll as smoothly as small ones. Items are placed by
+/// <see cref="GridPlan"/> (wide widgets, gaps kept on purpose) and scrolled horizontally, vertically or by pages that
+/// slide sideways. The selection is a luminous outline that glides between cells; holding a direction repeats it.
+/// A folder can open expanded inside the grid. While editing, empty cells can be chosen and items carried to them.
 /// </summary>
-public partial class GridSurface : ScrollContainer
+public partial class GridSurface : Control
 {
     public enum Side { Up, Down, Left, Right }
 
-    /// <summary>A game cell, a folder cell or a widget cell; <paramref name="Image"/> marks widgets that show an image.</summary>
-    public sealed record Tile(long Id, string Title, bool Folder = false, bool Widget = false, bool Image = false);
+    /// <summary>A game, folder or widget cell. <paramref name="Image"/> marks widgets that show a picture.</summary>
+    public sealed record Tile(long Id, string Title, bool Folder = false, bool Widget = false, bool Image = false, int Width = 1, int Height = 1)
+    {
+        public GridTileKind Kind => Folder ? GridTileKind.Folder : Widget ? GridTileKind.Widget : GridTileKind.Game;
+    }
 
-    private const int Separation = 8;
-    private const int CaptionHeight = 40;
-    private readonly GridContainer _cells = new() { Name = "GridCells" };
-    private readonly List<GridTileButton> _buttons = [];
-    private GridTileButton?[] _byIndex = [];
+    private const double RepeatDelay = 0.34;
+    private const double RepeatStart = 0.085;
+    private const double RepeatFastest = 0.045;
+    private readonly Control _content = new() { Name = "GridContent", MouseFilter = MouseFilterEnum.Ignore };
+    private readonly Control _bandBack = new() { Name = "GridFolderBand", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+    private readonly GridSelectionGlow _glow = new();
+    private readonly Dictionary<int, GridTile> _active = [];
+    private readonly Stack<GridTile> _free = new();
+    private readonly Dictionary<int, List<int>> _byLine = [];
     private IReadOnlyList<Tile?> _slots = [];
-    private GridShape _shape = GridShape.For(GridTileSize.Medium);
-    private GridNavigation _mode;
-    private GridTileSize _size;
-    private int _firstSlot;
-    private int _displayCount;
-    private int _tileSide;
-    private Func<long, Texture2D?> _icon = _ => null;
-    private Texture2D? _fallback;
-    private Texture2D? _folderIcon;
-    private Func<long, (Texture2D[] Frames, float[] Delays)?> _widgetIcon = _ => null;
+    private GridPlan _plan = new([], 1, false);
+    private GridNavigation _mode = GridNavigation.Pages;
+    private GridTileSize _size = GridTileSize.Medium;
+    private float _side = 160;
+    private float _gap = 28;
+    private Vector2 _pad = new(48, 28);
+    private Vector2 _center;
+    private int _pageLines;
+    private float _scroll;
+    private float _scrollTarget;
+    private int _item = -1;
+    private int _cell = -1;
+    private bool _dirty = true;
+    private string? _heldAction;
+    private double _heldTime;
+    private double _nextRepeat;
+    private int _repeats;
+    private Vector2? _pressAt;
+    private int _dragItem = -1;
+    // The folder expanded inside the grid: its item, its contents and the selection among them.
+    private int _bandFolder = -1;
+    private IReadOnlyList<Tile> _band = [];
+    private int _bandSelected = -1;
+    private int _bandLine;
+    private int _bandLines;
 
     public event Action<int>? Focused;
     public event Action<int>? Activated;
     public event Action<int, int>? MoveRequested;
     public event Action<Side>? EdgeReached;
+    public event Action<int>? PageChanged;
+    /// <summary>A cell of the expanded folder was selected (its index) or activated.</summary>
+    public event Action<int>? BandFocused;
+    public event Action<int>? BandActivated;
+    public event Action? BandClosed;
+
+    /// <summary>Fills a tile with what it shows; called whenever a tile is (re)used for an item.</summary>
+    public Action<GridTile, Tile>? Binder { get; set; }
+    public Action<GridTile, Tile>? BandBinder { get; set; }
+    public GridSounds? Sounds { get; set; }
+    public bool ReduceMotion { get; set; }
+    /// <summary>Icons grow with the window: 1 for a 1080-pixel-high window.</summary>
+    public float IconScale { get; set; } = 1;
+    public bool Indicators { get; set; } = true;
+    public Font? TileFont { get; set; }
+    public Color DotColor { get; set; } = new("3b4a66");
 
     public bool Editing { get; private set; }
     /// <summary>The slot picked up for moving with the controller, if any.</summary>
     public int? Holding { get; private set; }
-    public int TileCount => _buttons.Count(button => button.Occupied);
-    public IReadOnlyList<string> TileTitles => _buttons.Where(button => button.Occupied)
-        .OrderBy(button => button.Slot).Select(button => button.Text).ToArray();
-    public int? FocusedSlot => _buttons.FirstOrDefault(button => button.HasFocus())?.Slot;
-    public bool ContainsFocus => FocusedSlot is not null;
+    public GridNavigation Mode => _mode;
+    public GridPlan Plan
+    {
+        get
+        {
+            Relayout();
+            return _plan;
+        }
+    }
+    public int TileCount => Plan.Count;
+    public IReadOnlyList<string> TileTitles => Enumerable.Range(0, Plan.Count).Select(item => _slots[_plan.Slots[item]]!.Title).ToArray();
+    public int Page => _mode != GridNavigation.Pages ? 0 : _item >= 0 && _item < Plan.Count ? _plan.PageOf(_plan.Rects[_item]) : _pageOfCell;
+    public int Pages => _mode == GridNavigation.Pages ? Math.Max(Plan.Pages, Editing ? _plan.Pages + (_plan.Lines % Math.Max(1, _pageLines) == 0 ? 1 : 0) : 1) : 1;
+    public int PageTileCount => _mode == GridNavigation.Pages ? Plan.Rects.Count(rect => _plan.PageOf(rect) == Page) : TileCount;
+    public int Columns => _mode == GridNavigation.Horizontal ? Math.Max(1, Plan.Lines) : Plan.LineLength;
+    public int Rows => _mode == GridNavigation.Horizontal ? Plan.LineLength : _mode == GridNavigation.Pages ? _pageLines : Math.Max(1, Plan.Lines);
+    public float TileSide
+    {
+        get
+        {
+            Relayout();
+            return _side;
+        }
+    }
+    public bool FolderExpanded => _bandFolder >= 0;
+    public int? FocusedBand => _bandFolder >= 0 && HasFocus() ? _bandSelected : null;
+    public int? FocusedSlot => HasFocus() && _bandFolder < 0 ? SelectedSlot : null;
+    public int? SelectedSlot => _item >= 0 ? _plan.Slots[_item] : _cell >= 0 ? _cell : null;
+    public bool ContainsFocus => HasFocus();
+    public IEnumerable<GridTile> VisibleTiles => _active.Values;
+    private int _pageOfCell => _cell >= 0 && _pageLines > 0 ? _plan.CellOf(_cell).Y / _pageLines : 0;
 
     public GridSurface()
     {
-        FollowFocus = true;
+        FocusMode = FocusModeEnum.All;
+        ClipContents = true;
         SizeFlagsVertical = SizeFlags.ExpandFill;
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _cells.AddThemeConstantOverride("h_separation", Separation);
-        _cells.AddThemeConstantOverride("v_separation", Separation);
-        AddChild(_cells);
-        Resized += UpdateTileSize;
-        GetVScrollBar().ValueChanged += _ => LoadVisibleIcons();
-        GetHScrollBar().ValueChanged += _ => LoadVisibleIcons();
+        MouseFilter = MouseFilterEnum.Stop;
+        AddChild(_content);
+        _bandBack.Draw += DrawBand;
+        _content.AddChild(_bandBack);
+        _content.AddChild(_glow);
+        Resized += () => _dirty = true;
+        FocusEntered += () =>
+        {
+            _glow.Visible = true;
+            PlaceGlow(false);
+            Announce();
+        };
+        FocusExited += () => _glow.Visible = false;
     }
 
-    /// <summary>Shows <paramref name="slots"/> starting at absolute slot <paramref name="firstSlot"/>; null entries are gaps.</summary>
-    public void Configure(IReadOnlyList<Tile?> slots, int firstSlot, GridNavigation mode, GridTileSize size, bool editing,
-        Func<long, Texture2D?> icon, Texture2D fallback, Texture2D? folderIcon = null,
-        Func<long, (Texture2D[] Frames, float[] Delays)?>? widgetIcon = null)
+    /// <summary>Shows <paramref name="slots"/>; null entries are gaps.</summary>
+    public void Configure(IReadOnlyList<Tile?> slots, GridNavigation mode, GridTileSize size, bool editing)
     {
-        _folderIcon = folderIcon;
-        _widgetIcon = widgetIcon ?? (_ => null);
         _slots = slots;
-        _firstSlot = firstSlot;
         _mode = mode;
         _size = size;
-        _shape = GridShape.For(size);
-        _icon = icon;
-        _fallback = fallback;
         Editing = editing;
         Holding = null;
-        // ShowNever instead of Disabled: a disabled axis would make the container demand the size of its cells,
-        // and the cell size is computed from the container, which would feed back on itself.
-        HorizontalScrollMode = mode == GridNavigation.Horizontal ? ScrollMode.Auto : ScrollMode.ShowNever;
-        VerticalScrollMode = mode == GridNavigation.Vertical ? ScrollMode.Auto : ScrollMode.ShowNever;
-        _tileSide = 0;
-        Rebuild();
+        _bandFolder = -1;
+        _band = [];
+        foreach (var tile in _active.Values)
+            Release(tile);
+        _active.Clear();
+        _scroll = _scrollTarget = 0;
+        _dirty = true;
+        Relayout();
     }
 
-    public void FocusSlot(int slot) => TileFor(slot)?.GrabFocus();
-
-    /// <summary>The cell that would take focus for a slot: that one, or the first focusable cell.</summary>
-    public Control? TileFor(int slot) => _buttons.FirstOrDefault(item => item.Slot == slot && Focusable(item))
-        ?? _buttons.FirstOrDefault(Focusable);
-
-    public long? GameAt(int slot) => _buttons.FirstOrDefault(button => button.Slot == slot)?.GameId;
-
-    public long? FolderAt(int slot) => _buttons.FirstOrDefault(button => button.Slot == slot)?.FolderId;
-
-    public long? WidgetAt(int slot) => _buttons.FirstOrDefault(button => button.Slot == slot)?.WidgetId;
-
-    /// <summary>Updates the text of a widget cell, such as the clock.</summary>
-    public void SetWidgetText(long widget, string text)
+    /// <summary>Selects the cell that holds <paramref name="slot"/>, or the first item.</summary>
+    public void FocusSlot(int slot)
     {
-        foreach (var button in _buttons.Where(button => button.WidgetId == widget))
-            button.Text = text;
+        Select(slot);
+        if (!HasFocus())
+            GrabFocus();
+        else
+            Announce();
+    }
+
+    /// <summary>Selects a slot without taking the focus; returns the control to focus.</summary>
+    public Control? TileFor(int slot)
+    {
+        Select(slot);
+        return _plan.Count > 0 || Editing ? this : null;
+    }
+
+    public void Select(int slot)
+    {
+        Relayout();
+        int item = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _plan.Slots[index] == slot, -1);
+        if (item < 0 && Editing && slot >= 0 && CellFree(slot))
+            SetCursor(-1, slot, animate: false);
+        else
+            SetCursor(item >= 0 ? item : _plan.Count > 0 ? 0 : -1, item >= 0 || _plan.Count > 0 ? -1 : Editing ? 0 : -1, animate: false);
+    }
+
+    /// <summary>Selects the first item of a page (paged scrolling), or the first item.</summary>
+    public void SelectPage(int page)
+    {
+        Relayout();
+        int item = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _mode == GridNavigation.Pages && _plan.PageOf(_plan.Rects[index]) == page, -1);
+        SetCursor(item >= 0 ? item : _plan.Count > 0 ? 0 : -1, -1, animate: false);
+    }
+
+    public long? GameAt(int slot) => TileAt(slot) is { Kind: GridTileKind.Game } tile ? tile.Id : null;
+    public long? FolderAt(int slot) => TileAt(slot) is { Folder: true } tile ? tile.Id : null;
+    public long? WidgetAt(int slot) => TileAt(slot) is { Widget: true } tile ? tile.Id : null;
+
+    private Tile? TileAt(int slot) => slot >= 0 && slot < _slots.Count ? _slots[slot] : null;
+
+    /// <summary>The slot an item id sits in, or -1.</summary>
+    public int SlotOf(Func<Tile, bool> match)
+    {
+        for (int slot = 0; slot < _slots.Count; slot++)
+            if (_slots[slot] is { } tile && match(tile))
+                return slot;
+        return -1;
+    }
+
+    public GridTile? TileNode(int slot) => _active.Values.FirstOrDefault(tile => tile.Item >= 0 && tile.Slot == slot && tile.Occupied);
+
+    public bool AnimatedAt(int slot)
+    {
+        Relayout();
+        int item = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _plan.Slots[index] == slot, -1);
+        if (item < 0)
+            return false;
+        EnsureVisible(item);
+        Sync();
+        return _active.TryGetValue(item, out var tile) && tile.Animated;
+    }
+
+    public Texture2D? TileIcon(int index)
+    {
+        if (index < 0 || index >= _plan.Count)
+            return null;
+        EnsureVisible(index);
+        Sync();
+        return _active.TryGetValue(index, out var tile) ? tile.Icon : null;
+    }
+
+    /// <summary>Rebinds the visible tiles, for live widgets such as the clock.</summary>
+    public void RefreshWidgets()
+    {
+        foreach (var tile in _active.Values.Where(tile => tile.Kind == GridTileKind.Widget && tile.Item >= 0))
+            Bind(tile, tile.Item);
+    }
+
+    /// <summary>Rebinds every visible tile (an icon or setting changed).</summary>
+    public void RefreshAll()
+    {
+        foreach (var (key, tile) in _active)
+            if (key >= 0 && key < _plan.Count)
+                Bind(tile, key);
+    }
+
+    /// <summary>Where each item is shown, as (slot, cell): saving it keeps the layout exactly as seen.</summary>
+    public IReadOnlyList<(int Slot, int Cell)> PlacedCells()
+    {
+        Relayout();
+        return Enumerable.Range(0, _plan.Count).Select(item => (_plan.Slots[item], _plan.CellIndex(_plan.Rects[item].X, _plan.Rects[item].Y))).ToArray();
+    }
+
+    /// <summary>
+    /// The placement after moving the item in <paramref name="fromSlot"/> to the cell <paramref name="toCell"/>: an item
+    /// already there swaps places with it when both fit. Null when the move does not fit.
+    /// </summary>
+    public IReadOnlyList<(int Slot, int Cell)>? PlacementAfterMove(int fromSlot, int toCell)
+    {
+        var placed = PlacedCells().ToDictionary(cell => cell.Slot, cell => cell.Cell);
+        int moving = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _plan.Slots[index] == fromSlot, -1);
+        if (moving < 0 || toCell < 0)
+            return null;
+        var (tx, ty) = _plan.CellOf(toCell);
+        int other = _plan.ItemAt(tx, ty);
+        if (other == moving)
+            return null;
+        if (other >= 0)
+        {
+            // Swap anchors.
+            placed[fromSlot] = _plan.CellIndex(_plan.Rects[other].X, _plan.Rects[other].Y);
+            placed[_plan.Slots[other]] = _plan.CellIndex(_plan.Rects[moving].X, _plan.Rects[moving].Y);
+        }
+        else
+            placed[fromSlot] = toCell;
+        // Check that nothing overlaps or leaves the line or the page.
+        var taken = new HashSet<(int, int)>();
+        foreach (var (slot, cell) in placed)
+        {
+            var tile = _slots[slot]!;
+            var (x, y) = _plan.CellOf(cell);
+            int width = Math.Min(tile.Width, _mode == GridNavigation.Horizontal ? int.MaxValue : _plan.LineLength);
+            int height = tile.Height;
+            if (_mode != GridNavigation.Horizontal && x + width > _plan.LineLength)
+                return null;
+            if (_mode == GridNavigation.Horizontal && y + height > _plan.LineLength)
+                return null;
+            if (_pageLines > 0 && _mode == GridNavigation.Pages && y % _pageLines + height > _pageLines)
+                return null;
+            for (int dx = 0; dx < width; dx++)
+                for (int dy = 0; dy < height; dy++)
+                    if (!taken.Add((x + dx, y + dy)))
+                        return null;
+        }
+        return placed.Select(pair => (pair.Key, pair.Value)).ToArray();
     }
 
     public bool CancelHold()
@@ -104,211 +292,768 @@ public partial class GridSurface : ScrollContainer
         if (Holding is null)
             return false;
         Holding = null;
-        RefreshHighlight();
+        _dragItem = -1;
+        RefreshHeld();
+        Sounds?.Play(GridSounds.Cue.Back);
         return true;
     }
 
     public void RequestMove(int from, int to)
     {
         Holding = null;
-        RefreshHighlight();
+        RefreshHeld();
         if (from != to)
             MoveRequested?.Invoke(from, to);
     }
 
-    public bool AnimatedAt(int slot) => _buttons.FirstOrDefault(button => button.Slot == slot)?.Animated == true;
-
-    public Texture2D? TileIcon(int index) => _buttons.Where(button => button.Occupied).OrderBy(button => button.Slot)
-        .ElementAtOrDefault(index)?.Icon;
-
-    private void Rebuild()
+    /// <summary>Opens a folder inside the grid: its contents appear below it (beside it when scrolling sideways).</summary>
+    public void ExpandFolder(int slot, IReadOnlyList<Tile> contents)
     {
-        foreach (var child in _cells.GetChildren())
+        Relayout();
+        int item = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _plan.Slots[index] == slot, -1);
+        if (item < 0)
+            return;
+        _bandFolder = item;
+        _band = contents;
+        _bandSelected = contents.Count > 0 ? 0 : -1;
+        var rect = _plan.Rects[item];
+        _bandLine = (_mode == GridNavigation.Horizontal ? rect.Right : rect.Bottom);
+        _bandLines = Math.Max(1, (contents.Count + _plan.LineLength - 1) / _plan.LineLength);
+        _bandBack.Visible = true;
+        foreach (var tile in _active.Values)
+            Release(tile);
+        _active.Clear();
+        Sounds?.Play(GridSounds.Cue.Open);
+        Sync();
+        PlaceGlow(true);
+        if (_bandSelected >= 0)
+            BandFocused?.Invoke(_bandSelected);
+    }
+
+    public bool CollapseFolder()
+    {
+        if (_bandFolder < 0)
+            return false;
+        int folder = _bandFolder;
+        _bandFolder = -1;
+        _band = [];
+        _bandBack.Visible = false;
+        foreach (var tile in _active.Values)
+            Release(tile);
+        _active.Clear();
+        SetCursor(folder, -1, animate: true);
+        Sounds?.Play(GridSounds.Cue.Back);
+        BandClosed?.Invoke();
+        return true;
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationVisibilityChanged && IsVisibleInTree())
+            _dirty = true;
+    }
+
+    public override void _Process(double delta)
+    {
+        Relayout();
+        // Smooth scrolling that any new input can redirect.
+        if (!Mathf.IsEqualApprox(_scroll, _scrollTarget))
         {
-            _cells.RemoveChild(child);
-            child.QueueFree();
+            float step = ReduceMotion ? 1 : Mathf.Min(1, (float)delta * 13);
+            _scroll = Mathf.Abs(_scrollTarget - _scroll) < 0.6f ? _scrollTarget : Mathf.Lerp(_scroll, _scrollTarget, step);
+            ApplyScroll();
         }
-        _buttons.Clear();
-        _displayCount = _slots.Count;
+        RepeatHeld(delta);
+    }
+
+    private void ApplyScroll()
+    {
+        _content.Position = _mode == GridNavigation.Vertical ? new Vector2(0, -_scroll) : new Vector2(-_scroll, 0);
+        Sync();
+        QueueRedraw();
+    }
+
+    // ---- Geometry ----
+
+    private void Relayout()
+    {
+        if (!_dirty)
+            return;
+        _dirty = false;
+        float nominal = GridTileSizes.NominalSide(_size) * Mathf.Clamp(IconScale, 0.55f, 2.4f);
+        _gap = Mathf.Round(nominal * 0.17f);
+        float glowRoom = Mathf.Clamp(nominal * 0.1f, 10, 30);
+        _pad = new Vector2(Mathf.Round(Mathf.Max(glowRoom + 8, Size.X * 0.035f)), Mathf.Round(glowRoom + 6));
+        bool horizontal = _mode == GridNavigation.Horizontal;
+        bool paged = _mode == GridNavigation.Pages;
+        if (_mode == GridNavigation.Pages)
+            _pad.Y += Mathf.Round(Mathf.Max(18, nominal * 0.14f));
+        float across = horizontal ? Size.Y - _pad.Y * 2 : Size.X - _pad.X * 2;
+        int line = Math.Max(1, (int)((across + _gap) / (nominal + _gap)));
+        _side = Mathf.Max(8, Mathf.Floor((across - _gap * (line - 1)) / line));
+        if (horizontal)
+            _side = Mathf.Min(_side, nominal * 1.2f);
+        _pageLines = paged ? Math.Max(1, (int)Mathf.Max(1, (Size.Y - _pad.Y * 2 + _gap) / (_side + _gap))) : 0;
+        if (paged && _pageLines == 1 && Size.Y - _pad.Y * 2 < _side)
+            _side = Mathf.Max(40, Size.Y - _pad.Y * 2);
+        int previousSlot = SelectedSlot ?? -1;
+        _plan = new GridPlan(_slots.Select(tile => tile is null ? ((int, int)?)null : (tile.Width, tile.Height)).ToArray(), line, horizontal, _pageLines);
+        _byLine.Clear();
+        for (int item = 0; item < _plan.Count; item++)
+        {
+            var rect = _plan.Rects[item];
+            int first = horizontal ? rect.X : rect.Y;
+            int last = horizontal ? rect.Right : rect.Bottom;
+            for (int l = first; l < last; l++)
+            {
+                if (!_byLine.TryGetValue(l, out var list))
+                    _byLine[l] = list = [];
+                list.Add(item);
+            }
+        }
+        // Centre what does not fill the space: the rows of a page, or the rows when scrolling sideways.
+        float used = horizontal ? line * _side + (line - 1) * _gap : paged ? _pageLines * _side + (_pageLines - 1) * _gap : 0;
+        _center = horizontal ? new Vector2(0, Mathf.Max(0, (Size.Y - _pad.Y * 2 - used) / 2))
+            : new Vector2(Mathf.Max(0, (Size.X - _pad.X * 2 - (line * _side + (line - 1) * _gap)) / 2),
+                paged ? Mathf.Max(0, (Size.Y - _pad.Y * 2 - used) / 2) - Mathf.Max(9, nominal * 0.07f) : 0);
+        // Whole pixels keep every icon the same size and sharp.
+        _center = new Vector2(Mathf.Round(_center.X), Mathf.Round(_center.Y));
+        foreach (var tile in _active.Values)
+            Release(tile);
+        _active.Clear();
+        _glow.ReduceMotion = ReduceMotion;
+        if (previousSlot >= 0)
+        {
+            int item = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _plan.Slots[index] == previousSlot, -1);
+            _item = item;
+            _cell = item < 0 && Editing ? previousSlot : -1;
+        }
+        if (_item >= _plan.Count)
+            _item = -1;
+        if (_item < 0 && _cell < 0 && _plan.Count > 0)
+            _item = 0;
+        if (_item >= 0)
+            EnsureVisible(_item, instant: true);
+        _scroll = _scrollTarget = Mathf.Clamp(_scrollTarget, 0, MaxScroll());
+        _content.Position = _mode == GridNavigation.Vertical ? new Vector2(0, -_scroll) : new Vector2(-_scroll, 0);
+        Sync();
+        PlaceGlow(false);
+        QueueRedraw();
+    }
+
+    private float Step => _side + _gap;
+
+    /// <summary>Lines used by content, including the expanded folder and, while editing, one free line.</summary>
+    private int ContentLines()
+    {
+        int lines = Math.Max(_plan.Lines, _cell >= 0 ? (_mode == GridNavigation.Horizontal ? _plan.CellOf(_cell).X : _plan.CellOf(_cell).Y) + 1 : 0);
+        if (Editing)
+            lines = _mode == GridNavigation.Pages ? Pages * _pageLines : lines + 1;
+        if (_bandFolder >= 0 && _mode != GridNavigation.Pages)
+            lines += _bandLines;
+        return Math.Max(1, lines);
+    }
+
+    private float MaxScroll()
+    {
+        if (_mode == GridNavigation.Pages)
+            return (Pages - 1) * Size.X;
+        float content = _pad.Y * 2 + ContentLines() * Step - _gap;
+        if (_mode == GridNavigation.Horizontal)
+            content = _pad.X * 2 + ContentLines() * Step - _gap;
+        return Mathf.Max(0, content - (_mode == GridNavigation.Horizontal ? Size.X : Size.Y));
+    }
+
+    /// <summary>The line a plan line is shown on, after the lines of an expanded folder.</summary>
+    private int VisualLine(int line) => _bandFolder >= 0 && _mode != GridNavigation.Pages && line >= _bandLine ? line + _bandLines : line;
+
+    /// <summary>A rectangle of cells in content coordinates.</summary>
+    private Rect2 CellRect(GridRect rect)
+    {
+        var size = new Vector2(rect.Width * Step - _gap, rect.Height * Step - _gap);
+        switch (_mode)
+        {
+            case GridNavigation.Horizontal:
+                return new Rect2(new Vector2(_pad.X + VisualLine(rect.X) * Step, _pad.Y + _center.Y + rect.Y * Step), size);
+            case GridNavigation.Pages:
+                int page = _pageLines > 0 ? rect.Y / _pageLines : 0;
+                return new Rect2(new Vector2(page * Size.X + _pad.X + _center.X + rect.X * Step, _pad.Y + _center.Y + (rect.Y - page * _pageLines) * Step), size);
+            default:
+                return new Rect2(new Vector2(_pad.X + _center.X + rect.X * Step, _pad.Y + VisualLine(rect.Y) * Step), size);
+        }
+    }
+
+    private GridRect BandRect(int index)
+    {
+        int line = _bandLine + index / _plan.LineLength;
+        int position = index % _plan.LineLength;
+        if (_mode == GridNavigation.Pages)
+        {
+            // Pages have no room to push rows: the folder opens over the rows below it on the same page.
+            var folder = _plan.Rects[_bandFolder];
+            int page = folder.Y / Math.Max(1, _pageLines);
+            int start = folder.Bottom;
+            if ((start - page * _pageLines) + _bandLines > _pageLines)
+                start = Math.Max(page * _pageLines, folder.Y - _bandLines);
+            line = start + index / _plan.LineLength;
+        }
+        return _mode == GridNavigation.Horizontal ? new GridRect(line, position, 1, 1) : new GridRect(position, line, 1, 1);
+    }
+
+    private Rect2 BandCellRect(int index)
+    {
+        var rect = BandRect(index);
+        var size = new Vector2(_side, _side);
+        return _mode switch
+        {
+            GridNavigation.Horizontal => new Rect2(new Vector2(_pad.X + rect.X * Step, _pad.Y + _center.Y + rect.Y * Step), size),
+            GridNavigation.Pages => new Rect2(new Vector2(_plan.PageOf(_plan.Rects[_bandFolder]) * Size.X + _pad.X + _center.X + rect.X * Step,
+                _pad.Y + _center.Y + (rect.Y - _plan.PageOf(_plan.Rects[_bandFolder]) * _pageLines) * Step), size),
+            _ => new Rect2(new Vector2(_pad.X + _center.X + rect.X * Step, _pad.Y + rect.Y * Step), size)
+        };
+    }
+
+    // ---- Tiles ----
+
+    /// <summary>Creates tiles for what is on screen and frees the rest.</summary>
+    private void Sync()
+    {
+        if (Size.X < 8)
+            return;
+        var wanted = new HashSet<int>();
+        float margin = Step;
+        var view = _mode == GridNavigation.Vertical ? new Rect2(0, _scroll - margin, Size.X, Size.Y + margin * 2)
+            : new Rect2(_scroll - margin, 0, Size.X + margin * 2, Size.Y);
+        if (_bandFolder >= 0)
+        {
+            for (int index = 0; index < _band.Count; index++)
+                if (view.Intersects(BandCellRect(index)))
+                    wanted.Add(-1000000 - index);
+            UpdateBandBack();
+        }
+        int firstLine;
+        int lastLine;
+        if (_mode == GridNavigation.Pages)
+        {
+            int page = (int)Mathf.Round(_scroll / Mathf.Max(1, Size.X));
+            firstLine = Math.Max(0, (page - 1) * _pageLines);
+            lastLine = (page + 2) * _pageLines;
+        }
+        else
+        {
+            float start = (_mode == GridNavigation.Horizontal ? view.Position.X - _pad.X : view.Position.Y - _pad.Y) / Step;
+            float end = (_mode == GridNavigation.Horizontal ? view.End.X - _pad.X : view.End.Y - _pad.Y) / Step;
+            firstLine = Math.Max(0, (int)Mathf.Floor(start) - 3 - (_bandFolder >= 0 ? _bandLines : 0));
+            lastLine = (int)Mathf.Ceil(end) + 1;
+        }
+        for (int line = firstLine; line <= lastLine; line++)
+            if (_byLine.TryGetValue(line, out var items))
+                foreach (int item in items)
+                    if (view.Intersects(CellRect(_plan.Rects[item])))
+                        wanted.Add(item);
+        if (Editing)
+            for (int line = firstLine; line <= lastLine && line < ContentLines(); line++)
+                for (int position = 0; position < _plan.LineLength; position++)
+                {
+                    var (x, y) = _mode == GridNavigation.Horizontal ? (line, position) : (position, line);
+                    if (_plan.ItemAt(x, y) < 0 && view.Intersects(CellRect(new GridRect(x, y, 1, 1))))
+                        wanted.Add(-1 - _plan.CellIndex(x, y));
+                }
+        foreach (var key in _active.Keys.Where(key => !wanted.Contains(key)).ToList())
+        {
+            Release(_active[key]);
+            _active.Remove(key);
+        }
+        foreach (int key in wanted)
+        {
+            if (!_active.TryGetValue(key, out var tile))
+            {
+                tile = _free.Count > 0 ? _free.Pop() : new GridTile();
+                tile.Surface = this;
+                if (tile.GetParent() is null)
+                    _content.AddChild(tile);
+                tile.Visible = true;
+                _active[key] = tile;
+                if (key >= 0)
+                    Bind(tile, key);
+                else if (key <= -1000000)
+                    BindBand(tile, -1000000 - key);
+                else
+                {
+                    tile.Bind(-1, -1 - key, GridTileKind.Gap, 0, "");
+                    tile.Editing = true;
+                }
+            }
+            var rect = key >= 0 ? CellRect(_plan.Rects[key]) : key <= -1000000 ? BandCellRect(-1000000 - key)
+                : CellRect(new GridRect(_plan.CellOf(-1 - key).X, _plan.CellOf(-1 - key).Y, 1, 1));
+            if (tile.Position != rect.Position || tile.Size != rect.Size)
+            {
+                tile.Position = rect.Position;
+                tile.Size = rect.Size;
+            }
+            bool covered = _bandFolder >= 0 && _mode == GridNavigation.Pages && key >= 0 && key != _bandFolder;
+            tile.Modulate = _bandFolder >= 0 && key >= 0 && key != _bandFolder ? new Color(1, 1, 1, covered ? 0.12f : 0.45f) : Colors.White;
+        }
+        _content.MoveChild(_bandBack, 0);
+        foreach (var key in _active.Keys.Where(key => key <= -1000000))
+            _content.MoveChild(_active[key], -1);
+        _content.MoveChild(_glow, -1);
+        if (_dragItem >= 0 && _active.TryGetValue(_dragItem, out var dragged))
+            _content.MoveChild(dragged, -1);
+    }
+
+    private void Bind(GridTile tile, int item)
+    {
+        var data = _slots[_plan.Slots[item]]!;
+        tile.Bind(item, _plan.Slots[item], data.Kind, data.Id, data.Title);
+        tile.Editing = Editing;
+        tile.ShowIndicators = Indicators;
+        tile.Font = TileFont;
+        tile.Held = Holding == _plan.Slots[item];
+        Binder?.Invoke(tile, data);
+        tile.Refresh();
+    }
+
+    private void BindBand(GridTile tile, int index)
+    {
+        var data = _band[index];
+        tile.Bind(-1, -1, data.Kind, data.Id, data.Title);
+        tile.Name = $"GridBandTile{index}";
+        tile.ShowIndicators = Indicators;
+        tile.Font = TileFont;
+        (BandBinder ?? Binder)?.Invoke(tile, data);
+        tile.Refresh();
+    }
+
+    private void Release(GridTile tile)
+    {
+        tile.Visible = false;
+        tile.Item = -1;
+        tile.Held = false;
+        _free.Push(tile);
+    }
+
+    private void RefreshHeld()
+    {
+        foreach (var tile in _active.Values.Where(tile => tile.Item >= 0))
+        {
+            tile.Held = Holding == tile.Slot;
+            tile.Scale = tile.Held && !ReduceMotion ? new Vector2(1.06f, 1.06f) : Vector2.One;
+            tile.PivotOffset = tile.Size / 2;
+            tile.Refresh();
+        }
+    }
+
+    private void UpdateBandBack()
+    {
+        if (_band.Count == 0 && _bandFolder < 0)
+            return;
+        var first = _band.Count > 0 ? BandCellRect(0) : CellRect(_plan.Rects[_bandFolder]);
+        var area = first;
+        for (int index = 1; index < _band.Count; index++)
+            area = area.Merge(BandCellRect(index));
+        if (_band.Count == 0)
+            area = new Rect2(first.Position + new Vector2(0, Step), new Vector2(_side, _side));
+        var grown = area.Grow(_gap * 0.55f);
+        if (_mode == GridNavigation.Horizontal)
+            grown = new Rect2(grown.Position.X, _pad.Y * 0.4f, grown.Size.X, Size.Y - _pad.Y * 0.8f);
+        else
+            grown = new Rect2(_pad.X * 0.5f, grown.Position.Y, Size.X - _pad.X + (_mode == GridNavigation.Pages ? 0 : 0), grown.Size.Y);
+        if (_mode == GridNavigation.Pages)
+            grown.Position = new Vector2(_plan.PageOf(_plan.Rects[_bandFolder]) * Size.X + _pad.X * 0.5f, grown.Position.Y);
+        _bandBack.Position = grown.Position;
+        _bandBack.Size = grown.Size;
+        _bandBack.QueueRedraw();
+    }
+
+    private void DrawBand()
+    {
+        var box = new StyleBoxFlat { BgColor = new Color(0.86f, 0.9f, 0.96f, 0.94f), ShadowColor = new Color(0.1f, 0.15f, 0.3f, 0.12f), ShadowSize = 12 };
+        box.SetCornerRadiusAll((int)Mathf.Clamp(_side * 0.16f, 10, 40));
+        _bandBack.DrawStyleBox(box, new Rect2(Vector2.Zero, _bandBack.Size));
+    }
+
+    // ---- Selection ----
+
+    private void SetCursor(int item, int cell, bool animate)
+    {
+        bool changed = item != _item || cell != _cell;
+        _item = item;
+        _cell = item >= 0 ? -1 : cell;
+        if (_item >= 0)
+            EnsureVisible(_item, instant: !animate);
+        else if (_cell >= 0)
+            EnsureVisibleRect(CellRect(new GridRect(_plan.CellOf(_cell).X, _plan.CellOf(_cell).Y, 1, 1)), !animate);
+        Sync();
+        PlaceGlow(animate);
+        if (changed && HasFocus())
+            Announce();
+    }
+
+    private void Announce()
+    {
+        if (_bandFolder >= 0)
+        {
+            if (_bandSelected >= 0)
+                BandFocused?.Invoke(_bandSelected);
+            return;
+        }
+        if (SelectedSlot is int slot)
+            Focused?.Invoke(slot);
+    }
+
+    private void PlaceGlow(bool animate)
+    {
+        Rect2? rect = _bandFolder >= 0 ? _bandSelected >= 0 ? BandCellRect(_bandSelected) : null
+            : _item >= 0 && _item < _plan.Count ? CellRect(_plan.Rects[_item])
+            : _cell >= 0 ? CellRect(new GridRect(_plan.CellOf(_cell).X, _plan.CellOf(_cell).Y, 1, 1)) : null;
+        _glow.Visible = rect is not null && HasFocus();
+        if (rect is { } target)
+            _glow.Follow(target, animate);
+    }
+
+    private void EnsureVisible(int item, bool instant = false) => EnsureVisibleRect(CellRect(_plan.Rects[item]), instant);
+
+    private void EnsureVisibleRect(Rect2 rect, bool instant)
+    {
+        float before = _scrollTarget;
+        if (_mode == GridNavigation.Pages)
+        {
+            int page = (int)(rect.Position.X / Mathf.Max(1, Size.X));
+            _scrollTarget = page * Size.X;
+            if (page != (int)Mathf.Round(before / Mathf.Max(1, Size.X)))
+                PageChanged?.Invoke(page);
+        }
+        else
+        {
+            bool vertical = _mode == GridNavigation.Vertical;
+            float start = vertical ? rect.Position.Y : rect.Position.X;
+            float end = vertical ? rect.End.Y : rect.End.X;
+            float view = vertical ? Size.Y : Size.X;
+            // Keep a little of the next line in sight, so the selection never sits on the edge.
+            float margin = Mathf.Min(Step * 0.45f, view * 0.2f) + (vertical ? _pad.Y : _pad.X);
+            if (start - margin < _scrollTarget)
+                _scrollTarget = start - margin;
+            else if (end + margin > _scrollTarget + view)
+                _scrollTarget = end + margin - view;
+            _scrollTarget = Mathf.Clamp(_scrollTarget, 0, MaxScroll());
+        }
+        if (instant || ReduceMotion)
+        {
+            _scroll = _scrollTarget;
+            _content.Position = _mode == GridNavigation.Vertical ? new Vector2(0, -_scroll) : new Vector2(-_scroll, 0);
+        }
+    }
+
+    private bool CellFree(int cell)
+    {
+        var (x, y) = _plan.CellOf(cell);
+        return _plan.ItemAt(x, y) < 0;
+    }
+
+    private GridRect CurrentRect() => _item >= 0 ? _plan.Rects[_item]
+        : _cell >= 0 ? new GridRect(_plan.CellOf(_cell).X, _plan.CellOf(_cell).Y, 1, 1) : new GridRect(0, 0, 1, 1);
+
+    /// <summary>Moves the selection; returns false at an edge.</summary>
+    public bool Move(Side side)
+    {
+        Relayout();
+        var direction = side switch
+        {
+            Side.Left => GridDirection.Left,
+            Side.Right => GridDirection.Right,
+            Side.Up => GridDirection.Up,
+            _ => GridDirection.Down
+        };
+        if (_bandFolder >= 0)
+            return MoveInBand(direction);
+        var from = CurrentRect();
+        int page = _mode == GridNavigation.Pages && _pageLines > 0 ? from.Y / _pageLines : -1;
+        var targets = new List<GridRect>(_plan.Rects);
+        var keys = Enumerable.Range(0, _plan.Count).ToList();
         if (Editing)
         {
-            int unit = _mode == GridNavigation.Horizontal ? _shape.Rows : _shape.Columns;
-            _displayCount = _mode == GridNavigation.Pages ? _shape.PageCapacity
-                : (Math.Max(1, (int)Math.Ceiling(_slots.Count / (double)unit)) + 1) * unit;
+            // Every free cell can be chosen while editing.
+            int lines = ContentLines();
+            for (int line = 0; line < lines; line++)
+                for (int position = 0; position < _plan.LineLength; position++)
+                {
+                    var (x, y) = _mode == GridNavigation.Horizontal ? (line, position) : (position, line);
+                    if (_plan.ItemAt(x, y) < 0)
+                    {
+                        targets.Add(new GridRect(x, y, 1, 1));
+                        keys.Add(-1 - _plan.CellIndex(x, y));
+                    }
+                }
         }
-        _byIndex = new GridTileButton?[_displayCount];
-        int lines = Lines();
-        _cells.Columns = _mode == GridNavigation.Horizontal ? Math.Max(1, lines) : _shape.Columns;
-        int childCount = _mode == GridNavigation.Horizontal ? lines * _shape.Rows : _displayCount;
-        for (int child = 0; child < childCount; child++)
+        int found = GridPlan.Neighbor(from, direction, targets, rect => page < 0 || rect.Y / _pageLines == page);
+        if (found < 0 && _mode == GridNavigation.Pages && side is Side.Left or Side.Right)
         {
-            int index = _mode == GridNavigation.Horizontal ? child % lines * _shape.Rows + child / lines : child;
-            if (index >= _displayCount)
+            // Turn the page and take the nearest cell on the same row.
+            int next = page + (side == Side.Right ? 1 : -1);
+            if (next >= 0 && next < Pages)
             {
-                _cells.AddChild(new Control { MouseFilter = MouseFilterEnum.Ignore });
-                continue;
+                int row = from.Y - page * _pageLines;
+                var origin = new GridRect(side == Side.Right ? -1 : _plan.LineLength, next * _pageLines + row, 1, 1);
+                found = GridPlan.Neighbor(origin, direction, targets, rect => rect.Y / _pageLines == next);
+                if (found < 0)
+                    found = GridPlan.Neighbor(origin with { Y = next * _pageLines }, GridDirection.Down, targets, rect => rect.Y / _pageLines == next);
+                if (found >= 0)
+                    Sounds?.Play(GridSounds.Cue.Page);
             }
-            var tile = index < _slots.Count ? _slots[index] : null;
-            var button = new GridTileButton
-            {
-                Surface = this, Slot = _firstSlot + index, GameId = tile is { Folder: false, Widget: false } ? tile.Id : null,
-                FolderId = tile is { Folder: true } ? tile.Id : null, WidgetId = tile is { Widget: true } ? tile.Id : null,
-                Text = tile?.Title ?? "", IconLoaded = tile is { Folder: true } or { Widget: true, Image: false },
-                Flat = tile is null, ExpandIcon = true,
-                Icon = tile is null || tile.Widget ? null : tile.Folder ? _folderIcon ?? _fallback : _fallback, IconAlignment = HorizontalAlignment.Center,
-                VerticalIconAlignment = VerticalAlignment.Top, ClipText = true,
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                TooltipText = tile?.Title ?? "", Name = tile is null ? $"GridGap{_firstSlot + index}" : $"GridTile{_firstSlot + index}"
-            };
-            button.FocusMode = Focusable(button) ? FocusModeEnum.All : FocusModeEnum.None;
-            if (tile is null)
-                button.Modulate = new Color(1, 1, 1, Editing ? 0.35f : 0f);
-            int display = index;
-            button.FocusEntered += () => Focused?.Invoke(button.Slot);
-            button.Pressed += () => Press(button);
-            button.GuiInput += input => Navigate(display, input);
-            _cells.AddChild(button);
-            _buttons.Add(button);
-            _byIndex[index] = button;
         }
-        _tileSide = 0;
-        UpdateTileSize();
-        RefreshHighlight();
-        CallDeferred(MethodName.LoadVisibleIcons);
-    }
-
-    private int Lines() => _mode == GridNavigation.Horizontal
-        ? Math.Max(1, (int)Math.Ceiling(_displayCount / (double)_shape.Rows))
-        : Math.Max(1, (int)Math.Ceiling(_displayCount / (double)_shape.Columns));
-
-    private (int Column, int Row) CellOf(int index) => _mode == GridNavigation.Horizontal
-        ? (index / _shape.Rows, index % _shape.Rows)
-        : (index % _shape.Columns, index / _shape.Columns);
-
-    private int Index(int column, int row) => _mode == GridNavigation.Horizontal
-        ? column * _shape.Rows + row
-        : row * _shape.Columns + column;
-
-    private bool Focusable(GridTileButton button) => Editing || button.Occupied;
-
-    private GridTileButton? At(int index) => index >= 0 && index < _byIndex.Length ? _byIndex[index] : null;
-
-    private void Navigate(int index, InputEvent input)
-    {
-        Side? side = input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true) ? Side.Left
-            : input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true) ? Side.Right
-            : input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true) ? Side.Up
-            : input.IsActionPressed("ui_down", allowEcho: true, exactMatch: true) ? Side.Down : null;
-        if (side is null)
-            return;
-        AcceptEvent();
-        int target = Neighbor(index, side.Value);
-        if (At(target) is { } next)
-            next.GrabFocus();
+        if (found < 0)
+        {
+            EdgeReached?.Invoke(side);
+            return false;
+        }
+        int key = keys[found];
+        if (key >= 0)
+            SetCursor(key, -1, animate: true);
         else
-            EdgeReached?.Invoke(side.Value);
+            SetCursor(-1, -1 - key, animate: true);
+        Sounds?.Play(GridSounds.Cue.Move);
+        return true;
     }
 
-    /// <summary>
-    /// Along a line the next focusable cell is taken; across lines the closest focusable cell of the next line that has one.
-    /// </summary>
-    private int Neighbor(int index, Side side)
+    private bool MoveInBand(GridDirection direction)
     {
-        var (column, row) = CellOf(index);
-        int columns = _mode == GridNavigation.Horizontal ? Lines() : _shape.Columns;
-        int rows = _mode == GridNavigation.Horizontal ? _shape.Rows : Lines();
-        bool alongRow = side is Side.Left or Side.Right;
-        bool lineIsRow = _mode != GridNavigation.Horizontal;
-        int step = side is Side.Left or Side.Up ? -1 : 1;
-        if (alongRow == lineIsRow)
-        {
-            // Moving inside the current line.
-            for (int c = column + (alongRow ? step : 0), r = row + (alongRow ? 0 : step);
-                c >= 0 && c < columns && r >= 0 && r < rows; c += alongRow ? step : 0, r += alongRow ? 0 : step)
-            {
-                if (At(Index(c, r)) is { } button && Focusable(button))
-                    return Index(c, r);
-            }
-            return -1;
-        }
-        // Crossing to another line: pick the closest focusable cell in the first line that has one.
-        for (int line = (lineIsRow ? row : column) + step; line >= 0 && line < (lineIsRow ? rows : columns); line += step)
-        {
-            int origin = lineIsRow ? column : row;
-            int length = lineIsRow ? columns : rows;
-            var best = Enumerable.Range(0, length).Select(offset => lineIsRow ? Index(offset, line) : Index(line, offset))
-                .Where(candidate => At(candidate) is { } button && Focusable(button))
-                .OrderBy(candidate => Math.Abs((lineIsRow ? CellOf(candidate).Column : CellOf(candidate).Row) - origin))
-                .Select(candidate => (int?)candidate).FirstOrDefault();
-            if (best is int found)
-                return found;
-        }
-        return -1;
+        if (_band.Count == 0)
+            return false;
+        var targets = Enumerable.Range(0, _band.Count).Select(BandRect).ToList();
+        int found = GridPlan.Neighbor(BandRect(Math.Max(0, _bandSelected)), direction, targets);
+        if (found < 0)
+            return false;
+        _bandSelected = found;
+        EnsureVisibleRect(BandCellRect(found), false);
+        Sync();
+        PlaceGlow(true);
+        Sounds?.Play(GridSounds.Cue.Move);
+        BandFocused?.Invoke(found);
+        return true;
     }
 
-    private void Press(GridTileButton button)
+    /// <summary>Confirms the selection: plays, opens, or while editing picks up and drops.</summary>
+    public void Activate()
     {
+        if (_bandFolder >= 0)
+        {
+            if (_bandSelected >= 0)
+                BandActivated?.Invoke(_bandSelected);
+            return;
+        }
+        int? slot = SelectedSlot;
+        if (slot is null)
+            return;
         if (!Editing)
         {
-            if (button.Occupied)
-                Activated?.Invoke(button.Slot);
+            if (_item >= 0)
+                Activated?.Invoke(slot.Value);
             return;
         }
         if (Holding is int from)
-            RequestMove(from, button.Slot);
-        else if (button.Occupied)
         {
-            Holding = button.Slot;
-            RefreshHighlight();
+            Sounds?.Play(GridSounds.Cue.Confirm);
+            RequestMove(from, _item >= 0 ? CellOfItem(_item) : _cell);
+        }
+        else if (_item >= 0)
+        {
+            Holding = slot;
+            RefreshHeld();
+            Sounds?.Play(GridSounds.Cue.Confirm);
         }
     }
 
-    private void RefreshHighlight()
-    {
-        foreach (var button in _buttons)
-        {
-            if (button.Occupied)
-                button.Modulate = button.Slot == Holding ? new Color(1f, 0.85f, 0.35f) : Colors.White;
-        }
-    }
+    /// <summary>The cell index of an item's anchor.</summary>
+    public int CellOfItem(int item) => _plan.CellIndex(_plan.Rects[item].X, _plan.Rects[item].Y);
 
-    private void UpdateTileSize()
+    /// <summary>The cell index currently selected (an item's anchor or an empty cell).</summary>
+    public int? SelectedCell => _item >= 0 ? CellOfItem(_item) : _cell >= 0 ? _cell : null;
+
+    // ---- Input ----
+
+    public override void _GuiInput(InputEvent input)
     {
-        int maximum = _size switch { GridTileSize.Small => 96, GridTileSize.Large => 200, _ => 136 };
-        float tile;
-        if (_mode == GridNavigation.Horizontal)
-            tile = (Size.Y - Separation * (_shape.Rows - 1) - 16) / _shape.Rows - CaptionHeight;
-        else
+        foreach (string action in new[] { "ui_left", "ui_right", "ui_up", "ui_down" })
         {
-            tile = (Size.X - Separation * (_shape.Columns - 1) - 16) / _shape.Columns;
-            if (_mode == GridNavigation.Pages)
-                tile = Math.Min(tile, (Size.Y - Separation * (_shape.Rows - 1)) / _shape.Rows - CaptionHeight);
+            if (input.IsActionPressed(action, allowEcho: true, exactMatch: true))
+            {
+                AcceptEvent();
+                if (input.IsEcho())
+                    return;
+                Move(SideOf(action));
+                _heldAction = action;
+                _heldTime = 0;
+                _nextRepeat = RepeatDelay;
+                _repeats = 0;
+                return;
+            }
         }
-        int side = (int)Math.Clamp(tile, 40, maximum);
-        if (side == _tileSide)
+        if (input.IsActionPressed("ui_accept", allowEcho: false, exactMatch: true))
+        {
+            AcceptEvent();
+            Activate();
             return;
-        _tileSide = side;
-        foreach (var button in _buttons)
-            button.CustomMinimumSize = new Vector2(side, side + CaptionHeight);
-        foreach (var filler in _cells.GetChildren().OfType<Control>().Where(child => child is not GridTileButton))
-            filler.CustomMinimumSize = new Vector2(side, side + CaptionHeight);
-        CallDeferred(MethodName.LoadVisibleIcons);
-    }
-
-    private void LoadVisibleIcons()
-    {
-        if (!IsInsideTree())
-            return;
-        var visible = GetGlobalRect().Grow(400);
-        foreach (var button in _buttons)
+        }
+        switch (input)
         {
-            if (button.IconLoaded || !visible.Intersects(button.GetGlobalRect()))
-                continue;
-            button.IconLoaded = true;
-            if (button.GameId is { } id)
-                button.Icon = _icon(id) ?? _fallback;
-            else if (button.WidgetId is { } widget && _widgetIcon(widget) is { } media)
-                button.Animate(media.Frames, media.Delays);
+            case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown or MouseButton.WheelUp or MouseButton.WheelLeft or MouseButton.WheelRight } wheel:
+                AcceptEvent();
+                Wheel(wheel.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelRight ? 1 : -1);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
+                AcceptEvent();
+                GrabFocus();
+                _pressAt = press.Position;
+                Click(press.Position, press.DoubleClick);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } release:
+                AcceptEvent();
+                if (_dragItem >= 0)
+                    Drop(release.Position);
+                _pressAt = null;
+                break;
+            case InputEventMouseMotion motion when _pressAt is { } start && Editing && _dragItem < 0 && _item >= 0
+                && motion.Position.DistanceTo(start) > 8:
+                // Dragging a cell while editing carries it with the pointer.
+                _dragItem = _item;
+                Holding = _plan.Slots[_item];
+                RefreshHeld();
+                break;
+            case InputEventMouseMotion motion when _dragItem >= 0 && _active.TryGetValue(_dragItem, out var dragged):
+                dragged.Position = motion.Position - (_content.Position) - dragged.Size / 2;
+                _content.MoveChild(dragged, -1);
+                break;
         }
     }
+
+    private static Side SideOf(string action) => action switch
+    {
+        "ui_left" => Side.Left,
+        "ui_right" => Side.Right,
+        "ui_up" => Side.Up,
+        _ => Side.Down
+    };
+
+    /// <summary>Holding a direction repeats it, faster the longer it is held; a release stops it at once.</summary>
+    private void RepeatHeld(double delta)
+    {
+        if (_heldAction is null)
+            return;
+        if (!HasFocus() || !Input.IsActionPressed(_heldAction))
+        {
+            _heldAction = null;
+            return;
+        }
+        _heldTime += delta;
+        if (_heldTime < _nextRepeat)
+            return;
+        _repeats++;
+        _nextRepeat = _heldTime + Math.Max(RepeatFastest, RepeatStart - _repeats * 0.004);
+        if (!Move(SideOf(_heldAction)))
+            _heldAction = null;
+    }
+
+    private void Wheel(int direction)
+    {
+        if (_mode == GridNavigation.Pages)
+        {
+            Move(direction > 0 ? Side.Right : Side.Left);
+            return;
+        }
+        _scrollTarget = Mathf.Clamp(_scrollTarget + direction * Step * 0.75f, 0, MaxScroll());
+    }
+
+    private (int Item, int Cell, int Band) HitTest(Vector2 position)
+    {
+        var point = position - _content.Position;
+        if (_bandFolder >= 0)
+            for (int index = 0; index < _band.Count; index++)
+                if (BandCellRect(index).HasPoint(point))
+                    return (-1, -1, index);
+        foreach (var (key, tile) in _active)
+            if (key >= 0 && key < _plan.Count && CellRect(_plan.Rects[key]).HasPoint(point))
+                return (key, -1, -1);
+        if (Editing)
+            foreach (var (key, _) in _active)
+                if (key < 0 && key > -1000000)
+                {
+                    int cell = -1 - key;
+                    if (CellRect(new GridRect(_plan.CellOf(cell).X, _plan.CellOf(cell).Y, 1, 1)).HasPoint(point))
+                        return (-1, cell, -1);
+                }
+        return (-1, -1, -1);
+    }
+
+    private void Click(Vector2 position, bool twice)
+    {
+        var (item, cell, band) = HitTest(position);
+        if (band >= 0)
+        {
+            bool already = band == _bandSelected;
+            _bandSelected = band;
+            PlaceGlow(true);
+            BandFocused?.Invoke(band);
+            if (already || twice)
+                BandActivated?.Invoke(band);
+            return;
+        }
+        if (_bandFolder >= 0)
+        {
+            CollapseFolder();
+            return;
+        }
+        if (item < 0 && cell < 0)
+            return;
+        bool same = item >= 0 ? item == _item : cell == _cell;
+        if (Editing && Holding is int from)
+        {
+            SetCursor(item, cell, animate: true);
+            RequestMove(from, item >= 0 ? CellOfItem(item) : cell);
+            return;
+        }
+        SetCursor(item, cell, animate: true);
+        Sounds?.Play(GridSounds.Cue.Move);
+        if (!Editing && item >= 0 && (same || twice))
+            Activated?.Invoke(_plan.Slots[item]);
+    }
+
+    private void Drop(Vector2 position)
+    {
+        int from = _dragItem;
+        _dragItem = -1;
+        var (item, cell, _) = HitTest(position);
+        int fromSlot = _plan.Slots[from];
+        Holding = null;
+        _dirty = true;
+        if (item == from || (item < 0 && cell < 0))
+        {
+            Relayout();
+            return;
+        }
+        MoveRequested?.Invoke(fromSlot, item >= 0 ? CellOfItem(item) : cell);
+    }
+
+    // ---- Page dots ----
+
+    public override void _Draw()
+    {
+        if (_mode != GridNavigation.Pages || Pages < 2)
+            return;
+        // Page dots in a small pill at the foot, as in iiSU.
+        int pages = Math.Min(Pages, 24);
+        float dot = Mathf.Clamp(_side * 0.05f, 6, 14);
+        float spacing = dot * 1.9f;
+        var pill = new Vector2(pages * spacing + dot * 1.6f, dot * 2.6f);
+        var at = new Vector2((Size.X - pill.X) / 2, Size.Y - pill.Y - Mathf.Max(6, _pad.Y * 0.25f));
+        var back = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.85f), ShadowColor = new Color(0, 0, 0, 0.08f), ShadowSize = 6 };
+        back.SetCornerRadiusAll((int)(pill.Y / 2));
+        DrawStyleBox(back, new Rect2(at, pill));
+        int current = (int)Mathf.Round(_scrollTarget / Mathf.Max(1, Size.X));
+        for (int page = 0; page < pages; page++)
+            DrawCircle(at + new Vector2(dot * 0.8f + spacing * page + spacing / 2, pill.Y / 2), dot / 2,
+                page == current ? new Color("38c8f0") : new Color(DotColor, 0.3f));
+    }
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data) => false;
 }

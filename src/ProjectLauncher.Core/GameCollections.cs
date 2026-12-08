@@ -4,7 +4,8 @@ using Microsoft.Data.Sqlite;
 namespace ProjectLauncher.Core;
 
 public enum GridNavigation { Pages, Horizontal, Vertical }
-public enum GridTileSize { Small, Medium, Large }
+/// <summary>Icon size presets. The stored values of the first three are kept; see <see cref="GridTileSizes.Ordered"/>.</summary>
+public enum GridTileSize { Small = 0, Medium = 1, Large = 2, ExtraSmall = 3, ExtraLarge = 4 }
 
 /// <summary>
 /// A combination of criteria. A game must match every criterion that has values, and within a criterion one value is enough.
@@ -59,7 +60,10 @@ public sealed record CollectionValues(IReadOnlyList<string> Platforms, IReadOnly
     IReadOnlyList<string> Franchises, IReadOnlyList<string> Tags, IReadOnlyList<GameSource> Sources);
 
 public sealed record GridPreferences(GameFilter Collection, GridNavigation Navigation = GridNavigation.Pages,
-    GridTileSize TileSize = GridTileSize.Medium);
+    GridTileSize TileSize = GridTileSize.Medium)
+{
+    public GridAppearance Appearance { get; init; } = GridAppearance.Default;
+}
 
 public sealed class GameCollections
 {
@@ -109,7 +113,7 @@ public sealed class GameCollections
     public GridPreferences GetGridPreferences(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT collection, navigation, tile_size FROM grid_preferences WHERE profile_id=$profile;", connection);
+        using var command = new SqliteCommand("SELECT collection, navigation, tile_size, appearance FROM grid_preferences WHERE profile_id=$profile;", connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         if (!reader.Read())
@@ -123,7 +127,10 @@ public sealed class GameCollections
         {
             collection = GameFilter.All;
         }
-        return new GridPreferences(collection, (GridNavigation)reader.GetInt32(1), (GridTileSize)reader.GetInt32(2));
+        var navigation = (GridNavigation)reader.GetInt32(1);
+        var size = (GridTileSize)reader.GetInt32(2);
+        return new GridPreferences(collection, Enum.IsDefined(navigation) ? navigation : GridNavigation.Pages,
+            Enum.IsDefined(size) ? size : GridTileSize.Medium) { Appearance = GridAppearance.FromJson(reader.GetString(3)) };
     }
 
     public void SaveGridPreferences(long profileId, GridPreferences preferences)
@@ -132,13 +139,16 @@ public sealed class GameCollections
             throw new ArgumentOutOfRangeException(nameof(preferences));
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            INSERT INTO grid_preferences(profile_id, collection, navigation, tile_size) VALUES($profile, $collection, $navigation, $size)
-            ON CONFLICT(profile_id) DO UPDATE SET collection=excluded.collection, navigation=excluded.navigation, tile_size=excluded.tile_size;
+            INSERT INTO grid_preferences(profile_id, collection, navigation, tile_size, appearance)
+            VALUES($profile, $collection, $navigation, $size, $appearance)
+            ON CONFLICT(profile_id) DO UPDATE SET collection=excluded.collection, navigation=excluded.navigation, tile_size=excluded.tile_size,
+                appearance=excluded.appearance;
             """, connection);
         command.Parameters.AddWithValue("$profile", profileId);
         command.Parameters.AddWithValue("$collection", preferences.Collection.ToJson());
         command.Parameters.AddWithValue("$navigation", (int)preferences.Navigation);
         command.Parameters.AddWithValue("$size", (int)preferences.TileSize);
+        command.Parameters.AddWithValue("$appearance", (preferences.Appearance ?? GridAppearance.Default).ToJson());
         command.ExecuteNonQuery();
     }
 

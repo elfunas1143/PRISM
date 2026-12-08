@@ -81,39 +81,8 @@ public partial class ProfilesScreen
 
     private ImageTexture? LoadPresentationArt(long game, ResourceKind kind)
     {
-        try
-        {
-            if (_database.Resources.FindPresentationSource(game, kind) is not { } source)
-                return null;
-            var cache = _database.Presentation;
-            int limit = kind == ResourceKind.Icon ? 192 : 1920;
-            int generation = cache.Generation;
-            if (cache.Read(source, limit) is { } cached)
-            {
-                using var preview = DecodePresentationImage(new PresentationImage(".png", cached));
-                if (preview is not null && Math.Max(preview.GetWidth(), preview.GetHeight()) == limit)
-                    return ImageTexture.CreateFromImage(preview);
-            }
-            if (_database.Resources.ReadPresentationSource(source) is not { } stored)
-                return null;
-            using var image = DecodePresentationImage(stored);
-            if (image is null)
-                return null;
-            int longest = Math.Max(image.GetWidth(), image.GetHeight());
-            if (longest <= limit)
-                return ImageTexture.CreateFromImage(image);
-            image.Resize(Math.Max(1, image.GetWidth() * limit / longest), Math.Max(1, image.GetHeight() * limit / longest), Image.Interpolation.Bilinear);
-            QueuePreviewWrite(cache, source, limit, generation, image);
-            return ImageTexture.CreateFromImage(image);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
+        using var image = LoadPresentationImage(game, kind, kind == ResourceKind.Icon ? 192 : 1920);
+        return image is null ? null : ImageTexture.CreateFromImage(image);
     }
 
     private void QueuePreviewWrite(PresentationCache cache, PresentationSource source, int limit, int generation, Image resized)

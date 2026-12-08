@@ -10,6 +10,8 @@ public partial class ProfilesScreen
         GridWidgetKind.Clock => T("Reloj", "Clock"),
         GridWidgetKind.LastGame => T("Último juego", "Last game"),
         GridWidgetKind.PlayTime => T("Tiempo jugado", "Time played"),
+        GridWidgetKind.App => T("Acceso a una aplicación", "Application shortcut"),
+        GridWidgetKind.Music => T("Acceso a música", "Music shortcut"),
         _ => T("Imagen o GIF", "Image or GIF")
     };
 
@@ -27,6 +29,12 @@ public partial class ProfilesScreen
             case GridWidgetKind.PlayTime:
                 var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));
                 return $"{WidgetName(widget.Kind)}\n{FormatPlayTime(total)}";
+            case GridWidgetKind.App:
+                return widget.TargetId("app") is long app && _database.Apps.Get(app) is { } found ? found.Name : WidgetName(widget.Kind);
+            case GridWidgetKind.Music:
+                return widget.TargetId("album") is long album && _database.Music.Album(album) is { } albumFound ? albumFound.Title
+                    : widget.TargetId("playlist") is long list && _database.Music.Playlists(profile.Id).FirstOrDefault(item => item.Id == list) is { } playlist
+                        ? playlist.Name : WidgetName(widget.Kind);
             default:
                 return "";
         }
@@ -37,6 +45,8 @@ public partial class ProfilesScreen
         GridWidgetKind.LastGame => T("Confirma para volver a jugar", "Confirm to play it again"),
         GridWidgetKind.PlayTime => T("Confirma para ver las estadísticas", "Confirm to see the statistics"),
         GridWidgetKind.Image => T("Imagen de la cuadrícula", "Grid image"),
+        GridWidgetKind.App => T("Confirma para abrir la aplicación", "Confirm to open the application"),
+        GridWidgetKind.Music => T("Confirma para reproducir", "Confirm to play"),
         _ => T("Widget", "Widget")
     };
 
@@ -124,6 +134,12 @@ public partial class ProfilesScreen
         kind.Select(0);
         body.AddChild(kind);
         body.AddChild(packageChoice);
+        // Shortcuts: an external application, or an album or playlist of the music library.
+        var apps = _database.Apps.List();
+        var musicTargets = _database.Music.Albums().Select(album => ($"album:{album.Id}", T("Álbum: ", "Album: ") + album.Title))
+            .Concat(_database.Music.Playlists(profile.Id).Select(list => ($"playlist:{list.Id}", T("Lista: ", "Playlist: ") + list.Name))).ToList();
+        var target = new OptionButton { Name = "GridWidgetTarget", AccessibilityName = T("Destino", "Target") };
+        body.AddChild(target);
         var imageBox = new VBoxContainer { Name = "GridWidgetImageBox" };
         body.AddChild(imageBox);
         imageBox.AddChild(new Label { Text = T("Archivo PNG, JPEG, WebP, BMP o GIF (hasta 20 MB)", "PNG, JPEG, WebP, BMP or GIF file (up to 20 MB)") });
@@ -143,7 +159,19 @@ public partial class ProfilesScreen
             try
             {
                 string? media = fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null;
-                long id = _database.GridLayouts.CreateWidget(profile.Id, chosen, media, arrangement, slot);
+                string? destination = chosen switch
+                {
+                    GridWidgetKind.App when apps.Count > 0 => $"app:{apps[target.Selected].Id}",
+                    GridWidgetKind.Music when musicTargets.Count > 0 => musicTargets[target.Selected].Item1,
+                    _ => null
+                };
+                if (chosen is GridWidgetKind.App or GridWidgetKind.Music && destination is null)
+                {
+                    status.Text = chosen == GridWidgetKind.App ? T("Añade antes una aplicación desde el menú universal → Aplicaciones.", "Add an application first from the universal menu → Applications.")
+                        : T("Añade antes música desde el menú universal → Música.", "Add music first from the universal menu → Music.");
+                    return;
+                }
+                long id = _database.GridLayouts.CreateWidget(profile.Id, chosen, media, arrangement, slot, destination);
                 dialog.Hide();
                 added(id);
             }
@@ -160,7 +188,18 @@ public partial class ProfilesScreen
         {
             imageBox.Visible = kind.GetSelectedId() == (int)GridWidgetKind.Image;
             packageChoice.Visible = kind.GetSelectedId() == PackageItem;
-            SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : packageChoice.Visible ? [kind, packageChoice] : [kind]);
+            int selectedKind = kind.GetSelectedId();
+            target.Clear();
+            if (selectedKind == (int)GridWidgetKind.App)
+                foreach (var app in apps)
+                    target.AddItem(app.Name);
+            else if (selectedKind == (int)GridWidgetKind.Music)
+                foreach (var (_, text) in musicTargets)
+                    target.AddItem(text);
+            target.Visible = target.ItemCount > 0;
+            if (target.Visible)
+                target.Select(0);
+            SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : packageChoice.Visible ? [kind, packageChoice] : target.Visible ? [kind, target] : [kind]);
             if (imageBox.Visible)
             {
                 kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);

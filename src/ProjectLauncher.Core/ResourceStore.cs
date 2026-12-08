@@ -26,6 +26,11 @@ public sealed record PresentationSource(string Hash, long Size, string Extension
 
 public sealed class ResourceStore
 {
+    private int _version;
+
+    /// <summary>Grows whenever a game's artwork changes, so caches of decoded images can tell they are stale.</summary>
+    public int Version => Volatile.Read(ref _version);
+
     public const int MaxPresentationImageBytes = 16 * 1024 * 1024;
     private readonly LauncherDatabase _database;
     private readonly string _mediaRoot;
@@ -115,7 +120,9 @@ public sealed class ResourceStore
         link.Parameters.AddWithValue("$hash", hash);
         link.Parameters.AddWithValue("$name", name);
         link.Parameters.AddWithValue("$commons", (object?)commonsPage ?? DBNull.Value);
-        return link.ExecuteNonQuery() != 0;
+        bool linked = link.ExecuteNonQuery() != 0;
+        Interlocked.Increment(ref _version);
+        return linked;
 
     }
 
@@ -358,6 +365,7 @@ public sealed class ResourceStore
             if (hash is not null && hash != links.Original)
                 command.Parameters.AddWithValue("$hash", hash);
             command.ExecuteNonQuery();
+            Interlocked.Increment(ref _version);
             transaction.Commit();
         }
         PruneAfterWrite();
@@ -456,6 +464,7 @@ public sealed class ResourceStore
             command.Parameters.AddWithValue("$slot", slot);
             command.ExecuteNonQuery();
         }
+        Interlocked.Increment(ref _version);
         PruneAfterWrite();
     }
 

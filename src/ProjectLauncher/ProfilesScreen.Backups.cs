@@ -87,6 +87,7 @@ public partial class ProfilesScreen
                 else
                 {
                     await Task.Run(() => _database.Backups.Restore(target));
+                    _gridArt?.Forget("");
                     restored = true;
                 }
             }
@@ -147,6 +148,7 @@ public partial class ProfilesScreen
                 try
                 {
                     _database.Backups.Reset();
+                    _gridArt?.Forget("");
                     RefreshFromDatabase();
                 }
                 catch (Exception error)

@@ -72,7 +72,7 @@ public sealed class GridMedia
         return File.Exists(path) ? path : null;
     }
 
-    /// <summary>Deletes stored images that no widget, base decoration, shelf texture or XMB background references any more.</summary>
+    /// <summary>Deletes stored images that no widget, folder, Grid background or icon, base decoration, shelf texture or XMB background references any more.</summary>
     public int PruneUnused()
     {
         if (!Directory.Exists(Folder))
@@ -86,7 +86,8 @@ public sealed class GridMedia
                 UNION SELECT cover FROM music_albums WHERE cover IS NOT NULL
                 UNION SELECT back FROM music_albums WHERE back IS NOT NULL
                 UNION SELECT vinyl FROM music_albums WHERE vinyl IS NOT NULL
-                UNION SELECT cd FROM music_albums WHERE cd IS NOT NULL;
+                UNION SELECT cd FROM music_albums WHERE cd IS NOT NULL
+                UNION SELECT image FROM grid_folders WHERE image IS NOT NULL;
                 """, connection))
             using (var reader = command.ExecuteReader())
             {
@@ -125,6 +126,19 @@ public sealed class GridMedia
                     {
                         return 0;
                     }
+                }
+            }
+            // The Grid background and logo backgrounds; an unreadable appearance falls back to the defaults and is
+            // checked for media names directly so a damaged entry never loses a file.
+            using (var settings = new SqliteCommand("SELECT appearance FROM grid_preferences UNION ALL SELECT background FROM grid_game_icons WHERE background IS NOT NULL;",
+                connection))
+            using (var rows = settings.ExecuteReader())
+            {
+                while (rows.Read())
+                {
+                    string text = rows.GetString(0);
+                    foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(text, "[0-9a-f]{64}\\.[a-z]{3,4}"))
+                        used.Add(match.Value);
                 }
             }
             using (var settings = new SqliteCommand("SELECT settings FROM xmb_preferences;", connection))

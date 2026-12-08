@@ -86,6 +86,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM grid_folder_games;
             DELETE FROM grid_folders;
             DELETE FROM grid_widgets;
+            DELETE FROM grid_game_icons;
             DELETE FROM manual_positions;
             DELETE FROM game_soundtracks;
             DELETE FROM game_videos;

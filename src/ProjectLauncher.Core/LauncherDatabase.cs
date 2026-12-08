@@ -526,6 +526,67 @@ public sealed class LauncherDatabase
             button INTEGER CHECK(button BETWEEN 0 AND 20),
             key INTEGER CHECK(key > 0)
         );
+        """,
+        // R3: five icon sizes and the Grid appearance; folder opening and look; widgets of several cells and shortcuts to
+        // applications and music; the icon of each game. grid_widgets is rebuilt together with grid_cells, its child, so
+        // dropping the old table never cascades to the cells.
+        """
+        CREATE TABLE grid_preferences_v2 (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            collection TEXT NOT NULL,
+            navigation INTEGER NOT NULL CHECK(navigation BETWEEN 0 AND 2),
+            tile_size INTEGER NOT NULL CHECK(tile_size BETWEEN 0 AND 4),
+            appearance TEXT NOT NULL DEFAULT '{}'
+        );
+        INSERT INTO grid_preferences_v2(profile_id, collection, navigation, tile_size) SELECT profile_id, collection, navigation, tile_size FROM grid_preferences;
+        DROP TABLE grid_preferences;
+        ALTER TABLE grid_preferences_v2 RENAME TO grid_preferences;
+        ALTER TABLE grid_folders ADD COLUMN open_mode INTEGER CHECK(open_mode BETWEEN 0 AND 2);
+        ALTER TABLE grid_folders ADD COLUMN look INTEGER NOT NULL DEFAULT 0 CHECK(look BETWEEN 0 AND 2);
+        ALTER TABLE grid_folders ADD COLUMN image TEXT;
+        ALTER TABLE grid_folders ADD COLUMN platform TEXT;
+        UPDATE grid_folders SET open_mode = CASE full_screen WHEN 1 THEN 2 ELSE 1 END;
+        CREATE TABLE grid_widgets_v2 (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 6),
+            media TEXT,
+            width INTEGER NOT NULL DEFAULT 1 CHECK(width BETWEEN 1 AND 4),
+            height INTEGER NOT NULL DEFAULT 1 CHECK(height BETWEEN 1 AND 3),
+            target TEXT,
+            CHECK((kind = 4) = (media IS NOT NULL)),
+            CHECK((kind IN (5, 6)) = (target IS NOT NULL))
+        );
+        INSERT INTO grid_widgets_v2(id, profile_id, kind, media) SELECT id, profile_id, kind, media FROM grid_widgets;
+        CREATE TABLE grid_cells_v4 (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 999999),
+            game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+            folder_id INTEGER REFERENCES grid_folders(id) ON DELETE CASCADE,
+            widget_id INTEGER REFERENCES grid_widgets_v2(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, slot),
+            UNIQUE(profile_id, game_id),
+            UNIQUE(profile_id, folder_id),
+            UNIQUE(profile_id, widget_id),
+            CHECK((game_id IS NOT NULL) + (folder_id IS NOT NULL) + (widget_id IS NOT NULL) = 1)
+        );
+        INSERT INTO grid_cells_v4(profile_id, slot, game_id, folder_id, widget_id) SELECT profile_id, slot, game_id, folder_id, widget_id FROM grid_cells;
+        DROP TABLE grid_cells;
+        DROP TABLE grid_widgets;
+        ALTER TABLE grid_widgets_v2 RENAME TO grid_widgets;
+        ALTER TABLE grid_cells_v4 RENAME TO grid_cells;
+        CREATE INDEX grid_widgets_profile ON grid_widgets(profile_id);
+        CREATE INDEX grid_cells_game ON grid_cells(game_id);
+        CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
+        CREATE INDEX grid_cells_widget ON grid_cells(widget_id);
+        CREATE TABLE grid_game_icons (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            game_id INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+            style INTEGER NOT NULL CHECK(style BETWEEN 0 AND 2),
+            background TEXT,
+            PRIMARY KEY(profile_id, game_id)
+        );
+        CREATE INDEX grid_game_icons_game ON grid_game_icons(game_id);
         """
     ];
 

@@ -3,4 +3,8 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
     <PackageReference Include="ValveKeyValue" Version="0.80.0.542" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The tests build databases at earlier schema versions to check the migrations. -->
+    <InternalsVisibleTo Include="ProjectLauncher.Tests" />
+  </ItemGroup>
 </Project>
