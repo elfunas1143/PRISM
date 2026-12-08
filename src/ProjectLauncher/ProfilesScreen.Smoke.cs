@@ -1695,7 +1695,21 @@ public partial class ProfilesScreen
                 await Tap((JoyButton)_controls.Confirm);
             }
             Node3D? Part(string name) => FindChildrenIn<Node3D>(_interfaceBrowser!).FirstOrDefault(node => node.Name == name);
-            // The portable build installs its official package on start; the check installs it again through the dialog.
+
+            // Suspended by the user in the redesign (R0): nothing installs on start, nothing is offered and no screen opens.
+            Require(!LauncherFeatures.CommunityContent && _database.Packages.Get(OfficialPackageId) is null,
+                "suspended community content does not install the official package on start");
+            Require(PlaceablePackageResources().Count == 0 && LoadPackageModel("tv") is null && PackageTemplate("virtual-case") is null,
+                "suspended community content offers and uses no package resources");
+            ShowPackages(profile, null);
+            ShowWidgetEditor(profile, null);
+            await Frame();
+            Require(!GetChildren().OfType<PopupPanel>().Any(panel => (panel.Name == "Packages" || panel.Name == "WidgetEditor") && panel.Visible),
+                "the suspended community screens do not open");
+            // Its preserved code is still checked with the switch on, and the switch goes back off at the end.
+            LauncherFeatures.CommunityContent = true;
+
+            // The portable build installed its official package on start before R0; the check installs it through the dialog.
             if (_database.Packages.Get(OfficialPackageId) is not null)
                 _database.Packages.Uninstall(OfficialPackageId);
             string official = Path.Combine(_dataDirectory, "official" + PackageStore.Extension);
@@ -1864,6 +1878,7 @@ public partial class ProfilesScreen
                 _database.Packages.Choose(slot, null);
             _database.Shelves.SavePreferences(profile.Id, _database.Shelves.GetPreferences(profile.Id) with { Furniture = ShelfPreferences.Default.Furniture });
             ClearPackageWidgets();
+            LauncherFeatures.CommunityContent = LauncherFeatures.CommunityContentDefault;
             ShowXmb(profile);
             await Frame();
         }
@@ -1909,8 +1924,13 @@ public partial class ProfilesScreen
                 toolbar.GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 var menu = Dialog("UniversalMenu");
-                Require(FindChildrenIn<Button>(menu).Count(button => button.Name.ToString().StartsWith("Universal", StringComparison.Ordinal)) == 10,
-                    $"the universal menu offers interface, user, applications, audio, performance, monitor, settings, community content, desktop and exit in {type}");
+                Require(FindChildrenIn<Button>(menu).Count(button => button.Name.ToString().StartsWith("Universal", StringComparison.Ordinal)) == 8,
+                    $"the universal menu offers interface, user, applications, audio, monitor, settings, desktop and exit in {type}");
+                // Suspended by the user in the redesign (R0): no community content and no performance monitor.
+                Require(!FindChildrenIn<Button>(menu).Any(button => button.Name == "UniversalPackages" || button.Name == "UniversalPerformance")
+                    && !FindChildrenIn<Button>(menu).Any(button => button.Text.Contains(T("comunitario", "Community"), StringComparison.Ordinal)
+                        || button.Text == T("Rendimiento", "Performance")),
+                    $"the universal menu hides the suspended community content and performance monitor in {type}");
                 await Close("UniversalMenu");
                 Require(toolbar.HasFocus(), $"closing the universal menu returns to the {type} toolbar");
             }
@@ -1961,7 +1981,12 @@ public partial class ProfilesScreen
             Require(opened.Contains("mixer"), "the Windows mixer opens");
             await Close("AudioPanel");
 
-            // Performance.
+            // Performance: suspended for the user (R0). Its preserved code is still checked with the switch on.
+            ShowPerformance(null);
+            await Frame();
+            Require(!GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "PerformancePanel" && panel.Visible),
+                "the suspended performance panel does not open");
+            LauncherFeatures.PerformanceMonitor = true;
             ShowUniversalMenu(profile, null);
             await Frame();
             await Open("UniversalMenu", "UniversalPerformance");
@@ -1969,6 +1994,7 @@ public partial class ProfilesScreen
                 && InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8.0", StringComparison.Ordinal) | InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8,0", StringComparison.Ordinal)
                 && InDialog<Label>("PerformancePanel", "PerformanceBattery").Text.Contains("64", StringComparison.Ordinal), "performance shows processor, memory and battery");
             await Close("PerformancePanel");
+            LauncherFeatures.PerformanceMonitor = LauncherFeatures.PerformanceMonitorDefault;
 
             // Monitor.
             ShowUniversalMenu(profile, null);
@@ -3376,10 +3402,18 @@ public partial class ProfilesScreen
                 new Dictionary<string, byte[]> { ["models/package-case.glb"] = validModel });
             _database.Packages.Install(modelPackage);
             _database.Packages.Choose("model:cd-jewel-multi", ("smoke.case-model", "models/package-case.glb"));
+            // Community content is suspended (R0): the chosen package model is kept but not used.
+            await Tap(inspect);
+            Require(!FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("package-case.glb"),
+                "a package model is not used while community content is suspended");
+            await Tap((JoyButton)_controls.Back);
+            // The preserved code still works with the switch on.
+            LauncherFeatures.CommunityContent = true;
             await Tap(inspect);
             Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("package-case.glb")
                 && Part("Medium2").Visible, "a format model chosen from a package is used in the inspection");
             await Tap((JoyButton)_controls.Back);
+            LauncherFeatures.CommunityContent = LauncherFeatures.CommunityContentDefault;
             _database.Packages.Uninstall("smoke.case-model");
             await Tap(inspect);
             Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains(T("Modelo procedural", "Procedural model"))

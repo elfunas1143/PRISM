@@ -50,6 +50,9 @@ public partial class ProfilesScreen
             return null;
         // A package widget is a live texture; package images and the user's own are files.
         bool package = name.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal);
+        // While community content is suspended, placed package widgets and decorations are kept but not drawn.
+        if (package && !LauncherFeatures.CommunityContent)
+            return null;
         if ((package ? _database.Packages.Resolve(name) : _database.GridMedia.PathOf(name)) is not { } path)
             return null;
         if (package && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))

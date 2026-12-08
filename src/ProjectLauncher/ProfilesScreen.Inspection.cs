@@ -542,7 +542,7 @@ public partial class ProfilesScreen
     {
         // The model chosen from a community package comes first, then the user's folder and the official one.
         var candidates = new List<string>();
-        if (_database.Packages.Chosen("model:" + format.Key) is { } chosen)
+        if (LauncherFeatures.CommunityContent && _database.Packages.Chosen("model:" + format.Key) is { } chosen)
             candidates.Add(chosen);
         candidates.AddRange(PhysicalModelFolders().SelectMany(folder => new[] { ".glb", ".gltf" }.Select(extension => Path.Combine(folder, format.Key + extension))));
         {

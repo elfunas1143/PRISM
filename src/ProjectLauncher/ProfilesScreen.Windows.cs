@@ -175,10 +175,13 @@ public partial class ProfilesScreen
         Item("UniversalUser", T("Usuario y ajustes del launcher", "User and launcher settings"), () => ShowProfiles(profile));
         Item("UniversalApps", T("Aplicaciones", "Applications"), () => ShowExternalApps(profile, opener));
         Item("UniversalAudio", T("Audio", "Audio"), () => ShowAudioPanel(profile, opener));
-        Item("UniversalPerformance", T("Rendimiento", "Performance"), () => ShowPerformance(opener));
+        // Suspended by the user in the redesign (R0): see LauncherFeatures.
+        if (LauncherFeatures.PerformanceMonitor)
+            Item("UniversalPerformance", T("Rendimiento", "Performance"), () => ShowPerformance(opener));
         Item("UniversalMonitor", T("Monitor", "Monitor"), () => ShowMonitorChoice(opener));
         Item("UniversalSettings", T("Ajustes de Windows", "Windows settings"), () => ShowWindowsSettings(profile, opener));
-        Item("UniversalPackages", T("Contenido comunitario", "Community content"), () => ShowPackages(profile, opener));
+        if (LauncherFeatures.CommunityContent)
+            Item("UniversalPackages", T("Contenido comunitario", "Community content"), () => ShowPackages(profile, opener));
         Item("UniversalDesktop", T("Ir al escritorio", "Go to the desktop"), ShowDesktop);
         Item("UniversalExit", T("Salir y energía", "Exit and power"), () => ShowExitMenu(opener));
         SetFocusCycle([.. buttons, cancel]);
@@ -544,6 +547,8 @@ public partial class ProfilesScreen
 
     private void ShowPerformance(Control? opener)
     {
+        if (!LauncherFeatures.PerformanceMonitor)
+            return;
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("PerformancePanel", T("Rendimiento", "Performance"), opener);
         apply.Hide();
         cancel.Text = T("Cerrar", "Close");

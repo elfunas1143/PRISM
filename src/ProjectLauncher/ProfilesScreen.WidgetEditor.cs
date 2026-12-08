@@ -29,6 +29,8 @@ public partial class ProfilesScreen
 
     private void ShowWidgetEditor(LauncherProfile profile, Control? opener, InstalledPackage? editing = null)
     {
+        if (!LauncherFeatures.CommunityContent)
+            return;
         var draft = new WidgetDraft();
         if (editing?.Manifest.Resources.FirstOrDefault(resource => resource.Type == PackageResourceType.Widget) is { File: { } widgetFile })
         {

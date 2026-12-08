@@ -24,6 +24,9 @@ public partial class ProfilesScreen
     /// <summary>Installs the official packages shipped next to the program when they are missing or newer.</summary>
     private void InstallOfficialPackages()
     {
+        // Suspended community content installs nothing on start; packages already installed are kept.
+        if (!LauncherFeatures.CommunityContent)
+            return;
         string folder = Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath()) ?? "", "packages");
         if (!Directory.Exists(folder))
             return;
@@ -217,7 +220,7 @@ public partial class ProfilesScreen
     }
 
     /// <summary>The package widgets and decorations that can be placed on the grid or the shelf base.</summary>
-    private IReadOnlyList<(string Text, string Media)> PlaceablePackageResources() =>
+    private IReadOnlyList<(string Text, string Media)> PlaceablePackageResources() => !LauncherFeatures.CommunityContent ? [] :
     [
         .. _database.Packages.Resources(PackageResourceType.Widget).Select(item =>
             ($"{T("Widget", "Widget")}: {item.Resource.Name ?? item.Resource.File} — {item.Package.Manifest.Name}", PackageStore.Reference(item.Package.Id, item.Resource.File!))),
@@ -230,7 +233,8 @@ public partial class ProfilesScreen
     /// <summary>The GLB/glTF chosen for a slot, loaded; null when nothing is chosen or it cannot be read.</summary>
     private Node3D? LoadPackageModel(string slot)
     {
-        if (_database.Packages.Chosen(slot) is not { } path || new FileInfo(path).Length is 0 or > PackageStore.FileLimit)
+        if (!LauncherFeatures.CommunityContent
+            || _database.Packages.Chosen(slot) is not { } path || new FileInfo(path).Length is 0 or > PackageStore.FileLimit)
             return null;
         var document = new GltfDocument();
         var state = new GltfState();
@@ -257,7 +261,7 @@ public partial class ProfilesScreen
     /// <summary>A template chosen for the virtual case or the booklet: its colours and optional background.</summary>
     private (Color Main, Color Text, Texture2D? Background)? PackageTemplate(string target)
     {
-        if (!_database.Packages.Choices().TryGetValue("template:" + target, out var choice)
+        if (!LauncherFeatures.CommunityContent || !_database.Packages.Choices().TryGetValue("template:" + target, out var choice)
             || _database.Packages.Get(choice.PackageId) is not { Enabled: true } package)
             return null;
         var resource = package.Manifest.Resources.FirstOrDefault(item => item.Type == PackageResourceType.Template && item.For == target
@@ -272,6 +276,8 @@ public partial class ProfilesScreen
 
     private void ShowPackages(LauncherProfile profile, Control? opener, string? select = null, string? message = null)
     {
+        if (!LauncherFeatures.CommunityContent)
+            return;
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("Packages", T("Contenido comunitario", "Community content"), opener);
         apply.Hide();
         cancel.Text = T("Cerrar", "Close");
