@@ -12,6 +12,29 @@ public sealed class GridRedesignTests : IDisposable
     private string DatabasePath => Path.Combine(_temp.FullName, "launcher.sqlite");
 
     [Fact]
+    public void AWriteWaitsForAReaderOnAnotherThreadInsteadOfFailing()
+    {
+        // The Grid reads artwork on worker threads while the interface writes; a folder created during a read used to
+        // fail with "database is locked" (INSERT … RETURNING commits while its statement is reset).
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main",
+            new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        using var reader = new SqliteConnection($"Data Source={DatabasePath};Pooling=False");
+        reader.Open();
+        using var read = reader.BeginTransaction(deferred: true);
+        using (var query = new SqliteCommand("SELECT count(*) FROM games;", reader, read))
+            query.ExecuteScalar();
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(400);
+            read.Commit();
+        });
+        long folder = database.GridLayouts.CreateFolder(profile, "Folder", null, GridFolderOpen.Window);
+        release.GetAwaiter().GetResult();
+        Assert.Contains(database.GridLayouts.Folders(profile), item => item.Id == folder);
+    }
+
+    [Fact]
     public void Schema35MigrationPreservesRowsWrittenAt34()
     {
         long profile;

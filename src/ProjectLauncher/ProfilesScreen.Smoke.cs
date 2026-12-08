@@ -1253,6 +1253,16 @@ public partial class ProfilesScreen
             Require(plain.Picture is null && plain.Logo is null && plain.Lines.SequenceEqual([bare.Title]) && plain.Favorite && plain.Status == GameStatus.Completed,
                 "a game without artwork stays identifiable by its name, with its favourite and progress indicators");
             Require(Tile(pictured.Id)!.Size == plain.Size && Tile(logoOnly.Id)!.Size == plain.Size, "every game icon has the same size");
+            // A store game whose folder is missing is drawn dimmed with the download badge; a local file is not.
+            var probe = new GridTile();
+            var missing = new GameEntry(-90, GameSource.Steam, "steam://rungameid/1", "Not installed", "Windows", "")
+                { SteamAppId = 1, InstallPath = Path.Combine(directory, "missing-install") };
+            BindGameTile(probe, missing, profile, GridAppearance.Default, new Dictionary<long, GridGameIcon>(), sample: true);
+            bool dimmed = probe.NotInstalled;
+            BindGameTile(probe, pictured, profile, GridAppearance.Default, new Dictionary<long, GridGameIcon>(), sample: true);
+            Require(dimmed && !probe.NotInstalled && pictured.Availability != GameAvailability.NotInstalled,
+                "a game that is not installed is marked as such, and an available one is not");
+            probe.Free();
 
             // The icon of one game: its logo over a red background instead of the automatic picture.
             GridTiles().FocusSlot(GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game && tile.Id == pictured.Id));

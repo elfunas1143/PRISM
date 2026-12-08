@@ -1,0 +1,324 @@
+using System.Globalization;
+using System.Text.Json;
+using Godot;
+using ProjectLauncher.Core;
+
+/// <summary>
+/// R3: the screenshots of the Grid for visual review (scripts/GridGallery.ps1). Only in a throwaway data folder
+/// (build/grid-gallery-*): it builds a test library out of public store artwork downloaded by the script, then shows each
+/// state of the Grid at the window's size and saves what the viewport shows. Nothing of the user's library is read.
+/// </summary>
+public partial class ProfilesScreen
+{
+    private sealed record GalleryGame(string Folder, string Title, string Platform, string Year, string Genre, bool Epic);
+
+    private async Task RunGridGallery(string art, string output)
+    {
+        try
+        {
+            Directory.CreateDirectory(output);
+            if (_store.GetActiveProfile() is null)
+                _store.CreateAndActivate("Galería",
+                    new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid | LauncherInterface.Shelf | LauncherInterface.Xmb, LauncherInterface.Grid));
+            var profile = _store.GetActiveProfile()!;
+            foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
+                _store.CompleteTutorial(profile.Id, type);
+            profile = _store.GetActiveProfile()!;
+            ApplyAppearance(profile.Settings.Display);
+
+            var window = GetWindow();
+            window.Mode = Window.ModeEnum.Windowed;
+            window.Borderless = true;
+            window.Position = DisplayServer.ScreenGetPosition(window.CurrentScreen);
+            window.Size = new Vector2I(1920, 1080);
+
+            var games = Seed(profile, art);
+            GD.Print($"Gallery: {games.Count} games ready.");
+            long Id(string title) => games[title];
+            var layouts = _database.GridLayouts;
+
+            async Task Settle(int frames = 50)
+            {
+                for (int frame = 0; frame < frames; frame++)
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                // The artwork arrives from worker threads; give it time, then let the fades finish.
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                while (clock.Elapsed.TotalSeconds < 2.2)
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            }
+            async Task Shot(string name)
+            {
+                await Settle();
+                using var image = GetViewport().GetTexture().GetImage();
+                // JPEG at high quality: the captures are photographs of artwork, ten times smaller than PNG.
+                image.SaveJpg(Path.Combine(output, name + ".jpg"), 0.9f);
+                GD.Print($"Gallery: {name}.");
+            }
+            void Look(Func<GridAppearance, GridAppearance> change, GridTileSize? size = null, GridNavigation? navigation = null)
+            {
+                var preferences = _database.Collections.GetGridPreferences(profile.Id);
+                _database.Collections.SaveGridPreferences(profile.Id, preferences with
+                {
+                    TileSize = size ?? preferences.TileSize,
+                    Navigation = navigation ?? preferences.Navigation,
+                    Appearance = change(preferences.Appearance)
+                });
+            }
+            void Show(string title, int slot = -1)
+            {
+                CloseAllWindows();
+                _gridEditing = false;
+                ShowGrid(profile, -1, title.Length > 0 ? Id(title) : 0, slot: slot);
+            }
+
+            // 1–3: the presentation on top and the full grid.
+            Look(_ => GridAppearance.Default, GridTileSize.Medium, GridNavigation.Horizontal);
+            Show("Hades");
+            await Shot("r3-01-presentation");
+            Look(look => look with { Distribution = GridDistribution.Full });
+            Show("Hollow Knight");
+            await Shot("r3-02-full-grid");
+            Look(look => look with { Distribution = GridDistribution.Presentation, PresentationHeight = 58 });
+            Show("ELDEN RING");
+            await Shot("r3-03-presentation-hero-logo");
+
+            // 4–5: the two icon formats.
+            Look(look => look with { PresentationHeight = 44, IconStyle = GridIconStyle.Image });
+            Show("Celeste");
+            await Shot("r3-04-full-images");
+            Look(look => look with
+            {
+                IconStyle = GridIconStyle.Logo,
+                LogoBackground = new GridIconBackground(GridIconBackgroundKind.Gradient, "263a6b", "6a3d9a")
+            });
+            layouts.SetGameIcon(profile.Id, Id("Cuphead"), GridIconStyle.Logo, new GridIconBackground(GridIconBackgroundKind.Solid, "f4d9a6", "f4d9a6"));
+            layouts.SetGameIcon(profile.Id, Id("Stardew Valley"), GridIconStyle.Logo, new GridIconBackground(GridIconBackgroundKind.Gradient, "7cc576", "2f7d4f"));
+            Show("Cuphead");
+            await Shot("r3-05-logos-custom-backgrounds");
+            Look(look => look with { IconStyle = GridIconStyle.Auto });
+
+            // 6: the five sizes, on the full grid.
+            Look(look => look with { Distribution = GridDistribution.Full });
+            foreach (var (size, name) in new[] { (GridTileSize.ExtraSmall, "xs"), (GridTileSize.Small, "s"), (GridTileSize.Medium, "m"),
+                         (GridTileSize.Large, "l"), (GridTileSize.ExtraLarge, "xl") })
+            {
+                Look(look => look, size, GridNavigation.Vertical);
+                Show("Portal 2");
+                await Shot("r3-06-size-" + name);
+            }
+
+            // 7: games of several platforms, mixed in one grid.
+            Look(look => look with { Distribution = GridDistribution.Presentation }, GridTileSize.Medium, GridNavigation.Horizontal);
+            Show("Hollow Knight");
+            await Shot("r3-07-platforms");
+
+            // 8–13: a free layout with folders, widgets and gaps.
+            long souls = layouts.CreateFolder(profile.Id, "Soulslike", null, GridFolderOpen.Inline);
+            foreach (string title in new[] { "DARK SOULS III", "Sekiro: Shadows Die Twice", "ELDEN RING" })
+                layouts.AddToFolder(profile.Id, souls, Id(title));
+            long valve = layouts.CreateFolder(profile.Id, "Valve", null, GridFolderOpen.Window);
+            foreach (string title in new[] { "Portal", "Portal 2", "Half-Life 2" })
+                layouts.AddToFolder(profile.Id, valve, Id(title));
+            long sony = layouts.CreateFolder(profile.Id, "PlayStation", null, GridFolderOpen.FullScreen);
+            layouts.SetFolderLook(profile.Id, sony, GridFolderLook.Platform, platform: "PlayStation 5");
+            foreach (string title in new[] { "God of War", "Marvel's Spider-Man Remastered", "Resident Evil 4" })
+                layouts.AddToFolder(profile.Id, sony, Id(title));
+            long clock = layouts.CreateWidget(profile.Id, GridWidgetKind.Clock);
+            layouts.ResizeWidget(profile.Id, clock, 2, 1);
+            long played = layouts.CreateWidget(profile.Id, GridWidgetKind.PlayTime);
+            long app = _database.Apps.Add("Bloc de notas", Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.System), "notepad.exe"));
+            long notes = layouts.CreateWidget(profile.Id, GridWidgetKind.App, target: $"app:{app}");
+            long last = layouts.CreateWidget(profile.Id, GridWidgetKind.LastGame);
+            // The order of the free layout, with two deliberate gaps (null).
+            var placed = layouts.Arrange(profile.Id, _database.Library.ListAll(profile.Id)).OfType<GridItem>().ToList();
+            GridItem Folder(long id) => placed.Single(item => item.Folder?.Id == id);
+            GridItem Widget(long id) => placed.Single(item => item.Widget?.Id == id);
+            GridItem Game(string title) => placed.Single(item => item.Game?.Id == Id(title));
+            var loose = placed.Where(item => item.Game is not null).ToList();
+            var order = new List<GridItem?> { Widget(clock), Game("Hades"), Game("Hollow Knight"), Folder(souls), Game("Celeste"),
+                Widget(played), Folder(valve), null, Game("Outer Wilds"), Folder(sony), null, Widget(notes), Widget(last) };
+            order.AddRange(loose.Where(item => !order.Contains(item)));
+            layouts.SavePlaced(profile.Id, order, order.Select((item, index) => (item, index)).Where(pair => pair.item is not null)
+                .Select(pair => (pair.index, pair.index)).ToList());
+
+            Show("Hades");
+            await Shot("r3-08-folders-widgets");
+            int FolderSlot(long id) => _gridSurface!.SlotOf(tile => tile.Folder && tile.Id == id);
+            Show("", FolderSlot(souls));
+            await Settle(10);
+            _gridSurface!.Activate();
+            await Shot("r3-09-folder-inline");
+            Show("", FolderSlot(valve));
+            await Settle(10);
+            _gridSurface!.Activate();
+            await Shot("r3-10-folder-window");
+            CloseAllWindows();
+            Show("", FolderSlot(sony));
+            await Settle(10);
+            _gridSurface!.Activate();
+            await Shot("r3-11-folder-full-screen");
+            CloseAllWindows();
+            _gridEditing = true;
+            ShowGrid(profile, -1, Id("Terraria"));
+            await Shot("r3-12-edit-mode");
+            Show("Celeste");
+            await Shot("r3-13-manual-gaps");
+
+            // 14: games that are not installed, favourites and progress.
+            Show("Rocket League");
+            await Shot("r3-14-not-installed-indicators");
+
+            // 15–17: the Grid's options, the universal menu and a game's options.
+            Show("Hades");
+            await Settle(10);
+            ShowGridView(profile, _gridSurface, () => { });
+            await Shot("r3-15-grid-options");
+            Show("Hades");
+            await Settle(10);
+            ShowUniversalMenu(profile, _gridSurface);
+            await Shot("r3-16-universal-menu");
+            Show("Hades");
+            await Settle(10);
+            _viewOptions?.Invoke(null);
+            await Shot("r3-17-game-options");
+
+            // 18–19: a custom picture behind the Grid, and the selected game's own artwork.
+            string picture = _database.GridMedia.Import(Path.Combine(art, "753640", "hero.jpg"));
+            Look(look => look with { Background = GridBackgroundKind.Image, BackgroundImage = picture, Distribution = GridDistribution.Full });
+            Show("Outer Wilds");
+            await Shot("r3-18-custom-background");
+            Look(look => look with { Background = GridBackgroundKind.Game, BackgroundImage = null });
+            Show("Cyberpunk 2077");
+            await Shot("r3-19-game-background");
+
+            // 20: a large library (2 000 more games over the same artwork) on vertical scrolling.
+            layouts.Reset(profile.Id);
+            SeedLarge(profile, art, 2000);
+            Look(_ => GridAppearance.Default, GridTileSize.Small, GridNavigation.Vertical);
+            Show("Balatro");
+            await Shot("r3-20-large-library");
+
+            GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+            GetTree().Quit();
+        }
+        catch (Exception error)
+        {
+            GD.PushError(error.ToString());
+            GetTree().Quit(1);
+        }
+    }
+
+    /// <summary>The test library: every folder of the script's art becomes a game, with its card, background, logo and cover.</summary>
+    private Dictionary<string, long> Seed(LauncherProfile profile, string art)
+    {
+        // Real platforms of these games; a few are imported from a fake Epic folder that is then removed (not installed).
+        var details = new Dictionary<string, (string Platform, string Year, string Genre, bool Epic)>
+        {
+            ["Hades"] = ("Windows", "2020", "Roguelike", false), ["Hollow Knight"] = ("Nintendo Switch", "2017", "Metroidvania", false),
+            ["Stardew Valley"] = ("Nintendo Switch", "2016", "Simulación", false), ["Celeste"] = ("Nintendo Switch", "2018", "Plataformas", false),
+            ["Cyberpunk 2077"] = ("Windows", "2020", "Rol", false), ["The Witcher 3: Wild Hunt"] = ("Windows", "2015", "Rol", false),
+            ["ELDEN RING"] = ("PlayStation 5", "2022", "Rol de acción", false), ["Portal 2"] = ("Windows", "2011", "Puzles", false),
+            ["Red Dead Redemption 2"] = ("Windows", "2019", "Acción y aventura", true), ["Baldur's Gate 3"] = ("Windows", "2023", "Rol", false),
+            ["The Elder Scrolls V: Skyrim Special Edition"] = ("Windows", "2016", "Rol", false), ["Terraria"] = ("Windows", "2011", "Aventura", false),
+            ["Vampire Survivors"] = ("Windows", "2022", "Roguelite", true), ["Slay the Spire"] = ("Windows", "2019", "Cartas", false),
+            ["Cuphead"] = ("Windows", "2017", "Acción", false), ["Dead Cells"] = ("Nintendo Switch", "2018", "Roguelite", false),
+            ["Outer Wilds"] = ("Windows", "2019", "Exploración", false), ["DAVE THE DIVER"] = ("Windows", "2023", "Aventura", false),
+            ["Hogwarts Legacy"] = ("Windows", "2023", "Rol de acción", true), ["God of War"] = ("PlayStation 4", "2018", "Acción y aventura", false),
+            ["Resident Evil 4"] = ("PlayStation 5", "2023", "Terror", false), ["DARK SOULS III"] = ("Windows", "2016", "Rol de acción", false),
+            ["Sekiro: Shadows Die Twice"] = ("Windows", "2019", "Acción", false), ["Deep Rock Galactic"] = ("Windows", "2020", "Disparos", false),
+            ["Valheim"] = ("Windows", "2021", "Supervivencia", false), ["Rocket League"] = ("Windows", "2015", "Deportes", true),
+            ["Balatro"] = ("Windows", "2024", "Cartas", false), ["Portal"] = ("Windows", "2007", "Puzles", false),
+            ["Half-Life 2"] = ("Windows", "2004", "Disparos", false), ["Marvel's Spider-Man Remastered"] = ("PlayStation 4", "2018", "Acción y aventura", false)
+        };
+        string roms = Directory.CreateDirectory(Path.Combine(_dataDirectory, "gallery-games")).FullName;
+        string epic = Directory.CreateDirectory(Path.Combine(_dataDirectory, "gallery-epic")).FullName;
+        var folders = Directory.GetDirectories(art).Select(folder => (folder, title: File.ReadAllText(Path.Combine(folder, "title.txt")).Trim()))
+            .Where(item => details.ContainsKey(item.title)).OrderBy(item => item.title, StringComparer.OrdinalIgnoreCase).ToList();
+        var imports = new List<GameImport>();
+        var removed = new List<string>();
+        foreach (var (folder, title) in folders)
+        {
+            var info = details[title];
+            if (info.Epic)
+            {
+                string install = Directory.CreateDirectory(Path.Combine(epic, "Installed", Path.GetFileName(folder))).FullName;
+                File.WriteAllText(Path.Combine(install, "game.exe"), "Gallery fixture");
+                Directory.CreateDirectory(Path.Combine(epic, "Manifests"));
+                File.WriteAllText(Path.Combine(epic, "Manifests", Path.GetFileName(folder) + ".item"), JsonSerializer.Serialize(new
+                {
+                    AppName = "Gallery" + Path.GetFileName(folder), CatalogNamespace = "gallery", CatalogItemId = Path.GetFileName(folder),
+                    DisplayName = title, InstallLocation = install, LaunchExecutable = "game.exe", AppCategories = new[] { "games" }, MainGameAppName = ""
+                }));
+                removed.Add(install);
+                continue;
+            }
+            string file = Path.Combine(roms, Path.GetFileName(folder) + ".game");
+            File.WriteAllBytes(file, [1]);
+            imports.Add(new GameImport(GameSource.Rom, file, info.Platform, Title: title));
+        }
+        _database.Library.ImportMany(imports);
+        _database.Epic.Import(EpicScanner.Scan(Path.Combine(epic, "Manifests")), autoRefresh: false);
+        foreach (string install in removed)
+            Directory.Delete(install, recursive: true);
+
+        var ids = _database.Library.ListAll(profile.Id).ToDictionary(game => game.Title, game => game.Id);
+        var now = DateTimeOffset.Now;
+        int index = 0;
+        foreach (var (folder, title) in folders)
+        {
+            if (!ids.TryGetValue(title, out long id))
+                continue;
+            ImportArt(id, folder);
+            var info = details[title];
+            _database.Metadata.SaveDetails(id, new GameDetails(ReleaseYear: info.Year, Genre: info.Genre));
+            // Some favourites, some in progress or completed, and a few hours of play on others.
+            var status = (index % 5) switch { 0 => GameStatus.Playing, 2 => GameStatus.Completed, _ => GameStatus.Pending };
+            _database.Library.SavePersonalDetails(profile.Id, id, new PersonalGameDetails(Favorite: index % 4 == 1, Status: status));
+            if (index % 3 == 0)
+            {
+                var start = now.AddDays(-index - 1);
+                long session = _database.Sessions.Begin(profile.Id, id, start);
+                _database.Sessions.Observe(session, new SessionObservation(start, start.AddMinutes(45 + index * 23)));
+                _database.Sessions.Close(session);
+            }
+            index++;
+        }
+        return ids;
+    }
+
+    private void ImportArt(long id, string folder)
+    {
+        foreach (var (file, kind) in new[] { ("header.jpg", ResourceKind.Card), ("hero.jpg", ResourceKind.Background),
+                     ("logo.png", ResourceKind.Logo), ("capsule.jpg", ResourceKind.FrontCover) })
+        {
+            string path = Path.Combine(folder, file);
+            if (File.Exists(path))
+                _database.Resources.Import(id, kind, path);
+        }
+    }
+
+    /// <summary>More games for the large-library screenshot, each with the artwork of one of the test games.</summary>
+    private void SeedLarge(LauncherProfile profile, string art, int count)
+    {
+        string roms = Directory.CreateDirectory(Path.Combine(_dataDirectory, "gallery-large")).FullName;
+        var folders = Directory.GetDirectories(art).OrderBy(folder => folder, StringComparer.Ordinal).ToArray();
+        var imports = new List<GameImport>(count);
+        for (int index = 0; index < count; index++)
+        {
+            string file = Path.Combine(roms, $"game-{index:D5}.game");
+            File.WriteAllBytes(file, [1]);
+            // Numbered titles keep the alphabetical order equal to the order of the artwork, so it varies along the grid.
+            imports.Add(new GameImport(GameSource.Rom, file, "Windows", Edition: $"#{index.ToString(CultureInfo.InvariantCulture)}",
+                Title: $"Biblioteca {index:D4}"));
+        }
+        _database.Library.ImportMany(imports);
+        var byEdition = _database.Library.ListAll(profile.Id).Where(game => game.Edition.StartsWith('#')).ToList();
+        foreach (var game in byEdition)
+        {
+            int index = int.Parse(game.Edition[1..], CultureInfo.InvariantCulture);
+            string folder = folders[index % folders.Length];
+            foreach (var (file, kind) in new[] { ("hero.jpg", ResourceKind.Background), ("logo.png", ResourceKind.Logo) })
+                _database.Resources.Import(game.Id, kind, Path.Combine(folder, file));
+        }
+    }
+}

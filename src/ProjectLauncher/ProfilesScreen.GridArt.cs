@@ -237,7 +237,8 @@ public partial class ProfilesScreen
             tile.Refresh();
         });
 
-        void LogoOver(Action? none)
+        // The logo over a background. Automatic icons put it over the game's own wide artwork, as Cocoon does.
+        void LogoOver(Action? none, bool overArtwork = false)
         {
             ApplyBackground(tile, background, Current);
             RequestGameArt(profile, id, [ResourceKind.Logo], 640, (texture, _) =>
@@ -252,6 +253,15 @@ public partial class ProfilesScreen
                 tile.Logo = texture;
                 tile.Picture = null;
                 tile.Refresh();
+                if (overArtwork)
+                    RequestGameArt(profile, id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card], 768, (art, _) =>
+                    {
+                        if (!Current() || art is null)
+                            return;
+                        tile.LogoBackdrop = art;
+                        tile.Scrim = 0.3f;
+                        tile.Refresh();
+                    });
             });
         }
 
@@ -278,7 +288,7 @@ public partial class ProfilesScreen
                     tile.LogoBackdrop = null;
                     tile.Refresh();
                     Picture([ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Background, ResourceKind.Screenshot]);
-                }));
+                }, overArtwork: true));
                 break;
         }
     }

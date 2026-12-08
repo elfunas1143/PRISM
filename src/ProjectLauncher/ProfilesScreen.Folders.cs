@@ -164,7 +164,7 @@ public partial class ProfilesScreen
         frame.AddThemeStyleboxOverride("panel", frameBox);
         var surface = new GridSurface
         {
-            Name = "GridFolderTiles", AccessibilityName = folder.Name, CustomMinimumSize = new Vector2(Mathf.Min(viewport.X * 0.6f, 1100), Mathf.Clamp(viewport.Y * 0.45f, 240, 620)),
+            Name = "GridFolderTiles", AccessibilityName = folder.Name, CustomMinimumSize = new Vector2(Mathf.Min(viewport.X * 0.6f - 120, 1100), Mathf.Clamp(viewport.Y * 0.45f, 240, 620)),
             IconScale = Mathf.Clamp(viewport.Y / 1080f, 0.55f, 2.4f) * 0.8f, TileFont = GridFont(), ReduceMotion = profile.Settings.Display.ReduceMotion,
             Indicators = appearance.Indicators, Sounds = appearance.Sounds && _controls.Sounds ? GridServices().Sounds : null
         };
@@ -233,7 +233,10 @@ public partial class ProfilesScreen
             close.AcceptEvent();
             surface.FocusSlot(lastSlot);
         };
-        OpenPreferencesDialog(dialog, new Vector2I(760, 560), games.Count > 0 ? surface.TileFor(0)! : close);
+        // The window is as wide as the folder's grid, so its icons are never cut at the right edge.
+        var tiles = surface.CustomMinimumSize;
+        OpenPreferencesDialog(dialog, new Vector2I(Math.Max(760, (int)tiles.X + 120), Math.Max(560, (int)tiles.Y + 260)),
+            games.Count > 0 ? surface.TileFor(0)! : close);
     }
 
     private void ShowMoveToFolder(LauncherProfile profile, GameEntry game, IReadOnlyList<GridFolder> folders, Control? opener, Action moved)

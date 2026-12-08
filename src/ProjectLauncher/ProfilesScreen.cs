@@ -196,6 +196,13 @@ public partial class ProfilesScreen : CenterContainer
                 _ = RunBenchmark(userArguments[benchmark + 1], games);
             }
 
+            // R3: the Grid screenshots on a test library, only in a throwaway data folder (scripts/GridGallery.ps1).
+            int gallery = Array.IndexOf(userArguments, "--grid-gallery");
+            if (gallery >= 0 && gallery + 2 < userArguments.Length && active is null
+                && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
+                && Path.GetFileName(directory).StartsWith("grid-gallery-", StringComparison.Ordinal))
+                _ = RunGridGallery(userArguments[gallery + 1], userArguments[gallery + 2]);
+
             // Real YouTube verification, only in a throwaway data folder (scripts/YouTubeLive.ps1).
             if (OS.GetCmdlineUserArgs().Contains("--youtube-live-check")
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null

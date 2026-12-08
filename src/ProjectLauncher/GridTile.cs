@@ -34,6 +34,8 @@ public partial class GridTile : Control
     public Texture2D? Picture { get; set; }
     public Texture2D? Logo { get; set; }
     public Texture2D? LogoBackdrop { get; set; }
+    /// <summary>A dark veil over a picture backdrop, so a logo on top of the game's own artwork stays readable.</summary>
+    public float Scrim { get; set; }
     public Color Fill { get; set; } = new("3a4a6b");
     public Color Fill2 { get; set; } = new("1d2537");
     public bool Gradient { get; set; } = true;
@@ -77,6 +79,7 @@ public partial class GridTile : Control
         Title = title;
         Name = kind == GridTileKind.Gap ? $"GridGap{slot}" : $"GridTile{slot}";
         Picture = Logo = LogoBackdrop = Glyph = null;
+        Scrim = 0;
         Lines = [];
         Caption = "";
         Thumbnails = [];
@@ -230,6 +233,9 @@ public partial class GridTile : Control
         if (LogoBackdrop is not null)
         {
             _face.DrawTextureRectRegion(LogoBackdrop, area, Cover(LogoBackdrop, area.Size), modulate);
+            if (Scrim > 0)
+                _face.DrawPolygon([area.Position, area.Position + new Vector2(area.Size.X, 0), area.End, area.Position + new Vector2(0, area.Size.Y)],
+                    [new Color(0, 0, 0, Scrim * 0.6f), new Color(0, 0, 0, Scrim * 0.6f), new Color(0, 0, 0, Scrim), new Color(0, 0, 0, Scrim)]);
             return;
         }
         if (!Gradient)
@@ -335,9 +341,26 @@ public partial class GridTile : Control
         {
             bool main = index == Lines.Length - 1;
             int size = (int)Mathf.Clamp(unit * (main ? 0.2f : 0.1f), 10, main ? 72 : 28);
-            _face.DrawString(font, new Vector2(x, y), Lines[index], HorizontalAlignment.Left, width, size, main ? Ink : new Color(Ink, 0.8f));
+            // A long main value (an application's name) gets smaller until it fits, then is cut with an ellipsis.
+            while (main && size > 14 && font.GetStringSize(Lines[index], HorizontalAlignment.Left, -1, size).X > width)
+                size -= 2;
+            _face.DrawString(font, new Vector2(x, y), Fitted(font, Lines[index], width, size), HorizontalAlignment.Left, width, size,
+                main ? Ink : new Color(Ink, 0.8f));
             y -= size * 1.25f;
         }
+    }
+
+    private static string Fitted(Font font, string text, float width, int size)
+    {
+        if (font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X <= width)
+            return text;
+        for (int length = text.Length - 1; length > 0; length--)
+        {
+            string cut = text[..length].TrimEnd() + "…";
+            if (font.GetStringSize(cut, HorizontalAlignment.Left, -1, size).X <= width)
+                return cut;
+        }
+        return "…";
     }
 
     private void DrawBadges()

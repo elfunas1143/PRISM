@@ -686,6 +686,11 @@ public sealed class LauncherDatabase
         try
         {
             connection.Open();
+            // SQLite waits for another connection's lock instead of failing at once. The retries of Microsoft.Data.Sqlite
+            // do not cover a commit made while a statement is reset (INSERT … RETURNING outside a transaction), which
+            // failed with "database is locked" while the Grid loaded artwork on worker threads (R3).
+            using (var busy = new SqliteCommand("PRAGMA busy_timeout = 5000;", connection))
+                busy.ExecuteNonQuery();
             return connection;
         }
         catch

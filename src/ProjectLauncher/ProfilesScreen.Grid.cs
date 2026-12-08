@@ -164,9 +164,11 @@ public partial class ProfilesScreen
         var scopePill = Pill("GridScopePill", dark);
         var scope = new Label
         {
-            Name = "GridCollection", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            Text = openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name : T("Colección: ", "Collection: ") + CollectionSummary(preferences.Collection)
+            // No overrun trimming: it would let the pill shrink to nothing. Long names are shortened instead.
+            Name = "GridCollection", MouseFilter = MouseFilterEnum.Ignore,
+            Text = Shorten(openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name : T("Colección: ", "Collection: ") + CollectionSummary(preferences.Collection), 64)
         };
+        scope.AddThemeFontOverride("font", GridFont(600));
         scope.AddThemeColorOverride("font_color", ink);
         scopePill.AddChild(scope);
         scopePill.Visible = !preview && (filtered || openFolder is not null);
@@ -577,6 +579,13 @@ public partial class ProfilesScreen
                         region: mode == GridTrailerMode.Presentation ? () => hero.GetGlobalRect() : null),
                     () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)));
             }
+            // On a light background the control hints turn dark, so they stay readable over the Grid.
+            // Over a picture they keep the light text with a shadow, which reads over light and dark images alike.
+            if (appearance.Background is GridBackgroundKind.Image or GridBackgroundKind.Game && !highContrast)
+                _style = _style with { HintShadow = true, HintBackground = new Color(0, 0, 0, 0.45f) };
+            else if (!dark)
+                _style = _style with { Text = new Color("#2b3448"), TextDim = new Color("#5b667c"), HintKey = new Color("#2b3448"),
+                    HintBackground = new Color(1, 1, 1, 0.75f), HintShadow = false };
             RegisterInterface(new InterfaceContext(profile!, LauncherInterface.Grid, surface,
                 () => byId.TryGetValue(SelectedGame(), out var chosen) ? chosen : null,
                 () => byId.ContainsKey(SelectedGame()),
@@ -822,6 +831,8 @@ public partial class ProfilesScreen
     }
 
     /// <summary>A rounded pill for the Grid's small labels (clock, name, status).</summary>
+    private static string Shorten(string text, int limit) => text.Length <= limit ? text : text[..(limit - 1)].TrimEnd() + "…";
+
     private static PanelContainer Pill(string name, bool dark, bool accent = false)
     {
         var pill = new PanelContainer { Name = name, MouseFilter = MouseFilterEnum.Ignore };
