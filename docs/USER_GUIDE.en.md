@@ -9,9 +9,14 @@ Project Launcher is a game and media launcher for Windows 10 (1809 or later) and
   - To update, run the new installer: your data is kept.
   - Uninstall from *Settings › Apps*. Uninstalling asks whether to delete your data as well; by default it is kept.
 - **Portable build:** unzip the folder anywhere and open `ProjectLauncher.exe`.
-- **Data:** in both cases it lives in the `data` folder next to the executable, and backups in `backups`.
+- **Data:**
+  - **Installer:** since the redesign (R2), data lives in `%LOCALAPPDATA%\Project Launcher\data` and backups in `%LOCALAPPDATA%\Project Launcher\backups`. It does not depend on the installation folder and is kept on updates.
+  - **Earlier installation with its data next to the program:** the data is copied there once, and the original is left untouched.
+  - **Portable version:** data lives in the `data` folder next to the executable, and backups in `backups`.
 
 ## 2. First start
+
+**Later starts:** the wizard only appears the first time. After that the launcher always shows the **profile selector**: pick your profile (or create a new one, which only asks for its own data) and your startup interface opens. To run the wizard again: **Universal menu › User and settings › System › Run setup again**.
 
 1. The wizard creates your profile and lets you choose:
    - the language;
@@ -19,7 +24,7 @@ Project Launcher is a game and media launcher for Windows 10 (1809 or later) and
    - the resource types you want (covers, spines, manuals, music…) and when to download them.
    All three interfaces have a preview.
 2. Add your games in **Game library**: files and shortcuts, ROM folders, links, and the installed **Steam** and **Epic Games** games.
-3. To play ROMs, add your installed emulators in **Local profiles › Emulators**.
+3. To play ROMs, add your installed emulators in **Universal menu › User and settings › Emulators**.
    - `{rom}` in the arguments is the game's path.
    - Each platform can have several emulators and a default one.
    - Each game can use another emulator or its own arguments.
@@ -32,19 +37,20 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | --- | --- | --- |
 | Move | D-pad or left stick | Arrows |
 | Confirm / play | A | Enter |
-| Back | B | Esc |
+| Back | B | Esc (does nothing at the top level of an interface) |
 | Inspect | X | I |
 | Game options | Y | O |
 | Search | View | F3 |
 | Universal menu | Menu (Start); also the Xbox / PS / Home button | F6 |
-| Launcher menu | Paddle 1 | F1 |
-| Interface chooser | Paddle 2 | F2 |
+| Universal menu at User and settings (alternative) | Paddle 1 | F1 |
+| Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
 | Music quick menu | R3 | F5 |
 
 - **Hints:** the bottom-right corner of each interface shows the available controls, with the symbols of your controller (Xbox, PlayStation, Nintendo or generic) and your assignments. You can click them.
 - **No top bar:** since the redesign (R1) the interfaces fill the whole window. The library, search, music, interface options and interface switch are in the **universal menu**.
 
-- **Customise:** in **Local profiles › Controls** you can:
+- **Paddles are optional:** everything F1 and F2 open is also in the universal menu.
+- **Customise:** in **Universal menu › User and settings › Controls** you can:
   - pick the western or eastern convention (confirm with A or with B), or your own;
   - pick the button symbols (Xbox, PlayStation or Nintendo) and whether to move with the D-pad, the stick or both;
   - **reassign every shortcut** to another button and key: press the shortcut's button, then the new button or key; Esc cancels.
@@ -123,15 +129,21 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 ## 8. Windows
 
 - **Universal menu (Menu / F6, or the Guide button):**
-  - search, game library, music and interface options (inside an interface);
-  - switch interface;
-  - user and settings;
-  - external applications;
-  - audio and volume;
-  - monitor;
-  - Windows settings, including power plans;
-  - go to the desktop;
-  - exit and power.
+  - **Layout:** a panel on the right of the screen, over the dimmed interface. The music keeps playing.
+  - **Navigation:** each section opens in the same panel; B / Esc or ← go back to the previous section with the same option selected, and Menu / F6 closes it.
+  - **Sections, in order:**
+    1. Switch interface.
+    2. Game library: manage, import, batch metadata, statistics and organisation.
+    3. Music: pause, next, previous, now playing, soundtracks, albums, playlists and favourites.
+    4. Search.
+    5. Interface options: those of the active interface.
+    6. User and settings: users and profiles, interfaces, display and accessibility, controls, emulators, metadata, artwork, storage and system (backup, run setup again, about).
+    7. Applications.
+    8. Quick settings: audio, monitor and Windows settings.
+    9. Downloads.
+    10. Go to the desktop.
+    11. Exit and power (always confirmed).
+- **Game options (Y / O):** show the game (image, platform, store, state) and its actions: play, inspect, details, images and 3D model, trailers, soundtrack, favourites, organise, game settings and remove from library. **Remove from library** asks first and does not uninstall the game or touch its files.
 - **Console mode** (in the settings, or with the console-mode shortcut):
   - opens the launcher full screen and hides the taskbar;
   - when the launcher closes, the taskbar comes back, even if the program crashed or Explorer restarted.
@@ -166,7 +178,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ## 12. About and licenses
 
-**Local profiles › About** shows:
+**Universal menu › User and settings › System › About** shows:
 
 - the version;
 - the credits;
@@ -185,10 +197,10 @@ The full license texts are in the `licenses` folder next to the executable.
 
 - **Image editor** (*Game resources › Edit image*): crop, rotate, scale, and adjust brightness, contrast and saturation. **Restore original** brings back the image as it was before editing.
 - **Split cover:** turns a full wrap-around cover into front cover, spine and back cover, with both cuts adjustable. The full cover is kept.
-- **Resources from links:** *Game resources › Add HTTPS link* queues a direct link; the queue is in *Local profiles › Resource downloads*.
+- **Resources from links:** *Game resources › Add HTTPS link* queues a direct link; the queue is in *Universal menu › Downloads*.
 - **Wikimedia Commons:** *Game resources › Find images on Commons* searches CC0 PNG, JPEG and WebP images by title, or an exact `File:` name. You review the license before adding.
-- **Steam art:** *Game resources › Find local Steam art* copies images from Steam's cache. *Local profiles › Artwork region* sets the preferred region, with an exception per game.
+- **Steam art:** *Game resources › Find local Steam art* copies images from Steam's cache. *Universal menu › User and settings › Artwork › Artwork region* sets the preferred region, with an exception per game.
 - **Metadata sources:** pick Local library or Wikidata, their order, and when to search. Use *Review metadata in bulk* and *Edit metadata in bulk* in the Game library.
 - **Personal data:** favourite, rating from 1 to 5, and status. The library filters by them.
 - **Storage:** new managed resources are compressed with Windows compression where the drive supports it. *Optimize saved resources* shrinks existing ones, and *Prefer portable compression* uses the launcher's own compression.
-- **Statistics:** *Local profiles › Game statistics* shows observed play time and sessions by platform, most played, and recent sessions. *Play history* in the details lists one game's sessions.
+- **Statistics:** *Universal menu › Game library › Statistics* shows observed play time and sessions by platform, most played, and recent sessions. *Play history* in the details lists one game's sessions.

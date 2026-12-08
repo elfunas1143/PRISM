@@ -153,7 +153,7 @@ Todas las pantallas se construyen por código dentro de la clase parcial `Profil
 | Estadísticas «SessionHistory» | Estadísticas y sesiones | `ProfilesScreen.Statistics.cs` | `GameSessions` | Verificada | — | Media | R14 |
 | Descargas | Cola de descargas | `ProfilesScreen.Downloads.cs` | `ResourceDownloads` | Verificada | — | Media | R14 |
 | Almacenamiento | Desglose y limpieza | `Resources.cs` (`ShowStorage`) | `ResourceStore` | Verificada | — | Media | R14 |
-| Respaldo y restablecimiento | Exportar, importar, restablecer | `ProfilesScreen.Backups.cs` | `LauncherBackups` | Pend. verificación | Fallo intermitente registrado | Alta | R14 |
+| Respaldo y restablecimiento | Exportar, importar, restablecer | `ProfilesScreen.Backups.cs` | `LauncherBackups` | Pend. verificación | Fallo intermitente corregido en R2 (P-R0-06) | Alta | R14 |
 | Aplicaciones «ExternalApps», «ExternalAppAdd», «ExternalAppRemoveConfirm» | Apps externas | `Windows.cs` | `WindowsIntegration` | Verificada | — | Alta | R2 |
 | Audio «AudioPanel», Monitor «MonitorChoice», Ajustes de Windows «WindowsSettings», actualizaciones «UpdateConfirm», salida «ExitMenu», «ExitConfirm» | Integración con Windows | `Windows.cs` | `ProjectLauncher.Windows` | Verificada | — | Alta | R2, R12 |
 | Acerca de | Versión, créditos, avisos | `ProfilesScreen.About.cs` | — | Verificada | — | Alta | R12 |

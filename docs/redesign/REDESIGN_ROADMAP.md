@@ -16,8 +16,8 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | Fase | Título | Estado | Documento |
 | --- | --- | --- | --- |
 | R0 | Auditoría, respaldo y preparación del rediseño | Cerrada (2026-12-08) | [R0.md](R0.md) |
-| R1 | Estructura visual general y navegación | Cerrada (2026-12-08), pendiente de revisión del usuario | [R1.md](R1.md) |
-| R2 | Menú universal y ventanas flotantes | Pendiente | — |
+| R1 | Estructura visual general y navegación | Cerrada y aprobada por el usuario (2026-12-08) | [R1.md](R1.md) |
+| R2 | Menú universal y ventanas flotantes | Cerrada (2026-12-08), pendiente de revisión del usuario | [R2.md](R2.md) |
 | R3 | Cuadrícula iiSU | Pendiente | — |
 | R4 | Cajas, discos, cartuchos y manuales | Pendiente | — |
 | R5 | Librero 3D y habitación | Pendiente | — |

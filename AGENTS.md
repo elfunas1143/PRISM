@@ -18,6 +18,12 @@ Las fases originales 0–12 están cerradas. El trabajo actual es el rediseño v
 - En esta etapa el progreso se registra en `docs/redesign/REDESIGN_PROGRESS.md` y en el `R<n>.md` de la fase; HANDOFF sigue siendo el estado vivo. PROGRESS, DECISIONS y TECHNICAL_PENDING originales se conservan y solo reciben una referencia cuando algo los afecta.
 - Punto de restauración previo al rediseño: etiqueta local `pre-redesign-r0` (commit `3818753`).
 - Datos reales del usuario (desde R1): las compilaciones de desarrollo usan `user-data/` en la raíz del repositorio, fuera de Git (`DataLocations`). Las pruebas automáticas exigen una carpeta temporal en `PROJECT_LAUNCHER_DATA` y se niegan a abrir `user-data`. Nunca borres, muevas ni sobrescribas `user-data/`, `backups/` ni el marcador `.project-launcher-dev-root`.
+- Desde R2, la versión instalada guarda sus datos en `%LOCALAPPDATA%\Project Launcher` (marcador `project-launcher-install.ini` junto al programa) y el portable de distribución, en su `data`. Las copias antiguas de `build/portable-90c015fc/data`, `build/portable-d036bd01/data` y los respaldos de `backups/` se conservan por decisión del usuario: no limpies `build/` en general.
+- Interfaz universal (desde R2):
+  - menús y ventanas comparten el estilo universal (`LauncherStyles.UniversalTheme`, `UniversalKit.cs`, `UniversalRow.cs`);
+  - las funciones generales se alcanzan desde el menú universal lateral (`ProfilesScreen.UniversalMenu.cs`);
+  - no existe la antigua pantalla «Perfiles locales», y no debe reintroducirse un menú equivalente;
+  - las confirmaciones y avisos nuevos usan `ShowConfirm` y `ShowNotice` (`ProfilesScreen.Notices.cs`).
 
 ## Continuidad entre agentes
 El desarrollo alterna entre Codex y Claude Code, y una sesión puede interrumpirse sin aviso por límites de uso. Ningún contexto debe quedar solo en la conversación.

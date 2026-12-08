@@ -22,7 +22,7 @@ Detalle, pruebas y criterios de finalización en [R0.md](R0.md).
 
 Commits: `34ca83f` (código y regresión) y `942fccb` (documentación), más el registro de identificadores.
 
-## R1 · Estructura visual general y navegación (2026-12-08, Claude Code) · cerrada, pendiente de revisión del usuario
+## R1 · Estructura visual general y navegación (2026-12-08, Claude Code) · cerrada y aprobada por el usuario
 
 Detalle, pruebas y limitaciones en [R1.md](R1.md).
 
@@ -45,6 +45,27 @@ Detalle, pruebas y limitaciones en [R1.md](R1.md).
 
 Commits: `491084d` (user-data y migración), `797f167` (estructura, navegación, ventanas y foco), `4ac8542` (estilos, tarjeta del Librero y capturas), `461218e` (mensaje de protección) y `065c862` (documentación).
 
-## R2 a R18
+## R2 · Menú universal y ventanas flotantes (2026-12-08, Claude Code) · cerrada, pendiente de revisión del usuario
+
+Detalle, pruebas y limitaciones en [R2.md](R2.md).
+
+| Tarea | Estado |
+| --- | --- |
+| Identidad universal inspirada en PS5 (`UniversalTheme`, iconos SVG propios, filas, indicador, fondo desenfocado) | Hecho y verificado en la regresión |
+| Menú universal en un panel lateral derecho del 35 %, con 11 secciones y submenús en pila | Hecho y verificado con mando simulado y teclado |
+| «Perfiles locales» eliminada y sus funciones reubicadas | Hecho y verificado (cada función se alcanza desde el menú en la regresión) |
+| B, Círculo y Esc sin acción en el nivel principal | Hecho y verificado en las tres interfaces |
+| Asistente, selector de perfiles y nuevo perfil separados | Hecho y verificado con datos aislados |
+| Opciones del videojuego con encabezado y 10 acciones | Hecho y verificado |
+| Ventana flotante, confirmación y aviso comunes, con animaciones | Hecho y verificado |
+| F1 y F2 como atajos alternativos del menú | Hecho y verificado |
+| Datos de la versión instalada en LocalAppData, con traslado seguro | Hecho y verificado con `InstallerTest.ps1` (instalación real por usuario, LOCALAPPDATA redirigido) |
+| Restauración de respaldo intermitente (P-R0-06) | Corregida y verificada con una prueba .NET nueva |
+| Pruebas | 234/234 .NET, regresión de 644 comprobaciones sin ventana y en ventana real, motor, Windows y WebView2 correctos |
+| Capturas `screenshots/R2` (12, a 1920×1080) | Hecho |
+| Portable `build/portable-4e9f18df` | Generada y verificada contra `user-data` sin escribir en ella |
+| Documentación | Hecho |
+
+## R3 a R18
 
 Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.

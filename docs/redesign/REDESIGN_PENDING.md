@@ -6,8 +6,8 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 
 | ID | Decisión | Contexto | Bloquea |
 | --- | --- | --- | --- |
-| P-R1-01 | Revisión de R1, especificaciones detalladas y autorización de R2 | La etapa avanza fase a fase con especificaciones del usuario | R2 |
-| P-R1-02 | Borrar las copias antiguas de los datos en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` | Ya migradas a `user-data` (R1) y respaldadas en `backups/R1-pre-migration-20261208`. No se borran sin autorización del usuario. | Limpieza de `build/` |
+| P-R2-01 | Revisión de R2, especificaciones detalladas y autorización de R3 | La etapa avanza fase a fase con especificaciones del usuario | R3 |
+| P-R1-02 | Copias antiguas de los datos en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` | El usuario decidió conservarlas por ahora (D-R2-09). No se limpia `build/` en general. | Limpieza de `build/` |
 | P-R0-03 | Contenido comunitario y monitorización de rendimiento | Suspendidos (D-R0-01, D-R0-02). Reactivarlos requiere una decisión expresa. | — |
 
 ## Problemas abiertos
@@ -18,11 +18,15 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R0-02 | Dónde viven los datos reales | Resuelto en R1: carpeta persistente `user-data` del repositorio (D-R1-01) | Cerrado |
 | P-R0-04 | Al cerrar la cola de música («MusicQueue») y la inspección de vinilo («VinylView») el foco intenta volver a un contenedor no enfocable y Godot avisa «This control can't grab focus». Con mando, el foco no vuelve al botón que abrió la ventana. | Preexistente (fase 8): aparece igual en `pre-redesign-r0`. `ShowMusicQueue(row)` en `ProfilesScreen.Music.cs` y `Close` en `ProfilesScreen.Vinyl.cs`. No hace fallar las pruebas si `Test.ps1` se ejecuta sin redirigir su salida dentro de PowerShell (ver R0.md, «Lección»). | **Corregido en R1** con la recuperación común del foco (`WindowLayer`); la regresión lo comprueba sin avisos |
 | P-R0-05 | Godot termina con 0xC0000409 en `amdxx64.dll` al cerrar, después de pasar las pruebas | Preexistente desde el 2026-12-07 (TECHNICAL_PENDING). `Test.ps1` y `Package.ps1` lo advierten. | Abierto, externo (controlador AMD) |
-| P-R0-06 | Restauración de respaldo intermitente en el portable | Un fallo con `SqliteException` en la fase 11, no reproducido | Abierto; revisar en R14 |
+| P-R0-06 | Restauración de respaldo intermitente en el portable | Reproducido en R2 en ventana real: «database is locked» cuando otra conexión leía durante la restauración | **Corregido en R2**: `LauncherBackups.CopyWhenFree` reintenta; prueba .NET `RestoreWaitsForAReadInProgressInsteadOfFailing` |
 
 | P-R1-03 | Sin prueba con un mando físico de las asignaciones nuevas, ni con monitores reales de 1440p, 4K o ultrapanorámicos | La regresión inyecta eventos y simula esos tamaños con ventanas mayores que el monitor de 1920×1080 | Pendiente de comprobación del usuario |
 | P-R1-04 | El escalado solo afecta al texto; las piezas con tamaño fijo en píxeles (casillas de la Cuadrícula, tarjeta del Librero, filas de la XMB) no crecen en 4K | Estirado de Godot desactivado; `UiScaleFor` escala el tema | R3, R5, R6 y R17 |
 | P-R1-05 | Encuadre de la cámara del Librero en 16:9 a pantalla completa: el mueble queda desplazado a la derecha | Captura `screenshots/R1/r1-shelf.png` | R5 |
+| P-R2-02 | El aviso de apariencia y el de recursos desactivados siguen siendo diálogos de Godot (`ConfirmationDialog`), aunque ya se abren sobre la ventana activa | `ProfilesScreen.Appearance.cs`, `ProfilesScreen.Resources.cs` | R12 |
+| P-R2-03 | El selector de perfiles y el asistente son provisionales; el selector solo muestra la inicial del nombre como avatar | Especificación de R2, secciones 8 y 23 | R15 |
+| P-R2-04 | Las pantallas completas abiertas desde el menú (biblioteca, emuladores, controles, almacenamiento, música…) conservan su contenido interno anterior; solo su regreso se integró | Especificación de R2, sección 11 | R8, R12, R13, R14 |
+| P-R2-05 | El menú universal y las ventanas no se probaron con un mando físico ni en monitores reales mayores de 1080p | La regresión simula las pulsaciones y redimensiona la ventana | Comprobación del usuario |
 | P-R1-06 | El botón guía puede quedar reservado por Windows (Game Bar) | Comportamiento del sistema; Menu y F6 son el acceso principal | Informativo |
 
 ## Dependencias externas que siguen bloqueadas
@@ -43,9 +47,9 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria y su programación», y en [REDESIGN_ROADMAP.md](REDESIGN_ROADMAP.md).
 
 - ~~R1: raíz a pantalla completa, navegación común sin barra superior, base de temas.~~ Hecho (R1.md).
-- R2: trasladar `ShowUniversalMenu` y `CreatePreferencesDialog` a componentes universales sobre `WindowLayer` y `UniversalTheme`.
+- ~~R2: trasladar `ShowUniversalMenu` y `CreatePreferencesDialog` a componentes universales sobre `WindowLayer` y `UniversalTheme`.~~ Hecho (R2.md).
 - R8: el navegador de música usa `BeginInterface` sin tipo de interfaz.
-- R2: componentes universales (ventana flotante, confirmación, lista, teclado).
+- ~~R2: componentes universales (ventana flotante, confirmación, lista).~~ Hecho (R2.md). El teclado virtual queda para R13.
 - R3, R5, R6: extracción de cada interfaz a su propio nodo o clase.
 - R13: buscador global.
 - R16: notificaciones y sonidos por interfaz.

@@ -60,7 +60,8 @@ Se añadirán aquí, una sección por fase, cuando el usuario las proporcione.
 | --- | --- |
 | R0 | Auditoría, respaldo y preparación. Detalle en [R0.md](R0.md). |
 | R1 | Estructura visual general y navegación (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R1.md](R1.md). |
-| R2–R18 | Pendientes de recibir. |
+| R2 | Menú universal y ventanas flotantes (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R2.md](R2.md). |
+| R3–R18 | Pendientes de recibir. |
 
 ### R1 · Estructura visual general y navegación (aprobada el 2026-12-08)
 
@@ -81,3 +82,40 @@ Se añadirán aquí, una sección por fase, cuando el usuario las proporcione.
 11. **Ventanas universales:** capa común con orden, foco, bloqueo de la interfaz inferior, ventanas secundarias y recuperación del foco.
 12. **Refactorización:** incremental de `ProfilesScreen`, sin reescribir sistemas que funcionan.
 13. **Fuera de R1:** cualquier diseño definitivo (sección 16 de la especificación).
+
+### R2 · Menú universal y ventanas flotantes (aprobada el 2026-12-08)
+
+1. **Identidad universal** inspirada en PS5, idéntica sobre las tres interfaces:
+   - oscura, con transparencias moderadas y fondo oscurecido y desenfocado;
+   - bordes redondeados, iconos con texto y selección clara;
+   - sin aspecto de Godot predeterminado y sin emojis como iconos (D-R2-01).
+2. **Menú universal:**
+   - panel lateral derecho del 35 % del ancho (adaptado en ventanas muy pequeñas), a toda la altura;
+   - encabezado, desplazamiento e indicaciones propias;
+   - la música y las animaciones siguen; la entrada va solo al menú.
+3. **11 secciones en orden** (D-R2-02): Cambiar de interfaz, Biblioteca de juegos, Música, Buscar, Opciones de interfaz, Usuario y configuración, Aplicaciones, Ajustes rápidos (Audio, Monitor, Ajustes de Windows), Descargas, Ir al escritorio, Salir y energía.
+4. **Submenús:**
+   - en el mismo panel, con una pila y la selección restaurada;
+   - el regreso desde pantallas completas devuelve al contexto;
+   - se recuerda la última opción válida.
+5. **«Perfiles locales»:** eliminada como destino de navegación, con sus funciones reubicadas (D-R2-03).
+6. **Regresar:** B, Círculo y Esc no hacen nada en el nivel principal; en los demás contextos, regreso contextual (D-R2-04).
+7. **Inicio:**
+   - asistente solo la primera vez o al repetirlo desde Sistema;
+   - en los demás inicios, selector de perfiles sencillo y sin funciones administrativas;
+   - un perfil nuevo no repite la configuración global (D-R2-05).
+8. **Opciones del videojuego:** ventana centrada con encabezado (imagen, nombre, plataforma, tienda, estado) y 10 acciones del juego; sin opciones generales (D-R2-06).
+9. **Organización y representación:** la plataforma real, la tienda y la ejecución quedan separadas de la ubicación visual y de la representación física. El sistema completo de variantes físicas llega en R4/R7.
+10. **Ventanas flotantes, confirmaciones y avisos:**
+    - comunes, ajustadas al contenido y anidables, sin desenfoques acumulados;
+    - en las acciones destructivas, Cancelar va por defecto y hay protección frente a pulsaciones residuales;
+    - los avisos muestran los detalles técnicos solo a petición.
+11. **Animaciones:**
+    - menú: 250 ms al abrir y 200 al cerrar;
+    - cambio de submenú: 150 ms;
+    - ventanas: 180 ms al abrir y 150 al cerrar;
+    - selección: 100 ms;
+    - se pueden interrumpir y respetan el movimiento reducido.
+12. **Controles:** las asignaciones de R1. F1 y F2 pasan a ser atajos alternativos del menú; nada depende de las paletas (D-R2-07).
+13. **Datos de la versión instalada:** en LocalAppData, con un traslado seguro desde instalaciones anteriores. Las copias antiguas se conservan (D-R2-08, D-R2-09).
+14. **Fuera de R2:** los diseños definitivos de las interfaces, los ajustes completos, el buscador, el teclado, las descargas, el asistente, el selector, las notificaciones, los sonidos y la optimización (sección 23 de la especificación).

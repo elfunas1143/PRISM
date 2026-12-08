@@ -9,9 +9,14 @@ Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (180
   - Para actualizar, ejecuta el instalador nuevo: tus datos se conservan.
   - Se desinstala desde *Configuración › Aplicaciones*. Al desinstalar te pregunta si quieres borrar también tus datos; por defecto se conservan.
 - **Versión portable:** descomprime la carpeta donde quieras y abre `ProjectLauncher.exe`.
-- **Datos:** en ambos casos se guardan en la carpeta `data`, junto al ejecutable, y los respaldos en `backups`.
+- **Datos:**
+  - **Instalador:** desde el rediseño (R2), los datos se guardan en `%LOCALAPPDATA%\Project Launcher\data` y los respaldos en `%LOCALAPPDATA%\Project Launcher\backups`. Así no dependen de la carpeta de instalación y se conservan al actualizar.
+  - **Instalación anterior con los datos junto al programa:** se copian allí una sola vez, sin borrar el original.
+  - **Versión portable:** guarda los datos en la carpeta `data`, junto al ejecutable, y los respaldos en `backups`.
 
 ## 2. Primer inicio
+
+**Arranques siguientes:** el asistente solo aparece la primera vez. Después, el launcher muestra siempre el **selector de perfiles**: elige tu perfil (o crea uno nuevo, que solo pide sus propios datos) y entrarás en tu interfaz de inicio. Para repetir el asistente: **Menú universal › Usuario y configuración › Sistema › Repetir asistente**.
 
 1. El asistente crea tu perfil y te deja elegir:
    - el idioma;
@@ -19,7 +24,7 @@ Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (180
    - los tipos de recursos que quieres (carátulas, lomos, manuales, música…) y cuándo descargarlos.
    Las tres interfaces tienen vista previa.
 2. Añade tus juegos en **Biblioteca de juegos**: archivos y accesos directos, carpetas de ROM, enlaces, y los juegos instalados de **Steam** y **Epic Games**.
-3. Para jugar ROM, añade tus emuladores ya instalados en **Perfiles locales › Emuladores**.
+3. Para jugar ROM, añade tus emuladores ya instalados en **Menú universal › Usuario y configuración › Emuladores**.
    - `{rom}` en los argumentos es la ruta del juego.
    - Cada plataforma puede tener varios emuladores y uno predeterminado.
    - Cada juego puede usar otro emulador o argumentos propios.
@@ -32,19 +37,20 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | --- | --- | --- |
 | Moverse | Cruceta o stick izquierdo | Flechas |
 | Confirmar / jugar | A | Enter |
-| Volver | B | Esc |
+| Volver | B | Esc (en el nivel principal de una interfaz no hace nada) |
 | Inspeccionar | X | I |
 | Opciones del juego | Y | O |
 | Buscar | Vista (View) | F3 |
 | Menú universal | Menú (Start); también el botón Xbox / PS / Home | F6 |
-| Menú del launcher | Paleta 1 | F1 |
-| Selector de interfaz | Paleta 2 | F2 |
+| Menú universal en Usuario y configuración (alternativo) | Paleta 1 | F1 |
+| Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
 | Menú rápido de música | R3 | F5 |
 
 - **Indicaciones:** en la esquina inferior derecha de cada interfaz se muestran los controles disponibles, con los símbolos de tu mando (Xbox, PlayStation, Nintendo o genérico) y tus asignaciones. Puedes pulsarlas con el ratón.
 - **Sin barra superior:** desde el rediseño (R1) las interfaces ocupan toda la ventana. La biblioteca, la búsqueda, la música, las opciones de la interfaz y el cambio de interfaz están en el **menú universal**.
 
-- **Personalizar:** **Perfiles locales › Controles** permite:
+- **Las paletas son opcionales:** todo lo que abren F1 y F2 también está en el menú universal.
+- **Personalizar:** **Menú universal › Usuario y configuración › Controles** permite:
   - elegir la convención occidental u oriental (confirmar con A o con B) o una propia;
   - elegir los símbolos (Xbox, PlayStation o Nintendo) y si navegar con la cruceta, el stick o ambos;
   - **reasignar cada atajo** a otro botón y otra tecla: pulsa el botón del atajo y después el botón o la tecla nuevos; Esc cancela.
@@ -123,15 +129,21 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 ## 8. Windows
 
 - **Menú universal (Menú / F6, o botón Guía):**
-  - buscar, biblioteca de juegos, música y opciones de la interfaz (dentro de una interfaz);
-  - cambiar de interfaz;
-  - usuario y ajustes;
-  - aplicaciones externas;
-  - audio y volumen;
-  - monitor;
-  - ajustes de Windows, con los planes de energía;
-  - ir al escritorio;
-  - salir y energía.
+  - **Forma:** un panel a la derecha de la pantalla, sobre la interfaz oscurecida. La música sigue sonando.
+  - **Navegación:** cada sección se abre en el mismo panel; B / Esc o ← vuelven a la sección anterior con la misma opción seleccionada, y Menú / F6 lo cierra.
+  - **Secciones, por orden:**
+    1. Cambiar de interfaz.
+    2. Biblioteca de juegos: administrar, importar, metadatos en lote, estadísticas y organización.
+    3. Música: pausar, siguiente, anterior, reproducción actual, bandas sonoras, álbumes, listas y favoritos.
+    4. Buscar.
+    5. Opciones de interfaz: las de la interfaz activa.
+    6. Usuario y configuración: usuarios y perfiles, interfaces, pantalla y accesibilidad, controles, emuladores, metadatos, recursos gráficos, almacenamiento y sistema (respaldo, repetir asistente, acerca de).
+    7. Aplicaciones.
+    8. Ajustes rápidos: audio, monitor y ajustes de Windows.
+    9. Descargas.
+    10. Ir al escritorio.
+    11. Salir y energía (siempre con confirmación).
+- **Opciones del juego (Y / O):** muestran el juego (imagen, plataforma, tienda, estado) y sus acciones: jugar, inspeccionar, ficha, imágenes y modelo 3D, tráilers, banda sonora, favoritos, organizar, ajustes del juego y eliminar de la biblioteca. **Eliminar de la biblioteca** pide confirmación y no desinstala el juego ni toca sus archivos.
 - **Modo consola** (en los ajustes o con el acceso «modo consola»):
   - abre el launcher a pantalla completa y oculta la barra de tareas;
   - al cerrar el launcher, la barra vuelve, aunque el programa haya fallado o Explorer se haya reiniciado.
@@ -166,7 +178,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 
 ## 12. Acerca de y licencias
 
-**Perfiles locales › Acerca de** muestra:
+**Menú universal › Usuario y configuración › Sistema › Acerca de** muestra:
 
 - la versión;
 - los créditos;
@@ -187,17 +199,17 @@ En **Recursos del juego → Editar imagen** puedes recortar, girar, escalar y aj
 
 Selecciona una **Carátula completa** y elige **Dividir carátula** para obtener portada, lomo y contraportada. Revisa la propuesta, ajusta ambos cortes si hace falta y guarda las tres piezas. La carátula completa se conserva.
 
-En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil, cuándo descargar y cuánto queda por descargar de los enlaces en cola que ya informaron su tamaño. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
+En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil, cuándo descargar y cuánto queda por descargar de los enlaces en cola que ya informaron su tamaño. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Menú universal › Descargas**.
 
-En **Perfiles locales → Almacenamiento**, la caché de presentación muestra su tamaño por separado. Puedes vaciarla para recuperar espacio. La aplicación vuelve a generar las vistas cuando las necesita.
+En **Menú universal › Usuario y configuración › Almacenamiento**, la caché de presentación muestra su tamaño por separado. Puedes vaciarla para recuperar espacio. La aplicación vuelve a generar las vistas cuando las necesita.
 
 En unidades compatibles con la compresión de Windows, los recursos administrados nuevos se comprimen automáticamente sin cambiar su contenido. **Almacenamiento** indica el ahorro cuando Windows lo reporta.
 
-**Perfiles locales → Almacenamiento → Optimizar recursos guardados** reduce copias existentes cuando hay ahorro. **Preferir compresión portátil** usa la compresión interna de Project Launcher incluso en NTFS. La aplicación también recurre a ella si Windows rechaza la compresión nativa.
+**Usuario y configuración → Almacenamiento → Optimizar recursos guardados** reduce copias existentes cuando hay ahorro. **Preferir compresión portátil** usa la compresión interna de Project Launcher incluso en NTFS. La aplicación también recurre a ella si Windows rechaza la compresión nativa.
 
 Para un juego importado desde Steam, abre **Recursos del juego → Buscar arte local de Steam**. Puedes revisar imágenes de la caché y elegir cuáles copiar a los tipos habilitados que todavía están vacíos.
 
-**Perfiles locales → Región del arte** establece la preferencia global para el arte de Steam. Desde **Recursos del juego → Región del arte de este juego** puedes elegir una excepción o volver a heredar el ajuste global.
+**Menú universal › Usuario y configuración › Recursos gráficos › Región del arte** establece la preferencia global para el arte de Steam. Desde **Recursos del juego → Región del arte de este juego** puedes elegir una excepción o volver a heredar el ajuste global.
 
 En **Recursos del juego → Buscar imágenes en Commons** puedes buscar por título o escribir `File:` seguido del nombre exacto. Abre la ficha para revisar la imagen y su licencia, elige el tipo de recurso y añádela a la cola. La búsqueda inicial admite PNG, JPEG y WebP con licencia CC0. En modo bajo demanda, inicia la descarga desde **Descargas de recursos**.
 
@@ -213,6 +225,6 @@ En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coinci
 
 En Cuadrícula, Librero y XMB, **Confirmar** inicia el juego seleccionado. **Opciones del juego** (Y / O) → **Ficha, recursos y ajustes del juego** abre la ficha del juego, donde **Jugar** es la primera acción. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
 
-**Perfiles locales → Estadísticas de juego** muestra el tiempo observado y las partidas del perfil activo por plataforma, los juegos más jugados y las partidas recientes. En la ficha, **Historial de partidas** lista las sesiones de ese juego. Las partidas sin duración medible se cuentan aparte.
+**Menú universal › Biblioteca de juegos › Estadísticas** muestra el tiempo observado y las partidas del perfil activo por plataforma, los juegos más jugados y las partidas recientes. En la ficha, **Historial de partidas** lista las sesiones de ese juego. Las partidas sin duración medible se cuentan aparte.
 
-Para jugar ROM e imágenes de disco, añade tus emuladores ya instalados en **Perfiles locales → Emuladores**: nombre, ejecutable, argumentos (`{rom}` es la ruta del juego) y plataformas. Cada plataforma puede tener varios emuladores y uno predeterminado. En la ficha de una ROM, **Emulador del juego** permite elegir otro emulador y argumentos propios para ese juego.
+Para jugar ROM e imágenes de disco, añade tus emuladores ya instalados en **Menú universal › Usuario y configuración › Emuladores**: nombre, ejecutable, argumentos (`{rom}` es la ruta del juego) y plataformas. Cada plataforma puede tener varios emuladores y uno predeterminado. En la ficha de una ROM, **Emulador del juego** permite elegir otro emulador y argumentos propios para ese juego.

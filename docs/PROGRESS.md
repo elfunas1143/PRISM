@@ -595,3 +595,23 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - escalado de las piezas de tamaño fijo (R3, R5, R6, R17).
 - **Siguiente paso:** esperar la revisión de R1 y las especificaciones de R2.
 
+### 2026-12-08 · Rediseño, fase R2 (Claude Code)
+
+- **Detalle:** [redesign/R2.md](redesign/R2.md) y [redesign/REDESIGN_PROGRESS.md](redesign/REDESIGN_PROGRESS.md).
+- **Hecho:**
+  - identidad universal inspirada en PS5;
+  - menú lateral derecho del 35 % con 11 secciones y submenús en pila;
+  - «Perfiles locales» eliminada, con sus funciones reubicadas;
+  - B y Esc sin acción en el nivel principal;
+  - asistente separado del selector de perfiles;
+  - opciones del videojuego con encabezado;
+  - confirmaciones y avisos comunes;
+  - F1 y F2 como accesos alternativos;
+  - versión instalada con datos en LocalAppData y traslado seguro;
+  - corregida la restauración intermitente de respaldos (P-R0-06).
+- **Pruebas (Windows 11, verificadas):**
+  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando de 644 comprobaciones sin ventana y en escritorio, Windows y WebView2;
+  - `InstallerTest.ps1` correcto;
+  - `Package.ps1` correcto (`build/portable-4e9f18df`): el portable resuelve `user-data` sin escribir en ella.
+- **Pendiente:** prueba con un mando físico y con monitores mayores de 1080p; diálogos de Godot restantes (R12).
+- **Siguiente paso:** esperar la revisión de R2 y las especificaciones de R3.

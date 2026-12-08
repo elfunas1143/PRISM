@@ -82,6 +82,68 @@ Decisiones aprobadas por el usuario durante la etapa de rediseño (R0–R18). La
 - **Dónde quedan sus funciones:** en el menú universal y en los atajos (R1.md, apartado 3).
 - **Indicaciones de controles:** son discretas y propias de cada interfaz.
 
+### D-R2-01 · Identidad visual universal inspirada en PlayStation 5
+
+- **Decisión del usuario:** los menús y ventanas universales tienen una identidad propia, oscura, con transparencias moderadas, fondo desenfocado, iconos con texto y selección clara, idéntica sobre las tres interfaces.
+- **Implementación:** `LauncherStyles.UniversalTheme`, `UniversalIcons` (SVG propios, sin emojis), `UniversalRow`, `SelectionIndicator` y `UniversalBackdrop` (R2.md, apartado 2).
+
+### D-R2-02 · Menú universal como panel lateral derecho con 11 secciones
+
+- **Decisión del usuario:** panel del 35 % del ancho a toda la altura, con este orden: Cambiar de interfaz, Biblioteca de juegos, Música, Buscar, Opciones de interfaz, Usuario y configuración, Aplicaciones, Ajustes rápidos (Audio, Monitor, Ajustes de Windows), Descargas, Ir al escritorio, Salir y energía.
+- **Submenús:** en el mismo panel, con una pila y la selección restaurada al regresar.
+- **Animaciones:** 250 / 200 / 150 / 180 / 150 / 100 ms.
+
+### D-R2-03 · Eliminación de «Perfiles locales»
+
+- **Decisión del usuario:** la pantalla deja de existir como menú de navegación; sus funciones se reubican según la tabla de R2.md, apartado 4.
+- **Decisiones propias documentadas:**
+  - «Activar o desactivar interfaces» va a Usuario y configuración → Interfaces;
+  - «Recursos por interfaz» va a Recursos gráficos;
+  - «Pantalla y accesibilidad» es una entrada propia de Usuario y configuración;
+  - las colecciones y carpetas se organizan desde «Organización y colecciones» de la Biblioteca, que lleva a las opciones de interfaz, porque no existe un administrador de colecciones independiente.
+
+### D-R2-04 · Regresar en el nivel principal no hace nada
+
+- **Decisión del usuario:** B, Círculo y Esc no abren ningún menú ni abandonan la interfaz en el nivel principal de Cuadrícula, Librero y XMB.
+
+### D-R2-05 · Asistente, selector de perfiles y ajustes separados
+
+- **Decisión del usuario:**
+  - el asistente aparece solo en la primera configuración o al repetirlo desde Ajustes → Sistema;
+  - en los demás inicios se muestra siempre un selector de perfiles sencillo;
+  - un perfil nuevo no repite la configuración global.
+- **Implementación:** la configuración se considera completada si existe algún perfil; no hace falta cambiar el esquema.
+
+### D-R2-06 · Opciones del videojuego con solo acciones del juego
+
+- **Decisión del usuario:** 10 acciones en orden (Jugar … Eliminar de la biblioteca), sin opciones generales.
+- **Eliminar de la biblioteca:** pide confirmación con Cancelar por defecto y explica que no desinstala.
+
+### D-R2-07 · F1 y F2 como atajos alternativos del menú
+
+- **Decisión del usuario:** F1 no debe llevar a la pantalla antigua, y F2 puede conservarse si cambia de interfaz.
+- **Implementación:**
+  - F1 / paleta 1 abren el menú en Usuario y configuración;
+  - F2 / paleta 2 lo abren en Cambiar de interfaz;
+  - ninguna función depende de las paletas.
+
+### D-R2-08 · Datos de la versión instalada en LocalAppData
+
+- **Decisión del usuario:** la versión instalada guarda sus datos en una ubicación persistente de Windows, preferiblemente LocalAppData.
+- **Implementación:**
+  - el marcador `project-launcher-install.ini` identifica la instalación;
+  - los datos van a `%LOCALAPPDATA%\Project Launcher\data`;
+  - una instalación anterior se traslada una sola vez, sin sobrescribir ni borrar nada.
+- **Sin cambios:** el portable de distribución y las compilaciones de desarrollo.
+
+### D-R2-09 · Conservar las copias antiguas
+
+- **Decisión del usuario:** se conservan por ahora `build/portable-90c015fc/data`, `build/portable-d036bd01/data` y los respaldos de R0 y R1. No se limpia `build/` en general.
+
 ### Nota sobre D-R0-01 y D-R0-02
 
-Para reactivar las funciones suspendidas, ten en cuenta que el menú universal tiene ahora 12 entradas dentro de una interfaz y 8 fuera. La regresión comprueba el orden de las 12 en `ProfilesScreen.Smoke.cs`, en el bucle universal sobre las tres interfaces.
+Desde R2, las entradas suspendidas solo aparecen en el menú si se activa su interruptor:
+- «Contenido comunitario» va antes de Descargas, con `LauncherFeatures.CommunityContent`;
+- «Rendimiento» va al final de Ajustes rápidos, con `LauncherFeatures.PerformanceMonitor`.
+
+La regresión comprueba las 11 secciones sin ellas.

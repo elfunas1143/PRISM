@@ -2,43 +2,50 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R1 cerrada**, pendiente de la revisión del usuario. El usuario pidió detenerse al terminarla: no empezar R2 sin su autorización y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R2 cerrada**, pendiente de la revisión del usuario. El usuario pidió detenerse al terminarla: no empezar R3 sin su autorización y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
-- **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md), [R0](redesign/R0.md) y [R1](redesign/R1.md).
-- **Última tarea completada:** R1 (estructura visual general y navegación). R0 fue aprobada por el usuario.
-  - `Test.ps1 -Desktop`: 230/230 .NET, motor, regresión de mando sin ventana y en escritorio (incluidas las resoluciones), Windows y WebView2 correctos.
-  - Portable `build/portable-68277225/ProjectLauncher.exe`: arranque, motor y regresión correctos; resuelve `user-data` sin copiar datos.
-  - Capturas de R1 en `docs/redesign/screenshots/R1/`.
-- **Commits de R1:** `491084d`, `797f167`, `4ac8542`, `461218e` y `065c862` (documentación). Sin push.
+- **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md), [R1](redesign/R1.md) y [R2](redesign/R2.md).
+- **Última tarea completada:** R2 (menú universal y ventanas flotantes). R0 y R1 fueron aprobadas por el usuario.
+  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando sin ventana y en escritorio (644 comprobaciones, con las resoluciones), Windows y WebView2 correctos.
+  - `InstallerTest.ps1` correcto.
+  - Portable `build/portable-4e9f18df/ProjectLauncher.exe`: generado y verificado contra `user-data` sin escribir en ella; con una copia aislada arranca en el selector con 1 perfil y 25 juegos.
+  - Capturas de R2 en `docs/redesign/screenshots/R2/`.
+- **Commits de R2:** ver R2.md, apartado «Commits». Sin push.
 - **Tarea en desarrollo:** ninguna.
-- **Siguiente tarea exacta:** esperar la revisión de R1 y la autorización y especificaciones de R2 (menú universal y ventanas flotantes).
+- **Siguiente tarea exacta:** esperar la revisión de R2 y la autorización y especificaciones de R3 (Cuadrícula iiSU).
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).
-  - Respaldo previo a la migración: `backups/R1-pre-migration-20261208/`.
-  - Las copias antiguas en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` no se borran sin autorización (P-R1-02).
+  - Versión instalada: `%LOCALAPPDATA%\Project Launcher\data` (marcador `project-launcher-install.ini`). Portable de distribución: `data` junto al ejecutable.
+  - **Conservar sin borrar** (decisión D-R2-09): `build/portable-90c015fc/data`, `build/portable-d036bd01/data`, `backups/R0-pre-redesign-20261208/`, `backups/R1-pre-migration-20261208/` y cualquier otro respaldo. No limpiar `build/` en general. No usar nunca las copias antiguas para sobrescribir `user-data`.
   - **Nunca** se lanza una prueba automática sin `PROJECT_LAUNCHER_DATA`: el programa se niega con el código 2.
   - No ejecutes dos instancias sobre `user-data`.
-- **Arquitectura nueva de R1** (detalle en R1.md):
-  - `ProfilesScreen.Shell.cs`: `BeginInterface`, `RegisterInterface(InterfaceContext)`, atajos universales, buscador, «GameOptions», indicaciones `_hintBar` y `RestoreFocus`.
-  - `WindowLayer.cs`: pila de ventanas y validación del foco.
-  - `LauncherStyles.cs`: estilos Grid, Shelf, Xmb y Universal, y `UniversalTheme`.
-  - Las ventanas anidadas se crean con `CreatePreferencesDialog(..., over: ventanaExterior)`.
-- **Atajos aprobados** (D-R1-02):
-  - A jugar · X / I inspeccionar · Y / O opciones del juego · View / F3 buscar · Menu / F6 menú universal (guía como alternativa) · B volver;
-  - F1 y paleta 1: menú del launcher; F2 y paleta 2: selector de interfaz; F5: música.
+- **Arquitectura universal de R2** (detalle en R2.md):
+  - `UniversalKit.cs`: iconos SVG, duraciones, fondo desenfocado único (CanvasLayer 45) e indicador de selección.
+  - `UniversalRow.cs`: la fila de menús y ventanas. Su altura se pasa a `CustomMinimumSize`, porque un `Button` no consulta `_GetMinimumSize`.
+  - `ProfilesScreen.UniversalMenu.cs`: el panel lateral, con `MenuEntry` y `MenuStep` y una pila de páginas. `ReturnToLauncher` y `_menuReturn` devuelven las pantallas completas al menú.
+  - `ProfilesScreen.GameOptions.cs`, `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`) y `ProfilesScreen.ProfileSelector.cs`.
+  - `CreateUniversalWindow` y `CreatePreferencesDialog` en `ProfilesScreen.PreferenceDialogs.cs`: una ventana nueva se anida sola sobre la activa.
+  - Cada interfaz declara sus opciones en `InterfaceContext.InterfaceActions`.
+- **Atajos** (D-R1-02 y R2):
+  - A jugar · X / I inspeccionar · Y / O opciones del juego · View / F3 buscar · Menu / F6 menú universal · B volver (sin acción en el nivel principal);
+  - F1 y paleta 1: menú en Usuario y configuración; F2 y paleta 2: menú en Cambiar de interfaz; F5: música.
+- **«Perfiles locales» eliminada.** Sus funciones están en el menú (tabla en R2.md, apartado 4).
 - **Punto de restauración:** etiqueta local `pre-redesign-r0` → `3818753`.
-- **Suspendidos por el usuario** (D-R0-01, D-R0-02): contenido comunitario y monitorización de rendimiento, mediante `LauncherFeatures`. Siguen ocultos tras R1.
+- **Suspendidos por el usuario** (D-R0-01, D-R0-02): contenido comunitario y monitorización de rendimiento, mediante `LauncherFeatures`. Siguen ocultos tras R2; el menú solo añade sus entradas si se reactivan.
 - **Problemas abiertos:** [REDESIGN_PENDING](redesign/REDESIGN_PENDING.md):
-  - 0xC0000409 del controlador AMD al cerrar;
-  - restauración intermitente;
+  - 0xC0000409 del controlador AMD al cerrar (P-R0-05);
   - escalado solo del texto (P-R1-04);
   - encuadre del Librero (P-R1-05);
-  - sin prueba con mando físico (P-R1-03).
+  - diálogos de Godot restantes (P-R2-02);
+  - sin prueba con mando físico ni monitores mayores (P-R1-03, P-R2-05).
+  - La restauración intermitente (P-R0-06) quedó corregida en R2.
 - **Lecciones:**
   - En Windows PowerShell 5.1, redirigir dentro de PowerShell (`*>`, `2>&1`) la salida de `Test.ps1` o `Package.ps1` convierte los avisos de Godot en errores. Redirigir desde fuera: `powershell -NoProfile -File scripts/Test.ps1 -Desktop > log 2>&1`.
-  - La regresión en escritorio genera las capturas de R1 si se define `PROJECT_LAUNCHER_CAPTURE_DIR`.
+  - Comprueba siempre que `Build.ps1` terminó sin errores. Si la compilación falla, las pruebas siguientes usan el ejecutable anterior.
+  - La regresión en escritorio genera las capturas si se define `PROJECT_LAUNCHER_CAPTURE_DIR`. También escribe ahí capturas antiguas (r1-*, shelf-*, xmb-*); en `screenshots/R2` solo se guardan las `r2-*`.
+  - Revisa las capturas: los textos de las filas solapadas no hacían fallar ninguna prueba hasta que se añadió la comprobación de apilado.
   - La regresión deja el perfil de prueba en alto contraste con símbolos Nintendo; las capturas cambian temporalmente a la apariencia normal y a los símbolos Xbox.
 
 ## Estado final de las fases originales (al cerrar la fase 12)
@@ -184,7 +191,7 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de R0. Revisar `git status` al empezar.
+Ninguno al cierre de R2. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
