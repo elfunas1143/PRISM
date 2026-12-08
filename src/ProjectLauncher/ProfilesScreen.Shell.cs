@@ -177,8 +177,11 @@ public partial class ProfilesScreen
             return;
         if (below is not null && IsInstanceValid(below) && below.Visible)
         {
+            // The window's own handler gave the focus back to its opener; otherwise the selection the window below
+            // had when it was covered, then its first control.
+            var held = HeldFocus(below);
             if (!WindowLayer.CanTakeFocus(below.GuiGetFocusOwner()))
-                WindowLayer.FirstFocusable(below)?.GrabFocus();
+                (held ?? WindowLayer.FirstFocusable(below))?.GrabFocus();
         }
         else if (_windowLayer.Count == 0 && !WindowLayer.CanTakeFocus(GetViewport().GuiGetFocusOwner()))
             RestoreFocus(opener);
@@ -224,9 +227,22 @@ public partial class ProfilesScreen
     /// Keeps the hints inside narrow windows: first the words go (the keys stay, with the word as a tooltip), then the
     /// first hints, so the menu and search hints at the end always remain.
     /// </summary>
+    private const float HintRoomBesideMenu = 240;
+
     private void FitHints()
     {
-        float room = GetViewportRect().Size.X - 48;
+        // Under a window opened from the side menu, the panel would cover the hints of that window: they move left
+        // of the panel, over the dimmed interface.
+        // In a window so small that the panel covers it all there is no room beside it, and the hints are left out
+        // (the window's own buttons remain).
+        float covered = _menu is { Closing: false } menu && IsInstanceValid(menu.Dialog) && menu.Dialog.Visible ? MenuWidth(GetWindow().Size) : 0;
+        _hintBar.OffsetRight = -24 - covered;
+        float room = GetViewportRect().Size.X - 48 - covered;
+        if (covered > 0 && room < HintRoomBesideMenu)
+        {
+            _hintBar.Visible = false;
+            return;
+        }
         var items = _hintBar.GetChildren().OfType<HBoxContainer>().ToList();
         foreach (var item in items)
         {

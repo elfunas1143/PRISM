@@ -84,9 +84,11 @@ public static class LauncherStyles
         theme.SetTypeVariation("UniversalPanel", "Panel");
         theme.SetTypeVariation("UniversalSide", "Panel");
         theme.SetTypeVariation("SelectionIndicator", "Panel");
-        theme.SetFontSize("font_size", "UniversalHeader", (int)Math.Round(font * 1.4));
-        theme.SetFontSize("font_size", "UniversalCaption", Math.Max(11, (int)Math.Round(font * 0.8)));
-        theme.SetFontSize("font_size", "UniversalRow", font);
+        // Slightly larger than the interfaces' text, for a television at a distance; it grows with the text size of
+        // the accessibility settings, which scales the base font.
+        theme.SetFontSize("font_size", "UniversalHeader", (int)Math.Round(font * 1.55));
+        theme.SetFontSize("font_size", "UniversalCaption", Math.Max(12, (int)Math.Round(font * 0.9)));
+        theme.SetFontSize("font_size", "UniversalRow", (int)Math.Round(font * 1.15));
         if (highContrast)
         {
             theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
@@ -104,9 +106,9 @@ public static class LauncherStyles
         var white = (float alpha) => new Color(1, 1, 1, alpha);
         // Windows draw their own rounded panel inside a transparent popup, so the panel fades with the content.
         theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
-        var panel = Flat(style.Panel, 1, white(0.09f), 20, 0);
-        panel.ShadowColor = new Color(0, 0, 0, 0.45f);
-        panel.ShadowSize = 24;
+        // No drop shadow: the popup clips it to its rectangle, which left dark squares around the rounded corners.
+        // A faint border separates the panel instead, and the dimmed window underneath (R2) sets the active one apart.
+        var panel = Flat(style.Panel, 1, white(0.12f), 20, 0);
         theme.SetStylebox("panel", "UniversalPanel", panel);
         var side = Flat(new Color(0.045f, 0.055f, 0.08f, 0.9f), 0, white(0.08f), 0, 0);
         side.BorderWidthLeft = 1;

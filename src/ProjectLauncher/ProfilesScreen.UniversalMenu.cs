@@ -208,7 +208,7 @@ public partial class ProfilesScreen
     {
         int font = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
         float reference = Math.Min(viewport.X, viewport.Y * 16f / 9f) * 0.35f;
-        float readable = font * 24;
+        float readable = font * 28;
         return Math.Min(viewport.X, Math.Max(reference, readable));
     }
 

@@ -2135,7 +2135,20 @@ public partial class ProfilesScreen
             Require(InDialog<OptionButton>("AudioPanel", "AudioDevice").ItemCount >= 1, "the launcher's output device can be chosen");
             InDialog<Button>("AudioPanel", "AudioMixer").EmitSignal(BaseButton.SignalName.Pressed);
             Require(opened.Contains("mixer"), "the Windows mixer opens");
+            // R2: only the active window looks active: the menu under the audio window is dimmed, shows no selection
+            // and hides its control hints; the hints of the window take their place.
+            await Frame();
+            var under = _menu!;
+            Require(under.Root.Modulate.R < 0.8f && under.Dialog.GuiGetFocusOwner() is null && !under.Indicator.Visible && !under.Hints.Visible
+                , $"the menu under a window is dimmed, without selection or hints ({under.Root.Modulate}, {under.Dialog.GuiGetFocusOwner()?.Name})");
+            bool roomBeside = under.Side.GetGlobalRect().Position.X - 48 >= HintRoomBesideMenu;
+            Require(roomBeside ? _hintBar.Visible && _hintBar.GetChildCount() > 0 && _hintBar.GetGlobalRect().End.X <= under.Side.GetGlobalRect().Position.X + 1
+                    : !_hintBar.Visible,
+                $"the hints of the window show beside the menu panel, not under it ({_hintBar.GetGlobalRect()}, {under.Side.GetGlobalRect()})");
             await Close("AudioPanel");
+            await Frame();
+            Require(under.Root.Modulate.R > 0.99f && under.Dialog.GuiGetFocusOwner()?.Name == "UniversalAudio" && under.Indicator.Visible && under.Hints.Visible
+                && !_hintBar.Visible, "closing the window brings the menu back to full brightness with Audio selected and its hints");
 
             // Performance: suspended for the user (R0). Its preserved code is still checked with the switch on.
             ShowPerformance(null);
@@ -4210,15 +4223,13 @@ public partial class ProfilesScreen
             await Frame();
             await Frame();
             var focus = GetViewport().GuiGetFocusOwner();
-            var organize = FrontInterface()!.InterfaceActions!(FrontInterface()!.Surface).Game.Count > 0;
             await PressKey(Key.O);
             var window = Dialog("GameOptions");
             string[] rows = [.. FindChildrenIn<Button>(window).Where(button => button.Visible && button.Name.ToString().StartsWith("GameOptions", StringComparison.Ordinal))
                 .Select(button => button.Name.ToString())];
-            // Organise appears only when the interface has an organisation action for the game (here, without folders, none).
+            // Organise is there for every game, even in a Grid without folders: adding to a collection works everywhere.
             Require(rows.SequenceEqual(new[] { "GameOptionsPlay", "GameOptionsInspect", "GameOptionsDetails", "GameOptionsResources", "GameOptionsVideos",
-                    "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsOrganize", "GameOptionsSettings", "GameOptionsRemove" }
-                    .Where(row => organize || row != "GameOptionsOrganize")),
+                    "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsOrganize", "GameOptionsSettings", "GameOptionsRemove" }),
                 $"the game options offer the approved actions in order ({string.Join(", ", rows)})");
             Require(FindChildrenIn<Label>(window).Any(label => label.Text == "Options fixture")
                 && !FindChildrenIn<Button>(window).Any(button => button.Text.Contains(T("Buscar", "Search"), StringComparison.Ordinal)
@@ -4228,14 +4239,29 @@ public partial class ProfilesScreen
             await Frame();
             var optionRows = FindChildrenIn<UniversalRow>(window).Where(row => row.Visible).ToArray();
             Require(Stacked(optionRows), $"the game options rows are laid out one below the other ({string.Join(", ", optionRows.Select(row => row.GetGlobalRect()))})");
+            // Organise: without any collection yet, adding the game to one creates it with the game inside.
+            InWindow<Button>(window, "GameOptionsOrganize").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var organizeWindow = Dialog("GameOrganize");
+            var addRow = FindChildrenIn<UniversalRow>(organizeWindow).SingleOrDefault(row => row.Title == T("Añadir a una colección…", "Add to a collection…"));
+            Require(addRow is not null, "organising the game offers adding it to a collection");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Active == window, "Back returns from organising to the game options");
+            Require(InWindow<Button>(window, "GameOptionsOrganize").HasFocus(), "the game options select Organise again");
             InWindow<Button>(window, "GameOptionsRemove").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             var confirm = Dialog("GameRemoveConfirm");
             Require(InWindow<Button>(confirm, "Cancel").HasFocus()
                 && InWindow<Label>(confirm, "ConfirmMessage").Text.Contains(T("no se desinstala", "not uninstalled"), StringComparison.OrdinalIgnoreCase),
                 "removing asks with Cancel selected and says the game is not uninstalled");
+            var optionsContent = window.GetChildren().OfType<Control>().First();
+            Require(optionsContent.Modulate.R < 0.8f && window.GuiGetFocusOwner() is null && _backdropShown && AllPopups().Count(panel => panel.Name == "UniversalBackdrop") == 0
+                && GetTree().Root.FindChildren("UniversalBackdrop", "", true, false).Count == 1,
+                "under the confirmation the game options are dimmed and show no selection, with a single blur");
             await Tap((JoyButton)_controls.Back);
             await Until(() => _windowLayer.Active == window, "cancelling returns to the game options");
+            Require(optionsContent.Modulate.R > 0.99f && InWindow<Button>(window, "GameOptionsRemove").HasFocus(),
+                "the game options come back at full brightness with Remove selected");
             await Tap((JoyButton)_controls.Back);
             await Until(() => _windowLayer.Count == 0, "Back closes the game options");
             Require(GetViewport().GuiGetFocusOwner() == focus && Present(), "the selection is restored and nothing was removed");

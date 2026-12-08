@@ -271,5 +271,44 @@ public partial class ProfilesScreen
         if (_hintLayer is not null)
             _hintLayer.Layer = active is not null ? 46 : 5;
         _hintBar.Visible = !menu;
+        UpdateWindowStack(active);
+        FitHints();
     }
+
+    /// <summary>The selection a window had when another opened over it, to give back when it is on top again.</summary>
+    private readonly Dictionary<ulong, Control> _heldFocus = [];
+
+    private const float InactiveWindowShade = 0.5f;
+
+    /// <summary>
+    /// Only the active window looks active (R2): the windows under it are dimmed and show no selection, and the
+    /// side menu hides its control hints while a window over it has the controls. The control each one had selected
+    /// is kept and selected again when it is on top once more.
+    /// </summary>
+    private void UpdateWindowStack(Window? active)
+    {
+        foreach (var window in _windowLayer.Windows)
+        {
+            bool on = window == active;
+            foreach (var content in window.GetChildren().OfType<Control>())
+            {
+                float shade = on ? 1f : InactiveWindowShade;
+                content.Modulate = new Color(shade, shade, shade, content.Modulate.A);
+            }
+            if (_menu is { } menu && window == menu.Dialog && IsInstanceValid(menu.Hints))
+                menu.Hints.Visible = on;
+            if (!on && window.GuiGetFocusOwner() is { } focused && window.IsAncestorOf(focused))
+            {
+                _heldFocus[window.GetInstanceId()] = focused;
+                focused.ReleaseFocus();
+            }
+        }
+        foreach (ulong id in _heldFocus.Keys.ToArray())
+            if (!IsInstanceIdValid(id) || InstanceFromId(id) is not Window { Visible: true })
+                _heldFocus.Remove(id);
+    }
+
+    /// <summary>The control <paramref name="window"/> had selected before another window covered it, if it still can take the focus.</summary>
+    private Control? HeldFocus(Window window) =>
+        _heldFocus.Remove(window.GetInstanceId(), out var held) && WindowLayer.CanTakeFocus(held) ? held : null;
 }

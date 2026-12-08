@@ -34,6 +34,16 @@ public sealed class WindowLayer
         }
     }
 
+    /// <summary>The open windows, the outermost first and the active one last.</summary>
+    public IReadOnlyList<Window> Windows
+    {
+        get
+        {
+            Prune();
+            return _open.Select(entry => entry.Window).ToArray();
+        }
+    }
+
     /// <summary>Names the control a window is opened from, before it is shown.</summary>
     public void Declare(Window window, Control? opener) => _declaredOpeners[window.GetInstanceId()] = opener;
 

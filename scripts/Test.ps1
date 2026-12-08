@@ -1,4 +1,4 @@
-﻿param([switch]$Desktop)
+﻿param([switch]$Desktop, [int]$ControllerTimeoutMinutes = 30)
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
 New-Item -ItemType Directory -Force $BuildRoot | Out-Null
@@ -10,8 +10,17 @@ function Test-Controller([switch]$Windowed) {
         $controllerLog = Join-Path $BuildRoot $name
         $arguments = @('--path', $LauncherRoot, '--quit-after', '6000', '--log-file', $controllerLog, '--', '--controller-smoke')
         if (!$Windowed) { $arguments = @('--headless') + $arguments }
-        & $Godot @arguments
-        $code = $LASTEXITCODE
+        # A watchdog (R2): a run that stops writing for good (the windowed baseline of R2 stayed 28 minutes without
+        # progress, P-R2-06) ends with a clear error instead of blocking. Only this check's own Godot is stopped.
+        $quoted = $arguments | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }
+        $process = Start-Process -FilePath $Godot -ArgumentList $quoted -NoNewWindow -PassThru
+        $null = $process.Handle
+        if (!$process.WaitForExit($ControllerTimeoutMinutes * 60000)) {
+            & taskkill.exe /PID $process.Id /T /F | Out-Null
+            $last = if (Test-Path -LiteralPath $controllerLog) { (Get-Content -LiteralPath $controllerLog -Tail 3) -join ' | ' } else { '' }
+            throw "La prueba de mando no terminó en $ControllerTimeoutMinutes minutos y se detuvo su proceso. Últimas líneas: $last"
+        }
+        $code = $process.ExitCode
         if (!(Select-String -LiteralPath $controllerLog -SimpleMatch 'PROJECT_LAUNCHER_CONTROLLER_OK' -Quiet)) {
             throw "Falló la comprobación de mando, ratón y biblioteca (código $code)."
         }

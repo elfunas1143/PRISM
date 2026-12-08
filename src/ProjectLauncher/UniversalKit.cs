@@ -26,7 +26,8 @@ public static class UniversalIcons
         ["music"] = "<path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/>",
         ["interfaces"] = "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/>",
         ["options"] = "<path d=\"M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1\"/><circle cx=\"15\" cy=\"6\" r=\"2\"/><circle cx=\"9\" cy=\"12\" r=\"2\"/><circle cx=\"17\" cy=\"18\" r=\"2\"/>",
-        ["settings"] = "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1\"/>",
+        // A gear with eight teeth and a hub: the usual sign of settings.
+        ["settings"] = "<path d=\"M10.32 5.00 L10.55 2.31 L13.45 2.31 L13.68 5.00 L15.76 5.86 L17.83 4.12 L19.88 6.17 L18.14 8.24 L19.00 10.32 L21.69 10.55 L21.69 13.45 L19.00 13.68 L18.14 15.76 L19.88 17.83 L17.83 19.88 L15.76 18.14 L13.68 19.00 L13.45 21.69 L10.55 21.69 L10.32 19.00 L8.24 18.14 L6.17 19.88 L4.12 17.83 L5.86 15.76 L5.00 13.68 L2.31 13.45 L2.31 10.55 L5.00 10.32 L5.86 8.24 L4.12 6.17 L6.17 4.12 L8.24 5.86Z\"/><circle cx=\"12\" cy=\"12\" r=\"3.2\"/>",
         ["user"] = "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5\"/>",
         ["user-add"] = "<circle cx=\"10\" cy=\"8\" r=\"4\"/><path d=\"M2 21c0-4 3.6-6.5 8-6.5 1.6 0 3.1.3 4.3.9M19 14v6M16 17h6\"/>",
         ["apps"] = "<circle cx=\"6\" cy=\"6\" r=\"1.6\"/><circle cx=\"12\" cy=\"6\" r=\"1.6\"/><circle cx=\"18\" cy=\"6\" r=\"1.6\"/><circle cx=\"6\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"18\" cy=\"12\" r=\"1.6\"/><circle cx=\"6\" cy=\"18\" r=\"1.6\"/><circle cx=\"12\" cy=\"18\" r=\"1.6\"/><circle cx=\"18\" cy=\"18\" r=\"1.6\"/>",
@@ -111,10 +112,11 @@ public sealed partial class UniversalBackdrop : ColorRect
         shader_type canvas_item;
         uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
         uniform float amount : hint_range(0.0, 1.0) = 0.0;
-        uniform float dim : hint_range(0.0, 1.0) = 0.62;
+        uniform float dim : hint_range(0.0, 1.0) = 0.45;
         void fragment() {
-            float lod = amount * 3.2;
-            vec2 step = SCREEN_PIXEL_SIZE * 6.0 * amount;
+            // A moderate blur and dimming: the interface stays recognisable behind the windows.
+            float lod = amount * 2.2;
+            vec2 step = SCREEN_PIXEL_SIZE * 4.0 * amount;
             vec3 color = textureLod(screen_texture, SCREEN_UV, lod).rgb * 0.36;
             color += textureLod(screen_texture, SCREEN_UV + vec2(step.x, step.y), lod).rgb * 0.16;
             color += textureLod(screen_texture, SCREEN_UV + vec2(-step.x, step.y), lod).rgb * 0.16;
@@ -155,7 +157,7 @@ public sealed partial class UniversalBackdrop : ColorRect
     public void FadeTo(bool shown, double seconds, bool highContrast)
     {
         _tween?.Kill();
-        _material.SetShaderParameter("dim", highContrast ? 0.85f : 0.62f);
+        _material.SetShaderParameter("dim", highContrast ? 0.72f : 0.45f);
         float target = shown ? 1 : 0;
         if (shown)
             Visible = true;

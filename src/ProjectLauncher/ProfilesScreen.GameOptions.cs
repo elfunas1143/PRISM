@@ -70,7 +70,7 @@ public partial class ProfilesScreen
                 row.Title = current.Favorite ? T("Añadir a favoritos", "Add to favourites") : T("Quitar de favoritos", "Remove from favourites");
                 row.IconName = current.Favorite ? "star" : "star-filled";
             }, keepOpen: true);
-        var organize = context.InterfaceActions?.Invoke(context.Surface).Game ?? [];
+        var organize = GameOrganizeActions(context, game);
         if (organize.Count > 0)
             Item("GameOptionsOrganize", "move", T("Organizar videojuego", "Organise game"),
                 row => ShowGameActionList("GameOrganize", T("Organizar videojuego", "Organise game"), organize, row),
@@ -83,7 +83,36 @@ public partial class ProfilesScreen
 
         indicator.Scope = window.Scroll;
         SetFocusCycle(rows);
-        OpenPreferencesDialog(dialog, new Vector2I(560, 760), rows[0]);
+        OpenPreferencesDialog(dialog, new Vector2I(600, 960), rows[0]);
+    }
+
+    /// <summary>
+    /// How the game can be organised from its options: what the interface offers for it (move it, its folder, its
+    /// presentation, leaving the collection shown) plus adding it to a collection, which every game of the library
+    /// can do in every interface. Without collections yet, that option creates one with the game in it.
+    /// </summary>
+    private List<(string Text, Action Run)> GameOrganizeActions(InterfaceContext context, GameEntry game)
+    {
+        var organize = (context.InterfaceActions?.Invoke(context.Surface).Game ?? []).ToList();
+        string add = T("Añadir a una colección…", "Add to a collection…");
+        if (organize.Any(item => item.Text == add))
+            return organize;
+        long profileId = context.Profile.Id;
+        organize.Add((add, () =>
+        {
+            var opener = GetViewport().GuiGetFocusOwner() ?? context.Surface;
+            var reopen = context.ReturnToSelection();
+            var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic).ToArray();
+            if (manual.Length > 0)
+                ShowAddToCollection(profileId, opener, game, manual, reopen);
+            else
+                ShowCollectionEditor(profileId, opener, null, id =>
+                {
+                    _database.UserCollections.Add(profileId, id, game.Id);
+                    reopen();
+                });
+        }));
+        return organize;
     }
 
     /// <summary>The header of a game window: its cover or icon, the title, the real platform, the store and its state.</summary>
