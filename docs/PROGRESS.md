@@ -517,3 +517,22 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - Windows 10.
   - El volumen por aplicación en Windows estable.
   - La clave y el canal de publicación (decisión del usuario).
+
+### 2026-12-07 · Fase 11: paquetes comunitarios, editor y modelos (F11-01 a F11-12). Cierre
+
+- **Commits cef1148, 266bb0d y siguientes, esquema 33:**
+  - Paquetes `.plpack` validados (SafeArchive, manifiesto, glTF, imágenes y widgets) e instalados de forma atómica, con activación, dependencias y desinstalación.
+  - Elección de TV, tornamesa, modelos por formato y plantillas.
+  - Materiales del Librero.
+  - Widgets declarativos en vivo en la Cuadrícula y el Librero.
+  - Editor de widgets con mando, con exportación.
+  - Paquete oficial CC0 generado por código e instalado por la versión portable.
+- **Pruebas (Windows 11):**
+  - `Test.ps1 -Desktop`: 220/220 .NET, 16 de ellas en `CommunityPackageTests`.
+  - Regresión de mando correcta sin ventana y en escritorio, con `CheckCommunityPackages` y un modelo de caja desde un paquete en la inspección.
+  - Portable `build/portable-dfb71b9c` correcto, con el paquete oficial instalado al arrancar.
+- **Hallazgos:**
+  - Reabrir la lista de paquetes chocaba con el nombre del diálogo que se cerraba.
+  - Cerrar en modo de generación del paquete oficial desconectaba una señal que nunca se había conectado.
+  - En una ejecución del portable falló una vez la restauración de un respaldo con una `SqliteException`; no se reprodujo después. Ahora el aviso registra el código de SQLite (ver TECHNICAL_PENDING).
+- **Pendiente:** la calidad artística de los modelos (fase 12) y la revisión visual del usuario.

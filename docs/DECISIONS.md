@@ -1,6 +1,30 @@
 # Registro inicial de decisiones
 Las especificaciones funcionales de los documentos son la línea base acordada; las opciones señaladas como propuestas o pendientes no son aprobaciones definitivas. Últimas decisiones: nombre provisional (Project Launcher elegido por planificación), uso personal y posible publicación, código abierto, autonomía de Codex salvo necesidad, funcionalidad antes de pulido, ES/EN. Tres interfaces iniciales, biblioteca compartida, varios perfiles locales, modo consola reversible. Modelos por formato físico equivalente, no por consola; distintos formatos propios y ediciones especiales específicas. Soundtracks y álbumes separados incluso en estadísticas, playlists mixtas permitidas. Excluir gameplays. YouTube oculto para música y offline solicitados pero no resueltos; video respeta reproductor oficial. Tecnologías propuestas delegadas a Codex para validación. Licencia de código y distribución exacta pendientes. Registrar nuevas decisiones con fecha, motivo, alcance y archivos afectados; no borrar historial.
 
+## 2026-12-07 · Contenido comunitario (fase 11)
+
+- **Formato:** paquetes locales `.plpack` (ZIP con `manifest.json`), sin tienda ni servidor. La licencia es obligatoria y se muestra con la atribución antes de instalar.
+- **Seguridad:**
+  - Se valida todo antes de escribir; la extracción es atómica en `<datos>/packages`.
+  - Solo se admiten datos: modelos glTF 2.0 sin referencias externas, imágenes reconocidas por su firma y JSON.
+  - Nada se ejecuta y el programa no se modifica.
+- **Widgets:** solo declarativos, con un fondo y hasta 32 textos, rectángulos o imágenes, y una lista cerrada de valores en vivo. No hay scripts ni expresiones.
+  - Se dibujan con controles propios en un `SubViewport` sin entrada.
+  - Se guardan como referencia `package:` y siguen al paquete. Las imágenes y decoraciones se copian, así que sobreviven a su desinstalación.
+- **Elecciones por ranura:**
+  - Modelo por formato, TV, tornamesa, plantilla de caja virtual y plantilla de folleto.
+  - Se guardan para todo el equipo, como los paquetes. El restablecimiento olvida las elecciones pero conserva los paquetes.
+  - Un modelo fuera de contrato se ignora y se usa el procedural.
+- **Contrato de modelos** (PHASE_11):
+  - TV: malla `Screen` con UV, escalada al mueble.
+  - Tornamesa: `Platter` y `Tonearm`, escalada a 450 mm; el disco cuelga de pivotes sin escala.
+  - Cajas: el contrato de la fase 5.
+- **Paquete oficial CC0 generado por código:** `--build-official-package` lo crea con el propio ejecutable durante `Package.ps1`, y el launcher lo instala al iniciar si falta o es más nuevo. No incluye recursos de terceros.
+- **XMB:** no lleva widgets (decisión de la fase 7). Sí usa los modelos de caja y las plantillas de paquetes en su presentación.
+- **Acceso:** «Contenido comunitario» es la décima entrada del menú universal.
+- **Versión:** el launcher se identifica como 0.11.0 para la compatibilidad de paquetes y actualizaciones.
+Archivos: `CommunityPackages.cs`, `ProfilesScreen.Packages.cs`, `ProfilesScreen.WidgetEditor.cs`, `ProfilesScreen.OfficialPackage.cs` y PHASE_11.
+
 ## 2026-12-07 · Integración con Windows (fase 10)
 
 - **Modo consola reversible sin sustituir Explorer:** se ocultan las barras de tareas con `ShowWindow` y nada se escribe en el registro.

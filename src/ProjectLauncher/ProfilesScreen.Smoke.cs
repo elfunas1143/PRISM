@@ -3332,12 +3332,25 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Part("Medium1").Position.Y > discHome.Y + 0.45f && Math.Abs(Part("Medium1").Position.Z - discHome.Z) < 0.01f,
                 "the GLB's own Medium1Extract animation takes the disc out");
+            byte[] validModel = File.ReadAllBytes(glb);
             var lone = new GltfState();
             Require(new GltfDocument().AppendFromScene(Part("Medium1"), lone) == Error.Ok && new GltfDocument().WriteToFilesystem(lone, glb) == Error.Ok,
                 "a disc alone exports to GLB");
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
+            // The same model in a community package, chosen for the format, comes before the models folder.
+            string modelPackage = Path.Combine(directory, "case-model" + PackageStore.Extension);
+            PackageStore.Write(modelPackage, new PackageManifest("smoke.case-model", "Smoke case", "Smoke", "1.0", "CC0-1.0",
+                [new PackageResource(PackageResourceType.Model, "Jewel", "models/package-case.glb", Format: "cd-jewel-multi")]),
+                new Dictionary<string, byte[]> { ["models/package-case.glb"] = validModel });
+            _database.Packages.Install(modelPackage);
+            _database.Packages.Choose("model:cd-jewel-multi", ("smoke.case-model", "models/package-case.glb"));
+            await Tap(inspect);
+            Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("package-case.glb")
+                && Part("Medium2").Visible, "a format model chosen from a package is used in the inspection");
+            await Tap((JoyButton)_controls.Back);
+            _database.Packages.Uninstall("smoke.case-model");
             await Tap(inspect);
             Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains(T("Modelo procedural", "Procedural model"))
                 && Part("CaseHinge") is not null, "a GLB without the contract pivots falls back to the procedural model");

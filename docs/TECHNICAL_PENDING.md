@@ -10,6 +10,11 @@
 - La optimización del archivo fuente debe conservar los elementos que definen su presentación, incluidos perfiles de color y metadatos. Para PNG se identificó la recompresión de los bloques de datos de imagen como vía a evaluar con archivos de prueba con ICC, transparencia y animación. La caché de vistas reducidas es independiente. [Especificación PNG del W3C](https://www.w3.org/TR/png-3/#11iCCP)
 - La compresión interna Brotli funciona sin depender del atributo de compresión de Windows. Se verificó usando el modo portátil en NTFS. Las unidades disponibles en el equipo son NTFS y la prueba con una unidad exFAT real sigue pendiente. [Compresión por archivo en Windows](https://learn.microsoft.com/en-us/windows/win32/fileio/compression-attribute)
 - La primera prueba OpenGL de Librero, ejecutada a la vez que la exportación, quedó detenida. La repetición aislada completó toda la regresión en la RX 6600. Queda medir el primer render en caché fría y en otras GPU. [Compilación de shaders en Godot 4.6](https://docs.godotengine.org/en/4.6/tutorials/performance/pipeline_compilations.html)
+- Contenido comunitario (fase 11), resuelto el 2026-12-07; detalle en PHASE_11. Queda:
+  - La calidad artística de los modelos oficiales (primitivas), para la fase 12.
+  - Traducir los motivos técnicos de rechazo de paquetes, que hoy salen en inglés tras una frase bilingüe.
+- GPU AMD: una ejecución en escritorio de la regresión (fase 11) terminó con «Vulkan device was lost» (fallo de lectura de la GPU, `VK_EXT_device_fault`) durante la comprobación de Windows, sin relación con el código de esa parte. La repetición pasó completa. Se suma al cierre con 0xC0000409 del mismo controlador.
+- Restauración de respaldo intermitente: en una ejecución del portable (fase 11) la restauración en el primer inicio falló una vez con una `SqliteException`. No se reprodujo en la siguiente ni en las pruebas .NET con paquetes instalados. El aviso registra ya el código de SQLite; si reaparece, revisar `controller.log`.
 - Windows (fase 10), resuelto el 2026-12-07; detalle en PHASE_10. Queda:
   - Windows 10.
   - El volumen por aplicación en Windows estable (en Insider 26300 Windows no lo ofrece).

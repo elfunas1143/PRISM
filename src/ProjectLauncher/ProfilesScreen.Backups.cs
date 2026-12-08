@@ -92,7 +92,7 @@ public partial class ProfilesScreen
             }
             catch (Exception error)
             {
-                GD.PushWarning($"Backup operation failed ({error.GetType().Name}).");
+                GD.PushWarning($"Backup operation failed ({error.GetType().Name}: {(error is Microsoft.Data.Sqlite.SqliteException sqlite ? sqlite.SqliteErrorCode + " " + sqlite.Message : "")}).");
                 status.Text = export
                     ? T("No se pudo crear el respaldo. Elige una ruta disponible y un nombre nuevo.", "Could not create the backup. Choose a writable location and a new file name.")
                     : T("El respaldo no se pudo leer o es incompatible con esta versión.", "The backup could not be read or is incompatible with this version.");

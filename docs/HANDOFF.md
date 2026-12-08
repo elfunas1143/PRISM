@@ -2,19 +2,18 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 10 (Windows) cerrada; fase 11 (paquetes comunitarios, editor y modelos) en desarrollo.** El usuario pidió continuar hasta terminar las fases 10 y 11.
+Última actualización: 2026-12-07 · Claude Code. **Fases 10 (Windows) y 11 (contenido comunitario) cerradas.** El usuario pidió llegar hasta la fase 11 y detenerse; la siguiente es la 12, que no se ha empezado.
 
 ## Situación
 
-- **Fase actual:** 11 ([PHASE_11.md](PHASE_11.md)). Fase 10 cerrada ([PHASE_10.md](PHASE_10.md)).
+- **Fase actual:** ninguna en curso. Fase 11 cerrada ([PHASE_11.md](PHASE_11.md)).
 - **Completado y verificado:**
   - Fases 0 y 1.
   - Fase 2, salvo lo bloqueado.
   - Fase 3, salvo F3-10.
-  - Fases 4 a 9.
-  - Fase 10, F10-01 a F10-13.
-- **Última tarea completada:** fase 10 (commit f5db2fe y el de documentación).
-- **En desarrollo:** fase 11.
+  - Fases 4 a 11.
+- **Última tarea completada:** fase 11.
+- **Siguiente tarea exacta:** fase 12, según el punto 12 de [ROADMAP.md](ROADMAP.md): requisitos pendientes viables, pulido visual (transiciones de cámara del Librero, modelos con calidad artística), accesibilidad, rendimiento, instalador, documentación y pruebas finales. Desglosarla en `docs/PHASE_12.md` antes de implementar.
 - **Bloqueado:**
   - F3-10, RetroAchievements: requiere credenciales.
   - Los puntos de la fase 2 de abajo.
@@ -22,17 +21,23 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 - **Validación pendiente:**
   - Windows 10.
   - El volumen por aplicación en Windows estable.
-  - Revisión visual del usuario del TV (F9-10) y de las propuestas de las fases 7 y 8.
+  - Revisión visual del usuario: TV (F9-10), propuestas de las fases 7 y 8, y modelos y widgets de la fase 11.
   - Detalle en TECHNICAL_PENDING.
-- **Errores conocidos:** el controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409). Es anterior a la fase 9.
+- **Errores conocidos:**
+  - El controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409).
+  - La restauración de un respaldo falló una vez en el portable (ver TECHNICAL_PENDING).
 
-## Siguiente tarea exacta: fase 11
+## Notas técnicas de la fase 11
 
-Ver [PHASE_11.md](PHASE_11.md). Si no existe aún, crearla a partir de [COMMUNITY_CONTENT.md](COMMUNITY_CONTENT.md), [MODELS_3D.md](MODELS_3D.md) y el punto 11 de [ROADMAP.md](ROADMAP.md):
-- Paquetes locales con manifiesto, validados con `SafeArchive`.
-- Tipos: modelos, plantillas, widgets declarativos, materiales y decoraciones.
-- Editor de widgets con mando.
-- Modelos adicionales para los formatos, el TV y la tornamesa.
+- `PackageStore` (`_database.Packages`):
+  - `Inspect`, `Install(path, official)`, `SetEnabled`, `Uninstall`.
+  - `Choose(slot, (id, file))`, `Chosen(slot)` y `Resolve("package:<id>/<archivo>")`.
+  - `StoreMedia` copia las imágenes y conserva las referencias de los widgets.
+- Ranuras: `model:<formato>`, `tv`, `turntable`, `template:virtual-case` y `template:booklet`.
+- `LoadGridMedia` reconoce `package:`. Los widgets JSON se dibujan con `RenderPackageWidget`, que guarda los `SubViewport` en `_packageWidgets`; `ClearPackageWidgets()` los descarta tras cambiar paquetes.
+- `InstallOfficialPackages()` se ejecuta en `_Ready` tras `InitializeWindows()` y busca `<exe>/packages/*.plpack`.
+- `--build-official-package <ruta>` genera el paquete y cierra el programa antes de abrir la base de datos.
+- En el Librero, `ShelfTelevision` acepta un modelo opcional y `ShelfRecords.BuildModelTurntable` monta el plato y el brazo sobre pivotes propios.
 
 ## Notas técnicas de la fase 10
 
@@ -66,7 +71,13 @@ Ver [PHASE_11.md](PHASE_11.md). Si no existe aún, crearla a partir de [COMMUNIT
   - La verificación real (`CheckLiveVideos` en `ProfilesScreen.YouTubeLive.cs`) usa el tráiler de Sintel (`HOfdboHvshg`), de Blender, CC BY.
   - En headless la ventana mide 64 px de ancho: las comprobaciones de diseño comparan con la zona de presentación, no con la ventana.
 
-## Últimos resultados (2026-12-07, Claude Code, Windows local, fase 10)
+## Últimos resultados (2026-12-07, Claude Code, Windows local, fase 11)
+
+- `Test.ps1 -Desktop`: sin avisos; 220/220 .NET; regresión de mando correcta sin ventana y en escritorio, con `CheckCommunityPackages`.
+- `Package.ps1`: `build/portable-dfb71b9c`, que incluye `packages/projectlauncher-official.plpack`; comprobaciones de motor, arranque y mando correctas.
+- Esquema 33.
+
+## Resultados de la fase 10
 
 - `Test.ps1 -Desktop`: sin avisos; 208/208 .NET; regresión de mando correcta sin ventana y en escritorio, con `CheckWindowsIntegration`.
 - `Package.ps1`: `build/portable-45e04943`, con las comprobaciones de motor, arranque y mando correctas. `ConsoleLive.ps1` correcto.
@@ -136,7 +147,7 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de la fase 10. Revisar `git status` al empezar.
+Ninguno al cierre de la fase 11. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
@@ -149,7 +160,8 @@ Ninguno al cierre de la fase 10. Revisar `git status` al empezar.
 ## Archivos clave
 
 - Núcleo, en `src/ProjectLauncher.Core/`:
-  - `LauncherDatabase.cs`: migraciones (esquema 32).
+  - `LauncherDatabase.cs`: migraciones (esquema 33).
+  - `CommunityPackages.cs`: paquetes, recursos y widgets declarativos (fase 11).
   - `WindowsIntegration.cs`, `SafeArchive.cs` y `LauncherUpdates.cs`: Windows, ZIP seguro y actualizaciones (fase 10).
   - `GameVideos.cs`: vídeos por juego, clasificador, búsqueda, calidad y preferencias de vídeo.
   - `LauncherBackups.cs`: Reset y respaldos.

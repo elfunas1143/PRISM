@@ -243,6 +243,20 @@ public sealed class CommunityPackageTests : IDisposable
     }
 
     [Fact]
+    public void BackupsRestoreWithInstalledPackages()
+    {
+        var database = new LauncherDatabase(Local("data.sqlite"));
+        var package = database.Packages.Install(Package("retro.plpack", Manifest()));
+        database.Packages.Choose("tv", (package.Id, "models/tv.glb"));
+        string backup = Local("packages.plbackup");
+        database.Backups.Export(backup);
+        database.Backups.Reset();
+        database.Backups.Restore(backup);
+        Assert.Single(database.Packages.List());
+        Assert.True(database.Packages.Choices().ContainsKey("tv"));
+    }
+
+    [Fact]
     public void ResettingKeepsPackagesButForgetsChoices()
     {
         var database = new LauncherDatabase(Local("data.sqlite"));
