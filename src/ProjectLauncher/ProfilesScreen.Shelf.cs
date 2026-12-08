@@ -22,17 +22,8 @@ public partial class ProfilesScreen
     /// <summary>Opens the Shelf on <paramref name="initialShelf"/> (a shelf key or name) and <paramref name="initialGame"/>.</summary>
     private void ShowShelf(LauncherProfile active, string? initialShelf = null, long initialGame = 0)
     {
-        var browser = BeginInterface(active, "ShelfBrowser");
-        var (tools, library, details) = AddInterfaceToolbar(browser, active, LauncherInterface.Shelf);
-        var selector = new Button { Text = T("Interfaces", "Interfaces") };
-        selector.Pressed += () => ShowInterfaceSelector(active, selector);
-        tools.AddChild(selector);
-        tools.MoveChild(selector, 1);
-        var options = new Button { Name = "ShelfOptionsButton", Text = T("Opciones", "Options") };
-        tools.AddChild(options);
-        tools.MoveChild(options, 2);
-        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialShelf, initialGame, library, details, options);
-        ConnectInterfaceToolbar(tools, surface);
+        var browser = BeginInterface(active, "ShelfBrowser", LauncherInterface.Shelf);
+        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialShelf, initialGame);
         var exit = _back;
         _back = () =>
         {
@@ -41,15 +32,15 @@ public partial class ProfilesScreen
             exit?.Invoke();
         };
         surface.GrabFocus();
-        ScheduleInterfaceTutorial(active, LauncherInterface.Shelf, browser, surface, "ShelfTutorial",
-            T($"Arriba y abajo cambian de estante. Izquierda y derecha recorren los juegos. Confirma para jugar o pulsa {InspectShortcut()} para inspeccionar la caja, sacar el disco y jugar desde él. Los hombros, + y - cambian el zoom. Usa {ToolbarShortcut()} para la barra superior, donde Opciones ordena, crea colecciones, personaliza la habitación y decora la base.",
-                $"Up and down change shelves. Left and right browse games. Confirm to play or press {InspectShortcut()} to inspect the box, take the disc out and play from it. The shoulders, + and - change the zoom. Use {ToolbarShortcut()} for the toolbar, where Options sorts, creates collections, customises the room and decorates the base."));
+        ScheduleInterfaceTutorial(active, LauncherInterface.Shelf, browser, surface, "ShelfTutorial", InterfaceTutorialText(LauncherInterface.Shelf));
     }
 
     private string InspectShortcut() => ShortcutHint(ShortcutAction.Inspect);
 
+    private string OptionsShortcut() => ShortcutHint(ShortcutAction.ViewOptions);
+
     private Control BuildShelf(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialShelf = null, long initialGame = 0, Button? libraryButton = null, Button? detailsButton = null, Button? optionsButton = null)
+        string? initialShelf = null, long initialGame = 0)
     {
         long profileId = profile?.Id ?? 0;
         var preferences = preview ? ShelfPreferences.Default : _database.Shelves.GetPreferences(profileId);
@@ -182,12 +173,26 @@ public partial class ProfilesScreen
         var deckTitle = new Label { Name = "ShelfDeckTitle", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, CustomMinimumSize = new Vector2(160, 0) };
         deckRow.AddChild(deckTitle);
 
-        var hint = new Label { Name = "ShelfModeHint", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        // The mode hint and the launch status float over the room, so the 3D scene fills the whole window (R1).
+        var notes = new VBoxContainer { Name = "ShelfNotes", MouseFilter = MouseFilterEnum.Ignore };
+        stage.AddChild(notes);
+        notes.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        notes.GrowVertical = GrowDirection.Begin;
+        notes.OffsetLeft = 24;
+        notes.OffsetRight = -24;
+        notes.OffsetBottom = preview ? -8 : -52;
+        var hint = new Label { Name = "ShelfModeHint", AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
         hint.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 4));
-        browser.AddChild(hint);
+        notes.AddChild(hint);
         Label? launchStatus = null;
         if (!preview)
-            launchStatus = AddLaunchStatus(browser);
+            launchStatus = AddLaunchStatus(notes);
+        foreach (var note in notes.GetChildren().OfType<Label>())
+        {
+            note.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
+            note.AddThemeConstantOverride("shadow_offset_x", 1);
+            note.AddThemeConstantOverride("shadow_offset_y", 1);
+        }
 
         var clock = new Godot.Timer { Name = "ShelfClock", WaitTime = 30, Autostart = true };
         stage.AddChild(clock);
@@ -203,8 +208,6 @@ public partial class ProfilesScreen
 
         Load();
         SelectInitial();
-        if (libraryButton is not null)
-            libraryButton.Pressed += () => ShowLibrary(profile!, returnTo: ReturnToSelection());
 
         surface.GuiInput += input =>
         {
@@ -302,8 +305,6 @@ public partial class ProfilesScreen
         videosButton.Pressed += () => { surface.GrabFocus(); OpenVideos(surface); };
         if (!preview)
         {
-            if (detailsButton is not null)
-                detailsButton.Pressed += OpenDetails;
             _inspect = Inspect;
             _shelfCancelMode = () =>
             {
@@ -312,9 +313,11 @@ public partial class ProfilesScreen
                 EndMode();
                 return true;
             };
-            if (optionsButton is not null)
-                // Every Shelf dialog returns the focus to the shelf when it closes.
-                optionsButton.Pressed += () => ShowShelfOptions(surface);
+            // Every Shelf dialog returns the focus to the shelf when it closes.
+            RegisterInterface(new InterfaceContext(profile!, LauncherInterface.Shelf, surface,
+                () => !inRecords && !samples && mode == ShelfMode.Browse ? Selected()?.Game : null,
+                () => !samples && mode == ShelfMode.Browse && (inRecords ? (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is not null : Selected() is not null),
+                OpenDetails, ReturnToSelection), _ => ShowShelfOptions(surface));
         }
         return surface;
 
@@ -342,8 +345,6 @@ public partial class ProfilesScreen
             BuildRoom();
             BuildDecorations();
             lighting.Apply(preferences, display.HighContrast);
-            if (detailsButton is not null)
-                detailsButton.Disabled = !rows.Any(item => item.Games.Count > 0);
         }
 
         void SelectInitial()
@@ -684,9 +685,10 @@ public partial class ProfilesScreen
                     ? T("La base no tiene decoraciones. Añade una desde Opciones. Atrás termina.", "The base has no decorations. Add one from Options. Back finishes.")
                     : T("Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, Confirmar elige la siguiente y Atrás termina.",
                         "Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, Confirm picks the next one and Back finishes."),
-                _ => T($"Confirmar: jugar · {InspectShortcut()}: inspeccionar caja · Barra superior: {ToolbarShortcut()}",
-                    $"Confirm: play · {InspectShortcut()}: inspect box · Toolbar: {ToolbarShortcut()}")
+                // While browsing, the control hints of the shell already say it (R1).
+                _ => ""
             };
+            hint.Visible = hint.Text.Length > 0;
             var slot = Selected();
             if (inRecords)
             {
@@ -760,6 +762,7 @@ public partial class ProfilesScreen
 
         void RenderRecordsPanel()
         {
+            hint.Visible = true;
             hint.Text = records.Row == ShelfRecords.Turntable
                 ? T($"Tornamesa · Confirmar: pausa o reproducir · Izquierda y derecha: canción anterior o siguiente · {InspectShortcut()}: inspeccionar la funda actual",
                     $"Turntable · Confirm: pause or play · Left and right: previous or next song · {InspectShortcut()}: inspect the current sleeve")

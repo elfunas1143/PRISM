@@ -5,7 +5,6 @@ public partial class ProfilesScreen
 {
     private enum InputKind { Keyboard, Mouse, Controller }
     private enum ConnectionNotice { None, Connected, Disconnected }
-    private readonly Label _inputHints = new();
     private readonly Label _controllerNotice = new() { MouseFilter = MouseFilterEnum.Ignore };
     private readonly PanelContainer _noticePanel = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
     private Label? _connectedControllersLabel;
@@ -25,13 +24,7 @@ public partial class ProfilesScreen
     {
         var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
-        layer.AddChild(_inputHints);
-        _inputHints.MouseFilter = MouseFilterEnum.Ignore;
-        _inputHints.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        _inputHints.GrowVertical = GrowDirection.Begin;
-        _inputHints.OffsetLeft = 16;
-        _inputHints.OffsetRight = -16;
-        _inputHints.OffsetBottom = -12;
+        InitializeHints(layer);
 
         layer.AddChild(_noticePanel);
         _noticePanel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
@@ -76,7 +69,10 @@ public partial class ProfilesScreen
         if (node is BaseButton or Godot.Range or LineEdit or TextEdit or ItemList or Tree or TabBar or SubViewportContainer)
             NameForAccessibility((Control)node);
         if (node is Window window && IsAncestorOf(window))
+        {
             window.WindowInput += TrackInput;
+            TrackWindow(window);
+        }
     }
 
     /// <summary>
@@ -146,6 +142,7 @@ public partial class ProfilesScreen
 
     public override void _Process(double delta)
     {
+        PollHints(delta);
         // An exclusive popup can discard mouse events outside its bounds.
         if (_lastInput == InputKind.Controller && DisplayServer.GetName() != "headless"
             && DisplayServer.WindowIsFocused() && DisplayServer.MouseGetPosition() != _mousePositionWhenHidden)
@@ -229,26 +226,21 @@ public partial class ProfilesScreen
         RefreshInputHints();
     }
 
+    /// <summary>Rebuilds the control hints when what they show, or what they act on, changed.</summary>
     private void RefreshInputHints()
     {
         RefreshConnectionNotice();
-        if (_lastInput == InputKind.Controller)
-        {
-            var symbols = CurrentSymbols();
-            var confirm = LauncherInput.ButtonLabel(symbols, _controls.Confirm);
-            var back = LauncherInput.ButtonLabel(symbols, _controls.Back);
-            string menu = LauncherInput.ButtonName(LauncherInput.Button(ShortcutAction.Menu), symbols);
-            _inputHints.Text = T($"{confirm} Confirmar   {back} Volver   {menu} Menú", $"{confirm} Confirm   {back} Back   {menu} Menu");
-        }
-        else
-        {
-            _inputHints.Text = _lastInput == InputKind.Mouse
-                ? T($"Clic para seleccionar   {MenuKey()} Menú", $"Click to select   {MenuKey()} Menu")
-                : T($"Enter Confirmar   Esc Volver   {MenuKey()} Menú", $"Enter Confirm   Esc Back   {MenuKey()} Menu");
-        }
+        var hints = CurrentHints();
+        HintText = string.Join("   ", hints.Select(hint => $"{hint.Key} {hint.Text}"));
+        string signature = string.Join("|", hints.Select(hint => $"{hint.Key}:{hint.Text}")) + $"#{_style.Scope}#{Theme?.DefaultFontSize}"
+            + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_interface)}#{_windowLayer.Active?.GetInstanceId()}"
+            + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_back)}#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_viewOptions)}"
+            + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_inspect)}";
+        if (signature == _hintSignature)
+            return;
+        _hintSignature = signature;
+        RebuildHints(hints);
     }
-
-    private static string MenuKey() => LauncherInput.KeyName(LauncherInput.KeyOf(ShortcutAction.Menu));
 
     /// <summary>The symbols of the controller in use: the chosen ones, or those of the last controller.</summary>
     private ControllerSymbols CurrentSymbols() => _controls.Symbols == ControllerSymbols.Auto
@@ -425,9 +417,10 @@ public partial class ProfilesScreen
 
     private string ShortcutName(ShortcutAction action) => action switch
     {
-        ShortcutAction.Menu => T("Menú", "Menu"),
+        ShortcutAction.Menu => T("Menú del launcher", "Launcher menu"),
         ShortcutAction.Interfaces => T("Cambiar de interfaz", "Switch interface"),
-        ShortcutAction.ViewOptions => T("Barra superior y opciones", "Toolbar and options"),
+        ShortcutAction.ViewOptions => T("Opciones del juego", "Game options"),
+        ShortcutAction.Search => T("Buscar", "Search"),
         ShortcutAction.Inspect => T("Inspeccionar", "Inspect"),
         ShortcutAction.Music => T("Menú rápido de música", "Music quick menu"),
         _ => T("Menú universal", "Universal menu")

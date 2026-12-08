@@ -15,38 +15,14 @@ public partial class ProfilesScreen
 
     private void ShowXmb(LauncherProfile active, string? category = null, long selected = 0)
     {
-        var browser = BeginInterface(active, "XmbBrowser");
-        var (tools, library, details) = AddInterfaceToolbar(browser, active, LauncherInterface.Xmb);
-        var selector = new Button { Text = T("Interfaces", "Interfaces") };
-        selector.Pressed += () => ShowInterfaceSelector(active, selector);
-        tools.AddChild(selector);
-        tools.MoveChild(selector, 1);
-        var options = new Button { Name = "XmbOptionsButton", Text = T("Opciones", "Options") };
-        tools.AddChild(options);
-        var buttons = tools.GetChildren().OfType<Button>().ToArray();
-        Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, category, selected, buttons, library, details, options);
-        ConnectInterfaceToolbar(tools, surface);
-        var hint = new Label
-        {
-            Name = "XmbHint", AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T($"Confirmar: jugar · {InspectShortcut()}: inspeccionar · ↑ desde el primer juego · Barra superior: {ToolbarShortcut()}",
-                $"Confirm: play · {InspectShortcut()}: inspect · ↑ from the first game · Toolbar: {ToolbarShortcut()}")
-        };
-        hint.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 4));
-        browser.AddChild(hint);
-        // A compact window keeps the room for the categories and games; the tutorial already explains the controls.
-        void FitHint() => hint.Visible = !XmbCompact();
-        surface.Resized += FitHint;
-        FitHint();
+        var browser = BeginInterface(active, "XmbBrowser", LauncherInterface.Xmb);
+        Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, category, selected);
         surface.GrabFocus();
-        ScheduleInterfaceTutorial(active, LauncherInterface.Xmb, browser, surface, "XmbTutorial",
-            T("Confirma para jugar. Pulsa arriba desde el primer juego para enfocar Interfaces. Usa izquierda y derecha para recorrer la barra, donde Ficha abre los datos del juego. Pulsa abajo para regresar al juego o arriba para saltar al último.",
-                "Confirm to play. Press up from the first game to focus Interfaces. Use left and right to move along the toolbar, where Details opens the game information. Press down to return to the game or up to jump to the last game."));
+        ScheduleInterfaceTutorial(active, LauncherInterface.Xmb, browser, surface, "XmbTutorial", InterfaceTutorialText(LauncherInterface.Xmb));
     }
 
     private Control BuildXmb(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialCategory = null, long initialGame = 0, Button[]? toolbar = null, Button? libraryButton = null, Button? detailsButton = null,
-        Button? optionsButton = null)
+        string? initialCategory = null, long initialGame = 0)
     {
         long profileId = profile?.Id ?? 0;
         var preferences = profile is null || preview ? XmbPreferences.Default : _database.Xmb.GetPreferences(profileId);
@@ -102,7 +78,9 @@ public partial class ProfilesScreen
         var surface = new PanelContainer { Name = "XmbNavigation", FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill,
             AccessibilityName = T("Menú XMB", "XMB menu") };
         browser.AddChild(surface);
-        Label? launchStatus = preview ? null : AddLaunchStatus(browser);
+        // Nothing frames the waves: they fill the whole interface (R1).
+        surface.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        Label? launchStatus = null;
         var waves = new ColorRect { Name = "XmbWaves", MouseFilter = MouseFilterEnum.Ignore };
         using (var shader = new Shader { Code = XmbWaves })
         using (var material = new ShaderMaterial { Shader = shader })
@@ -147,7 +125,8 @@ public partial class ProfilesScreen
         surface.AddChild(background);
         var inset = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         foreach (string side in new[] { "left", "right", "top", "bottom" })
-            inset.AddThemeConstantOverride($"margin_{side}", 10);
+            // Room for the control hints at the bottom, except in a compact window, where every line counts.
+            inset.AddThemeConstantOverride($"margin_{side}", side == "bottom" && !preview && !XmbCompact() ? 48 : 10);
         surface.AddChild(inset);
         var frame = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         inset.AddChild(frame);
@@ -162,6 +141,8 @@ public partial class ProfilesScreen
         }
         var columns = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
         frame.AddChild(columns);
+        if (!preview)
+            launchStatus = AddLaunchStatus(frame);
         var playlist = new VBoxContainer { Name = "XmbGames", SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center,
             MouseFilter = MouseFilterEnum.Ignore };
         columns.AddChild(playlist);
@@ -256,31 +237,6 @@ public partial class ProfilesScreen
         var tree = GetTree();
         tree.ProcessFrame += Spin;
         surface.TreeExiting += () => tree.ProcessFrame -= Spin;
-        if (libraryButton is not null)
-            libraryButton.Pressed += () => ShowLibrary(profile!, returnTo: ReturnToSelection());
-        if (toolbar is not null)
-        {
-            using var outline = new StyleBoxFlat
-            {
-                DrawCenter = false, BorderColor = display.HighContrast ? Colors.Yellow : Colors.LightSkyBlue,
-                BorderWidthLeft = 2, BorderWidthTop = 2, BorderWidthRight = 2, BorderWidthBottom = 2
-            };
-            foreach (var button in toolbar)
-            {
-                button.AddThemeStyleboxOverride("focus", outline);
-                button.GuiInput += input =>
-                {
-                    if (!input.IsActionPressed("ui_up", exactMatch: true))
-                        return;
-                    button.AcceptEvent();
-                    if (games.Count > 0 && current != games.Count - 1)
-                        SelectGame(games.Count - 1);
-                    surface.GrabFocus();
-                };
-            }
-        }
-        if (optionsButton is not null)
-            optionsButton.Pressed += () => ShowXmbOptions(optionsButton);
 
         for (int index = 0; index < categorySlots.Length; index++)
         {
@@ -353,12 +309,6 @@ public partial class ProfilesScreen
                 SetVisualizer((MusicVisualizer)Wrap((int)musicSettings.Visualizer + change, Enum.GetValues<MusicVisualizer>().Length), save: true);
                 return;
             }
-            if (toolbar is not null && current == 0 && input.IsActionPressed("ui_up", exactMatch: true))
-            {
-                surface.AcceptEvent();
-                toolbar[0].GrabFocus();
-                return;
-            }
             if (categories.Count == 0)
                 return;
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
@@ -389,11 +339,13 @@ public partial class ProfilesScreen
             title.Text = T("Biblioteca vacía", "Library is empty");
             subtitle.Text = T("Importa juegos desde Biblioteca.", "Import games from Library.");
         }
-        if (detailsButton is not null)
+        if (!preview && profile is not null)
         {
-            detailsButton.Disabled = categories.Count == 0;
-            detailsButton.Pressed += () => OpenDetails();
             _inspect = Inspect;
+            RegisterInterface(new InterfaceContext(profile, LauncherInterface.Xmb, surface,
+                () => !InMusic() && !InVideos() && games.Count > 0 ? games[current] : null,
+                () => CurrentAlbum() is not null || (!InMusic() && !InVideos() && games.Count > 0),
+                OpenDetails, ReturnToSelection), opener => ShowXmbOptions(opener ?? surface));
         }
         if (!preview)
         {

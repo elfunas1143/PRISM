@@ -3,7 +3,6 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private readonly Color _defaultClearColor = RenderingServer.GetDefaultClearColor();
     private static readonly int[] TextSizes = [100, 115, 130, 145];
     private static readonly int[] FrameRates = [30, 60, 120, 144, 0];
     private static readonly DisplayPreferences[] AppearancePresets =
@@ -11,21 +10,41 @@ public partial class ProfilesScreen
         DisplayPreferences.Default, new(130, true, true, 60), new(100, false, true, 30)
     ];
 
-    private int HeadingSize => 28 * _display.TextPercent / 100;
+    private int HeadingSize => (int)(28 * _display.TextPercent / 100 * _uiScale);
+
+    /// <summary>
+    /// Automatic scale of the text for the window size (R1): 1 up to 1080p, growing with larger windows (1440p,
+    /// 4K, ultrawide) in quarter steps, so the launcher stays readable at native resolution. Everything still renders
+    /// at the native resolution; only the text and what depends on it grow. Per-element scaling comes with each
+    /// interface's redesign and R17.
+    /// </summary>
+    private float _uiScale = 1;
+
+    public static float UiScaleFor(Vector2 size) =>
+        Mathf.Clamp(Mathf.Floor(Mathf.Min(size.Y / 1080f, size.X / 1600f) * 4) / 4, 1, 2);
+
+    private void RefreshUiScale()
+    {
+        float scale = UiScaleFor(GetViewportRect().Size);
+        if (Mathf.IsEqualApprox(scale, _uiScale))
+            return;
+        _uiScale = scale;
+        ApplyAppearance(_display);
+    }
 
     private void ApplyAppearance(DisplayPreferences preferences)
     {
         _display = preferences;
-        Theme = AppearanceTheme(preferences);
-        RenderingServer.SetDefaultClearColor(preferences.HighContrast ? Colors.Black : _defaultClearColor);
+        Theme = AppearanceTheme(preferences, _uiScale);
+        RenderingServer.SetDefaultClearColor(preferences.HighContrast ? Colors.Black : _style.Background);
         Engine.MaxFps = preferences.Fps;
-        foreach (var label in new[] { _inputHints, _controllerNotice })
-            label.AddThemeFontSizeOverride("font_size", Theme.DefaultFontSize);
+        _controllerNotice.AddThemeFontSizeOverride("font_size", Theme.DefaultFontSize);
+        RefreshInputHints();
     }
 
-    private static Theme AppearanceTheme(DisplayPreferences preferences)
+    private static Theme AppearanceTheme(DisplayPreferences preferences, float scale = 1)
     {
-        var theme = new Theme { DefaultFontSize = 16 * preferences.TextPercent / 100 };
+        var theme = new Theme { DefaultFontSize = (int)(16 * preferences.TextPercent / 100 * scale) };
         if (!preferences.HighContrast)
             return theme;
 
@@ -84,7 +103,7 @@ public partial class ProfilesScreen
             var choice = Read();
             int index = System.Array.IndexOf(AppearancePresets, choice);
             presets.Select(index < 0 ? AppearancePresets.Length : index);
-            dialog.Theme = AppearanceTheme(choice);
+            dialog.Theme = AppearanceTheme(choice, _uiScale);
         }
 
         void Load(DisplayPreferences choice)

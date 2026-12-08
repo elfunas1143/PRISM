@@ -15,10 +15,23 @@ public sealed class ControlShortcutTests : IDisposable
     public void TheAutomaticAssignmentAvoidsTheConfirmAndBackButtons()
     {
         var western = ControlShortcuts.Resolve(new ControlPreferences(), None);
-        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonStart, ControlShortcuts.KeyF1), western[ShortcutAction.Menu]);
-        Assert.Equal(ControlShortcuts.ButtonX, western[ShortcutAction.Inspect].Button);
+        // The assignment approved for the redesign (R1): A plays, X inspects, Y opens the game options, View searches,
+        // Menu opens the universal menu; I, O, F3 and F6 on the keyboard.
+        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonX, ControlShortcuts.KeyI), western[ShortcutAction.Inspect]);
+        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonY, ControlShortcuts.KeyO), western[ShortcutAction.ViewOptions]);
+        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonBack, ControlShortcuts.KeyF1 + 2), western[ShortcutAction.Search]);
+        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonStart, ControlShortcuts.KeyF1 + 5), western[ShortcutAction.Universal]);
+        Assert.Equal(new ShortcutInput(ControlShortcuts.Paddle1, ControlShortcuts.KeyF1), western[ShortcutAction.Menu]);
+        Assert.Equal(new ShortcutInput(ControlShortcuts.Paddle2, ControlShortcuts.KeyF1 + 1), western[ShortcutAction.Interfaces]);
         Assert.Equal(ControlShortcuts.RightStick, western[ShortcutAction.Music].Button);
         Assert.Empty(ControlShortcuts.Conflicts(new ControlPreferences(), None));
+        Assert.True(ControlShortcuts.GuideOpensUniversal(western));
+        Assert.False(ControlShortcuts.GuideOpensUniversal(ControlShortcuts.Resolve(new ControlPreferences(),
+            new Dictionary<ShortcutAction, ShortcutBinding> { [ShortcutAction.Music] = new(Button: ControlShortcuts.ButtonGuide) })));
+        // Every face-button convention keeps the seven shortcuts free of conflicts.
+        foreach (var confirm in Enum.GetValues<FaceButton>())
+            foreach (var back in Enum.GetValues<FaceButton>().Where(back => back != confirm))
+                Assert.Empty(ControlShortcuts.Conflicts(new ControlPreferences(Confirm: confirm, Back: back), None));
 
         // Confirming with the left button and going back with the top one moves inspect, options and music.
         var moved = new ControlPreferences(Confirm: FaceButton.Left, Back: FaceButton.Top);
@@ -39,7 +52,7 @@ public sealed class ControlShortcutTests : IDisposable
             [ShortcutAction.Music] = new(Key: ControlShortcuts.KeyF1)
         };
         var conflicts = ControlShortcuts.Conflicts(settings, shared);
-        Assert.Contains(new ShortcutConflict(ShortcutAction.Inspect, ShortcutConflictKind.SameButton, ShortcutAction.Menu), conflicts);
+        Assert.Contains(new ShortcutConflict(ShortcutAction.Universal, ShortcutConflictKind.SameButton, ShortcutAction.Inspect), conflicts);
         Assert.Contains(new ShortcutConflict(ShortcutAction.Music, ShortcutConflictKind.SameKey, ShortcutAction.Menu), conflicts);
 
         var reserved = new Dictionary<ShortcutAction, ShortcutBinding>
@@ -73,7 +86,7 @@ public sealed class ControlShortcutTests : IDisposable
         var reopened = new LauncherDatabase(path);
         Assert.Equal(settings, reopened.Preferences.GetControls());
         Assert.Equal(custom, reopened.Shortcuts.Get());
-        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonGuide, 'G'),
+        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonStart, 'G'),
             ControlShortcuts.Resolve(settings, reopened.Shortcuts.Get())[ShortcutAction.Universal]);
 
         // A conflicting assignment changes nothing.

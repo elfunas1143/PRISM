@@ -40,73 +40,6 @@ public partial class ProfilesScreen
         OpenPreferencesDialog(dialog, new Vector2I(450, 240), choices);
     }
 
-    private VBoxContainer BeginInterface(LauncherProfile active, string name)
-    {
-        _language = active.Settings.Language;
-        ApplyAppearance(active.Settings.Display);
-        ClearScreen();
-        _back = () => ShowProfiles(active);
-        _interfaceShortcut = true;
-        _form.Hide();
-        var browser = new VBoxContainer { Name = name };
-        _interfaceBrowser = browser;
-        AddChild(browser);
-        RefreshFormSize();
-        return browser;
-    }
-
-    private (HBoxContainer Tools, Button Library, Button Details) AddInterfaceToolbar(VBoxContainer browser, LauncherProfile active, LauncherInterface type)
-    {
-        var tools = new HBoxContainer();
-        // The heading gives way first in narrow windows, so the toolbar never widens the interface.
-        var heading = new Label { Text = InterfaceName(type), SizeFlagsHorizontal = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-        heading.AddThemeFontSizeOverride("font_size", HeadingSize);
-        tools.AddChild(heading);
-        var library = new Button { Text = T("Biblioteca", "Library") };
-        tools.AddChild(library);
-        var menu = new Button { Text = T("Menú", "Menu") };
-        menu.Pressed += () => ShowProfiles(active);
-        tools.AddChild(menu);
-        // Confirm launches the selected game, so its details have their own entry point.
-        var details = new Button { Name = "InterfaceDetails", Text = T("Ficha", "Details") };
-        tools.AddChild(details);
-        // The music section is reachable from every interface, and from anywhere with the quick menu.
-        // A compact symbol keeps the toolbar within small windows; the name is spoken and shown as a tooltip.
-        var music = new Button { Name = "InterfaceMusic", Text = "♪", TooltipText = T($"Música ({ShortcutHint(ShortcutAction.Music)}: menú rápido)", $"Music ({ShortcutHint(ShortcutAction.Music)}: quick menu)"),
-            AccessibilityName = T("Música", "Music") };
-        music.Pressed += () => ShowMusic(active, () => ShowInterface(active, type));
-        tools.AddChild(music);
-        var universal = new Button { Name = "InterfaceUniversal", Text = "☰", TooltipText = T($"Menú universal ({ShortcutHint(ShortcutAction.Universal)})", $"Universal menu ({ShortcutHint(ShortcutAction.Universal)})"),
-            AccessibilityName = T("Menú universal", "Universal menu") };
-        universal.Pressed += () => ShowUniversalMenu(active, universal);
-        tools.AddChild(universal);
-        browser.AddChild(tools);
-        return (tools, library, details);
-    }
-
-    private void ConnectInterfaceToolbar(HBoxContainer tools, Control surface)
-    {
-        var buttons = tools.GetChildren().OfType<Button>().ToArray();
-        for (int index = 0; index < buttons.Length; index++)
-        {
-            var button = buttons[index];
-            button.FocusNeighborBottom = button.GetPathTo(surface);
-            button.FocusNeighborLeft = button.GetPathTo(buttons[Math.Max(0, index - 1)]);
-            button.FocusNeighborRight = button.GetPathTo(buttons[Math.Min(buttons.Length - 1, index + 1)]);
-        }
-        surface.FocusPrevious = surface.GetPathTo(buttons[^1]);
-        surface.FocusNext = surface.GetPathTo(buttons[0]);
-        _viewOptions = _ =>
-        {
-            if (surface.HasFocus())
-                buttons[0].GrabFocus();
-            else
-                surface.GrabFocus();
-        };
-    }
-
-    private string ToolbarShortcut() => ShortcutHint(ShortcutAction.ViewOptions);
-
     private void ScheduleInterfaceTutorial(LauncherProfile active, LauncherInterface type, Control browser, Control opener, string name, string instructions)
     {
         if (_store.HasCompletedTutorial(active.Id, type))
@@ -142,7 +75,7 @@ public partial class ProfilesScreen
     {
         var (dialog, body, close, cancel) = CreatePreferencesDialog(type + "Preview",
             T($"Vista previa de {InterfaceName(type)}", $"{InterfaceName(type)} preview"), opener);
-        dialog.Theme = AppearanceTheme(display);
+        dialog.Theme = AppearanceTheme(display, _uiScale);
         var browser = new VBoxContainer { CustomMinimumSize = new Vector2(0, Mathf.Clamp(GetWindow().Size.Y - 150, 174, 440)) };
         body.AddChild(browser);
         Control? firstFocus = type switch

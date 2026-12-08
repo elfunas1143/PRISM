@@ -94,8 +94,8 @@ public partial class ProfilesScreen
         side.AddChild(new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T($"Cruceta o stick: girar · Gatillos o rueda: acercar · Hombros: vistas · Confirmar: abrir, sacar y jugar · {ToolbarShortcut()}: acciones · Atrás: retroceder",
-                $"D-pad or stick: rotate · Triggers or wheel: zoom · Bumpers: views · Confirm: open, take out and play · {ToolbarShortcut()}: actions · Back: step back")
+            Text = T($"Cruceta o stick: girar · Gatillos o rueda: acercar · Hombros: vistas · Confirmar: abrir, sacar y jugar · {OptionsShortcut()}: acciones · Atrás: retroceder",
+                $"D-pad or stick: rotate · Triggers or wheel: zoom · Bumpers: views · Confirm: open, take out and play · {OptionsShortcut()}: actions · Back: step back")
         });
         var status = AddLaunchStatus(side);
         var bar = new HFlowContainer { Name = "InspectionActions" };
@@ -518,8 +518,7 @@ public partial class ProfilesScreen
             _viewOptions = previousOptions;
             _inspect = previousInspect;
             _interfaceShortcut = previousShortcut;
-            if (opener is not null && IsInstanceValid(opener) && opener.IsInsideTree())
-                opener.GrabFocus();
+            RestoreFocus(opener);
             closed?.Invoke();
         }
     }

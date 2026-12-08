@@ -3,7 +3,11 @@ using Microsoft.Data.Sqlite;
 namespace ProjectLauncher.Core;
 
 /// <summary>The launcher's global shortcuts, each with a controller button and a keyboard key.</summary>
-public enum ShortcutAction { Menu, Interfaces, ViewOptions, Inspect, Music, Universal }
+/// <remarks>
+/// The numbers are stored with the user's own assignments, so they never change. Since the redesign (R1)
+/// <see cref="ViewOptions"/> opens the options of the selected game (or of the open inspection or player).
+/// </remarks>
+public enum ShortcutAction { Menu, Interfaces, ViewOptions, Inspect, Music, Universal, Search }
 
 /// <summary>A user's own assignment; a null part keeps the automatic one.</summary>
 public sealed record ShortcutBinding(int? Button = null, long? Key = null);
@@ -23,7 +27,7 @@ public static class ControlShortcuts
 {
     // Engine joypad indices (SDL order).
     public const int ButtonA = 0, ButtonB = 1, ButtonX = 2, ButtonY = 3, ButtonBack = 4, ButtonGuide = 5, ButtonStart = 6,
-        LeftStick = 7, RightStick = 8, LeftShoulder = 9, RightShoulder = 10, Misc1 = 15, Touchpad = 20;
+        LeftStick = 7, RightStick = 8, LeftShoulder = 9, RightShoulder = 10, Misc1 = 15, Paddle1 = 16, Paddle2 = 17, Touchpad = 20;
 
     // Engine key codes of the special keys.
     private const long SpecialKeys = 1L << 22;
@@ -31,7 +35,7 @@ public static class ControlShortcuts
         KeyBackspace = SpecialKeys | 0x04, KeyEnter = SpecialKeys | 0x05, KeyPadEnter = SpecialKeys | 0x06,
         KeyLeft = SpecialKeys | 0x0F, KeyShift = SpecialKeys | 0x15, KeyAlt = SpecialKeys | 0x18, KeyUp = SpecialKeys | 0x10, KeyRight = SpecialKeys | 0x11, KeyDown = SpecialKeys | 0x12,
         KeyF1 = SpecialKeys | 0x1C, KeyPadSubtract = SpecialKeys | 0x83, KeyPadAdd = SpecialKeys | 0x85,
-        KeySpace = 0x20, KeyPlus = 0x2B, KeyMinus = 0x2D, KeyEqual = 0x3D;
+        KeySpace = 0x20, KeyPlus = 0x2B, KeyMinus = 0x2D, KeyEqual = 0x3D, KeyI = 0x49, KeyO = 0x4F;
 
     public static IReadOnlyList<ShortcutAction> Actions { get; } = Enum.GetValues<ShortcutAction>();
 
@@ -47,8 +51,11 @@ public static class ControlShortcuts
         or (>= KeyShift and <= KeyAlt) or <= 0;
 
     /// <summary>
-    /// The automatic assignment. The left face button inspects and the top one opens the toolbar, unless they confirm
-    /// or go back; then the stick presses take over, and the music menu moves to whatever press is left, or Share.
+    /// The automatic assignment approved for the redesign (R1): the left face button inspects (I), the top one opens
+    /// the game options (O), View searches (F3) and Menu opens the universal menu (F6). When the left or top button
+    /// confirms or goes back the stick presses take over, and the music menu moves to whatever press is left, or Share.
+    /// The launcher menu and the interface selector keep F1 and F2 and take the extra paddles, where a controller has them;
+    /// both are always in the universal menu.
     /// </summary>
     public static ShortcutInput Automatic(ShortcutAction action, ControlPreferences settings)
     {
@@ -56,15 +63,23 @@ public static class ControlShortcuts
         int options = settings.Confirm == FaceButton.Top || settings.Back == FaceButton.Top ? LeftStick : ButtonY;
         return action switch
         {
-            ShortcutAction.Menu => new(ButtonStart, KeyF1),
-            ShortcutAction.Interfaces => new(ButtonBack, KeyF1 + 1),
-            ShortcutAction.ViewOptions => new(options, KeyF1 + 2),
-            ShortcutAction.Inspect => new(inspect, KeyF1 + 3),
+            ShortcutAction.Menu => new(Paddle1, KeyF1),
+            ShortcutAction.Interfaces => new(Paddle2, KeyF1 + 1),
+            ShortcutAction.ViewOptions => new(options, KeyO),
+            ShortcutAction.Inspect => new(inspect, KeyI),
             ShortcutAction.Music => new(inspect != RightStick ? RightStick : options != LeftStick ? LeftStick : Misc1, KeyF1 + 4),
-            ShortcutAction.Universal => new(ButtonGuide, KeyF1 + 5),
+            ShortcutAction.Universal => new(ButtonStart, KeyF1 + 5),
+            ShortcutAction.Search => new(ButtonBack, KeyF1 + 2),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
     }
+
+    /// <summary>
+    /// The Guide button also opens the universal menu while no shortcut takes it. Windows may keep Guide for itself,
+    /// so the universal menu always has its own button as well.
+    /// </summary>
+    public static bool GuideOpensUniversal(IReadOnlyDictionary<ShortcutAction, ShortcutInput> inputs) =>
+        inputs.Values.All(input => input.Button != ButtonGuide);
 
     public static IReadOnlyDictionary<ShortcutAction, ShortcutInput> Resolve(ControlPreferences settings,
         IReadOnlyDictionary<ShortcutAction, ShortcutBinding> custom) =>

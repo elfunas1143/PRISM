@@ -33,6 +33,9 @@ internal static class LauncherInput
             BindButton(name, (JoyButton)input.Button);
             InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = (Key)input.Key });
         }
+        // Guide stays a second way to the universal menu while no shortcut takes it (Windows may keep it for itself).
+        if (ControlShortcuts.GuideOpensUniversal(Shortcuts))
+            BindButton(ActionName(ShortcutAction.Universal), JoyButton.Guide);
     }
 
     /// <summary>The shortcuts in effect since the last <see cref="Configure"/>.</summary>
@@ -51,6 +54,7 @@ internal static class LauncherInput
         ShortcutAction.ViewOptions => "launcher_view_options",
         ShortcutAction.Inspect => "launcher_inspect",
         ShortcutAction.Music => "launcher_music",
+        ShortcutAction.Search => "launcher_search",
         _ => "launcher_universal"
     };
 

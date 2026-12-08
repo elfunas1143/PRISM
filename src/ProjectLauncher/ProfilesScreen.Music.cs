@@ -34,7 +34,7 @@ public partial class ProfilesScreen
 
     private void ShowMusic(LauncherProfile profile, Action returnTo, MusicTab tab = MusicTab.Soundtracks, long selectedAlbum = 0)
     {
-        var browser = BeginInterface(profile, "MusicBrowser");
+        var browser = BeginInterface(profile, "MusicBrowser", null);
         _back = returnTo;
         long profileId = profile.Id;
         var tools = new HBoxContainer();

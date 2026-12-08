@@ -171,7 +171,18 @@ public partial class ProfilesScreen
             body.AddChild(button);
             buttons.Add(button);
         }
-        Item("UniversalInterface", T("Interfaz", "Interface"), () => ShowInterfaceSelector(profile, opener!));
+        // R1: what the shared toolbar offered lives here now, next to the switch of interface.
+        var front = FrontInterface();
+        if (front is not null)
+        {
+            Item("UniversalSearch", T("Buscar", "Search"), () => OpenSearch(front));
+            Item("UniversalLibrary", T("Biblioteca de juegos", "Game library"), () => ShowLibrary(profile, returnTo: front.ReturnToSelection()));
+            Item("UniversalMusic", T("Música", "Music"), () => ShowMusic(profile, front.ReturnToSelection()));
+            if (_interfaceOptions is { } options)
+                Item("UniversalInterfaceOptions", T($"Opciones de {InterfaceName(front.Type)}", $"{InterfaceName(front.Type)} options"),
+                    () => options(WindowLayer.CanTakeFocus(opener) ? opener : front.Surface));
+        }
+        Item("UniversalInterface", T("Cambiar de interfaz", "Switch interface"), () => ShowInterfaceSelector(profile, opener!));
         Item("UniversalUser", T("Usuario y ajustes del launcher", "User and launcher settings"), () => ShowProfiles(profile));
         Item("UniversalApps", T("Aplicaciones", "Applications"), () => ShowExternalApps(profile, opener));
         Item("UniversalAudio", T("Audio", "Audio"), () => ShowAudioPanel(profile, opener));
@@ -185,7 +196,7 @@ public partial class ProfilesScreen
         Item("UniversalDesktop", T("Ir al escritorio", "Go to the desktop"), ShowDesktop);
         Item("UniversalExit", T("Salir y energía", "Exit and power"), () => ShowExitMenu(opener));
         SetFocusCycle([.. buttons, cancel]);
-        OpenPreferencesDialog(dialog, new Vector2I(460, 560), buttons[0]);
+        OpenPreferencesDialog(dialog, new Vector2I(480, 720), buttons[0]);
     }
 
     private void ShowDesktop()

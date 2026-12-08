@@ -10,18 +10,10 @@ public partial class ProfilesScreen
     /// <remarks>With <paramref name="folder"/> the Grid shows that folder full screen; Back returns to the main Grid.</remarks>
     private void ShowGrid(LauncherProfile active, int page = -1, long selected = 0, long folder = 0, long selectedFolder = 0)
     {
-        var browser = BeginInterface(active, "GridBrowser");
-        var (tools, library, details) = AddInterfaceToolbar(browser, active, LauncherInterface.Grid);
-        var choose = new Button { Text = T("Opciones", "Options") };
-        choose.Pressed += () => _viewOptions?.Invoke(choose);
-        tools.AddChild(choose);
-        tools.MoveChild(choose, 1);
-
-        var firstFocus = BuildGrid(browser, active, preview: false, page, selected, above: choose, libraryButton: library, detailsButton: details,
-            folder: folder, selectedFolder: selectedFolder);
-        if (firstFocus is not null)
-            foreach (var button in tools.GetChildren().OfType<Button>())
-                button.FocusNeighborBottom = button.GetPathTo(firstFocus);
+        var browser = BeginInterface(active, "GridBrowser", LauncherInterface.Grid);
+        var firstFocus = BuildGrid(browser, active, preview: false, page, selected, folder: folder, selectedFolder: selectedFolder);
+        // Room for the control hints under the Grid's own bar.
+        browser.AddChild(new Control { Name = "GridHintSpace", CustomMinimumSize = new Vector2(0, 44), MouseFilter = MouseFilterEnum.Ignore });
         var exit = _back;
         var surface = _gridSurface;
         _back = () =>
@@ -42,15 +34,13 @@ public partial class ProfilesScreen
             }
             exit?.Invoke();
         };
-        Control focus = firstFocus ?? library;
-        focus.GrabFocus();
-        ScheduleInterfaceTutorial(active, LauncherInterface.Grid, browser, focus, "GridTutorial",
-            T("Muévete entre los juegos para ver su presentación y confirma para jugar. Opciones permite elegir la colección, cambiar la vista, editar el diseño, abrir la ficha o acceder al selector. Usa Biblioteca para importar juegos.",
-                "Move between games to see their presentation and confirm to play. Options lets you choose the collection, change the view, edit the layout, open the game details or open the interface selector. Use Library to import games."));
+        Control? focus = firstFocus ?? WindowLayer.FirstFocusable(browser);
+        focus?.GrabFocus();
+        ScheduleInterfaceTutorial(active, LauncherInterface.Grid, browser, focus ?? browser, "GridTutorial", InterfaceTutorialText(LauncherInterface.Grid));
     }
 
     private Control? BuildGrid(VBoxContainer browser, LauncherProfile? profile, bool preview, int page = -1, long selected = 0,
-        Control? above = null, Button? libraryButton = null, Button? detailsButton = null, long folder = 0, long selectedFolder = 0)
+        Control? above = null, long folder = 0, long selectedFolder = 0)
     {
         var preferences = preview || profile is null
             ? new GridPreferences(GameFilter.All)
@@ -127,8 +117,9 @@ public partial class ProfilesScreen
         {
             Name = "GridEmpty", Visible = !hasGames, AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Text = openFolder is not null ? T("La carpeta no tiene juegos. Atrás vuelve a la cuadrícula.", "The folder has no games. Back returns to the grid.")
-                : filtered ? T("Ningún juego coincide con la colección. Cámbiala desde Opciones → Colección.",
-                "No game matches the collection. Change it from Options → Collection.") : T("Importa juegos desde Biblioteca.", "Import games from Library.")
+                : filtered ? T("Ningún juego coincide con la colección. Cámbiala desde el menú universal → Opciones de Cuadrícula → Colección.",
+                "No game matches the collection. Change it from the universal menu → Grid options → Collection.")
+                : T("Importa juegos desde el menú universal → Biblioteca.", "Import games from the universal menu → Library.")
         };
         browser.AddChild(empty);
         if (editing)
@@ -261,16 +252,10 @@ public partial class ProfilesScreen
 
         if (!preview)
         {
-            if (libraryButton is not null)
-                libraryButton.Pressed += OpenLibrary;
             var launchStatus = AddLaunchStatus(browser);
-            if (detailsButton is not null)
-            {
-                detailsButton.Disabled = !hasGames;
-                detailsButton.Pressed += OpenDetails;
-            }
             _inspect = Inspect;
-            _viewOptions = opener =>
+            // The Grid's own options (R1: from the universal menu and the game options; final design in R3).
+            Action<Control?> gridOptions = opener =>
             {
                 var actions = new List<(string Text, Action Run)>();
                 if (hasGames)
@@ -364,6 +349,18 @@ public partial class ProfilesScreen
                         () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)))));
                 ShowGridOptions(opener, actions);
             };
+            RegisterInterface(new InterfaceContext(profile!, LauncherInterface.Grid, surface,
+                () => byId.TryGetValue(SelectedGame(), out var chosen) ? chosen : null,
+                () => byId.ContainsKey(SelectedGame()),
+                OpenDetails,
+                () =>
+                {
+                    long game = SelectedGame();
+                    return () => Reopen(game);
+                }), gridOptions);
+            // While the layout is edited, the options shortcut goes straight to the gaps and the layout.
+            if (editing)
+                _viewOptions = gridOptions;
             surface.Activated += slot =>
             {
                 if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game))

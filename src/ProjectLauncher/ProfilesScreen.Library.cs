@@ -4,8 +4,9 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
+    /// <param name="focusSearch">The search shortcut (R1) opens the library on its search field.</param>
     private void ShowLibrary(LauncherProfile active, string search = "", int page = 0, Action? returnTo = null, GameSource? source = null,
-        int personalFilter = 0)
+        int personalFilter = 0, bool focusSearch = false)
     {
         GameStatus? statusFilter = personalFilter >= 2 ? (GameStatus)(personalFilter - 2) : null;
         GamePage ReadPage(int index) => _library.ListPage(search, index, source, active.Id, personalFilter == 1, statusFilter);
@@ -22,6 +23,7 @@ public partial class ProfilesScreen
         _back = close;
         AddHeading(T("Biblioteca de juegos", "Game library"));
         var query = AddTextField(T("Buscar por título", "Search by title"), search, 160);
+        query.Name = "LibrarySearch";
         query.TextSubmitted += text => ShowLibrary(active, text, returnTo: returnTo, source: source, personalFilter: personalFilter);
         AddButton(T("Buscar", "Search"), () => ShowLibrary(active, query.Text, returnTo: returnTo, source: source, personalFilter: personalFilter));
         var filter = new OptionButton { Name = "LibrarySource" };
@@ -105,7 +107,9 @@ public partial class ProfilesScreen
         list.ItemActivated += index => ShowTitleEditor(results.Entries[(int)index], reopen);
         var import = AddButton(T("Añadir juego", "Add game"), () => ShowImportMenu(reopen));
         AddButton(returnTo is null ? T("Volver a perfiles", "Back to profiles") : T("Volver a la interfaz", "Back to interface"), close);
-        if (list.ItemCount > 0)
+        if (focusSearch)
+            query.GrabFocus();
+        else if (list.ItemCount > 0)
             list.GrabFocus();
         else
             import.GrabFocus();

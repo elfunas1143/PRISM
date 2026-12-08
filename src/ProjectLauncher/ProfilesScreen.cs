@@ -29,6 +29,17 @@ public partial class ProfilesScreen : CenterContainer
 
     public override void _UnhandledInput(InputEvent input)
     {
+        // Typing never triggers a shortcut (I, O and the function keys are letters and keys of a text field too).
+        if (input is InputEventKey && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && !input.IsActionPressed("ui_cancel"))
+            return;
+        if (HandleUniversalShortcut(input))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        // While a window is open nothing reaches the interface underneath.
+        if (_windowLayer.Count > 0)
+            return;
         if (input.IsActionPressed("launcher_view_options") && _viewOptions is { } showOptions)
         {
             GetViewport().SetInputAsHandled();
@@ -109,6 +120,11 @@ public partial class ProfilesScreen : CenterContainer
         _content.MinimumSizeChanged += RefreshFormSize;
         Resized += RefreshFormSize;
         RefreshFormSize();
+        // The interface asks for the whole window as its minimum size, so the screen itself cannot shrink with the
+        // window: the window's own size change drives the layout.
+        GetViewport().SizeChanged += RefreshFormSize;
+        GetViewport().SizeChanged += RefreshUiScale;
+        _uiScale = UiScaleFor(GetViewportRect().Size);
         try
         {
             // R1: development builds share the repository's user-data folder; distributed builds keep data next to
@@ -481,6 +497,7 @@ public partial class ProfilesScreen : CenterContainer
         _interfaceShortcut = false;
         _viewOptions = null;
         _inspect = null;
+        ClearShell();
         CloseInspection();
         if (_interfaceBrowser is not null)
         {
@@ -503,8 +520,9 @@ public partial class ProfilesScreen : CenterContainer
     private void RefreshFormSize()
     {
         Vector2 viewport = GetViewportRect().Size;
+        // R1: an interface fills the whole window; it has no frame or margins around it.
         if (_interfaceBrowser is not null)
-            _interfaceBrowser.CustomMinimumSize = (viewport - new Vector2(40, 92)).Max(Vector2.Zero);
+            _interfaceBrowser.CustomMinimumSize = viewport;
         // The screen centres its children at their minimum size, so the inspection asks for the whole window.
         if (_inspection is not null)
             _inspection.CustomMinimumSize = viewport;

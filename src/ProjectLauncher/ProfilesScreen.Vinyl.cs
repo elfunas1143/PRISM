@@ -264,8 +264,7 @@ public partial class ProfilesScreen
             _viewOptions = previousOptions;
             _inspect = previousInspect;
             _interfaceShortcut = previousShortcut;
-            if (opener is not null && IsInstanceValid(opener) && opener.IsInsideTree())
-                opener.GrabFocus();
+            RestoreFocus(opener);
         }
     }
 }

@@ -2,10 +2,17 @@ using Godot;
 
 public partial class ProfilesScreen
 {
+    /// <param name="over">
+    /// A window that stays open under this one (a secondary window, R1). The new window is its child, so the engine
+    /// does not close the first one when the second takes the focus, and Back returns to it.
+    /// </param>
     private (PopupPanel Dialog, VBoxContainer Body, Button Apply, Button Cancel) CreatePreferencesDialog(
-        string name, string title, Control? opener)
+        string name, string title, Control? opener, Window? over = null)
     {
-        var dialog = new PopupPanel { Name = name, Exclusive = true, Transient = true, Theme = Theme, WrapControls = false };
+        // Universal windows have one style whatever interface is under them (R1; final design in R2).
+        var dialog = new PopupPanel { Name = name, Exclusive = true, Transient = true, WrapControls = false,
+            Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast) };
+        _windowLayer.Declare(dialog, opener);
         var bounds = new Control();
         var margin = new MarginContainer();
         foreach (string edge in new[] { "left", "right", "top", "bottom" })
@@ -33,7 +40,10 @@ public partial class ProfilesScreen
         margin.AddChild(frame);
         bounds.AddChild(margin);
         dialog.AddChild(bounds);
-        AddChild(dialog);
+        if (over is not null && IsInstanceValid(over) && over.Visible)
+            over.AddChild(dialog);
+        else
+            AddChild(dialog);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         cancel.Pressed += dialog.Hide;
@@ -49,8 +59,9 @@ public partial class ProfilesScreen
         dialog.PopupHide += () =>
         {
             dialog.QueueFree();
-            if (IsInstanceValid(opener) && opener!.IsInsideTree())
-                opener.GrabFocus();
+            // The common layer validates the opener: a row, a hidden or a freed control hands the focus elsewhere.
+            if (opener is not null && IsInstanceValid(opener) && opener.IsInsideTree())
+                RestoreFocus(opener);
         };
         return (dialog, body, apply, cancel);
     }
