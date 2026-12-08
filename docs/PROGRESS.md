@@ -610,8 +610,8 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - versión instalada con datos en LocalAppData y traslado seguro;
   - corregida la restauración intermitente de respaldos (P-R0-06).
 - **Pruebas (Windows 11, verificadas):**
-  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando de 644 comprobaciones sin ventana y en escritorio, Windows y WebView2;
+  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando de 645 comprobaciones sin ventana y en escritorio, Windows y WebView2;
   - `InstallerTest.ps1` correcto;
-  - `Package.ps1` correcto (`build/portable-4e9f18df`): el portable resuelve `user-data` sin escribir en ella.
+  - `Package.ps1` correcto (`build/portable-85b2547d`): el portable resuelve `user-data` sin escribir en ella.
 - **Pendiente:** prueba con un mando físico y con monitores mayores de 1080p; diálogos de Godot restantes (R12).
 - **Siguiente paso:** esperar la revisión de R2 y las especificaciones de R3.

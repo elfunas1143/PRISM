@@ -21,13 +21,10 @@ public sealed partial class UniversalRow : Button
         ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
         MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter
     };
-    // One line each, trimmed with an ellipsis when too long: a wrapping label reports no height until it has a width,
-    // and the rows of a list then collapse on top of each other.
-    private readonly Label _title = new()
-    {
-        Name = "Title", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-        SizeFlagsHorizontal = SizeFlags.ExpandFill
-    };
+    // One line each: a wrapping label reports no height until it has a width, and the rows of a list then collapse
+    // on top of each other. The name keeps its whole width, so a row that is not stretched still shows it; only the
+    // description gives way with an ellipsis.
+    private readonly Label _title = new() { Name = "Title", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly Label _description = new()
     {
         Name = "Description", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,

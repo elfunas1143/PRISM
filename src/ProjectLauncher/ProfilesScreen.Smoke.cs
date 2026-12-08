@@ -618,6 +618,10 @@ public partial class ProfilesScreen
             Require(selectorButtons.Count(name => name.StartsWith("ProfileCard", StringComparison.Ordinal)) == 1 && selectorButtons.Contains("ProfileSelectorNew")
                 && selectorButtons.Contains("ProfileSelectorExit") && selectorButtons.Length == 3 && _back is null,
                 "the profile selector offers the profiles, a new profile and exit, and nothing administrative");
+            var exitRow = FindChildrenIn<UniversalRow>(_interfaceBrowser!).Single(row => row.Name == "ProfileSelectorExit");
+            var exitTitle = exitRow.FindChild("Title", true, false) as Label;
+            Require(exitTitle is not null && exitTitle.Size.X >= exitTitle.GetMinimumSize().X && exitTitle.GetMinimumSize().X > exitTitle.GetThemeFontSize("font_size"),
+                $"the exit option of the profile selector shows its name in full ({exitTitle?.Size})");
             await Tap(LauncherInput.Button(ShortcutAction.Universal));
             Require(_menu is null, "the universal menu is not available at the profile selector");
             Require(GetViewport().GuiGetFocusOwner()?.Name.ToString().StartsWith("ProfileCard", StringComparison.Ordinal) == true, "the active profile is selected");

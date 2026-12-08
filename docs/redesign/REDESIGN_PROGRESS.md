@@ -61,9 +61,9 @@ Detalle, pruebas y limitaciones en [R2.md](R2.md).
 | F1 y F2 como atajos alternativos del menú | Hecho y verificado |
 | Datos de la versión instalada en LocalAppData, con traslado seguro | Hecho y verificado con `InstallerTest.ps1` (instalación real por usuario, LOCALAPPDATA redirigido) |
 | Restauración de respaldo intermitente (P-R0-06) | Corregida y verificada con una prueba .NET nueva |
-| Pruebas | 234/234 .NET, regresión de 644 comprobaciones sin ventana y en ventana real, motor, Windows y WebView2 correctos |
+| Pruebas | 234/234 .NET, regresión de 645 comprobaciones sin ventana y en ventana real, motor, Windows y WebView2 correctos |
 | Capturas `screenshots/R2` (12, a 1920×1080) | Hecho |
-| Portable `build/portable-4e9f18df` | Generada y verificada contra `user-data` sin escribir en ella |
+| Portable `build/portable-85b2547d` | Generada y verificada contra `user-data` sin escribir en ella |
 | Documentación | Hecho |
 
 ## R3 a R18
