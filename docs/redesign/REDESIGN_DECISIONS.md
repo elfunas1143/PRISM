@@ -49,3 +49,39 @@ Decisiones aprobadas por el usuario durante la etapa de rediseño (R0–R18). La
 ### D-R0-04 · Punto de restauración
 
 - Etiqueta local anotada `pre-redesign-r0` sobre el commit `3818753902c85dde4fa29d8537616b73a4610eac` (cierre de la fase 12). Para volver a ese estado sin perder trabajo: `git switch -c restaurar pre-redesign-r0`.
+
+## 2026-12-08 · Fase R1
+
+### D-R1-01 · Carpeta persistente `user-data`
+
+- **Decisión del usuario:** los datos de las compilaciones de desarrollo viven en `ProjectLauncher/user-data/`, junto a `build/`, `backups/`, `docs/`, `src/` y `tests/`, y todas las compilaciones de desarrollo la comparten.
+- **Implementación:** `DataLocations` (marcador `.project-launcher-dev-root`). El portable de distribución y la versión instalada siguen usando `data` junto al ejecutable. Las pruebas automáticas exigen `PROJECT_LAUNCHER_DATA`. Detalle en [R1.md](R1.md), apartado 2.
+
+### D-R1-02 · Atajos universales predeterminados
+
+- **Decisión del usuario:**
+
+  | Acción | Xbox | PlayStation | Teclado |
+  | --- | --- | --- | --- |
+  | Ejecutar | A | Cruz | Enter |
+  | Inspeccionar | X | Cuadrado | I |
+  | Opciones del juego | Y | Triángulo | O |
+  | Buscador | View | Share / Create | F3 |
+  | Menú universal | Menu | Options | F6 |
+  | Regresar o cancelar | B | Círculo | Esc |
+
+- **Consecuencias técnicas:**
+  - Sustituye la asignación de la fase 12: menú del launcher en Start/F1, selector en Select/F2, barra y opciones en Y/F3 e inspección en X/F4.
+  - El menú del launcher y el selector conservan F1 y F2 y pasan a las paletas 1 y 2, que antes no se usaban.
+  - El botón guía sigue abriendo el menú universal como alternativa si ningún atajo lo usa.
+  - Las asignaciones personalizadas guardadas se respetan.
+
+### D-R1-03 · Sin barra superior compartida
+
+- **Decisión del usuario:** se elimina la barra superior de las interfaces principales y no se sustituye por otra barra permanente.
+- **Dónde quedan sus funciones:** en el menú universal y en los atajos (R1.md, apartado 3).
+- **Indicaciones de controles:** son discretas y propias de cada interfaz.
+
+### Nota sobre D-R0-01 y D-R0-02
+
+Para reactivar las funciones suspendidas, ten en cuenta que el menú universal tiene ahora 12 entradas dentro de una interfaz y 8 fuera. La regresión comprueba el orden de las 12 en `ProfilesScreen.Smoke.cs`, en el bucle universal sobre las tres interfaces.

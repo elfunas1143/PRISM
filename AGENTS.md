@@ -17,6 +17,7 @@ Las fases originales 0–12 están cerradas. El trabajo actual es el rediseño v
 - Conserva las funcionalidades existentes salvo autorización. El contenido comunitario y la monitorización de rendimiento para el usuario están **suspendidos** por decisión del usuario mediante `LauncherFeatures` (`src/ProjectLauncher.Core/LauncherFeatures.cs`): no los reactives ni los sigas desarrollando sin su autorización.
 - En esta etapa el progreso se registra en `docs/redesign/REDESIGN_PROGRESS.md` y en el `R<n>.md` de la fase; HANDOFF sigue siendo el estado vivo. PROGRESS, DECISIONS y TECHNICAL_PENDING originales se conservan y solo reciben una referencia cuando algo los afecta.
 - Punto de restauración previo al rediseño: etiqueta local `pre-redesign-r0` (commit `3818753`).
+- Datos reales del usuario (desde R1): las compilaciones de desarrollo usan `user-data/` en la raíz del repositorio, fuera de Git (`DataLocations`). Las pruebas automáticas exigen una carpeta temporal en `PROJECT_LAUNCHER_DATA` y se niegan a abrir `user-data`. Nunca borres, muevas ni sobrescribas `user-data/`, `backups/` ni el marcador `.project-launcher-dev-root`.
 
 ## Continuidad entre agentes
 El desarrollo alterna entre Codex y Claude Code, y una sesión puede interrumpirse sin aviso por límites de uso. Ningún contexto debe quedar solo en la conversación.

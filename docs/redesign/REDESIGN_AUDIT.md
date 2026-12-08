@@ -234,3 +234,33 @@ No se hace en R0, por alcance y riesgo: tocar `ProfilesScreen` en bloque romper�
 - Las opciones de un juego se reparten entre la ficha (pantalla de formulario) y los diálogos Opciones de cada interfaz.
 - El menú de perfiles («Menú») mezcla ajustes, herramientas y administración en una lista larga.
 - La XMB conserva el atajo L3 cuando el botón superior se usa para confirmar o volver: conflicto potencial al rediseñar los accesos directos (R1).
+
+## Actualización tras R1 (2026-12-08)
+
+Los apartados anteriores describen el estado auditado en R0. Lo que R1 resolvió:
+
+- **Deuda 2 y 3, contenedor centrado y barra superior:** resueltas.
+  - Las interfaces ocupan toda la ventana mediante `BeginInterface` (`ProfilesScreen.Shell.cs`).
+  - La barra desapareció y sus funciones están en el menú universal y en los atajos.
+  - La regresión ya no navega por la barra.
+- **Deuda 4, sistema de temas:** hay una base con `LauncherStyles` (cuatro ámbitos y el tema universal). Las fuentes, los recursos y los editores siguen pendientes de R2 a R6.
+- **Deuda 1, clase única:** empezada.
+  - Salen de `ProfilesScreen` el `WindowLayer` (pila de ventanas y foco), los estilos y la resolución de datos (`DataLocations`, `UserDataMigration`).
+  - El estado de la interfaz activa se agrupa en `InterfaceContext`.
+  - Las interfaces siguen siendo métodos parciales: su extracción corresponde a R3, R5 y R6.
+- **Refactorizaciones programadas para R1:** «Raíz a pantalla completa» y «Capa de navegación común», hechas. «Sistema de temas» está hecho en su base y continúa en R2.
+- **Riesgos de pérdida de datos 1 y 2:** resueltos con `user-data` (D-R1-01). Las copias en `build/portable-*/data` quedan obsoletas, pero no se borran sin autorización (P-R1-02).
+- **Buscador:** accesible desde las tres interfaces con el atajo View / F3.
+- **Navegación:**
+  - La ficha, la música y el menú universal ya no dependen de la barra.
+  - Las opciones de un juego se reúnen en la ventana «Opciones del juego».
+  - El conflicto de L3 en la XMB desaparece: las opciones del juego pasan a Y.
+- **Inventario de pantallas, cambios:**
+
+  | Elemento | Cambio en R1 |
+  | --- | --- |
+  | Barra superior («InterfaceDetails», «InterfaceMusic», «InterfaceUniversal») | Eliminada |
+  | «GameOptions» | Nueva ventana universal: ficha, inspección, búsqueda y opciones de la interfaz |
+  | «ControlHints» | Nuevo componente: indicaciones de controles |
+  | Menú universal | 4 entradas nuevas dentro de una interfaz: Buscar, Biblioteca, Música y Opciones de la interfaz |
+  | «ShelfNotes» | Ayuda y estado del Librero, ahora sobre la escena |

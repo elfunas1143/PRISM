@@ -8,7 +8,7 @@ Launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Window
 
 - **Instalador:** `ProjectLauncher-Setup-<versión>.exe` instala para tu usuario, sin administrador. Actualizar conserva tus datos y desinstalar pregunta si quieres borrarlos.
 - **Portable:** descomprime la carpeta y abre `ProjectLauncher.exe`.
-- **Datos:** en ambos casos los datos viven en `data`, junto al ejecutable.
+- **Datos:** en ambos casos los datos viven en `data`, junto al ejecutable. Las compilaciones de desarrollo (`build/`) usan la carpeta persistente `user-data/` de la raíz del repositorio, fuera de Git (ver [docs/redesign/R1.md](docs/redesign/R1.md)).
 - **Guía de usuario:** [docs/USER_GUIDE.md](docs/USER_GUIDE.md). Se incluye también junto al ejecutable como `GUIA_DE_USUARIO.md`.
 - **Licencias:** los avisos de terceros están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y en `licenses/`. También se ven en *Perfiles locales › Acerca de*.
 - **Licencia propia:** la licencia del código de Project Launcher y su publicación están pendientes de decisión (ver [TECHNICAL_PENDING](docs/TECHNICAL_PENDING.md)).

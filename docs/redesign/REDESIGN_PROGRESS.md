@@ -22,6 +22,29 @@ Detalle, pruebas y criterios de finalización en [R0.md](R0.md).
 
 Commits: `34ca83f` (código y regresión) y `942fccb` (documentación), más el registro de identificadores.
 
-## R1 a R18
+## R1 · Estructura visual general y navegación (2026-12-08, Claude Code) · cerrada, pendiente de revisión del usuario
+
+Detalle, pruebas y limitaciones en [R1.md](R1.md).
+
+| Tarea | Estado |
+| --- | --- |
+| Carpeta persistente `user-data` para las compilaciones de desarrollo (`DataLocations`), con pruebas aisladas | Hecho y verificado (7 pruebas .NET, portable real) |
+| Migración de los datos reales con respaldo (`backups/R1-pre-migration-20261208`) e integridad SQLite | Hecho: 25 juegos, 57 tablas iguales, originales conservados |
+| Interfaces a ventana completa, sin recuadro gris ni márgenes | Hecho y verificado en la regresión |
+| Barra superior compartida eliminada; sus funciones, en el menú universal y en los atajos | Hecho y verificado |
+| Estilos independientes (`LauncherStyles`): Cuadrícula, Librero, XMB y Universal | Hecho (valores provisionales) |
+| Atajos aprobados (A, X/I, Y/O, View/F3, Menu/F6, B) con símbolos por dispositivo y asignaciones personalizadas | Hecho y verificado con mando simulado |
+| Buscador desde las tres interfaces, con regreso a la interfaz y la selección | Hecho y verificado |
+| Indicaciones contextuales de controles | Hecho (presentación provisional) |
+| Cambio de interfaz desde el menú universal sin cortar la música | Hecho y verificado |
+| Capa común de ventanas (`WindowLayer`) y recuperación del foco; P-R0-04 corregido | Hecho y verificado |
+| Resoluciones 720p–4K, ultrapanorámica, pantalla completa y sin bordes | Hecho; verificado con ventana real, las mayores que el monitor simuladas |
+| Refactorización incremental de `ProfilesScreen` (Shell, WindowLayer, LauncherStyles) | Hecho; resto programado (R1.md, apartado 11) |
+| Pruebas: `Test.ps1 -Desktop` | 230/230 .NET, motor, regresión sin ventana y en escritorio, Windows y WebView2 correctos |
+| Portable `build/portable-68277225` y capturas `screenshots/R1` | Hecho |
+
+Commits: `491084d` (user-data y migración), `797f167` (estructura, navegación, ventanas y foco), `4ac8542` (estilos, tarjeta del Librero y capturas), `461218e` (mensaje de protección), más la documentación.
+
+## R2 a R18
 
 Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.

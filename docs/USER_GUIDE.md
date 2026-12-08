@@ -33,12 +33,16 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Moverse | Cruceta o stick izquierdo | Flechas |
 | Confirmar / jugar | A | Enter |
 | Volver | B | Esc |
-| Menú | Menú (Start) | F1 |
-| Cambiar de interfaz | Vista (Select) | F2 |
-| Barra superior y opciones | Y | F3 |
-| Inspeccionar caja | X | F4 |
+| Inspeccionar | X | I |
+| Opciones del juego | Y | O |
+| Buscar | Vista (View) | F3 |
+| Menú universal | Menú (Start); también el botón Xbox / PS / Home | F6 |
+| Menú del launcher | Paleta 1 | F1 |
+| Selector de interfaz | Paleta 2 | F2 |
 | Menú rápido de música | R3 | F5 |
-| Menú universal | Botón Xbox / PS / Home | F6 |
+
+- **Indicaciones:** en la esquina inferior derecha de cada interfaz se muestran los controles disponibles, con los símbolos de tu mando (Xbox, PlayStation, Nintendo o genérico) y tus asignaciones. Puedes pulsarlas con el ratón.
+- **Sin barra superior:** desde el rediseño (R1) las interfaces ocupan toda la ventana. La biblioteca, la búsqueda, la música, las opciones de la interfaz y el cambio de interfaz están en el **menú universal**.
 
 - **Personalizar:** **Perfiles locales › Controles** permite:
   - elegir la convención occidental u oriental (confirmar con A o con B) o una propia;
@@ -50,7 +54,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 
 ## 4. Las tres interfaces
 
-En las tres interfaces, **Confirmar** inicia el juego seleccionado, el botón **Ficha** abre sus datos y **Inspeccionar** muestra su caja en 3D.
+En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / F3) abre la búsqueda de la biblioteca; al salir vuelves a la misma interfaz y al mismo juego.
 
 ### Cuadrícula
 
@@ -99,7 +103,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, el botón **
 
 ## 6. Música
 
-- **Abrir:** el botón **♪** de la barra o el menú rápido (R3 / F5) abre la sección **Música**. Tiene bandas sonoras, álbumes, listas, favoritos y estadísticas.
+- **Abrir:** el menú universal (**Música**) o el menú rápido (R3 / F5) abre la sección **Música**. Tiene bandas sonoras, álbumes, listas, favoritos y estadísticas.
 - **Importar:**
   - desde carpetas locales;
   - desde YouTube y YouTube Music, con enlace de vídeo, lista o álbum. Necesita yt-dlp, que el propio programa descarga y verifica.
@@ -118,7 +122,8 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 
 ## 8. Windows
 
-- **Menú universal (botón Guía / F6):**
+- **Menú universal (Menú / F6, o botón Guía):**
+  - buscar, biblioteca de juegos, música y opciones de la interfaz (dentro de una interfaz);
   - cambiar de interfaz;
   - usuario y ajustes;
   - aplicaciones externas;
@@ -153,6 +158,8 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 
 ## 11. Datos, respaldos y almacenamiento
 
+- **Dónde están tus datos:** el instalador y el portable guardan los datos en la carpeta `data`, junto al ejecutable. Las compilaciones de desarrollo del repositorio usan la carpeta común `user-data` de su raíz.
+
 - **Respaldo y restablecimiento:** exporta e importa una copia de tus datos, que incluye los perfiles, la biblioteca, la música, los paquetes y los ajustes.
 - **Almacenamiento:** muestra el espacio usado, vacía la caché y comprime los recursos.
 - **Descargas de recursos:** gestiona la cola de descargas.
@@ -172,7 +179,7 @@ Los textos completos de las licencias están en la carpeta `licenses`, junto al 
 
 - **Un juego no arranca:** el motivo aparece en pantalla y el detalle en `data/logs/launch.log`.
 - **YouTube deja de funcionar:** actualiza yt-dlp desde **Música › Importar… › Desde YouTube…**.
-- **El mando no responde al botón Guía:** Windows puede reservarlo para la Game Bar. Usa F6 o el botón ☰ de la barra.
+- **El mando no responde al botón Guía:** Windows puede reservarlo para la Game Bar. Usa el botón Menú (Start) o F6.
 
 ## 14. Más detalles
 
@@ -204,7 +211,7 @@ Las coincidencias de Wikidata pueden incluir **Valoraciones externas** e identif
 
 En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coincidencia por juego y aplicarlas juntas. **Editar metadatos en lote** permite elegir los juegos y cambiar un campo común. El diálogo muestra el valor y los juegos incluidos antes de guardar.
 
-En Cuadrícula, Librero y XMB, **Confirmar** inicia el juego seleccionado. El botón **Ficha** de la barra superior, y en Cuadrícula también Opciones, abre la ficha del juego, donde **Jugar** es la primera acción. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
+En Cuadrícula, Librero y XMB, **Confirmar** inicia el juego seleccionado. **Opciones del juego** (Y / O) → **Ficha, recursos y ajustes del juego** abre la ficha del juego, donde **Jugar** es la primera acción. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
 
 **Perfiles locales → Estadísticas de juego** muestra el tiempo observado y las partidas del perfil activo por plataforma, los juegos más jugados y las partidas recientes. En la ficha, **Historial de partidas** lista las sesiones de ese juego. Las partidas sin duración medible se cuentan aparte.
 

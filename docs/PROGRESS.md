@@ -574,3 +574,24 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - **Hecho:** etiqueta `pre-redesign-r0` (`3818753`), respaldo de los datos reales fuera de Git, auditoría e inventario de pantallas, suspensión del contenido comunitario y de la monitorización de rendimiento con `LauncherFeatures`, y documentación de la etapa.
 - **Pruebas (Windows 11, verificadas):** `Test.ps1 -Desktop` 223/223 .NET y regresión de mando correcta sin ventana y en escritorio; `Package.ps1` correcto (`build/portable-d036bd01`); arranque del portable con una copia de los datos reales sin pérdidas.
 - **Siguiente paso:** esperar la autorización y las especificaciones de R1.
+
+### 2026-12-08 · Rediseño, fase R1 (Claude Code)
+
+- **Detalle:** [redesign/R1.md](redesign/R1.md) y [redesign/REDESIGN_PROGRESS.md](redesign/REDESIGN_PROGRESS.md).
+- **Hecho:**
+  - datos reales migrados a la carpeta persistente `user-data/`, con respaldo e integridad SQLite comprobada;
+  - las tres interfaces a ventana completa, sin barra superior;
+  - estilos independientes;
+  - atajos aprobados (A, X/I, Y/O, View/F3, Menu/F6, B) e indicaciones de controles;
+  - buscador desde las tres interfaces;
+  - capa común de ventanas con recuperación del foco (corrige P-R0-04);
+  - adaptación a resoluciones de 720p a 4K.
+- **Pruebas (Windows 11, verificadas):**
+  - `Test.ps1 -Desktop`: 230/230 .NET y regresión de mando correcta sin ventana y en escritorio, con resoluciones y pantalla completa;
+  - `Package.ps1` correcto (`build/portable-68277225`), y el portable resuelve `user-data`;
+  - arranque con una copia de los datos reales.
+- **Pendiente:**
+  - prueba con un mando físico y con monitores de más de 1080p (simulados);
+  - escalado de las piezas de tamaño fijo (R3, R5, R6, R17).
+- **Siguiente paso:** esperar la revisión de R1 y las especificaciones de R2.
+

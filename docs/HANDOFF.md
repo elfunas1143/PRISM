@@ -2,23 +2,44 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R0 cerrada.** El usuario pidió detenerse al terminarla. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R1 cerrada**, pendiente de la revisión del usuario. El usuario pidió detenerse al terminarla: no empezar R2 sin su autorización y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
-- **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md) y [R0](redesign/R0.md).
-- **Última tarea completada:** R0 (auditoría, respaldo, suspensiones y documentación).
-  - `Test.ps1 -Desktop`: 223/223 .NET y regresión de mando correcta sin ventana y en escritorio; Windows y WebView2 correctos.
-  - Portable `build/portable-d036bd01/ProjectLauncher.exe`, con arranque, motor y regresión correctos; arranque verificado también con una copia de los datos reales del usuario.
-- **Commits de R0:** `34ca83f` (código y regresión) y `942fccb` (documentación), más el registro de identificadores. Sin push.
+- **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md), [R0](redesign/R0.md) y [R1](redesign/R1.md).
+- **Última tarea completada:** R1 (estructura visual general y navegación). R0 fue aprobada por el usuario.
+  - `Test.ps1 -Desktop`: 230/230 .NET, motor, regresión de mando sin ventana y en escritorio (incluidas las resoluciones), Windows y WebView2 correctos.
+  - Portable `build/portable-68277225/ProjectLauncher.exe`: arranque, motor y regresión correctos; resuelve `user-data` sin copiar datos.
+  - Capturas de R1 en `docs/redesign/screenshots/R1/`.
+- **Commits de R1:** `491084d`, `797f167`, `4ac8542`, `461218e` y el de documentación. Sin push.
 - **Tarea en desarrollo:** ninguna.
-- **Siguiente tarea exacta:** esperar la autorización y las especificaciones de R1 (estructura visual general y navegación). No empezar R1 sin ellas.
+- **Siguiente tarea exacta:** esperar la revisión de R1 y la autorización y especificaciones de R2 (menú universal y ventanas flotantes).
+- **Datos reales del usuario:**
+  - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).
+  - Respaldo previo a la migración: `backups/R1-pre-migration-20261208/`.
+  - Las copias antiguas en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` no se borran sin autorización (P-R1-02).
+  - **Nunca** se lanza una prueba automática sin `PROJECT_LAUNCHER_DATA`: el programa se niega con el código 2.
+  - No ejecutes dos instancias sobre `user-data`.
+- **Arquitectura nueva de R1** (detalle en R1.md):
+  - `ProfilesScreen.Shell.cs`: `BeginInterface`, `RegisterInterface(InterfaceContext)`, atajos universales, buscador, «GameOptions», indicaciones `_hintBar` y `RestoreFocus`.
+  - `WindowLayer.cs`: pila de ventanas y validación del foco.
+  - `LauncherStyles.cs`: estilos Grid, Shelf, Xmb y Universal, y `UniversalTheme`.
+  - Las ventanas anidadas se crean con `CreatePreferencesDialog(..., over: ventanaExterior)`.
+- **Atajos aprobados** (D-R1-02):
+  - A jugar · X / I inspeccionar · Y / O opciones del juego · View / F3 buscar · Menu / F6 menú universal (guía como alternativa) · B volver;
+  - F1 y paleta 1: menú del launcher; F2 y paleta 2: selector de interfaz; F5: música.
 - **Punto de restauración:** etiqueta local `pre-redesign-r0` → `3818753`.
-- **Respaldo de los datos del usuario:** `backups/R0-pre-redesign-20261208/` (fuera de Git).
-- **Datos reales del usuario:** `build/portable-90c015fc/data`. **No limpiar `build/`** hasta que el usuario decida dónde vivirán (P-R0-02).
-- **Suspendidos por el usuario** (D-R0-01, D-R0-02): contenido comunitario y monitorización de rendimiento, con `LauncherFeatures` (`src/ProjectLauncher.Core/LauncherFeatures.cs`). La regresión los activa temporalmente para seguir probando su código; no reactivarlos sin autorización.
-- **Problemas abiertos del rediseño:** [REDESIGN_PENDING](redesign/REDESIGN_PENDING.md) (foco tras cerrar la cola de música y el vinilo, 0xC0000409 del controlador AMD, restauración intermitente).
-- **Lección de R0:** en Windows PowerShell 5.1, redirigir dentro de PowerShell (`*>`, `2>&1`) la salida de `Test.ps1` o `Package.ps1` convierte los avisos de Godot en errores y aborta. Redirigir desde fuera: `powershell -NoProfile -File scripts/Test.ps1 -Desktop > log 2>&1`.
+- **Suspendidos por el usuario** (D-R0-01, D-R0-02): contenido comunitario y monitorización de rendimiento, mediante `LauncherFeatures`. Siguen ocultos tras R1.
+- **Problemas abiertos:** [REDESIGN_PENDING](redesign/REDESIGN_PENDING.md):
+  - 0xC0000409 del controlador AMD al cerrar;
+  - restauración intermitente;
+  - escalado solo del texto (P-R1-04);
+  - encuadre del Librero (P-R1-05);
+  - sin prueba con mando físico (P-R1-03).
+- **Lecciones:**
+  - En Windows PowerShell 5.1, redirigir dentro de PowerShell (`*>`, `2>&1`) la salida de `Test.ps1` o `Package.ps1` convierte los avisos de Godot en errores. Redirigir desde fuera: `powershell -NoProfile -File scripts/Test.ps1 -Desktop > log 2>&1`.
+  - La regresión en escritorio genera las capturas de R1 si se define `PROJECT_LAUNCHER_CAPTURE_DIR`.
+  - La regresión deja el perfil de prueba en alto contraste con símbolos Nintendo; las capturas cambian temporalmente a la apariencia normal y a los símbolos Xbox.
 
 ## Estado final de las fases originales (al cerrar la fase 12)
 

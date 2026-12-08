@@ -33,12 +33,16 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Move | D-pad or left stick | Arrows |
 | Confirm / play | A | Enter |
 | Back | B | Esc |
-| Menu | Menu (Start) | F1 |
-| Switch interface | View (Select) | F2 |
-| Toolbar and options | Y | F3 |
-| Inspect box | X | F4 |
+| Inspect | X | I |
+| Game options | Y | O |
+| Search | View | F3 |
+| Universal menu | Menu (Start); also the Xbox / PS / Home button | F6 |
+| Launcher menu | Paddle 1 | F1 |
+| Interface chooser | Paddle 2 | F2 |
 | Music quick menu | R3 | F5 |
-| Universal menu | Xbox / PS / Home button | F6 |
+
+- **Hints:** the bottom-right corner of each interface shows the available controls, with the symbols of your controller (Xbox, PlayStation, Nintendo or generic) and your assignments. You can click them.
+- **No top bar:** since the redesign (R1) the interfaces fill the whole window. The library, search, music, interface options and interface switch are in the **universal menu**.
 
 - **Customise:** in **Local profiles › Controls** you can:
   - pick the western or eastern convention (confirm with A or with B), or your own;
@@ -50,7 +54,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 
 ## 4. The three interfaces
 
-In all three interfaces, **Confirm** starts the selected game, the **Details** button opens its details and **Inspect** shows its box in 3D.
+In all three interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / F3) opens the library search; leaving it takes you back to the same interface and game.
 
 ### Grid
 
@@ -99,7 +103,7 @@ In all three interfaces, **Confirm** starts the selected game, the **Details** b
 
 ## 6. Music
 
-- **Opening it:** the **♪** button or the quick menu (R3 / F5) opens **Music**. It has soundtracks, albums, playlists, favourites and statistics.
+- **Opening it:** the universal menu (**Music**) or the quick menu (R3 / F5) opens **Music**. It has soundtracks, albums, playlists, favourites and statistics.
 - **Importing:**
   - from local folders;
   - from YouTube and YouTube Music, with a video, playlist or album link. This needs yt-dlp, which the program downloads and verifies itself.
@@ -118,7 +122,8 @@ In all three interfaces, **Confirm** starts the selected game, the **Details** b
 
 ## 8. Windows
 
-- **Universal menu (Guide button / F6):**
+- **Universal menu (Menu / F6, or the Guide button):**
+  - search, game library, music and interface options (inside an interface);
   - switch interface;
   - user and settings;
   - external applications;
@@ -153,6 +158,8 @@ In all three interfaces, **Confirm** starts the selected game, the **Details** b
 
 ## 11. Data, backups and storage
 
+- **Where your data lives:** the installer and the portable keep data in the `data` folder next to the program. Development builds from the repository use the shared `user-data` folder at its root.
+
 - **Backup and reset:** exports and imports a copy of your data, including profiles, library, music, packages and settings.
 - **Storage:** shows the space used, clears the cache and compresses resources.
 - **Resource downloads:** manages the download queue.
@@ -172,7 +179,7 @@ The full license texts are in the `licenses` folder next to the executable.
 
 - **A game does not start:** the reason appears on screen, and the details in `data/logs/launch.log`.
 - **YouTube stops working:** update yt-dlp from **Music › Import… › From YouTube…**.
-- **The controller's Guide button does nothing:** Windows may keep it for the Game Bar. Use F6 or the ☰ button in the toolbar.
+- **The controller's Guide button does nothing:** Windows may keep it for the Game Bar. Use the Menu (Start) button or F6.
 
 ## 14. More details
 
