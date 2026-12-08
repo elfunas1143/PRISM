@@ -33,7 +33,11 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("switch-case", Proposed("Nintendo Switch"));
         Assert.Equal("ds-case", Proposed("Nintendo DS"));
         // An unknown console is not guessed from a partial name.
-        Assert.Equal(PhysicalFormats.VirtualCaseKey, Proposed("PlayStation Portable"));
+        Assert.Equal(PhysicalFormats.VirtualCaseKey, Proposed("PlayStation Porta"));
+        // R4: PSP and PS Vita have their own cases.
+        Assert.Equal("psp-case", Proposed("PlayStation Portable"));
+        Assert.Equal("vita-case", Proposed("PS Vita"));
+        Assert.Equal(PhysicalMedia.Umd, PhysicalFormats.Find("psp-case")!.Media);
         Assert.Equal(PhysicalFormats.VirtualCaseKey, Proposed("Super Console"));
         Assert.Equal(PhysicalFormats.CodeCardKey,
             PhysicalFormats.Propose(new GameEntry(1, GameSource.Windows, "game.exe", "Game", "PlayStation", ""), new GameDetails()).Key);
@@ -41,6 +45,34 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal(1, PhysicalFormats.DiscCount(new GameDetails()));
         Assert.Equal(2, PhysicalFormats.DiscCount(new GameDetails(DiscCount: "2 (DVD)")));
         Assert.Equal(1, PhysicalFormats.DiscCount(new GameDetails(DiscCount: "doce")));
+    }
+
+    [Fact]
+    public void ConsolesSharingAFormatKeepTheirOwnCaseColour()
+    {
+        PhysicalLook Look(string platform, string region = "") =>
+            PhysicalLooks.For(PhysicalFormats.Propose(new GameEntry(1, GameSource.Rom, "game.bin", "Game", platform, ""), new GameDetails(Region: region)),
+                platform, region);
+        // The DVD case is one model for PS2, Xbox 360, Wii and Wii U, each in its own plastic.
+        Assert.Equal("17181b", Look("PlayStation 2").Shell);
+        Assert.Equal("1d2d63", Look("PlayStation 2", "Europe").Shell);
+        Assert.Equal(ShellKind.Translucent, Look("Xbox 360").Kind);
+        Assert.Equal("f3f3f1", Look("Wii").Shell);
+        Assert.Equal("1e9fd8", Look("Wii U").Shell);
+        // PS4 and Xbox One share the console Blu-ray case: blue and green.
+        Assert.Equal("1f4fa8", Look("PS4").Shell);
+        Assert.Equal("2a8a3a", Look("Xbox One").Shell);
+        Assert.Equal(ShellKind.Clear, Look("PlayStation").Kind);
+        Assert.Equal(ShellKind.Clear, Look("PSP").Kind);
+        Assert.Equal(ShellKind.Cardboard, Look("Nintendo 64").Kind);
+        Assert.Equal("c8202a", Look("Nintendo Switch").Shell);
+        // Every format has a look with valid colours.
+        foreach (var format in PhysicalFormats.All)
+        {
+            var look = PhysicalLooks.For(format, "", "");
+            foreach (string colour in new[] { look.Shell, look.Tray, look.Medium })
+                Assert.Matches("^[0-9a-f]{6}$", colour);
+        }
     }
 
     [Fact]

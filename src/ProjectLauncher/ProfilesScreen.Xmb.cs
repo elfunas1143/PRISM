@@ -912,7 +912,7 @@ public partial class ProfilesScreen
             return _database.PhysicalFormats.Assign(row.Games[0]).Format.Media switch
             {
                 PhysicalMedia.Cartridge => XmbIconKind.Cartridge,
-                PhysicalMedia.Disc => XmbIconKind.Disc,
+                PhysicalMedia.Disc or PhysicalMedia.Umd => XmbIconKind.Disc,
                 _ => XmbIconKind.Computer
             };
         }

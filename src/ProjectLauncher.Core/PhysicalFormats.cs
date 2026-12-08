@@ -24,7 +24,8 @@ public enum PhysicalTemplate
 public enum DimensionSource { Verified, Approximate, Custom, Design }
 public sealed record PhysicalDimensions(float Width, float Height, float Depth);
 
-public enum PhysicalMedia { None, Disc, Cartridge }
+/// <summary>What a case holds. A UMD is an optical disc inside its own plastic shell.</summary>
+public enum PhysicalMedia { None, Disc, Cartridge, Umd }
 
 /// <summary>
 /// A physical format with real outer dimensions in millimetres (width across the front, height, depth) and the
@@ -93,6 +94,12 @@ public sealed class PhysicalFormats
         new("switch-steelbook", "SteelBook de Switch", "Switch SteelBook", PhysicalTemplate.HingedCase, 105, 170, 12, PhysicalMedia.Cartridge, 31, 21, 3.3f, 1,
             DimensionSource.Approximate, "Estimación a partir de la caja de Switch; https://steelbook.com/releases/steelbook-switch/ no publica medidas",
             "Estimated from the Switch case; https://steelbook.com/releases/steelbook-switch/ gives no size"),
+        new("psp-case", "Caja de PSP", "PSP case", PhysicalTemplate.HingedCase, 99, 168, 14, PhysicalMedia.Umd, 64, 65, 4.2f, 1,
+            DimensionSource.Verified, KeepCase + ": PlayStation Portable, 168 × 99 × 14 mm; UMD de unos 64 mm (https://en.wikipedia.org/wiki/Universal_Media_Disc)",
+            KeepCase + ": PlayStation Portable, 168 × 99 × 14 mm; UMD about 64 mm (https://en.wikipedia.org/wiki/Universal_Media_Disc)"),
+        new("vita-case", "Caja de PS Vita", "PS Vita case", PhysicalTemplate.HingedCase, 105, 135, 12, PhysicalMedia.Cartridge, 22, 30, 1.6f, 1,
+            DimensionSource.Verified, KeepCase + ": PlayStation Vita, 135 × 105 × 12 mm; tarjeta estimada",
+            KeepCase + ": PlayStation Vita, 135 × 105 × 12 mm; estimated card"),
         new("steelbook", "SteelBook de disco", "Disc SteelBook", PhysicalTemplate.HingedCase, 136, 171, 15, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
             DimensionSource.Approximate, "Estimación a partir de la caja Blu-ray (" + KeepCase + "); https://steelbook.com/faq/ no publica medidas",
             "Estimated from the Blu-ray case (" + KeepCase + "); https://steelbook.com/faq/ gives no size"),
@@ -122,11 +129,13 @@ public sealed class PhysicalFormats
         ("dvd-case", ["playstation2", "ps2", "xbox", "xbox360", "wii", "wiiu"]),
         ("gamecube-case", ["gamecube", "nintendogamecube", "ngc", "gc"]),
         ("ps3-case", ["playstation3", "ps3"]),
-        ("bluray-game", ["playstation4", "ps4", "playstation5", "ps5", "xboxone", "xboxseriesx", "xboxseries"]),
+        ("bluray-game", ["playstation4", "ps4", "playstation5", "ps5", "xboxone", "xboxseriesx", "xboxseriess", "xboxseriesxs", "xboxseries"]),
         ("ds-case", ["nintendods", "ds", "nds"]),
         ("3ds-case", ["nintendo3ds", "3ds", "new3ds", "newnintendo3ds"]),
         ("switch-case", ["nintendoswitch", "switch"]),
-        ("n64-box", ["nintendo64", "n64"])
+        ("n64-box", ["nintendo64", "n64"]),
+        ("psp-case", ["playstationportable", "psp", "sonypsp"]),
+        ("vita-case", ["playstationvita", "psvita", "vita", "sonyplaystationvita"])
     ];
 
     private readonly LauncherDatabase _database;
@@ -273,6 +282,9 @@ public sealed class PhysicalFormats
         }
         return code.ToString();
     }
+
+    /// <summary>A platform or region name folded for comparison: lower case, without accents, spaces or punctuation.</summary>
+    public static string Fold(string text) => Key(text);
 
     private static string Key(string platform)
     {

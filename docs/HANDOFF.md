@@ -2,22 +2,22 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R3 (Cuadrícula) cerrada**, pendiente de la revisión del usuario. R2 fue aprobada. El usuario pidió detenerse al terminar R3: no empezar R4 sin su revisión, su autorización y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: R3 aprobada y cerrada; R4 en curso** (autorizada por el usuario). Al terminar R4, detenerse para su aprobación visual; no empezar R5. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
 - **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md), [R1](redesign/R1.md) y [R2](redesign/R2.md).
-- **Última tarea completada:** R3, rediseño de la Cuadrícula (detalle en [R3](redesign/R3.md)).
-  - Archivos nuevos: `GridSurface.cs` (superficie virtualizada), `GridTile.cs`, `GridVisuals.cs` (selección, fondo, sonidos), `ProfilesScreen.Grid.cs` (reescrito), `ProfilesScreen.GridArt.cs` (carga asíncrona y estilos de iconos), `ProfilesScreen.GridOptions.cs` (Personalizar Cuadrícula e icono por juego), `ProfilesScreen.Gallery.cs` (capturas); en el núcleo, `GridAppearance.cs`, `GridGeometry.cs` (`GridPlan`) y la migración 35.
-  - `Test.ps1 -Desktop`: 241/241 .NET, regresión sin ventana y en ventana real (682 comprobaciones), Windows y WebView2 correctos.
-  - Rendimiento medido con `Benchmark.ps1` (R3.md, apartado 8).
-  - Capturas: `scripts/GridGallery.ps1` genera las 24 de `docs/redesign/screenshots/R3/` con una biblioteca aislada y arte público de Steam descargado a `build/grid-gallery-art` (fuera de Git).
-  - Corrección transversal: `LauncherDatabase.Open` fija `PRAGMA busy_timeout = 5000` («database is locked» al escribir mientras otros hilos leen).
-- **Respaldo previo a R3:** `backups/R3-pre-grid-20261208/` (esquema 34, 25 juegos). La primera apertura de `user-data` con la compilación de R3 migra la base a 35.
-- **Commits de R3:** `39b2e59`, `b1dc8da`, `940cb83` y el de documentación y capturas. Sin push.
-- **Portable de R3:** `build/portable-3551ac9a/ProjectLauncher.exe`; usa `user-data` (modo «Development») y rechaza las pruebas automáticas sobre ella. Con una copia aislada migra al esquema 35 y arranca en el selector con 1 perfil y 25 juegos.
-- **Tarea en desarrollo:** ninguna.
-- **Siguiente tarea exacta:** esperar la revisión de R3 y la autorización y especificaciones de R4 (cajas, discos, cartuchos y manuales).
+- **Última tarea completada:** cierre de R3 (`f9db658`): aprobación registrada (D-R3-06), pruebas pendientes añadidas (tráileres en tres modos, cortina, sonidos, no instalado; 691 comprobaciones), detalles menores en P-R3-07. `Test.ps1` sin ventana: 241/241 y regresión correcta.
+- **Tarea en desarrollo: R4 (objetos físicos e inspección 3D)**, especificación del usuario del 2026-12-08 (20 capturas obligatorias, ver la conversación o, cuando exista, `docs/redesign/R4.md`). Hecho y **compilado, sin probar**:
+  - Núcleo: `PhysicalLooks.cs` (color y tipo de plástico por consola: PS2 negra/azul PAL, Xbox 360 verde, Wii blanca, Wii U cian, PS4 azul, Xbox One verde, Switch roja…), formatos `psp-case` (UMD, `PhysicalMedia.Umd`) y `vita-case`, `PhysicalFormats.Fold`. Pruebas nuevas en `PhysicalFormatTests` (sin ejecutar).
+  - `ProfilesScreen.PhysicalParts.cs` (nuevo): placas redondeadas, marcos huecos, coronas de disco, materiales de plástico transparente/translúcido/opaco, metal, cartón, papel, película del encarte y cara de datos irisada.
+  - `ProfilesScreen.PhysicalModel.cs` reescrito: cajas huecas con bandeja, eje del disco, ranura de cartucho, pinzas y manual dentro; caja jewel transparente con bandeja negra; cartón hueco con solapa; folleto digital; disco con agujero, etiqueta y cara de datos; UMD; cartuchos con etiqueta, contactos o estrías; portada provisional con nombre y consola en texto (sin logotipos copiados) cuando falta arte. Nuevo parámetro `manual` y campo `Manual` en `PhysicalModel`.
+- **Siguiente tarea exacta (R4):**
+  1. Ejecutar `Test.ps1` y corregir lo que rompa la reescritura (la regresión de inspección espera `CaseHinge` a -165°, `Medium1` con Z > 0,2 al sacarlo, `DiscLabel`, exportación a GLB del modelo).
+  2. Rediseñar la escena de `ProfilesScreen.Inspection.cs`: pantalla completa sobre la interfaz desenfocada y oscurecida (sombreador de `UniversalBackdrop`), viewport transparente, suelo con reflejo discreto (ReflectionProbe) y sombra de contacto, luz de estudio fija, acercamiento suave al abrir, indicaciones de controles propias (estilo universal), panel de información plegable, apertura y cierre más naturales sin atravesar piezas (guardar el disco antes de cerrar), girar el objeto extraído en lugar de la caja, sacar el manual (`BuildPhysicalModel(..., manual: HasManual(game))`).
+  3. Lector de manual con doble página y paso de página animado (`ProfilesScreen.Manual.cs`); actualizar las pruebas que usan `FindChildrenIn<TextureRect>(reader).Single()`.
+  4. Que el Librero use `PhysicalLooks` en `ShelfBoxMaterial` (sin rediseñar el Librero).
+  5. Galería de capturas R4 (20 capturas, biblioteca aislada como `GridGallery.ps1`), documentación (`docs/redesign/R4.md`, procedencia y licencias de logotipos y arte), `Test.ps1 -Desktop`, `Package.ps1`, commits y detenerse para la aprobación visual.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).
   - Versión instalada: `%LOCALAPPDATA%\Project Launcher\data` (marcador `project-launcher-install.ini`). Portable de distribución: `data` junto al ejecutable.
