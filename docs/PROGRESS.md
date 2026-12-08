@@ -610,8 +610,18 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - versión instalada con datos en LocalAppData y traslado seguro;
   - corregida la restauración intermitente de respaldos (P-R0-06).
 - **Pruebas (Windows 11, verificadas):**
-  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando de 645 comprobaciones sin ventana y en escritorio, Windows y WebView2;
+  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando de 652 comprobaciones sin ventana y en escritorio, Windows y WebView2;
   - `InstallerTest.ps1` correcto;
-  - `Package.ps1` correcto (`build/portable-85b2547d`): el portable resuelve `user-data` sin escribir en ella.
+  - `Package.ps1` correcto (`build/portable-621ba2f7`): el portable resuelve `user-data` sin escribir en ella.
 - **Pendiente:** prueba con un mando físico y con monitores mayores de 1080p; diálogos de Godot restantes (R12).
 - **Siguiente paso:** esperar la revisión de R2 y las especificaciones de R3.
+- **Ajustes tras la revisión del usuario (D-R2-10):**
+  - fondo más suave;
+  - textos e iconos del menú mayores;
+  - icono de engranaje;
+  - solo la ventana activa se ve resaltada y las de debajo se atenúan;
+  - indicaciones del contexto activo;
+  - sin artefactos en las esquinas;
+  - «Organizar videojuego» para todos los juegos.
+  - Además, `Test.ps1` corta una prueba de mando que no termina (P-R2-06).
+  - **Verificación:** `Test.ps1 -Desktop`, 234/234 y regresión de 652 comprobaciones; portable `build/portable-621ba2f7`.

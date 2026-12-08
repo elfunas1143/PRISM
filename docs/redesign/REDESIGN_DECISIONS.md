@@ -140,6 +140,17 @@ Decisiones aprobadas por el usuario durante la etapa de rediseño (R0–R18). La
 
 - **Decisión del usuario:** se conservan por ahora `build/portable-90c015fc/data`, `build/portable-d036bd01/data` y los respaldos de R0 y R1. No se limpia `build/` en general.
 
+### D-R2-10 · Ajustes tras la revisión de R2
+
+- **Decisión del usuario** (revisión de las capturas de R2): se aprueban la estructura, la identidad y la organización del menú, con estos ajustes:
+  - fondo menos desenfocado y oscurecido, para que la interfaz siga siendo reconocible;
+  - textos e iconos del menú algo mayores, pensando en un televisor, sin cambiar el 35 %;
+  - icono de engranaje para la configuración;
+  - solo la ventana activa se ve activa: las de debajo se atenúan, sin resaltado de selección, y conservan su estado;
+  - las indicaciones de controles corresponden solo al contexto activo;
+  - «Organizar videojuego» disponible para todos los juegos compatibles.
+- Se mantienen provisionales el asistente y el selector, y no se tocan Cuadrícula, Librero ni XMB.
+
 ### Nota sobre D-R0-01 y D-R0-02
 
 Desde R2, las entradas suspendidas solo aparecen en el menú si se activa su interruptor:

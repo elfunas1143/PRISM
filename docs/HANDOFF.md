@@ -7,10 +7,10 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 ## Situación (rediseño)
 
 - **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md), [R1](redesign/R1.md) y [R2](redesign/R2.md).
-- **Última tarea completada:** R2 (menú universal y ventanas flotantes). R0 y R1 fueron aprobadas por el usuario.
-  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando sin ventana y en escritorio (645 comprobaciones, con las resoluciones), Windows y WebView2 correctos.
+- **Última tarea completada:** R2 (menú universal y ventanas flotantes), con los ajustes pedidos tras la revisión del usuario (D-R2-10, R2.md apartado 15). R0 y R1 fueron aprobadas por el usuario.
+  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando sin ventana y en escritorio (652 comprobaciones, con las resoluciones), Windows y WebView2 correctos.
   - `InstallerTest.ps1` correcto.
-  - Portable `build/portable-85b2547d/ProjectLauncher.exe`: generado y verificado contra `user-data` sin escribir en ella; con una copia aislada arranca en el selector con 1 perfil y 25 juegos.
+  - Portable `build/portable-621ba2f7/ProjectLauncher.exe`: generado y verificado contra `user-data` sin escribir en ella; con una copia aislada arranca en el selector con 1 perfil y 25 juegos.
   - Capturas de R2 en `docs/redesign/screenshots/R2/`.
 - **Commits de R2:** `b1997cd`, `9cbe20a`, `1b256eb`, `e77123c` y `2d02bdd`. Sin push.
 - **Tarea en desarrollo:** ninguna.
@@ -39,7 +39,8 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - escalado solo del texto (P-R1-04);
   - encuadre del Librero (P-R1-05);
   - diálogos de Godot restantes (P-R2-02);
-  - sin prueba con mando físico ni monitores mayores (P-R1-03, P-R2-05).
+  - sin prueba con mando físico ni monitores mayores (P-R1-03, P-R2-05);
+  - bloqueo único de la prueba base en ventana real, sin causa identificada (P-R2-06). `Test.ps1` lo corta a los 30 minutos.
   - La restauración intermitente (P-R0-06) quedó corregida en R2.
 - **Lecciones:**
   - En Windows PowerShell 5.1, redirigir dentro de PowerShell (`*>`, `2>&1`) la salida de `Test.ps1` o `Package.ps1` convierte los avisos de Godot en errores. Redirigir desde fuera: `powershell -NoProfile -File scripts/Test.ps1 -Desktop > log 2>&1`.

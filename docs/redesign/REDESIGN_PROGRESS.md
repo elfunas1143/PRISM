@@ -61,10 +61,11 @@ Detalle, pruebas y limitaciones en [R2.md](R2.md).
 | F1 y F2 como atajos alternativos del menú | Hecho y verificado |
 | Datos de la versión instalada en LocalAppData, con traslado seguro | Hecho y verificado con `InstallerTest.ps1` (instalación real por usuario, LOCALAPPDATA redirigido) |
 | Restauración de respaldo intermitente (P-R0-06) | Corregida y verificada con una prueba .NET nueva |
-| Pruebas | 234/234 .NET, regresión de 645 comprobaciones sin ventana y en ventana real, motor, Windows y WebView2 correctos |
+| Pruebas | 234/234 .NET, regresión de 652 comprobaciones sin ventana y en ventana real, motor, Windows y WebView2 correctos |
 | Capturas `screenshots/R2` (12, a 1920×1080) | Hecho |
-| Portable `build/portable-85b2547d` | Generada y verificada contra `user-data` sin escribir en ella |
+| Portable `build/portable-621ba2f7` | Generada y verificada contra `user-data` sin escribir en ella |
 | Documentación | Hecho |
+| Ajustes tras la revisión (D-R2-10): fondo más suave, textos e iconos mayores, engranaje, solo la ventana activa resaltada, indicaciones del contexto activo, esquinas, Organizar para todos los juegos | Hecho y verificado con la regresión en ventana real (R2.md, apartado 15) |
 
 ## R3 a R18
 

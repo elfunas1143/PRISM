@@ -27,6 +27,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R2-03 | El selector de perfiles y el asistente son provisionales; el selector solo muestra la inicial del nombre como avatar | Especificación de R2, secciones 8 y 23 | R15 |
 | P-R2-04 | Las pantallas completas abiertas desde el menú (biblioteca, emuladores, controles, almacenamiento, música…) conservan su contenido interno anterior; solo su regreso se integró | Especificación de R2, sección 11 | R8, R12, R13, R14 |
 | P-R2-05 | El menú universal y las ventanas no se probaron con un mando físico ni en monitores reales mayores de 1080p | La regresión simula las pulsaciones y redimensiona la ventana | Comprobación del usuario |
+| P-R2-06 | La prueba base en ventana real de R2 (código de R1) se quedó 28 minutos sin avanzar, justo antes de cargar LibVLC | Ocurrió una sola vez. En esa ejecución se detectaron 4 mandos en lugar del simulado. Siete ejecuciones posteriores en ventana real, sin bloqueo. Causa sin identificar. | Abierto, en observación; `Test.ps1` lo corta a los 30 minutos con un error claro |
 | P-R1-06 | El botón guía puede quedar reservado por Windows (Game Bar) | Comportamiento del sistema; Menu y F6 son el acceso principal | Informativo |
 
 ## Dependencias externas que siguen bloqueadas
