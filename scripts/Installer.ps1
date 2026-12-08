@@ -1,4 +1,4 @@
-# Compila el instalador por usuario (F12-08) a partir de una versión portable ya verificada por Package.ps1.
+﻿# Compila el instalador por usuario (F12-08) a partir de una versión portable ya verificada por Package.ps1.
 # Sin -Portable usa la más reciente de build\portable-*. Escribe build\ProjectLauncher-Setup-<versión>.exe.
 param([string]$Portable)
 . "$PSScriptRoot/Common.ps1"

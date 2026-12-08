@@ -31,6 +31,8 @@ try {
     # Third-party notices and license texts go next to the program; the engine writes its own licenses.
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.md') -Destination $export
     Copy-Item -Recurse -LiteralPath (Join-Path $ProjectRoot 'licenses') -Destination $export
+    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'docs/USER_GUIDE.md') -Destination (Join-Path $export 'GUIA_DE_USUARIO.md')
+    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'docs/USER_GUIDE.en.md') -Destination (Join-Path $export 'USER_GUIDE.md')
     $licensesLog = Join-Path $export 'licenses.log'
     $process = Start-Process $exe -ArgumentList ('--headless --log-file "{0}" -- --write-godot-licenses "{1}"' -f $licensesLog, (Join-Path $export 'licenses\godot-engine.txt')) -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Las licencias del motor no terminaron de escribirse.' }

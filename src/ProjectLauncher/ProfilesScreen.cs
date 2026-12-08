@@ -85,6 +85,12 @@ public partial class ProfilesScreen : CenterContainer
             GetTree().Quit(built ? 0 : 1);
             return;
         }
+        int render = Array.IndexOf(arguments, "--render-official-models");
+        if (render >= 0 && render + 1 < arguments.Length)
+        {
+            _ = RenderOfficialModels(arguments[render + 1]);
+            return;
+        }
         // Packaging also writes the engine's licenses next to the program.
         int licenses = Array.IndexOf(arguments, "--write-godot-licenses");
         if (licenses >= 0 && licenses + 1 < arguments.Length)

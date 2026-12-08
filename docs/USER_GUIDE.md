@@ -1,6 +1,6 @@
 # Guía de usuario de Project Launcher
 
-Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y tiene tres interfaces que comparten la misma biblioteca: **Cuadrícula**, **Librero** y **XMB**. Está en español e inglés. *English version: [USER_GUIDE.en.md](USER_GUIDE.en.md).*
+Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y tiene tres interfaces que comparten la misma biblioteca: **Cuadrícula**, **Librero** y **XMB**. Está en español e inglés. *English version: [USER_GUIDE.en.md](USER_GUIDE.en.md) (`USER_GUIDE.md` junto al ejecutable).*
 
 ## 1. Instalación
 
@@ -174,3 +174,39 @@ Los textos completos de las licencias están en la carpeta `licenses`, junto al 
 - **Un juego no arranca:** el motivo aparece en pantalla y el detalle en `data/logs/launch.log`.
 - **YouTube deja de funcionar:** actualiza yt-dlp desde **Música › Importar… › Desde YouTube…**.
 - **El mando no responde al botón Guía:** Windows puede reservarlo para la Game Bar. Usa F6 o el botón ☰ de la barra.
+
+## 14. Más detalles
+
+En **Recursos del juego → Editar imagen** puedes recortar, girar, escalar y ajustar el brillo, el contraste y la saturación. Arrastra en la vista previa o ajusta los márgenes por píxel. Con el mando usa arriba y abajo para cambiar de control, e izquierda y derecha para ajustar un deslizador. **Restaurar original** recupera la imagen asociada antes de editarla.
+
+Selecciona una **Carátula completa** y elige **Dividir carátula** para obtener portada, lomo y contraportada. Revisa la propuesta, ajusta ambos cortes si hace falta y guarda las tres piezas. La carátula completa se conserva.
+
+En **Recursos y descargas** del asistente puedes elegir qué tipos necesita el perfil, cuándo descargar y cuánto queda por descargar de los enlaces en cola que ya informaron su tamaño. Para guardar un recurso desde un enlace directo, entra en **Recursos del juego → Añadir enlace HTTPS**. La cola se consulta en **Perfiles locales → Descargas de recursos**.
+
+En **Perfiles locales → Almacenamiento**, la caché de presentación muestra su tamaño por separado. Puedes vaciarla para recuperar espacio. La aplicación vuelve a generar las vistas cuando las necesita.
+
+En unidades compatibles con la compresión de Windows, los recursos administrados nuevos se comprimen automáticamente sin cambiar su contenido. **Almacenamiento** indica el ahorro cuando Windows lo reporta.
+
+**Perfiles locales → Almacenamiento → Optimizar recursos guardados** reduce copias existentes cuando hay ahorro. **Preferir compresión portátil** usa la compresión interna de Project Launcher incluso en NTFS. La aplicación también recurre a ella si Windows rechaza la compresión nativa.
+
+Para un juego importado desde Steam, abre **Recursos del juego → Buscar arte local de Steam**. Puedes revisar imágenes de la caché y elegir cuáles copiar a los tipos habilitados que todavía están vacíos.
+
+**Perfiles locales → Región del arte** establece la preferencia global para el arte de Steam. Desde **Recursos del juego → Región del arte de este juego** puedes elegir una excepción o volver a heredar el ajuste global.
+
+En **Recursos del juego → Buscar imágenes en Commons** puedes buscar por título o escribir `File:` seguido del nombre exacto. Abre la ficha para revisar la imagen y su licencia, elige el tipo de recurso y añádela a la cola. La búsqueda inicial admite PNG, JPEG y WebP con licencia CC0. En modo bajo demanda, inicia la descarga desde **Descargas de recursos**.
+
+En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.
+
+**Editar campos** abre un formulario desplazable con Guardar y Cancelar en el pie. La ficha admite fecha completa, franquicia, jugadores, modos, idiomas, clasificación de edad, región, formato, discos y datos técnicos, entre otros campos.
+
+En **Ficha y metadatos → Mis datos del juego** puedes marcar un favorito, darle una valoración de 1 a 5 y elegir su estado. La biblioteca permite filtrar por favoritos o por estado del perfil activo.
+
+Las coincidencias de Wikidata pueden incluir **Valoraciones externas** e identificadores de catálogo. Se guardan al confirmar la coincidencia y se pueden corregir en **Editar campos**.
+
+En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coincidencia por juego y aplicarlas juntas. **Editar metadatos en lote** permite elegir los juegos y cambiar un campo común. El diálogo muestra el valor y los juegos incluidos antes de guardar.
+
+En Cuadrícula, Librero y XMB, **Confirmar** inicia el juego seleccionado. El botón **Ficha** de la barra superior, y en Cuadrícula también Opciones, abre la ficha del juego, donde **Jugar** es la primera acción. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
+
+**Perfiles locales → Estadísticas de juego** muestra el tiempo observado y las partidas del perfil activo por plataforma, los juegos más jugados y las partidas recientes. En la ficha, **Historial de partidas** lista las sesiones de ese juego. Las partidas sin duración medible se cuentan aparte.
+
+Para jugar ROM e imágenes de disco, añade tus emuladores ya instalados en **Perfiles locales → Emuladores**: nombre, ejecutable, argumentos (`{rom}` es la ruta del juego) y plataformas. Cada plataforma puede tener varios emuladores y uno predeterminado. En la ficha de una ROM, **Emulador del juego** permite elegir otro emulador y argumentos propios para ese juego.

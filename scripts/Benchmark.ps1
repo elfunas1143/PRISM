@@ -1,4 +1,4 @@
-# Medición de rendimiento (F12-06): crea una biblioteca sintética en una carpeta de datos desechable y mide la
+﻿# Medición de rendimiento (F12-06): crea una biblioteca sintética en una carpeta de datos desechable y mide la
 # Cuadrícula, el Librero y la XMB con ventana: tiempo de apertura, tiempos de fotograma en reposo y navegando con la
 # cruceta, memoria, CPU y llamadas de dibujo. Escribe build/benchmark-<juegos>.json y un resumen en la consola.
 # -Portable mide el ejecutable exportado en lugar del editor. No forma parte de Test.ps1.

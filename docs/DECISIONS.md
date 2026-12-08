@@ -1,6 +1,35 @@
 # Registro inicial de decisiones
 Las especificaciones funcionales de los documentos son la línea base acordada; las opciones señaladas como propuestas o pendientes no son aprobaciones definitivas. Últimas decisiones: nombre provisional (Project Launcher elegido por planificación), uso personal y posible publicación, código abierto, autonomía de Codex salvo necesidad, funcionalidad antes de pulido, ES/EN. Tres interfaces iniciales, biblioteca compartida, varios perfiles locales, modo consola reversible. Modelos por formato físico equivalente, no por consola; distintos formatos propios y ediciones especiales específicas. Soundtracks y álbumes separados incluso en estadísticas, playlists mixtas permitidas. Excluir gameplays. YouTube oculto para música y offline solicitados pero no resueltos; video respeta reproductor oficial. Tecnologías propuestas delegadas a Codex para validación. Licencia de código y distribución exacta pendientes. Registrar nuevas decisiones con fecha, motivo, alcance y archivos afectados; no borrar historial.
 
+## 2026-12-07 · Pulido, accesibilidad, instalador y licencias (fase 12)
+
+- **Atajos (F12-01):**
+  - Los seis atajos globales (menú, interfaces, barra y opciones, inspeccionar, música y menú universal) tienen cada uno un botón y una tecla.
+  - Lo no personalizado sigue la asignación automática, que esquiva confirmar y volver.
+  - Se guardan en `control_shortcuts` (esquema 34) junto a los controles, en una sola operación.
+  - Una asignación con conflictos no se guarda: mismo botón o tecla, botón de confirmar o volver, cruceta, hombros y gatillos (los usan las interfaces), o teclas reservadas (flechas, Enter, Esc, Tab, espacio, Retroceso, + y -, Mayús, Ctrl, Alt).
+  - Confirmar, volver y la navegación siguen configurándose con la convención y el modo de navegación.
+- **Accesibilidad (F12-05):**
+  - Todo control interactivo sin nombre accesible toma su tooltip o, si no tiene, la etiqueta que lo precede (en su fila o justo antes).
+  - El Librero y la XMB se describen con la selección actual (`AccessibilityDescribedByNodes`).
+  - La regresión falla si algún control enfocable visible de una interfaz o de un diálogo abierto queda sin nombre.
+- **Cámara del Librero (F12-02):** se desliza 0,25 s con curva sinusoidal hacia el encuadre nuevo. Con Reducir movimiento salta.
+- **Modo consola (F12-03):** mientras dura, un temporizador de escena comprueba cada 2 s la barra de tareas y vuelve a ocultarla si Explorer la recupera. Es un temporizador de escena, no un nodo, para no alterar el árbol de la pantalla.
+- **Instalador (F12-08):**
+  - Inno Setup 6.7.4: versión oficial, con SHA-256 fijado y firma de Pyrsys B.V. Se instala en modo portable en `.tools/innosetup` y solo se usa para compilar.
+  - Instalación por usuario y sin administrador en `%LOCALAPPDATA%\Programs\Project Launcher`. Los datos quedan en `data`, junto al ejecutable, igual que en el portable.
+  - Actualizar conserva los datos.
+  - Desinstalar pregunta (No por defecto) si borrar `data` y `backups`. En modo silencioso se conservan, salvo con `/DELETEDATA`.
+  - Mínimo Windows 10 1809, por el lector de PDF.
+- **Licencias (F12-09):**
+  - `THIRD_PARTY_NOTICES.md` y `licenses/` acompañan al portable y al instalador.
+  - Las licencias de Godot y sus componentes las escribe el propio motor (`--write-godot-licenses`), para que coincidan con la versión exportada.
+  - yt-dlp y Deno no se incluyen; solo se descargan a petición del usuario.
+- **Versión:** 0.12.0 al cerrar la fase 12. La 1.0 queda para cuando se decida publicar.
+- **Modelos oficiales (F12-07):**
+  - Se generan por código (cajas con biseles reales, materiales PBR, texturas procedurales y detalles) y no con Blender. Así se mantienen reproducibles sin herramientas externas y en dominio público.
+  - El paquete oficial pasa a 1.1.0 y se actualiza solo.
+
 ## 2026-12-07 · Contenido comunitario (fase 11)
 
 - **Formato:** paquetes locales `.plpack` (ZIP con `manifest.json`), sin tienda ni servidor. La licencia es obligatoria y se muestra con la atribución antes de instalar.

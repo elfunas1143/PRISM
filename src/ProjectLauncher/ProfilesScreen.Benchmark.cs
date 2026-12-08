@@ -165,12 +165,21 @@ public partial class ProfilesScreen
         for (int press = 0; press < 160; press++)
         {
             var button = press % 16 == 15 ? JoyButton.DpadDown : JoyButton.DpadRight;
+            // The press is handled here, between frames: its time counts towards the next frame, as a user would see it.
+            var handling = Stopwatch.StartNew();
             Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = button, Pressed = true });
             Input.FlushBufferedEvents();
-            times.AddRange(await BenchmarkFrames(2));
+            double pressed = handling.Elapsed.TotalMilliseconds;
+            var frames = await BenchmarkFrames(2);
+            frames[0] += pressed;
+            times.AddRange(frames);
+            handling.Restart();
             Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = button, Pressed = false });
             Input.FlushBufferedEvents();
-            times.AddRange(await BenchmarkFrames(1));
+            double released = handling.Elapsed.TotalMilliseconds;
+            frames = await BenchmarkFrames(1);
+            frames[0] += released;
+            times.AddRange(frames);
         }
         return times;
     }

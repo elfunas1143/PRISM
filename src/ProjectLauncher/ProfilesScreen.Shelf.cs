@@ -56,7 +56,18 @@ public partial class ProfilesScreen
         IReadOnlyList<ShelfRow> rows = [];
         ShelfLayout layout = null!;
         bool samples = false;
-        var spines = new Dictionary<long, Texture2D?>();
+        // Art and its material per game face, bounded; evicted entries release their textures and materials at once
+        // instead of waiting for the garbage collector, so browsing a large library does not pile up video memory.
+        var spines = new Dictionary<long, StandardMaterial3D?>();
+        var artUse = new Dictionary<long, int>();
+        int renderCount = 0;
+        var boxMaterials = new Dictionary<(string, bool), StandardMaterial3D>();
+        StandardMaterial3D BoxMaterial(PhysicalFormat format, bool contrast)
+        {
+            if (!boxMaterials.TryGetValue((format.Key, contrast), out var material))
+                boxMaterials[(format.Key, contrast)] = material = ShelfBoxMaterial(format, contrast);
+            return material;
+        }
         var mode = ShelfMode.Browse;
         int row = 0, column = -1, decoration = -1;
         IReadOnlyList<ShelfDecoration> decorations = [];
@@ -488,8 +499,15 @@ public partial class ProfilesScreen
 
         void Render()
         {
+            renderCount++;
+            // Boxes still in view are kept and moved instead of being rebuilt: with thousands of games each step used
+            // to recreate every visible box (F12-06). Everything else in the rack is rebuilt.
+            var kept = new Dictionary<long, MeshInstance3D>();
             foreach (var node in rack.GetChildren())
             {
+                // A game shown on several shelves (collections) keeps only one box to reuse.
+                if (node is MeshInstance3D old && old.HasMeta("game") && old.HasMeta("art") && kept.TryAdd((long)old.GetMeta("game"), old))
+                    continue;
                 rack.RemoveChild(node);
                 node.QueueFree();
             }
@@ -556,18 +574,42 @@ public partial class ProfilesScreen
                     bool selected = line == row && index == column && mode != ShelfMode.MoveShelf && !inRecords;
                     float boxDepth = Units(slot.Depth);
                     float z = Depth() / 2 - 0.05f - boxDepth / 2 + (selected ? ShelfOutset : 0);
-                    var box = ShelfBox(rack, $"ShelfBox{slot.Game.Id}", new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth),
-                        new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2, z),
-                        selected && mode == ShelfMode.MoveGame ? accent : ShelfBoxMaterial(slot.Assignment.Format, display.HighContrast));
+                    var shellSize = new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth);
+                    var shellPosition = new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2, z);
+                    var shellMaterial = selected && mode == ShelfMode.MoveGame ? accent : BoxMaterial(slot.Assignment.Format, display.HighContrast);
+                    var artMaterial = Art(slot.Game, slot.FaceOut ? ResourceKind.FrontCover : ResourceKind.Spine);
+                    string artKey = $"{slot.FaceOut}:{artMaterial?.GetInstanceId() ?? 0}";
+                    if (kept.Remove(slot.Game.Id, out var reused) && reused.Mesh is BoxMesh reusedMesh && reusedMesh.Size.IsEqualApprox(shellSize)
+                        && (string)reused.GetMeta("art") == artKey)
+                    {
+                        reused.Position = shellPosition;
+                        reused.MaterialOverride = shellMaterial;
+                        if (reused.GetNodeOrNull("ShelfSelection") is { } marker)
+                        {
+                            reused.RemoveChild(marker);
+                            marker.QueueFree();
+                        }
+                        if (selected)
+                            ShelfBox(reused, "ShelfSelection", new Vector3(Units(slot.Thickness) + 0.06f, 0.05f, 0.05f),
+                                new Vector3(0, -Units(slot.Height) / 2 - 0.05f, boxDepth / 2), accent);
+                        continue;
+                    }
+                    if (reused is not null)
+                    {
+                        rack.RemoveChild(reused);
+                        reused.QueueFree();
+                    }
+                    var box = ShelfBox(rack, $"ShelfBox{slot.Game.Id}", shellSize, shellPosition, shellMaterial);
                     box.SetMeta("game", slot.Game.Id);
+                    box.SetMeta("art", artKey);
                     // The visible face takes its art, or stays empty when there is none.
-                    if (Art(slot.Game, slot.FaceOut ? ResourceKind.FrontCover : ResourceKind.Spine) is { } art)
+                    if (artMaterial is not null)
                     {
                         using var quad = new QuadMesh { Size = new Vector2(Units(slot.Thickness), Units(slot.Height)) };
                         box.AddChild(new MeshInstance3D
                         {
                             Name = slot.FaceOut ? "ShelfCover" : "ShelfSpine", Mesh = quad, Position = new Vector3(0, 0, boxDepth / 2 + 0.002f),
-                            MaterialOverride = new StandardMaterial3D { AlbedoTexture = art, Roughness = 0.6f }
+                            MaterialOverride = artMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                         });
                     }
                     if (selected)
@@ -576,6 +618,12 @@ public partial class ProfilesScreen
                 }
                 if (mode == ShelfMode.MoveShelf && line == row)
                     ShelfBox(rack, "ShelfMovingShelf", new Vector3(Width(), 0.08f, 0.08f), new Vector3(Width() / 2, rest + Units(layout.RowHeight) - 0.1f, Depth() / 2), accent);
+            }
+            TrimArt();
+            foreach (var unused in kept.Values)
+            {
+                rack.RemoveChild(unused);
+                unused.QueueFree();
             }
             if (!preview)
                 records.RenderSleeves(inRecords);
@@ -759,18 +807,42 @@ public partial class ProfilesScreen
         }.Where(value => value.Length > 0));
 
         // Only the art of the boxes in view is loaded, and a bounded cache keeps it while browsing nearby.
-        Texture2D? Art(GameEntry game, ResourceKind kind)
+        StandardMaterial3D? Art(GameEntry game, ResourceKind kind)
         {
             if (samples || game.Id <= 0 || (profile is not null && !profile.Settings.Resources.Allows(LauncherInterface.Shelf, kind)))
                 return null;
             long key = kind == ResourceKind.Spine ? game.Id : -game.Id;
+            artUse[key] = renderCount;
             if (spines.TryGetValue(key, out var cached))
                 return cached;
-            if (spines.Count >= ShelfSpineCacheLimit)
-                spines.Clear();
             var loaded = LoadPresentationArt(game.Id, kind);
-            spines[key] = loaded;
-            return loaded;
+            var material = loaded is null ? null : new StandardMaterial3D { AlbedoTexture = loaded, Roughness = 0.6f };
+            loaded?.Dispose();
+            spines[key] = material;
+            return material;
+        }
+
+        // After each render the art least recently in view goes, never the art of the current view: with thousands of
+        // games one view can hold more boxes than the limit, and evicting while rendering reloaded it on each step.
+        void TrimArt()
+        {
+            if (spines.Count <= ShelfSpineCacheLimit)
+                return;
+            foreach (long stale in artUse.Where(use => use.Value < renderCount).OrderBy(use => use.Value)
+                .Take(spines.Count - ShelfSpineCacheLimit).Select(use => use.Key).ToList())
+            {
+                if (spines.Remove(stale, out var material))
+                    material?.Dispose();
+                artUse.Remove(stale);
+            }
+        }
+
+        void ReleaseArt()
+        {
+            foreach (var material in spines.Values)
+                material?.Dispose();
+            spines.Clear();
+            artUse.Clear();
         }
 
         void Horizontal(int step)
@@ -960,7 +1032,7 @@ public partial class ProfilesScreen
 
         void Reload(string? key, long game)
         {
-            spines.Clear();
+            ReleaseArt();
             Load();
             initialShelf = key;
             initialGame = game;
@@ -1582,8 +1654,12 @@ public partial class ProfilesScreen
 
         public ShelfLighting(Node3D scene)
         {
-            _lamp = new DirectionalLight3D { Name = "ShelfLamp", RotationDegrees = new Vector3(-34, -20, 0) };
-            _sun = new DirectionalLight3D { Name = "ShelfSun", RotationDegrees = new Vector3(-28, 52, 0) };
+            // The orthographic camera stands 40 units from the shelf: two shadow splits up to 60 units cover the room with
+            // half the shadow passes of the default four splits over 100 units (measured with 5000 games, F12-06).
+            _lamp = new DirectionalLight3D { Name = "ShelfLamp", RotationDegrees = new Vector3(-34, -20, 0),
+                DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 60 };
+            _sun = new DirectionalLight3D { Name = "ShelfSun", RotationDegrees = new Vector3(-28, 52, 0),
+                DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 60 };
             _ceiling = new OmniLight3D { Name = "ShelfCeilingLight", OmniRange = 40 };
             scene.AddChild(_lamp);
             scene.AddChild(_sun);

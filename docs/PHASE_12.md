@@ -28,8 +28,69 @@ Requisitos pendientes viables, pulido visual, accesibilidad, rendimiento, instal
 - **F12-04 (hecho):** `PackageRejectedException` y `ArchiveRejectedException` llevan el motivo en inglés (`Message`) y en español (`Spanish`). El diálogo muestra el del idioma de la interfaz. Se comprobó con pruebas del núcleo.
 - **F12-03 (hecho):** `ConsoleShell.KeepHidden()` vuelve a ocultar una barra que reaparece mientras la consola está activa, salvo mientras se muestra el escritorio. Un temporizador de escena (no un nodo) lo comprueba cada 2 s solo durante el modo consola. Se verificó con pruebas unitarias y en real con `ConsoleLive.ps1`, mostrando la barra con `ShowWindow` como lo haría Explorer al reiniciar.
 - **F12-02 (hecho):** la cámara del Librero se desliza 0,25 s (transformación y zoom) hacia el nuevo encuadre. Con Reducir movimiento salta, como antes. Durante el desplazamiento se construyen las cajas del recorrido. Los paneles flotantes se colocan sobre el encuadre de destino, que se guarda en los metadatos `goal` y `goal_size` de la cámara. La regresión comprueba que la cámara sigue en camino tras moverse y que llega.
+- **F12-01 (hecho):** atajos reasignables por botón y tecla (`control_shortcuts`, esquema 34) con detección de conflictos y restablecimiento. La regresión captura un botón (Misc1) y una tecla (F9), comprueba que un conflicto impide guardar y que el `InputMap` cambia.
+- **F12-05 (hecho):** nombres accesibles automáticos (tooltip o etiqueta precedente) y descripciones de la selección en el Librero y la XMB. La regresión audita las tres interfaces y Música con texto al 145 %, alto contraste y movimiento reducido, y cada diálogo abierto durante toda la prueba (al menos 25). Falla si queda un control enfocable sin nombre.
+- **F12-09 (hecho):** `THIRD_PARTY_NOTICES.md`, `licenses/` (con las licencias de Godot escritas por el propio motor) y la pantalla «Acerca de» con versión 0.12.0, créditos y avisos.
+- **F12-08 (hecho):** instalador de Inno Setup 6.7.4 por usuario (`scripts/Installer.ps1`). `scripts/InstallerTest.ps1` lo verificó en real en este equipo: instalar con accesos y entrada de Aplicaciones, arrancar, actualizar conservando los datos, desinstalar conservándolos y desinstalar con `/DELETEDATA`. La pregunta interactiva al desinstalar no se automatiza.
+- **F12-10 (hecho):** guías de usuario `docs/USER_GUIDE.md` y `docs/USER_GUIDE.en.md` (se copian junto al ejecutable) y README reescrito como presentación.
+- **F12-07 (hecho):**
+  - Los modelos oficiales tienen cajas con biseles reales (malla propia con bordes redondeados y normales suaves).
+  - Los materiales son PBR con texturas procedurales: metal cepillado, polipiel, goma ranurada y rejilla.
+  - Los detalles añadidos son:
+    - en el televisor portátil, perillas con marca, rejilla del altavoz, piloto y patas;
+    - en el monitor, tornillos, piloto de emisión y botones rotulados;
+    - en la tornamesa, esquinas metálicas, contrapeso, aguja, soporte del brazo y selector de velocidad.
+  - Se mantiene el contrato de nombres (`Screen`, `Platter`, `Tonearm`).
+  - El paquete oficial pasa a 1.1.0 y se actualiza solo.
+  - Blender se descartó para no depender de herramientas externas y mantener los modelos reproducibles y en dominio público. `--render-official-models <carpeta>` los renderiza para revisarlos.
+- **F12-06 (rendimiento):** ver la sección «Medición».
 - **Hallazgo:** un temporizador hijo (`Godot.Timer`) añadido a la pantalla rompía la comprobación del cursor en la regresión de escritorio. Se sustituyó por un temporizador de escena.
 - **Hallazgo:** el cierre con 0xC0000409 de `amdxx64.dll` (TECHNICAL_PENDING) pasó a ocurrir siempre en el portable. `Package.ps1` lo trata ahora igual que `Test.ps1`: advierte si la prueba ya había terminado bien.
+
+## Medición (F12-06)
+
+`scripts/Benchmark.ps1` mide con ventana a 1680 × 1050 (la resolución pedida, ajustada por Windows al área de trabajo).
+
+**Condiciones**
+- **Equipo:** Ryzen 7 5700X, Radeon RX 6600, Windows 11 Insider 26300.
+- **Biblioteca sintética:** juegos repartidos en 12 plataformas, con portada y lomo generados.
+- **Navegación:** 160 pulsaciones de la cruceta (una cada 3 fotogramas). El tiempo que se tarda en atender la pulsación cuenta en el fotograma siguiente.
+- **Sin límite:** los FPS en reposo son sin límite y sin sincronización vertical.
+
+**Resultados finales (2026-12-07)**
+
+| Biblioteca | Interfaz | Abrir | Reposo (FPS, p95) | Navegando (FPS, p95 · peor) | RAM | VRAM | Llamadas de dibujo |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 500 | Cuadrícula | 94 ms | 1228 · 1,07 ms | 294 · 36,6 ms · 44,3 ms | 498 MB | 73 MB | 78 |
+| 500 | Librero | 604 ms | 951 · 1,23 ms | 405 · 6,5 ms · 129 ms | 554 MB | 245 MB | 82 |
+| 500 | XMB | 113 ms | 1472 · 0,96 ms | 355 · 8,8 ms · 10,5 ms | 559 MB | 210 MB | 46 |
+| 5000 | Cuadrícula | 97 ms | 1407 · 1,08 ms | 254 · 44,2 ms · 61,1 ms | 525 MB | 73 MB | 78 |
+| 5000 | Librero | 1304 ms | 916 · 1,21 ms | 109 · 23,9 ms · 237 ms | 617 MB | 283 MB | 1000 |
+| 5000 | XMB | 123 ms | 1505 · 0,95 ms | 309 · 10,7 ms · 12,5 ms | 598 MB | 247 MB | 46 |
+
+**Preparación de la biblioteca**
+- **500 juegos:** 190 ms para importarlos y 6,3 s para añadir 1000 imágenes.
+- **5000 juegos:** 1,5 s para importarlos y 74 s para añadir 10 000 imágenes.
+- **Listar la biblioteca:** 1,9 ms con 500 juegos y 8,4 ms con 5000.
+
+**Cuellos de botella encontrados y corregidos**
+- **Agotamiento de la memoria de vídeo en el Librero con 5000 juegos:** aparecía `vmaCreateImage failed`.
+  - Las carátulas expulsadas de la caché y los materiales creados en cada dibujado esperaban al recolector de basura.
+  - Ahora la caché guarda los materiales y los libera al expulsarlos, y las carcasas comparten material por formato.
+  - El error desapareció.
+- **Paso del Librero de ~800 ms con 5000 juegos:**
+  - La vista contiene más cajas (unas 550 durante el deslizamiento) que el límite de la caché (256). La caché se vaciaba entera y luego, al expulsar durante el propio dibujado, volvía a decodificar las carátulas en cada paso.
+  - Ahora se expulsa lo menos reciente al final del dibujado, sin tocar lo visible.
+  - El p95 bajó de 796 ms a 24 ms.
+- **Sombras del Librero:** dos divisiones de sombra hasta 60 unidades en lugar de cuatro hasta 100. La portada y el lomo ya no proyectan sombra, porque van pegados a la caja. Las llamadas de dibujo bajaron de 1380 a 1000 y el reposo pasó de 757 a 916 FPS.
+- **Cajas reutilizadas entre dibujados:** las que siguen a la vista se mueven en lugar de crearse de nuevo.
+- **La propia medición:** antes no contaba el tiempo de atender la pulsación, que ocurre entre fotogramas, y ocultaba el problema anterior. Ya lo cuenta.
+
+**Límites medidos que quedan**
+- **Librero, primer paso a un estante nuevo:** decodifica de forma síncrona las carátulas de las cajas que aparecen. Es el peor caso, 237 ms con 5000 juegos y 129 ms con 500. Una carga asíncrona sería la mejora siguiente.
+- **Librero, abrir con 5000 juegos:** 1,3 s.
+- **Cuadrícula, cambio de página:** reconstruye la página. Ronda los 40 ms de p95 con cualquier tamaño de biblioteca.
+- **Lo que no se midió:** no hay medidas en otras GPU, en gráficos integrados ni con el límite de FPS activo.
 
 ## Estado
 

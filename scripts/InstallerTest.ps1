@@ -1,4 +1,4 @@
-# Prueba real del instalador (F12-08) en este equipo, por usuario y sin administrador. Instala en una carpeta de
+﻿# Prueba real del instalador (F12-08) en este equipo, por usuario y sin administrador. Instala en una carpeta de
 # build, arranca el programa instalado, actualiza conservando los datos, desinstala conservándolos, y desinstala
 # borrándolos con /DELETEDATA. Crea y quita de verdad los accesos del menú Inicio y la entrada de «Aplicaciones».
 # No forma parte de Test.ps1.
@@ -7,7 +7,8 @@ param([string]$Setup)
 if (!$Setup) { $Setup = (& "$PSScriptRoot/Installer.ps1" | Select-Object -Last 1) }
 $folder = Join-Path $BuildRoot ("install-test-" + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E2F5A71-4C1B-4E0B-9B57-3C8D2A51F0E4}_is1'
-$startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+# Common.ps1 points APPDATA at .tools for the tools; the installer uses the real Start menu of the user.
+$startMenu = [Environment]::GetFolderPath('Programs')
 $results = @()
 function Wait-Until([scriptblock]$Condition, [int]$Seconds) {
     $limit = (Get-Date).AddSeconds($Seconds)
@@ -45,7 +46,9 @@ try {
         if (!(Test-Path (Join-Path $folder $file))) { throw "Falta $file en la instalación." }
     }
     if (Get-ChildItem $folder -Filter *.log -Recurse) { throw 'La instalación copió registros de las pruebas.' }
-    if (!(Test-Path (Join-Path $startMenu 'Project Launcher.lnk')) -or !(Test-Path (Join-Path $startMenu 'Project Launcher (modo consola).lnk'))) { throw 'Faltan los accesos del menú Inicio.' }
+    if (!(Wait-Until { (Test-Path -LiteralPath (Join-Path $startMenu 'Project Launcher.lnk')) -and (Test-Path -LiteralPath (Join-Path $startMenu 'Project Launcher (modo consola).lnk')) } 10)) {
+        throw "Faltan los accesos del menú Inicio (hay: $((Get-ChildItem -LiteralPath $startMenu -Name) -join ', '))."
+    }
     $entry = Get-ItemProperty $uninstallKey
     if ($entry.DisplayName -ne 'Project Launcher' -or !$entry.DisplayVersion) { throw 'Falta la entrada de Aplicaciones.' }
     $shell = New-Object -ComObject WScript.Shell

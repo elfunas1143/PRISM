@@ -1,6 +1,6 @@
 # Project Launcher user guide
 
-Project Launcher is a game and media launcher for Windows 10 (1809 or later) and Windows 11. It works with a controller, keyboard and mouse, and has three interfaces that share one library: **Grid**, **Shelf** and **XMB**. It is available in Spanish and English. *Versión en español: [USER_GUIDE.md](USER_GUIDE.md).*
+Project Launcher is a game and media launcher for Windows 10 (1809 or later) and Windows 11. It works with a controller, keyboard and mouse, and has three interfaces that share one library: **Grid**, **Shelf** and **XMB**. It is available in Spanish and English. *Versión en español: [USER_GUIDE.md](USER_GUIDE.md) (`GUIA_DE_USUARIO.md` next to the executable).*
 
 ## 1. Installation
 
@@ -174,3 +174,15 @@ The full license texts are in the `licenses` folder next to the executable.
 - **A game does not start:** the reason appears on screen, and the details in `data/logs/launch.log`.
 - **YouTube stops working:** update yt-dlp from **Music › Import… › From YouTube…**.
 - **The controller's Guide button does nothing:** Windows may keep it for the Game Bar. Use F6 or the ☰ button in the toolbar.
+
+## 14. More details
+
+- **Image editor** (*Game resources › Edit image*): crop, rotate, scale, and adjust brightness, contrast and saturation. **Restore original** brings back the image as it was before editing.
+- **Split cover:** turns a full wrap-around cover into front cover, spine and back cover, with both cuts adjustable. The full cover is kept.
+- **Resources from links:** *Game resources › Add HTTPS link* queues a direct link; the queue is in *Local profiles › Resource downloads*.
+- **Wikimedia Commons:** *Game resources › Find images on Commons* searches CC0 PNG, JPEG and WebP images by title, or an exact `File:` name. You review the license before adding.
+- **Steam art:** *Game resources › Find local Steam art* copies images from Steam's cache. *Local profiles › Artwork region* sets the preferred region, with an exception per game.
+- **Metadata sources:** pick Local library or Wikidata, their order, and when to search. Use *Review metadata in bulk* and *Edit metadata in bulk* in the Game library.
+- **Personal data:** favourite, rating from 1 to 5, and status. The library filters by them.
+- **Storage:** new managed resources are compressed with Windows compression where the drive supports it. *Optimize saved resources* shrinks existing ones, and *Prefer portable compression* uses the launcher's own compression.
+- **Statistics:** *Local profiles › Game statistics* shows observed play time and sessions by platform, most played, and recent sessions. *Play history* in the details lists one game's sessions.

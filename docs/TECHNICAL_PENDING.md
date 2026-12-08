@@ -11,7 +11,7 @@
 - La compresión interna Brotli funciona sin depender del atributo de compresión de Windows. Se verificó usando el modo portátil en NTFS. Las unidades disponibles en el equipo son NTFS y la prueba con una unidad exFAT real sigue pendiente. [Compresión por archivo en Windows](https://learn.microsoft.com/en-us/windows/win32/fileio/compression-attribute)
 - La primera prueba OpenGL de Librero, ejecutada a la vez que la exportación, quedó detenida. La repetición aislada completó toda la regresión en la RX 6600. Queda medir el primer render en caché fría y en otras GPU. [Compilación de shaders en Godot 4.6](https://docs.godotengine.org/en/4.6/tutorials/performance/pipeline_compilations.html)
 - Contenido comunitario (fase 11), resuelto el 2026-12-07; detalle en PHASE_11. Queda:
-  - La calidad artística de los modelos oficiales (primitivas), para la fase 12.
+  - Calidad artística de los modelos oficiales: mejorada en la fase 12 (biseles, PBR y detalles, paquete 1.1.0), pero siguen generados por código. Si se quieren modelos esculpidos, habrá que hacerlos a mano con una herramienta externa y licencia compatible.
 - GPU AMD: una ejecución en escritorio de la regresión (fase 11) terminó con «Vulkan device was lost» (fallo de lectura de la GPU, `VK_EXT_device_fault`) durante la comprobación de Windows, sin relación con el código de esa parte. La repetición pasó completa. Se suma al cierre con 0xC0000409 del mismo controlador.
 - Restauración de respaldo intermitente: en una ejecución del portable (fase 11) la restauración en el primer inicio falló una vez con una `SqliteException`. No se reprodujo en la siguiente ni en las pruebas .NET con paquetes instalados. El aviso registra ya el código de SQLite; si reaparece, revisar `controller.log`.
 - Windows (fase 10), resuelto el 2026-12-07; detalle en PHASE_10. Queda:
@@ -51,3 +51,14 @@
   - **Calidad:** el streaming pide H.264. Si un vídeo no lo ofrece en la altura pedida, se usa otro códec que LibVLC también decodifica (VP9 o AV1), con más carga de CPU. La reproducción de AV1 a 1080p no se probó en equipos lentos.
   - **Los archivos locales se refieren sin copiarse:** si se mueven, el vídeo avisa de que falta y se puede quitar.
   - **Antes de una distribución pública:** el reproductor propio sustituye al oficial de YouTube, y la descarga de vídeos para uso personal van contra los términos del servicio. Hay que reevaluarlas, junto con los derechos del contenido.
+
+- Fase 12 (pulido, accesibilidad, rendimiento e instalador), cerrada el 2026-12-07; detalle en PHASE_12. Queda:
+  - **Desinstalación interactiva:** la pregunta de si borrar los datos no se probó automáticamente; solo los modos silenciosos (conservar y `/DELETEDATA`).
+  - **Lectores de pantalla:** los nombres accesibles se auditan en la regresión, pero no se probó Narrador ni NVDA con una persona.
+  - **Rendimiento en otros equipos:** solo se midió en esta máquina (Ryzen 7 5700X y RX 6600). No hay medidas en GPU integradas ni en equipos lentos.
+  - **Antes de publicar:**
+    - la licencia propia del proyecto;
+    - la firma del ejecutable y del instalador;
+    - el canal y la clave de actualizaciones;
+    - el inventario de los plugins de LibVLC incluidos (algunos módulos de VLC son GPL);
+    - la revisión legal de YouTube.
