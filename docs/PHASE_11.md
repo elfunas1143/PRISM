@@ -144,6 +144,6 @@ Todo es original, generado por código con primitivas e imágenes calculadas. No
 ## Límites y pendientes
 
 - **Calidad artística (fase 12):** los modelos oficiales son de primitivas. Mejorarlos con Blender automatizado o con recursos externos de licencia compatible queda para el pulido. El usuario puede instalar los suyos con el contrato descrito.
-- **Errores de validación:** el motivo concreto del rechazo se muestra en inglés técnico tras una frase en español o inglés (por ejemplo «…: the file art/x.png is not in the package»).
+- **Errores de validación:** desde la fase 12 (F12-04), el motivo concreto del rechazo se muestra en el idioma de la interfaz (por ejemplo «…: el archivo art/x.png no está en el paquete»).
 - **Fuera de alcance por diseño:** no hay tienda ni servidor comunitario, ni widgets con código.
 - **Revisión visual del usuario:** pendiente.

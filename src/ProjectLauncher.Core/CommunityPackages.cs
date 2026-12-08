@@ -56,7 +56,11 @@ public sealed record InstalledPackage(PackageManifest Manifest, string Folder, b
     public string Id => Manifest.Id;
 }
 
-public sealed class PackageRejectedException(string reason) : Exception(reason);
+/// <summary>Why a package was refused, in English (the message) and in Spanish.</summary>
+public sealed class PackageRejectedException(string reason, string? spanish = null) : Exception(reason)
+{
+    public string Spanish { get; } = spanish ?? reason;
+}
 
 /// <summary>
 /// Local community packages: a ZIP with <c>manifest.json</c> and its resources (3D models, templates, declarative
@@ -101,7 +105,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
         if (Get(manifest.Id) is { } existing)
         {
             if (System.Version.Parse(existing.Manifest.Version) >= System.Version.Parse(manifest.Version))
-                throw new PackageRejectedException($"{manifest.Id} {existing.Manifest.Version} is already installed");
+                throw new PackageRejectedException($"{manifest.Id} {existing.Manifest.Version} is already installed", $"{manifest.Id} {existing.Manifest.Version} ya está instalado");
         }
         Directory.CreateDirectory(Folder);
         string target = Path.Combine(Folder, manifest.Id);
@@ -294,14 +298,14 @@ public sealed partial class PackageStore(LauncherDatabase database)
         if (!file.Exists)
             throw new FileNotFoundException("The package was not found.", path);
         if (file.Length > PackageLimit)
-            throw new PackageRejectedException("the package is too large");
+            throw new PackageRejectedException("the package is too large", "el paquete es demasiado grande");
         try
         {
             return new ZipArchive(File.OpenRead(path), ZipArchiveMode.Read);
         }
         catch (InvalidDataException)
         {
-            throw new PackageRejectedException("the file is not a package (ZIP)");
+            throw new PackageRejectedException("the file is not a package (ZIP)", "el archivo no es un paquete (ZIP)");
         }
     }
 
@@ -314,12 +318,12 @@ public sealed partial class PackageStore(LauncherDatabase database)
         }
         catch (ArchiveRejectedException error)
         {
-            throw new PackageRejectedException(error.Message);
+            throw new PackageRejectedException(error.Message, error.Spanish);
         }
         var byPath = entries.ToDictionary(entry => entry.Path, entry => entry.Entry, StringComparer.Ordinal);
         files = byPath;
         if (!byPath.TryGetValue("manifest.json", out var manifestEntry) || manifestEntry.Length > 64 * 1024)
-            throw new PackageRejectedException("manifest.json is missing");
+            throw new PackageRejectedException("manifest.json is missing", "falta manifest.json");
         PackageManifest? manifest;
         try
         {
@@ -327,31 +331,31 @@ public sealed partial class PackageStore(LauncherDatabase database)
         }
         catch (JsonException error)
         {
-            throw new PackageRejectedException($"manifest.json is not valid ({error.Message})");
+            throw new PackageRejectedException($"manifest.json is not valid ({error.Message})", $"manifest.json no es válido ({error.Message})");
         }
         if (manifest is null)
-            throw new PackageRejectedException("manifest.json is empty");
+            throw new PackageRejectedException("manifest.json is empty", "manifest.json está vacío");
         if (manifest.Id is null || !IdPattern().IsMatch(manifest.Id))
-            throw new PackageRejectedException("the package id must use lowercase letters, digits, dots and hyphens (3 to 64)");
+            throw new PackageRejectedException("the package id must use lowercase letters, digits, dots and hyphens (3 to 64)", "el id del paquete debe usar minúsculas, cifras, puntos y guiones (de 3 a 64)");
         if (string.IsNullOrWhiteSpace(manifest.Name) || manifest.Name.Length > 80 || string.IsNullOrWhiteSpace(manifest.Author) || manifest.Author.Length > 80)
-            throw new PackageRejectedException("the package needs a name and an author");
+            throw new PackageRejectedException("the package needs a name and an author", "el paquete necesita un nombre y un autor");
         if (!System.Version.TryParse(manifest.Version, out _))
-            throw new PackageRejectedException("the version is not valid");
+            throw new PackageRejectedException("the version is not valid", "la versión no es válida");
         if (string.IsNullOrWhiteSpace(manifest.License) || manifest.License.Length > 100)
-            throw new PackageRejectedException("the package must state its license");
+            throw new PackageRejectedException("the package must state its license", "el paquete debe indicar su licencia");
         if (manifest.Attribution is { Length: > 2000 } || manifest.Description is { Length: > 2000 })
-            throw new PackageRejectedException("the description or attribution is too long");
+            throw new PackageRejectedException("the description or attribution is too long", "la descripción o la atribución es demasiado larga");
         if (manifest.Launcher is { } launcher && (!System.Version.TryParse(launcher, out var needed) || needed > LauncherVersion.Current))
-            throw new PackageRejectedException($"it needs Project Launcher {launcher} or later");
+            throw new PackageRejectedException($"it needs Project Launcher {launcher} or later", $"necesita Project Launcher {launcher} o posterior");
         foreach (var dependency in manifest.Dependencies ?? [])
         {
             if (!System.Version.TryParse(dependency.Version, out var minimum) || dependency.Id == manifest.Id)
-                throw new PackageRejectedException("a dependency is not valid");
+                throw new PackageRejectedException("a dependency is not valid", "una dependencia no es válida");
             if (Get(dependency.Id) is not { } installed || System.Version.Parse(installed.Manifest.Version) < minimum)
-                throw new PackageRejectedException($"it needs the package {dependency.Id} {dependency.Version}");
+                throw new PackageRejectedException($"it needs the package {dependency.Id} {dependency.Version}", $"necesita el paquete {dependency.Id} {dependency.Version}");
         }
         if (manifest.Resources is null || manifest.Resources.Count is 0 or > 200)
-            throw new PackageRejectedException("the package declares no resources");
+            throw new PackageRejectedException("the package declares no resources", "el paquete no declara recursos");
         foreach (var resource in manifest.Resources)
             ValidateResource(resource, byPath);
         return manifest;
@@ -360,9 +364,9 @@ public sealed partial class PackageStore(LauncherDatabase database)
     private static void ValidateResource(PackageResource resource, IReadOnlyDictionary<string, ZipArchiveEntry> files)
     {
         if (resource.Type is null || !PackageResourceType.All.Contains(resource.Type))
-            throw new PackageRejectedException($"unknown resource type: {resource.Type}");
+            throw new PackageRejectedException($"unknown resource type: {resource.Type}", $"tipo de recurso desconocido: {resource.Type}");
         if (resource.Name is { Length: > 80 })
-            throw new PackageRejectedException("a resource name is too long");
+            throw new PackageRejectedException("a resource name is too long", "el nombre de un recurso es demasiado largo");
         foreach (string file in resource.Files)
         {
             string normalized;
@@ -372,59 +376,59 @@ public sealed partial class PackageStore(LauncherDatabase database)
             }
             catch (ArchiveRejectedException error)
             {
-                throw new PackageRejectedException(error.Message);
+                throw new PackageRejectedException(error.Message, error.Spanish);
             }
             if (normalized != file || !files.ContainsKey(file))
-                throw new PackageRejectedException($"the file {file} is not in the package");
+                throw new PackageRejectedException($"the file {file} is not in the package", $"el archivo {file} no está en el paquete");
         }
         foreach (string color in new[] { resource.Color, resource.TextColor }.OfType<string>())
         {
             if (!IsColor(color))
-                throw new PackageRejectedException($"not a colour: {color}");
+                throw new PackageRejectedException($"not a colour: {color}", $"no es un color: {color}");
         }
         string extension = Path.GetExtension(resource.File ?? "").ToLowerInvariant();
         switch (resource.Type)
         {
             case var type when ModelTypes.Contains(type):
                 if (resource.File is null || extension is not (".glb" or ".gltf"))
-                    throw new PackageRejectedException("a model must be a GLB or glTF file");
+                    throw new PackageRejectedException("a model must be a GLB or glTF file", "un modelo debe ser un archivo GLB o glTF");
                 if (type == PackageResourceType.Model && (resource.Format is null || PhysicalFormats.Find(resource.Format) is null))
-                    throw new PackageRejectedException($"unknown physical format: {resource.Format}");
+                    throw new PackageRejectedException($"unknown physical format: {resource.Format}", $"formato físico desconocido: {resource.Format}");
                 ValidateModel(resource.File, files);
                 break;
             case PackageResourceType.Widget:
                 if (resource.File is null || extension != ".json")
-                    throw new PackageRejectedException("a widget must be a JSON file");
+                    throw new PackageRejectedException("a widget must be a JSON file", "un widget debe ser un archivo JSON");
                 var widget = WidgetDefinition.Parse(Read(files[resource.File], 256 * 1024));
                 foreach (string image in widget.Elements.Select(element => element.File).OfType<string>())
                 {
                     if (!files.TryGetValue(image, out var entry) || !ImageExtensions.Contains(Path.GetExtension(image).ToLowerInvariant()))
-                        throw new PackageRejectedException($"the widget image {image} is not in the package");
+                        throw new PackageRejectedException($"the widget image {image} is not in the package", $"la imagen del widget {image} no está en el paquete");
                     ValidateImage(image, entry);
                 }
                 break;
             case PackageResourceType.Decoration:
                 if (resource.File is null || !ImageExtensions.Contains(extension))
-                    throw new PackageRejectedException("a decoration must be an image");
+                    throw new PackageRejectedException("a decoration must be an image", "una decoración debe ser una imagen");
                 ValidateImage(resource.File, files[resource.File]);
                 break;
             case PackageResourceType.Material:
                 if (resource.Material is null || !Enum.TryParse<ShelfMaterial>(resource.Material, ignoreCase: true, out _) || !IsColor(resource.Color))
-                    throw new PackageRejectedException("a material needs a base (wood, painted, lacquer, metal, stone or fabric) and a colour");
+                    throw new PackageRejectedException("a material needs a base (wood, painted, lacquer, metal, stone or fabric) and a colour", "un material necesita una base (wood, painted, lacquer, metal, stone o fabric) y un color");
                 if (resource.Texture is { } texture)
                 {
                     if (!ImageExtensions.Contains(Path.GetExtension(texture).ToLowerInvariant()))
-                        throw new PackageRejectedException("a material texture must be an image");
+                        throw new PackageRejectedException("a material texture must be an image", "la textura de un material debe ser una imagen");
                     ValidateImage(texture, files[texture]);
                 }
                 break;
             case PackageResourceType.Template:
                 if (resource.For is not ("virtual-case" or "booklet") || !IsColor(resource.Color) || !IsColor(resource.TextColor))
-                    throw new PackageRejectedException("a template is for a virtual-case or a booklet and needs a colour and a text colour");
+                    throw new PackageRejectedException("a template is for a virtual-case or a booklet and needs a colour and a text colour", "una plantilla es para virtual-case o booklet y necesita un color y un color de texto");
                 if (resource.File is { } background)
                 {
                     if (!ImageExtensions.Contains(extension))
-                        throw new PackageRejectedException("a template background must be an image");
+                        throw new PackageRejectedException("a template background must be an image", "el fondo de una plantilla debe ser una imagen");
                     ValidateImage(background, files[background]);
                 }
                 break;
@@ -441,10 +445,10 @@ public sealed partial class PackageStore(LauncherDatabase database)
             byte[] bytes = ReadBytes(entry, FileLimit);
             if (bytes.Length < 20 || BitConverter.ToUInt32(bytes, 0) != 0x46546C67 || BitConverter.ToUInt32(bytes, 4) != 2
                 || BitConverter.ToUInt32(bytes, 8) != bytes.Length)
-                throw new PackageRejectedException($"{file} is not a glTF 2.0 binary");
+                throw new PackageRejectedException($"{file} is not a glTF 2.0 binary", $"{file} no es un binario glTF 2.0");
             int chunk = (int)BitConverter.ToUInt32(bytes, 12);
             if (BitConverter.ToUInt32(bytes, 16) != 0x4E4F534A || chunk <= 0 || 20 + chunk > bytes.Length)
-                throw new PackageRejectedException($"{file} has no glTF JSON");
+                throw new PackageRejectedException($"{file} has no glTF JSON", $"{file} no tiene JSON glTF");
             json = Encoding.UTF8.GetString(bytes, 20, chunk);
         }
         else
@@ -453,7 +457,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
         {
             using var document = JsonDocument.Parse(json);
             if (!document.RootElement.TryGetProperty("asset", out var asset) || asset.GetProperty("version").GetString() != "2.0")
-                throw new PackageRejectedException($"{file} is not glTF 2.0");
+                throw new PackageRejectedException($"{file} is not glTF 2.0", $"{file} no es glTF 2.0");
             string folder = Path.GetDirectoryName(file)?.Replace('\\', '/') ?? "";
             foreach (string list in new[] { "buffers", "images" })
             {
@@ -467,7 +471,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
                         continue;
                     string relative = Uri.UnescapeDataString(uri);
                     if (relative.Contains(':') || relative.StartsWith('/') || relative.StartsWith('\\'))
-                        throw new PackageRejectedException($"{file} refers to a file outside the package: {uri}");
+                        throw new PackageRejectedException($"{file} refers to a file outside the package: {uri}", $"{file} apunta a un archivo fuera del paquete: {uri}");
                     string combined = folder.Length == 0 ? relative : folder + "/" + relative;
                     string normalized;
                     try
@@ -476,16 +480,16 @@ public sealed partial class PackageStore(LauncherDatabase database)
                     }
                     catch (ArchiveRejectedException)
                     {
-                        throw new PackageRejectedException($"{file} refers to a file outside the package: {uri}");
+                        throw new PackageRejectedException($"{file} refers to a file outside the package: {uri}", $"{file} apunta a un archivo fuera del paquete: {uri}");
                     }
                     if (!files.ContainsKey(normalized))
-                        throw new PackageRejectedException($"{file} refers to a missing file: {uri}");
+                        throw new PackageRejectedException($"{file} refers to a missing file: {uri}", $"{file} apunta a un archivo que falta: {uri}");
                 }
             }
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            throw new PackageRejectedException($"{file} is not valid glTF");
+            throw new PackageRejectedException($"{file} is not valid glTF", $"{file} no es glTF válido");
         }
     }
 
@@ -493,7 +497,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
     private static void ValidateImage(string file, ZipArchiveEntry entry)
     {
         if (entry.Length > 32L * 1024 * 1024)
-            throw new PackageRejectedException($"{file} is too large for an image");
+            throw new PackageRejectedException($"{file} is too large for an image", $"{file} es demasiado grande para una imagen");
         using var stream = entry.Open();
         var head = new byte[12];
         int read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
@@ -503,7 +507,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
             || Encoding.ASCII.GetString(head, 0, 4) == "RIFF" && Encoding.ASCII.GetString(head, 8, 4) == "WEBP"
             || Encoding.ASCII.GetString(head, 0, 4) is "GIF8");
         if (!valid)
-            throw new PackageRejectedException($"{file} is not a PNG, JPEG, WebP or GIF image");
+            throw new PackageRejectedException($"{file} is not a PNG, JPEG, WebP or GIF image", $"{file} no es una imagen PNG, JPEG, WebP o GIF");
     }
 
     private static string Read(ZipArchiveEntry entry, long limit) => Encoding.UTF8.GetString(ReadBytes(entry, limit));
@@ -511,7 +515,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
     private static byte[] ReadBytes(ZipArchiveEntry entry, long limit)
     {
         if (entry.Length > limit)
-            throw new PackageRejectedException($"{entry.FullName} is too large");
+            throw new PackageRejectedException($"{entry.FullName} is too large", $"{entry.FullName} es demasiado grande");
         using var stream = entry.Open();
         using var memory = new MemoryStream();
         var buffer = new byte[81920];
@@ -519,7 +523,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             if (memory.Length + read > Math.Min(limit, entry.Length))
-                throw new PackageRejectedException($"{entry.FullName} is larger than declared");
+                throw new PackageRejectedException($"{entry.FullName} is larger than declared", $"{entry.FullName} es mayor de lo declarado");
             memory.Write(buffer, 0, read);
         }
         return memory.ToArray();
@@ -595,47 +599,47 @@ public sealed record WidgetDefinition(
         }
         catch (JsonException error)
         {
-            throw new PackageRejectedException($"the widget is not valid ({error.Message})");
+            throw new PackageRejectedException($"the widget is not valid ({error.Message})", $"el widget no es válido ({error.Message})");
         }
-        return (widget ?? throw new PackageRejectedException("the widget is empty")).Validated();
+        return (widget ?? throw new PackageRejectedException("the widget is empty", "el widget está vacío")).Validated();
     }
 
     public WidgetDefinition Validated()
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 80)
-            throw new PackageRejectedException("the widget needs a name");
+            throw new PackageRejectedException("the widget needs a name", "el widget necesita un nombre");
         if (Width is < 64 or > 1024 || Height is < 64 or > 1024)
-            throw new PackageRejectedException("the widget size must be between 64 and 1024 pixels");
+            throw new PackageRejectedException("the widget size must be between 64 and 1024 pixels", "el tamaño del widget debe estar entre 64 y 1024 píxeles");
         if (!PackageStore.IsColor(Background))
-            throw new PackageRejectedException("the widget background must be a colour");
+            throw new PackageRejectedException("the widget background must be a colour", "el fondo del widget debe ser un color");
         if (Elements is null || Elements.Count > ElementLimit)
-            throw new PackageRejectedException($"a widget has at most {ElementLimit} elements");
+            throw new PackageRejectedException($"a widget has at most {ElementLimit} elements", $"un widget tiene como máximo {ElementLimit} elementos");
         foreach (var element in Elements)
         {
             if (element.Type is not ("text" or "rect" or "image"))
-                throw new PackageRejectedException($"unknown widget element: {element.Type}");
+                throw new PackageRejectedException($"unknown widget element: {element.Type}", $"elemento de widget desconocido: {element.Type}");
             if (new[] { element.X, element.Y, element.W, element.H }.Any(value => !float.IsFinite(value) || value < 0 || value > 1))
-                throw new PackageRejectedException("widget positions and sizes go from 0 to 1");
+                throw new PackageRejectedException("widget positions and sizes go from 0 to 1", "las posiciones y tamaños del widget van de 0 a 1");
             if (element.Color is { } color && !PackageStore.IsColor(color))
-                throw new PackageRejectedException($"not a colour: {color}");
+                throw new PackageRejectedException($"not a colour: {color}", $"no es un color: {color}");
             if (element.Type == "text" && (string.IsNullOrEmpty(element.Text) || element.Text.Length > 200 || element.Size is < 8 or > 160))
-                throw new PackageRejectedException("a widget text needs 1 to 200 characters and a size from 8 to 160");
+                throw new PackageRejectedException("a widget text needs 1 to 200 characters and a size from 8 to 160", "un texto del widget necesita de 1 a 200 caracteres y un tamaño de 8 a 160");
             if (element.Align is not (null or "left" or "center" or "right"))
-                throw new PackageRejectedException("text alignment is left, center or right");
+                throw new PackageRejectedException("text alignment is left, center or right", "la alineación del texto es left, center o right");
             if (element.Radius is < 0 or > 512)
-                throw new PackageRejectedException("the corner radius is not valid");
+                throw new PackageRejectedException("the corner radius is not valid", "el radio de las esquinas no es válido");
             if (element.Type == "image" && element.File is null)
-                throw new PackageRejectedException("a widget image needs its file");
+                throw new PackageRejectedException("a widget image needs its file", "una imagen del widget necesita su archivo");
             if (element.File is { } file)
             {
                 try
                 {
                     if (SafeArchive.NormalizeEntry(file) != file)
-                        throw new PackageRejectedException($"the widget file name is not valid: {file}");
+                        throw new PackageRejectedException($"the widget file name is not valid: {file}", $"el nombre de archivo del widget no es válido: {file}");
                 }
                 catch (ArchiveRejectedException error)
                 {
-                    throw new PackageRejectedException(error.Message);
+                    throw new PackageRejectedException(error.Message, error.Spanish);
                 }
             }
         }

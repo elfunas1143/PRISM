@@ -83,6 +83,26 @@ public partial class ProfilesScreen
         var scene = new Node3D { Name = "ShelfScene" };
         viewport.AddChild(scene);
         var camera = new Camera3D { Name = "ShelfCamera", Projection = Camera3D.ProjectionType.Orthogonal, Current = true, Size = ShelfZoomSizes[1], Far = 120 };
+        // The camera glides to each new framing in a quarter of a second, or jumps with reduced motion. Where it is
+        // going is kept as metadata ("goal", "goal_size") for the code that needs the final framing.
+        Tween? cameraMove = null;
+        bool cameraPlaced = false;
+        Vector2 shownCentre = Vector2.Zero;
+        Transform3D cameraGoal = Transform3D.Identity;
+        float cameraGoalSize = ShelfZoomSizes[1];
+        // Floating panels are placed where the selection will be once the camera arrives.
+        Vector2 Project(Vector3 point)
+        {
+            if (cameraMove is null || !cameraMove.IsRunning())
+                return camera.UnprojectPosition(point);
+            var (transform, size) = (camera.Transform, camera.Size);
+            camera.Transform = cameraGoal;
+            camera.Size = cameraGoalSize;
+            var projected = camera.UnprojectPosition(point);
+            camera.Transform = transform;
+            camera.Size = size;
+            return projected;
+        }
         scene.AddChild(camera);
         var lighting = new ShelfLighting(scene);
         var room = new Node3D { Name = "ShelfRoom" };
@@ -469,9 +489,9 @@ public partial class ProfilesScreen
                 rack.RemoveChild(node);
                 node.QueueFree();
             }
-            camera.Size = watching && television is not null ? television.Body.Y * 1.45f : ShelfZoomSizes[(int)preferences.Zoom];
+            float size = watching && television is not null ? television.Body.Y * 1.45f : ShelfZoomSizes[(int)preferences.Zoom];
             float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
-            float halfHeight = camera.Size / 2, halfWidth = halfHeight * aspect;
+            float halfHeight = size / 2, halfWidth = halfHeight * aspect;
             Vector2 focus = Focus();
             var (left, right) = Walls();
             float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
@@ -481,14 +501,40 @@ public partial class ProfilesScreen
                 (x, y) = (focus.X, focus.Y);
             // The turntable is seen from above so the record on the platter shows.
             float elevation = inRecords && records.Row == ShelfRecords.Turntable ? 16f : 2.2f;
-            camera.LookAtFromPosition(new Vector3(x + 1.8f, y + elevation, 40f), new Vector3(x, y, 0), Vector3.Up);
+            var goal = new Transform3D(Basis.Identity, new Vector3(x + 1.8f, y + elevation, 40f)).LookingAt(new Vector3(x, y, 0), Vector3.Up);
+            cameraMove?.Kill();
+            cameraMove = null;
+            bool glide = cameraPlaced && !display.ReduceMotion && !preview && camera.IsInsideTree()
+                && (camera.Transform.Origin.DistanceTo(goal.Origin) > 0.01f || !Mathf.IsEqualApprox(camera.Size, size));
+            // While gliding, the boxes between the old and the new framing stay built.
+            var from = shownCentre;
+            float spanWidth = Math.Max(halfWidth, camera.Size / 2 * aspect), spanHeight = Math.Max(halfHeight, camera.Size / 2);
+            if (glide)
+            {
+                cameraMove = camera.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+                cameraMove.TweenProperty(camera, "transform", goal, 0.25);
+                cameraMove.TweenProperty(camera, "size", size, 0.25);
+            }
+            else
+            {
+                camera.Transform = goal;
+                camera.Size = size;
+            }
+            cameraGoal = goal;
+            cameraGoalSize = size;
+            camera.SetMeta("goal", goal.Origin);
+            camera.SetMeta("goal_size", size);
+            cameraPlaced = true;
+            shownCentre = new Vector2(x, y);
+            float cullLeft = glide ? Math.Min(x, from.X) - spanWidth : x - halfWidth, cullRight = glide ? Math.Max(x, from.X) + spanWidth : x + halfWidth;
+            float cullBottom = glide ? Math.Min(y, from.Y) - spanHeight : y - halfHeight, cullTop = glide ? Math.Max(y, from.Y) + spanHeight : y + halfHeight;
 
             var accent = PhysicalMaterial(display.HighContrast ? new Color("ffff38") : new Color("f3ae65"), false, 0.6f);
             var engraving = display.HighContrast ? Colors.White : new Color("2a1c12");
             for (int line = 0; line < rows.Count; line++)
             {
                 float rest = Rest(line);
-                if (rest > y + halfHeight + 1 || rest + Units(layout.RowHeight) < y - halfHeight - 1)
+                if (rest > cullTop + 1 || rest + Units(layout.RowHeight) < cullBottom - 1)
                     continue;
                 // The shelf name is engraved on the front edge of the board it stands on.
                 rack.AddChild(new Label3D
@@ -499,7 +545,7 @@ public partial class ProfilesScreen
                     Position = new Vector3(Clamp(x - halfWidth + 2.2f, 1.6f, Math.Max(1.6f, Width() - 1.6f)), rest - ShelfBoard / 2, Depth() / 2 + 0.003f),
                     HorizontalAlignment = HorizontalAlignment.Left
                 });
-                var (first, last) = layout.Visible(line, (x - halfWidth - 1) / ShelfMm, (x + halfWidth + 1) / ShelfMm);
+                var (first, last) = layout.Visible(line, (cullLeft - 1) / ShelfMm, (cullRight + 1) / ShelfMm);
                 for (int index = first; index <= last; index++)
                 {
                     var slot = layout.Lines[line].Slots[index];
@@ -541,7 +587,7 @@ public partial class ProfilesScreen
             deckToggle.Text = _music.Playing ? "⏸" : "▶";
             deckTitle.Text = _music.Track?.Title ?? "";
             deckPanel.ResetSize();
-            var point = camera.UnprojectPosition(new Vector3(records.Center.X - 1.2f, records.Top + 2.2f, records.Center.Z));
+            var point = Project(new Vector3(records.Center.X - 1.2f, records.Top + 2.2f, records.Center.Z));
             deckPanel.Position = new Vector2(Clamp(point.X - deckPanel.Size.X / 2, 8, Math.Max(8, stage.Size.X - deckPanel.Size.X - 8)),
                 Clamp(point.Y - deckPanel.Size.Y, 8, Math.Max(8, stage.Size.Y - deckPanel.Size.Y - 8)));
             deckPanel.Visible = !camera.IsPositionBehind(records.Center) && point.X > -deckPanel.Size.X && point.X < stage.Size.X + deckPanel.Size.X;
@@ -631,7 +677,7 @@ public partial class ProfilesScreen
             panel.ResetSize();
             Vector2 anchor = slot is null
                 ? new Vector2(stage.Size.X - panel.Size.X - 12, 12)
-                : camera.UnprojectPosition(new Vector3(Units(slot.Center) + Units(slot.Thickness) / 2,
+                : Project(new Vector3(Units(slot.Center) + Units(slot.Thickness) / 2,
                     Rest(row) + Units(slot.Height), Depth() / 2 + ShelfOutset)) + new Vector2(18, -panel.Size.Y / 2);
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
                 Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
@@ -695,7 +741,7 @@ public partial class ProfilesScreen
             inspectButton.Text = T("Inspeccionar vinilo", "Inspect record");
             inspectButton.Disabled = album is null;
             panel.ResetSize();
-            Vector2 anchor = camera.UnprojectPosition(records.Anchor()) + new Vector2(18, -panel.Size.Y / 2);
+            Vector2 anchor = Project(records.Anchor()) + new Vector2(18, -panel.Size.Y / 2);
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
                 Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
             panel.Visible = mode != ShelfMode.Decorate;
@@ -1189,7 +1235,7 @@ public partial class ProfilesScreen
                 bool fromPackage = kind.Selected >= kinds.Length;
                 var chosen = fromPackage ? GridWidgetKind.Image : kinds[kind.Selected];
                 // A new decoration appears in front of the current view so it can be placed right away.
-                float x = Math.Clamp((camera.Position.X - 1.8f) / ShelfMm, 0, layout.Width);
+                float x = Math.Clamp((camera.GetMeta("goal", camera.Position).AsVector3().X - 1.8f) / ShelfMm, 0, layout.Width);
                 try
                 {
                     _database.Shelves.AddDecoration(profileId, chosen, fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null, x, 0.5f);

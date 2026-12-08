@@ -56,6 +56,7 @@ public partial class ProfilesScreen
         try
         {
             _console?.Enter(startWatchdog: _taskbar is WindowsTaskbar);
+            GuardTaskbar();
             if (DisplayServer.GetName() != "headless")
                 DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
         }
@@ -63,6 +64,28 @@ public partial class ProfilesScreen
         {
             GD.PushWarning($"Console mode unavailable ({error.GetType().Name}).");
         }
+    }
+
+    private bool _guardingTaskbar;
+
+    /// <summary>
+    /// While the console mode lasts, a restarted Explorer's new taskbar is hidden again within two seconds. A scene
+    /// timer, not a node, so the tree of the screen does not change.
+    /// </summary>
+    private void GuardTaskbar()
+    {
+        if (_guardingTaskbar || !IsInsideTree())
+            return;
+        _guardingTaskbar = true;
+        GetTree().CreateTimer(2).Timeout += () =>
+        {
+            _guardingTaskbar = false;
+            if (_console is not { Active: true })
+                return;
+            if (_console.KeepHidden())
+                GD.Print("The taskbar came back (Explorer restarted) and was hidden again.");
+            GuardTaskbar();
+        };
     }
 
     private void LeaveConsole()

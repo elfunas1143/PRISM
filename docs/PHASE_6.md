@@ -50,4 +50,4 @@ Librero tridimensional. Requisitos de origen: [INTERFACE_SHELF.md](INTERFACE_SHE
 - `Package.ps1`: `build/portable-55991a1c/ProjectLauncher.exe` verificado.
 - **Fase 6 cerrada el 2026-12-07.**
   - Revisión visual en pantalla completa: validada por el usuario el 2026-12-07.
-  - Las transiciones animadas de la cámara son una propuesta visual a validar y quedan para el pulido de la fase 12; hoy la cámara salta a la selección, lo que también respeta Reducir movimiento.
+  - Las transiciones animadas de la cámara se hicieron en la fase 12 (F12-02): la cámara se desliza 0,25 s y salta directamente con Reducir movimiento.

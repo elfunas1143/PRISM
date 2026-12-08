@@ -2,18 +2,18 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fases 10 (Windows) y 11 (contenido comunitario) cerradas.** El usuario pidió llegar hasta la fase 11 y detenerse; la siguiente es la 12, que no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 12 en curso** (el usuario pidió terminarla y detenerse). Matriz en [PHASE_12.md](PHASE_12.md).
 
 ## Situación
 
-- **Fase actual:** ninguna en curso. Fase 11 cerrada ([PHASE_11.md](PHASE_11.md)).
+- **Fase actual:** 12 ([PHASE_12.md](PHASE_12.md)). Hechos: F12-02, F12-03 y F12-04.
 - **Completado y verificado:**
   - Fases 0 y 1.
   - Fase 2, salvo lo bloqueado.
   - Fase 3, salvo F3-10.
   - Fases 4 a 11.
-- **Última tarea completada:** fase 11.
-- **Siguiente tarea exacta:** fase 12, según el punto 12 de [ROADMAP.md](ROADMAP.md): requisitos pendientes viables, pulido visual (transiciones de cámara del Librero, modelos con calidad artística), accesibilidad, rendimiento, instalador, documentación y pruebas finales. Desglosarla en `docs/PHASE_12.md` antes de implementar.
+- **Última tarea completada:** F12-02 (cámara animada del Librero).
+- **Siguiente tarea exacta:** F12-01, la asignación global de atajos por mando y teclado (acciones `launcher_*` de `LauncherInput.cs` y tabla `control_preferences`). Después, en orden: F12-05, F12-06, F12-07, F12-08, F12-09, F12-10 y F12-11.
 - **Bloqueado:**
   - F3-10, RetroAchievements: requiere credenciales.
   - Los puntos de la fase 2 de abajo.
@@ -24,7 +24,7 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Revisión visual del usuario: TV (F9-10), propuestas de las fases 7 y 8, y modelos y widgets de la fase 11.
   - Detalle en TECHNICAL_PENDING.
 - **Errores conocidos:**
-  - El controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409).
+  - El controlador AMD hace que Godot termine con 0xC0000409 al cerrar tras la regresión. En el portable ocurre siempre desde el 2026-12-07; `Test.ps1` y `Package.ps1` lo advierten.
   - La restauración de un respaldo falló una vez en el portable (ver TECHNICAL_PENDING).
 
 ## Notas técnicas de la fase 11

@@ -536,3 +536,14 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - Cerrar en modo de generación del paquete oficial desconectaba una señal que nunca se había conectado.
   - En una ejecución del portable falló una vez la restauración de un respaldo con una `SqliteException`; no se reprodujo después. Ahora el aviso registra el código de SQLite (ver TECHNICAL_PENDING).
 - **Pendiente:** la calidad artística de los modelos (fase 12) y la revisión visual del usuario.
+
+### 2026-12-07 · Fase 12, bloque 1: F12-02, F12-03 y F12-04
+
+- **Hecho:**
+  - Motivos de rechazo de paquetes y archivos en español e inglés.
+  - El modo consola vuelve a ocultar la barra si Explorer la recupera.
+  - La cámara del Librero se desliza con animación y salta con Reducir movimiento.
+- **Pruebas (Windows 11):**
+  - `Test.ps1 -Desktop`: 220/220 .NET; regresión de mando correcta sin ventana y en escritorio, más la comprobación de Windows.
+  - `Package.ps1`: portable `build/portable-becd43ad` correcto, con la advertencia del cierre del controlador AMD.
+  - `ConsoleLive.ps1` real con ese portable: 5/5 comprobaciones, incluida la barra que reaparece.

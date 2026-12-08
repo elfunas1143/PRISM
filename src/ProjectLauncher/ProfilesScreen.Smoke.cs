@@ -2315,7 +2315,7 @@ public partial class ProfilesScreen
             var videosButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfVideos");
             Require(videosButton.Text.Contains('2'), "the Shelf panel offers the game's videos");
             var camera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
-            float gameX = camera.Position.X;
+            float gameX = CameraGoal(camera).X;
             videosButton.EmitSignal(BaseButton.SignalName.Pressed);
             await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
             await Until(() => _video.FramesShown >= 2);
@@ -2323,14 +2323,14 @@ public partial class ProfilesScreen
             var screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
             Require(((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("has_picture").AsBool() && !InPlayer<TextureRect>("VideoPicture").Visible,
                 "the video plays on the Shelf television");
-            Require(camera.Position.X < gameX && camera.Position.X < 0 && !FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
-                $"the camera faces the television while the video plays (camera {camera.Position}, game {gameX}, panel {FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible})");
+            Require(CameraGoal(camera).X < gameX && CameraGoal(camera).X < 0 && !FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
+                $"the camera faces the television while the video plays (camera {CameraGoal(camera)}, game {gameX}, panel {FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible})");
             await PlayerPress("VideoFullScreen");
             Require(InPlayer<TextureRect>("VideoPicture").Visible && InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the television video goes full screen");
             await PlayerPress("VideoFullScreen");
             await Until(() => Player() is null, 160);
             await Frame();
-            Require(Player() is null && Math.Abs(camera.Position.X - gameX) < 0.01f && FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single().HasFocus(),
+            Require(Player() is null && Math.Abs(CameraGoal(camera).X - gameX) < 0.01f && FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single().HasFocus(),
                 "at the end the camera returns to the selected game");
 
             // The television's style and effects.
@@ -2442,13 +2442,13 @@ public partial class ProfilesScreen
             }
 
             await Capture("shelf-start");
-            var originalCamera = camera.Position;
+            var originalCamera = CameraGoal(camera);
             await Tap(JoyButton.DpadUp);
-            Require(title.Text == "Test game 00" && camera.Position.Y > originalCamera.Y,
+            Require(title.Text == "Test game 00" && CameraGoal(camera).Y > originalCamera.Y,
                 "up selects the nearest game on the previous shelf and moves the camera");
             var before = title.Text;
             await Tap(JoyButton.DpadRight);
-            Require(title.Text == "Test game 01" && camera.Position.X > originalCamera.X, "right changes game on the selected shelf");
+            Require(title.Text == "Test game 01" && CameraGoal(camera).X > originalCamera.X, "right changes game on the selected shelf");
             Require(BoxOf("Test game 01").Position.Z > BoxOf("Test game 00").Position.Z, "the selected box sticks out of the shelf");
             if (DisplayServer.GetName() != "headless")
             {
@@ -2468,18 +2468,18 @@ public partial class ProfilesScreen
             Require(title.Text == "Test game 02", "the controller keeps browsing after the mouse");
 
             // Zoom presets follow the shoulders and are remembered.
-            float size = camera.Size;
+            float size = CameraGoalSize(camera);
             await Tap(JoyButton.RightShoulder);
-            Require(camera.Size > size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Far, "the right shoulder zooms out and saves the preset");
+            Require(CameraGoalSize(camera) > size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Far, "the right shoulder zooms out and saves the preset");
             await Tap(JoyButton.LeftShoulder);
             await Tap(JoyButton.LeftShoulder);
-            Require(camera.Size < size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Near, "the left shoulder zooms in");
+            Require(CameraGoalSize(camera) < size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Near, "the left shoulder zooms in");
             await Tap(JoyButton.RightShoulder);
             // At the left end the camera stops at the room: it shows the left wall but never goes past it.
             for (int step = 0; step < 4; step++)
                 await Tap(JoyButton.DpadLeft);
-            float halfWidth = camera.Size / 2 * Math.Clamp(surface.Size.X / Math.Max(1, surface.Size.Y), 0.5f, 4f);
-            Require(title.Text == "Test game 00" && camera.Position.X - 1.8f - halfWidth >= Room("ShelfLeftWall").Position.X - 0.2f,
+            float halfWidth = CameraGoalSize(camera) / 2 * Math.Clamp(surface.Size.X / Math.Max(1, surface.Size.Y), 0.5f, 4f);
+            Require(title.Text == "Test game 00" && CameraGoal(camera).X - 1.8f - halfWidth >= Room("ShelfLeftWall").Position.X - 0.2f,
                 "the camera is limited to the room at the left end");
 
             var selected = title.Text;
@@ -2520,6 +2520,13 @@ public partial class ProfilesScreen
             Label Title() => FindChildrenIn<Label>(info).Single(label => label.Name == "ShelfSelectedTitle");
             Button InfoButton(string name) => FindChildrenIn<Button>(info).Single(button => button.Name == name);
             Node3D Node(string name) => FindChildrenIn<Node3D>(_interfaceBrowser!).Single(node => node.Name == name);
+            // Without reduced motion the camera glides to the next framing instead of jumping.
+            var shelfCamera = FindChildrenIn<Camera3D>(browser).Single(node => node.Name == "ShelfCamera");
+            await Frame();
+            await Tap(JoyButton.DpadRight);
+            Require(shelfCamera.Position.DistanceTo(CameraGoal(shelfCamera)) > 0.001f || Title().Text == T("Estante vacío", "Empty shelf"),
+                "without reduced motion the camera is still on its way right after a move");
+            await Until(() => shelfCamera.Position.DistanceTo(CameraGoal(shelfCamera)) < 0.001f, "the camera arrives at its new framing");
             // Right from the end of a shelf enters the record cabinet, on the soundtracks compartment.
             for (int step = 0; step < 80 && InfoButton("ShelfInspect").Text != T("Inspeccionar vinilo", "Inspect record"); step++)
                 await Tap(JoyButton.DpadRight);
@@ -3628,6 +3635,11 @@ public partial class ProfilesScreen
     }
 
     private async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+    /// <summary>Where the shelf camera is going: it glides there unless motion is reduced.</summary>
+    private static Vector3 CameraGoal(Camera3D camera) => camera.GetMeta("goal", camera.Position).AsVector3();
+
+    private static float CameraGoalSize(Camera3D camera) => camera.GetMeta("goal_size", camera.Size).AsSingle();
 
     private sealed class SmokeWindows : IWindowsSystem
     {

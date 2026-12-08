@@ -485,7 +485,7 @@ public partial class ProfilesScreen
     private string PackageError(Exception error) => error switch
     {
         FileNotFoundException => T("No se encontró el archivo.", "The file was not found."),
-        PackageRejectedException rejected => T("El paquete se rechazó y no se instaló nada", "The package was refused and nothing was installed") + $": {rejected.Message}.",
+        PackageRejectedException rejected => T($"El paquete se rechazó y no se instaló nada: {rejected.Spanish}.", $"The package was refused and nothing was installed: {rejected.Message}."),
         _ => T($"No se pudo leer el paquete: {error.Message}", $"The package could not be read: {error.Message}")
     };
 

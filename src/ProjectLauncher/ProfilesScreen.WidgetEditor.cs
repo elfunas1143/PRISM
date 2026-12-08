@@ -273,7 +273,7 @@ public partial class ProfilesScreen
             {
                 var definition = draft.Definition();
                 if (definition.Elements.Any(element => element.Type == "image" && element.File is null))
-                    throw new PackageRejectedException(T("falta elegir la imagen de un elemento", "an image element has no image yet"));
+                    throw new PackageRejectedException("an image element has no image yet", "falta elegir la imagen de un elemento");
                 definition.Validated();
                 var files = new Dictionary<string, byte[]> { ["widget.json"] = System.Text.Encoding.UTF8.GetBytes(definition.ToJson()) };
                 foreach (string file in definition.Elements.Select(element => element.File).OfType<string>().Distinct())
@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     if (!info.Exists)
                         throw new FileNotFoundException("The image was not found.", info.FullName);
                     if (info.Length > 32L * 1024 * 1024)
-                        throw new PackageRejectedException(T("una imagen supera 32 MB", "an image is larger than 32 MB"));
+                        throw new PackageRejectedException("an image is larger than 32 MB", "una imagen supera 32 MB");
                     files[file] = File.ReadAllBytes(info.FullName);
                 }
                 string id = draft.PackageId ?? "user." + PackageStore.SafeId(definition.Name);

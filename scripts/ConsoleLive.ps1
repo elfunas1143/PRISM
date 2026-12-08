@@ -1,6 +1,7 @@
 # Verificación real del modo consola con el portable: oculta la barra de tareas de este equipo durante unos segundos.
 # 1) Cierre normal: la barra vuelve. 2) Cierre forzado (como un fallo): el vigilante la restaura.
-# 3) Barra oculta con el marcador y sin vigilante: el siguiente inicio la restaura. No forma parte de Test.ps1.
+# 3) Barra oculta con el marcador y sin vigilante: el siguiente inicio la restaura. También comprueba que una barra
+# que reaparece durante el modo consola (como al reiniciar Explorer) se vuelve a ocultar. No forma parte de Test.ps1.
 param([Parameter(Mandatory)][string]$Portable)
 . "$PSScriptRoot/Common.ps1"
 Add-Type -Namespace ProjectLauncherLive -Name Taskbar -MemberDefinition @'
@@ -28,6 +29,10 @@ try {
     if (!(Wait-Until { -not (Test-Visible) } 30)) { throw 'El modo consola no ocultó la barra de tareas.' }
     if (!(Test-Path $marker)) { throw 'El modo consola no registró el marcador.' }
     $results += 'LIVE OK: el modo consola oculta la barra de tareas'
+    # Una barra que reaparece (como al reiniciar Explorer) se vuelve a ocultar.
+    [void][ProjectLauncherLive.Taskbar]::ShowWindow($taskbar, 8)
+    if (!(Wait-Until { -not (Test-Visible) } 10)) { throw 'La barra que reapareció no se volvió a ocultar.' }
+    $results += 'LIVE OK: una barra que reaparece se vuelve a ocultar'
     [void]$process.CloseMainWindow()
     if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'El launcher no se cerró.' }
     if (!(Wait-Until { Test-Visible } 10)) { throw 'La barra no volvió al cerrar el launcher.' }

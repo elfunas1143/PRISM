@@ -153,9 +153,16 @@ public sealed class WindowsIntegrationTests : IDisposable
         var shell = new ConsoleShell(_folder, taskbar);
         shell.Enter(startWatchdog: false);
         Assert.True(taskbar.Hidden && shell.Active && File.Exists(shell.Marker));
+        // Explorer restarts and its new taskbar appears: the console hides it again, but not while on the desktop.
+        taskbar.Show();
+        Assert.True(shell.KeepHidden());
+        Assert.True(taskbar.Hidden);
+        Assert.False(shell.KeepHidden());
         shell.ShowDesktop();
         Assert.False(taskbar.Hidden);
         Assert.True(shell.DesktopShown);
+        Assert.False(shell.KeepHidden());
+        Assert.False(taskbar.Hidden);
         shell.Resume();
         Assert.True(taskbar.Hidden);
         shell.Leave();

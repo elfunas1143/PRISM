@@ -93,4 +93,4 @@ Fase cerrada el 2026-12-07 (Claude Code), verificada en Windows 11 (compilación
 - **Dispositivo de salida:** el launcher elige el suyo (Godot `AudioServer.OutputDevice`). El dispositivo predeterminado de Windows se cambia en sus ajustes de sonido, porque no hay API pública para ello.
 - **Actualizaciones:** falta la clave de publicación y el canal, que dependen de la decisión de publicar (no autorizada todavía).
 - **Windows 10:** sin probar en un equipo real.
-- **Explorer:** si Explorer se reinicia mientras la consola está activa, la nueva barra aparece visible y el launcher no la vuelve a ocultar hasta volver a entrar en modo consola.
+- **Explorer:** si Explorer se reinicia mientras la consola está activa, la nueva barra se vuelve a ocultar en menos de 2 s (F12-03, fase 12), salvo mientras se muestra el escritorio.

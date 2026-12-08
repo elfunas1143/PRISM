@@ -96,6 +96,18 @@ public sealed class ConsoleShell(string dataFolder, ITaskbar taskbar)
     }
 
     /// <summary>Shows the desktop and the taskbar for a moment, without leaving the console mode.</summary>
+    /// <summary>
+    /// A restarted Explorer brings a visible taskbar back. While the console is active and the desktop is not shown,
+    /// it is hidden again; returns whether it had to.
+    /// </summary>
+    public bool KeepHidden()
+    {
+        if (!Active || DesktopShown || taskbar.Hidden)
+            return false;
+        taskbar.Hide();
+        return true;
+    }
+
     public void ShowDesktop()
     {
         if (!Active)

@@ -201,7 +201,11 @@ public sealed class CommunityPackageTests : IDisposable
         Refused(Manifest(resources: new PackageResource(PackageResourceType.Widget, "Odd", "widgets/odd.json")),
             new() { ["widgets/odd.json"] = Encoding.UTF8.GetBytes("""{"name":"Odd","width":256,"height":128,"background":"#000000","elements":[{"type":"image","file":"art/missing.png"}]}""") },
             "not in the package");
-        Assert.Throws<PackageRejectedException>(() => database.Packages.Install(RawPackage(Local("empty.plpack"), ("readme.txt", [1]))));
+        var missing = Assert.Throws<PackageRejectedException>(() => database.Packages.Install(RawPackage(Local("empty.plpack"), ("readme.txt", [1]))));
+        Assert.Equal("manifest.json is missing", missing.Message);
+        Assert.Equal("falta manifest.json", missing.Spanish);
+        var unsafePath = Assert.Throws<PackageRejectedException>(() => database.Packages.Install(RawPackage(Local("traversal.plpack"), ("../x.png", [1]))));
+        Assert.StartsWith("ruta insegura", unsafePath.Spanish);
         File.WriteAllText(Local("text.plpack"), "not a zip");
         Assert.Throws<PackageRejectedException>(() => database.Packages.Install(Local("text.plpack")));
         Assert.Empty(database.Packages.List());
