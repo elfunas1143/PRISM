@@ -176,6 +176,27 @@ public sealed partial class LauncherMusic : Node
             Resume();
     }
 
+    private bool _videoSuspended;
+
+    /// <summary>Always pauses for a video; <see cref="ResumeAfterVideo"/> continues only what this paused.</summary>
+    public void SuspendForVideo()
+    {
+        if (!Playing && !Loading)
+            return;
+        Pause();
+        Suspended = true;
+        _videoSuspended = true;
+    }
+
+    public void ResumeAfterVideo()
+    {
+        if (!_videoSuspended)
+            return;
+        _videoSuspended = false;
+        if (Suspended)
+            Resume();
+    }
+
     public void Next()
     {
         Finish();

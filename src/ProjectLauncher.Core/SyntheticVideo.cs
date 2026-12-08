@@ -34,7 +34,7 @@ public static class SyntheticVideo
                 {
                     int at = y * stride + x * 3;
                     bool inBar = Math.Abs(x - bar) < Math.Max(2, width / 16);
-                    // BGR, bottom-up rows: a blue-to-red gradient with a white bar.
+                    // BGR, bottom-up rows: blue to red from left to right, greener towards the top, with a white bar.
                     picture[at] = inBar ? (byte)255 : (byte)(255 - x * 255 / width);
                     picture[at + 1] = inBar ? (byte)255 : (byte)(y * 255 / height);
                     picture[at + 2] = inBar ? (byte)255 : (byte)(x * 255 / width);

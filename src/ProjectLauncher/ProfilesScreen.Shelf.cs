@@ -65,6 +65,9 @@ public partial class ProfilesScreen
         // The record cabinet beside the shelf is a second zone: right from the end of a shelf enters it.
         var records = new ShelfRecords(this, display.HighContrast, display.ReduceMotion);
         bool inRecords = false;
+        // The television at the left of the room plays the game's videos; the camera faces it while one plays.
+        ShelfTelevision? television = null;
+        bool watching = false;
 
         var stage = new Control { Name = "ShelfStage", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 100), ClipContents = true };
         browser.AddChild(stage);
@@ -114,8 +117,10 @@ public partial class ProfilesScreen
         info.AddChild(actions);
         var playButton = new Button { Name = "ShelfPlay", Text = T("Jugar", "Play"), FocusMode = FocusModeEnum.None };
         var inspectButton = new Button { Name = "ShelfInspect", Text = T("Inspeccionar caja", "Inspect box"), FocusMode = FocusModeEnum.None };
+        var videosButton = new Button { Name = "ShelfVideos", Text = T("Vídeos", "Videos"), FocusMode = FocusModeEnum.None };
         actions.AddChild(playButton);
         actions.AddChild(inspectButton);
+        actions.AddChild(videosButton);
         actions.Visible = !preview;
 
         // Floating controls above the turntable, in step with the global player.
@@ -259,6 +264,7 @@ public partial class ProfilesScreen
         }
         playButton.Pressed += () => { surface.GrabFocus(); Play(); };
         inspectButton.Pressed += () => { surface.GrabFocus(); Inspect(); };
+        videosButton.Pressed += () => { surface.GrabFocus(); OpenVideos(surface); };
         if (!preview)
         {
             if (detailsButton is not null)
@@ -368,10 +374,8 @@ public partial class ProfilesScreen
             // The TV stands at its place on the left and the music cabinet beside the shelf; they gain their media in
             // later phases.
             var dark = PhysicalMaterial(new Color("111216"), display.HighContrast, 0.35f);
-            var screen = PhysicalMaterial(new Color("05070a"), display.HighContrast, 0.15f);
-            ShelfBox(room, "ShelfTelevisionStand", new Vector3(12f, 4.5f, 4f), new Vector3(-7.5f, 2.25f, back + 2.2f), furniture);
-            var television = ShelfBox(room, "ShelfTelevision", new Vector3(12.2f, 6.9f, 0.3f), new Vector3(-7.5f, 4.5f + 0.6f + 3.45f, back + 1.2f), dark);
-            ShelfBox(television, "ShelfTelevisionScreen", new Vector3(11.8f, 6.5f, 0.02f), new Vector3(0, 0, 0.16f), screen);
+            television = new ShelfTelevision(room, preview ? VideoPreferences.Default : _database.GetVideoPreferences(profileId), display.HighContrast,
+                display.ReduceMotion, furniture, back);
             if (preview)
             {
                 var cabinet = ShelfBox(room, "ShelfMusicCabinet", new Vector3(8f, 9f, 4f), new Vector3(width + 5f, 4.5f, back + 2.2f), furniture);
@@ -465,13 +469,16 @@ public partial class ProfilesScreen
                 rack.RemoveChild(node);
                 node.QueueFree();
             }
-            camera.Size = ShelfZoomSizes[(int)preferences.Zoom];
+            camera.Size = watching && television is not null ? television.Body.Y * 1.45f : ShelfZoomSizes[(int)preferences.Zoom];
             float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
             float halfHeight = camera.Size / 2, halfWidth = halfHeight * aspect;
             Vector2 focus = Focus();
             var (left, right) = Walls();
             float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
             float y = Clamp(focus.Y, -0.6f + halfHeight, Ceiling() - halfHeight);
+            // While a video plays the camera faces the television squarely, even when a wide window shows past the wall.
+            if (watching)
+                (x, y) = (focus.X, focus.Y);
             // The turntable is seen from above so the record on the platter shows.
             float elevation = inRecords && records.Row == ShelfRecords.Turntable ? 16f : 2.2f;
             camera.LookAtFromPosition(new Vector3(x + 1.8f, y + elevation, 40f), new Vector3(x, y, 0), Vector3.Up);
@@ -528,7 +535,7 @@ public partial class ProfilesScreen
 
         void RenderDeck()
         {
-            deckPanel.Visible = !preview && _music.Active && mode != ShelfMode.Decorate;
+            deckPanel.Visible = !preview && _music.Active && mode != ShelfMode.Decorate && !watching;
             if (!deckPanel.Visible)
                 return;
             deckToggle.Text = _music.Playing ? "⏸" : "▶";
@@ -554,6 +561,8 @@ public partial class ProfilesScreen
 
         Vector2 Focus()
         {
+            if (watching && television is not null)
+                return new Vector2(television.Center.X, television.Center.Y);
             if (inRecords)
                 return records.Focus();
             if (mode == ShelfMode.Decorate)
@@ -616,7 +625,9 @@ public partial class ProfilesScreen
                 }
                 facts.Text = string.Join("\n", parts);
             }
-            playButton.Disabled = inspectButton.Disabled = slot is null || samples;
+            playButton.Disabled = inspectButton.Disabled = videosButton.Disabled = slot is null || samples;
+            videosButton.Text = slot is not null && !samples && _database.Videos.List(slot.Game.Id).Count is int count and > 0
+                ? T($"Vídeos ({count})", $"Videos ({count})") : T("Vídeos", "Videos");
             panel.ResetSize();
             Vector2 anchor = slot is null
                 ? new Vector2(stage.Size.X - panel.Size.X - 12, 12)
@@ -624,7 +635,29 @@ public partial class ProfilesScreen
                     Rest(row) + Units(slot.Height), Depth() / 2 + ShelfOutset)) + new Vector2(18, -panel.Size.Y / 2);
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
                 Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
-            panel.Visible = mode != ShelfMode.Decorate;
+            panel.Visible = mode != ShelfMode.Decorate && !watching;
+        }
+
+        void OpenVideos(Control opener)
+        {
+            if (preview || samples || inRecords || mode != ShelfMode.Browse || Selected() is not { } slot)
+                return;
+            ShowVideoPicker(profile!, slot.Game, opener, WatchVideo, () => ShowGameVideos(profile!, slot.Game, ReturnToSelection()));
+        }
+
+        void WatchVideo(GameVideo video)
+        {
+            watching = true;
+            Render();
+            PlayVideo(profile!, video, VideoSurface.Television, surface, television: texture => television?.Show(texture), closed: () =>
+            {
+                // At the end the camera returns to the selected game.
+                watching = false;
+                if (!IsInstanceValid(surface) || !surface.IsInsideTree())
+                    return;
+                Render();
+                surface.GrabFocus();
+            });
         }
 
         void RenderRecordsPanel()
@@ -973,6 +1006,13 @@ public partial class ProfilesScreen
             actions.Add((T("Personalizar habitación…", "Customise room…"), () => ShowShelfRoom(opener)));
             actions.Add((T("Mueble de vinilos…", "Record cabinet…"), () => ShowCabinetLook(opener)));
             actions.Add((T("Iluminación…", "Lighting…"), () => ShowShelfLighting(opener)));
+            if (slot is not null && !samples)
+                actions.Add((T("Vídeos del juego…", "Game videos…"), () => OpenVideos(opener)));
+            actions.Add((T("Televisor…", "Television…"), () => ShowTelevisionLook(profile!, opener, () =>
+            {
+                BuildRoom();
+                Render();
+            })));
             actions.Add((T("Decorar la base", "Decorate the base"), () => StartMode(ShelfMode.Decorate)));
             actions.Add((T("Añadir decoración…", "Add decoration…"), () => ShowAddDecoration(opener)));
             if (mode == ShelfMode.Decorate && decoration >= 0 && decoration < decorations.Count)

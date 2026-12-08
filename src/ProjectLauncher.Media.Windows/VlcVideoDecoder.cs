@@ -38,7 +38,9 @@ public sealed class VlcVideoDecoder : IDisposable
 {
     public const int SampleRate = VlcAudioDecoder.SampleRate;
     public const int MaxWidth = 1920, MaxHeight = 1080;
-    private const int Capacity = SampleRate * 2; // one second of stereo samples
+    // A quarter of a second of stereo samples: LibVLC takes sound as played when it is handed over, so a short buffer
+    // keeps the sound in step with the picture.
+    private const int Capacity = SampleRate / 2;
     private readonly short[] _ring = new short[Capacity];
     private readonly object _audioGate = new();
     private readonly object _frameGate = new();

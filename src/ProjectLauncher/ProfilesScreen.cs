@@ -92,6 +92,7 @@ public partial class ProfilesScreen : CenterContainer
             AddChild(_music);
             _music.Initialize(_database, () => _store.GetActiveProfile()?.Id);
             InitializeYouTubeMusic();
+            InitializeVideos();
             InitializeControls();
             StartBackgroundWork();
             var active = _store.GetActiveProfile();

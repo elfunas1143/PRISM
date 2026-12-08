@@ -265,6 +265,10 @@ public sealed class VideoTests : IDisposable
                 Assert.Equal((64, 48), (width, height));
                 Assert.Equal(64 * 48 * 4, frame.Length);
                 colours.Add(frame[0] << 16 | frame[1] << 8 | frame[2]);
+                Assert.Equal(255, frame[3]);
+                // Rows come top down: the synthetic picture is green at the top, so the first row is greener than the last.
+                int Green(int row) => Enumerable.Range(0, 64).Sum(x => frame[(row * 64 + x) * 4 + 1]) / 64;
+                Assert.True(Green(0) > Green(47) + 100, $"top {Green(0)}, bottom {Green(47)}");
             }
             int read = decoder.ReadAudio(left, right, left.Length);
             for (int index = 0; index < read; index++)
@@ -278,6 +282,7 @@ public sealed class VideoTests : IDisposable
         Assert.InRange(samples, VlcVideoDecoder.SampleRate, VlcVideoDecoder.SampleRate * 3);
         Assert.InRange(peak, 0.2f, 0.5f);
         Assert.InRange(decoder.Length, 1500, 2500);
+        Assert.True(colours.Count > 1);
     }
 
     [Fact]

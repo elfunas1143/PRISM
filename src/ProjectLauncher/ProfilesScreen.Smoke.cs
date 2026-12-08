@@ -394,6 +394,7 @@ public partial class ProfilesScreen
             await CheckYouTubeMusic();
             await CheckShelf();
             await CheckGameSoundtracks();
+            await CheckVideos();
             await CheckMetadataBatch();
             await CheckSteamImport();
             await CheckEpicImport();
@@ -1654,6 +1655,286 @@ public partial class ProfilesScreen
                 _database.Music.DeleteAlbum(album.Id);
             YouTubeBackendOverride = null;
             SoundtrackSearchOverride = null;
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        async Task CheckVideos()
+        {
+            var profile = _store.GetActiveProfile()!;
+            string fixtures = Directory.CreateDirectory(Path.Combine(_dataDirectory, "VideoFixture")).FullName;
+            string picture = Path.Combine(fixtures, "trailer.avi"), sound = Path.Combine(fixtures, "trailer.wav");
+            SyntheticVideo.WriteAvi(picture, width: 64, height: 48, fps: 10, seconds: 3, audio: false);
+            SyntheticVideo.WriteWav(sound, seconds: 3);
+            var fake = new SmokeYouTube(sound, MusicCover(Colors.Teal).SavePngToBuffer()) { VideoFile = picture, AudioFile = sound };
+            YouTubeBackendOverride = fake;
+            async Task Until(Func<bool> condition, int tries = 200)
+            {
+                for (int wait = 0; wait < tries && !condition(); wait++)
+                    await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            }
+            T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_content).Single(node => node.Name == name);
+            async Task Press(string name)
+            {
+                Find<Button>(name).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            CanvasLayer? Player() => GetChildren().OfType<CanvasLayer>().SingleOrDefault(layer => layer.Name == "VideoPlayerLayer" && !layer.IsQueuedForDeletion());
+            T2 InPlayer<T2>(string name) where T2 : Node => FindChildrenIn<T2>(Player()!).Single(node => node.Name == name);
+            async Task PlayerPress(string name)
+            {
+                InPlayer<Button>(name).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            async Task Pick(PopupPanel dialog, string text)
+            {
+                var choice = FindChildrenIn<OptionButton>(dialog).Single();
+                choice.Select(Enumerable.Range(0, choice.ItemCount).First(index => choice.GetItemText(index).Contains(text, StringComparison.Ordinal)));
+                await Apply(dialog);
+            }
+            // Music that plays before a video must pause for it and continue afterwards.
+            var album = _database.Music.Albums().FirstOrDefault(item => _database.Music.Tracks(item.Id).Count > 0);
+            void StartMusic()
+            {
+                if (album is not null && !_music.Playing)
+                    _music.Play([.. _database.Music.Tracks(album.Id).Select(track => track.Id)]);
+            }
+
+            ShowGrid(profile);
+            await Frame();
+            await OpenInterfaceDetails();
+            string title = FindChildrenIn<Label>(_content).Skip(1).First().Text;
+            var game = _library.ListAll(profile.Id).First(entry => entry.Title == title);
+            await Press("GameVideos");
+            Require(Find<ItemList>("VideoList").ItemCount == 0 && Find<Label>("VideoListStatus").Text.Length > 0 && Find<Button>("VideoSearchOpen").HasFocus(),
+                "a game without videos explains how to add them");
+
+            // The search starts in the program's language, leaves gameplay out and adds nothing by itself.
+            await Press("VideoSearchOpen");
+            var results = Find<ItemList>("VideoResults");
+            Require(Find<LineEdit>("VideoQuery").Text.StartsWith(game.Title, StringComparison.Ordinal)
+                && Find<LineEdit>("VideoQuery").Text.Contains(T("tráiler", "trailer"), StringComparison.Ordinal), "the search starts from the game's title in the program's language");
+            await Until(() => results.ItemCount >= 3);
+            Require(results.ItemCount == 3 && Enumerable.Range(0, 3).All(index => !results.GetItemText(index).Contains("Walkthrough", StringComparison.Ordinal))
+                && Find<Label>("VideoSearchStatus").Text.Contains("gameplay", StringComparison.Ordinal), $"gameplay is left out of the results ({Find<Label>("VideoSearchStatus").Text})");
+            Require(_language != LauncherLanguage.Spanish || results.GetItemText(0).Contains("español", StringComparison.Ordinal), "videos in the program's language come first");
+            Require(_database.Videos.List(game.Id).Count == 0, "searching adds nothing");
+
+            // A preview pauses the music, shows the picture and gives it back when it stops.
+            StartMusic();
+            await Until(() => album is null || _music.Playing);
+            results.GrabFocus();
+            await Press("VideoPreview");
+            await Until(() => _video.FramesShown >= 3);
+            Require(Player() is not null && _video.FramesShown >= 3 && InPlayer<TextureRect>("VideoPicture").Texture is not null && fake.VideoResolved == 1
+                && fake.LastHeight == VideoQuality.Default, "a search result can be previewed, streamed at the automatic quality");
+            Require(album is null || (!_music.Playing && _music.Suspended), "the music pauses while a video plays");
+            await PlayerPress("VideoStop");
+            await Frame();
+            Require(Player() is null && !_video.Active, "the preview stops");
+            await Until(() => album is null || _music.Playing);
+            Require(album is null || _music.Playing, "the music continues after the video");
+            _music.Pause();
+
+            // Choose two results with Confirm and Choose, then confirm the addition.
+            results.GrabFocus();
+            results.Select(0);
+            await Tap((JoyButton)_controls.Confirm);
+            results.Select(1);
+            results.EmitSignal(ItemList.SignalName.ItemSelected, 1);
+            await Press("VideoChoose");
+            Require(results.GetItemText(0).StartsWith('✓') && results.GetItemText(1).StartsWith('✓'), "one or more videos are chosen");
+            await Press("VideoAddChosen");
+            await Apply(Dialog("VideoAddConfirm"));
+            await Until(() => FindChildrenIn<ItemList>(_content).Any(list => list.Name == "VideoList"));
+            var videos = _database.Videos.List(game.Id);
+            Require(videos.Count == 2 && Find<ItemList>("VideoList").ItemCount == 2 && videos.All(video => video.IsYouTube && video.Thumbnail is not null),
+                "the confirmed videos are added with their thumbnails");
+
+            // Adding one again does not duplicate it.
+            await Press("VideoSearchOpen");
+            results = Find<ItemList>("VideoResults");
+            await Until(() => results.ItemCount >= 3);
+            Require(results.GetItemText(0).Contains(T("ya añadido", "already added"), StringComparison.Ordinal), "videos already added are marked");
+            results.GrabFocus();
+            results.Select(0);
+            await Tap((JoyButton)_controls.Confirm);
+            await Press("VideoAddChosen");
+            await Apply(Dialog("VideoAddConfirm"));
+            await Until(() => FindChildrenIn<ItemList>(_content).Any(list => list.Name == "VideoList"));
+            Require(_database.Videos.List(game.Id).Count == 2, "adding a known video again does not duplicate it");
+
+            // A failing search, and a cancelled one.
+            await Press("VideoSearchOpen");
+            fake.Offline = true;
+            await Press("VideoSearchButton");
+            await Until(() => Find<Label>("VideoSearchStatus").Text.Contains(T("falló", "failed"), StringComparison.Ordinal));
+            Require(Find<Label>("VideoSearchStatus").Text.Contains("getaddrinfo", StringComparison.Ordinal), "a connection problem is explained");
+            fake.Offline = false;
+            fake.Delay = 1500;
+            await Press("VideoSearchButton");
+            await Press("VideoSearchCancel");
+            await Until(() => Find<Label>("VideoSearchStatus").Text.Contains(T("cancelada", "cancelled"), StringComparison.Ordinal));
+            Require(Find<ItemList>("VideoResults").ItemCount == 0, "a search can be cancelled");
+            fake.Delay = 0;
+            await Press("VideoSearchBack");
+
+            // Playing from the list: window, full screen, pause, seek; at the end the player closes by itself.
+            var list = Find<ItemList>("VideoList");
+            list.Select(0);
+            list.EmitSignal(ItemList.SignalName.ItemSelected, 0);
+            StartMusic();
+            await Press("VideoPlay");
+            await Until(() => _video.FramesShown >= 2);
+            var viewport = GetViewport().GetVisibleRect().Size;
+            var frame = InPlayer<PanelContainer>("VideoFrame");
+            Require(frame.Size.X < viewport.X * 0.9f && InPlayer<ColorRect>("VideoBackdrop").Visible, "the Grid opens videos in a window over the interface");
+            await PlayerPress("VideoFullScreen");
+            Require(frame.Size.X >= viewport.X - 1 && frame.Size.Y >= viewport.Y - 1, "the window switches to full screen");
+            await PlayerPress("VideoFullScreen");
+            Require(frame.Size.X < viewport.X * 0.9f, "and back to the window");
+            await PlayerPress("VideoToggle");
+            long paused = _video.PositionMs;
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            Require(!_video.Playing && Math.Abs(_video.PositionMs - paused) < 200, "the video pauses");
+            await PlayerPress("VideoToggle");
+            Require(_video.Playing, "and resumes");
+            await PlayerPress("VideoBack10");
+            await Until(() => Player() is null, 160);
+            Require(Player() is null && !_video.Active && Find<Button>("VideoPlay").HasFocus(), "at the end the player closes and returns where it was opened");
+            await Until(() => album is null || _music.Playing);
+            Require(album is null || _music.Playing, "the music continues when the video ends");
+            _music.Pause();
+
+            // Offline copy: picture and sound kept apart, then played without a connection.
+            await Press("VideoDownload");
+            await Until(() => _database.Videos.List(game.Id)[0].Downloaded);
+            var downloaded = _database.Videos.List(game.Id)[0];
+            Require(downloaded.Downloaded && downloaded.VideoFile!.StartsWith(Path.Combine(_dataDirectory, "video-downloads"), StringComparison.OrdinalIgnoreCase)
+                && downloaded.AudioFile is not null && fake.VideoDownloads == 1, "a YouTube video is downloaded as YouTube serves it");
+            Require(Find<Label>("VideoListStatus").Text.Contains(T("sin conexión", "offline"), StringComparison.Ordinal), "the download reports that it plays offline");
+            fake.Offline = true;
+            int resolved = fake.VideoResolved;
+            await Press("VideoPlay");
+            await Until(() => _video.FramesShown >= 2);
+            Require(_video.FramesShown >= 2 && _video.Local && fake.VideoResolved == resolved, "a downloaded video plays without a connection");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(Player() is null && Find<Button>("VideoPlay").HasFocus(), "Back stops the video");
+
+            // A streamed video without a connection explains the problem.
+            list.Select(1);
+            list.EmitSignal(ItemList.SignalName.ItemSelected, 1);
+            await Press("VideoPlay");
+            await Until(() => _video.Error is not null);
+            Require(InPlayer<Label>("VideoStatus").Text.Contains("getaddrinfo", StringComparison.Ordinal), "a streaming failure is explained in the player");
+            await Tap((JoyButton)_controls.Back);
+            fake.Offline = false;
+
+            // A local file, then the same file gone.
+            string local = Path.Combine(fixtures, "Smoke Quest making of.avi");
+            File.Copy(picture, local, overwrite: true);
+            long localId = _database.Videos.AddLocal(game.Id, local);
+            Require(_database.Videos.Get(localId)!.Kind == VideoKind.DevDiary, "a local file is added by reference and classified from its name");
+            File.Delete(local);
+            ShowGameVideos(profile, game, () => ShowMetadata(profile, game, () => ShowGrid(profile)), localId);
+            await Frame();
+            await Press("VideoPlay");
+            await Frame();
+            Require(InPlayer<Label>("VideoStatus").Text == T("El archivo del vídeo ya no existe.", "The video file no longer exists."), "a missing file is explained");
+            await Tap((JoyButton)_controls.Back);
+            await Press("VideoRemove");
+            await Apply(Dialog("VideoRemoveConfirm"));
+            Require(_database.Videos.Get(localId) is null, "a video is removed individually");
+
+            // Changing the kind.
+            list = Find<ItemList>("VideoList");
+            list.Select(1);
+            list.EmitSignal(ItemList.SignalName.ItemSelected, 1);
+            await Press("VideoKind");
+            await Pick(Dialog("VideoKindChoice"), T("Documental", "Documentary"));
+            Require(_database.Videos.List(game.Id).Any(video => video.Kind == VideoKind.Documentary), "the kind of a video can be corrected");
+
+            // Grid: Options › Videos plays in the window over the grid.
+            ShowGrid(profile, -1, game.Id);
+            await Frame();
+            await Tap(JoyButton.Y);
+            await Pick(Dialog("GridOptions"), T("Vídeos…", "Videos…"));
+            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await Until(() => _video.FramesShown >= 2);
+            Require(Player() is not null && _interfaceBrowser is not null && _interfaceBrowser.IsInsideTree(), "the Grid plays a game's video over the interface");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(Player() is null && _interfaceBrowser is not null && FindChildrenIn<GridSurface>(_interfaceBrowser).Single().ContainsFocus,
+                "closing the video returns to the selected game in the Grid");
+
+            // XMB: a videos category; the video plays inside the stage.
+            ShowXmb(profile, XmbVideosKey, _database.Videos.List(game.Id)[0].Id);
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+            var xmbTitle = FindChildrenIn<Label>(_interfaceBrowser!).First(label => label.Text == _database.Videos.List(game.Id)[0].Title);
+            Require(xmbTitle is not null && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbArt").Texture is not null,
+                "the XMB lists videos in their own category with their thumbnail");
+            FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbNavigation").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _video.FramesShown >= 2);
+            var stage = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbStage").GetGlobalRect();
+            frame = InPlayer<PanelContainer>("VideoFrame");
+            var games = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbGames").GetGlobalRect();
+            Require(Math.Abs(frame.GetGlobalRect().Position.X - stage.Position.X) < 2 && Math.Abs(frame.GetGlobalRect().Position.Y - games.Position.Y) < 2
+                && frame.Size.Y > 80 && frame.Size.X < viewport.X * 0.8f && !InPlayer<ColorRect>("VideoBackdrop").Visible,
+                $"the XMB plays the video inside its layout (frame {frame.GetGlobalRect()}, stage {stage})");
+            await PlayerPress("VideoFullScreen");
+            Require(frame.Size.X >= viewport.X - 1, "the XMB video goes full screen");
+            await Tap((JoyButton)_controls.Back);
+            Require(_database.GetVideoPreferences(profile.Id).XmbFullScreen, "the XMB remembers the full-screen choice");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _video.FramesShown >= 2);
+            Require(InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the next XMB video opens full screen");
+            await Tap((JoyButton)_controls.Back);
+            _database.SaveVideoPreferences(profile.Id, _database.GetVideoPreferences(profile.Id) with { XmbFullScreen = false });
+
+            // Shelf: the panel's Videos plays on the television, with the camera facing it, and returns to the game.
+            ShowShelf(profile, game.Platform, game.Id);
+            await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
+            var videosButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfVideos");
+            Require(videosButton.Text.Contains('2'), "the Shelf panel offers the game's videos");
+            var camera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
+            float gameX = camera.Position.X;
+            videosButton.EmitSignal(BaseButton.SignalName.Pressed);
+            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await Until(() => _video.FramesShown >= 2);
+            await Frame();
+            var screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
+            Require(((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("has_picture").AsBool() && !InPlayer<TextureRect>("VideoPicture").Visible,
+                "the video plays on the Shelf television");
+            Require(camera.Position.X < gameX && camera.Position.X < 0 && !FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
+                $"the camera faces the television while the video plays (camera {camera.Position}, game {gameX}, panel {FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible})");
+            await PlayerPress("VideoFullScreen");
+            Require(InPlayer<TextureRect>("VideoPicture").Visible && InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the television video goes full screen");
+            await PlayerPress("VideoFullScreen");
+            await Until(() => Player() is null, 160);
+            await Frame();
+            Require(Player() is null && Math.Abs(camera.Position.X - gameX) < 0.01f && FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single().HasFocus(),
+                "at the end the camera returns to the selected game");
+
+            // The television's style and effects.
+            await ShelfOption("Televisor…", "Television…");
+            var look = Dialog("ShelfTelevisionLook");
+            FindChildrenIn<OptionButton>(look).Single(option => option.Name == "ShelfTelevisionStyle").Select((int)TelevisionStyle.Crt);
+            FindChildrenIn<CheckBox>(look).Single(box => box.Name == "ShelfTelevisionScanlines").ButtonPressed = true;
+            await Apply(look);
+            await Frame();
+            var set = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevision");
+            screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
+            Require(((BoxMesh)set.Mesh).Size.Z > 5 && ((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("scanlines").AsSingle() > 0
+                && _database.GetVideoPreferences(profile.Id).Television == TelevisionStyle.Crt, "the television's style and effects can be changed");
+            _database.SaveVideoPreferences(profile.Id, VideoPreferences.Default);
+
+            foreach (var video in _database.Videos.List(game.Id))
+                DeleteVideoFiles(_database.Videos.Remove(video.Id));
+            Require(!Directory.EnumerateFiles(Path.Combine(_dataDirectory, "video-downloads")).Any(), "removing a downloaded video deletes its copy");
+            YouTubeBackendOverride = null;
+            _music.Stop();
             ShowXmb(profile);
             await Frame();
         }

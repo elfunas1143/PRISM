@@ -98,6 +98,9 @@ public partial class ProfilesScreen
         var soundtracks = new Button { Name = "GameSoundtracks", Text = T("Bandas sonoras…", "Soundtracks…") };
         _content.AddChild(soundtracks);
         soundtracks.Pressed += () => ShowGameSoundtracks(active, game, () => ShowMetadata(active, game, returnTo));
+        var videos = new Button { Name = "GameVideos", Text = T("Vídeos…", "Videos…") };
+        _content.AddChild(videos);
+        videos.Pressed += () => ShowGameVideos(active, game, () => ShowMetadata(active, game, returnTo));
         if (game.Source == GameSource.Rom)
         {
             var emulatorSummary = new Label { Name = "GameEmulatorSummary", Text = GameEmulatorSummary(game), AutowrapMode = TextServer.AutowrapMode.WordSmart };

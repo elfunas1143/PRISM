@@ -11,7 +11,7 @@ public partial class ProfilesScreen
     private const float XmbSpinDegrees = 14;
     private readonly Dictionary<XmbIconKind, ImageTexture> _xmbIcons = [];
 
-    private enum XmbIconKind { Disc, Cartridge, Handheld, Computer, Collection, AutomaticCollection, Music, Soundtrack }
+    private enum XmbIconKind { Disc, Cartridge, Handheld, Computer, Collection, AutomaticCollection, Music, Soundtrack, Video }
 
     private void ShowXmb(LauncherProfile active, string? category = null, long selected = 0)
     {
@@ -65,6 +65,7 @@ public partial class ProfilesScreen
         bool reduceMotion = display.ReduceMotion;
         // The music library adds two categories after the games: albums are items, and Confirm opens their songs.
         var musicAlbums = new Dictionary<long, MusicAlbum>();
+        var xmbVideos = new Dictionary<long, (GameVideo Video, GameEntry Game)>();
         if (!preview && profile is not null)
         {
             var extra = new List<ShelfRow>();
@@ -80,6 +81,20 @@ public partial class ProfilesScreen
                 extra.Add(new ShelfRow(key, name, null, [.. albums.Select(album => new GameEntry(album.Id, GameSource.Rom, "", album.Title, album.Artist, ""))]));
             }
             categories = [.. categories, .. extra];
+            // The videos category lists every game's videos, game by game; Confirm plays one inside the XMB.
+            var counts = _database.Videos.Counts();
+            if (counts.Count > 0)
+            {
+                var items = new List<GameEntry>();
+                foreach (var owner in _library.ListAll(profileId).Where(game => counts.ContainsKey(game.Id)).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase))
+                    foreach (var video in _database.Videos.List(owner.Id))
+                    {
+                        xmbVideos[video.Id] = (video, owner);
+                        items.Add(new GameEntry(video.Id, GameSource.Rom, "", video.Title, owner.Title, ""));
+                    }
+                if (items.Count > 0)
+                    categories = [.. categories, new ShelfRow(XmbVideosKey, T("Vídeos", "Videos"), null, items)];
+            }
         }
         long openAlbum = 0;
         int albumReturn = 0;
@@ -401,6 +416,31 @@ public partial class ProfilesScreen
 
         bool InMusic() => categories.Count > 0 && categories[category].Key is XmbSoundtracksKey or XmbAlbumsKey;
 
+        bool InVideos() => categories.Count > 0 && categories[category].Key == XmbVideosKey;
+
+        (GameVideo Video, GameEntry Game)? CurrentVideo() => InVideos() && games.Count > 0 && xmbVideos.TryGetValue(games[current].Id, out var item) ? item : null;
+
+        void WatchVideo(GameVideo video)
+        {
+            StopPresentation();
+            music.Stop();
+            vlcMusic.Close();
+            bool fullScreen = _database.GetVideoPreferences(profileId).XmbFullScreen;
+            // The presentation side of the layout, at the full height of the game column.
+            Rect2 Region()
+            {
+                var side = stage.GetGlobalRect();
+                var column = columns.GetGlobalRect();
+                return new Rect2(side.Position.X, column.Position.Y, Math.Max(side.Size.X, column.End.X - side.Position.X), column.Size.Y);
+            }
+            PlayVideo(profile!, video, fullScreen ? VideoSurface.FullScreen : VideoSurface.Embedded, surface, region: Region,
+                closed: () =>
+                {
+                    if (IsInstanceValid(surface) && surface.IsInsideTree())
+                        surface.GrabFocus();
+                });
+        }
+
         MusicAlbum? CurrentAlbum() => !InMusic() ? null
             : openAlbum != 0 ? musicAlbums.GetValueOrDefault(openAlbum)
             : games.Count > 0 ? musicAlbums.GetValueOrDefault(games[current].Id) : null;
@@ -496,6 +536,16 @@ public partial class ProfilesScreen
                 return;
             }
             visualizer.Visible = false;
+            if (CurrentVideo() is { } shownVideo)
+            {
+                // A video shows its thumbnail; it plays only on Confirm, never by itself.
+                title.Text = shownVideo.Video.Title;
+                subtitle.Text = $"{shownVideo.Game.Title} · {VideoKindName(shownVideo.Video.Kind)}"
+                    + (shownVideo.Video.DurationMs > 0 ? " · " + MusicTime(shownVideo.Video.DurationMs) : "") + " · " + VideoWhere(shownVideo.Video);
+                art.Texture = VideoThumbnail(shownVideo.Video.Thumbnail);
+                art.Visible = art.Texture is not null;
+                return;
+            }
             title.Text = game?.Title ?? T("Sin juegos en esta categoría", "No games in this category");
             var shown = categories[category];
             subtitle.Text = samples ? T("Juegos de ejemplo", "Sample games")
@@ -632,6 +682,11 @@ public partial class ProfilesScreen
 
         void OpenGame()
         {
+            if (!preview && CurrentVideo() is { } watched)
+            {
+                WatchVideo(watched.Video);
+                return;
+            }
             if (!preview && InMusic() && games.Count > 0)
             {
                 if (openAlbum == 0)
@@ -662,7 +717,7 @@ public partial class ProfilesScreen
                 ShowVinylInspection(profile, album, GetViewport().GuiGetFocusOwner() ?? surface);
                 return;
             }
-            if (preview || games.Count == 0 || profile is null || InMusic())
+            if (preview || games.Count == 0 || profile is null || InMusic() || InVideos())
                 return;
             ShowInspection(profile, games[current], GetViewport().GuiGetFocusOwner() ?? surface);
         }
@@ -673,6 +728,11 @@ public partial class ProfilesScreen
             {
                 var album = CurrentAlbum();
                 ShowMusic(profile!, ReturnToSelection(), categories[category].Key == XmbSoundtracksKey ? MusicTab.Soundtracks : MusicTab.Albums, album?.Id ?? 0);
+                return;
+            }
+            if (!preview && CurrentVideo() is { } owned)
+            {
+                ShowGameVideos(profile!, owned.Game, ReturnToSelection(), owned.Video.Id);
                 return;
             }
             if (preview || games.Count == 0)
@@ -714,11 +774,26 @@ public partial class ProfilesScreen
                 ShowShelfActionList(opener, actions, "XmbOptions", T("Opciones de la XMB", "XMB options"));
                 return;
             }
+            if (InVideos())
+            {
+                if (CurrentVideo() is { } selectedVideo)
+                {
+                    actions.Add((T("Ver vídeo", "Watch video"), () => WatchVideo(selectedVideo.Video)));
+                    actions.Add((T($"Vídeos de «{selectedVideo.Game.Title}»…", $"\"{selectedVideo.Game.Title}\" videos…"), OpenDetails));
+                }
+                actions.Add((T("Preferencias de vídeo…", "Video preferences…"), () => ShowVideoPreferences(profile!, opener, () => { })));
+                actions.Add((T("Apariencia…", "Appearance…"), () => ShowAppearance(opener)));
+                ShowShelfActionList(opener, actions, "XmbOptions", T("Opciones de la XMB", "XMB options"));
+                return;
+            }
             var game = games.Count > 0 ? games[current] : null;
             var shown = categories.Count > 0 ? categories[category] : null;
             string? key = shown?.Key;
             if (game is not null)
                 actions.Add((T("Inspeccionar caja", "Inspect case"), Inspect));
+            if (game is not null && !samples)
+                actions.Add((T("Vídeos…", "Videos…"), () => ShowVideoPicker(profile!, game, opener, WatchVideo,
+                    () => ShowGameVideos(profile!, game, ReturnToSelection()))));
             actions.Add((T("Apariencia…", "Appearance…"), () => ShowAppearance(opener)));
             actions.Add((T("Presentación…", "Presentation…"), () => ShowPresentation(opener)));
             if (game is not null)
@@ -858,6 +933,8 @@ public partial class ProfilesScreen
                 return XmbIconKind.Soundtrack;
             if (row.Key == XmbAlbumsKey)
                 return XmbIconKind.Music;
+            if (row.Key == XmbVideosKey)
+                return XmbIconKind.Video;
             if (row.Collection is not null)
                 return row.Collection.Automatic ? XmbIconKind.AutomaticCollection : XmbIconKind.Collection;
             string name = row.Name.Trim().ToLowerInvariant();
@@ -984,6 +1061,10 @@ public partial class ProfilesScreen
                         && !(point.Y > 53 && point.Y < 59 && ((int)(point.X - 4) % 8) < 4);
                     return notes || film;
                 }
+                case XmbIconKind.Video:
+                    // A screen with a play triangle.
+                    return (Frame(point, 4, 10, 60, 50, 4) || Box(point, 22, 50, 42, 56))
+                        || Geometry2D.IsPointInPolygon(point, [new(26, 20), new(42, 30), new(26, 40)]);
                 default:
                     return Geometry2D.IsPointInPolygon(point, funnel);
             }

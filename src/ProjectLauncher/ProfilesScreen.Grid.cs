@@ -357,6 +357,11 @@ public partial class ProfilesScreen
                     actions.Add((T("Ficha del juego", "Game details"), OpenDetails));
                 if (byId.ContainsKey(SelectedGame()))
                     actions.Add((T("Inspeccionar en 3D", "Inspect in 3D"), Inspect));
+                if (byId.TryGetValue(SelectedGame(), out var watched))
+                    actions.Add((T("Vídeos…", "Videos…"), () => ShowVideoPicker(profile!, watched, opener ?? surface, video =>
+                        PlayVideo(profile!, video, _database.GetVideoPreferences(profile!.Id).GridFullScreen ? VideoSurface.FullScreen : VideoSurface.Window,
+                            opener ?? surface, rememberGrid: true),
+                        () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)))));
                 ShowGridOptions(opener, actions);
             };
             surface.Activated += slot =>
