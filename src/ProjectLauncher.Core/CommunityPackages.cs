@@ -30,6 +30,10 @@ public sealed record PackageResource(
     [property: JsonPropertyName("material")] string? Material = null,
     [property: JsonPropertyName("texture")] string? Texture = null)
 {
+    /// <summary>What a choice remembers of the resource: its file, or its name when it has none (a template without background).</summary>
+    [JsonIgnore]
+    public string Key => File ?? Name ?? "";
+
     /// <summary>The files of the package this resource uses.</summary>
     [JsonIgnore]
     public IEnumerable<string> Files => new[] { File, Texture }.OfType<string>();
@@ -139,7 +143,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
         // Choices that point at resources the new version no longer has are dropped.
         foreach (var (slot, file) in Choices().Where(choice => choice.Value.PackageId == manifest.Id).Select(choice => (choice.Key, choice.Value.File)).ToList())
         {
-            if (!manifest.Resources.Any(resource => resource.File == file))
+            if (!manifest.Resources.Any(resource => resource.Key == file))
                 Choose(slot, null);
         }
         return Get(manifest.Id)!;
@@ -215,7 +219,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
         command.Parameters.AddWithValue("$slot", slot);
         if (choice is { } value)
         {
-            if (Get(value.PackageId) is not { } package || !package.Manifest.Resources.Any(resource => resource.File == value.File))
+            if (Get(value.PackageId) is not { } package || !package.Manifest.Resources.Any(resource => resource.Key == value.File))
                 throw new ArgumentException("Unknown package resource.");
             command.Parameters.AddWithValue("$package", value.PackageId);
             command.Parameters.AddWithValue("$file", value.File);
@@ -228,6 +232,18 @@ public sealed partial class PackageStore(LauncherDatabase database)
         Choices().TryGetValue(slot, out var choice) ? Resolve(Reference(choice.PackageId, choice.File)) : null;
 
     public static string Reference(string packageId, string file) => MediaPrefix + packageId + "/" + file;
+
+    /// <summary>
+    /// The media a widget or decoration keeps: a package widget stays a reference, so it follows the package and
+    /// disappears with it; any image, from a package or not, is copied into <see cref="GridMedia"/>.
+    /// </summary>
+    public string StoreMedia(string image)
+    {
+        if (!image.StartsWith(MediaPrefix, StringComparison.Ordinal))
+            return database.GridMedia.Import(image);
+        string path = Resolve(image) ?? throw new FileNotFoundException("The package resource is not available.", image);
+        return path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? image : database.GridMedia.Import(path);
+    }
 
     /// <summary>
     /// The file a <c>package:&lt;id&gt;/&lt;path&gt;</c> reference points to, only when the package is installed and

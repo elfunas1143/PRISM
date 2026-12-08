@@ -46,8 +46,14 @@ public partial class ProfilesScreen
     /// </summary>
     private (Texture2D[] Frames, float[] Delays)? LoadGridMedia(string? name, bool reduceMotion)
     {
-        if (name is null || _database.GridMedia.PathOf(name) is not { } path)
+        if (name is null)
             return null;
+        // A package widget is a live texture; package images and the user's own are files.
+        bool package = name.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal);
+        if ((package ? _database.Packages.Resolve(name) : _database.GridMedia.PathOf(name)) is not { } path)
+            return null;
+        if (package && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            return RenderPackageWidget(name, path);
         try
         {
             byte[] bytes = File.ReadAllBytes(path);
@@ -101,8 +107,20 @@ public partial class ProfilesScreen
         var kind = new OptionButton { Name = "GridWidgetKind", AccessibilityName = T("Widget", "Widget") };
         foreach (var value in Enum.GetValues<GridWidgetKind>())
             kind.AddItem(WidgetName(value), (int)value);
+        // Widgets and decorations of installed packages.
+        const int PackageItem = 100;
+        var placeable = PlaceablePackageResources();
+        var packageChoice = new OptionButton { Name = "GridWidgetPackage", AccessibilityName = T("Contenido comunitario", "Community content") };
+        foreach (var (text, _) in placeable)
+            packageChoice.AddItem(text);
+        if (placeable.Count > 0)
+        {
+            kind.AddItem(T("Del contenido comunitario", "From community content"), PackageItem);
+            packageChoice.Select(0);
+        }
         kind.Select(0);
         body.AddChild(kind);
+        body.AddChild(packageChoice);
         var imageBox = new VBoxContainer { Name = "GridWidgetImageBox" };
         body.AddChild(imageBox);
         imageBox.AddChild(new Label { Text = T("Archivo PNG, JPEG, WebP, BMP o GIF (hasta 20 MB)", "PNG, JPEG, WebP, BMP or GIF file (up to 20 MB)") });
@@ -116,10 +134,12 @@ public partial class ProfilesScreen
         kind.ItemSelected += _ => Refresh();
         apply.Pressed += () =>
         {
-            var chosen = (GridWidgetKind)kind.GetSelectedId();
+            bool fromPackage = kind.GetSelectedId() == PackageItem;
+            var chosen = fromPackage ? GridWidgetKind.Image : (GridWidgetKind)kind.GetSelectedId();
             try
             {
-                long id = _database.GridLayouts.CreateWidget(profile.Id, chosen, chosen == GridWidgetKind.Image ? path.Text : null, arrangement, slot);
+                string? media = fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null;
+                long id = _database.GridLayouts.CreateWidget(profile.Id, chosen, media, arrangement, slot);
                 dialog.Hide();
                 added(id);
             }
@@ -135,7 +155,8 @@ public partial class ProfilesScreen
         void Refresh()
         {
             imageBox.Visible = kind.GetSelectedId() == (int)GridWidgetKind.Image;
-            SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : [kind]);
+            packageChoice.Visible = kind.GetSelectedId() == PackageItem;
+            SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : packageChoice.Visible ? [kind, packageChoice] : [kind]);
             if (imageBox.Visible)
             {
                 kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);

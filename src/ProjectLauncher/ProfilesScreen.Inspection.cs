@@ -540,11 +540,14 @@ public partial class ProfilesScreen
     /// </summary>
     private (Node3D Model, string Path)? LoadPhysicalModel(PhysicalFormat format, Vector3 size)
     {
-        foreach (string folder in PhysicalModelFolders())
+        // The model chosen from a community package comes first, then the user's folder and the official one.
+        var candidates = new List<string>();
+        if (_database.Packages.Chosen("model:" + format.Key) is { } chosen)
+            candidates.Add(chosen);
+        candidates.AddRange(PhysicalModelFolders().SelectMany(folder => new[] { ".glb", ".gltf" }.Select(extension => Path.Combine(folder, format.Key + extension))));
         {
-            foreach (string extension in new[] { ".glb", ".gltf" })
+            foreach (string path in candidates)
             {
-                string path = Path.Combine(folder, format.Key + extension);
                 var file = new FileInfo(path);
                 if (!file.Exists)
                     continue;

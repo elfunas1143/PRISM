@@ -155,6 +155,7 @@ public partial class ProfilesScreen
         Item("UniversalPerformance", T("Rendimiento", "Performance"), () => ShowPerformance(opener));
         Item("UniversalMonitor", T("Monitor", "Monitor"), () => ShowMonitorChoice(opener));
         Item("UniversalSettings", T("Ajustes de Windows", "Windows settings"), () => ShowWindowsSettings(profile, opener));
+        Item("UniversalPackages", T("Contenido comunitario", "Community content"), () => ShowPackages(profile, opener));
         Item("UniversalDesktop", T("Ir al escritorio", "Go to the desktop"), ShowDesktop);
         Item("UniversalExit", T("Salir y energía", "Exit and power"), () => ShowExitMenu(opener));
         SetFocusCycle([.. buttons, cancel]);

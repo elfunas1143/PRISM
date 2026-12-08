@@ -375,7 +375,7 @@ public partial class ProfilesScreen
             // later phases.
             var dark = PhysicalMaterial(new Color("111216"), display.HighContrast, 0.35f);
             television = new ShelfTelevision(room, preview ? VideoPreferences.Default : _database.GetVideoPreferences(profileId), display.HighContrast,
-                display.ReduceMotion, furniture, back);
+                display.ReduceMotion, furniture, back, preview ? null : LoadPackageModel("tv"));
             if (preview)
             {
                 var cabinet = ShelfBox(room, "ShelfMusicCabinet", new Vector3(8f, 9f, 4f), new Vector3(width + 5f, 4.5f, back + 2.2f), furniture);
@@ -1160,8 +1160,19 @@ public partial class ProfilesScreen
             var kind = new OptionButton { Name = "ShelfDecorationKind", AccessibilityName = T("Decoración", "Decoration") };
             foreach (var value in kinds)
                 kind.AddItem(value == GridWidgetKind.Image ? T("Sticker o póster: imagen o GIF", "Sticker or poster: image or GIF") : WidgetName(value));
+            // Widgets and decorations of installed packages, after the built-in kinds.
+            var placeable = PlaceablePackageResources();
+            var packageChoice = new OptionButton { Name = "ShelfDecorationPackage", AccessibilityName = T("Contenido comunitario", "Community content") };
+            foreach (var (text, _) in placeable)
+                packageChoice.AddItem(text);
+            if (placeable.Count > 0)
+            {
+                kind.AddItem(T("Del contenido comunitario", "From community content"));
+                packageChoice.Select(0);
+            }
             kind.Select(0);
             body.AddChild(kind);
+            body.AddChild(packageChoice);
             var imageBox = new VBoxContainer();
             body.AddChild(imageBox);
             var path = new LineEdit { Name = "ShelfDecorationImage", SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -1175,12 +1186,13 @@ public partial class ProfilesScreen
             kind.ItemSelected += _ => Refresh();
             apply.Pressed += () =>
             {
-                var chosen = kinds[kind.Selected];
+                bool fromPackage = kind.Selected >= kinds.Length;
+                var chosen = fromPackage ? GridWidgetKind.Image : kinds[kind.Selected];
                 // A new decoration appears in front of the current view so it can be placed right away.
                 float x = Math.Clamp((camera.Position.X - 1.8f) / ShelfMm, 0, layout.Width);
                 try
                 {
-                    _database.Shelves.AddDecoration(profileId, chosen, chosen == GridWidgetKind.Image ? path.Text : null, x, 0.5f);
+                    _database.Shelves.AddDecoration(profileId, chosen, fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null, x, 0.5f);
                     dialog.Hide();
                     decorations = _database.Shelves.Decorations(profileId);
                     mode = ShelfMode.Decorate;
@@ -1202,7 +1214,8 @@ public partial class ProfilesScreen
             void Refresh()
             {
                 imageBox.Visible = kind.Selected == 0;
-                SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : [kind]);
+                packageChoice.Visible = kind.Selected >= kinds.Length;
+                SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : packageChoice.Visible ? [kind, packageChoice] : [kind]);
                 if (imageBox.Visible)
                 {
                     kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);

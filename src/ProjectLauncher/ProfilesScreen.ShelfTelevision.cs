@@ -63,7 +63,7 @@ public partial class ProfilesScreen
         private Tween? _power;
         private Texture2D? _shown;
 
-        public ShelfTelevision(Node3D room, VideoPreferences preferences, bool contrast, bool reduceMotion, Material furniture, float back)
+        public ShelfTelevision(Node3D room, VideoPreferences preferences, bool contrast, bool reduceMotion, Material furniture, float back, Node3D? model = null)
         {
             _preferences = preferences;
             _animate = preferences.PowerAnimation && !reduceMotion;
@@ -74,6 +74,42 @@ public partial class ProfilesScreen
             var silver = PhysicalMaterial(new Color("9a9ca3"), contrast, 0.3f);
             const float x = -7.5f, standTop = 4.5f;
             ShelfBox(_root, "ShelfTelevisionStand", new Vector3(12f, standTop, 4f), new Vector3(x, standTop / 2, back + 2.2f), furniture);
+            _screen = new ShaderMaterial();
+            using (var shader = new Shader { Code = TelevisionShader })
+                _screen.Shader = shader;
+            _screen.SetShaderParameter("curvature", preferences.Curvature ? 1f : 0f);
+            _screen.SetShaderParameter("scanlines", preferences.Scanlines ? 1f : 0f);
+            _screen.SetShaderParameter("phosphor", preferences.Phosphor ? 1f : 0f);
+            _screen.SetShaderParameter("off_color", contrast ? Colors.Black : new Color("05070a"));
+            // A television from a community package (contract in docs/PHASE_11.md): scaled to the stand, with a
+            // UV-mapped mesh named Screen that shows the picture.
+            if (model is not null)
+            {
+                if (FindNode<MeshInstance3D>(model, "Screen") is { Mesh: not null } modelScreen && ModelBounds(model) is { } bounds && bounds.Size.X > 0.0001f)
+                {
+                    float scale = 12.2f / bounds.Size.X;
+                    var size = bounds.Size * scale;
+                    float depth = back + 1.2f + (size.Z > 1 ? size.Z / 2 - 0.15f : 0);
+                    model.Name = "ShelfTelevision";
+                    model.Scale = Vector3.One * scale;
+                    model.Position = new Vector3(x - (bounds.Position.X + bounds.Size.X / 2) * scale, standTop - bounds.Position.Y * scale,
+                        depth - (bounds.Position.Z + bounds.Size.Z / 2) * scale);
+                    _root.AddChild(model);
+                    modelScreen.Name = "ShelfTelevisionScreen";
+                    modelScreen.MaterialOverride = _screen;
+                    var area = modelScreen.Mesh.GetAabb();
+                    var placement = LocalTransform(_root, modelScreen);
+                    var shown = area.Size * placement.Basis.Scale;
+                    Screen = modelScreen;
+                    Center = placement * area.GetCenter();
+                    ScreenSize = new Vector2(shown.X, shown.Y);
+                    Body = size;
+                    _screen.SetShaderParameter("screen_aspect", shown.X / Math.Max(0.0001f, shown.Y));
+                    return;
+                }
+                GD.Print("Package television ignored: it needs a mesh named Screen.");
+                model.Free();
+            }
             Vector3 body, screen, offset = Vector3.Zero;
             Material shell = dark;
             float lift = 0.6f;
@@ -117,14 +153,7 @@ public partial class ProfilesScreen
                 }
             if (preferences.Television is TelevisionStyle.Crt or TelevisionStyle.Wood)
                 ShelfBox(television, "ShelfTelevisionBezel", new Vector3(screen.X + 0.6f, screen.Y + 0.6f, 0.04f), offset + new Vector3(0, 0, body.Z / 2 + 0.01f), dark);
-            _screen = new ShaderMaterial();
-            using (var shader = new Shader { Code = TelevisionShader })
-                _screen.Shader = shader;
             _screen.SetShaderParameter("screen_aspect", screen.X / screen.Y);
-            _screen.SetShaderParameter("curvature", preferences.Curvature ? 1f : 0f);
-            _screen.SetShaderParameter("scanlines", preferences.Scanlines ? 1f : 0f);
-            _screen.SetShaderParameter("phosphor", preferences.Phosphor ? 1f : 0f);
-            _screen.SetShaderParameter("off_color", contrast ? Colors.Black : new Color("05070a"));
             using var quad = new QuadMesh { Size = new Vector2(screen.X, screen.Y) };
             Screen = new MeshInstance3D
             {

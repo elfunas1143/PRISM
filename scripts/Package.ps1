@@ -18,6 +18,16 @@ try {
     if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_ENGINE_OK' -Quiet)) {
         throw 'El ejecutable exportado no pasó la comprobación.'
     }
+    # The official community package (CC0 models, templates, materials, decorations and widgets) is built by the
+    # exported program itself and installed by the launcher on start.
+    $officialLog = Join-Path $export 'official-package.log'
+    $official = Join-Path $export 'packages\projectlauncher-official.plpack'
+    New-Item -ItemType Directory -Force (Split-Path $official) | Out-Null
+    $process = Start-Process $exe -ArgumentList ('--headless --log-file "{0}" -- --build-official-package "{1}"' -f $officialLog, $official) -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'El paquete oficial no terminó de generarse.' }
+    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $official) -or !(Select-String -LiteralPath $officialLog -SimpleMatch 'PROJECT_LAUNCHER_OFFICIAL_PACKAGE_OK' -Quiet)) {
+        throw 'No se pudo generar el paquete oficial.'
+    }
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("startup-test-" + [Guid]::NewGuid().ToString('N'))
     $startupLog = Join-Path $export 'startup.log'
     $process = Start-Process $exe -ArgumentList ('--headless --quit-after 120 --log-file "{0}" -- --startup-smoke' -f $startupLog) -WindowStyle Hidden -PassThru

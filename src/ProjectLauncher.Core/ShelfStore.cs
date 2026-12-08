@@ -289,7 +289,7 @@ public sealed class ShelfStore
     {
         if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null))
             throw new ArgumentException("Invalid decoration.", nameof(kind));
-        string? media = image is null ? null : _database.GridMedia.Import(image);
+        string? media = image is null ? null : _database.Packages.StoreMedia(image);
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = new SqliteCommand("SELECT count(*) FROM shelf_decorations WHERE profile_id=$profile;", connection, transaction);

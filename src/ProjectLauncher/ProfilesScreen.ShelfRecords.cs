@@ -79,6 +79,8 @@ public partial class ProfilesScreen
 
         private void BuildTurntable(Node3D room)
         {
+            if (_owner.LoadPackageModel("turntable") is { } model && BuildModelTurntable(room, model))
+                return;
             var dark = PhysicalMaterial(new Color("15161a"), _contrast, 0.35f);
             var metal = PhysicalMaterial(new Color("b8bcc4"), _contrast, 0.2f);
             metal.Metallic = 0.8f;
@@ -96,6 +98,44 @@ public partial class ProfilesScreen
             ShelfBox(_arm, "ShelfTonearmTube", new Vector3(0.06f, 0.06f, 2.6f), new Vector3(0, 0, 1.3f), metal);
             ShelfBox(_arm, "ShelfTonearmHead", new Vector3(0.18f, 0.08f, 0.3f), new Vector3(0, -0.04f, 2.6f), dark);
             ShelfBox(deck, "ShelfTonearmBase", new Vector3(0.35f, 0.25f, 0.35f), new Vector3(1.75f, 0.25f, -1.25f), metal);
+        }
+
+        /// <summary>
+        /// A turntable from a community package (contract in docs/PHASE_11.md): scaled to the 450 mm deck, with a
+        /// <c>Platter</c> that turns and carries the record and a <c>Tonearm</c> that swings over it.
+        /// </summary>
+        private bool BuildModelTurntable(Node3D room, Node3D model)
+        {
+            var platter = FindNode<Node3D>(model, "Platter");
+            var arm = FindNode<Node3D>(model, "Tonearm");
+            if (platter is null || arm is null || ModelBounds(model) is not { } bounds || bounds.Size.X <= 0.0001f)
+            {
+                GD.Print("Package turntable ignored: it needs Platter and Tonearm nodes and some meshes.");
+                model.Free();
+                return false;
+            }
+            float scale = 4.5f / bounds.Size.X;
+            var deck = new Node3D { Name = "ShelfTurntable", Position = new Vector3(_center.X - 1.2f, Top - bounds.Position.Y * scale, _center.Z) };
+            room.AddChild(deck);
+            model.Name = "ShelfTurntableModel";
+            model.Scale = Vector3.One * scale;
+            model.Position = new Vector3(-(bounds.Position.X + bounds.Size.X / 2) * scale, 0, -(bounds.Position.Z + bounds.Size.Z / 2) * scale);
+            deck.AddChild(model);
+            // The moving parts hang from unscaled pivots, so the record keeps its real size on the platter.
+            _platter = Pivot(platter, "ShelfPlatter");
+            _arm = Pivot(arm, "ShelfTonearm");
+            return true;
+
+            Node3D Pivot(Node3D part, string name)
+            {
+                var transform = LocalTransform(deck, part);
+                var pivot = new Node3D { Name = name, Position = transform.Origin };
+                deck.AddChild(pivot);
+                part.GetParent().RemoveChild(part);
+                pivot.AddChild(part);
+                part.Transform = new Transform3D(transform.Basis, Vector3.Zero);
+                return pivot;
+            }
         }
 
         /// <summary>The sleeves in view: a window of the compartment around the selection when it holds more than fit.</summary>

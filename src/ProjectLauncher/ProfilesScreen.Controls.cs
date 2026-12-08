@@ -52,15 +52,21 @@ public partial class ProfilesScreen
         _connectedControllers.UnionWith(Input.GetConnectedJoypads());
         Input.JoyConnectionChanged += ControllerConnectionChanged;
         GetTree().NodeAdded += TrackSubwindow;
+        _controlsConnected = true;
         ApplyControls(_database.Preferences.GetControls());
     }
+
+    private bool _controlsConnected;
 
     public override void _ExitTree()
     {
         _downloadCancellation?.Cancel();
         _sessionCancellation?.Cancel();
-        Input.JoyConnectionChanged -= ControllerConnectionChanged;
-        GetTree().NodeAdded -= TrackSubwindow;
+        if (_controlsConnected)
+        {
+            Input.JoyConnectionChanged -= ControllerConnectionChanged;
+            GetTree().NodeAdded -= TrackSubwindow;
+        }
         // Closing the launcher always gives the desktop back.
         LeaveConsole();
     }

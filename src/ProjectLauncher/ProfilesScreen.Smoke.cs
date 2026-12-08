@@ -397,6 +397,7 @@ public partial class ProfilesScreen
             await CheckGameSoundtracks();
             await CheckVideos();
             await CheckWindowsIntegration();
+            await CheckCommunityPackages();
             await CheckMetadataBatch();
             await CheckSteamImport();
             await CheckEpicImport();
@@ -1661,6 +1662,189 @@ public partial class ProfilesScreen
             await Frame();
         }
 
+        async Task CheckCommunityPackages()
+        {
+            var profile = _store.GetActiveProfile()!;
+            T2 In<T2>(string dialog, string name) where T2 : Node => FindChildrenIn<T2>(Dialog(dialog)).Single(node => node.Name == name);
+            async Task Press(string dialog, string button)
+            {
+                In<Button>(dialog, button).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            Node3D? Part(string name) => FindChildrenIn<Node3D>(_interfaceBrowser!).FirstOrDefault(node => node.Name == name);
+            // The portable build installs its official package on start; the check installs it again through the dialog.
+            if (_database.Packages.Get(OfficialPackageId) is not null)
+                _database.Packages.Uninstall(OfficialPackageId);
+            string official = Path.Combine(_dataDirectory, "official" + PackageStore.Extension);
+            Require(BuildOfficialPackage(official) && _database.Packages.Inspect(official).Resources.Count == 15,
+                "the official package is generated with its models, templates, materials, decorations and widgets");
+            string unsafePackage = Path.Combine(_dataDirectory, "unsafe" + PackageStore.Extension);
+            using (var stream = File.Create(unsafePackage))
+            using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                using (var entry = new StreamWriter(zip.CreateEntry("manifest.json").Open()))
+                    entry.Write("""{"id":"evil.pack","name":"Evil","author":"X","version":"1.0","license":"none","resources":[{"type":"decoration","file":"../evil.png"}]}""");
+                using (var entry = zip.CreateEntry("../evil.png").Open())
+                    entry.Write([0x89, 0x50, 0x4E, 0x47]);
+            }
+
+            // Install from the universal menu: an unsafe package is refused, the official one is checked and installed.
+            ShowGrid(profile);
+            await Frame();
+            ShowUniversalMenu(profile, null);
+            await Frame();
+            await Press("UniversalMenu", "UniversalPackages");
+            Require(Dialog("Packages").Visible, "community content opens from the universal menu");
+            await Press("Packages", "PackageInstall");
+            In<LineEdit>("PackageInstall", "PackagePath").Text = unsafePackage;
+            await Press("PackageInstall", "PackageInspect");
+            Require(In<Label>("PackageInstall", "PackageInstallStatus").Text.Contains(T("rechazó", "refused"), StringComparison.Ordinal)
+                && In<Button>("PackageInstall", "Apply").Disabled && _database.Packages.Get("evil.pack") is null
+                && !File.Exists(Path.Combine(_dataDirectory, "evil.png")), "a package that reaches outside its folder is refused before anything is written");
+            In<LineEdit>("PackageInstall", "PackagePath").Text = official;
+            await Press("PackageInstall", "PackageInspect");
+            Require(!In<Button>("PackageInstall", "Apply").Disabled && In<Button>("PackageInstall", "Apply").HasFocus()
+                && In<Label>("PackageInstall", "PackageInstallStatus").Text.Contains("CC0-1.0", StringComparison.Ordinal), "a valid package shows its license before installing");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(Dialog("Packages").Visible && _database.Packages.Get(OfficialPackageId) is { Enabled: true }
+                && In<Label>("Packages", "PackageDetails").Text.Contains(T("Atribución", "Attribution"), StringComparison.Ordinal),
+                "the package is installed and its attribution and license are shown");
+
+            // Models and templates: the package television, turntable and virtual case template are chosen.
+            await Press("Packages", "PackageChoices");
+            foreach (string slot in new[] { "Choice_tv", "Choice_turntable", "Choice_template_virtual-case", "Choice_template_booklet" })
+            {
+                var option = In<OptionButton>("PackageChoices", slot);
+                Require(!option.Disabled && option.ItemCount >= 2, $"{slot} offers the package resources");
+                option.Select(1);
+            }
+            await Apply(Dialog("PackageChoices"));
+            Require(_database.Packages.Choices().Count == 4, "the choices are saved");
+            ShowShelf(profile);
+            await Frame();
+            await Frame();
+            Require(Part("ShelfTelevisionScreen") is MeshInstance3D { Mesh: not QuadMesh } screen && screen.MaterialOverride is ShaderMaterial
+                && Part("ShelfTelevision") is { } tv && tv is not MeshInstance3D, "the shelf television uses the package model with the picture on its Screen mesh");
+            Require(Part("ShelfTurntableModel") is not null && Part("ShelfPlatter") is { } platter && platter.GetChildCount() > 0
+                && Part("ShelfTonearm") is { } arm && Mathf.IsEqualApprox(arm.Scale.X, 1f), "the turntable uses the package model with its own platter and arm");
+            var game = _library.ListAll(profile.Id).First();
+            var holder = new Node3D();
+            AddChild(holder);
+            var virtualCase = _database.PhysicalFormats.Assign(game) with { Format = PhysicalFormats.Find(PhysicalFormats.VirtualCaseKey)!, MediaCount = 0 };
+            BuildPhysicalModel(holder, "TemplateCheck", profile, game, virtualCase, _database.Metadata.GetDetails(game.Id));
+            Require(FindChildrenIn<MeshInstance3D>(holder).Single(node => node.Name == "CaseBack").MaterialOverride is StandardMaterial3D shell
+                && shell.AlbedoColor.IsEqualApprox(Color.FromHtml("#1b2a4a")) == !profile.Settings.Display.HighContrast | profile.Settings.Display.HighContrast,
+                "the virtual case takes the package template colours");
+            holder.QueueFree();
+
+            // Materials: the walnut of the package goes on the furniture with its texture.
+            ShowPackages(profile, null);
+            await Frame();
+            await Press("Packages", "PackageMaterials");
+            In<OptionButton>("PackageMaterials", "MaterialResource").Select(0);
+            In<OptionButton>("PackageMaterials", "MaterialTarget").Select(0);
+            await Apply(Dialog("PackageMaterials"));
+            Require(_database.Shelves.GetPreferences(profile.Id).Furniture is { Material: ShelfMaterial.Wood, Color: "5b3a22", Texture: not null } walnut
+                && _database.GridMedia.PathOf(walnut.Texture!) is not null && _interfaceBrowser?.Name == "ShelfBrowser", "a package material is applied to the shelf with its texture");
+
+            // A package widget on the base of the shelf and on the grid, rendered live.
+            await ShelfOption("Añadir decoración…", "Add decoration…");
+            var add = Dialog("ShelfDecorationAdd");
+            var kinds = FindChildrenIn<OptionButton>(add).Single(option => option.Name == "ShelfDecorationKind");
+            kinds.Select(kinds.ItemCount - 1);
+            kinds.EmitSignal(OptionButton.SignalName.ItemSelected, kinds.Selected);
+            var packaged = FindChildrenIn<OptionButton>(add).Single(option => option.Name == "ShelfDecorationPackage");
+            Require(packaged.Visible && packaged.ItemCount == 5, "the shelf offers the package widgets and decorations");
+            packaged.Select(0);
+            await Apply(add);
+            var decoration = _database.Shelves.Decorations(profile.Id).Last();
+            Require(decoration.Media!.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal)
+                && Part($"ShelfDecoration{decoration.Id}") is { } placed && FindChildrenIn<MeshInstance3D>(placed).Single(node => node.Name == "ShelfDecorationImage")
+                    .MaterialOverride is StandardMaterial3D { AlbedoTexture: ViewportTexture }, "a package widget is placed on the shelf base as a live picture");
+            var widgetView = _packageWidgets[decoration.Media].GetChild<Control>(0);
+            Require(FindChildrenIn<Label>(widgetView).Any(label => label.Text == DateTime.Now.ToString("t", PlayCulture()) || label.Text.Contains(':')),
+                "the widget shows the current time");
+            await Tap((JoyButton)_controls.Back);
+            _database.Shelves.DeleteDecoration(profile.Id, decoration.Id);
+
+            ShowGrid(profile, 0);
+            await Frame();
+            await Frame();
+            await GridOption("Añadir widget", "Add widget");
+            var gridAdd = Dialog("GridWidgetAdd");
+            var gridKind = FindChildrenIn<OptionButton>(gridAdd).Single(option => option.Name == "GridWidgetKind");
+            gridKind.Select(gridKind.GetItemIndex(100));
+            gridKind.EmitSignal(OptionButton.SignalName.ItemSelected, gridKind.Selected);
+            var gridPackage = FindChildrenIn<OptionButton>(gridAdd).Single(option => option.Name == "GridWidgetPackage");
+            Require(gridPackage.Visible, "the grid offers the package widgets");
+            gridPackage.Select(1);
+            await Apply(gridAdd);
+            var gridWidget = _database.GridLayouts.Widgets(profile.Id).Single(widget => widget.Media?.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal) == true);
+            Require(gridWidget.Media!.EndsWith("player-card.json", StringComparison.Ordinal), "the player card widget is added to the grid");
+
+            // Disabling the package hides its widget and models; enabling brings them back.
+            ShowPackages(profile, null, OfficialPackageId);
+            await Frame();
+            await Press("Packages", "PackageToggle");
+            Require(_database.Packages.Get(OfficialPackageId) is { Enabled: false } && LoadGridMedia(gridWidget.Media, true) is null
+                && _database.Packages.Chosen("tv") is null, "a disabled package stops providing widgets and models");
+            await Press("Packages", "PackageToggle");
+            Require(_database.Packages.Get(OfficialPackageId) is { Enabled: true } && LoadGridMedia(gridWidget.Media, true) is not null, "enabling it brings them back");
+            _database.GridLayouts.DeleteWidget(profile.Id, gridWidget.Id);
+
+            // The widget editor: a text with a live value is added with the controller, previewed, installed and exported.
+            await Press("Packages", "PackageWidgetEditor");
+            var editor = Dialog("WidgetEditor");
+            Require(In<Control>("WidgetEditor", "WidgetPreview").GetChildCount() == 1 && In<LineEdit>("WidgetEditor", "WidgetName").HasFocus(),
+                "the editor opens with a preview and the name focused");
+            In<LineEdit>("WidgetEditor", "WidgetName").Text = "Smoke widget";
+            In<LineEdit>("WidgetEditor", "WidgetName").EmitSignal(LineEdit.SignalName.TextChanged, "Smoke widget");
+            await Press("WidgetEditor", "WidgetAddText");
+            var x = In<HSlider>("WidgetEditor", "ElementX");
+            Require(x.HasFocus() && In<ItemList>("WidgetEditor", "WidgetElements").ItemCount == 3, "adding a text selects it and focuses its position");
+            double before = x.Value;
+            await Tap(JoyButton.DpadRight);
+            Require(x.Value > before, "the controller moves the element");
+            var text = In<LineEdit>("WidgetEditor", "ElementText");
+            text.Text = "Hola ";
+            text.EmitSignal(LineEdit.SignalName.TextChanged, text.Text);
+            var binding = In<OptionButton>("WidgetEditor", "ElementBinding");
+            binding.Select(4);
+            binding.EmitSignal(OptionButton.SignalName.ItemSelected, 4);
+            Require(text.Text == "Hola {profile}", "a live value is inserted into the text");
+            var preview = In<Control>("WidgetEditor", "WidgetPreview").GetChild<Control>(0);
+            Require(FindChildrenIn<Label>(preview).Any(label => label.Text == "Hola " + profile.Name), "the preview fills in the live value");
+            string exported = Path.Combine(_dataDirectory, "exported widget" + PackageStore.Extension);
+            In<LineEdit>("WidgetEditor", "WidgetExportPath").Text = exported;
+            await Press("WidgetEditor", "WidgetExport");
+            Require(File.Exists(exported) && _database.Packages.Inspect(exported).Id == "user.smoke-widget", "the widget is exported as a package to share");
+            await Apply(editor);
+            Require(_database.Packages.Get("user.smoke-widget") is { } own && Dialog("Packages").Visible
+                && File.ReadAllText(Path.Combine(own.Folder, "widget.json")).Contains("Hola {profile}", StringComparison.Ordinal),
+                "saving installs the widget as the user's own package");
+            // Editing it again keeps the package and raises its version.
+            await Press("Packages", "PackageWidgetEditor");
+            Require(In<LineEdit>("WidgetEditor", "WidgetName").Text == "Smoke widget", "the user's widget opens again for editing");
+            await Apply(Dialog("WidgetEditor"));
+            Require(_database.Packages.Get("user.smoke-widget")!.Manifest.Version == "1.0.1", "saving again updates the package version");
+
+            // Uninstalling asks first; saving left the list open on the user's widget.
+            Require(In<ItemList>("Packages", "PackageList").GetSelectedItems() is [var own2]
+                && In<ItemList>("Packages", "PackageList").GetItemText(own2).StartsWith("Smoke widget", StringComparison.Ordinal), "the saved widget is selected in the list");
+            await Press("Packages", "PackageRemove");
+            Require(Dialog("PackageRemoveConfirm").Visible && In<Button>("PackageRemoveConfirm", "Cancel").HasFocus(), "uninstalling asks first with Cancel focused");
+            await Apply(Dialog("PackageRemoveConfirm"));
+            Require(_database.Packages.Get("user.smoke-widget") is null && Dialog("Packages").Visible, "the widget package is uninstalled");
+            await Tap((JoyButton)_controls.Back);
+
+            foreach (string slot in _database.Packages.Choices().Keys.ToList())
+                _database.Packages.Choose(slot, null);
+            _database.Shelves.SavePreferences(profile.Id, _database.Shelves.GetPreferences(profile.Id) with { Furniture = ShelfPreferences.Default.Furniture });
+            ClearPackageWidgets();
+            ShowXmb(profile);
+            await Frame();
+        }
+
         async Task CheckWindowsIntegration()
         {
             var profile = _store.GetActiveProfile()!;
@@ -1702,8 +1886,8 @@ public partial class ProfilesScreen
                 toolbar.GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 var menu = Dialog("UniversalMenu");
-                Require(FindChildrenIn<Button>(menu).Count(button => button.Name.ToString().StartsWith("Universal", StringComparison.Ordinal)) == 9,
-                    $"the universal menu offers interface, user, applications, audio, performance, monitor, settings, desktop and exit in {type}");
+                Require(FindChildrenIn<Button>(menu).Count(button => button.Name.ToString().StartsWith("Universal", StringComparison.Ordinal)) == 10,
+                    $"the universal menu offers interface, user, applications, audio, performance, monitor, settings, community content, desktop and exit in {type}");
                 await Close("UniversalMenu");
                 Require(toolbar.HasFocus(), $"closing the universal menu returns to the {type} toolbar");
             }
@@ -2552,7 +2736,7 @@ public partial class ProfilesScreen
             await Apply(add);
             Require(add.Visible && FindChildrenIn<Label>(add).Single(label => label.Name == "ShelfDecorationStatus").Text.Length > 0,
                 "a sticker without an image is rejected");
-            FindChildrenIn<OptionButton>(add).Single().Select(1);
+            FindChildrenIn<OptionButton>(add).Single(option => option.Name == "ShelfDecorationKind").Select(1);
             await Apply(add);
             var placed = _database.Shelves.Decorations(profile.Id).Single();
             Require(placed.Kind == GridWidgetKind.Clock && Node($"ShelfDecoration{placed.Id}") is not null && Surface().HasFocus(),

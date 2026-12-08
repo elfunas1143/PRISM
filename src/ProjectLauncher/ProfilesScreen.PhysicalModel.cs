@@ -52,7 +52,9 @@ public partial class ProfilesScreen
         {
             bool jewel = format.Key.StartsWith("cd-jewel", StringComparison.Ordinal) || format.Key == "ps1-pal";
             bool virtualCase = format.Template == PhysicalTemplate.VirtualCase;
-            var shell = PhysicalMaterial(virtualCase ? new Color("27486b") : jewel ? new Color(0.85f, 0.9f, 0.95f, 0.35f) : format.Key switch
+            // A virtual case may use a template from a community package: its colours and a background for the back.
+            var template = virtualCase ? PackageTemplate("virtual-case") : null;
+            var shell = PhysicalMaterial(virtualCase ? template?.Main ?? new Color("27486b") : jewel ? new Color(0.85f, 0.9f, 0.95f, 0.35f) : format.Key switch
             {
                 "switch-case" => new Color("c8202a"),
                 "3ds-case" => new Color("e8e8e6"),
@@ -67,7 +69,11 @@ public partial class ProfilesScreen
             Face(model, "BackCover", ResourceKind.BackCover, new Vector2(size.X, size.Y), new Vector3(0, 0, -half - 0.002f), new Vector3(0, 180, 0));
             Face(model, "Spine", ResourceKind.Spine, new Vector2(size.Z, size.Y), new Vector3(-size.X / 2 - 0.002f, 0, 0), new Vector3(0, -90, 0));
             if (virtualCase && FindArt(ResourceKind.BackCover) is null)
-                BackText(model, size, new Vector3(0, 0, -half - 0.004f));
+            {
+                if (template?.Background is { } backdrop)
+                    Quad(model, "TemplateBackground", backdrop, new Vector2(size.X, size.Y), new Vector3(0, 0, -half - 0.003f), new Vector3(0, 180, 0), false);
+                BackText(model, size, new Vector3(0, 0, -half - 0.004f), template?.Text ?? Colors.Black);
+            }
             _ = back;
 
             hinge = new Node3D { Name = "CaseHinge", Position = new Vector3(-size.X / 2, 0, 0) };
@@ -170,10 +176,13 @@ public partial class ProfilesScreen
 
         void BuildCard(Vector3 size, bool contrast)
         {
-            var paper = PhysicalMaterial(new Color("f2f0ea"), contrast, 0.7f);
+            var template = PackageTemplate("booklet");
+            var paper = PhysicalMaterial(template?.Main ?? new Color("f2f0ea"), contrast, 0.7f);
             Box(model, "CardBody", size, Vector3.Zero, paper);
             Face(model, "FrontCover", ResourceKind.FrontCover, new Vector2(size.X, size.Y), new Vector3(0, 0, size.Z / 2 + 0.002f), Vector3.Zero);
-            BackText(model, size, new Vector3(0, 0, -size.Z / 2 - 0.002f));
+            if (template?.Background is { } backdrop)
+                Quad(model, "TemplateBackground", backdrop, new Vector2(size.X, size.Y), new Vector3(0, 0, -size.Z / 2 - 0.001f), new Vector3(0, 180, 0), false);
+            BackText(model, size, new Vector3(0, 0, -size.Z / 2 - 0.002f), template?.Text ?? Colors.Black);
         }
 
         void AddMedium(PhysicalFormat format, int index, Vector3 rest, bool contrast)
@@ -200,12 +209,12 @@ public partial class ProfilesScreen
             media.Add((holder, rest));
         }
 
-        void BackText(Node3D parent, Vector3 size, Vector3 position)
+        void BackText(Node3D parent, Vector3 size, Vector3 position, Color ink)
         {
             const float pixel = 0.0011f;
             var text = new Label3D
             {
-                Name = "BackMetadata", Text = BackSummary(), PixelSize = pixel, FontSize = 30, OutlineSize = 0, Modulate = Colors.Black,
+                Name = "BackMetadata", Text = BackSummary(), PixelSize = pixel, FontSize = 30, OutlineSize = 0, Modulate = contrast ? Colors.Black : ink,
                 AutowrapMode = TextServer.AutowrapMode.WordSmart, Width = size.X * 0.86f / pixel, VerticalAlignment = VerticalAlignment.Top,
                 // Left-aligned text grows along the label's +X, which faces the model's -X once turned to the back.
                 HorizontalAlignment = HorizontalAlignment.Left, Position = position + new Vector3(size.X * 0.43f, size.Y * 0.44f, 0),
@@ -214,7 +223,7 @@ public partial class ProfilesScreen
             parent.AddChild(text);
             parent.AddChild(new Label3D
             {
-                Name = "DecorativeCode", PixelSize = pixel, FontSize = 30, Modulate = Colors.Black, OutlineSize = 0, DoubleSided = false,
+                Name = "DecorativeCode", PixelSize = pixel, FontSize = 30, Modulate = contrast ? Colors.Black : ink, OutlineSize = 0, DoubleSided = false,
                 Text = T("Código decorativo, no canjeable", "Decorative code, not redeemable") + "\n" + PhysicalFormats.DecorativeCode(game.Id),
                 Position = position + new Vector3(0, -size.Y * 0.4f, 0), RotationDegrees = new Vector3(0, 180, 0), Shaded = false
             });

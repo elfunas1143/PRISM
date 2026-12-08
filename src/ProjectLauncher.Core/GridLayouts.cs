@@ -384,7 +384,7 @@ public sealed class GridLayouts
     {
         if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null))
             throw new ArgumentException("Invalid widget.", nameof(kind));
-        string? media = image is null ? null : _database.GridMedia.Import(image);
+        string? media = image is null ? null : _database.Packages.StoreMedia(image);
         long id;
         using (var connection = _database.Open())
         using (var command = new SqliteCommand("INSERT INTO grid_widgets(profile_id, kind, media) VALUES($profile, $kind, $media) RETURNING id;", connection))

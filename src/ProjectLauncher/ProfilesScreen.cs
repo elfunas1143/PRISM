@@ -75,6 +75,16 @@ public partial class ProfilesScreen : CenterContainer
 
     public override void _Ready()
     {
+        // Packaging builds the official community package with the exported program, then quits.
+        var arguments = OS.GetCmdlineUserArgs();
+        int official = Array.IndexOf(arguments, "--build-official-package");
+        if (official >= 0 && official + 1 < arguments.Length)
+        {
+            bool built = BuildOfficialPackage(arguments[official + 1]);
+            GD.Print(built ? "PROJECT_LAUNCHER_OFFICIAL_PACKAGE_OK" : "PROJECT_LAUNCHER_OFFICIAL_PACKAGE_FAILED");
+            GetTree().Quit(built ? 0 : 1);
+            return;
+        }
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         if (!DisplayServer.GetName().Equals("headless", StringComparison.Ordinal))
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
@@ -100,6 +110,7 @@ public partial class ProfilesScreen : CenterContainer
             InitializeYouTubeMusic();
             InitializeVideos();
             InitializeWindows();
+            InstallOfficialPackages();
             InitializeControls();
             StartBackgroundWork();
             var active = _store.GetActiveProfile();
