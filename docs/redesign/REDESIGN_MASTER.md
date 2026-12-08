@@ -61,7 +61,8 @@ Se añadirán aquí, una sección por fase, cuando el usuario las proporcione.
 | R0 | Auditoría, respaldo y preparación. Detalle en [R0.md](R0.md). |
 | R1 | Estructura visual general y navegación (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R1.md](R1.md). |
 | R2 | Menú universal y ventanas flotantes (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R2.md](R2.md). |
-| R3–R18 | Pendientes de recibir. |
+| R3 | Rediseño de la Cuadrícula (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R3.md](R3.md). |
+| R4–R18 | Pendientes de recibir. |
 
 ### R1 · Estructura visual general y navegación (aprobada el 2026-12-08)
 
@@ -119,3 +120,24 @@ Se añadirán aquí, una sección por fase, cuando el usuario las proporcione.
 12. **Controles:** las asignaciones de R1. F1 y F2 pasan a ser atajos alternativos del menú; nada depende de las paletas (D-R2-07).
 13. **Datos de la versión instalada:** en LocalAppData, con un traslado seguro desde instalaciones anteriores. Las copias antiguas se conservan (D-R2-08, D-R2-09).
 14. **Fuera de R2:** los diseños definitivos de las interfaces, los ajustes completos, el buscador, el teclado, las descargas, el asistente, el selector, las notificaciones, los sonidos y la optimización (sección 23 de la especificación).
+
+### R3 · Rediseño de la Cuadrícula (recibida el 2026-12-08)
+
+1. **Referencias:** iiSU (principal) y Cocoon Frontend (complementaria), investigadas con capturas reales. No es un simple cambio de colores: se reconstruyen presentación, distribución y navegación.
+2. **Principios:** ventana completa, sin recuadros grises ni barra superior permanente, identidad propia, menú universal de R2, indicaciones discretas, sin controles de Godot visibles en el diseño principal.
+3. **Distribuciones:** A, presentación superior de altura ajustable (imagen panorámica, logotipo, nombre, metadatos) y cuadrícula inferior; B, cuadrícula completa con el nombre del seleccionado discreto. Se cambia entre ambas sin perder la organización.
+4. **Iconos:** cuadrados redondeados, en imagen completa o logotipo sobre fondo (color, degradado o imagen), configurables por juego, sin deformar y sin nombres permanentes. Marcador cuidado si faltan imágenes.
+5. **Tamaños:** cinco preestablecidos. Estructura modular con widgets de varias celdas. Adaptación a resolución, ventana, escalado, texto y altura de la presentación.
+6. **Navegación:** horizontal, vertical o por páginas; selección siempre visible; repetición al mantener; animaciones interrumpibles; contorno luminoso animado; movimiento reducido.
+7. **Fondo:** color, degradado, imagen personalizada o imagen del juego seleccionado.
+8. **Organización:** juegos mezclados; ordenación, organización manual, colecciones, carpetas, favoritos y filtros; huecos deliberados persistentes.
+9. **Carpetas:** miniaturas, imagen propia o aspecto de consola; apertura expandida, en ventana o a pantalla completa.
+10. **Elementos:** juegos, carpetas, widgets y accesos a aplicaciones y música. El contenido comunitario sigue oculto.
+11. **Edición:** modo propio con mando, teclado y ratón, visualmente distinto.
+12. **Indicadores:** favorito, instalación y progreso; no instalados atenuados con icono de descarga.
+13. **Atajos y opciones:** los de R1 y R2; opciones del juego en la ventana de R2.
+14. **Tráilers:** en la presentación, en ventana o a pantalla completa; nunca automáticos.
+15. **Animaciones y sonidos:** moderados, inspirados en consolas portátiles, con transición de ejecución con logotipo; sonidos originales con volumen y desactivación.
+16. **Rendimiento:** objetivo 1080p a 60 FPS en el equipo del usuario (Ryzen 7 5700X, RX 6600, 16 GB); solo se declaran resultados medidos.
+17. **Fuera de R3:** cajas, discos y manuales, Librero, XMB, música, tornamesa, televisor y tráilers completos, asistente, selector, pantallas auxiliares completas y contenido comunitario.
+

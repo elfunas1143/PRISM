@@ -45,7 +45,7 @@ Detalle, pruebas y limitaciones en [R1.md](R1.md).
 
 Commits: `491084d` (user-data y migración), `797f167` (estructura, navegación, ventanas y foco), `4ac8542` (estilos, tarjeta del Librero y capturas), `461218e` (mensaje de protección) y `065c862` (documentación).
 
-## R2 · Menú universal y ventanas flotantes (2026-12-08, Claude Code) · cerrada, pendiente de revisión del usuario
+## R2 · Menú universal y ventanas flotantes (2026-12-08, Claude Code) · cerrada y aprobada por el usuario
 
 Detalle, pruebas y limitaciones en [R2.md](R2.md).
 
@@ -67,6 +67,16 @@ Detalle, pruebas y limitaciones en [R2.md](R2.md).
 | Documentación | Hecho |
 | Ajustes tras la revisión (D-R2-10): fondo más suave, textos e iconos mayores, engranaje, solo la ventana activa resaltada, indicaciones del contexto activo, esquinas, Organizar para todos los juegos | Hecho y verificado con la regresión en ventana real (R2.md, apartado 15) |
 
-## R3 a R18
+## R3 · Rediseño de la Cuadrícula (2026-12-08, Claude Code) · en curso
+
+Detalle en [R3.md](R3.md).
+
+| Tarea | Estado |
+| --- | --- |
+| Aprobación de R2 registrada (D-R2-11) y especificación de R3 documentada | Hecho |
+| Respaldo previo de `user-data` (`backups/R3-pre-grid-20261208`, copia SQLite en caliente; integridad ok, esquema 34, 25 juegos) | Hecho |
+| Investigación de referencias (iiSU, Cocoon) | Hecho (R3.md, apartado 3) |
+
+## R4 a R18
 
 Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.

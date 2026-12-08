@@ -6,7 +6,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 
 | ID | Decisión | Contexto | Bloquea |
 | --- | --- | --- | --- |
-| P-R2-01 | Revisión de R2, especificaciones detalladas y autorización de R3 | La etapa avanza fase a fase con especificaciones del usuario | R3 |
+| P-R3-01 | Revisión de R3, especificaciones detalladas y autorización de R4 | La etapa avanza fase a fase con especificaciones del usuario. R2 aprobada el 2026-12-08 (D-R2-11). | R4 |
 | P-R1-02 | Copias antiguas de los datos en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` | El usuario decidió conservarlas por ahora (D-R2-09). No se limpia `build/` en general. | Limpieza de `build/` |
 | P-R0-03 | Contenido comunitario y monitorización de rendimiento | Suspendidos (D-R0-01, D-R0-02). Reactivarlos requiere una decisión expresa. | — |
 

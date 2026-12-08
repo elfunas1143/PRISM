@@ -151,6 +151,14 @@ Decisiones aprobadas por el usuario durante la etapa de rediseño (R0–R18). La
   - «Organizar videojuego» disponible para todos los juegos compatibles.
 - Se mantienen provisionales el asistente y el selector, y no se tocan Cuadrícula, Librero ni XMB.
 
+### D-R2-11 · Aprobación de R2
+
+- **Decisión del usuario** (2026-12-08): «Doy por aprobada R2». Autoriza R3 con sus especificaciones.
+
+### D-R3-01 · Referencias de la Cuadrícula
+
+- **Decisión del usuario:** iiSU es la referencia visual principal y Cocoon Frontend la complementaria. Se investigan capturas reales (ver R3.md, apartado 3).
+
 ### Nota sobre D-R0-01 y D-R0-02
 
 Desde R2, las entradas suspendidas solo aparecen en el menú si se activa su interruptor:
