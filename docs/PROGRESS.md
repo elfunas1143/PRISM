@@ -567,3 +567,10 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - `ConsoleLive.ps1` real: 5/5.
   - `Benchmark.ps1`: 500 y 5000 juegos.
 - **Fase 12 cerrada.** Detalle en PHASE_12.
+
+### 2026-12-08 · Rediseño, fase R0 (Claude Code)
+
+- **Nueva etapa:** rediseño visual con fases R0–R18. Su progreso se registra en [redesign/REDESIGN_PROGRESS.md](redesign/REDESIGN_PROGRESS.md) y el detalle de R0 en [redesign/R0.md](redesign/R0.md).
+- **Hecho:** etiqueta `pre-redesign-r0` (`3818753`), respaldo de los datos reales fuera de Git, auditoría e inventario de pantallas, suspensión del contenido comunitario y de la monitorización de rendimiento con `LauncherFeatures`, y documentación de la etapa.
+- **Pruebas (Windows 11, verificadas):** `Test.ps1 -Desktop` 223/223 .NET y regresión de mando correcta sin ventana y en escritorio; `Package.ps1` correcto (`build/portable-d036bd01`); arranque del portable con una copia de los datos reales sin pérdidas.
+- **Siguiente paso:** esperar la autorización y las especificaciones de R1.

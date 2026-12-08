@@ -61,7 +61,7 @@ In all three interfaces, **Confirm** starts the selected game, the **Details** b
   - Confirm picks a game up and drops it on another cell;
   - with the mouse, drag it.
 - **Folders:** they can be manual, or automatic by filter.
-- **Widgets:** clock, last game, play time, image or GIF, plus widgets from community content.
+- **Widgets:** clock, last game, play time and image or GIF.
 
 ### Shelf
 
@@ -123,10 +123,8 @@ In all three interfaces, **Confirm** starts the selected game, the **Details** b
   - user and settings;
   - external applications;
   - audio and volume;
-  - power plans and performance;
   - monitor;
-  - Windows settings;
-  - community content;
+  - Windows settings, including power plans;
   - go to the desktop;
   - exit and power.
 - **Console mode** (in the settings, or with the console-mode shortcut):
@@ -134,8 +132,9 @@ In all three interfaces, **Confirm** starts the selected game, the **Details** b
   - when the launcher closes, the taskbar comes back, even if the program crashed or Explorer restarted.
 - **Start with Windows:** the launcher can start when you sign in.
 
-## 9. Community content
+## 9. Community content (suspended)
 
+- **Suspended since December 2026:** the universal menu no longer shows it and the launcher neither installs nor uses packages. Packages already installed are kept in the `data/packages` folder and can come back if the feature is enabled again. The rest of this section describes the preserved feature.
 - **`.plpack` packages:** they add 3D models of boxes, televisions and turntables, templates, materials, decorations and widgets.
 - **When installing:** the launcher validates each package and shows its license and attribution. If it refuses one, it explains why and installs nothing.
 - **Widget editor:** creates your own widgets with the controller and exports them as a package.

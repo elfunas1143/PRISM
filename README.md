@@ -1,6 +1,6 @@
 # Project Launcher
 
-Launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y ofrece tres interfaces sobre una biblioteca compartida (**Cuadrícula**, **Librero 3D** y **XMB**), con música, vídeos, inspección 3D de cajas, integración con Windows (modo consola, menú universal) y contenido comunitario. Está en español e inglés.
+Launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y ofrece tres interfaces sobre una biblioteca compartida (**Cuadrícula**, **Librero 3D** y **XMB**), con música, vídeos, inspección 3D de cajas, integración con Windows (modo consola, menú universal). El contenido comunitario está suspendido desde el rediseño (ver [docs/redesign/](docs/redesign/)). Está en español e inglés.
 
 *A game and media launcher for Windows 10/11 with three interfaces over one library. User guide in English: [docs/USER_GUIDE.en.md](docs/USER_GUIDE.en.md).*
 

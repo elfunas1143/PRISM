@@ -10,6 +10,14 @@ Scripts de verificación más allá de `Build.ps1`, `Test.ps1` y `Package.ps1`, 
 - `Benchmark.ps1`: mide el rendimiento con bibliotecas sintéticas.
 Al cerrar un incremento que los afecte, ejecútalos y registra el resultado.
 
+## Etapa de rediseño visual (R0–R18), desde el 2026-12-08
+Las fases originales 0–12 están cerradas. El trabajo actual es el rediseño visual, de experiencia y de optimización, con fases R0 a R18 documentadas en `docs/redesign/`:
+- Lee primero `docs/HANDOFF.md` y después `docs/redesign/REDESIGN_MASTER.md` (requisitos aprobados y especificaciones), `REDESIGN_ROADMAP.md`, `REDESIGN_PROGRESS.md`, `REDESIGN_DECISIONS.md`, `REDESIGN_PENDING.md`, `REDESIGN_AUDIT.md` (auditoría e inventario de pantallas) y el documento de la fase en curso (`R<n>.md`).
+- Cada fase empieza solo con la autorización y las especificaciones del usuario, y el agente se detiene al terminarla. No adelantes fases ni inventes decisiones de diseño: si falta una, regístrala en `REDESIGN_PENDING.md` y consulta.
+- Conserva las funcionalidades existentes salvo autorización. El contenido comunitario y la monitorización de rendimiento para el usuario están **suspendidos** por decisión del usuario mediante `LauncherFeatures` (`src/ProjectLauncher.Core/LauncherFeatures.cs`): no los reactives ni los sigas desarrollando sin su autorización.
+- En esta etapa el progreso se registra en `docs/redesign/REDESIGN_PROGRESS.md` y en el `R<n>.md` de la fase; HANDOFF sigue siendo el estado vivo. PROGRESS, DECISIONS y TECHNICAL_PENDING originales se conservan y solo reciben una referencia cuando algo los afecta.
+- Punto de restauración previo al rediseño: etiqueta local `pre-redesign-r0` (commit `3818753`).
+
 ## Continuidad entre agentes
 El desarrollo alterna entre Codex y Claude Code, y una sesión puede interrumpirse sin aviso por límites de uso. Ningún contexto debe quedar solo en la conversación.
 - docs/HANDOFF.md es el estado vivo para retomar el trabajo: fase, tarea en curso, siguiente paso, bloqueos, últimos resultados y cambios sin confirmar. Actualízalo tras cada bloque significativo de trabajo, antes de cada commit de incremento y antes de una tarea larga.

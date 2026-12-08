@@ -2,45 +2,28 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 12 cerrada.** Con ella termina la hoja de ruta de [ROADMAP.md](ROADMAP.md). El usuario pidió detenerse al terminarla.
+Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R0 cerrada.** El usuario pidió detenerse al terminarla. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
-## Situación
+## Situación (rediseño)
 
-- **Fases completadas y verificadas (Windows 11):**
-  - 0 y 1;
-  - 2, salvo lo bloqueado;
-  - 3, salvo F3-10;
-  - 4 a 12.
-- **Última tarea completada:** F12-11, las pruebas finales:
-  - `Test.ps1 -Desktop`: 223/223;
-  - portable `build/portable-90c015fc`;
-  - instalador `build/ProjectLauncher-Setup-0.12.0.exe`, con `InstallerTest.ps1` real 5/5;
-  - `ConsoleLive.ps1` real 5/5;
-  - `Benchmark.ps1` con 500 y 5000 juegos.
+- **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md) y [R0](redesign/R0.md).
+- **Última tarea completada:** R0 (auditoría, respaldo, suspensiones y documentación).
+  - `Test.ps1 -Desktop`: 223/223 .NET y regresión de mando correcta sin ventana y en escritorio; Windows y WebView2 correctos.
+  - Portable `build/portable-d036bd01/ProjectLauncher.exe`, con arranque, motor y regresión correctos; arranque verificado también con una copia de los datos reales del usuario.
 - **Tarea en desarrollo:** ninguna.
-- **Siguiente tarea exacta:** no hay fase pendiente en la hoja de ruta. Lo siguiente depende del usuario:
-  1. su revisión visual (lista abajo);
-  2. la decisión de publicar o no, de la que dependen la licencia, la firma, las actualizaciones, la revisión legal de YouTube y el inventario de plugins GPL de LibVLC;
-  3. las mejoras medidas que quedan:
-     - carga asíncrona de carátulas al cambiar de estante en el Librero (peor caso, 237 ms con 5000 juegos);
-     - la apertura del Librero con 5000 juegos (1,3 s);
-     - el cambio de página de la Cuadrícula (~40 ms).
-- **Bloqueado:**
-  - F3-10, RetroAchievements: requiere credenciales.
-  - Los catálogos poseídos de Steam y Epic: requieren claves de API.
-  - La clave y el canal de actualizaciones: dependen de la decisión de publicar.
-- **Validación pendiente:**
-  - Windows 10 y Windows 10 1809.
-  - Otras GPU y gráficos integrados.
-  - Una unidad exFAT.
-  - El volumen por aplicación en Windows estable.
-  - Narrador o NVDA con una persona.
-  - La pregunta interactiva al desinstalar.
-  - La revisión visual del usuario: TV (F9-10), propuestas de las fases 7 y 8, modelos y widgets de las fases 11 y 12. Los modelos se pueden ver con `--render-official-models <carpeta>`.
-  - Detalle en TECHNICAL_PENDING.
-- **Errores conocidos:**
-  - El controlador AMD hace que Godot termine con 0xC0000409 al cerrar, después de terminar bien. En el portable ocurre siempre. `Test.ps1`, `Package.ps1` y `Benchmark.ps1` lo advierten.
-  - La restauración de un respaldo falló una vez en el portable (ver TECHNICAL_PENDING).
+- **Siguiente tarea exacta:** esperar la autorización y las especificaciones de R1 (estructura visual general y navegación). No empezar R1 sin ellas.
+- **Punto de restauración:** etiqueta local `pre-redesign-r0` → `3818753`.
+- **Respaldo de los datos del usuario:** `backups/R0-pre-redesign-20261208/` (fuera de Git).
+- **Datos reales del usuario:** `build/portable-90c015fc/data`. **No limpiar `build/`** hasta que el usuario decida dónde vivirán (P-R0-02).
+- **Suspendidos por el usuario** (D-R0-01, D-R0-02): contenido comunitario y monitorización de rendimiento, con `LauncherFeatures` (`src/ProjectLauncher.Core/LauncherFeatures.cs`). La regresión los activa temporalmente para seguir probando su código; no reactivarlos sin autorización.
+- **Problemas abiertos del rediseño:** [REDESIGN_PENDING](redesign/REDESIGN_PENDING.md) (foco tras cerrar la cola de música y el vinilo, 0xC0000409 del controlador AMD, restauración intermitente).
+- **Lección de R0:** en Windows PowerShell 5.1, redirigir dentro de PowerShell (`*>`, `2>&1`) la salida de `Test.ps1` o `Package.ps1` convierte los avisos de Godot en errores y aborta. Redirigir desde fuera: `powershell -NoProfile -File scripts/Test.ps1 -Desktop > log 2>&1`.
+
+## Estado final de las fases originales (al cerrar la fase 12)
+
+- Fases 0 a 12 completadas y verificadas en Windows 11, salvo lo bloqueado (F3-10 RetroAchievements, catálogos poseídos de Steam y Epic, canal de actualizaciones).
+- Instalador `build/ProjectLauncher-Setup-0.12.0.exe` (`InstallerTest.ps1` 5/5), `ConsoleLive.ps1` 5/5, `Benchmark.ps1` con 500 y 5000 juegos.
+- Validaciones pendientes y errores conocidos: [TECHNICAL_PENDING](TECHNICAL_PENDING.md) y [REDESIGN_PENDING](redesign/REDESIGN_PENDING.md).
 
 ## Notas técnicas de la fase 12
 
@@ -67,7 +50,7 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - `StoreMedia` copia las imágenes y conserva las referencias de los widgets.
 - Ranuras: `model:<formato>`, `tv`, `turntable`, `template:virtual-case` y `template:booklet`.
 - `LoadGridMedia` reconoce `package:`. Los widgets JSON se dibujan con `RenderPackageWidget`, que guarda los `SubViewport` en `_packageWidgets`; `ClearPackageWidgets()` los descarta tras cambiar paquetes.
-- `InstallOfficialPackages()` se ejecuta en `_Ready` tras `InitializeWindows()` y busca `<exe>/packages/*.plpack`.
+- `InstallOfficialPackages()` se ejecuta en `_Ready` tras `InitializeWindows()` y busca `<exe>/packages/*.plpack`. Desde R0 no hace nada mientras `LauncherFeatures.CommunityContent` sea falso.
 - `--build-official-package <ruta>` genera el paquete y cierra el programa antes de abrir la base de datos.
 - En el Librero, `ShelfTelevision` acepta un modelo opcional y `ShelfRecords.BuildModelTurntable` monta el plato y el brazo sobre pivotes propios.
 
@@ -179,13 +162,13 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de la fase 11. Revisar `git status` al empezar.
+Ninguno al cierre de R0. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
 1. `git status` y `git log --oneline -10`. Si hay cambios ajenos, verificarlos antes de confirmarlos en un commit separado.
 2. `scripts/Build.ps1 -Restore` y `scripts/Test.ps1 -Desktop`. Al cerrar un incremento, `scripts/Package.ps1`.
-3. Seguir la siguiente tarea exacta de arriba.
+3. Seguir la siguiente tarea exacta de arriba. En la etapa de rediseño, leer `docs/redesign/` y registrar allí el progreso de cada fase R.
 4. Toda interfaz nueva necesita textos en español e inglés, acceso desde Cuadrícula, Librero y XMB y su paso en la regresión de `src/ProjectLauncher/ProfilesScreen.Smoke.cs`.
 5. Commits con `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit`.
 

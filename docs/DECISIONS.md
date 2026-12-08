@@ -1,4 +1,7 @@
 # Registro inicial de decisiones
+
+> **Etapa de rediseño (desde el 2026-12-08):** las decisiones nuevas se registran en [redesign/REDESIGN_DECISIONS.md](redesign/REDESIGN_DECISIONS.md). Allí constan la suspensión del contenido comunitario (D-R0-01), que deja en pausa las decisiones de la fase 11 de este archivo, y la de la monitorización de rendimiento para el usuario (D-R0-02).
+
 Las especificaciones funcionales de los documentos son la línea base acordada; las opciones señaladas como propuestas o pendientes no son aprobaciones definitivas. Últimas decisiones: nombre provisional (Project Launcher elegido por planificación), uso personal y posible publicación, código abierto, autonomía de Codex salvo necesidad, funcionalidad antes de pulido, ES/EN. Tres interfaces iniciales, biblioteca compartida, varios perfiles locales, modo consola reversible. Modelos por formato físico equivalente, no por consola; distintos formatos propios y ediciones especiales específicas. Soundtracks y álbumes separados incluso en estadísticas, playlists mixtas permitidas. Excluir gameplays. YouTube oculto para música y offline solicitados pero no resueltos; video respeta reproductor oficial. Tecnologías propuestas delegadas a Codex para validación. Licencia de código y distribución exacta pendientes. Registrar nuevas decisiones con fecha, motivo, alcance y archivos afectados; no borrar historial.
 
 ## 2026-12-07 · Pulido, accesibilidad, instalador y licencias (fase 12)

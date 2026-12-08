@@ -61,7 +61,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, el botón **
   - Confirmar toma un juego y lo suelta en otra celda;
   - con el ratón se arrastra.
 - **Carpetas:** pueden ser manuales o automáticas por filtro.
-- **Widgets:** reloj, último juego, tiempo jugado, imagen o GIF, y los widgets del contenido comunitario.
+- **Widgets:** reloj, último juego, tiempo jugado e imagen o GIF.
 
 ### Librero
 
@@ -123,10 +123,8 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
   - usuario y ajustes;
   - aplicaciones externas;
   - audio y volumen;
-  - planes de energía y rendimiento;
   - monitor;
-  - ajustes de Windows;
-  - contenido comunitario;
+  - ajustes de Windows, con los planes de energía;
   - ir al escritorio;
   - salir y energía.
 - **Modo consola** (en los ajustes o con el acceso «modo consola»):
@@ -134,8 +132,9 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
   - al cerrar el launcher, la barra vuelve, aunque el programa haya fallado o Explorer se haya reiniciado.
 - **Inicio con Windows:** el launcher puede arrancar al iniciar sesión.
 
-## 9. Contenido comunitario
+## 9. Contenido comunitario (suspendido)
 
+- **Suspendido desde diciembre de 2026:** el menú universal ya no lo muestra y el launcher no instala ni usa paquetes. Los paquetes ya instalados se conservan en la carpeta `data/packages` y pueden volver si la función se reactiva. Lo que sigue describe la función conservada.
 - **Paquetes `.plpack`:** añaden modelos 3D de cajas, televisores y tornamesas, plantillas, materiales, decoraciones y widgets.
 - **Al instalar:** el launcher valida cada paquete y muestra su licencia y su atribución. Si lo rechaza, explica el motivo y no instala nada.
 - **Editor de widgets:** crea widgets propios con el mando y los exporta como paquete.
