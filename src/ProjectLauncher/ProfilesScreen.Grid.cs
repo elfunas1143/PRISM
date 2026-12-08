@@ -10,6 +10,7 @@ public partial class ProfilesScreen
     /// <remarks>With <paramref name="folder"/> the Grid shows that folder full screen; Back returns to the main Grid.</remarks>
     private void ShowGrid(LauncherProfile active, int page = -1, long selected = 0, long folder = 0, long selectedFolder = 0)
     {
+        active = FreshProfile(active);
         var browser = BeginInterface(active, "GridBrowser", LauncherInterface.Grid);
         var firstFocus = BuildGrid(browser, active, preview: false, page, selected, folder: folder, selectedFolder: selectedFolder);
         // Room for the control hints under the Grid's own bar.
@@ -254,10 +255,12 @@ public partial class ProfilesScreen
         {
             var launchStatus = AddLaunchStatus(browser);
             _inspect = Inspect;
-            // The Grid's own options (R1: from the universal menu and the game options; final design in R3).
-            Action<Control?> gridOptions = opener =>
+            // The Grid's own options (R2: in the universal menu) and the organisation of the selected game (game
+            // options); final design in R3.
+            Func<Control, InterfaceActionSet> gridActions = opener =>
             {
                 var actions = new List<(string Text, Action Run)>();
+                var organize = new List<(string Text, Action Run)>();
                 if (hasGames)
                     actions.Add((show.Text, TogglePresentation));
                 if (presentation.Visible && hasGames)
@@ -294,7 +297,7 @@ public partial class ProfilesScreen
                         })));
                 }
                 if (openFolder is { Automatic: false } && focusedGame is not null)
-                    actions.Add((T("Sacar de la carpeta", "Take out of the folder"), () =>
+                    organize.Add((T("Sacar de la carpeta", "Take out of the folder"), () =>
                     {
                         _database.GridLayouts.RemoveFromFolder(openFolder.Id, focusedGame.Id);
                         ShowGrid(profile!, page, 0, folder: openFolder.Id);
@@ -304,7 +307,7 @@ public partial class ProfilesScreen
                 if (freeLayout)
                 {
                     if (focusedGame is not null && manualFolders.Length > 0)
-                        actions.Add((T("Mover a carpeta", "Move to folder"), () => ShowMoveToFolder(profile!, focusedGame, manualFolders, opener,
+                        organize.Add((T("Mover a carpeta", "Move to folder"), () => ShowMoveToFolder(profile!, focusedGame, manualFolders, opener,
                             () => ShowGrid(profile!, page))));
                     actions.Add((T("Añadir widget", "Add widget"), () => ShowAddWidget(profile!, opener, arrangement, editing ? focusedSlot : null,
                         id => ShowGrid(profile!, page))));
@@ -336,19 +339,16 @@ public partial class ProfilesScreen
                         _gridEditing = true;
                         ShowGrid(profile!, page, SelectedGame());
                     }));
-                actions.Add((T("Cambiar de interfaz", "Switch interface"), () => ShowInterfaceSelector(profile!, opener)));
-                actions.Add((T("Biblioteca de juegos", "Game library"), OpenLibrary));
-                if (hasGames)
-                    actions.Add((T("Ficha del juego", "Game details"), OpenDetails));
-                if (byId.ContainsKey(SelectedGame()))
-                    actions.Add((T("Inspeccionar en 3D", "Inspect in 3D"), Inspect));
-                if (byId.TryGetValue(SelectedGame(), out var watched))
-                    actions.Add((T("Vídeos…", "Videos…"), () => ShowVideoPicker(profile!, watched, opener ?? surface, video =>
-                        PlayVideo(profile!, video, _database.GetVideoPreferences(profile!.Id).GridFullScreen ? VideoSurface.FullScreen : VideoSurface.Window,
-                            opener ?? surface, rememberGrid: true),
-                        () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)))));
-                ShowGridOptions(opener, actions);
+                return new InterfaceActionSet(actions, organize);
             };
+            void GridVideos(Control opener)
+            {
+                if (byId.TryGetValue(SelectedGame(), out var watched))
+                    ShowVideoPicker(profile!, watched, opener, video =>
+                        PlayVideo(profile!, video, _database.GetVideoPreferences(profile!.Id).GridFullScreen ? VideoSurface.FullScreen : VideoSurface.Window,
+                            opener, rememberGrid: true),
+                        () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)));
+            }
             RegisterInterface(new InterfaceContext(profile!, LauncherInterface.Grid, surface,
                 () => byId.TryGetValue(SelectedGame(), out var chosen) ? chosen : null,
                 () => byId.ContainsKey(SelectedGame()),
@@ -357,10 +357,19 @@ public partial class ProfilesScreen
                 {
                     long game = SelectedGame();
                     return () => Reopen(game);
-                }), gridOptions);
+                })
+            {
+                Play = () =>
+                {
+                    if (byId.TryGetValue(SelectedGame(), out var game))
+                        PlayGame(profile!, game, GetViewport().GuiGetFocusOwner() ?? surface, launchStatus, () => { });
+                },
+                Videos = GridVideos,
+                InterfaceActions = gridActions
+            });
             // While the layout is edited, the options shortcut goes straight to the gaps and the layout.
             if (editing)
-                _viewOptions = gridOptions;
+                _viewOptions = _interfaceOptions;
             surface.Activated += slot =>
             {
                 if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game))
@@ -425,11 +434,6 @@ public partial class ProfilesScreen
                 ShowInspection(profile!, game, _gridSurface?.TileFor(_gridSurface.FocusedSlot ?? 0) ?? (Control)surface);
         }
 
-        void OpenLibrary()
-        {
-            long game = SelectedGame();
-            ShowLibrary(profile!, returnTo: () => Reopen(game));
-        }
 
         Button[] BarButtons() => bar.GetChildren().OfType<Button>().Where(button => button.Visible && !button.Disabled).ToArray();
 
@@ -511,23 +515,5 @@ public partial class ProfilesScreen
         };
         SetPreferencesFocus(apply, cancel, navigation, size);
         OpenPreferencesDialog(dialog, new Vector2I(500, 360), navigation);
-    }
-
-    private void ShowGridOptions(Control? opener, IReadOnlyList<(string Text, Action Run)> actions)
-    {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("GridOptions", T("Opciones de Cuadrícula", "Grid options"), opener);
-        var options = new OptionButton();
-        foreach (var action in actions)
-            options.AddItem(action.Text);
-        options.Select(0);
-        body.AddChild(options);
-        apply.Pressed += () =>
-        {
-            var action = actions[options.Selected].Run;
-            dialog.Hide();
-            action();
-        };
-        SetPreferencesFocus(apply, cancel, options);
-        OpenPreferencesDialog(dialog, new Vector2I(460, 240), options);
     }
 }

@@ -1,0 +1,245 @@
+using Godot;
+using ProjectLauncher.Core;
+
+/// <summary>
+/// The options of the selected game (R2): a centred universal window with the game in its header and only actions
+/// about that game, in the approved order. General options (search, interface options, switching interface, settings)
+/// live in the universal menu. Detailed per-game settings get their final design in R12.
+/// </summary>
+public partial class ProfilesScreen
+{
+    private void ShowGameOptions(InterfaceContext context, GameEntry game, Control? opener)
+    {
+        var window = CreateUniversalWindow("GameOptions", game.Title, opener);
+        var dialog = window.Dialog;
+        window.Apply.Hide();
+        window.Cancel.Text = T("Cerrar", "Close");
+        window.Actions.Hide();
+        BuildGameHeader(window, game, context.Profile);
+        var profile = context.Profile;
+        var rows = new List<UniversalRow>();
+        var indicator = AddSelection(window);
+
+        UniversalRow Item(string name, string icon, string text, Action<UniversalRow> run, string? description = null, bool keepOpen = false,
+            RowTrail trail = RowTrail.None)
+        {
+            var row = new UniversalRow(name, icon, text, description, trail) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            row.Pressed += () =>
+            {
+                if (!keepOpen)
+                    dialog.Hide();
+                run(row);
+            };
+            window.Body.AddChild(row);
+            rows.Add(row);
+            return row;
+        }
+
+        var availability = game.Availability;
+        bool ready = availability is GameAvailability.Installed or GameAvailability.LocalFile or GameAvailability.SavedLink;
+        if (context.Play is { } play)
+            Item("GameOptionsPlay", ready ? "play" : "download",
+                availability == GameAvailability.NotInstalled ? T("Instalar", "Install") : T("Jugar", "Play"), _ => play(),
+                availability switch
+                {
+                    GameAvailability.NotInstalled => T($"Abre la instalación en {SourceName(game.Source)}", $"Opens the installation in {SourceName(game.Source)}"),
+                    GameAvailability.MissingFile => T("No se encuentra el archivo del juego", "The game file is missing"),
+                    _ => null
+                });
+        if (context.CanInspect() && _inspect is { } inspect)
+            Item("GameOptionsInspect", "inspect", T("Inspeccionar", "Inspect"), _ => inspect(), T("Caja, disco y manual en 3D", "Case, disc and manual in 3D"));
+        if (context.OpenDetails is { } details)
+            Item("GameOptionsDetails", "info", T("Ficha del videojuego", "Game details"), _ => details(),
+                T("Descripción, historial y metadatos", "Description, history and metadata"));
+        Item("GameOptionsResources", "image", T("Imágenes y modelo 3D", "Images and 3D model"),
+            _ => ShowResources(profile, game, context.ReturnToSelection()), T("Portadas, fondos, logotipos y modelos propios", "Covers, backgrounds, logos and own models"));
+        Item("GameOptionsVideos", "video", T("Tráilers", "Trailers"), row =>
+        {
+            if (context.Videos is { } videos)
+                videos(context.Surface);
+            else
+                ShowGameVideos(profile, game, context.ReturnToSelection());
+        });
+        Item("GameOptionsSoundtracks", "disc", T("Banda sonora", "Soundtrack"), _ => ShowGameSoundtracks(profile, game, context.ReturnToSelection()));
+        var personal = _library.GetPersonalDetails(profile.Id, game.Id);
+        Item("GameOptionsFavorite", personal.Favorite ? "star-filled" : "star",
+            personal.Favorite ? T("Quitar de favoritos", "Remove from favourites") : T("Añadir a favoritos", "Add to favourites"), row =>
+            {
+                var current = _library.GetPersonalDetails(profile.Id, game.Id);
+                _library.SavePersonalDetails(profile.Id, game.Id, current with { Favorite = !current.Favorite });
+                row.Title = current.Favorite ? T("Añadir a favoritos", "Add to favourites") : T("Quitar de favoritos", "Remove from favourites");
+                row.IconName = current.Favorite ? "star" : "star-filled";
+            }, keepOpen: true);
+        var organize = context.InterfaceActions?.Invoke(context.Surface).Game ?? [];
+        if (organize.Count > 0)
+            Item("GameOptionsOrganize", "move", T("Organizar videojuego", "Organise game"),
+                row => ShowGameActionList("GameOrganize", T("Organizar videojuego", "Organise game"), organize, row),
+                T($"Su lugar en {InterfaceName(context.Type)}", $"Its place in {InterfaceName(context.Type)}"), keepOpen: true, RowTrail.Submenu);
+        Item("GameOptionsSettings", "settings", T("Ajustes del videojuego", "Game settings"), row => ShowGameSettings(context, game, row),
+            T("Título, metadatos, región del arte y emulador", "Title, metadata, artwork region and emulator"), keepOpen: true, RowTrail.Submenu);
+        var remove = Item("GameOptionsRemove", "trash", T("Eliminar de la biblioteca", "Remove from the library"),
+            row => ConfirmRemoveGame(context, game, row), T("No desinstala el juego", "Does not uninstall the game"), keepOpen: true);
+        remove.Destructive = true;
+
+        indicator.Scope = window.Scroll;
+        SetFocusCycle(rows);
+        OpenPreferencesDialog(dialog, new Vector2I(560, 760), rows[0]);
+    }
+
+    /// <summary>The header of a game window: its cover or icon, the title, the real platform, the store and its state.</summary>
+    private void BuildGameHeader(UniversalWindow window, GameEntry game, LauncherProfile profile)
+    {
+        int font = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
+        var art = LoadPresentationArt(game.Id, ResourceKind.FrontCover) ?? LoadPresentationArt(game.Id, ResourceKind.Icon)
+            ?? LoadPresentationArt(game.Id, ResourceKind.Card);
+        var cover = new PanelContainer { Name = "GameOptionsCover", CustomMinimumSize = new Vector2(font * 4.5f, font * 6f), ClipContents = true };
+        var frame = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.06f) };
+        frame.SetCornerRadiusAll(10);
+        cover.AddThemeStyleboxOverride("panel", frame);
+        cover.AddChild(new TextureRect
+        {
+            Texture = art ?? UniversalIcons.Get("disc", font * 3), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = art is null ? TextureRect.StretchModeEnum.KeepCentered : TextureRect.StretchModeEnum.KeepAspectCovered,
+            Modulate = art is null ? new Color(1, 1, 1, 0.5f) : Colors.White
+        });
+        window.Header.AddChild(cover);
+        window.Header.MoveChild(cover, 0);
+        var words = (Control)window.Title.GetParent();
+        var details = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        details.AddThemeConstantOverride("separation", 2);
+        words.RemoveChild(window.Title);
+        details.AddChild(window.Title);
+        string state = game.Availability switch
+        {
+            GameAvailability.Installed => T("Instalado", "Installed"),
+            GameAvailability.NotInstalled => T("No instalado", "Not installed"),
+            GameAvailability.MissingFile => T("Archivo no encontrado", "File not found"),
+            GameAvailability.SavedLink => T("Enlace guardado", "Saved link"),
+            _ => T("Listo para jugar", "Ready to play")
+        };
+        details.AddChild(new Label { Name = "GameOptionsPlatform", Text = $"{game.Platform} · {SourceName(game.Source)}", ThemeTypeVariation = "UniversalCaption",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        details.AddChild(new Label { Name = "GameOptionsState", Text = state, ThemeTypeVariation = "UniversalCaption" });
+        window.Header.AddChild(details);
+    }
+
+    /// <summary>A selection highlight for a list of rows in a universal window; set its scope once the rows exist.</summary>
+    private SelectionIndicator AddSelection(UniversalWindow window)
+    {
+        var holder = window.Scroll.GetParent<Control>();
+        var area = new Control { Name = "SelectionArea", SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        int index = window.Scroll.GetIndex();
+        holder.RemoveChild(window.Scroll);
+        holder.AddChild(area);
+        holder.MoveChild(area, index);
+        var indicator = new SelectionIndicator { Name = "Selection", ThemeTypeVariation = "SelectionIndicator", ReduceMotion = _display.ReduceMotion };
+        area.AddChild(indicator);
+        area.AddChild(window.Scroll);
+        window.Scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // The area has no minimum of its own: the body decides how tall the window is.
+        area.CustomMinimumSize = Vector2.Zero;
+        return indicator;
+    }
+
+    /// <summary>A secondary window of rows over the game options: each row closes both windows and runs.</summary>
+    private void ShowGameActionList(string name, string title, IReadOnlyList<(string Text, Action Run)> actions, Control opener)
+    {
+        var window = CreateUniversalWindow(name, title, opener);
+        window.Apply.Hide();
+        window.Cancel.Text = T("Volver", "Back");
+        var indicator = AddSelection(window);
+        var rows = new List<Control>();
+        int index = 0;
+        foreach (var (text, run) in actions)
+        {
+            var row = new UniversalRow($"{name}{index++}", "move", text) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            row.Pressed += () =>
+            {
+                CloseAllWindows();
+                run();
+            };
+            window.Body.AddChild(row);
+            rows.Add(row);
+        }
+        indicator.Scope = window.Scroll;
+        rows.Add(window.Cancel);
+        SetFocusCycle(rows);
+        OpenPreferencesDialog(window.Dialog, new Vector2I(480, 560), rows[0]);
+    }
+
+    /// <summary>The game's own settings: its title and metadata, the artwork region, the emulator, personal details.</summary>
+    private void ShowGameSettings(InterfaceContext context, GameEntry game, Control opener)
+    {
+        var window = CreateUniversalWindow("GameSettings", T("Ajustes del videojuego", "Game settings"), opener);
+        window.Apply.Hide();
+        window.Cancel.Text = T("Volver", "Back");
+        var indicator = AddSelection(window);
+        var rows = new List<Control>();
+        var profile = context.Profile;
+        void Item(string name, string icon, string text, string? description, Action<UniversalRow> run)
+        {
+            var row = new UniversalRow(name, icon, text, description) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            row.Pressed += () => run(row);
+            window.Body.AddChild(row);
+            rows.Add(row);
+        }
+        Item("GameSettingsTitle", "text", T("Editar título", "Edit title"), null, _ =>
+        {
+            CloseAllWindows();
+            ShowTitleEditor(game, context.ReturnToSelection());
+        });
+        Item("GameSettingsMetadata", "document", T("Editar metadatos", "Edit metadata"), T("Género, fecha, desarrollador…", "Genre, date, developer…"),
+            row => ShowMetadataEditor(game, row, () => { }));
+        Item("GameSettingsPersonal", "star", T("Mis datos del juego", "My game details"), T("Favorito, valoración y estado", "Favourite, rating and status"),
+            row => ShowPersonalGameDetails(profile, game, row, _ => { }));
+        Item("GameSettingsRegion", "globe", T("Región del arte", "Artwork region"), T("Solo para este juego", "For this game only"),
+            row => ShowArtworkRegion(game, row));
+        if (game.Source == GameSource.Rom)
+        {
+            var summary = new Label { Visible = false };
+            window.Body.AddChild(summary);
+            Item("GameSettingsEmulator", "chip", T("Emulador", "Emulator"), game.Platform, row => ShowGameEmulator(game, row, summary));
+        }
+        indicator.Scope = window.Scroll;
+        rows.Add(window.Cancel);
+        SetFocusCycle(rows);
+        OpenPreferencesDialog(window.Dialog, new Vector2I(500, 620), rows[0]);
+    }
+
+    private void ConfirmRemoveGame(InterfaceContext context, GameEntry game, Control opener)
+    {
+        string store = game.Source is GameSource.Steam or GameSource.Epic
+            ? T($" Si vuelves a importar {SourceName(game.Source)}, el juego volverá a aparecer.", $" Importing {SourceName(game.Source)} again brings it back.")
+            : "";
+        ShowConfirm("GameRemoveConfirm", T("¿Eliminar de la biblioteca?", "Remove from the library?"),
+            T($"«{game.Title}» se quitará de Project Launcher con su ficha, recursos, vídeos, estadísticas y posición en las interfaces. "
+              + $"El juego no se desinstala y sus archivos no se tocan.{store}",
+              $"\"{game.Title}\" will be removed from Project Launcher with its details, resources, videos, statistics and place in the interfaces. "
+              + $"The game is not uninstalled and its files are not touched.{store}"),
+            T("Eliminar", "Remove"), () =>
+            {
+                try
+                {
+                    _library.Remove(game.Id);
+                    GD.Print($"Game removed from the library: {game.Id}.");
+                }
+                catch (Exception error) when (error is KeyNotFoundException or Microsoft.Data.Sqlite.SqliteException)
+                {
+                    GD.PushWarning($"Game removal failed ({error.GetType().Name}).");
+                    ShowNotice("GameRemoveProblem", NoticeKind.Error, T("No se pudo eliminar", "Could not remove"),
+                        T("El juego sigue en la biblioteca.", "The game is still in the library."), error.Message, null);
+                    return;
+                }
+                CloseAllWindows();
+                // The interface reloads without the game; its neighbour takes the selection.
+                context.ReturnToSelection()();
+            }, opener);
+    }
+
+    /// <summary>Closes every universal window (the innermost first), back to the interface.</summary>
+    private void CloseAllWindows()
+    {
+        for (int guard = 0; guard < 16 && _windowLayer.Active is { } window; guard++)
+            window.Hide();
+    }
+}

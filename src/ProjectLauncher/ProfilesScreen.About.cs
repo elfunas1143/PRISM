@@ -65,7 +65,7 @@ public partial class ProfilesScreen
     private void ShowAbout(LauncherProfile active)
     {
         ClearScreen();
-        _back = () => ShowProfiles(active);
+        _back = () => ReturnToLauncher(active);
         AddHeading(T("Acerca de Project Launcher", "About Project Launcher"));
         var version = Engine.GetVersionInfo();
         _content.AddChild(new Label
@@ -95,7 +95,7 @@ public partial class ProfilesScreen
         AddButton(T("Licencias del motor Godot", "Godot Engine licenses"), () => viewer.Text = GodotLicenses());
         if (folder is not null && Directory.Exists(Path.Combine(folder, "licenses")))
             AddButton(T("Abrir la carpeta de licencias", "Open the licenses folder"), () => OS.ShellOpen(Path.Combine(folder, "licenses")));
-        AddButton(T("Volver", "Back"), () => ShowProfiles(active));
+        AddButton(T("Volver", "Back"), () => ReturnToLauncher(active));
         showNotices.GrabFocus();
     }
 }

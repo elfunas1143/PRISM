@@ -67,41 +67,117 @@ public static class LauncherStyles
     };
 
     /// <summary>
-    /// The theme of universal windows: the base theme of the profile (text size, high contrast) with the universal
-    /// panels and buttons on top. With high contrast the base theme is kept as it is.
+    /// The theme of universal menus and windows (R2): the identity inspired by the PlayStation 5, the same over every
+    /// interface. Dark, slightly blue panels with moderate transparency over a blurred background, rounded corners, white
+    /// text with grey descriptions, pill buttons and rows whose selection is a soft highlight (drawn by
+    /// <see cref="SelectionIndicator"/>, type <c>SelectionIndicator</c>). Sizes follow the base theme, so the text size
+    /// of the profile and the window scale apply. With high contrast the base theme is kept, with the same structure.
     /// </summary>
     public static Theme UniversalTheme(Theme baseTheme, bool highContrast)
     {
         var theme = (Theme)baseTheme.Duplicate();
+        int font = baseTheme.DefaultFontSize > 0 ? baseTheme.DefaultFontSize : 16;
+        int unit = Math.Max(4, font / 4);
+        theme.SetTypeVariation("UniversalRow", "Button");
+        theme.SetTypeVariation("UniversalHeader", "Label");
+        theme.SetTypeVariation("UniversalCaption", "Label");
+        theme.SetTypeVariation("UniversalPanel", "Panel");
+        theme.SetTypeVariation("UniversalSide", "Panel");
+        theme.SetTypeVariation("SelectionIndicator", "Panel");
+        theme.SetFontSize("font_size", "UniversalHeader", (int)Math.Round(font * 1.4));
+        theme.SetFontSize("font_size", "UniversalCaption", Math.Max(11, (int)Math.Round(font * 0.8)));
+        theme.SetFontSize("font_size", "UniversalRow", font);
         if (highContrast)
+        {
+            theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+            theme.SetStylebox("panel", "UniversalPanel", Flat(Colors.Black, 2, Colors.Yellow, 0, 0));
+            theme.SetStylebox("panel", "UniversalSide", Flat(Colors.Black, 2, Colors.Yellow, 0, 0));
+            theme.SetStylebox("panel", "SelectionIndicator", Flat(new Color(1, 1, 0, 0.18f), 3, Colors.Yellow, 0, 0));
+            foreach (string state in new[] { "normal", "hover", "pressed", "disabled", "focus" })
+                theme.SetStylebox(state, "UniversalRow", new StyleBoxEmpty());
+            theme.SetColor("font_color", "UniversalRow", Colors.White);
+            theme.SetColor("font_disabled_color", "UniversalRow", new Color(0.85f, 0.85f, 0.85f));
+            theme.SetColor("font_color", "UniversalCaption", Colors.White);
             return theme;
-        var style = For(StyleScope.Universal);
-        StyleBoxFlat Box(Color color, int border = 0, Color? borderColor = null, int radius = -1, int margin = 10)
-        {
-            var box = new StyleBoxFlat { BgColor = color, BorderColor = borderColor ?? Colors.Transparent };
-            box.SetCornerRadiusAll(radius < 0 ? style.CornerRadius : radius);
-            box.SetBorderWidthAll(border);
-            box.ContentMarginLeft = box.ContentMarginRight = margin + 4;
-            box.ContentMarginTop = box.ContentMarginBottom = margin - 4;
-            return box;
         }
-        theme.SetStylebox("panel", "PopupPanel", Box(style.Panel, 1, new Color(1, 1, 1, 0.08f), margin: 0));
-        theme.SetStylebox("panel", "PopupMenu", Box(style.Panel, 1, new Color(1, 1, 1, 0.08f), radius: 10, margin: 6));
-        foreach (string type in new[] { "Button", "OptionButton" })
+        var style = For(StyleScope.Universal);
+        var white = (float alpha) => new Color(1, 1, 1, alpha);
+        // Windows draw their own rounded panel inside a transparent popup, so the panel fades with the content.
+        theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+        var panel = Flat(style.Panel, 1, white(0.09f), 20, 0);
+        panel.ShadowColor = new Color(0, 0, 0, 0.45f);
+        panel.ShadowSize = 24;
+        theme.SetStylebox("panel", "UniversalPanel", panel);
+        var side = Flat(new Color(0.045f, 0.055f, 0.08f, 0.9f), 0, white(0.08f), 0, 0);
+        side.BorderWidthLeft = 1;
+        theme.SetStylebox("panel", "UniversalSide", side);
+        theme.SetStylebox("panel", "SelectionIndicator", Flat(white(0.12f), 2, white(0.88f), 14, 0));
+        theme.SetStylebox("panel", "PopupMenu", Flat(new Color(0.09f, 0.1f, 0.14f, 0.98f), 1, white(0.1f), 12, unit + 2));
+        theme.SetStylebox("hover", "PopupMenu", Flat(white(0.14f), 0, null, 8, unit));
+
+        // Rows: no box of their own; hover is a faint wash, the focus highlight glides between them.
+        theme.SetStylebox("normal", "UniversalRow", new StyleBoxEmpty());
+        theme.SetStylebox("hover", "UniversalRow", Flat(white(0.05f), 0, null, 14, 0));
+        theme.SetStylebox("pressed", "UniversalRow", Flat(white(0.16f), 0, null, 14, 0));
+        theme.SetStylebox("hover_pressed", "UniversalRow", Flat(white(0.16f), 0, null, 14, 0));
+        theme.SetStylebox("disabled", "UniversalRow", new StyleBoxEmpty());
+        theme.SetStylebox("focus", "UniversalRow", new StyleBoxEmpty());
+        theme.SetColor("font_color", "UniversalRow", style.Text);
+        theme.SetColor("font_disabled_color", "UniversalRow", style.TextDim);
+        theme.SetColor("font_color", "UniversalCaption", style.TextDim);
+        theme.SetColor("font_color", "UniversalHeader", style.Text);
+
+        // Buttons are pills; the focused one has a white outline, the pressed one the accent.
+        foreach (string type in new[] { "Button", "OptionButton", "CheckBox", "CheckButton", "MenuButton" })
         {
-            theme.SetStylebox("normal", type, Box(new Color(1, 1, 1, 0.06f), radius: 12));
-            theme.SetStylebox("hover", type, Box(new Color(1, 1, 1, 0.14f), radius: 12));
-            theme.SetStylebox("pressed", type, Box(style.Selection.Darkened(0.2f), radius: 12));
-            theme.SetStylebox("disabled", type, Box(new Color(1, 1, 1, 0.03f), radius: 12));
-            theme.SetStylebox("focus", type, Box(Colors.Transparent, 2, Colors.White, radius: 12));
+            theme.SetStylebox("normal", type, Flat(white(0.08f), 0, null, 22, unit + 2));
+            theme.SetStylebox("hover", type, Flat(white(0.14f), 0, null, 22, unit + 2));
+            theme.SetStylebox("pressed", type, Flat(style.Selection.Darkened(0.15f), 0, null, 22, unit + 2));
+            theme.SetStylebox("hover_pressed", type, Flat(style.Selection, 0, null, 22, unit + 2));
+            theme.SetStylebox("disabled", type, Flat(white(0.03f), 0, null, 22, unit + 2));
+            theme.SetStylebox("focus", type, Flat(Colors.Transparent, 2, white(0.92f), 22, unit + 2));
             theme.SetColor("font_color", type, style.Text);
             theme.SetColor("font_focus_color", type, style.Text);
             theme.SetColor("font_hover_color", type, style.Text);
+            theme.SetColor("font_pressed_color", type, style.Text);
+            theme.SetColor("font_hover_pressed_color", type, style.Text);
             theme.SetColor("font_disabled_color", type, style.TextDim with { A = 0.6f });
         }
         theme.SetColor("font_color", "Label", style.Text);
-        theme.SetStylebox("normal", "LineEdit", Box(new Color(1, 1, 1, 0.08f), radius: 10));
-        theme.SetStylebox("focus", "LineEdit", Box(Colors.Transparent, 2, Colors.White, radius: 10));
+        theme.SetStylebox("normal", "LineEdit", Flat(white(0.08f), 1, white(0.12f), 12, unit + 2));
+        theme.SetStylebox("focus", "LineEdit", Flat(Colors.Transparent, 2, white(0.92f), 12, unit + 2));
+        theme.SetStylebox("read_only", "LineEdit", Flat(white(0.04f), 0, null, 12, unit + 2));
+        theme.SetStylebox("normal", "TextEdit", Flat(white(0.08f), 1, white(0.12f), 12, unit + 2));
+        theme.SetStylebox("focus", "TextEdit", Flat(Colors.Transparent, 2, white(0.92f), 12, unit + 2));
+        theme.SetStylebox("panel", "ItemList", Flat(white(0.04f), 1, white(0.08f), 12, unit));
+        theme.SetStylebox("focus", "ItemList", Flat(Colors.Transparent, 2, white(0.6f), 12, unit));
+        theme.SetStylebox("selected", "ItemList", Flat(white(0.14f), 0, null, 8, unit));
+        theme.SetStylebox("selected_focus", "ItemList", Flat(white(0.22f), 1, white(0.85f), 8, unit));
+        theme.SetStylebox("cursor", "ItemList", Flat(Colors.Transparent, 1, white(0.5f), 8, unit));
+        theme.SetStylebox("cursor_unfocused", "ItemList", new StyleBoxEmpty());
+        theme.SetStylebox("hovered", "ItemList", Flat(white(0.06f), 0, null, 8, unit));
+        // Slim scroll bars, like a console menu.
+        foreach (string bar in new[] { "VScrollBar", "HScrollBar" })
+        {
+            theme.SetStylebox("scroll", bar, Flat(white(0.04f), 0, null, 6, 0, 4));
+            theme.SetStylebox("grabber", bar, Flat(white(0.32f), 0, null, 6, 0, 4));
+            theme.SetStylebox("grabber_highlight", bar, Flat(white(0.5f), 0, null, 6, 0, 4));
+            theme.SetStylebox("grabber_pressed", bar, Flat(white(0.65f), 0, null, 6, 0, 4));
+        }
+        theme.SetStylebox("separator", "HSeparator", Flat(white(0.1f), 0, null, 0, 0, 1));
         return theme;
+    }
+
+    private static StyleBoxFlat Flat(Color color, int border, Color? borderColor, int radius, int margin, int thickness = 0)
+    {
+        var box = new StyleBoxFlat { BgColor = color, BorderColor = borderColor ?? Colors.Transparent };
+        box.SetCornerRadiusAll(radius);
+        box.SetBorderWidthAll(border);
+        box.ContentMarginLeft = box.ContentMarginRight = margin * 2;
+        box.ContentMarginTop = box.ContentMarginBottom = margin;
+        if (thickness > 0)
+            box.ContentMarginLeft = box.ContentMarginRight = box.ContentMarginTop = box.ContentMarginBottom = thickness;
+        box.AntiAliasing = true;
+        return box;
     }
 }

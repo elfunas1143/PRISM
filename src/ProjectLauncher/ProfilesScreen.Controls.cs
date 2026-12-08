@@ -22,9 +22,11 @@ public partial class ProfilesScreen
 
     private void InitializeControls()
     {
-        var layer = new CanvasLayer { Layer = 5 };
+        var layer = new CanvasLayer { Name = "HintLayer", Layer = 5 };
         AddChild(layer);
+        _hintLayer = layer;
         InitializeHints(layer);
+        InitializeBackdrop();
 
         layer.AddChild(_noticePanel);
         _noticePanel.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
@@ -68,7 +70,8 @@ public partial class ProfilesScreen
     {
         if (node is BaseButton or Godot.Range or LineEdit or TextEdit or ItemList or Tree or TabBar or SubViewportContainer)
             NameForAccessibility((Control)node);
-        if (node is Window window && IsAncestorOf(window))
+        // A window carried by a closing window's afterimage is already tracked, and goes away with it.
+        if (node is Window window && IsAncestorOf(window) && _afterimages?.IsAncestorOf(window) != true)
         {
             window.WindowInput += TrackInput;
             TrackWindow(window);
@@ -253,7 +256,7 @@ public partial class ProfilesScreen
     private void ShowControls(LauncherProfile active)
     {
         ClearScreen();
-        _back = () => ShowProfiles(active);
+        _back = () => ReturnToLauncher(active);
         AddHeading(T("Controles", "Controls"));
         _connectedControllersLabel = new Label();
         _content.AddChild(_connectedControllersLabel);
@@ -361,7 +364,7 @@ public partial class ProfilesScreen
             {
                 _database.Shortcuts.Save(updated, custom);
                 ApplyControls(updated);
-                ShowProfiles(active);
+                ReturnToLauncher(active);
             }
             catch (Exception error)
             {
@@ -374,7 +377,7 @@ public partial class ProfilesScreen
             custom.Clear();
             Populate(new ControlPreferences());
         });
-        AddButton(T("Volver", "Back"), () => ShowProfiles(active));
+        AddButton(T("Volver", "Back"), () => ReturnToLauncher(active));
 
         void SelectConvention()
         {
@@ -417,8 +420,8 @@ public partial class ProfilesScreen
 
     private string ShortcutName(ShortcutAction action) => action switch
     {
-        ShortcutAction.Menu => T("Menú del launcher", "Launcher menu"),
-        ShortcutAction.Interfaces => T("Cambiar de interfaz", "Switch interface"),
+        ShortcutAction.Menu => T("Ajustes (atajo alternativo)", "Settings (alternative shortcut)"),
+        ShortcutAction.Interfaces => T("Cambiar de interfaz (atajo alternativo)", "Switch interface (alternative shortcut)"),
         ShortcutAction.ViewOptions => T("Opciones del juego", "Game options"),
         ShortcutAction.Search => T("Buscar", "Search"),
         ShortcutAction.Inspect => T("Inspeccionar", "Inspect"),

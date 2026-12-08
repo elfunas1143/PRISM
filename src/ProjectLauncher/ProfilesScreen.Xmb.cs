@@ -15,6 +15,7 @@ public partial class ProfilesScreen
 
     private void ShowXmb(LauncherProfile active, string? category = null, long selected = 0)
     {
+        active = FreshProfile(active);
         var browser = BeginInterface(active, "XmbBrowser", LauncherInterface.Xmb);
         Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, category, selected);
         surface.GrabFocus();
@@ -345,7 +346,16 @@ public partial class ProfilesScreen
             RegisterInterface(new InterfaceContext(profile, LauncherInterface.Xmb, surface,
                 () => !InMusic() && !InVideos() && games.Count > 0 ? games[current] : null,
                 () => CurrentAlbum() is not null || (!InMusic() && !InVideos() && games.Count > 0),
-                OpenDetails, ReturnToSelection), opener => ShowXmbOptions(opener ?? surface));
+                OpenDetails, ReturnToSelection)
+            {
+                Play = OpenGame,
+                Videos = opener =>
+                {
+                    if (games.Count > 0 && !InMusic() && !InVideos())
+                        ShowVideoPicker(profile!, games[current], opener, WatchVideo, () => ShowGameVideos(profile!, games[current], ReturnToSelection()));
+                },
+                InterfaceActions = XmbActions
+            });
         }
         if (!preview)
         {
@@ -708,9 +718,10 @@ public partial class ProfilesScreen
 
         void Reload(string? key, long gameId) => ShowXmb(profile!, key, gameId);
 
-        void ShowXmbOptions(Control opener)
+        InterfaceActionSet XmbActions(Control opener)
         {
             var actions = new List<(string Text, Action Run)>();
+            var organize = new List<(string Text, Action Run)>();
             if (InMusic())
             {
                 if (CurrentAlbum() is { } album)
@@ -730,8 +741,7 @@ public partial class ProfilesScreen
                         surface.GrabFocus();
                     }));
                 actions.Add((T("Apariencia…", "Appearance…"), () => ShowAppearance(opener)));
-                ShowShelfActionList(opener, actions, "XmbOptions", T("Opciones de la XMB", "XMB options"));
-                return;
+                return new InterfaceActionSet(actions, organize);
             }
             if (InVideos())
             {
@@ -742,26 +752,20 @@ public partial class ProfilesScreen
                 }
                 actions.Add((T("Preferencias de vídeo…", "Video preferences…"), () => ShowVideoPreferences(profile!, opener, () => { })));
                 actions.Add((T("Apariencia…", "Appearance…"), () => ShowAppearance(opener)));
-                ShowShelfActionList(opener, actions, "XmbOptions", T("Opciones de la XMB", "XMB options"));
-                return;
+                return new InterfaceActionSet(actions, organize);
             }
             var game = games.Count > 0 ? games[current] : null;
             var shown = categories.Count > 0 ? categories[category] : null;
             string? key = shown?.Key;
-            if (game is not null)
-                actions.Add((T("Inspeccionar caja", "Inspect case"), Inspect));
-            if (game is not null && !samples)
-                actions.Add((T("Vídeos…", "Videos…"), () => ShowVideoPicker(profile!, game, opener, WatchVideo,
-                    () => ShowGameVideos(profile!, game, ReturnToSelection()))));
             actions.Add((T("Apariencia…", "Appearance…"), () => ShowAppearance(opener)));
             actions.Add((T("Presentación…", "Presentation…"), () => ShowPresentation(opener)));
             if (game is not null)
-                actions.Add((T("Presentación de este juego…", "This game's presentation…"), () => ShowGamePresentation(opener, game)));
+                organize.Add((T("Presentación de este juego…", "This game's presentation…"), () => ShowGamePresentation(opener, game)));
             var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic && item.Id != shown?.Collection?.Id).ToArray();
             if (game is not null && manual.Length > 0)
-                actions.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, game, manual, () => Reload(key, game.Id))));
+                organize.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, game, manual, () => Reload(key, game.Id))));
             if (game is not null && shown?.Collection is { Automatic: false } from)
-                actions.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
+                organize.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
                 {
                     _database.UserCollections.Remove(from.Id, game.Id);
                     Reload(key, 0);
@@ -772,7 +776,7 @@ public partial class ProfilesScreen
                 actions.Add((T("Editar colección…", "Edit collection…"), () => ShowCollectionEditor(profileId, opener, collection, id => Reload(ShelfStore.CollectionKey(id), 0))));
                 actions.Add((T("Eliminar colección…", "Delete collection…"), () => ConfirmDeleteCollection(profileId, opener, collection, () => Reload(null, 0))));
             }
-            ShowShelfActionList(opener, actions, "XmbOptions", T("Opciones de la XMB", "XMB options"));
+            return new InterfaceActionSet(actions, organize);
         }
 
         void ShowAppearance(Control opener)

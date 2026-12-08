@@ -20,25 +20,12 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowInterfaceSelector(LauncherProfile profile, Control? opener)
-    {
-        var (dialog, body, open, cancel) = CreatePreferencesDialog("InterfaceSelector",
-            T("Cambiar de interfaz", "Switch interface"), opener);
-        open.Text = T("Abrir", "Open");
-        var choices = new OptionButton();
-        foreach (var choice in Interfaces.Where(choice => profile.Settings.Interfaces.HasFlag(choice)))
-            choices.AddItem(InterfaceName(choice), (int)choice);
-        choices.Select(0);
-        body.AddChild(choices);
-        open.Pressed += () =>
-        {
-            var selected = (LauncherInterface)choices.GetSelectedId();
-            dialog.Hide();
-            ShowInterface(profile, selected);
-        };
-        SetPreferencesFocus(open, cancel, choices);
-        OpenPreferencesDialog(dialog, new Vector2I(450, 240), choices);
-    }
+    /// <summary>
+    /// The stored version of a profile: interfaces rebuilt from a saved way back (after a game, a full screen or a
+    /// change of settings in the menu) use the current settings, not the ones they were first built with.
+    /// </summary>
+    private LauncherProfile FreshProfile(LauncherProfile profile) =>
+        _store.GetActiveProfile() is { } active && active.Id == profile.Id ? active : profile;
 
     private void ScheduleInterfaceTutorial(LauncherProfile active, LauncherInterface type, Control browser, Control opener, string name, string instructions)
     {

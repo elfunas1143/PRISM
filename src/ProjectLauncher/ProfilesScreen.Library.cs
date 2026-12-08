@@ -18,7 +18,7 @@ public partial class ProfilesScreen
         }
         ClearScreen();
         _interfaceShortcut = true;
-        Action close = returnTo ?? (() => ShowProfiles(active));
+        Action close = returnTo ?? (() => ReturnToLauncher(active));
         Action reopen = () => ShowLibrary(active, search, page, returnTo, source, personalFilter);
         _back = close;
         AddHeading(T("Biblioteca de juegos", "Game library"));
@@ -106,7 +106,7 @@ public partial class ProfilesScreen
         resources.Disabled = list.ItemCount == 0;
         list.ItemActivated += index => ShowTitleEditor(results.Entries[(int)index], reopen);
         var import = AddButton(T("Añadir juego", "Add game"), () => ShowImportMenu(reopen));
-        AddButton(returnTo is null ? T("Volver a perfiles", "Back to profiles") : T("Volver a la interfaz", "Back to interface"), close);
+        AddButton(T("Volver", "Back"), close);
         if (focusSearch)
             query.GrabFocus();
         else if (list.ItemCount > 0)

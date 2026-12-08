@@ -151,53 +151,7 @@ public partial class ProfilesScreen
         return true;
     }
 
-    // --- Universal menu ---------------------------------------------------------------------------------------
-
-    private void ShowUniversalMenu(LauncherProfile profile, Control? opener)
-    {
-        opener ??= GetViewport().GuiGetFocusOwner();
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("UniversalMenu", T("Menú universal", "Universal menu"), opener);
-        apply.Hide();
-        cancel.Text = T("Cerrar", "Close");
-        var buttons = new List<Button>();
-        void Item(string name, string text, Action open)
-        {
-            var button = new Button { Name = name, Text = text, Alignment = HorizontalAlignment.Left };
-            button.Pressed += () =>
-            {
-                dialog.Hide();
-                open();
-            };
-            body.AddChild(button);
-            buttons.Add(button);
-        }
-        // R1: what the shared toolbar offered lives here now, next to the switch of interface.
-        var front = FrontInterface();
-        if (front is not null)
-        {
-            Item("UniversalSearch", T("Buscar", "Search"), () => OpenSearch(front));
-            Item("UniversalLibrary", T("Biblioteca de juegos", "Game library"), () => ShowLibrary(profile, returnTo: front.ReturnToSelection()));
-            Item("UniversalMusic", T("Música", "Music"), () => ShowMusic(profile, front.ReturnToSelection()));
-            if (_interfaceOptions is { } options)
-                Item("UniversalInterfaceOptions", T($"Opciones de {InterfaceName(front.Type)}", $"{InterfaceName(front.Type)} options"),
-                    () => options(WindowLayer.CanTakeFocus(opener) ? opener : front.Surface));
-        }
-        Item("UniversalInterface", T("Cambiar de interfaz", "Switch interface"), () => ShowInterfaceSelector(profile, opener!));
-        Item("UniversalUser", T("Usuario y ajustes del launcher", "User and launcher settings"), () => ShowProfiles(profile));
-        Item("UniversalApps", T("Aplicaciones", "Applications"), () => ShowExternalApps(profile, opener));
-        Item("UniversalAudio", T("Audio", "Audio"), () => ShowAudioPanel(profile, opener));
-        // Suspended by the user in the redesign (R0): see LauncherFeatures.
-        if (LauncherFeatures.PerformanceMonitor)
-            Item("UniversalPerformance", T("Rendimiento", "Performance"), () => ShowPerformance(opener));
-        Item("UniversalMonitor", T("Monitor", "Monitor"), () => ShowMonitorChoice(opener));
-        Item("UniversalSettings", T("Ajustes de Windows", "Windows settings"), () => ShowWindowsSettings(profile, opener));
-        if (LauncherFeatures.CommunityContent)
-            Item("UniversalPackages", T("Contenido comunitario", "Community content"), () => ShowPackages(profile, opener));
-        Item("UniversalDesktop", T("Ir al escritorio", "Go to the desktop"), ShowDesktop);
-        Item("UniversalExit", T("Salir y energía", "Exit and power"), () => ShowExitMenu(opener));
-        SetFocusCycle([.. buttons, cancel]);
-        OpenPreferencesDialog(dialog, new Vector2I(480, 720), buttons[0]);
-    }
+    // --- Desktop ----------------------------------------------------------------------------------------------
 
     private void ShowDesktop()
     {
@@ -220,67 +174,19 @@ public partial class ProfilesScreen
         _ => T("Apagar", "Shut down")
     };
 
-    private void ShowExitMenu(Control? opener)
-    {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ExitMenu", T("Salir y energía", "Exit and power"), opener);
-        apply.Hide();
-        IReadOnlySet<PowerAction> available;
-        try
-        {
-            available = _windows.AvailablePowerActions();
-        }
-        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or System.ComponentModel.Win32Exception)
-        {
-            available = new HashSet<PowerAction> { PowerAction.CloseLauncher };
-        }
-        var buttons = new List<Button>();
-        foreach (var action in Enum.GetValues<PowerAction>().Where(available.Contains))
-        {
-            var button = new Button { Name = $"Exit{action}", Text = PowerName(action), Alignment = HorizontalAlignment.Left };
-            button.Pressed += () =>
-            {
-                dialog.Hide();
-                ConfirmPower(action, opener);
-            };
-            body.AddChild(button);
-            buttons.Add(button);
-        }
-        if (!available.Contains(PowerAction.Hibernate))
-            body.AddChild(new Label
-            {
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = T("Windows no ofrece hibernar en este equipo.", "Windows does not offer hibernation on this computer.")
-            });
-        SetFocusCycle([.. buttons, cancel]);
-        OpenPreferencesDialog(dialog, new Vector2I(420, 420), buttons[0]);
-    }
-
-    private void ConfirmPower(PowerAction action, Control? opener)
-    {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ExitConfirm", PowerName(action), opener);
-        apply.Name = "Apply";
-        apply.Text = PowerName(action);
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = action switch
-            {
-                PowerAction.CloseLauncher => T("¿Cerrar el launcher? El escritorio vuelve a mostrarse.", "Close the launcher? The desktop comes back."),
-                PowerAction.Sleep => T("¿Suspender el equipo?", "Put the computer to sleep?"),
-                PowerAction.Hibernate => T("¿Hibernar el equipo?", "Hibernate the computer?"),
-                PowerAction.Restart => T("¿Reiniciar el equipo? Guarda antes tu trabajo en otras aplicaciones.", "Restart the computer? Save your work in other applications first."),
-                _ => T("¿Apagar el equipo? Guarda antes tu trabajo en otras aplicaciones.", "Shut down the computer? Save your work in other applications first.")
-            }
-        });
-        apply.Pressed += () =>
-        {
-            dialog.Hide();
-            RunPower(action);
-        };
-        SetPreferencesFocus(apply, cancel);
+    private void ConfirmPower(PowerAction action, Control? opener) =>
         // Cancel first: a second press of Confirm never turns the computer off by accident.
-        OpenPreferencesDialog(dialog, new Vector2I(480, 240), cancel);
-    }
+        ShowConfirm("ExitConfirm", PowerName(action) + "?", action switch
+        {
+            PowerAction.CloseLauncher => T("Project Launcher se cerrará y volverá el escritorio. La música y las descargas en curso se detienen.",
+                "Project Launcher closes and the desktop comes back. Music and downloads in progress stop."),
+            PowerAction.Sleep => T("El equipo se suspenderá. Al volver, el launcher sigue donde estaba.", "The computer goes to sleep. On return, the launcher is where it was."),
+            PowerAction.Hibernate => T("El equipo hibernará. Al volver, el launcher sigue donde estaba.", "The computer hibernates. On return, the launcher is where it was."),
+            PowerAction.Restart => T("El equipo se reiniciará. Guarda antes tu trabajo en otras aplicaciones: lo que no esté guardado se perderá.",
+                "The computer restarts. Save your work in other applications first: anything unsaved is lost."),
+            _ => T("El equipo se apagará. Guarda antes tu trabajo en otras aplicaciones: lo que no esté guardado se perderá.",
+                "The computer shuts down. Save your work in other applications first: anything unsaved is lost.")
+        }, PowerName(action), () => RunPower(action), opener);
 
     private void RunPower(PowerAction action)
     {
@@ -356,23 +262,7 @@ public partial class ProfilesScreen
         {
             if (Selected() is not { } app)
                 return;
-            if (!File.Exists(app.Path) && _startApp == StartExternalApp)
-            {
-                status.Text = T("El programa ya no está en su ruta.", "The program is no longer at its path.");
-                return;
-            }
-            try
-            {
-                _startApp(app);
-                status.Text = T($"Se abrió {app.Name}.", $"{app.Name} opened.");
-                _awaitingReturn = true;
-                _music.SuspendForGame();
-                UpdateRenderState();
-            }
-            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
-            {
-                status.Text = T($"No se pudo abrir: {error.Message}", $"It could not open: {error.Message}");
-            }
+            status.Text = LaunchExternalApp(app) ?? T($"Se abrió {app.Name}.", $"{app.Name} opened.");
         };
         add.Pressed += () =>
         {
@@ -384,20 +274,37 @@ public partial class ProfilesScreen
             if (Selected() is not { } app)
                 return;
             dialog.Hide();
-            var (confirm, confirmBody, yes, no) = CreatePreferencesDialog("ExternalAppRemoveConfirm", T("Quitar aplicación", "Remove application"), opener);
-            yes.Text = T("Quitar", "Remove");
-            confirmBody.AddChild(new Label { Text = T($"¿Quitar {app.Name} de la lista? El programa no se borra.", $"Remove {app.Name} from the list? The program is not deleted.") });
-            yes.Pressed += () =>
-            {
-                _database.Apps.Remove(app.Id);
-                confirm.Hide();
-                ShowExternalApps(profile, opener);
-            };
-            SetPreferencesFocus(yes, no);
-            OpenPreferencesDialog(confirm, new Vector2I(460, 220), no);
+            ShowConfirm("ExternalAppRemoveConfirm", T("¿Quitar la aplicación?", "Remove the application?"),
+                T($"{app.Name} se quitará de la lista de Project Launcher. El programa no se desinstala ni se borra.",
+                  $"{app.Name} is removed from Project Launcher's list. The program is not uninstalled or deleted."),
+                T("Quitar", "Remove"), () =>
+                {
+                    _database.Apps.Remove(app.Id);
+                    ShowExternalApps(profile, opener);
+                }, opener);
         };
         SetPreferencesFocus(apply, cancel, add, remove);
         OpenPreferencesDialog(dialog, new Vector2I(560, 520), apps.Count == 0 ? add : list);
+    }
+
+    /// <summary>Opens an external application; returns why it could not, or null when it opened.</summary>
+    private string? LaunchExternalApp(ExternalApp app)
+    {
+        if (!File.Exists(app.Path) && _startApp == StartExternalApp)
+            return T("El programa ya no está en su ruta.", "The program is no longer at its path.");
+        try
+        {
+            _startApp(app);
+            _awaitingReturn = true;
+            _music.SuspendForGame();
+            UpdateRenderState();
+            return null;
+        }
+        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            GD.PushWarning($"External application failed ({error.GetType().Name}).");
+            return T($"No se pudo abrir: {error.Message}", $"It could not open: {error.Message}");
+        }
     }
 
     private void ShowAddExternalApp(LauncherProfile profile, Control? opener)

@@ -1,50 +1,84 @@
 using Godot;
 
+/// <summary>
+/// The universal floating windows (R2): one look inspired by the PlayStation 5 whatever interface is underneath, a
+/// rounded dark panel over the dimmed and blurred interface, sized to its content inside the window, with a fade in
+/// (180 ms) and out (150 ms). Every window goes through the common window layer of R1 (order, focus, input).
+/// </summary>
 public partial class ProfilesScreen
 {
+    /// <summary>The parts of a universal window, for windows that need more than a title, a body and two buttons.</summary>
+    private sealed record UniversalWindow(PopupPanel Dialog, VBoxContainer Frame, HBoxContainer Header, Label Title,
+        ScrollContainer Scroll, VBoxContainer Body, HBoxContainer Actions, Button Apply, Button Cancel);
+
+    private const string WindowMaximumMeta = "universal_maximum";
+    private const string WindowFrameMeta = "universal_window";
+
     /// <param name="over">
-    /// A window that stays open under this one (a secondary window, R1). The new window is its child, so the engine
-    /// does not close the first one when the second takes the focus, and Back returns to it.
+    /// A window that stays open under this one (a secondary window, R1). Without it, a window opened while another is
+    /// open nests over the active one, so the first keeps its state and Back returns to it (R2).
     /// </param>
     private (PopupPanel Dialog, VBoxContainer Body, Button Apply, Button Cancel) CreatePreferencesDialog(
         string name, string title, Control? opener, Window? over = null)
     {
-        // Universal windows have one style whatever interface is under them (R1; final design in R2).
-        var dialog = new PopupPanel { Name = name, Exclusive = true, Transient = true, WrapControls = false,
-            Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast) };
+        var window = CreateUniversalWindow(name, title, opener, over);
+        return (window.Dialog, window.Body, window.Apply, window.Cancel);
+    }
+
+    private UniversalWindow CreateUniversalWindow(string name, string title, Control? opener, Window? over = null)
+    {
+        var dialog = new PopupPanel
+        {
+            Name = name, Exclusive = true, Transient = true, WrapControls = false, Transparent = true, TransparentBg = true,
+            Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
+        };
         _windowLayer.Declare(dialog, opener);
-        var bounds = new Control();
-        var margin = new MarginContainer();
+        var bounds = new Control { Name = "Bounds" };
+        var panel = new PanelContainer { Name = "Panel", ThemeTypeVariation = "UniversalPanel" };
+        var margin = new MarginContainer { Name = "Margin" };
+        int pad = Math.Max(16, (Theme?.DefaultFontSize ?? 16) + 4);
         foreach (string edge in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride($"margin_{edge}", 16);
-        var frame = new VBoxContainer();
-        frame.AddThemeConstantOverride("separation", 10);
-        frame.AddChild(new Label { Text = title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+            margin.AddThemeConstantOverride($"margin_{edge}", pad);
+        var frame = new VBoxContainer { Name = "Frame" };
+        frame.AddThemeConstantOverride("separation", 12);
+        var header = new HBoxContainer { Name = "Header" };
+        header.AddThemeConstantOverride("separation", 14);
+        var heading = new Label { Name = "Heading", Text = title, ThemeTypeVariation = "UniversalHeader", AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center };
+        header.AddChild(heading);
+        frame.AddChild(header);
         var scroll = new ScrollContainer
         {
+            Name = "Scroll",
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
             SizeFlagsVertical = SizeFlags.ExpandFill,
             FollowFocus = true,
             FocusMode = FocusModeEnum.None
         };
-        var body = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var body = new VBoxContainer { Name = "Body", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        body.AddThemeConstantOverride("separation", 8);
         scroll.AddChild(body);
         frame.AddChild(scroll);
 
-        var actions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+        var actions = new HBoxContainer { Name = "Actions", Alignment = BoxContainer.AlignmentMode.End };
+        actions.AddThemeConstantOverride("separation", 10);
         var cancel = new Button { Name = "Cancel", Text = T("Cancelar", "Cancel") };
         var apply = new Button { Name = "Apply", Text = T("Aplicar", "Apply") };
         actions.AddChild(cancel);
         actions.AddChild(apply);
         frame.AddChild(actions);
         margin.AddChild(frame);
-        bounds.AddChild(margin);
+        panel.AddChild(margin);
+        bounds.AddChild(panel);
         dialog.AddChild(bounds);
+        over ??= _windowLayer.Active is { Visible: true } active && IsInstanceValid(active) && !active.IsQueuedForDeletion() ? active : null;
         if (over is not null && IsInstanceValid(over) && over.Visible)
             over.AddChild(dialog);
         else
             AddChild(dialog);
-        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var parts = new UniversalWindow(dialog, frame, header, heading, scroll, body, actions, apply, cancel);
+        _universalWindows[dialog.GetInstanceId()] = parts;
 
         cancel.Pressed += dialog.Hide;
         dialog.WindowInput += input =>
@@ -56,22 +90,113 @@ public partial class ProfilesScreen
                 dialog.Hide();
             }
         };
+        dialog.AboutToPopup += () => FadeWindowIn(bounds);
         dialog.PopupHide += () =>
         {
+            _universalWindows.Remove(dialog.GetInstanceId());
+            LeaveAfterimage(dialog, bounds);
             dialog.QueueFree();
             // The common layer validates the opener: a row, a hidden or a freed control hands the focus elsewhere.
             if (opener is not null && IsInstanceValid(opener) && opener.IsInsideTree())
                 RestoreFocus(opener);
         };
-        return (dialog, body, apply, cancel);
+        return parts;
     }
+
+    private readonly Dictionary<ulong, UniversalWindow> _universalWindows = [];
 
     private void OpenPreferencesDialog(PopupPanel dialog, Vector2I maximum, Control initialFocus)
     {
+        dialog.SetMeta(WindowMaximumMeta, maximum);
         var viewport = GetWindow().Size;
         var size = new Vector2I(Mathf.Clamp(viewport.X - 24, 1, maximum.X), Mathf.Clamp(viewport.Y - 24, 1, maximum.Y));
         dialog.PopupOnParent(new Rect2I((viewport - size) / 2, size));
         initialFocus.GrabFocus();
+        // The size of wrapped text is known once laid out at the final width: the window then shrinks to its content.
+        Callable.From(() => FitWindow(dialog)).CallDeferred();
+        GetTree().CreateTimer(0.05).Timeout += () => FitWindow(dialog);
+    }
+
+    /// <summary>
+    /// Sizes a universal window to its content within its maximum and the window of the launcher, centred: few options
+    /// make a small window, long contents scroll. Called again when the launcher window changes size.
+    /// </summary>
+    private void FitWindow(PopupPanel dialog)
+    {
+        if (!IsInstanceValid(dialog) || !dialog.Visible || !_universalWindows.TryGetValue(dialog.GetInstanceId(), out var parts))
+            return;
+        var maximum = dialog.HasMeta(WindowMaximumMeta) ? dialog.GetMeta(WindowMaximumMeta).AsVector2I() : dialog.Size;
+        var viewport = GetWindow().Size;
+        int width = Mathf.Clamp(viewport.X - 24, 1, Math.Max(maximum.X, ScaledWidth(maximum.X)));
+        float chrome = dialog.Size.Y - parts.Scroll.Size.Y;
+        float needed = chrome + parts.Body.GetCombinedMinimumSize().Y;
+        int height = Mathf.Clamp((int)Math.Ceiling(needed), 1, Math.Min(viewport.Y - 24, Math.Max(maximum.Y, (int)chrome + 60)));
+        var size = new Vector2I(width, height);
+        var position = (viewport - size) / 2;
+        if (dialog.Size != size || dialog.Position != position)
+        {
+            dialog.Size = size;
+            dialog.Position = position;
+        }
+    }
+
+    /// <summary>Widths given for the reference text size grow with larger text, so nothing is cut at 4K or large text.</summary>
+    private int ScaledWidth(int width)
+    {
+        int font = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
+        return (int)Math.Round(width * Math.Max(1f, font / 16f));
+    }
+
+    /// <summary>Keeps the open universal windows centred and inside the launcher window when it changes size.</summary>
+    private void FitOpenWindows()
+    {
+        foreach (var parts in _universalWindows.Values.ToArray())
+            FitWindow(parts.Dialog);
+        LayoutUniversalMenu();
+    }
+
+    private void FadeWindowIn(Control content)
+    {
+        double seconds = UniversalMotion.Scaled(UniversalMotion.WindowOpen, _display.ReduceMotion);
+        if (seconds <= 0)
+        {
+            content.Modulate = Colors.White;
+            return;
+        }
+        content.Modulate = new Color(1, 1, 1, 0);
+        content.CreateTween().TweenProperty(content, "modulate:a", 1f, seconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+    }
+
+    /// <summary>
+    /// A closed window fades out (150 ms): its content moves, untouchable, to a layer above the interface where it
+    /// fades and is freed. The window itself is already gone, so the focus and the input are back at once.
+    /// </summary>
+    private void LeaveAfterimage(Window dialog, Control content)
+    {
+        double seconds = UniversalMotion.Scaled(UniversalMotion.WindowClose, _display.ReduceMotion);
+        if (seconds <= 0 || !IsInsideTree() || !IsInstanceValid(content) || content.GetParent() != dialog || _afterimages is null)
+            return;
+        // A live scene (a 3D preview, a video) or an inner window is not moved: it would leave and enter the tree again
+        // and its own clean-up would run twice. Those windows just close at once.
+        if (content.FindChildren("*", "SubViewportContainer", owned: false).Count > 0 || content.FindChildren("*", "Window", owned: false)
+                .OfType<Window>().Any(window => window is not PopupMenu))
+            return;
+        var ghost = new Control
+        {
+            Name = "WindowAfterimage", MouseFilter = MouseFilterEnum.Ignore, ProcessMode = ProcessModeEnum.Disabled,
+            Theme = dialog.Theme, Position = dialog.Position, Size = dialog.Size, FocusMode = FocusModeEnum.None
+        };
+        dialog.RemoveChild(content);
+        foreach (var control in content.FindChildren("*", "Control", owned: false).OfType<Control>().Prepend(content))
+        {
+            control.MouseFilter = MouseFilterEnum.Ignore;
+            control.FocusMode = FocusModeEnum.None;
+        }
+        ghost.AddChild(content);
+        _afterimages.AddChild(ghost);
+        var tween = _afterimages.CreateTween();
+        tween.TweenProperty(ghost, "modulate:a", 0f, seconds).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+        tween.TweenCallback(Callable.From(ghost.QueueFree));
     }
 
     private static void SetPreferencesFocus(Button apply, Button cancel, params BaseButton[] fields)
@@ -90,5 +215,61 @@ public partial class ProfilesScreen
             element.FocusNeighborTop = element.FocusPrevious = element.GetPathTo(route[(index + route.Count - 1) % route.Count]);
             element.FocusNeighborBottom = element.FocusNext = element.GetPathTo(route[(index + 1) % route.Count]);
         }
+    }
+
+    // --- Backdrop -------------------------------------------------------------------------------------------------
+
+    private CanvasLayer? _backdropLayer;
+    private UniversalBackdrop? _backdrop;
+    private CanvasLayer? _afterimages;
+    private CanvasLayer? _hintLayer;
+    private bool _backdropShown;
+
+    /// <summary>
+    /// Windows that preview their changes on the interface (lighting, room, waves, television) keep it visible: only
+    /// a light dimming, no blur, while they are the active window.
+    /// </summary>
+    private static readonly HashSet<string> LiveWindows =
+    [
+        "ShelfLighting", "ShelfRoom", "ShelfCabinet", "ShelfTelevision", "XmbAppearance", "XmbPresentation", "XmbGamePresentation",
+        "AppearancePreview", "InterfacePreview"
+    ];
+
+    private void InitializeBackdrop()
+    {
+        // Above the interfaces and the video player (40), below the windows, which the engine draws above every layer.
+        _backdropLayer = new CanvasLayer { Name = "UniversalBackdropLayer", Layer = 45 };
+        AddChild(_backdropLayer);
+        _backdrop = new UniversalBackdrop();
+        _backdropLayer.AddChild(_backdrop);
+        _backdrop.Clicked += () =>
+        {
+            if (_menu is { } menu && _windowLayer.Active == menu.Dialog)
+                CloseUniversalMenu();
+        };
+        _afterimages = new CanvasLayer { Name = "WindowAfterimages", Layer = 47 };
+        AddChild(_afterimages);
+        GetViewport().SizeChanged += FitOpenWindows;
+    }
+
+    /// <summary>The backdrop follows the windows: one blur for any number of nested windows.</summary>
+    private void UpdateBackdrop()
+    {
+        if (_backdrop is null)
+            return;
+        var active = _windowLayer.Active;
+        bool menu = _menu is { } open && active == open.Dialog;
+        bool shown = active is not null && !LiveWindows.Contains(active.Name);
+        double seconds = UniversalMotion.Scaled(shown ? menu ? UniversalMotion.MenuOpen : UniversalMotion.WindowOpen
+            : UniversalMotion.WindowClose, _display.ReduceMotion);
+        if (shown != _backdropShown)
+        {
+            _backdropShown = shown;
+            _backdrop.FadeTo(shown, seconds, _display.HighContrast);
+        }
+        // The hints stay readable above the blur while a window is open; the menu shows its own.
+        if (_hintLayer is not null)
+            _hintLayer.Layer = active is not null ? 46 : 5;
+        _hintBar.Visible = !menu;
     }
 }

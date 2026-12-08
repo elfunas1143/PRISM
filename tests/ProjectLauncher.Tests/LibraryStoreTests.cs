@@ -126,6 +126,24 @@ public sealed class LibraryStoreTests : IDisposable
     }
 
     [Fact]
+    public void RemovingAGameTakesItsLibraryDataButNotTheOtherGames()
+    {
+        var database = new LauncherDatabase(Database);
+        long profile = database.Profiles.CreateAndActivate("P", new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        database.Library.ImportMany([new GameImport(GameSource.Cloud, "https://example.test/a", "PC", Title: "A"),
+            new GameImport(GameSource.Cloud, "https://example.test/b", "PC", Title: "B")]);
+        var games = database.Library.ListAll(profile);
+        long removed = games.Single(game => game.Title == "A").Id;
+        database.Library.SavePersonalDetails(profile, removed, new PersonalGameDetails(Favorite: true));
+
+        database.Library.Remove(removed);
+
+        Assert.Equal(["B"], database.Library.ListAll(profile).Select(game => game.Title));
+        Assert.Equal(new PersonalGameDetails(), database.Library.GetPersonalDetails(profile, removed));
+        Assert.Throws<KeyNotFoundException>(() => database.Library.Remove(removed));
+    }
+
+    [Fact]
     public void PaginationAndTitleSearchHaveStableResults()
     {
         var library = new LauncherDatabase(Database).Library;

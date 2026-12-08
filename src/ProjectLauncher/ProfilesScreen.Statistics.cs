@@ -8,7 +8,7 @@ public partial class ProfilesScreen
     private void ShowStatistics(LauncherProfile active)
     {
         ClearScreen();
-        _back = () => ShowProfiles(active);
+        _back = () => ReturnToLauncher(active);
         AddHeading(T("Estadísticas de juego", "Game statistics"));
         _content.AddChild(new Label { Text = T($"Perfil · {active.Name}", $"Profile · {active.Name}") });
         var list = new ItemList
@@ -56,7 +56,7 @@ public partial class ProfilesScreen
         bool shown = list.IsInsideTree();
         if (!shown)
             list.Free();
-        var back = AddButton(T("Volver", "Back"), () => ShowProfiles(active));
+        var back = AddButton(T("Volver", "Back"), () => ReturnToLauncher(active));
         if (shown && list.ItemCount > 0)
         {
             list.FocusNeighborBottom = list.FocusNext = list.GetPathTo(back);

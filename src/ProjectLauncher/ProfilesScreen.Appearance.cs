@@ -143,7 +143,11 @@ public partial class ProfilesScreen
                 opener.GrabFocus();
             }
         };
-        AddChild(dialog);
+        // R2: over an open universal window (the menu) it nests as its child, like the universal windows.
+        if (_windowLayer.Active is { Visible: true } over)
+            over.AddChild(dialog);
+        else
+            AddChild(dialog);
         Button apply = dialog.GetOkButton();
         Button cancel = dialog.GetCancelButton();
         Control[] focusOrder = [presets, text, fps, contrast, reducedMotion, apply, cancel];

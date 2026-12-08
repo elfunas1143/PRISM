@@ -1,0 +1,173 @@
+using Godot;
+
+/// <summary>What a universal row shows after its text: nothing, a submenu arrow or the mark of the current choice.</summary>
+public enum RowTrail { None, Submenu, Current }
+
+/// <summary>
+/// One option of the universal menus and windows (R2): an icon on the left, the name, an optional short description
+/// below it, and a submenu arrow or a check on the right. It is a button, so the controller, the keyboard and the mouse
+/// work as everywhere else; the selection highlight is drawn by <see cref="SelectionIndicator"/>.
+/// </summary>
+public sealed partial class UniversalRow : Button
+{
+    private readonly MarginContainer _margin = new() { MouseFilter = MouseFilterEnum.Ignore };
+    private readonly TextureRect _icon = new()
+    {
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter
+    };
+    private readonly TextureRect _trail = new()
+    {
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter
+    };
+    // One line each, trimmed with an ellipsis when too long: a wrapping label reports no height until it has a width,
+    // and the rows of a list then collapse on top of each other.
+    private readonly Label _title = new()
+    {
+        Name = "Title", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        SizeFlagsHorizontal = SizeFlags.ExpandFill
+    };
+    private readonly Label _description = new()
+    {
+        Name = "Description", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+        SizeFlagsHorizontal = SizeFlags.ExpandFill
+    };
+    private string _iconName;
+    private RowTrail _trailKind;
+
+    public UniversalRow(string name, string icon, string title, string? description = null, RowTrail trail = RowTrail.None)
+    {
+        Name = name;
+        _iconName = icon;
+        _trailKind = trail;
+        ThemeTypeVariation = "UniversalRow";
+        Alignment = HorizontalAlignment.Left;
+        ClipText = false;
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        words.AddThemeConstantOverride("separation", 0);
+        words.AddChild(_title);
+        words.AddChild(_description);
+        row.AddChild(_icon);
+        row.AddChild(words);
+        row.AddChild(_trail);
+        _margin.AddChild(row);
+        AddChild(_margin, false, InternalMode.Front);
+        Title = title;
+        Description = description;
+        _margin.MinimumSizeChanged += FitContent;
+    }
+
+    /// <summary>The visible name of the option.</summary>
+    public string Title
+    {
+        get => _title.Text;
+        set
+        {
+            _title.Text = value;
+            UpdateAccessibleName();
+        }
+    }
+
+    public string? Description
+    {
+        get => _description.Visible ? _description.Text : null;
+        set
+        {
+            _description.Text = value ?? "";
+            _description.Visible = !string.IsNullOrWhiteSpace(value);
+            UpdateAccessibleName();
+        }
+    }
+
+    public string IconName
+    {
+        get => _iconName;
+        set
+        {
+            _iconName = value;
+            RefreshLook();
+        }
+    }
+
+    public RowTrail Trail
+    {
+        get => _trailKind;
+        set
+        {
+            _trailKind = value;
+            RefreshLook();
+        }
+    }
+
+    /// <summary>Destructive options (delete, remove) read in a warm red, so they are never mistaken for safe ones.</summary>
+    public bool Destructive { get; set; }
+
+    public override void _Ready()
+    {
+        _margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        RefreshLook();
+    }
+
+    public override void _Notification(int what)
+    {
+        if (what == NotificationThemeChanged)
+            RefreshLook();
+    }
+
+    /// <summary>
+    /// A Button measures only its own text, and its engine code does not ask <c>_GetMinimumSize</c>; the row's content
+    /// is a child, so its height is passed on as the custom minimum, or the rows of a list collapse into one line.
+    /// </summary>
+    private void FitContent()
+    {
+        var needed = _margin.GetCombinedMinimumSize();
+        if (!Mathf.IsEqualApprox(CustomMinimumSize.Y, needed.Y))
+            CustomMinimumSize = new Vector2(CustomMinimumSize.X, needed.Y);
+    }
+
+    private void UpdateAccessibleName() =>
+        AccessibilityName = string.IsNullOrWhiteSpace(_description.Text) || !_description.Visible ? _title.Text : $"{_title.Text}. {_description.Text}";
+
+    private void RefreshLook()
+    {
+        if (!IsInsideTree())
+            return;
+        int size = GetThemeFontSize("font_size", "UniversalRow");
+        if (size <= 0)
+            size = GetThemeDefaultFontSize();
+        int pad = Math.Max(6, size / 2);
+        foreach (string side in new[] { "left", "right" })
+            _margin.AddThemeConstantOverride($"margin_{side}", pad + 4);
+        foreach (string side in new[] { "top", "bottom" })
+            _margin.AddThemeConstantOverride($"margin_{side}", pad);
+        int iconSize = (int)Math.Round(size * 1.45);
+        _icon.Texture = UniversalIcons.Get(_iconName, iconSize);
+        _icon.CustomMinimumSize = new Vector2(iconSize, iconSize);
+        int trailSize = (int)Math.Round(size * 1.1);
+        _trail.Texture = _trailKind switch
+        {
+            RowTrail.Submenu => UniversalIcons.Get("chevron", trailSize),
+            RowTrail.Current => UniversalIcons.Get("check", trailSize),
+            _ => null
+        };
+        _trail.CustomMinimumSize = _trailKind == RowTrail.None ? Vector2.Zero : new Vector2(trailSize, trailSize);
+        _trail.Visible = _trailKind != RowTrail.None;
+        ((HBoxContainer)_margin.GetChild(0)).AddThemeConstantOverride("separation", pad + 6);
+        var text = GetThemeColor("font_color", "UniversalRow");
+        var dim = GetThemeColor("font_disabled_color", "UniversalRow");
+        if (Destructive)
+            text = new Color("#ff8a80");
+        _title.AddThemeColorOverride("font_color", Disabled ? dim : text);
+        _title.AddThemeFontSizeOverride("font_size", size);
+        _description.AddThemeColorOverride("font_color", dim);
+        _description.AddThemeFontSizeOverride("font_size", Math.Max(11, (int)Math.Round(size * 0.78)));
+        _icon.Modulate = Disabled ? new Color(1, 1, 1, 0.4f) : Destructive ? new Color("#ff8a80") : Colors.White;
+        _trail.Modulate = new Color(1, 1, 1, 0.7f);
+        FitContent();
+    }
+
+    /// <summary>Call after changing <see cref="BaseButton.Disabled"/> so the text dims.</summary>
+    public void Refresh() => RefreshLook();
+}

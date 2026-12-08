@@ -99,7 +99,7 @@ public partial class ProfilesScreen
     private void ShowDownloads(LauncherProfile active, Action? returnTo = null)
     {
         ClearScreen();
-        Action close = returnTo ?? (() => ShowProfiles(active));
+        Action close = returnTo ?? (() => ReturnToLauncher(active));
         _back = close;
         AddHeading(T("Descargas de recursos", "Resource downloads"));
         var list = new ItemList { AccessibilityName = T("Descargas de recursos", "Resource downloads"), CustomMinimumSize = new Vector2(0, 210) };

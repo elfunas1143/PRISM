@@ -64,10 +64,11 @@ public partial class ProfilesScreen : CenterContainer
             ShowMusicQuickMenu(listener);
             return;
         }
-        if (input.IsActionPressed("launcher_interfaces") && _interfaceShortcut && _store.GetActiveProfile() is { } profile)
+        // R2: the alternative keys open the universal menu at a section: F2 (interfaces) and F1 (settings).
+        if (input.IsActionPressed("launcher_interfaces") && _back is not null && _store.GetActiveProfile() is { } profile)
         {
             GetViewport().SetInputAsHandled();
-            ShowInterfaceSelector(profile, GetViewport().GuiGetFocusOwner());
+            ShowUniversalMenu(profile, GetViewport().GuiGetFocusOwner(), "interfaces");
             return;
         }
         if (_back is null)
@@ -75,7 +76,7 @@ public partial class ProfilesScreen : CenterContainer
         if (input.IsActionPressed("launcher_menu") && _store.GetActiveProfile() is { } active)
         {
             GetViewport().SetInputAsHandled();
-            ShowProfiles(active);
+            ShowUniversalMenu(active, GetViewport().GuiGetFocusOwner(), "settings");
         }
         else if (input.IsActionPressed("ui_cancel"))
         {
@@ -129,8 +130,11 @@ public partial class ProfilesScreen : CenterContainer
         {
             // R1: development builds share the repository's user-data folder; distributed builds keep data next to
             // the program; PROJECT_LAUNCHER_DATA points tests and measurements to throwaway folders.
-            var location = DataLocations.Resolve(OS.GetExecutablePath(), System.Environment.GetEnvironmentVariable(DataLocations.OverrideVariable));
-            if (DataLocations.IsAutomatedRun(OS.GetCmdlineUserArgs()) && location.Kind != DataLocationKind.Override)
+            // R2: installed builds keep their data in the local application data (the installer leaves a marker).
+            var location = DataLocations.Resolve(OS.GetExecutablePath(), System.Environment.GetEnvironmentVariable(DataLocations.OverrideVariable),
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData),
+                System.Environment.GetEnvironmentVariable(DataLocations.LocalAppDataVariable));
+            if (DataLocations.IsAutomatedRun(OS.GetCmdlineUserArgs()) && !location.Throwaway)
             {
                 GD.PushError($"Automatic checks need a throwaway data folder in PROJECT_LAUNCHER_DATA; the user's library is never used (data folder: {location.Kind}).");
                 GetTree().Quit(2);
@@ -140,6 +144,12 @@ public partial class ProfilesScreen : CenterContainer
             {
                 MigrateUserData(location, OS.GetCmdlineUserArgs().ElementAtOrDefault(migrate + 1));
                 return;
+            }
+            // An installation from before R2 kept the data next to the program: it is copied once, checked, and kept.
+            if (DataLocations.NeedsLegacyMove(location))
+            {
+                var moved = DataLocations.MoveLegacyData(location)!;
+                GD.Print($"Installed data moved to the local application data: {moved.Files} file(s), schema {moved.SchemaVersion}.");
             }
             string directory = location.DataDirectory;
             _dataLocation = location;
@@ -160,13 +170,14 @@ public partial class ProfilesScreen : CenterContainer
             InitializeControls();
             StartBackgroundWork();
             var active = _store.GetActiveProfile();
-            if (active is null)
+            // R2: the first run opens the setup wizard; later runs open the profile selector, even with one profile.
+            if (_store.ListProfiles().Count == 0)
             {
                 ApplyAppearance(DisplayPreferences.Default);
                 ShowEditor();
             }
             else
-                ShowStartupInterface(active);
+                ShowProfileSelector();
 
             if (OS.GetCmdlineUserArgs().Contains("--controller-smoke") && active is null
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
@@ -193,6 +204,10 @@ public partial class ProfilesScreen : CenterContainer
 
             if (OS.GetCmdlineUserArgs().Contains("--startup-smoke"))
             {
+                // What a start shows with this data (counts only, no names): the wizard on a first run, else the selector.
+                var shown = _store.GetActiveProfile();
+                GD.Print($"Startup screen: {(_interfaceBrowser?.Name.ToString() ?? "ProfileEditor")}; profiles: {_store.ListProfiles().Count}; "
+                    + $"games: {(shown is null ? 0 : _library.ListAll(shown.Id).Count)}.");
                 GD.Print("PROJECT_LAUNCHER_STARTUP_OK");
                 GetTree().Quit();
             }
@@ -236,75 +251,13 @@ public partial class ProfilesScreen : CenterContainer
         }
     }
 
-    private void ShowProfiles(LauncherProfile active)
+    /// <summary>
+    /// The profile editor. Without a profile and a way back it is the first-run wizard, with the general setup
+    /// (metadata, restoring a backup); a new profile from the selector or the menu only asks for the profile's own data.
+    /// </summary>
+    private void ShowEditor(LauncherProfile? editing = null, LauncherProfile? previous = null, bool repeat = false, Action? back = null)
     {
-        _language = active.Settings.Language;
-        ApplyAppearance(active.Settings.Display);
-        _back = null;
-        ClearScreen();
-        _interfaceShortcut = true;
-        var title = new Label { Text = T("Perfiles locales", "Local profiles") };
-        title.AddThemeFontSizeOverride("font_size", HeadingSize);
-        _content.AddChild(title);
-        _content.AddChild(new Label { Text = T("Perfil activo", "Active profile") });
-        var picker = new OptionButton();
-        foreach (var profile in _store.ListProfiles())
-        {
-            picker.AddItem(profile.Name);
-            int index = picker.ItemCount - 1;
-            picker.SetItemMetadata(index, profile.Id);
-            if (profile.Id == active.Id)
-                picker.Select(index);
-        }
-
-        _content.AddChild(picker);
-        _content.AddChild(new Label { Text = T("Interfaz de inicio guardada", "Saved startup interface") + " · " + InterfaceName(active.Settings.StartupInterface) });
-        var errorLabel = new Label();
-        picker.ItemSelected += index =>
-        {
-            try
-            {
-                _store.Activate(picker.GetItemMetadata((int)index).AsInt64());
-                // Listening belongs to a profile: the new profile starts silent with its own player settings.
-                _music.Stop();
-                _music.LoadPreferences();
-                ShowStartupInterface(_store.GetActiveProfile()!);
-            }
-            catch (Exception error)
-            {
-                GD.PushError($"Profile activation failed ({error.GetType().Name}).");
-                errorLabel.Text = T("No se pudo cambiar de perfil.", "Could not switch profiles.");
-                picker.Select(Enumerable.Range(0, picker.ItemCount).First(i => picker.GetItemMetadata(i).AsInt64() == active.Id));
-            }
-        };
-        var switchInterface = new Button { Text = T("Cambiar de interfaz", "Switch interface") };
-        switchInterface.Pressed += () => ShowInterfaceSelector(active, switchInterface);
-        _content.AddChild(switchInterface);
-        AddButton(T("Biblioteca de juegos", "Game library"), () => ShowLibrary(active));
-        AddButton(T("Emuladores", "Emulators"), () => ShowEmulators(active));
-        AddButton(T("Estadísticas de juego", "Game statistics"), () => ShowStatistics(active));
-        AddButton(T("Nuevo perfil", "New profile"), () => ShowEditor(previous: active));
-        AddButton(T("Ajustes del perfil", "Profile settings"), () => ShowEditor(editing: active, previous: active));
-        AddButton(T("Repetir asistente", "Run setup again"), () => ShowEditor(editing: active, previous: active, repeat: true));
-        AddButton(T("Controles", "Controls"), () => ShowControls(active));
-        AddButton(T("Respaldo y restablecimiento", "Backup and reset"), () => ShowDataTools(active));
-        AddButton(T("Almacenamiento", "Storage"), () => ShowStorage(active));
-        AddButton(T("Descargas de recursos", "Resource downloads"), () => ShowDownloads(active));
-        var artworkRegion = new Button { Text = T("Región del arte", "Artwork region") };
-        _content.AddChild(artworkRegion);
-        artworkRegion.Pressed += () => ShowArtworkRegion(null, artworkRegion);
-        var provider = new Button { Text = T("Fuentes de metadatos", "Metadata sources") };
-        provider.Pressed += () => ShowMetadataPreferences(_database.Metadata.Preferences,
-            preferences => _database.Metadata.Preferences = preferences, provider);
-        _content.AddChild(provider);
-        AddButton(T("Acerca de", "About"), () => ShowAbout(active));
-        _content.AddChild(errorLabel);
-        AddExit();
-        picker.GrabFocus();
-    }
-
-    private void ShowEditor(LauncherProfile? editing = null, LauncherProfile? previous = null, bool repeat = false)
-    {
+        bool newProfile = editing is null && (previous is not null || back is not null);
         ClearScreen();
         var settings = editing?.Settings ?? new ProfileSettings(_language, LauncherInterface.Grid, LauncherInterface.Grid);
         _language = settings.Language;
@@ -344,10 +297,11 @@ public partial class ProfilesScreen : CenterContainer
         var storage = new Button();
         storage.Pressed += () => ShowResourcePreferences(editing, EnabledInterfaces(), resourceSettings,
             value => resourceSettings = value, storage);
-        var restore = new Button { Visible = previous is null || repeat };
+        provider.Visible = !newProfile;
+        var restore = new Button { Visible = !newProfile && (previous is null || repeat) };
         restore.Pressed += () => ShowDataTools(previous);
         var save = new Button();
-        var back = new Button { Visible = previous is not null };
+        var backButton = new Button { Visible = previous is not null || back is not null };
 
         _content.AddChild(title);
         _content.AddChild(languageLabel);
@@ -369,12 +323,13 @@ public partial class ProfilesScreen : CenterContainer
         _content.AddChild(status);
         _content.AddChild(save);
         _content.AddChild(restore);
-        _content.AddChild(back);
+        _content.AddChild(backButton);
         var exit = AddExit();
 
         void RefreshText()
         {
-            title.Text = editing is null || repeat ? T("Configura tu perfil", "Set up your profile") : T("Ajustes del perfil", "Profile settings");
+            title.Text = newProfile ? T("Nuevo perfil", "New profile")
+                : editing is null || repeat ? T("Configura tu perfil", "Set up your profile") : T("Ajustes del perfil", "Profile settings");
             languageLabel.Text = T("Idioma", "Language");
             name.PlaceholderText = T("Nombre del perfil", "Profile name");
             if (keyboard is not null)
@@ -389,7 +344,7 @@ public partial class ProfilesScreen : CenterContainer
             storage.Text = T("Recursos y descargas", "Resources and downloads");
             UpdateProviderLabel();
             restore.Text = T("Restaurar respaldo", "Restore backup");
-            back.Text = T("Volver", "Back");
+            backButton.Text = T("Volver", "Back");
             exit.Text = T("Salir", "Exit");
             RefreshInputHints();
             startup.Clear();
@@ -425,8 +380,8 @@ public partial class ProfilesScreen : CenterContainer
         startup.ItemSelected += _ => startupChoice = (LauncherInterface)startup.GetSelectedId();
         foreach (var check in checks)
             check.Toggled += _ => RefreshText();
-        _back = previous is null ? null : () => ShowProfiles(previous);
-        back.Pressed += () => _back?.Invoke();
+        _back = back ?? (previous is null ? null : () => ReturnToLauncher(previous));
+        backButton.Pressed += () => _back?.Invoke();
         save.Pressed += () =>
         {
             if (string.IsNullOrWhiteSpace(name.Text))
@@ -464,7 +419,7 @@ public partial class ProfilesScreen : CenterContainer
                     if (editing is null)
                         ShowStartupInterface(active);
                     else
-                        ShowProfiles(active);
+                        ReturnToLauncher(active);
                 }
                 catch (Exception error)
                 {

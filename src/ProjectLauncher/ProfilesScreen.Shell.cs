@@ -17,12 +17,28 @@ public partial class ProfilesScreen
         Func<GameEntry?> SelectedGame,
         Func<bool> CanInspect,
         Action? OpenDetails,
-        Func<Action> ReturnToSelection);
+        Func<Action> ReturnToSelection)
+    {
+        /// <summary>Plays (or installs) the selected game the way the interface does it.</summary>
+        public Action? Play { get; init; }
+
+        /// <summary>The interface's own way to watch the selected game's videos (the Shelf television, the Grid player).</summary>
+        public Action<Control>? Videos { get; init; }
+
+        /// <summary>
+        /// The interface's own actions now: the interface options (universal menu) and the organisation of the
+        /// selected game (game options), from the control that opens them.
+        /// </summary>
+        public Func<Control, InterfaceActionSet>? InterfaceActions { get; init; }
+    }
+
+    /// <summary>What an interface offers now: its own options, and the organisation of the selected game.</summary>
+    private sealed record InterfaceActionSet(IReadOnlyList<(string Text, Action Run)> Interface, IReadOnlyList<(string Text, Action Run)> Game);
 
     private readonly WindowLayer _windowLayer = new();
     private InterfaceContext? _interface;
 
-    /// <summary>The open interface's own options (layout, collections, room, waves), from the universal menu.</summary>
+    /// <summary>Opens the interface's own options (layout, collections, room, waves): the options page of the universal menu.</summary>
     private Action<Control?>? _interfaceOptions;
 
     /// <summary>The style of what is on screen: the open interface's own, or the universal one.</summary>
@@ -36,7 +52,8 @@ public partial class ProfilesScreen
         ClearScreen();
         _style = LauncherStyles.For(type is { } own ? LauncherStyles.ScopeOf(own) : StyleScope.Universal, active.Settings.Display.HighContrast);
         RenderingServer.SetDefaultClearColor(_style.Background);
-        _back = () => ShowProfiles(active);
+        // R2: Back at the top level of an interface does nothing; the interfaces wrap it for their own levels.
+        _back = () => { };
         _interfaceShortcut = true;
         _form.Hide();
         // The interface takes the whole window: no frame, no margins and no shared background around it.
@@ -52,12 +69,13 @@ public partial class ProfilesScreen
     }
 
     /// <summary>Called by each interface once built, so the universal shortcuts reach its selection.</summary>
-    private void RegisterInterface(InterfaceContext context, Action<Control?>? interfaceOptions)
+    private void RegisterInterface(InterfaceContext context)
     {
         _interface = context;
-        _interfaceOptions = interfaceOptions;
+        _lastInterfaceType = context.Type;
+        _interfaceOptions = opener => ShowUniversalMenu(context.Profile, opener ?? context.Surface, "options");
         // Y opens the options of the selected game; overlays (inspection, vinyl, player) replace it while they are open.
-        // On anything else (a folder, a widget, an empty cell) it opens the interface's own options.
+        // On anything else (a folder, a widget, an empty cell) it opens the interface's options in the universal menu.
         _viewOptions = opener =>
         {
             if (context.SelectedGame() is { } game)
@@ -71,6 +89,16 @@ public partial class ProfilesScreen
     /// <summary>Leaves the shell state of the previous screen; the universal style returns for other screens.</summary>
     private void ClearShell()
     {
+        // The way back to the interface being left, with its selection, for screens that return to it.
+        if (_interface is { } leaving && IsInstanceValid(leaving.Surface))
+        {
+            _lastInterfaceReturn = leaving.ReturnToSelection();
+            _lastInterfaceType = leaving.Type;
+        }
+        // A menu left open over the interface being replaced goes with it (a screen opened from the menu closed it
+        // already and keeps its way back).
+        if (_menu is { } menu)
+            FinishMenuClose(menu);
         _interface = null;
         _interfaceOptions = null;
         _style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
@@ -104,36 +132,6 @@ public partial class ProfilesScreen
     private void OpenSearch(InterfaceContext context) =>
         ShowLibrary(context.Profile, returnTo: context.ReturnToSelection(), focusSearch: true);
 
-    /// <summary>The options of the selected game (provisional design: R12 replaces it).</summary>
-    private void ShowGameOptions(InterfaceContext context, GameEntry game, Control? opener)
-    {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("GameOptions", game.Title, opener);
-        apply.Hide();
-        cancel.Text = T("Cerrar", "Close");
-        var buttons = new List<Button>();
-        void Item(string name, string text, Action open)
-        {
-            var button = new Button { Name = name, Text = text, Alignment = HorizontalAlignment.Left };
-            button.Pressed += () =>
-            {
-                dialog.Hide();
-                open();
-            };
-            body.AddChild(button);
-            buttons.Add(button);
-        }
-        if (context.OpenDetails is { } details)
-            Item("GameOptionsDetails", T("Ficha, recursos y ajustes del juego", "Details, resources and game settings"), details);
-        if (context.CanInspect() && _inspect is { } inspect)
-            Item("GameOptionsInspect", T("Inspeccionar", "Inspect"), inspect);
-        Item("GameOptionsSearch", T("Buscar en la biblioteca", "Search the library"), () => OpenSearch(context));
-        if (_interfaceOptions is { } options)
-            Item("GameOptionsInterface", T($"Opciones de {InterfaceName(context.Type)}", $"{InterfaceName(context.Type)} options"),
-                () => options(context.Surface));
-        SetFocusCycle([.. buttons, cancel]);
-        OpenPreferencesDialog(dialog, new Vector2I(520, 420), buttons.Count > 0 ? buttons[0] : cancel);
-    }
-
     /// <summary>The first-use tutorial of an interface, with the shortcuts in effect.</summary>
     private string InterfaceTutorialText(LauncherInterface type)
     {
@@ -163,10 +161,12 @@ public partial class ProfilesScreen
         if (window.Visible)
         {
             _windowLayer.Opened(window, GetViewport().GuiGetFocusOwner());
+            UpdateBackdrop();
             RefreshInputHints();
             return;
         }
         var (opener, below) = _windowLayer.Closed(window);
+        UpdateBackdrop();
         // The window's own handlers run first; the focus is only repaired if they left the controller lost.
         Callable.From(() => AfterWindowClosed(opener, below)).CallDeferred();
     };
@@ -268,7 +268,10 @@ public partial class ProfilesScreen
         var hints = new List<ControlHint>();
         if (_windowLayer.Active is { } window)
         {
-            hints.Add(new(confirm, T("Aceptar", "OK"), null));
+            // The universal menu shows its own hints at the foot of the panel.
+            if (_menu is { } menu && menu.Dialog == window)
+                return hints;
+            hints.Add(new(confirm, T("Seleccionar", "Select"), null));
             hints.Add(new(back, T("Cerrar", "Close"), window.Hide));
             return hints;
         }
@@ -310,44 +313,47 @@ public partial class ProfilesScreen
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
         _hintBar.AddThemeConstantOverride("separation", style.HintSpacing);
         foreach (var hint in hints)
-        {
-            // A discreet key and a word, in the style of the interface; a click runs the action, for the mouse.
-            var item = new HBoxContainer { MouseFilter = hint.Run is null ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop,
-                MouseDefaultCursorShape = hint.Run is null ? CursorShape.Arrow : CursorShape.PointingHand, TooltipText = hint.Text };
-            item.AddThemeConstantOverride("separation", 6);
-            var key = new Label { Text = hint.Key, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
-            var chip = new StyleBoxFlat { BgColor = style.HintBackground, BorderColor = style.HintKey };
-            chip.SetBorderWidthAll(1);
-            chip.SetCornerRadiusAll(Math.Max(4, style.CornerRadius / 2));
-            chip.ContentMarginLeft = chip.ContentMarginRight = 7;
-            chip.ContentMarginTop = chip.ContentMarginBottom = 1;
-            key.AddThemeStyleboxOverride("normal", chip);
-            key.AddThemeColorOverride("font_color", style.HintKey);
-            var text = new Label { Text = hint.Text, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
-            text.AddThemeColorOverride("font_color", style.Text);
-            foreach (var label in new[] { key, text })
-            {
-                label.AddThemeFontSizeOverride("font_size", style.HintFontSize(size));
-                if (style.HintShadow)
-                {
-                    label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
-                    label.AddThemeConstantOverride("shadow_offset_x", 1);
-                    label.AddThemeConstantOverride("shadow_offset_y", 1);
-                }
-            }
-            item.AddChild(key);
-            item.AddChild(text);
-            if (hint.Run is { } run)
-                item.GuiInput += input =>
-                {
-                    if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
-                    {
-                        item.AcceptEvent();
-                        run();
-                    }
-                };
-            _hintBar.AddChild(item);
-        }
+            _hintBar.AddChild(HintItem(hint, style, size));
         FitHints();
+    }
+
+    /// <summary>A discreet key and a word, in the given style; a click runs the action, for the mouse.</summary>
+    private static HBoxContainer HintItem(ControlHint hint, LauncherStyle style, int size)
+    {
+        var item = new HBoxContainer { MouseFilter = hint.Run is null ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = hint.Run is null ? CursorShape.Arrow : CursorShape.PointingHand, TooltipText = hint.Text };
+        item.AddThemeConstantOverride("separation", 6);
+        var key = new Label { Text = hint.Key, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
+        var chip = new StyleBoxFlat { BgColor = style.HintBackground, BorderColor = style.HintKey };
+        chip.SetBorderWidthAll(1);
+        chip.SetCornerRadiusAll(Math.Max(4, style.CornerRadius / 2));
+        chip.ContentMarginLeft = chip.ContentMarginRight = 7;
+        chip.ContentMarginTop = chip.ContentMarginBottom = 1;
+        key.AddThemeStyleboxOverride("normal", chip);
+        key.AddThemeColorOverride("font_color", style.HintKey);
+        var text = new Label { Text = hint.Text, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
+        text.AddThemeColorOverride("font_color", style.Text);
+        foreach (var label in new[] { key, text })
+        {
+            label.AddThemeFontSizeOverride("font_size", style.HintFontSize(size));
+            if (style.HintShadow)
+            {
+                label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
+                label.AddThemeConstantOverride("shadow_offset_x", 1);
+                label.AddThemeConstantOverride("shadow_offset_y", 1);
+            }
+        }
+        item.AddChild(key);
+        item.AddChild(text);
+        if (hint.Run is { } run)
+            item.GuiInput += input =>
+            {
+                if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+                {
+                    item.AcceptEvent();
+                    run();
+                }
+            };
+        return item;
     }
 }

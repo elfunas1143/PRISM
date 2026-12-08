@@ -28,7 +28,7 @@ public partial class ProfilesScreen
         if (active is null)
             ShowEditor();
         else
-            ShowProfiles(active);
+            ReturnToLauncher(active);
     }
 
     private void ShowBackupFile(LauncherProfile? active, bool export)
@@ -153,33 +153,15 @@ public partial class ProfilesScreen
                 {
                     GD.PushWarning($"Reset failed ({error.GetType().Name}).");
                     ShowDataTools(active);
-                    _content.AddChild(new Label { Text = T("No se pudo restablecer.", "Could not reset.") });
+                    ShowNotice("ResetProblem", NoticeKind.Error, T("No se pudo restablecer", "Could not reset"),
+                        T("Los datos siguen como estaban. Prueba de nuevo o restaura un respaldo.", "The data is as it was. Try again or restore a backup."),
+                        error.Message, null);
                 }
             });
     }
 
-    private void ConfirmDataChange(string title, string message, string action, Action confirmed)
-    {
-        var dialog = new ConfirmationDialog
-        {
-            Title = title, DialogText = message, OkButtonText = action, CancelButtonText = T("Cancelar", "Cancel"),
-            Exclusive = true, Transient = true
-        };
-        var previousFocus = GetViewport().GuiGetFocusOwner();
-        dialog.Confirmed += confirmed;
-        dialog.VisibilityChanged += () =>
-        {
-            if (!dialog.Visible)
-            {
-                dialog.QueueFree();
-                if (IsInstanceValid(previousFocus) && previousFocus.IsInsideTree())
-                    previousFocus.GrabFocus();
-            }
-        };
-        AddChild(dialog);
-        dialog.PopupCentered(new Vector2I(500, 170));
-        dialog.GetCancelButton().GrabFocus();
-    }
+    private void ConfirmDataChange(string title, string message, string action, Action confirmed) =>
+        ShowConfirm("DataConfirm", title, message, action, confirmed, GetViewport().GuiGetFocusOwner());
 
     private void RefreshFromDatabase()
     {
@@ -193,8 +175,11 @@ public partial class ProfilesScreen
         }
         else
         {
+            // Restored or reset data starts over at the profile selector: the previous interface may no longer exist.
             ApplyControls(_database.Preferences.GetControls());
-            ShowProfiles(active);
+            _menuReturn = null;
+            _lastInterfaceReturn = null;
+            ShowProfileSelector();
         }
     }
 }

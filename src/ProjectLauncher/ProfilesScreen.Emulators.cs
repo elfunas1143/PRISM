@@ -11,7 +11,7 @@ public partial class ProfilesScreen
     private void ShowEmulators(LauncherProfile active, string? notice = null)
     {
         ClearScreen();
-        _back = () => ShowProfiles(active);
+        _back = () => ReturnToLauncher(active);
         AddHeading(T("Emuladores", "Emulators"));
         _content.AddChild(new Label
         {
@@ -47,7 +47,7 @@ public partial class ProfilesScreen
         var add = AddButton(T("Añadir emulador", "Add emulator"), () => ShowEmulatorEditor(active, null));
         if (notice is not null)
             _content.AddChild(new Label { Name = "EmulatorNotice", Text = notice, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        AddButton(T("Volver", "Back"), () => ShowProfiles(active));
+        AddButton(T("Volver", "Back"), () => ReturnToLauncher(active));
         (first ?? add).GrabFocus();
     }
 
@@ -171,8 +171,8 @@ public partial class ProfilesScreen
         var notice = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(notice);
         if (emulators.Count == 0)
-            notice.Text = T("No hay emuladores para esta plataforma. Añádelos en Perfiles locales → Emuladores.",
-                "There are no emulators for this platform. Add them in Local profiles → Emulators.");
+            notice.Text = T("No hay emuladores para esta plataforma. Añádelos en Menú → Usuario y configuración → Emuladores.",
+                "There are no emulators for this platform. Add them in Menu → User and settings → Emulators.");
         choice.ItemSelected += _ => LoadArguments();
         LoadArguments();
 

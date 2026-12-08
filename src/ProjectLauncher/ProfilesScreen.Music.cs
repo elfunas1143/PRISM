@@ -606,7 +606,7 @@ public partial class ProfilesScreen
         "GridBrowser" => () => ShowInterface(profile, LauncherInterface.Grid),
         "ShelfBrowser" => () => ShowInterface(profile, LauncherInterface.Shelf),
         "XmbBrowser" => () => ShowInterface(profile, LauncherInterface.Xmb),
-        _ => () => ShowProfiles(profile)
+        _ => () => ReturnToLauncher(profile)
     };
 
     private void ShowMusicImport(LauncherProfile profile, Control opener, Action done)

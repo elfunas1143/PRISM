@@ -54,8 +54,8 @@ public static class ControlShortcuts
     /// The automatic assignment approved for the redesign (R1): the left face button inspects (I), the top one opens
     /// the game options (O), View searches (F3) and Menu opens the universal menu (F6). When the left or top button
     /// confirms or goes back the stick presses take over, and the music menu moves to whatever press is left, or Share.
-    /// The launcher menu and the interface selector keep F1 and F2 and take the extra paddles, where a controller has them;
-    /// both are always in the universal menu.
+    /// R2: F1 and F2 open the universal menu at its settings and at the switch of interface; the extra paddles are
+    /// optional alternatives, where a controller has them. Nothing depends on them: both sections are in the menu.
     /// </summary>
     public static ShortcutInput Automatic(ShortcutAction action, ControlPreferences settings)
     {

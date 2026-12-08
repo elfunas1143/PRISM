@@ -83,7 +83,7 @@ public partial class ProfilesScreen
                 ("XMB", () => ShowXmb(profile, null, first.Id))
             })
             {
-                ShowProfiles(profile);
+                ShowProfileSelector();
                 await BenchmarkFrames(10);
                 GC.Collect();
                 GC.WaitForPendingFinalizers();

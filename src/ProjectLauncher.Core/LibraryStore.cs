@@ -191,6 +191,20 @@ public sealed class LibraryStore
             throw new KeyNotFoundException();
     }
 
+    /// <summary>
+    /// Removes a game from the library (R2). Its resources, sessions, personal data, videos, soundtracks and places in
+    /// folders and shelves go with it (every table refers to the game with ON DELETE CASCADE). Nothing is uninstalled:
+    /// the game's files, its store and its own installation are not touched.
+    /// </summary>
+    public void Remove(long id)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("DELETE FROM games WHERE id=$id;", connection);
+        command.Parameters.AddWithValue("$id", id);
+        if (command.ExecuteNonQuery() != 1)
+            throw new KeyNotFoundException();
+    }
+
     public IReadOnlyList<string> ListPlatforms()
         => CountByPlatform().Select(platform => platform.Name).ToArray();
 

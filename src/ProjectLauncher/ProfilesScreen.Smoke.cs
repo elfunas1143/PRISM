@@ -5,6 +5,9 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
+    /// <summary>Every popup of the launcher, nested windows included (R2: a window opened over another is its child).</summary>
+    private IEnumerable<PopupPanel> AllPopups() => FindChildren("*", "PopupPanel", true, false).OfType<PopupPanel>();
+
     private async Task RunControllerSmoke()
     {
         int device = Enumerable.Range(0, 16).First(id => !Input.GetConnectedJoypads().Contains(id));
@@ -72,7 +75,7 @@ public partial class ProfilesScreen
             Require(name.Text == "a", "keyboard commits typed characters");
 
             await FocusAndConfirm("Vista previa de Cuadrícula", "Preview Grid");
-            var gridPreview = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridPreview");
+            var gridPreview = AllPopups().Single(panel => panel.Name == "GridPreview");
             var previewTiles = FindChildrenIn<GridSurface>(gridPreview).Single();
             var previewTitle = FindChildrenIn<Label>(gridPreview).Single(label => label.Name == "GridSelectionTitle");
             var originalPreviewTitle = previewTitle.Text;
@@ -86,7 +89,7 @@ public partial class ProfilesScreen
             Require(name.Text == "a" && (!IsInstanceValid(gridPreview) || !gridPreview.Visible), "closing the preview preserves the setup draft");
 
             await FocusAndConfirm("Vista previa de XMB", "Preview XMB");
-            var xmbPreview = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "XmbPreview");
+            var xmbPreview = AllPopups().Single(panel => panel.Name == "XmbPreview");
             var previewXmbTitle = FindChildrenIn<Label>(xmbPreview).Single(label => label.Name == "XmbSelectedTitle");
             var originalXmbTitle = previewXmbTitle.Text;
             await Tap(JoyButton.DpadUp);
@@ -96,7 +99,7 @@ public partial class ProfilesScreen
 
             GD.Print("Controller smoke: opening Shelf preview.");
             await FocusAndConfirm("Vista previa de Librero", "Preview Shelf");
-            var shelfPreview = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ShelfPreview");
+            var shelfPreview = AllPopups().Single(panel => panel.Name == "ShelfPreview");
             var previewShelfTitle = FindChildrenIn<Label>(shelfPreview).Single(label => label.Name == "ShelfSelectedTitle");
             var originalShelfTitle = previewShelfTitle.Text;
             await Tap(JoyButton.DpadLeft);
@@ -112,13 +115,13 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Guardar perfil", "Save profile");
             LauncherProfile profile = _store.GetActiveProfile() ?? throw new InvalidOperationException("no saved profile");
             Require(profile.Name == "a" && profile.Settings.Interfaces.HasFlag(LauncherInterface.Shelf), "A saves profile choices");
-            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible), "the default interface opens its first-use tutorial");
+            await Until(() => AllPopups().Any(panel => panel.Name == "GridTutorial" && panel.Visible), "the default interface opens its first-use tutorial");
             Require(_interfaceBrowser is not null && !_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "the first tutorial is pending on entry");
             await Tap(JoyButton.A);
             Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "confirming the tutorial saves completion");
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
+            await CheckUniversalMenuR2(profile);
 
-            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Añadir juego", "Add game");
             await FocusAndConfirm("Ejecutable o acceso directo", "Executable or shortcut");
             await Tap(JoyButton.B);
@@ -135,10 +138,9 @@ public partial class ProfilesScreen
                 await Frame();
             Require(_library.ListPage().Entries.Single().Title == "ControllerFixture", "controller confirms real library import");
             await Until(() => _back is not null, "import screen has finished");
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
             var imported = _library.ListPage().Entries.Single();
             Require(_database.Metadata.Review(imported.Id)?.State == MetadataState.Waiting, "the assistant default queues an automatic lookup");
-            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Ficha y metadatos", "Game details and metadata");
             var playButton = _content.GetChildren().OfType<Button>().Single(button => button.Name == "PlayGame");
             Require(playButton.HasFocus() && playButton.Text is "Jugar" or "Play", "the game details open with Play focused");
@@ -159,7 +161,7 @@ public partial class ProfilesScreen
             Require(_database.Metadata.GetDetails(imported.Id) is { ReleaseYear: "2007", ExternalRatings: "90/100" },
                 "controller approves the selected metadata and its external rating");
             await FocusAndConfirm("Editar campos", "Edit fields");
-            var detailsPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "MetadataEditor");
+            var detailsPopup = AllPopups().Single(popup => popup.Name == "MetadataEditor");
             var (saveDetails, _) = CheckPreferenceFooter(detailsPopup);
             var extendedFields = FindChildrenIn<LineEdit>(detailsPopup).ToDictionary(field => field.Name.ToString());
             extendedFields[nameof(MetadataField.Franchise)].Text = "Fixture series";
@@ -172,7 +174,7 @@ public partial class ProfilesScreen
             Require(_database.Metadata.GetDetails(imported.Id) is { Franchise: "Fixture series", DiscCount: "2", ReleaseYear: "2007", ExternalRatings: "87/100" },
                 "new manual metadata saves alongside previously approved values");
             await FocusAndConfirm("Mis datos del juego", "My game details");
-            var personalPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "PersonalGameDetails");
+            var personalPopup = AllPopups().Single(popup => popup.Name == "PersonalGameDetails");
             var (savePersonal, cancelPersonal) = CheckPreferenceFooter(personalPopup);
             await Tap((JoyButton)_controls.Confirm);
             await Tap(JoyButton.DpadDown);
@@ -197,7 +199,7 @@ public partial class ProfilesScreen
             Require(_database.Metadata.GetDetails(imported.Id).ExternalRatings == "87/100",
                 "saving a personal rating keeps the external score separate");
             await FocusAndConfirm("Mis datos del juego", "My game details");
-            personalPopup = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "PersonalGameDetails");
+            personalPopup = AllPopups().Single(popup => popup.Name == "PersonalGameDetails");
             (_, cancelPersonal) = CheckPreferenceFooter(personalPopup);
             await Tap((JoyButton)_controls.Confirm);
             cancelPersonal.GrabFocus();
@@ -211,7 +213,6 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(_content.GetChildren().OfType<ItemList>().Single().GetItemText(0).Contains('★'),
                 "the controller filters to the favorite and the list marks it");
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
             string image = Path.Combine(directory, "fixture.png");
             using (var imageFixture = Image.CreateEmpty(12, 12, false, Image.Format.Rgba8))
             {
@@ -220,13 +221,16 @@ public partial class ProfilesScreen
             }
             _database.Resources.Import(imported.Id, ResourceKind.Icon, image);
             _database.Resources.Import(imported.Id, ResourceKind.Background, image);
+            // R2: F2 (or the paddle) opens the universal menu at the switch of interface.
             await Tap(LauncherInput.Button(ShortcutAction.Interfaces));
-            var selector = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
-            var choices = FindChildrenIn<OptionButton>(selector).Single();
-            Require(choices.ItemCount == 2 && !choices.IsItemDisabled(0) && !choices.IsItemDisabled(1), "the selector offers only the two enabled interfaces");
-            await Tap(JoyButton.DpadDown);
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "interfaces", "the interface shortcut opens the menu at the interfaces");
+            var choices = MenuRows();
+            Require(choices.Select(row => row.Name.ToString()).SequenceEqual(["UniversalInterfaceGrid", "UniversalInterfaceShelf"]),
+                "the menu offers only the two enabled interfaces");
+            choices[0].GrabFocus();
             await Tap(JoyButton.A);
-            Require(_interfaceBrowser is not null && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridTutorial" && panel.Visible),
+            await Until(() => _menu is null, "choosing an interface closes the menu");
+            Require(_interfaceBrowser is not null && !AllPopups().Any(panel => panel.Name == "GridTutorial" && panel.Visible),
                 "the quick selector opens Grid without repeating its tutorial");
             var gridTiles = FindChildrenIn<GridSurface>(_interfaceBrowser!).Single();
             await Frame();
@@ -237,11 +241,9 @@ public partial class ProfilesScreen
             await Tap(JoyButton.Y);
             Require(Dialog("GameOptions") is { } gameOptions && FindChildrenIn<Button>(gameOptions).Any(button => button.Name == "GameOptionsDetails"),
                 "Y opens the options of the game on the focused tile");
-            FindChildrenIn<Button>(Dialog("GameOptions")).Single(button => button.Name == "GameOptionsInterface").GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            Require(GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "GridOptions" && panel.Visible), "the game options lead to the Grid's own options");
-            await Tap(JoyButton.DpadDown);
-            await Tap(JoyButton.A);
+            await Tap(JoyButton.B);
+            Require(!AllPopups().Any(panel => panel.Visible) && gridTiles.ContainsFocus, "Back closes the game options and returns to the tile");
+            await MenuTo("UniversalInterfaceOptions", "InterfaceOption0");
             Require(!gridPresentation.Visible && gridTiles.ContainsFocus, "the controller can hide the presentation and return focus to the grid");
             await Tap(JoyButton.A);
             Require(LaunchStatusText().Contains("programa de Windows") || LaunchStatusText().Contains("Windows program"),
@@ -251,7 +253,6 @@ public partial class ProfilesScreen
             Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == imported.Title), "the Grid Details button opens the actual game details");
             await Tap(JoyButton.B);
             Require(_interfaceBrowser is not null, "returning from game details restores Grid");
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
             var window = GetWindow();
             Vector2I originalSize = window.Size;
             var originalMode = window.Mode;
@@ -272,7 +273,7 @@ public partial class ProfilesScreen
             window.Mode = originalMode;
             await Frame();
 
-            await FocusAndConfirm("Repetir asistente", "Run setup again");
+            await MenuTo("UniversalUser", "SettingsSystem", "SystemWizard");
             await FocusAndConfirm("Apariencia", "Appearance");
             var appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
             Require(_lastInput == InputKind.Controller && CursorIs(Input.MouseModeEnum.Hidden), "controller hides the cursor before entering the dialog");
@@ -321,9 +322,9 @@ public partial class ProfilesScreen
             await Frame();
             window.Size = new Vector2I(640, 360);
             await Until(() => window.Size == new Vector2I(640, 360), "the compact resources viewport is active");
-            await FocusAndConfirm("Repetir asistente", "Run setup again");
+            await MenuTo("UniversalUser", "SettingsSystem", "SystemWizard");
             await FocusAndConfirm("Recursos y descargas", "Resources and downloads");
-            var settings = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "ResourcePreferencesDialog");
+            var settings = AllPopups().Single(dialog => dialog.Name == "ResourcePreferencesDialog");
             var (resourceApply, _) = CheckPreferenceFooter(settings);
             var queueEstimate = FindChildrenIn<Label>(settings).Single(label => label.Name == "QueuedDownloadsEstimate");
             await Until(() => queueEstimate.Text.EndsWith(T("Sin tamaño: 1", "Unknown size: 1"), StringComparison.Ordinal),
@@ -350,18 +351,24 @@ public partial class ProfilesScreen
             Require(_store.GetActiveProfile()?.Settings.Resources is { Mode: ResourceDownloadMode.Prefetch } updated
                 && !updated.Includes(ResourceKind.Booklet), "resource choices and prefetch are saved with the profile");
 
-            await FocusAndConfirm("Controles", "Controls");
+            await MenuTo("UniversalUser", "SettingsControls");
             await CheckControllerConnections();
             var controlPickers = FindChildrenIn<OptionButton>(_content).ToArray();
             controlPickers[0].Select(1);
             controlPickers[0].EmitSignal(OptionButton.SignalName.ItemSelected, 1);
             controlPickers[1].Select((int)ControllerSymbols.Nintendo);
             await FocusAndConfirm("Guardar controles", "Save controls");
-            Require(_controls.Confirm == FaceButton.Right && HintText.StartsWith("A ", StringComparison.Ordinal),
+            // R2: saving returns to the interface with the menu where it was; its hints already use the new convention.
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "settings", "saving the controls returns to the menu");
+            Require(_controls.Confirm == FaceButton.Right && _menu!.Hints.GetChildren().OfType<Control>().Any(hint => hint.TooltipText.StartsWith("A ", StringComparison.Ordinal)
+                    || FindChildrenIn<Label>(hint).Any(label => label.Text == "A")),
                 "eastern convention and Nintendo symbols update on save");
+            FinishMenuClose(_menu);
+            await Frame();
+            Require(HintText.StartsWith("A ", StringComparison.Ordinal), $"the interface hints follow the new convention ({HintText})");
             await CheckShortcutRemapping();
             await CheckAbout();
-            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Recursos del juego", "Game resources");
             await FocusAndConfirm("Añadir recurso", "Add resource");
             FindChildrenIn<LineEdit>(_content).Single().Text = image;
@@ -375,8 +382,7 @@ public partial class ProfilesScreen
             linkFields[1].Text = "controller-fixture.png";
             await FocusAndConfirm("Añadir a la cola", "Add to queue");
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 1, "controller queues a real download task");
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
-            await FocusAndConfirm("Respaldo y restablecimiento", "Backup and reset");
+            await MenuTo("UniversalUser", "SettingsSystem", "SystemBackup");
             await FocusAndConfirm("Crear respaldo", "Create backup");
             string backup = Path.Combine(directory, "fixture.plbackup");
             FindChildrenIn<LineEdit>(_content).Single().Text = backup;
@@ -384,13 +390,13 @@ public partial class ProfilesScreen
             await Until(() => File.Exists(backup) && _back is not null, "backup exported through the UI");
             await Tap(JoyButton.A);
             await FocusAndConfirm("Restablecer todo", "Reset all");
-            var reset = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
-            Require(reset.GetCancelButton().HasFocus(), "reset defaults to cancellation");
+            var reset = Dialog("DataConfirm");
+            Require(InWindow<Button>(reset, "Cancel").HasFocus(), "reset defaults to cancellation");
             await Tap(JoyButton.B);
             Require(_store.GetActiveProfile() != null, "cancel leaves profiles untouched");
             await FocusAndConfirm("Restablecer todo", "Reset all");
-            reset = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
-            reset.GetOkButton().GrabFocus();
+            reset = Dialog("DataConfirm");
+            InWindow<Button>(reset, "Apply").GrabFocus();
             await Tap(JoyButton.B);
             Require(_store.GetActiveProfile() is null && _library.ListPage().Entries.Count == 0, "confirmed reset clears app data");
 
@@ -398,8 +404,8 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Restaurar un respaldo", "Restore a backup");
             FindChildrenIn<LineEdit>(_content).Single().Text = backup;
             await FocusAndConfirm("Restaurar", "Restore");
-            var restore = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
-            restore.GetOkButton().GrabFocus();
+            var restore = Dialog("DataConfirm");
+            InWindow<Button>(restore, "Apply").GrabFocus();
             await Tap(JoyButton.A);
             await Until(() => _store.GetActiveProfile()?.Id == profile.Id && _controls.Confirm == FaceButton.Right,
                 "first-run restore reloads the profile and control preferences");
@@ -458,22 +464,41 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
         }
 
-        async Task OpenInterfaceOptions()
-        {
-            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-            if (GetChildren().OfType<PopupPanel>().SingleOrDefault(panel => panel.Name == "GameOptions" && panel.Visible) is { } gameOptions)
-            {
-                FindChildrenIn<Button>(gameOptions).Single(button => button.Name == "GameOptionsInterface").GrabFocus();
-                await Tap((JoyButton)_controls.Confirm);
-            }
-        }
 
+        // R2: the shortcut opens the menu; a section in a submenu is reached through it.
         async Task OpenUniversal(string item)
         {
             await Tap(LauncherInput.Button(ShortcutAction.Universal));
-            FindChildrenIn<Button>(Dialog("UniversalMenu")).Single(button => button.Name == item).GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _menu is { Closing: false }, "the universal shortcut opens the menu");
+            if (item is "UniversalAudio" or "UniversalMonitor" or "UniversalSettings")
+                await PressMenuRow("UniversalQuick");
+            await PressMenuRow(item);
         }
+
+        UniversalRow[] MenuRows() => _menu is { } menu ? [.. menu.Rows.GetChildren().OfType<UniversalRow>()] : [];
+
+        async Task PressMenuRow(string name)
+        {
+            await Until(() => _menu is { Closing: false } && MenuRows().Any(row => row.Name == name), $"the universal menu shows {name}");
+            MenuRows().Single(row => row.Name == name).GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+        }
+
+        // Opens the universal menu at its root, from whatever is on screen, and selects the rows in turn.
+        async Task MenuTo(params string[] rows)
+        {
+            if (_menu is { } open)
+                FinishMenuClose(open);
+            await Frame();
+            ShowUniversalMenu(_store.GetActiveProfile()!, GetViewport().GuiGetFocusOwner());
+            foreach (string row in rows)
+                await PressMenuRow(row);
+            await Until(() => _menu is not { Closing: true }, "the universal menu has finished closing");
+            await Frame();
+        }
+
+        T2 InWindow<T2>(Window window, string name) where T2 : Node => FindChildrenIn<T2>(window).Single(node => node.Name == name);
 
         async Task FocusAndConfirm(string spanish, string english)
         {
@@ -484,8 +509,8 @@ public partial class ProfilesScreen
 
         async Task OpenCompactSources()
         {
-            await FocusAndConfirm("Fuentes de metadatos", "Metadata sources");
-            var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "MetadataSourcesDialog");
+            await MenuTo("UniversalUser", "SettingsMetadata");
+            var popup = Dialog("MetadataSourcesDialog");
             var (apply, _) = CheckPreferenceFooter(popup);
             await Tap(JoyButton.DpadDown);
             await Tap(JoyButton.DpadDown);
@@ -547,22 +572,60 @@ public partial class ProfilesScreen
         {
             if (!GridTiles().ContainsFocus)
                 FindChildrenIn<GridTileButton>(_interfaceBrowser!).First(button => button.FocusMode != FocusModeEnum.None).GrabFocus();
-            await OpenInterfaceOptions();
-            var options = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridOptions" && panel.Visible);
-            var actions = FindChildrenIn<OptionButton>(options).Single();
-            actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T(spanish, english)));
-            await Tap(JoyButton.DpadDown);
+            await InterfaceAction(spanish, english);
+        }
+
+        Task XmbOption(string spanish, string english) => InterfaceAction(spanish, english);
+
+        Task ShelfOption(string spanish, string english) => InterfaceAction(spanish, english);
+
+        // R2: an interface's own option is in the universal menu (Interface options); the organisation of the selected
+        // game is in its options (Y), under Organise game.
+        async Task InterfaceAction(string spanish, string english)
+        {
+            string text = T(spanish, english);
+            await Until(() => _windowLayer.Count == 0 && FrontInterface() is not null, "the interface is ready for its options");
+            var context = FrontInterface()!;
+            var actions = context.InterfaceActions!(context.Surface);
+            if (actions.Game.Any(action => action.Text == text))
+            {
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                InWindow<Button>(Dialog("GameOptions"), "GameOptionsOrganize").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                FindChildrenIn<UniversalRow>(Dialog("GameOrganize")).Single(row => row.Title == text).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                return;
+            }
+            Require(actions.Interface.Any(action => action.Text == text),
+                $"the interface offers \"{text}\" (it has: {string.Join(", ", actions.Interface.Select(action => action.Text))})");
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await PressMenuRow("UniversalInterfaceOptions");
+            await Until(() => MenuRows().Any(row => row.Title == text), $"the interface options show {text}");
+            MenuRows().Single(row => row.Title == text).GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _menu is null, "the menu closes to apply the interface option");
+            await Frame();
         }
 
         async Task CheckGridPagination()
         {
             for (int index = 0; index < LibraryStore.PageSize; index++)
                 _library.Import(new GameImport(GameSource.Cloud, $"https://example.test/game-{index}", "Cloud", Title: $"Test game {index:D2}"));
-            await FocusAndConfirm("Biblioteca de juegos", "Game library");
-            await Tap(LauncherInput.Button(ShortcutAction.Interfaces));
-            await Tap(JoyButton.DpadDown);
+            // R2: after a restore the launcher starts over at the profile selector: no administrative options there.
+            await Until(() => _interfaceBrowser?.Name == "ProfileSelector", "a restored library starts at the profile selector");
+            var selectorButtons = FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.Visible).Select(button => button.Name.ToString()).ToArray();
+            Require(selectorButtons.Count(name => name.StartsWith("ProfileCard", StringComparison.Ordinal)) == 1 && selectorButtons.Contains("ProfileSelectorNew")
+                && selectorButtons.Contains("ProfileSelectorExit") && selectorButtons.Length == 3 && _back is null,
+                "the profile selector offers the profiles, a new profile and exit, and nothing administrative");
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            Require(_menu is null, "the universal menu is not available at the profile selector");
+            Require(GetViewport().GuiGetFocusOwner()?.Name.ToString().StartsWith("ProfileCard", StringComparison.Ordinal) == true, "the active profile is selected");
             await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _interface is not null, "choosing the profile opens its startup interface");
+            await MenuTo("UniversalLibrary", "LibraryManage");
+            await Tap(LauncherInput.Button(ShortcutAction.Interfaces));
+            await PressMenuRow("UniversalInterfaceGrid");
             int total = _database.Collections.List(_store.GetActiveProfile()!.Id, GameFilter.All).Count;
             int capacity = GridShape.For(GridTileSize.Medium).PageCapacity;
             Require(total > capacity && GridTiles().TileCount == capacity, "the selector opens the first Grid page from Library");
@@ -595,7 +658,7 @@ public partial class ProfilesScreen
             async Task<PopupPanel> OpenCollection()
             {
                 await GridOption("Colección", "Collection");
-                var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridCollection" && panel.Visible);
+                var dialog = AllPopups().Single(panel => panel.Name == "GridCollection" && panel.Visible);
                 Require(FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "CollectionPlatform").HasFocus(),
                     "the collection dialog opens with the platform focused");
                 return dialog;
@@ -643,7 +706,7 @@ public partial class ProfilesScreen
             async Task SetView(GridNavigation navigation, GridTileSize size)
             {
                 await GridOption("Vista de cuadrícula", "Grid view");
-                var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridView" && panel.Visible);
+                var dialog = AllPopups().Single(panel => panel.Name == "GridView" && panel.Visible);
                 var mode = FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "GridNavigation");
                 Require(mode.HasFocus(), "the Grid view dialog opens with the scrolling mode focused");
                 mode.Select(mode.GetItemIndex((int)navigation));
@@ -742,7 +805,7 @@ public partial class ProfilesScreen
             async Task<PopupPanel> NewFolder(string name)
             {
                 await GridOption("Nueva carpeta", "New folder");
-                var editor = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridFolderEditor" && panel.Visible);
+                var editor = AllPopups().Single(panel => panel.Name == "GridFolderEditor" && panel.Visible);
                 var field = FindChildrenIn<LineEdit>(editor).Single(edit => edit.Name == "GridFolderName");
                 Require(field.HasFocus() && !FindChildrenIn<VBoxContainer>(editor).Single(box => box.Name == "GridFolderFilter").Visible,
                     "a new folder starts as manual with its name focused");
@@ -773,7 +836,7 @@ public partial class ProfilesScreen
             long gameId = game.GameId!.Value;
             game.GrabFocus();
             await GridOption("Mover a carpeta", "Move to folder");
-            var move = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridMoveToFolder" && panel.Visible);
+            var move = AllPopups().Single(panel => panel.Name == "GridMoveToFolder" && panel.Visible);
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
@@ -784,7 +847,7 @@ public partial class ProfilesScreen
             GridTiles().FocusSlot(GridTiles().FolderAt(folderSlot) == manual.Id ? folderSlot
                 : Cell(button => button.FolderId == manual.Id).Slot);
             await Tap((JoyButton)_controls.Confirm);
-            var view = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridFolderView" && panel.Visible);
+            var view = AllPopups().Single(panel => panel.Name == "GridFolderView" && panel.Visible);
             var inside = FindChildrenIn<GridSurface>(view).Single();
             Require(inside.TileCount == 1 && inside.ContainsFocus, "Confirm opens a window folder with its game focused");
             await Tap(JoyButton.DpadDown);
@@ -794,7 +857,7 @@ public partial class ProfilesScreen
             await Frame();
             Require(layouts.FolderGames(profile.Id, manual).Count == 0, "Take out returns the game to the grid");
             // The window is rebuilt; its new node may get another name while the old one is being freed.
-            var reopened = GetChildren().OfType<PopupPanel>().Single(panel => panel.Visible
+            var reopened = AllPopups().Single(panel => panel.Visible
                 && FindChildrenIn<GridSurface>(panel).Any(surface => surface.Name == "GridFolderTiles"));
             await Tap((JoyButton)_controls.Back);
             Require(!IsInstanceValid(reopened) || !reopened.Visible, "Back closes the folder window");
@@ -833,8 +896,7 @@ public partial class ProfilesScreen
             Require(GridTiles().FolderAt(GridTiles().FocusedSlot ?? -1) == cloud.Id, "Back returns to the grid with the folder selected");
 
             await GridOption("Eliminar carpeta", "Delete folder");
-            var confirm = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
-            confirm.GetOkButton().GrabFocus();
+            InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             Require(layouts.Folders(profile.Id).All(item => item.Id != cloud.Id), "Options deletes the focused folder");
@@ -855,7 +917,7 @@ public partial class ProfilesScreen
             async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null)
             {
                 await GridOption("Añadir widget", "Add widget");
-                var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GridWidgetAdd" && panel.Visible);
+                var dialog = AllPopups().Single(panel => panel.Name == "GridWidgetAdd" && panel.Visible);
                 var choice = FindChildrenIn<OptionButton>(dialog).Single(option => option.Name == "GridWidgetKind");
                 Require(choice.HasFocus(), "the widget dialog opens with the widget type focused");
                 choice.Select(choice.GetItemIndex((int)kind));
@@ -937,17 +999,15 @@ public partial class ProfilesScreen
             _database.Resources.Import(windows.Id, ResourceKind.Background, fixture);
 
             await Tap(LauncherInput.Button(ShortcutAction.Interfaces));
-            var selector = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
-            var choices = FindChildrenIn<OptionButton>(selector).Single();
-            Require(choices.ItemCount == 3 && Enumerable.Range(0, 3).All(index => !choices.IsItemDisabled(index)), "selector offers all three working views");
-            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "interfaces", "the interface shortcut opens the menu at the interfaces");
+            var choices = MenuRows();
+            Require(choices.Length == 3, "the menu offers all three working views");
+            choices[0].GrabFocus();
             await Tap(JoyButton.DpadDown);
             await Tap(JoyButton.DpadDown);
+            Require(choices[2].HasFocus() && choices[2].Name == "UniversalInterfaceXmb", "the controller can select XMB after Shelf");
             await Tap((JoyButton)_controls.Confirm);
-            Require(choices.GetSelectedId() == (int)LauncherInterface.Xmb, "the controller can select XMB after Shelf");
-            await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
-            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "XmbTutorial" && panel.Visible), "XMB displays its first-use tutorial");
+            await Until(() => AllPopups().Any(panel => panel.Name == "XmbTutorial" && panel.Visible), "XMB displays its first-use tutorial");
             await Tap((JoyButton)_controls.Confirm);
             Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Xmb), "XMB stores its own tutorial completion");
             var window = GetWindow();
@@ -974,7 +1034,11 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadDown);
             Require(title.Text == "Test game 00", "down wraps to the first game in its platform");
             await OpenUniversal("UniversalInterface");
-            Require(GetChildren().OfType<PopupPanel>().Any(dialog => dialog.Name == "InterfaceSelector" && dialog.Visible), "the universal menu opens the interface chooser");
+            Require(_menu is { } chooser && chooser.Path[^1].Key == "interfaces"
+                && MenuRows().Single(row => row.Name == "UniversalInterfaceXmb").Trail == RowTrail.Current, "the universal menu opens the interfaces with XMB marked as active");
+            await Tap((JoyButton)_controls.Back);
+            Require(_menu is { } rootMenu && rootMenu.Path.Count == 1 && rootMenu.Dialog.GuiGetFocusOwner()?.Name == "UniversalInterface",
+                "Back returns to the root of the menu with the interface switch selected");
             await Tap((JoyButton)_controls.Back);
             await Until(() => surface.HasFocus(), "closing the chooser returns the focus to the XMB");
             Require(title.Text == "Test game 00", "closing the chooser keeps the same XMB game");
@@ -1023,22 +1087,13 @@ public partial class ProfilesScreen
             Require(_interfaceBrowser?.Name == "XmbBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "XmbSelectedTitle" && label.Text == windows.Title),
                 "leaving the shared library restores the game and platform in XMB");
             await OpenUniversal("UniversalUser");
-            Require(_content.GetChildren().OfType<Label>().Any(label => label.Text == T("Perfiles locales", "Local profiles")), "the universal menu opens local profiles from the XMB");
+            Require(_menu is { } settingsMenu && settingsMenu.Path[^1].Key == "settings" && MenuRows().Any(row => row.Name == "SettingsUsers"),
+                "the universal menu opens User and settings from the XMB");
+            FinishMenuClose(_menu!);
             ShowStartupInterface(profile);
             Require(_interfaceBrowser?.Name == "XmbBrowser", "the startup preference opens XMB");
         }
 
-        async Task XmbOption(string spanish, string english)
-        {
-            await OpenInterfaceOptions();
-            Require(GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "XmbOptions" && panel.Visible),
-                $"the XMB options open (windows: {_windowLayer.Count} {_windowLayer.Active?.Name}; open: {string.Join(", ", GetChildren().OfType<Window>().Where(window => window.Visible).Select(window => window.Name))}; options: {_viewOptions is not null}; front: {FrontInterface() is not null})");
-            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "XmbOptions" && panel.Visible);
-            var actions = FindChildrenIn<OptionButton>(dialog).Single();
-            actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T(spanish, english)));
-            await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
-        }
 
         // Categories with icons, the three-second presentation with its 3D model and music, the global representation
         // and its per-game exceptions, the appearance and collections, all from the controller.
@@ -1203,7 +1258,7 @@ public partial class ProfilesScreen
             if (DisplayServer.GetName() != "headless")
                 Require(GetChildren().OfType<Control>().Any(child => child.Name == "GameInspection"), "clicking the presented case opens its inspection");
             else if (!GetChildren().OfType<Control>().Any(child => child.Name == "GameInspection" && !child.IsQueuedForDeletion()))
-                await XmbOption("Inspeccionar caja", "Inspect case");
+                await Tap(LauncherInput.Button(ShortcutAction.Inspect));
             Require(GetChildren().OfType<Control>().Any(child => child.Name == "GameInspection" && !child.IsQueuedForDeletion()),
                 "the XMB opens the inspection of the presented game");
             await Tap((JoyButton)_controls.Back);
@@ -1257,6 +1312,7 @@ public partial class ProfilesScreen
 
             // The universal menu opens the music section from the XMB (R1: it replaced the toolbar).
             await OpenUniversal("UniversalMusic");
+            await PressMenuRow("MusicMenuSoundtracks");
             Require(_interfaceBrowser?.Name == "MusicBrowser", "the universal menu opens the music section");
             T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
             async Task Press(string name)
@@ -1271,7 +1327,7 @@ public partial class ProfilesScreen
             var import = Dialog("MusicImportDialog");
             FindChildrenIn<LineEdit>(import).Single(field => field.Name == "MusicImportFolder").Text = root;
             await Apply(import);
-            for (int wait = 0; wait < 200 && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "MusicClassify" && panel.Visible); wait++)
+            for (int wait = 0; wait < 200 && !AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible); wait++)
                 await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
             var classify = Dialog("MusicClassify");
             var kinds = FindChildrenIn<OptionButton>(classify).ToArray();
@@ -1393,11 +1449,28 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             await Press("MusicBack");
             Require(_interfaceBrowser?.Name == "XmbBrowser", "Back returns from the music section to the XMB");
+            // R2: the music section was opened from the menu, so the menu comes back on Music.
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "music", "leaving the music section reopens the menu on Music");
+            FinishMenuClose(_menu!);
+            await Frame();
             // R1: switching interface keeps the same player and album playing; nothing is reloaded or duplicated.
             _music.Toggle();
             var player = _music;
             var playingAlbum = _music.Album?.Id;
             Require(_music.Playing && playingAlbum is not null, "the music resumes before switching interface");
+            // R2: the menu and its music page act on the same player; opening, browsing and closing them never restarts it.
+            var heardTrack = _music.Track;
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await PressMenuRow("UniversalMusic");
+            Require(_music == player && _music.Playing && _music.Track == heardTrack && MenuRows().Any(row => row.Name == "MusicMenuToggle"),
+                "the music keeps playing under the menu, whose Music page shows the current song");
+            await PressMenuRow("MusicMenuToggle");
+            Require(!_music.Playing && _music == player && _menu is not null, "the menu pauses the same player and stays open");
+            await PressMenuRow("MusicMenuToggle");
+            Require(_music.Playing && _music.Track == heardTrack, "and resumes it at the same song");
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => _menu is null, "the menu closes");
+            Require(_music == player && _music.Playing, "closing the menu leaves the music playing");
             foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
             {
                 ShowInterface(profile, type);
@@ -1406,7 +1479,7 @@ public partial class ProfilesScreen
                 Require(_music == player && _music.Playing && _music.Album?.Id == playingAlbum && _interface?.Type == type,
                     $"switching to {type} keeps the music playing");
                 // A first-use tutorial left for later stays pending for its own check.
-                foreach (var tutorial in GetChildren().OfType<PopupPanel>().Where(panel => panel.Visible))
+                foreach (var tutorial in AllPopups().Where(panel => panel.Visible))
                     tutorial.Hide();
                 await Frame();
             }
@@ -1505,6 +1578,7 @@ public partial class ProfilesScreen
             ShowXmb(profile);
             await Frame();
             await OpenUniversal("UniversalMusic");
+            await PressMenuRow("MusicMenuSoundtracks");
             T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
             async Task Press(string name)
             {
@@ -1532,7 +1606,7 @@ public partial class ProfilesScreen
                 "a link that is not from YouTube is explained and the dialog stays");
             link.Text = "https://music.youtube.com/playlist?list=OLAK5uy_smokeplaylist01";
             await Apply(dialog);
-            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
+            await Until(() => AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
             var classify = Dialog("MusicClassify");
             var kind = FindChildrenIn<OptionButton>(classify).Single();
             Require(kind.Selected == (int)MusicKind.OtherMedia && FindChildrenIn<CheckBox>(classify).Single().Text.StartsWith("Starfall Original Soundtrack"),
@@ -1577,6 +1651,12 @@ public partial class ProfilesScreen
             _database.Music.DeleteAlbum(album.Id);
             YouTubeBackendOverride = null;
             await Press("MusicBack");
+            // R2: the music section was opened from the menu, which comes back on Music over the XMB.
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "music" && _interface?.Type == LauncherInterface.Xmb);
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is null && _windowLayer.Count == 0);
+            Require(_interface?.Type == LauncherInterface.Xmb && _menu is null && _windowLayer.Count == 0, "leaving the music section returns to the XMB, and Back twice closes the menu over it");
         }
 
         // Soundtracks of a game: the details of every interface lead to the search; results are previewed, chosen,
@@ -1649,7 +1729,7 @@ public partial class ProfilesScreen
             await Press("SoundtrackImport");
             var confirm = Dialog("SoundtrackImportConfirm");
             await Apply(confirm);
-            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
+            await Until(() => AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
             var classify = Dialog("MusicClassify");
             Require(FindChildrenIn<OptionButton>(classify).All(kind => kind.Selected == (int)MusicKind.Game), "a game's soundtracks are proposed as game soundtracks");
             await Apply(classify);
@@ -1730,7 +1810,7 @@ public partial class ProfilesScreen
             ShowPackages(profile, null);
             ShowWidgetEditor(profile, null);
             await Frame();
-            Require(!GetChildren().OfType<PopupPanel>().Any(panel => (panel.Name == "Packages" || panel.Name == "WidgetEditor") && panel.Visible),
+            Require(!AllPopups().Any(panel => (panel.Name == "Packages" || panel.Name == "WidgetEditor") && panel.Visible),
                 "the suspended community screens do not open");
             // Its preserved code is still checked with the switch on, and the switch goes back off at the end.
             LauncherFeatures.CommunityContent = true;
@@ -1934,14 +2014,15 @@ public partial class ProfilesScreen
             async Task Close(string dialog)
             {
                 await Tap((JoyButton)_controls.Back);
-                Require(!GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == dialog && panel.Visible), $"Back closes {dialog}");
+                await Until(() => !AllPopups().Any(panel => panel.Name == dialog && panel.Visible), $"Back closes {dialog}");
             }
 
             // R1: the three interfaces fill the window with their own style and no shared toolbar; the universal menu,
             // the search and the hints work the same in each, and a press in a window never reaches the interface below.
             string[] toolbarNames = ["InterfaceDetails", "InterfaceMusic", "InterfaceUniversal", "ShelfOptionsButton", "XmbOptionsButton"];
-            string[] universalItems = ["UniversalSearch", "UniversalLibrary", "UniversalMusic", "UniversalInterfaceOptions", "UniversalInterface",
-                "UniversalUser", "UniversalApps", "UniversalAudio", "UniversalMonitor", "UniversalSettings", "UniversalDesktop", "UniversalExit"];
+            // R2: the eleven approved sections, in their order.
+            string[] universalItems = ["UniversalInterface", "UniversalLibrary", "UniversalMusic", "UniversalSearch", "UniversalInterfaceOptions",
+                "UniversalUser", "UniversalApps", "UniversalQuick", "UniversalDownloads", "UniversalDesktop", "UniversalExit"];
             Require(Enum.GetValues<StyleScope>().Select(scope => LauncherStyles.For(scope).Background).Distinct().Count() == 4,
                 "the Grid, Shelf, XMB and universal styles are independent");
             foreach (var (type, show) in new (LauncherInterface, Action)[]
@@ -1965,22 +2046,30 @@ public partial class ProfilesScreen
                     && _hintBar.GetChildCount() > 0, $"{type} shows its control hints ({HintText})");
                 await Tap(LauncherInput.Button(ShortcutAction.Universal));
                 var menu = Dialog("UniversalMenu");
-                var items = FindChildrenIn<Button>(menu).Where(button => button.Name.ToString().StartsWith("Universal", StringComparison.Ordinal))
-                    .Select(button => button.Name.ToString()).ToArray();
+                var items = MenuRows().Select(row => row.Name.ToString()).ToArray();
                 Require(items.SequenceEqual(universalItems),
-                    $"the universal menu offers search, library, music, interface options, interface switching, user, applications, audio, monitor, settings, desktop and exit in {type} ({string.Join(", ", items)})");
+                    $"the universal menu offers its eleven sections in order in {type} ({string.Join(", ", items)})");
+                await Until(() => _menu!.Motion is not { } motion || !motion.IsRunning(), "the menu has slid in");
+                var side = _menu!.Side;
+                if (DisplayServer.GetName() != "headless")
+                    Require(Mathf.IsEqualApprox(side.GetGlobalRect().End.X, screen.Size.X, 1) && Mathf.IsEqualApprox(side.Size.Y, screen.Size.Y, 1)
+                        && Mathf.IsEqualApprox(side.Size.X, MenuWidth((Vector2I)screen.Size), 1),
+                        $"the universal menu is a full-height panel on the right, 35 % wide, in {type} ({side.GetGlobalRect()} in {screen})");
+                Require(_backdrop is { Visible: true } && _backdropShown && !_hintBar.Visible && _menu.Hints.GetChildCount() >= 2,
+                    $"the interface is dimmed and blurred behind the menu, whose own hints replace the interface's in {type}");
                 // Suspended by the user in the redesign (R0): no community content and no performance monitor.
                 Require(!FindChildrenIn<Button>(menu).Any(button => button.Name == "UniversalPackages" || button.Name == "UniversalPerformance")
                     && !FindChildrenIn<Button>(menu).Any(button => button.Text.Contains(T("comunitario", "Community"), StringComparison.Ordinal)
                         || button.Text == T("Rendimiento", "Performance")),
                     $"the universal menu hides the suspended community content and performance monitor in {type}");
-                Require(_windowLayer.Active == menu && HintText.Contains(T("Cerrar", "Close")), $"the hints follow the open window in {type}");
-                Require(_display.HighContrast || menu.Theme.GetStylebox("panel", "PopupPanel") is StyleBoxFlat { } panel
+                Require(_windowLayer.Active == menu, $"the menu is the active window in {type}");
+                Require(_display.HighContrast || menu.Theme.GetStylebox("panel", "UniversalPanel") is StyleBoxFlat { } panel
                     && panel.BgColor == LauncherStyles.For(StyleScope.Universal).Panel, $"the universal menu keeps the universal style over {type}");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(_interfaceBrowser == browser && Dialog("UniversalMenu").Visible, $"the search shortcut does not act under the universal menu in {type}");
                 await Close("UniversalMenu");
-                Require(GetViewport().GuiGetFocusOwner() == focus && _windowLayer.Count == 0, $"closing the universal menu returns the focus to {type}");
+                Require(GetViewport().GuiGetFocusOwner() == focus && _windowLayer.Count == 0 && _hintBar.Visible,
+                    $"closing the universal menu returns the focus and the hints to {type}");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(GetViewport().GuiGetFocusOwner() is LineEdit searchField && searchField.Name == "LibrarySearch", $"the search shortcut opens the library search from {type}");
                 await PressKey(Key.O);
@@ -1992,6 +2081,7 @@ public partial class ProfilesScreen
                 Require(_interfaceBrowser?.Name == browserName && _interface?.Type == type, $"leaving the search returns to {type}");
             }
             await CheckWindowLayer(profile);
+            await CheckGameOptionsR2(profile);
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.F6, Keycode = Key.F6, Pressed = true });
             Input.FlushBufferedEvents();
             await Frame();
@@ -2004,6 +2094,8 @@ public partial class ProfilesScreen
 
             // Applications added by hand, apart from the library.
             await Open("UniversalMenu", "UniversalApps");
+            Require(MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["AppsManage"]), "without applications the section offers to manage them");
+            await Open("UniversalMenu", "AppsManage");
             Require(Dialog("ExternalApps").Visible && InDialog<Label>("ExternalApps", "ExternalAppStatus").Text.Length > 0, "an empty applications section explains how to add one");
             await Open("ExternalApps", "ExternalAppAdd");
             InDialog<LineEdit>("ExternalAppAdd", "ExternalAppPath").Text = "tools\\relative.exe";
@@ -2021,10 +2113,12 @@ public partial class ProfilesScreen
             await Apply(Dialog("ExternalAppRemoveConfirm"));
             Require(_database.Apps.List().Count == 0 && Dialog("ExternalApps").Visible, "an application is removed after confirming");
             await Close("ExternalApps");
+            Require(_menu is { } appsMenu && appsMenu.Path[^1].Key == "apps" && appsMenu.Dialog.GuiGetFocusOwner()?.Name == "AppsManage",
+                "closing a window opened from the menu returns to the same section and option");
 
             // Audio: Windows volume, applications and the launcher's own output.
-            ShowUniversalMenu(profile, null);
-            await Frame();
+            await MenuTo();
+            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalAudio");
             var master = InDialog<HSlider>("AudioPanel", "AudioMaster");
             Require(Math.Abs(master.Value - 50) < 0.5 && master.HasFocus(), "the audio panel shows the Windows volume");
@@ -2042,11 +2136,11 @@ public partial class ProfilesScreen
             // Performance: suspended for the user (R0). Its preserved code is still checked with the switch on.
             ShowPerformance(null);
             await Frame();
-            Require(!GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "PerformancePanel" && panel.Visible),
+            Require(!AllPopups().Any(panel => panel.Name == "PerformancePanel" && panel.Visible),
                 "the suspended performance panel does not open");
             LauncherFeatures.PerformanceMonitor = true;
-            ShowUniversalMenu(profile, null);
-            await Frame();
+            await MenuTo();
+            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalPerformance");
             Require(InDialog<Label>("PerformancePanel", "PerformanceCpu").Text.Contains("37", StringComparison.Ordinal)
                 && InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8.0", StringComparison.Ordinal) | InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8,0", StringComparison.Ordinal)
@@ -2055,16 +2149,16 @@ public partial class ProfilesScreen
             LauncherFeatures.PerformanceMonitor = LauncherFeatures.PerformanceMonitorDefault;
 
             // Monitor.
-            ShowUniversalMenu(profile, null);
-            await Frame();
+            await MenuTo();
+            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalMonitor");
             InDialog<OptionButton>("MonitorChoice", "MonitorList").Select(1);
             await Apply(Dialog("MonitorChoice"));
             Require(_database.GetWindowsPreferences().Monitor == 0, "the chosen monitor is remembered");
 
             // Windows settings: console mode, start with Windows, power plan, Windows pages and updates.
-            ShowUniversalMenu(profile, null);
-            await Frame();
+            await MenuTo();
+            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalSettings");
             InDialog<OptionButton>("WindowsSettings", "WindowsMode").Select((int)LauncherMode.Console);
             InDialog<CheckBox>("WindowsSettings", "WindowsAutoStart").ButtonPressed = true;
@@ -2105,10 +2199,10 @@ public partial class ProfilesScreen
             Require(_console is { Active: true } && _taskbar.Hidden && File.Exists(_console.Marker), "the console mode hides the taskbar and records it");
 
             // Desktop: the taskbar comes back for a moment and hides again when the launcher returns.
-            ShowUniversalMenu(profile, null);
-            await Frame();
+            await MenuTo();
             var windowMode = DisplayServer.GetName() == "headless" ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowGetMode();
             await Open("UniversalMenu", "UniversalDesktop");
+            await Until(() => _menu is null, "the menu closes before going to the desktop");
             Require(!_taskbar.Hidden && _console!.DesktopShown, "going to the desktop shows the taskbar without leaving the console mode");
             if (DisplayServer.GetName() != "headless")
             {
@@ -2120,24 +2214,21 @@ public partial class ProfilesScreen
             Require(_taskbar.Hidden && !_console!.DesktopShown, "returning to the launcher hides the taskbar again");
 
             // Exit and power: only what Windows offers, always confirmed, Cancel first.
-            ShowUniversalMenu(profile, null);
-            await Frame();
+            await MenuTo();
             await Open("UniversalMenu", "UniversalExit");
-            Require(FindChildrenIn<Button>(Dialog("ExitMenu")).Count(button => button.Name.ToString().StartsWith("Exit", StringComparison.Ordinal)) == 4
-                && !FindChildrenIn<Button>(Dialog("ExitMenu")).Any(button => button.Name == "ExitHibernate"), "the exit menu offers only the power actions Windows has");
-            await Open("ExitMenu", "ExitRestart");
+            Require(MenuRows().Count(row => row.Name.ToString().StartsWith("Exit", StringComparison.Ordinal)) == 4
+                && !MenuRows().Any(row => row.Name == "ExitHibernate"), "Exit and power offers only the power actions Windows has");
+            await Open("UniversalMenu", "ExitRestart");
             Require(Dialog("ExitConfirm").Visible && InDialog<Button>("ExitConfirm", "Cancel").HasFocus(), "restarting asks for confirmation with Cancel focused");
             await Tap((JoyButton)_controls.Confirm);
             Require(system.Executed.Count == 0, "confirming Cancel does nothing");
-            ShowExitMenu(null);
-            await Frame();
-            await Open("ExitMenu", "ExitShutDown");
+            await MenuTo("UniversalExit");
+            await Open("UniversalMenu", "ExitShutDown");
             await Apply(Dialog("ExitConfirm"));
             Require(system.Executed.SequenceEqual([PowerAction.ShutDown]) && _console is { Active: false } && !_taskbar.Hidden && !File.Exists(_console.Marker),
                 "shutting down gives the desktop back first");
-            ShowExitMenu(null);
-            await Frame();
-            await Open("ExitMenu", "ExitSleep");
+            await MenuTo("UniversalExit");
+            await Open("UniversalMenu", "ExitSleep");
             await Apply(Dialog("ExitConfirm"));
             Require(system.Executed.Last() == PowerAction.Sleep, "sleep is offered and confirmed");
 
@@ -2177,6 +2268,13 @@ public partial class ProfilesScreen
             }
             async Task Pick(PopupPanel dialog, string text)
             {
+                // R2: lists of actions are rows; choosing one runs it.
+                if (FindChildrenIn<UniversalRow>(dialog).FirstOrDefault(row => row.Title.Contains(text, StringComparison.Ordinal)) is { } row)
+                {
+                    row.GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    return;
+                }
                 var choice = FindChildrenIn<OptionButton>(dialog).Single();
                 choice.Select(Enumerable.Range(0, choice.ItemCount).First(index => choice.GetItemText(index).Contains(text, StringComparison.Ordinal)));
                 await Apply(dialog);
@@ -2381,8 +2479,9 @@ public partial class ProfilesScreen
             // Grid: Options › Videos plays in the window over the grid.
             ShowGrid(profile, -1, game.Id);
             await Frame();
-            await OpenInterfaceOptions();
-            await Pick(Dialog("GridOptions"), T("Vídeos…", "Videos…"));
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
             await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
             await Until(() => _video.FramesShown >= 2);
             Require(Player() is not null && _interfaceBrowser is not null && _interfaceBrowser.IsInsideTree(), "the Grid plays a game's video over the interface");
@@ -2504,16 +2603,16 @@ public partial class ProfilesScreen
         async Task CheckShelf()
         {
             var profile = _store.GetActiveProfile()!;
+            await Frame();
+            Require(_windowLayer.Count == 0 && _menu is null && _back is not null && _interface is not null,
+                $"the XMB is ready for the interface shortcut (windows {_windowLayer.Count} {_windowLayer.Active?.Name}, menu {_menu?.Path[^1].Key}, back {_back is not null}, interface {_interface?.Type})");
             await Tap(LauncherInput.Button(ShortcutAction.Interfaces));
-            var picker = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InterfaceSelector");
-            var choices = FindChildrenIn<OptionButton>(picker).Single();
-            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "interfaces", "the interface shortcut opens the menu at the interfaces");
+            MenuRows()[0].GrabFocus();
             await Tap(JoyButton.DpadDown);
+            Require(MenuRows().Single(row => row.Name == "UniversalInterfaceShelf").HasFocus(), "the menu lets the controller choose Shelf");
             await Tap((JoyButton)_controls.Confirm);
-            Require(choices.GetSelectedId() == (int)LauncherInterface.Shelf, "the quick selector lets the controller choose Shelf");
-            await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
-            await Until(() => GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible), "Shelf shows its tutorial on first use");
+            await Until(() => AllPopups().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible), "Shelf shows its tutorial on first use");
             await Tap((JoyButton)_controls.Confirm);
             Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Shelf), "Shelf completion is saved separately");
 
@@ -2620,7 +2719,7 @@ public partial class ProfilesScreen
             await CheckShelfRecords(profile);
             _store.UpdateSettings(profile.Id, profile.Settings with { StartupInterface = LauncherInterface.Shelf });
             ShowStartupInterface(_store.GetActiveProfile()!);
-            Require(_interfaceBrowser?.Name == "ShelfBrowser" && !GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible),
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && !AllPopups().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible),
                 "Librero can be the startup view without repeating its completed tutorial");
         }
 
@@ -2712,7 +2811,7 @@ public partial class ProfilesScreen
 
             // The cabinet look is customisable.
             await ShelfOption("Mueble de vinilos…", "Record cabinet…");
-            var look = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ShelfCabinet" && panel.Visible);
+            var look = AllPopups().Single(panel => panel.Name == "ShelfCabinet" && panel.Visible);
             FindChildrenIn<OptionButton>(look).Single().Select((int)ShelfMaterial.Metal);
             await Apply(look);
             Require(_database.Music.GetPreferences(profile.Id).Cabinet.Material == ShelfMaterial.Metal, "the record cabinet material is saved");
@@ -2741,15 +2840,6 @@ public partial class ProfilesScreen
             await Frame();
         }
 
-        async Task ShelfOption(string spanish, string english)
-        {
-            await OpenInterfaceOptions();
-            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ShelfOptions" && panel.Visible);
-            var actions = FindChildrenIn<OptionButton>(dialog).Single();
-            actions.Select(Enumerable.Range(0, actions.ItemCount).Single(index => actions.GetItemText(index) == T(spanish, english)));
-            await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
-        }
 
         // Saves what a viewport shows when PROJECT_LAUNCHER_CAPTURE_DIR is set, for visual review on a desktop run.
         async Task Capture(string name)
@@ -2860,6 +2950,57 @@ public partial class ProfilesScreen
                 await Shot("r1-shelf");
                 ShowXmb(profile, null, game.Id);
                 await Shot("r1-xmb");
+                // R2: the universal menu, its submenus and windows, the selector and the wizard.
+                async Task Menu(string shot, params string[] rows)
+                {
+                    await MenuTo(rows);
+                    await Shot(shot);
+                }
+                async Task Clear()
+                {
+                    CloseAllWindows();
+                    if (_menu is { } open)
+                        FinishMenuClose(open);
+                    for (int frame = 0; frame < 15; frame++)
+                        await Frame();
+                }
+                ShowGrid(profile, -1, game.Id);
+                await Menu("r2-01-menu-grid");
+                await Clear();
+                ShowShelf(profile, game.Platform, game.Id);
+                await Menu("r2-02-menu-shelf");
+                await Clear();
+                ShowXmb(profile, null, game.Id);
+                await Menu("r2-03-menu-xmb");
+                await Menu("r2-04-switch-interface", "UniversalInterface");
+                await Menu("r2-05-quick-settings", "UniversalQuick");
+                await Menu("r2-06-settings", "UniversalUser");
+                await Menu("r2-12-nested-audio", "UniversalQuick", "UniversalAudio");
+                await Clear();
+                ShowGrid(profile, -1, game.Id);
+                for (int frame = 0; frame < 10; frame++)
+                    await Frame();
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                await Shot("r2-07-game-options");
+                InWindow<Button>(Dialog("GameOptions"), "GameOptionsRemove").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Shot("r2-08-confirmation");
+                await Clear();
+                ShowNotice("CaptureNotice", NoticeKind.Error, T("No se pudo abrir el juego", "The game could not start"),
+                    T("Windows no encontró el ejecutable. Comprueba que el juego sigue instalado.", "Windows could not find the executable. Check that the game is still installed."),
+                    "System.ComponentModel.Win32Exception (2)", null);
+                InWindow<Button>(Dialog("CaptureNotice"), "NoticeShowDetails").EmitSignal(BaseButton.SignalName.Pressed);
+                await Shot("r2-09-notice");
+                await Clear();
+                ShowProfileSelector();
+                await Shot("r2-10-profile-selector");
+                ShowGrid(profile, -1, game.Id);
+                await Frame();
+                await MenuTo("UniversalUser", "SettingsSystem", "SystemWizard");
+                await Shot("r2-11-wizard");
+                await Clear();
+                ShowGrid(profile, -1, game.Id);
+                await Frame();
                 window.Borderless = false;
                 _store.UpdateSettings(profile.Id, settings);
                 profile = _store.GetActiveProfile()!;
@@ -2933,7 +3074,7 @@ public partial class ProfilesScreen
             await Frame();
         }
 
-        PopupPanel Dialog(string name) => GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == name && panel.Visible);
+        PopupPanel Dialog(string name) => AllPopups().Single(panel => panel.Name == name && panel.Visible);
 
         async Task Apply(PopupPanel dialog)
         {
@@ -3094,9 +3235,7 @@ public partial class ProfilesScreen
             }
             var games = _database.Metadata.ListPendingApprovals().Games;
             Require(games.Count == 3, "the batch contains only the three ready reviews");
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
-            await FocusAndConfirm("Biblioteca de juegos", "Game library");
-            await FocusAndConfirm("Revisar metadatos en lote", "Review metadata in batch");
+            await MenuTo("UniversalLibrary", "LibraryMetadataReview");
             var picker = _content.GetChildren().OfType<OptionButton>().Single(node => node.Name == "BatchGame");
             var apply = _content.GetChildren().OfType<Button>().Single(button => button.Text is "Aplicar lote" or "Apply batch");
             Require(apply.Disabled && picker.HasFocus(), "opening the batch applies no suggestions and focuses the game picker");
@@ -3112,7 +3251,10 @@ public partial class ProfilesScreen
             Require(games.Take(2).All(game => _database.Metadata.GetDetails(game.GameId).ReleaseYear == "2007")
                 && _database.Metadata.GetDetails(games[2].GameId).ReleaseYear == "", "batch applies only controller-approved games");
             await Tap((JoyButton)_controls.Back);
-            await FocusAndConfirm("Editar metadatos en lote", "Edit metadata in batch");
+            // R2: the batch was opened from the menu, which comes back on the same option over the interface.
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "library"
+                && menu.Dialog.GuiGetFocusOwner()?.Name == "LibraryMetadataReview", "Back from the batch returns to the menu on its option");
+            await PressMenuRow("LibraryMetadataEdit");
             var editGames = _content.GetChildren().OfType<OptionButton>().Single(node => node.Name == "EditBatchGame");
             await FocusAndConfirm("Añadir juego al lote", "Add game to batch");
             editGames.GrabFocus();
@@ -3123,7 +3265,7 @@ public partial class ProfilesScreen
             FindChildrenIn<OptionButton>(_content).Single(node => node.Name == "EditBatchField").Select((int)MetadataField.GameModes);
             FindChildrenIn<LineEdit>(_content).Last().Text = "Coop fixture";
             await FocusAndConfirm("Revisar cambios", "Review changes");
-            var review = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "ConfirmMetadataEditBatch");
+            var review = AllPopups().Single(popup => popup.Name == "ConfirmMetadataEditBatch");
             CheckPreferenceFooter(review);
             Require(FindChildrenIn<ItemList>(review).Single().ItemCount == 2, "the manual confirmation lists the specific games");
             await Tap((JoyButton)_controls.Confirm);
@@ -3158,10 +3300,10 @@ public partial class ProfilesScreen
                 binary.Write(0U);
             }
 
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
-            await SelectRegion("Región del arte", "Artwork region", 2);
+            await MenuTo("UniversalUser", "SettingsResources", "ResourcesRegion");
+            await SelectRegion(null, null, 2);
             Require(_database.Preferences.GetArtworkRegion().Effective == ArtworkRegion.Spain, "the global artwork region is saved");
-            await FocusAndConfirm("Biblioteca de juegos", "Game library");
+            await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Añadir juego", "Add game");
             await FocusAndConfirm("Steam instalado", "Installed Steam games");
             FindChildrenIn<LineEdit>(_content).Single().Text = folder;
@@ -3205,7 +3347,7 @@ public partial class ProfilesScreen
             await SelectRegion("Región del arte de este juego", "Artwork region for this game", 2);
             Require(_database.Preferences.GetArtworkRegion(steamGame).Effective == ArtworkRegion.LatinAmerica, "game artwork overrides the global region");
             await FocusAndConfirm("Buscar arte local de Steam", "Find local Steam artwork");
-            var artDialog = GetChildren().OfType<PopupPanel>().Single(popup => popup.Name == "SteamArtwork");
+            var artDialog = AllPopups().Single(popup => popup.Name == "SteamArtwork");
             var (copy, _) = CheckPreferenceFooter(artDialog);
             await Tap(JoyButton.DpadDown);
             Require(copy.HasFocus(), "the controller reaches Copy from the Steam artwork selector");
@@ -3215,10 +3357,11 @@ public partial class ProfilesScreen
                 "the controller copies the region-specific Steam background");
             await Tap((JoyButton)_controls.Back);
 
-            async Task SelectRegion(string spanish, string english, int steps)
+            async Task SelectRegion(string? spanish, string? english, int steps)
             {
-                await FocusAndConfirm(spanish, english);
-                var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ArtworkRegionDialog");
+                if (spanish is not null)
+                    await FocusAndConfirm(spanish, english!);
+                var popup = AllPopups().Single(panel => panel.Name == "ArtworkRegionDialog");
                 var (applyRegion, _) = CheckPreferenceFooter(popup);
                 await Tap((JoyButton)_controls.Confirm);
                 for (int index = 0; index < steps; index++)
@@ -3283,7 +3426,7 @@ public partial class ProfilesScreen
             await Frame();
             await FocusAndConfirm("Recursos del juego", "Game resources");
             await FocusAndConfirm("Buscar imágenes en Commons", "Find images on Commons");
-            var commons = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "CommonsArtwork");
+            var commons = AllPopups().Single(dialog => dialog.Name == "CommonsArtwork");
             var (queueCommons, cancelCommons) = CheckPreferenceFooter(commons);
             Require(queueCommons.Disabled, "a Commons search cannot queue a file before selection");
             cancelCommons.GrabFocus();
@@ -3332,7 +3475,7 @@ public partial class ProfilesScreen
                 "scale and saturation are applied to the effective image");
 
             await FocusAndConfirm("Restaurar original", "Restore original");
-            GetChildren().OfType<ConfirmationDialog>().Single().GetOkButton().GrabFocus();
+            InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             Require(resources.ReadPresentationImage(game.Id, ResourceKind.Icon)!.Bytes.SequenceEqual(originalBytes)
                 && File.ReadAllBytes(path).SequenceEqual(originalBytes) && !resources.List(game.Id).Single().Edited,
@@ -3341,7 +3484,7 @@ public partial class ProfilesScreen
             async Task<PopupPanel> OpenEditor()
             {
                 await FocusAndConfirm("Editar imagen", "Edit image");
-                return GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "ImageEditor");
+                return AllPopups().Single(dialog => dialog.Name == "ImageEditor");
             }
         }
 
@@ -3365,7 +3508,7 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Recursos del juego", "Game resources");
 
             await FocusAndConfirm("Dividir carátula", "Split cover");
-            var popup = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "CoverSplit");
+            var popup = AllPopups().Single(dialog => dialog.Name == "CoverSplit");
             var (save, _) = CheckPreferenceFooter(popup);
             var left = FindChildrenIn<HSlider>(popup).Single(slider => slider.Name == "CoverLeftCut");
             Require(left.HasFocus() && left.Value == 11, "a proposed cut is ready when the split editor opens");
@@ -3387,7 +3530,7 @@ public partial class ProfilesScreen
                 "the complete cover remains unchanged");
 
             await FocusAndConfirm("Dividir carátula", "Split cover");
-            popup = GetChildren().OfType<PopupPanel>().Single(dialog => dialog.Name == "CoverSplit");
+            popup = AllPopups().Single(dialog => dialog.Name == "CoverSplit");
             var (replace, cancel) = CheckPreferenceFooter(popup);
             Require(replace.Text is "Reemplazar piezas" or "Replace parts", "existing parts get an explicit replacement action");
             cancel.GrabFocus();
@@ -3513,7 +3656,7 @@ public partial class ProfilesScreen
             var formatButton = Action("InspectionFormatButton");
             formatButton.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
+            var dialog = AllPopups().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
             var choice = FindChildrenIn<OptionButton>(dialog).Single();
             Require(choice.HasFocus() && choice.Selected == 0, "the format dialog starts on the automatic proposal");
             choice.Select(PhysicalFormats.All.ToList().FindIndex(format => format.Key == PhysicalFormats.CodeCardKey) + 1);
@@ -3542,7 +3685,7 @@ public partial class ProfilesScreen
             // Unticking the custom dimensions restores the catalogue size of the chosen format.
             Action("InspectionFormatButton").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
+            dialog = AllPopups().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
             customDimensions = FindChildrenIn<CheckBox>(dialog).Single(button => button.Name == "CustomDimensions");
             Require(customDimensions.ButtonPressed, "the format dialog remembers the custom dimensions");
             customDimensions.GrabFocus();
@@ -3566,8 +3709,9 @@ public partial class ProfilesScreen
             GridTiles().FocusSlot(slot);
             await Tap(inspect);
             Require(Overlay() is not null && !_database.PhysicalFormats.Assign(game).Manual, "the inspect button opens the inspection from the Grid");
-            await Tap(LauncherInput.Button(ShortcutAction.Menu));
-            Require(Overlay() is null, "the main menu closes the inspection");
+            // R2: Back closes the inspection (the old menu screen no longer replaces it).
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => Overlay() is null, "Back closes the inspection");
 
             // A GLB that meets the contract replaces the procedural model; the procedural model itself serves as the fixture.
             var withFourDiscs = new GameDetails(DiscCount: "4", Developer: "Fixture Studio", Description: "Synthetic game.");
@@ -3674,7 +3818,7 @@ public partial class ProfilesScreen
             Require(manualButton.Visible, "a game with a manual offers to read it");
             manualButton.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            var reader = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            var reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
             Label PageNumber() => FindChildrenIn<Label>(reader).Single(label => label.Name == "ManualPageNumber");
             Require(FindChildrenIn<Button>(reader).Single(button => button.Name == "ManualNext").HasFocus()
                 && FindChildrenIn<TextureRect>(reader).Single().Texture is not null && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
@@ -3690,7 +3834,7 @@ public partial class ProfilesScreen
             File.WriteAllBytes(pdfPath, ProjectLauncher.Fixtures.ManualPdfFixture.TwoPages());
             _database.Resources.Import(game.Id, ResourceKind.Manual, pdfPath);
             await Tap((JoyButton)_controls.Confirm);
-            reader = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
             var pdfPage = FindChildrenIn<TextureRect>(reader).Single();
             Require(pdfPage.Texture is not null && PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "the PDF resumes at the saved page");
             await Tap(JoyButton.LeftShoulder);
@@ -3704,7 +3848,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.RightShoulder);
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Confirm);
-            reader = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
             Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "reopening the PDF restores its last page");
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
@@ -3733,8 +3877,7 @@ public partial class ProfilesScreen
             Require(LaunchStatusText().Contains("Fixture console") && _database.Sessions.Get(active.Id, game.Id).Launches == 0,
                 "a ROM without an emulator explains where to add one");
 
-            ShowProfiles(active);
-            await FocusAndConfirm("Emuladores", "Emulators");
+            await MenuTo("UniversalUser", "SettingsEmulators");
             await FocusAndConfirm("Añadir emulador", "Add emulator");
             LineEdit Field(string name) => FindChildrenIn<LineEdit>(_content).Single(field => field.Name == name);
             Field("EmulatorName").Text = "Fixture emulator";
@@ -3768,7 +3911,7 @@ public partial class ProfilesScreen
             Require(_content.GetChildren().OfType<Label>().Single(label => label.Name == "GameEmulatorSummary").Text.Contains("Fixture emulator"),
                 "the ROM details show the emulator in use");
             await FocusAndConfirm("Emulador del juego", "Game emulator");
-            var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "GameEmulator" && panel.Visible);
+            var popup = AllPopups().Single(panel => panel.Name == "GameEmulator" && panel.Visible);
             var (saveEmulator, _) = CheckPreferenceFooter(popup);
             FindChildrenIn<LineEdit>(popup).Single(field => field.Name == "GameEmulatorArguments").Text = "/c exit 0";
             saveEmulator.GrabFocus();
@@ -3790,7 +3933,8 @@ public partial class ProfilesScreen
                 ("Grid", () => ShowGrid(_store.GetActiveProfile()!)),
                 ("Shelf", () => ShowShelf(_store.GetActiveProfile()!, game.Platform, game.Id)),
                 ("XMB", () => ShowXmb(_store.GetActiveProfile()!, null, game.Id)),
-                ("Music", () => ShowMusic(_store.GetActiveProfile()!, () => ShowGrid(_store.GetActiveProfile()!)))
+                ("Music", () => ShowMusic(_store.GetActiveProfile()!, () => ShowGrid(_store.GetActiveProfile()!))),
+                ("Profile selector", ShowProfileSelector)
             };
             foreach (bool demanding in new[] { false, true })
             {
@@ -3816,21 +3960,24 @@ public partial class ProfilesScreen
                     }
                 }
             }
-            ShowUniversalMenu(_store.GetActiveProfile()!, null);
+            ShowGrid(_store.GetActiveProfile()!);
             await Frame();
-            AuditNames(this, "the universal menu");
-            foreach (var dialog in GetChildren().OfType<Window>().Where(window => window.Visible))
-                dialog.Hide();
+            foreach (var page in new[] { "root", "interfaces", "library", "music", "options", "settings", "users", "startup", "resources", "system", "apps", "quick", "power" })
+            {
+                ShowUniversalMenu(_store.GetActiveProfile()!, null, page);
+                await Frame();
+                AuditNames(this, $"the universal menu ({page})");
+                FinishMenuClose(_menu!);
+                await Frame();
+            }
             _store.UpdateSettings(profile.Id, original);
-            ShowProfiles(_store.GetActiveProfile()!);
-            await Frame();
-            await FocusAndConfirm("Controles", "Controls");
+            await MenuTo("UniversalUser", "SettingsControls");
             AuditNames(this, "the controls screen");
             GetTree().NodeAdded -= WatchDialog;
             GD.Print($"Accessibility audit: {audited.Count} dialogs checked.");
             Require(audited.Count >= 25, $"the accessibility audit saw the dialogs of the regression ({audited.Count})");
             Require(unnamed.Count == 0, $"every dialog opened by the regression names its focusable controls (missing {unnamed.Count}: {string.Join(", ", unnamed.Take(60))})");
-            ShowProfiles(_store.GetActiveProfile()!);
+            ShowStartupInterface(_store.GetActiveProfile()!);
             await Frame();
         }
 
@@ -3844,8 +3991,7 @@ public partial class ProfilesScreen
         {
             var active = _store.GetActiveProfile()!;
             var game = _library.ListPage("LaunchFixture").Entries.Single();
-            ShowProfiles(active);
-            await FocusAndConfirm("Estadísticas de juego", "Game statistics");
+            await MenuTo("UniversalLibrary", "LibraryStatistics");
             var list = FindChildrenIn<ItemList>(_content).Single(node => node.Name == "StatisticsList");
             string Item(int index) => list.GetItemText(index);
             var items = Enumerable.Range(0, list.ItemCount).Select(Item).ToArray();
@@ -3862,14 +4008,15 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadDown);
             Require(list.HasFocus(), "the controller scrolls through the statistics");
             await Tap((JoyButton)_controls.Back);
-            Require(_content.GetChildren().OfType<Button>().Any(button => button.Text is "Estadísticas de juego" or "Game statistics"),
-                "Back returns to the profiles menu");
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "library"
+                && menu.Dialog.GuiGetFocusOwner()?.Name == "LibraryStatistics", "Back returns to the interface with the menu on Statistics");
+            FinishMenuClose(_menu!);
 
             ShowXmb(active, "Windows", game.Id);
             await Frame();
             await OpenInterfaceDetails();
             await FocusAndConfirm("Historial de partidas", "Session history");
-            var popup = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "SessionHistory" && panel.Visible);
+            var popup = AllPopups().Single(panel => panel.Name == "SessionHistory" && panel.Visible);
             var history = FindChildrenIn<ItemList>(popup).Single();
             Require(history.ItemCount == 1 && history.HasFocus() && !history.GetItemText(0).Contains("sin duración") && !history.GetItemText(0).Contains("no measured"),
                 "the game details list its measured session");
@@ -3914,7 +4061,7 @@ public partial class ProfilesScreen
             var button = _content.GetChildren().OfType<Button>().Single(item => item.Text is "Limpiar caché de presentación" or "Clear presentation cache");
             await Until(() => !button.Disabled, "storage reports the cache and enables cleanup");
             await FocusAndConfirm("Limpiar caché de presentación", "Clear presentation cache");
-            GetChildren().OfType<ConfirmationDialog>().Single().GetOkButton().GrabFocus();
+            InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => !button.Disabled && cache.Inspect().Files == 0, "the controller clears the derivatives through Storage");
             Require(resources.ReadImageForEdit(game.Id, ResourceKind.Icon, 0)!.EditedHash == edited.Hash
@@ -3982,9 +4129,132 @@ public partial class ProfilesScreen
         }
 
         // F12-09: version, credits, the third-party notices and the engine's licenses.
+        // R2: the universal menu as a right-hand panel with its eleven sections, submenus in the same panel with the
+        // selection restored on the way back, and Back doing nothing at the top level of an interface.
+        async Task CheckUniversalMenuR2(LauncherProfile profile)
+        {
+            var browser = _interfaceBrowser!;
+            var focus = GetViewport().GuiGetFocusOwner();
+            {
+                await Tap((JoyButton)_controls.Back);
+                await PressKey(Key.Escape);
+                Require(_interfaceBrowser == browser && _windowLayer.Count == 0 && _menu is null && GetViewport().GuiGetFocusOwner() == focus
+                    && !FindChildrenIn<Label>(this).Any(label => label.Text == T("Perfiles locales", "Local profiles")),
+                    "B and Esc do nothing at the top level of the interface and never open the old profile menu");
+            }
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => _menu is { Closing: false }, "Menu opens the universal menu");
+            Require(MenuRows().Length == 11 && MenuRows()[0].HasFocus(), "the menu opens with its eleven sections and the first one selected");
+            await Frame();
+            Require(Stacked(MenuRows()), $"the menu rows are laid out one below the other ({string.Join(", ", MenuRows().Select(row => row.GetGlobalRect()))})");
+            await Tap(JoyButton.DpadDown);
+            Require(MenuRows()[1].HasFocus() && _interfaceBrowser == browser, "the controller moves in the menu, not in the interface below");
+            await PressMenuRow("UniversalQuick");
+            Require(_menu!.Path.Select(step => step.Key).SequenceEqual(["root", "quick"]) && _menu.Title.Text == T("Ajustes rápidos", "Quick settings")
+                && MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["UniversalAudio", "UniversalMonitor", "UniversalSettings"]),
+                "Quick settings replaces the panel's content with Audio, Monitor and Windows settings");
+            MenuRows()[1].GrabFocus();
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is { Closing: false } menu && menu.Path.Count == 1 && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalQuick",
+                "Back returns to the root with Quick settings selected");
+            await PressMenuRow("UniversalQuick");
+            await Until(() => _menu!.Dialog.GuiGetFocusOwner()?.Name == "UniversalMonitor", "the menu remembers the last option of a section");
+            await PressKey(Key.Escape);
+            await Until(() => _menu is { } menu && menu.Path.Count == 1, "Esc goes back one level too");
+            await PressMenuRow("UniversalUser");
+            Require(MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["SettingsUsers", "SettingsInterfaces", "SettingsDisplay", "SettingsControls",
+                    "SettingsEmulators", "SettingsMetadata", "SettingsResources", "SettingsStorage", "SettingsSystem"]),
+                "User and settings reaches every general setting");
+            await PressMenuRow("SettingsSystem");
+            Require(MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["SystemBackup", "SystemWizard", "SystemAbout"]),
+                "System holds the backup, the wizard and About");
+            Require(!new[] { "root", "library", "settings", "system", "quick" }.SelectMany(page => MenuPageFor(page, profile)!.Entries.Select(entry => entry.Title))
+                .Any(title => title.Contains(T("comunitario", "Community"), StringComparison.Ordinal) || title == T("Rendimiento", "Performance")),
+                "no page of the menu offers the suspended community content or performance monitor");
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => _menu is null && _windowLayer.Count == 0, "Menu closes the whole menu from a submenu");
+            Require(GetViewport().GuiGetFocusOwner() == focus && _hintBar.Visible, "closing the menu returns the focus and the hints to the interface");
+            // Fast presses do not stack menus, and a press while it slides out reopens it cleanly.
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => _menu is not { Closing: true }, "the menu settles");
+            Require(AllPopups().Count(panel => panel.Name == "UniversalMenu" && panel.Visible) <= 1, "fast presses never open two menus");
+            if (_menu is { } open)
+                FinishMenuClose(open);
+            await Frame();
+            Require(_windowLayer.Count == 0, "no invisible layer is left blocking the interface");
+            // A new profile from the menu asks only for its own data, not for the general setup.
+            await MenuTo("UniversalUser", "SettingsUsers");
+            Require(MenuRows().Any(row => row.Name == $"UsersProfile{profile.Id}" && row.Trail == RowTrail.Current) && MenuRows().Any(row => row.Name == "UsersNew"),
+                "Users and profiles marks the active profile and offers a new one");
+            FinishMenuClose(_menu!);
+            await Frame();
+        }
+
+        // Rows of a list: each one tall enough for its text and below the previous one, never on top of it.
+        bool Stacked(IReadOnlyList<Control> rows) => rows.Count > 0 && rows.All(row => row.Size.Y >= row.GetThemeDefaultFontSize())
+            && rows.Zip(rows.Skip(1)).All(pair => pair.Second.GetGlobalRect().Position.Y >= pair.First.GetGlobalRect().End.Y - 1);
+
+        // R2: the game options window (Y / O): a header with the game, its own actions only, and a safe removal.
+        async Task CheckGameOptionsR2(LauncherProfile profile)
+        {
+            _library.Import(new GameImport(GameSource.Cloud, "https://example.test/options", "Cloud", Title: "Options fixture"));
+            var game = _library.ListAll(profile.Id).Single(entry => entry.Title == "Options fixture");
+            bool Present() => _library.ListAll(profile.Id).Any(entry => entry.Id == game.Id);
+            ShowGrid(profile, -1, game.Id);
+            await Frame();
+            await Frame();
+            var focus = GetViewport().GuiGetFocusOwner();
+            var organize = FrontInterface()!.InterfaceActions!(FrontInterface()!.Surface).Game.Count > 0;
+            await PressKey(Key.O);
+            var window = Dialog("GameOptions");
+            string[] rows = [.. FindChildrenIn<Button>(window).Where(button => button.Visible && button.Name.ToString().StartsWith("GameOptions", StringComparison.Ordinal))
+                .Select(button => button.Name.ToString())];
+            // Organise appears only when the interface has an organisation action for the game (here, without folders, none).
+            Require(rows.SequenceEqual(new[] { "GameOptionsPlay", "GameOptionsInspect", "GameOptionsDetails", "GameOptionsResources", "GameOptionsVideos",
+                    "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsOrganize", "GameOptionsSettings", "GameOptionsRemove" }
+                    .Where(row => organize || row != "GameOptionsOrganize")),
+                $"the game options offer the approved actions in order ({string.Join(", ", rows)})");
+            Require(FindChildrenIn<Label>(window).Any(label => label.Text == "Options fixture")
+                && !FindChildrenIn<Button>(window).Any(button => button.Text.Contains(T("Buscar", "Search"), StringComparison.Ordinal)
+                    || button.Text.Contains(T("Cambiar de interfaz", "Switch interface"), StringComparison.Ordinal)),
+                "the header names the game and no general option is offered");
+            Require(_windowLayer.Active == window && _backdropShown, "the game options open over a dimmed, blurred interface");
+            await Frame();
+            var optionRows = FindChildrenIn<UniversalRow>(window).Where(row => row.Visible).ToArray();
+            Require(Stacked(optionRows), $"the game options rows are laid out one below the other ({string.Join(", ", optionRows.Select(row => row.GetGlobalRect()))})");
+            InWindow<Button>(window, "GameOptionsRemove").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var confirm = Dialog("GameRemoveConfirm");
+            Require(InWindow<Button>(confirm, "Cancel").HasFocus()
+                && InWindow<Label>(confirm, "ConfirmMessage").Text.Contains(T("no se desinstala", "not uninstalled"), StringComparison.OrdinalIgnoreCase),
+                "removing asks with Cancel selected and says the game is not uninstalled");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Active == window, "cancelling returns to the game options");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the game options");
+            Require(GetViewport().GuiGetFocusOwner() == focus && Present(), "the selection is restored and nothing was removed");
+            await PressKey(Key.O);
+            InWindow<Button>(Dialog("GameOptions"), "GameOptionsRemove").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            InWindow<Button>(Dialog("GameRemoveConfirm"), "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _windowLayer.Count == 0, "the removal closes its windows");
+            Require(!Present(), "confirming removes the game from the library");
+            // A notice: title, brief message, details on request.
+            ShowNotice("SmokeNotice", NoticeKind.Error, "Smoke", "Brief", "Technical details", null);
+            var notice = Dialog("SmokeNotice");
+            Require(!InWindow<Label>(notice, "NoticeDetails").Visible, "a notice hides its technical details at first");
+            InWindow<Button>(notice, "NoticeShowDetails").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(InWindow<Label>(notice, "NoticeDetails").Visible, "the details show on request");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the notice");
+        }
+
         async Task CheckAbout()
         {
-            await FocusAndConfirm("Acerca de", "About");
+            await MenuTo("UniversalUser", "SettingsSystem", "SystemAbout");
             var notices = FindChildrenIn<TextEdit>(_content).Single(edit => edit.Name == "AboutNotices");
             Require(FindChildrenIn<Label>(_content).Single(label => label.Name == "AboutVersion").Text.Contains(LauncherVersion.Current.ToString(), StringComparison.Ordinal)
                 && notices.Text.Contains("LibVLC", StringComparison.Ordinal) && notices.Text.Contains("LGPL-2.1", StringComparison.Ordinal),
@@ -3993,7 +4263,11 @@ public partial class ProfilesScreen
             Require(notices.Text.StartsWith("Godot Engine 4.6", StringComparison.Ordinal) && notices.Text.Contains("FreeType", StringComparison.Ordinal)
                 && notices.Text.Contains("License texts", StringComparison.Ordinal), "About shows Godot's license and its components");
             await FocusAndConfirm("Volver", "Back");
-            Require(_content.GetChildren().OfType<Button>().Any(button => button.Text is "Acerca de" or "About"), "Back returns to the profile menu");
+            // R2: leaving a screen of the menu restores the interface and reopens the menu where it was.
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "system" && _interfaceBrowser is not null,
+                "Back from About returns to the interface with the menu at System");
+            Require(_menu!.Dialog.GuiGetFocusOwner()?.Name == "SystemAbout", "the menu selects About again");
+            FinishMenuClose(_menu);
         }
 
         // F12-01: the global shortcuts are reassigned by capturing a button and a key, conflicts block the save and
@@ -4007,7 +4281,7 @@ public partial class ProfilesScreen
                 && (int)JoyButton.Misc1 == ControlShortcuts.Misc1 && (int)JoyButton.Paddle1 == ControlShortcuts.Paddle1
                 && (int)JoyButton.Paddle2 == ControlShortcuts.Paddle2 && (long)Godot.Key.I == ControlShortcuts.KeyI && (long)Godot.Key.O == ControlShortcuts.KeyO,
                 "the core's key and button codes match the engine's");
-            await FocusAndConfirm("Controles", "Controls");
+            await MenuTo("UniversalUser", "SettingsControls");
             Button Shortcut(string name) => FindChildrenIn<Button>(_content).Single(button => button.Name == name);
             Label Status() => FindChildrenIn<Label>(_content).Single(label => label.Name == "ShortcutStatus");
             Require(Shortcut("ShortcutPadUniversal").Text == "+" && Shortcut("ShortcutKeyUniversal").Text == "F6"
@@ -4046,7 +4320,7 @@ public partial class ProfilesScreen
                 && !InputMap.EventIsAction(new InputEventJoypadButton { ButtonIndex = JoyButton.Start, Pressed = true }, "launcher_menu"),
                 "the saved shortcut replaces the menu button and key");
             // Back to the automatic shortcuts for the rest of the regression.
-            await FocusAndConfirm("Controles", "Controls");
+            await MenuTo("UniversalUser", "SettingsControls");
             await FocusAndConfirm("Restablecer atajos", "Reset shortcuts");
             await FocusAndConfirm("Guardar controles", "Save controls");
             Require(_database.Shortcuts.Get().Count == 0 && LauncherInput.Button(ShortcutAction.Menu) == JoyButton.Paddle1

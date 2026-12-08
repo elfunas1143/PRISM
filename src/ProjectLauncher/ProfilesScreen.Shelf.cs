@@ -22,6 +22,7 @@ public partial class ProfilesScreen
     /// <summary>Opens the Shelf on <paramref name="initialShelf"/> (a shelf key or name) and <paramref name="initialGame"/>.</summary>
     private void ShowShelf(LauncherProfile active, string? initialShelf = null, long initialGame = 0)
     {
+        active = FreshProfile(active);
         var browser = BeginInterface(active, "ShelfBrowser", LauncherInterface.Shelf);
         Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialShelf, initialGame);
         var exit = _back;
@@ -319,7 +320,12 @@ public partial class ProfilesScreen
             RegisterInterface(new InterfaceContext(profile!, LauncherInterface.Shelf, surface,
                 () => !inRecords && !samples && mode == ShelfMode.Browse ? Selected()?.Game : null,
                 () => !samples && mode == ShelfMode.Browse && (inRecords ? (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is not null : Selected() is not null),
-                OpenDetails, ReturnToSelection), _ => ShowShelfOptions(surface));
+                OpenDetails, ReturnToSelection)
+            {
+                Play = Play,
+                Videos = OpenVideos,
+                InterfaceActions = ShelfActions
+            });
         }
         return surface;
 
@@ -1105,21 +1111,22 @@ public partial class ProfilesScreen
             return true;
         }
 
-        void ShowShelfOptions(Control opener)
+        InterfaceActionSet ShelfActions(Control opener)
         {
             var actions = new List<(string Text, Action Run)>();
+            var organize = new List<(string Text, Action Run)>();
             var slot = Selected();
             var current = rows.Count > 0 ? rows[row] : null;
             actions.Add((T("Vista y orden…", "View and order…"), () => ShowShelfView(opener)));
             if (slot is not null)
-                actions.Add((T("Mover juego", "Move game"), () => StartMode(ShelfMode.MoveGame)));
+                organize.Add((T("Mover juego", "Move game"), () => StartMode(ShelfMode.MoveGame)));
             if (rows.Count > 1)
                 actions.Add((T("Mover estante", "Move shelf"), () => StartMode(ShelfMode.MoveShelf)));
             var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic && item.Id != current?.Collection?.Id).ToArray();
             if (slot is not null && manual.Length > 0)
-                actions.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, slot.Game, manual, () => Reload(rows[row].Key, slot.Game.Id))));
+                organize.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, slot.Game, manual, () => Reload(rows[row].Key, slot.Game.Id))));
             if (slot is not null && current?.Collection is { Automatic: false } from)
-                actions.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
+                organize.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
                 {
                     _database.UserCollections.Remove(from.Id, slot.Game.Id);
                     Reload(current.Key, 0);
@@ -1133,8 +1140,6 @@ public partial class ProfilesScreen
             actions.Add((T("Personalizar habitación…", "Customise room…"), () => ShowShelfRoom(opener)));
             actions.Add((T("Mueble de vinilos…", "Record cabinet…"), () => ShowCabinetLook(opener)));
             actions.Add((T("Iluminación…", "Lighting…"), () => ShowShelfLighting(opener)));
-            if (slot is not null && !samples)
-                actions.Add((T("Vídeos del juego…", "Game videos…"), () => OpenVideos(opener)));
             actions.Add((T("Televisor…", "Television…"), () => ShowTelevisionLook(profile!, opener, () =>
             {
                 BuildRoom();
@@ -1148,7 +1153,7 @@ public partial class ProfilesScreen
                     _database.Shelves.DeleteDecoration(profileId, decorations[decoration].Id);
                     Reload(current?.Key, slot?.Game.Id ?? 0);
                 }));
-            ShowShelfActionList(opener, actions);
+            return new InterfaceActionSet(actions, organize);
         }
 
         void ShowShelfView(Control opener)
@@ -1497,22 +1502,30 @@ public partial class ProfilesScreen
         return choice;
     }
 
+    /// <summary>A universal window with one row per action; choosing one closes the window and runs it.</summary>
     private void ShowShelfActionList(Control opener, IReadOnlyList<(string Text, Action Run)> actions, string name = "ShelfOptions", string? title = null)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog(name, title ?? T("Opciones del librero", "Shelf options"), opener);
-        var options = new OptionButton { Name = name + "Choice" };
-        foreach (var action in actions)
-            options.AddItem(action.Text);
-        options.Select(0);
-        body.AddChild(options);
-        apply.Pressed += () =>
+        var window = CreateUniversalWindow(name, title ?? T("Opciones del librero", "Shelf options"), opener);
+        window.Apply.Hide();
+        window.Cancel.Text = T("Cerrar", "Close");
+        var indicator = AddSelection(window);
+        var rows = new List<Control>();
+        int index = 0;
+        foreach (var (text, run) in actions)
         {
-            var action = actions[options.Selected].Run;
-            dialog.Hide();
-            action();
-        };
-        SetPreferencesFocus(apply, cancel, options);
-        OpenPreferencesDialog(dialog, new Vector2I(480, 240), options);
+            var row = new UniversalRow($"{name}Item{index++}", "chevron", text) { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            row.Pressed += () =>
+            {
+                window.Dialog.Hide();
+                run();
+            };
+            window.Body.AddChild(row);
+            rows.Add(row);
+        }
+        indicator.Scope = window.Scroll;
+        rows.Add(window.Cancel);
+        SetFocusCycle(rows);
+        OpenPreferencesDialog(window.Dialog, new Vector2I(480, 560), rows[0]);
     }
 
     /// <summary>Colour, material and own texture fields for one surface; the function reads the edited surface.</summary>
