@@ -8,6 +8,7 @@ Scripts de verificación más allá de `Build.ps1`, `Test.ps1` y `Package.ps1`, 
 - `ConsoleLive.ps1`: oculta la barra de tareas real.
 - `YouTubeLive.ps1`: usa YouTube real.
 - `Benchmark.ps1`: mide el rendimiento con bibliotecas sintéticas.
+- `GridGallery.ps1`: capturas de la Cuadrícula (R3) con una biblioteca aislada y arte público descargado a `build/`; nunca usa `user-data`.
 Al cerrar un incremento que los afecte, ejecútalos y registra el resultado.
 
 ## Etapa de rediseño visual (R0–R18), desde el 2026-12-08

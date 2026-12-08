@@ -26,6 +26,7 @@ Los scripts usan PowerShell y guardan herramientas y dependencias en `.tools/`; 
 | `scripts/Installer.ps1` | Compila el instalador por usuario a partir del portable más reciente |
 | `scripts/InstallerTest.ps1` | Prueba real del instalador: instalar, arrancar, actualizar y desinstalar |
 | `scripts/Benchmark.ps1` | Mide el rendimiento con bibliotecas sintéticas (por defecto, 500 y 5000 juegos) |
+| `scripts/GridGallery.ps1` | Genera las capturas de la Cuadrícula en `docs/redesign/screenshots/R3` con una biblioteca de prueba aislada |
 | `scripts/ConsoleLive.ps1 -Portable <exe>` | Prueba real del modo consola con la barra de tareas |
 | `scripts/YouTubeLive.ps1` | Prueba real de YouTube (música y vídeo) |
 | `scripts/Run.ps1` | Abre el proyecto (`-Compatibility`: OpenGL; `-Diagnostic`: escena 3D de diagnóstico) |

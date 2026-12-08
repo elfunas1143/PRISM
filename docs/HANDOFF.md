@@ -2,19 +2,22 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R2 cerrada**, pendiente de la revisión del usuario. El usuario pidió detenerse al terminarla: no empezar R3 sin su autorización y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: fase R3 (Cuadrícula) cerrada**, pendiente de la revisión del usuario. R2 fue aprobada. El usuario pidió detenerse al terminar R3: no empezar R4 sin su revisión, su autorización y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
 - **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md), [R1](redesign/R1.md) y [R2](redesign/R2.md).
-- **Última tarea completada:** R2 (menú universal y ventanas flotantes), con los ajustes pedidos tras la revisión del usuario (D-R2-10, R2.md apartado 15). R0 y R1 fueron aprobadas por el usuario.
-  - `Test.ps1 -Desktop`: 234/234 .NET, motor, regresión de mando sin ventana y en escritorio (652 comprobaciones, con las resoluciones), Windows y WebView2 correctos.
-  - `InstallerTest.ps1` correcto.
-  - Portable `build/portable-621ba2f7/ProjectLauncher.exe`: generado y verificado contra `user-data` sin escribir en ella; con una copia aislada arranca en el selector con 1 perfil y 25 juegos.
-  - Capturas de R2 en `docs/redesign/screenshots/R2/`.
-- **Commits de R2:** `b1997cd`, `9cbe20a`, `1b256eb`, `e77123c`, `2d02bdd`, `0552c11` y `0b3b2c3` (ajustes tras la revisión). Sin push.
+- **Última tarea completada:** R3, rediseño de la Cuadrícula (detalle en [R3](redesign/R3.md)).
+  - Archivos nuevos: `GridSurface.cs` (superficie virtualizada), `GridTile.cs`, `GridVisuals.cs` (selección, fondo, sonidos), `ProfilesScreen.Grid.cs` (reescrito), `ProfilesScreen.GridArt.cs` (carga asíncrona y estilos de iconos), `ProfilesScreen.GridOptions.cs` (Personalizar Cuadrícula e icono por juego), `ProfilesScreen.Gallery.cs` (capturas); en el núcleo, `GridAppearance.cs`, `GridGeometry.cs` (`GridPlan`) y la migración 35.
+  - `Test.ps1 -Desktop`: 241/241 .NET, regresión sin ventana y en ventana real (682 comprobaciones), Windows y WebView2 correctos.
+  - Rendimiento medido con `Benchmark.ps1` (R3.md, apartado 8).
+  - Capturas: `scripts/GridGallery.ps1` genera las 24 de `docs/redesign/screenshots/R3/` con una biblioteca aislada y arte público de Steam descargado a `build/grid-gallery-art` (fuera de Git).
+  - Corrección transversal: `LauncherDatabase.Open` fija `PRAGMA busy_timeout = 5000` («database is locked» al escribir mientras otros hilos leen).
+- **Respaldo previo a R3:** `backups/R3-pre-grid-20261208/` (esquema 34, 25 juegos). La primera apertura de `user-data` con la compilación de R3 migra la base a 35.
+- **Commits de R3:** `39b2e59`, `b1dc8da`, `940cb83` y el de documentación y capturas. Sin push.
+- **Portable de R3:** `build/portable-3551ac9a/ProjectLauncher.exe`; usa `user-data` (modo «Development») y rechaza las pruebas automáticas sobre ella. Con una copia aislada migra al esquema 35 y arranca en el selector con 1 perfil y 25 juegos.
 - **Tarea en desarrollo:** ninguna.
-- **Siguiente tarea exacta:** esperar la revisión de R2 y la autorización y especificaciones de R3 (Cuadrícula iiSU).
+- **Siguiente tarea exacta:** esperar la revisión de R3 y la autorización y especificaciones de R4 (cajas, discos, cartuchos y manuales).
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).
   - Versión instalada: `%LOCALAPPDATA%\Project Launcher\data` (marcador `project-launcher-install.ini`). Portable de distribución: `data` junto al ejecutable.

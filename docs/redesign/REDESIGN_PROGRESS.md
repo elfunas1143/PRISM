@@ -67,7 +67,7 @@ Detalle, pruebas y limitaciones en [R2.md](R2.md).
 | Documentación | Hecho |
 | Ajustes tras la revisión (D-R2-10): fondo más suave, textos e iconos mayores, engranaje, solo la ventana activa resaltada, indicaciones del contexto activo, esquinas, Organizar para todos los juegos | Hecho y verificado con la regresión en ventana real (R2.md, apartado 15) |
 
-## R3 · Rediseño de la Cuadrícula (2026-12-08, Claude Code) · en curso
+## R3 · Rediseño de la Cuadrícula (2026-12-08, Claude Code) · cerrada, pendiente de la revisión del usuario
 
 Detalle en [R3.md](R3.md).
 
@@ -76,6 +76,18 @@ Detalle en [R3.md](R3.md).
 | Aprobación de R2 registrada (D-R2-11) y especificación de R3 documentada | Hecho |
 | Respaldo previo de `user-data` (`backups/R3-pre-grid-20261208`, copia SQLite en caliente; integridad ok, esquema 34, 25 juegos) | Hecho |
 | Investigación de referencias (iiSU, Cocoon) | Hecho (R3.md, apartado 3) |
+| Superficie virtualizada, iconos dibujados, selección luminosa, presentación superior, fondos y píldoras | Hecho y verificado con la regresión y las capturas |
+| Dos distribuciones, cinco tamaños, tres desplazamientos, cuatro fondos, formato de icono global y por juego | Hecho y verificado (regresión) |
+| Carpetas (tres aspectos y tres aperturas), widgets de varias celdas, accesos a aplicaciones y música, edición con huecos | Hecho y verificado (regresión) |
+| Indicadores (favorito, progreso, no instalado) | Hecho y verificado (regresión y captura r3-14) |
+| Transición de ejecución con logotipo, sonidos propios, tráilers en tres modos | Implementado **sin verificar**: la regresión no los comprueba de forma específica; comprobación manual recomendada |
+| Migración 35 con conservación de los datos de la 34 | Hecho y verificado (.NET) |
+| Corrección de «database is locked» con `busy_timeout` | Hecho y verificado (.NET, falla sin el cambio) |
+| Rendimiento medido (`Benchmark.ps1`) | Hecho: 195–209 FPS navegando, p95 ≤ 9,1 ms con 500 y 5 000 juegos |
+| 24 capturas reales (`GridGallery.ps1`) | Hecho: `screenshots/R3/` |
+| `Test.ps1 -Desktop`, portable y documentación | Hecho (ver R3.md); portable `build/portable-3551ac9a` |
+
+Commits: `39b2e59` (especificación), `b1dc8da` (Cuadrícula), `940cb83` (ajustes, SQLite y capturas) y el de la documentación y las capturas.
 
 ## R4 a R18
 

@@ -64,14 +64,21 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 ### Cuadrícula
 
-- **Navegar:** recorre los juegos por páginas o con desplazamiento continuo.
-- **Opciones › Vista de cuadrícula:** elige páginas, desplazamiento horizontal o vertical, y el tamaño (8 × 4, 6 × 3 o 4 × 2).
-- **Opciones › Editar diseño:**
-  - coloca los juegos donde quieras y deja huecos;
-  - Confirmar toma un juego y lo suelta en otra celda;
-  - con el ratón se arrastra.
-- **Carpetas:** pueden ser manuales o automáticas por filtro.
-- **Widgets:** reloj, último juego, tiempo jugado e imagen o GIF.
+- **Navegar:** iconos cuadrados con la selección resaltada por un contorno luminoso. Mantén una dirección para avanzar rápido. Arriba se muestra la presentación del juego seleccionado (imagen, logotipo y datos) o, en la cuadrícula completa, su nombre en una píldora.
+- **Menú › Opciones de Cuadrícula › Personalizar Cuadrícula:**
+  - distribución (presentación superior o cuadrícula completa) y altura de la presentación;
+  - cinco tamaños de icono; desplazamiento horizontal, vertical o por páginas;
+  - fondo de color, degradado, imagen propia o imagen del juego seleccionado;
+  - formato de los iconos (automático, imagen completa o logotipo sobre fondo) y su fondo;
+  - apertura de las carpetas, forma de mostrar los tráilers, sonidos e indicadores.
+- **Icono de un juego:** Opciones del juego › Organizar › Icono en la Cuadrícula… elige su formato y fondo.
+- **Editar diseño:**
+  - coloca los elementos donde quieras y deja huecos, que se conservan;
+  - Confirmar toma un elemento y lo suelta en otra celda (sobre otro se intercambian; sobre una carpeta, el juego entra en ella);
+  - con el ratón se arrastra; Atrás termina la edición.
+- **Carpetas:** manuales o automáticas por filtro; con miniaturas, una imagen propia o el color de una plataforma; se abren dentro de la cuadrícula, en una ventana o a pantalla completa.
+- **Widgets y accesos directos:** reloj, último juego, tiempo jugado, imagen o GIF, una aplicación o música (álbum o lista). Algunos admiten varios tamaños.
+- **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).
 
 ### Librero
 

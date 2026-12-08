@@ -159,6 +159,22 @@ Decisiones aprobadas por el usuario durante la etapa de rediseño (R0–R18). La
 
 - **Decisión del usuario:** iiSU es la referencia visual principal y Cocoon Frontend la complementaria. Se investigan capturas reales (ver R3.md, apartado 3).
 
+### D-R3-02 · Apariencia predeterminada clara (técnica, dentro de la especificación)
+
+- **Decisión técnica:** la Cuadrícula arranca con fondo claro en degradado («Nube») y trama de puntos, como iiSU. El usuario puede elegir cualquier otro color, degradado, imagen o el fondo del juego (§8 de la especificación). Las indicaciones de controles se oscurecen sobre fondos claros y llevan sombra sobre imágenes.
+
+### D-R3-03 · Icono automático (técnica)
+
+- **Decisión técnica:** el formato «Automático» usa el icono cuadrado del juego si existe; si no, el logotipo sobre el propio arte panorámico del juego con un velo suave (como Cocoon); si tampoco hay logotipo, la carátula o cualquier imagen ancha; y, sin imágenes, un marcador con el nombre y colores derivados del título. No se descarga nada nuevo para esto.
+
+### D-R3-04 · Superficie dibujada y virtualizada (técnica)
+
+- **Decisión técnica:** la Cuadrícula es un único control que dibuja sus iconos y reutiliza los nodos visibles, en lugar de un botón de Godot por juego. Motivos: rendimiento con bibliotecas grandes, apariencia sin controles predeterminados, y celdas de varios tamaños con huecos.
+
+### D-R3-05 · Ordenación en el desplazamiento horizontal (técnica)
+
+- **Decisión técnica:** en desplazamiento horizontal los elementos se colocan por columnas (de arriba abajo y luego a la derecha), como en las consolas portátiles; en vertical y por páginas, por filas. Con pocas filas y una biblioteca pequeña la cuadrícula completa no llena el ancho; en ese caso conviene el desplazamiento vertical o por páginas.
+
 ### Nota sobre D-R0-01 y D-R0-02
 
 Desde R2, las entradas suspendidas solo aparecen en el menú si se activa su interruptor:

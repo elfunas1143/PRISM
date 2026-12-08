@@ -64,14 +64,21 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ### Grid
 
-- **Browsing:** browse games page by page or with continuous scrolling.
-- **Options › Grid view:** pick pages, horizontal or vertical scrolling, and the size (8 × 4, 6 × 3 or 4 × 2).
-- **Options › Edit layout:**
-  - place games anywhere and leave gaps;
-  - Confirm picks a game up and drops it on another cell;
-  - with the mouse, drag it.
-- **Folders:** they can be manual, or automatic by filter.
-- **Widgets:** clock, last game, play time and image or GIF.
+- **Browsing:** square icons, with the selection shown by a glowing outline. Hold a direction to move fast. The top shows the selected game (picture, logo and details) or, on the full grid, its name in a pill.
+- **Menu › Grid options › Customise the Grid:**
+  - layout (presentation on top or full grid) and the height of the presentation;
+  - five icon sizes; horizontal, vertical or page scrolling;
+  - a colour, gradient, your own picture or the selected game's picture as the background;
+  - icon format (automatic, full picture or logo over a background) and its background;
+  - how folders open, how trailers are shown, sounds and indicators.
+- **A game's icon:** Game options › Organise › Icon in the Grid… sets its format and background.
+- **Edit layout:**
+  - place items anywhere and leave gaps, which are kept;
+  - Confirm picks an item up and drops it on another cell (over another item they swap; over a folder, the game goes in);
+  - with the mouse, drag it; Back ends editing.
+- **Folders:** manual, or automatic by filter; with thumbnails, your own picture or a platform's colour; they open inside the grid, in a window or full screen.
+- **Widgets and shortcuts:** clock, last game, play time, picture or GIF, an application or music (album or playlist). Some come in several sizes.
+- **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).
 
 ### Shelf
 

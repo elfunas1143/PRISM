@@ -6,7 +6,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 
 | ID | Decisión | Contexto | Bloquea |
 | --- | --- | --- | --- |
-| P-R3-01 | Revisión de R3, especificaciones detalladas y autorización de R4 | La etapa avanza fase a fase con especificaciones del usuario. R2 aprobada el 2026-12-08 (D-R2-11). | R4 |
+| P-R3-01 | Revisión de R3, especificaciones detalladas y autorización de R4 | R3 cerrada el 2026-12-08, pendiente de revisión. La etapa avanza fase a fase con especificaciones del usuario. | R4 |
 | P-R1-02 | Copias antiguas de los datos en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` | El usuario decidió conservarlas por ahora (D-R2-09). No se limpia `build/` en general. | Limpieza de `build/` |
 | P-R0-03 | Contenido comunitario y monitorización de rendimiento | Suspendidos (D-R0-01, D-R0-02). Reactivarlos requiere una decisión expresa. | — |
 
@@ -21,13 +21,18 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R0-06 | Restauración de respaldo intermitente en el portable | Reproducido en R2 en ventana real: «database is locked» cuando otra conexión leía durante la restauración | **Corregido en R2**: `LauncherBackups.CopyWhenFree` reintenta; prueba .NET `RestoreWaitsForAReadInProgressInsteadOfFailing` |
 
 | P-R1-03 | Sin prueba con un mando físico de las asignaciones nuevas, ni con monitores reales de 1440p, 4K o ultrapanorámicos | La regresión inyecta eventos y simula esos tamaños con ventanas mayores que el monitor de 1920×1080 | Pendiente de comprobación del usuario |
-| P-R1-04 | El escalado solo afecta al texto; las piezas con tamaño fijo en píxeles (casillas de la Cuadrícula, tarjeta del Librero, filas de la XMB) no crecen en 4K | Estirado de Godot desactivado; `UiScaleFor` escala el tema | R3, R5, R6 y R17 |
+| P-R1-04 | El escalado solo afecta al texto; las piezas con tamaño fijo en píxeles (casillas de la Cuadrícula, tarjeta del Librero, filas de la XMB) no crecen en 4K | Estirado de Godot desactivado; `UiScaleFor` escala el tema. **Cuadrícula resuelta en R3**: iconos, píldoras y presentación escalan con la altura de la ventana. | R5, R6 y R17 |
 | P-R1-05 | Encuadre de la cámara del Librero en 16:9 a pantalla completa: el mueble queda desplazado a la derecha | Captura `screenshots/R1/r1-shelf.png` | R5 |
 | P-R2-02 | El aviso de apariencia y el de recursos desactivados siguen siendo diálogos de Godot (`ConfirmationDialog`), aunque ya se abren sobre la ventana activa | `ProfilesScreen.Appearance.cs`, `ProfilesScreen.Resources.cs` | R12 |
 | P-R2-03 | El selector de perfiles y el asistente son provisionales; el selector solo muestra la inicial del nombre como avatar | Especificación de R2, secciones 8 y 23 | R15 |
 | P-R2-04 | Las pantallas completas abiertas desde el menú (biblioteca, emuladores, controles, almacenamiento, música…) conservan su contenido interno anterior; solo su regreso se integró | Especificación de R2, sección 11 | R8, R12, R13, R14 |
 | P-R2-05 | El menú universal y las ventanas no se probaron con un mando físico ni en monitores reales mayores de 1080p | La regresión simula las pulsaciones y redimensiona la ventana | Comprobación del usuario |
 | P-R2-06 | La prueba base en ventana real de R2 (código de R1) se quedó 28 minutos sin avanzar, justo antes de cargar LibVLC | Ocurrió una sola vez. En esa ejecución se detectaron 4 mandos en lugar del simulado. Siete ejecuciones posteriores en ventana real, sin bloqueo. Causa sin identificar. | Abierto, en observación; `Test.ps1` lo corta a los 30 minutos con un error claro |
+| P-R3-02 | La Cuadrícula no se ha probado con un mando físico, en un televisor ni en monitores reales mayores de 1080p | La regresión inyecta eventos y simula tamaños; las capturas son de una ventana de 1920×1080 | Comprobación del usuario |
+| P-R3-03 | Con pocos juegos, el desplazamiento horizontal en la cuadrícula completa deja columnas vacías a la derecha (los elementos van por columnas, D-R3-05) | Captura `r3-02` | Abierto, se puede ajustar tras la revisión del usuario |
+| P-R3-04 | Meter un juego en una carpeta dentro del diseño libre deja su celda vacía (no se compacta, según §9) | Visto al preparar las capturas | Comportamiento esperado; revisar con el usuario si prefiere cerrar el hueco |
+| P-R3-05 | Las ventanas internas de la Cuadrícula (Personalizar Cuadrícula, icono por juego, editor de carpetas y de widgets) usan los formularios universales de R2, no un diseño propio | Especificación §15: no rediseñar pantallas internas | R12 |
+| P-R3-06 | Transición de ejecución con logotipo, sonidos de la Cuadrícula y tráilers en sus tres modos sin prueba específica | Implementados; la regresión no los comprueba | Comprobación del usuario; prueba automática en R11 o R16 |
 | P-R1-06 | El botón guía puede quedar reservado por Windows (Game Bar) | Comportamiento del sistema; Menu y F6 son el acceso principal | Informativo |
 
 ## Dependencias externas que siguen bloqueadas
