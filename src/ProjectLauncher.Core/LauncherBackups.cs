@@ -44,11 +44,32 @@ public sealed class LauncherBackups(LauncherDatabase database)
             }
             ExcludeDownloadQueue(candidate);
             using var live = database.Open();
-            candidate.BackupDatabase(live);
+            CopyWhenFree(candidate, live);
         }
         finally
         {
             File.Delete(staged);
+        }
+    }
+
+    /// <summary>
+    /// The copy into the live database needs it free for a moment: a read by the interface at that instant makes
+    /// SQLite answer "busy" (it was the intermittent restore failure, P-R0-06). A busy copy writes nothing, so it is
+    /// retried for a few seconds before giving up.
+    /// </summary>
+    internal static void CopyWhenFree(SqliteConnection source, SqliteConnection destination, int attempts = 50, int waitMilliseconds = 100)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                source.BackupDatabase(destination);
+                return;
+            }
+            catch (SqliteException error) when (error.SqliteErrorCode is 5 or 6 && attempt < attempts)
+            {
+                Thread.Sleep(waitMilliseconds);
+            }
         }
     }
 

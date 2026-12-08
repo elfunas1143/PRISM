@@ -94,6 +94,36 @@ public sealed class SettingsAndBackupTests : IDisposable
     }
 
     [Fact]
+    public void RestoreWaitsForAReadInProgressInsteadOfFailing()
+    {
+        // R2: the interface may be reading the live database at the instant of the restore (P-R0-06).
+        var source = new LauncherDatabase(Local("busy-source.sqlite"));
+        long saved = source.Profiles.CreateAndActivate("Saved", DefaultProfile);
+        string backup = Local("busy.plbackup");
+        source.Backups.Export(backup);
+        string livePath = Local("busy-live.sqlite");
+        var live = new LauncherDatabase(livePath);
+        live.Profiles.CreateAndActivate("Current", DefaultProfile);
+
+        using var reader = new SqliteConnection($"Data Source={livePath};Pooling=False");
+        reader.Open();
+        var read = reader.BeginTransaction(deferred: true);
+        using (var command = new SqliteCommand("SELECT COUNT(*) FROM profiles;", reader, read))
+            command.ExecuteScalar();
+        var release = Task.Run(async () =>
+        {
+            await Task.Delay(400);
+            read.Dispose();
+        });
+
+        live.Backups.Restore(backup);
+        release.Wait();
+
+        Assert.Equal(saved, live.Profiles.GetActiveProfile()?.Id);
+        Assert.Equal("Saved", live.Profiles.GetActiveProfile()?.Name);
+    }
+
+    [Fact]
     public void RestoreRejectsUnexpectedSchemaAndKeepsLiveData()
     {
         var database = new LauncherDatabase(Local("data.sqlite"));

@@ -65,19 +65,43 @@ Name: "{autodesktop}\Project Launcher"; Filename: "{app}\ProjectLauncher.exe"; W
 [Run]
 Filename: "{app}\ProjectLauncher.exe"; Description: "{cm:LaunchProgram,Project Launcher}"; Flags: nowait postinstall skipifsilent
 
+[INI]
+; R2: marks this copy as installed, so it keeps its data in the user's local application data, not next to the program.
+Filename: "{app}\project-launcher-install.ini"; Section: "Install"; Key: "Data"; String: "localappdata"
+
+[UninstallDelete]
+; The marker is written by [INI], not copied by [Files], so the uninstaller would leave it behind.
+Type: files; Name: "{app}\project-launcher-install.ini"
+
 [Code]
+{ The data of the installed program (R2): %LOCALAPPDATA%\Project Launcher. The installer test redirects it with
+  PROJECT_LAUNCHER_LOCALAPPDATA so it never touches the user's real data. }
+function DataHome(): String;
+begin
+  Result := GetEnv('PROJECT_LAUNCHER_LOCALAPPDATA');
+  if Result = '' then
+    Result := ExpandConstant('{localappdata}');
+  Result := AddBackslash(Result) + 'Project Launcher';
+end;
+
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   DeleteData: Boolean;
+  HasData: Boolean;
 begin
   if CurUninstallStep <> usPostUninstall then
     exit;
   DeleteData := Pos('/DELETEDATA', Uppercase(GetCmdTail)) > 0;
-  if not DeleteData and not UninstallSilent and DirExists(ExpandConstant('{app}\data')) then
-    DeleteData := SuppressibleMsgBox(FmtMessage(CustomMessage('DeleteDataQuestion'), [ExpandConstant('{app}')]),
+  { Installations before R2 kept the data next to the program; the program keeps that copy after moving it. }
+  HasData := DirExists(DataHome() + '\data') or DirExists(ExpandConstant('{app}\data'));
+  if not DeleteData and not UninstallSilent and HasData then
+    DeleteData := SuppressibleMsgBox(FmtMessage(CustomMessage('DeleteDataQuestion'), [DataHome()]),
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
   if DeleteData then
   begin
+    DelTree(DataHome() + '\data', True, True, True);
+    DelTree(DataHome() + '\backups', True, True, True);
+    RemoveDir(DataHome());
     DelTree(ExpandConstant('{app}\data'), True, True, True);
     DelTree(ExpandConstant('{app}\backups'), True, True, True);
   end;

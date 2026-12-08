@@ -63,6 +63,65 @@ public sealed class DataLocationTests : IDisposable
     }
 
     [Fact]
+    public void AnInstalledBuildKeepsItsDataInTheLocalApplicationData()
+    {
+        // R2: the installer leaves its marker next to the program; the data never lives in the installation folder.
+        string program = Local("Programs", "Project Launcher");
+        Directory.CreateDirectory(program);
+        File.WriteAllText(Path.Combine(program, DataLocations.InstallMarker), "[Install]");
+        string local = Local("LocalAppData");
+        var location = DataLocations.Resolve(Path.Combine(program, "ProjectLauncher.exe"), null, local);
+        Assert.Equal(DataLocationKind.Installed, location.Kind);
+        Assert.Equal(Path.Combine(local, "Project Launcher", "data"), location.DataDirectory);
+        Assert.Equal(Path.Combine(local, "Project Launcher", "backups"), location.BackupDirectory);
+        Assert.Equal(Path.Combine(program, "data"), location.LegacyDataDirectory);
+        Assert.False(location.Throwaway);
+        Assert.False(location.DataDirectory.StartsWith(program, StringComparison.OrdinalIgnoreCase));
+
+        // Installed inside a repository (the installer test) it is still an installed build, not a development one.
+        string root = Repository();
+        string inRepo = Path.Combine(root, "build", "install-test-1");
+        Directory.CreateDirectory(inRepo);
+        File.WriteAllText(Path.Combine(inRepo, DataLocations.InstallMarker), "[Install]");
+        var test = DataLocations.Resolve(Path.Combine(inRepo, "ProjectLauncher.exe"), null, local, Local("redirected"));
+        Assert.Equal(DataLocationKind.Installed, test.Kind);
+        Assert.Equal(Path.Combine(Local("redirected"), "Project Launcher", "data"), test.DataDirectory);
+        Assert.True(test.Throwaway);
+
+        // The override still wins, and a portable without the marker keeps its data next to the program.
+        Assert.Equal(DataLocationKind.Override, DataLocations.Resolve(Path.Combine(program, "ProjectLauncher.exe"), Local("t"), local).Kind);
+        Assert.Equal(DataLocationKind.Program, DataLocations.Resolve(Path.Combine(Local("Portable"), "ProjectLauncher.exe"), null, local).Kind);
+    }
+
+    [Fact]
+    public void AnOldInstallationMovesItsDataOnceAndKeepsTheOriginal()
+    {
+        string program = Local("Programs", "Project Launcher");
+        Directory.CreateDirectory(program);
+        File.WriteAllText(Path.Combine(program, DataLocations.InstallMarker), "[Install]");
+        string legacy = Path.Combine(program, "data");
+        new LauncherDatabase(Path.Combine(legacy, UserDataMigration.DatabaseFile)).Library
+            .Import(new GameImport(GameSource.Cloud, "https://example.test/installed", "PC", Title: "Installed"));
+        Directory.CreateDirectory(Path.Combine(program, "backups"));
+        File.WriteAllText(Path.Combine(program, "backups", "old.plbackup"), "backup");
+        SqliteConnection.ClearAllPools();
+        byte[] original = File.ReadAllBytes(Path.Combine(legacy, UserDataMigration.DatabaseFile));
+        var location = DataLocations.Resolve(Path.Combine(program, "ProjectLauncher.exe"), null, Local("LocalAppData"));
+
+        Assert.True(DataLocations.NeedsLegacyMove(location));
+        var report = DataLocations.MoveLegacyData(location);
+        Assert.NotNull(report);
+        Assert.Equal(1, report!.Rows["games"]);
+        Assert.Equal("backup", File.ReadAllText(Path.Combine(location.BackupDirectory, "old.plbackup")));
+        Assert.Equal(original, File.ReadAllBytes(Path.Combine(legacy, UserDataMigration.DatabaseFile)));
+
+        // Once moved, the newer library is never replaced by the old copy.
+        Assert.False(DataLocations.NeedsLegacyMove(location));
+        Assert.Null(DataLocations.MoveLegacyData(location));
+        SqliteConnection.ClearAllPools();
+    }
+
+    [Fact]
     public void TheMarkerIsOnlyLookedForAFewFoldersUp()
     {
         string root = Repository();
