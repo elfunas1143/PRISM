@@ -12,7 +12,7 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - `InstallerTest.ps1` correcto.
   - Portable `build/portable-621ba2f7/ProjectLauncher.exe`: generado y verificado contra `user-data` sin escribir en ella; con una copia aislada arranca en el selector con 1 perfil y 25 juegos.
   - Capturas de R2 en `docs/redesign/screenshots/R2/`.
-- **Commits de R2:** `b1997cd`, `9cbe20a`, `1b256eb`, `e77123c` y `2d02bdd`. Sin push.
+- **Commits de R2:** `b1997cd`, `9cbe20a`, `1b256eb`, `e77123c`, `2d02bdd`, `0552c11` y `0b3b2c3` (ajustes tras la revisión). Sin push.
 - **Tarea en desarrollo:** ninguna.
 - **Siguiente tarea exacta:** esperar la revisión de R2 y la autorización y especificaciones de R3 (Cuadrícula iiSU).
 - **Datos reales del usuario:**
