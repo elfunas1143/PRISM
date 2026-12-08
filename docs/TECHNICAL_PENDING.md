@@ -10,7 +10,10 @@
 - La optimización del archivo fuente debe conservar los elementos que definen su presentación, incluidos perfiles de color y metadatos. Para PNG se identificó la recompresión de los bloques de datos de imagen como vía a evaluar con archivos de prueba con ICC, transparencia y animación. La caché de vistas reducidas es independiente. [Especificación PNG del W3C](https://www.w3.org/TR/png-3/#11iCCP)
 - La compresión interna Brotli funciona sin depender del atributo de compresión de Windows. Se verificó usando el modo portátil en NTFS. Las unidades disponibles en el equipo son NTFS y la prueba con una unidad exFAT real sigue pendiente. [Compresión por archivo en Windows](https://learn.microsoft.com/en-us/windows/win32/fileio/compression-attribute)
 - La primera prueba OpenGL de Librero, ejecutada a la vez que la exportación, quedó detenida. La repetición aislada completó toda la regresión en la RX 6600. Queda medir el primer render en caché fría y en otras GPU. [Compilación de shaders en Godot 4.6](https://docs.godotengine.org/en/4.6/tutorials/performance/pipeline_compilations.html)
-- Ocultar/restaurar escritorio, notificaciones, audio por aplicación, monitores y actualización segura: prototipar sin alterar permanentemente Windows.
+- Windows (fase 10), resuelto el 2026-12-07; detalle en PHASE_10. Queda:
+  - Windows 10.
+  - El volumen por aplicación en Windows estable (en Insider 26300 Windows no lo ofrece).
+  - La clave y el canal de publicación de actualizaciones, que dependen de la decisión de publicar.
 - Calidad de modelos automatizados, medidas físicas verificadas, formatos especiales y licencias. La geometría del Librero con cajas altas está resuelta (altura común según la caja más alta, probada con la Big Box). El usuario validó el Librero en pantalla completa el 2026-12-07.
 - Licencia de código abierto y dependencias, nombre final, canal de distribución y firma de releases pendientes; no publicar sin autorización.
 - Propuestas no confirmadas: detalles de filtros, mapeo exacto, visuales/animaciones, alcance de controles por perfil, pausa musical al lanzar juego, detalles de iluminación, campos opcionales y métricas de rendimiento. Resolver técnicamente si no altera experiencia; consultar cuando corresponda.

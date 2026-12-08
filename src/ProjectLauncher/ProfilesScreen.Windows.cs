@@ -38,7 +38,8 @@ public partial class ProfilesScreen
         var preferences = _database.GetWindowsPreferences();
         ApplyMonitor(preferences.Monitor);
         ApplyAudioDevice(preferences.AudioDevice);
-        if (preferences.Mode == LauncherMode.Console && !test)
+        // "--console" starts in console mode for this session, for a shortcut or a Steam entry, without changing the setting.
+        if ((preferences.Mode == LauncherMode.Console || OS.GetCmdlineUserArgs().Contains("--console")) && !test)
             EnterConsole();
     }
 

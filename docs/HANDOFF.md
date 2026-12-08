@@ -2,40 +2,50 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 9 (vídeos) cerrada: verificada con pruebas automáticas, con la regresión de mando y contra YouTube real.** El usuario pidió detenerse al terminarla; la fase 10 no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 10 (Windows) cerrada; fase 11 (paquetes comunitarios, editor y modelos) en desarrollo.** El usuario pidió continuar hasta terminar las fases 10 y 11.
 
 ## Situación
 
-- **Fase actual:** 9 cerrada ([PHASE_9.md](PHASE_9.md)). Siguiente: fase 10, Windows: modo consola reversible, audio, energía, monitores, apps y actualizaciones (punto 10 de [ROADMAP.md](ROADMAP.md)).
+- **Fase actual:** 11 ([PHASE_11.md](PHASE_11.md)). Fase 10 cerrada ([PHASE_10.md](PHASE_10.md)).
 - **Completado y verificado:**
-  - Fases 0 y 1, incluida la prueba física del mando.
-  - Fase 2, salvo lo bloqueado (ver abajo).
+  - Fases 0 y 1.
+  - Fase 2, salvo lo bloqueado.
   - Fase 3, salvo F3-10.
-  - Fases 4, 5 y 6. El usuario validó visualmente el Librero el 2026-12-07.
-  - Fase 7, con F7-10 completo (vídeos de la XMB).
-  - Fase 8, incluidos F8-13 y F8-14.
-  - Fase 9, F9-01 a F9-12.
-- **Última tarea completada:** verificación real de los vídeos, más cobertura del reproductor en la regresión y portable (commits a637c5f, 96d59c4 y 40cb8e1, más el de documentación).
-- **En desarrollo:** nada.
+  - Fases 4 a 9.
+  - Fase 10, F10-01 a F10-13.
+- **Última tarea completada:** fase 10 (commit f5db2fe y el de documentación).
+- **En desarrollo:** fase 11.
 - **Bloqueado:**
   - F3-10, RetroAchievements: requiere credenciales.
   - Los puntos de la fase 2 de abajo.
-- **Decisiones pendientes del usuario:** ninguna. Se registró en DECISIONS (2026-12-07, fase 9) que los vídeos usan un reproductor propio y no el oficial; se revisará antes de distribuir.
+  - La clave y el canal de publicación de actualizaciones: dependen de la decisión de publicar.
 - **Validación pendiente:**
-  - Visual, del usuario en pantalla completa: los estilos y efectos del TV (F9-10) y el reproductor en ventana e integrado en la XMB.
   - Windows 10.
+  - El volumen por aplicación en Windows estable.
+  - Revisión visual del usuario del TV (F9-10) y de las propuestas de las fases 7 y 8.
   - Detalle en TECHNICAL_PENDING.
-- **Errores conocidos:**
-  - El controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409 en `amdxx64.dll`). Es anterior a la fase 9.
-  - `Test.ps1` lo muestra como advertencia.
-- **Pendiente visual del usuario (fases anteriores):**
-  - De la fase 7: la presentación 3D y las ondas de la XMB.
-  - De la fase 8: el mueble de vinilos, la tornamesa animada y los visualizadores en pantalla completa.
+- **Errores conocidos:** el controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409). Es anterior a la fase 9.
 
-## Siguiente tarea exacta: fase 10, integración con Windows
+## Siguiente tarea exacta: fase 11
 
-1. Crear `docs/PHASE_10.md` a partir del punto 10 de [ROADMAP.md](ROADMAP.md) y de los documentos de Windows y del modo consola que enlaza.
-2. Prototipar sin alterar Windows de forma permanente (ver TECHNICAL_PENDING): ocultar y restaurar el escritorio, notificaciones, audio por aplicación, monitores y actualización segura. La ventana auxiliar de la fase 0 ya ocultaba y restauraba su propio HWND.
+Ver [PHASE_11.md](PHASE_11.md). Si no existe aún, crearla a partir de [COMMUNITY_CONTENT.md](COMMUNITY_CONTENT.md), [MODELS_3D.md](MODELS_3D.md) y el punto 11 de [ROADMAP.md](ROADMAP.md):
+- Paquetes locales con manifiesto, validados con `SafeArchive`.
+- Tipos: modelos, plantillas, widgets declarativos, materiales y decoraciones.
+- Editor de widgets con mando.
+- Modelos adicionales para los formatos, el TV y la tornamesa.
+
+## Notas técnicas de la fase 10
+
+- `InitializeWindows()` (en `_Ready`, tras `InitializeVideos`):
+  - Recupera la barra si quedó oculta.
+  - Aplica el monitor y la salida de audio.
+  - Entra en modo consola si está configurado o con `--console`.
+- En las pruebas (`--controller-smoke`, `--youtube-live-check`, `--startup-smoke`) o sin ventana se usa `HeldTaskbar`, que nunca toca la barra real.
+- Para la regresión hay sustitutos inyectables:
+  - `_windows` (`IWindowsSystem`), `_systemAudio` (`ISystemAudio`), `_startApp` y `_openPage`.
+  - `_updateKey` y `_updateFolder`.
+- Acción de entrada `launcher_universal`: botón guía y F6.
+- `scripts/ConsoleLive.ps1 -Portable <exe>` oculta de verdad la barra de este equipo unos segundos. No forma parte de `Test.ps1`.
 
 ## Notas técnicas de la fase 9
 
@@ -56,7 +66,13 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - La verificación real (`CheckLiveVideos` en `ProfilesScreen.YouTubeLive.cs`) usa el tráiler de Sintel (`HOfdboHvshg`), de Blender, CC BY.
   - En headless la ventana mide 64 px de ancho: las comprobaciones de diseño comparan con la zona de presentación, no con la ventana.
 
-## Últimos resultados (2026-12-07, Claude Code, Windows local, fase 9)
+## Últimos resultados (2026-12-07, Claude Code, Windows local, fase 10)
+
+- `Test.ps1 -Desktop`: sin avisos; 208/208 .NET; regresión de mando correcta sin ventana y en escritorio, con `CheckWindowsIntegration`.
+- `Package.ps1`: `build/portable-45e04943`, con las comprobaciones de motor, arranque y mando correctas. `ConsoleLive.ps1` correcto.
+- Esquema 32.
+
+## Resultados de la fase 9
 
 - `Test.ps1 -Desktop`: sin avisos; 187/187 pruebas .NET (35 en `VideoTests`); regresión de mando correcta sin ventana y en escritorio, con `CheckVideos`; Windows correcto.
 - `scripts/YouTubeLive.ps1`: correcta sin ventana contra YouTube real, fases 8 y 9 (unos 8 min), y con `-Portable build/portable-be1fae28/ProjectLauncher.exe`.
@@ -120,7 +136,7 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de la fase 9. Revisar `git status` al empezar.
+Ninguno al cierre de la fase 10. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
@@ -133,7 +149,8 @@ Ninguno al cierre de la fase 9. Revisar `git status` al empezar.
 ## Archivos clave
 
 - Núcleo, en `src/ProjectLauncher.Core/`:
-  - `LauncherDatabase.cs`: migraciones (esquema 31).
+  - `LauncherDatabase.cs`: migraciones (esquema 32).
+  - `WindowsIntegration.cs`, `SafeArchive.cs` y `LauncherUpdates.cs`: Windows, ZIP seguro y actualizaciones (fase 10).
   - `GameVideos.cs`: vídeos por juego, clasificador, búsqueda, calidad y preferencias de vídeo.
   - `LauncherBackups.cs`: Reset y respaldos.
   - `LibraryStore.cs`: biblioteca.

@@ -1,6 +1,27 @@
 # Registro inicial de decisiones
 Las especificaciones funcionales de los documentos son la línea base acordada; las opciones señaladas como propuestas o pendientes no son aprobaciones definitivas. Últimas decisiones: nombre provisional (Project Launcher elegido por planificación), uso personal y posible publicación, código abierto, autonomía de Codex salvo necesidad, funcionalidad antes de pulido, ES/EN. Tres interfaces iniciales, biblioteca compartida, varios perfiles locales, modo consola reversible. Modelos por formato físico equivalente, no por consola; distintos formatos propios y ediciones especiales específicas. Soundtracks y álbumes separados incluso en estadísticas, playlists mixtas permitidas. Excluir gameplays. YouTube oculto para música y offline solicitados pero no resueltos; video respeta reproductor oficial. Tecnologías propuestas delegadas a Codex para validación. Licencia de código y distribución exacta pendientes. Registrar nuevas decisiones con fecha, motivo, alcance y archivos afectados; no borrar historial.
 
+## 2026-12-07 · Integración con Windows (fase 10)
+
+- **Modo consola reversible sin sustituir Explorer:** se ocultan las barras de tareas con `ShowWindow` y nada se escribe en el registro.
+  - La restauración tiene tres capas: el cierre, un vigilante en PowerShell (incluido en Windows 10 y 11, sin dependencias nuevas) y el siguiente inicio.
+  - `--console` lo activa solo para una sesión.
+- **Menú universal (propuesta aceptada para implementar):** se abre con el botón ☰ de la barra, con F6 o con el botón guía.
+  - El botón guía puede quedar reservado por la Game Bar de Windows; por eso hay dos accesos más.
+  - El botón Inicio sigue abriendo los ajustes del perfil.
+- **Energía:** solo se muestran las acciones que Windows declara (`GetPwrCapabilities`). Reiniciar y apagar usan `shutdown.exe`, sin elevación.
+  - Siempre se pide confirmación, con Cancelar enfocado, y antes se devuelve el escritorio.
+- **Audio:** se cambia el volumen general y el de cada aplicación; el launcher elige su propia salida.
+  - El dispositivo predeterminado de Windows no se cambia, porque solo hay una interfaz no documentada (`IPolicyConfig`); se abren los ajustes de sonido.
+  - Si Windows no da el volumen de una aplicación, se ofrece su mezclador.
+- **Notificaciones (alcance validado):** no hay API pública para activar «No molestar» desde otro programa. El launcher abre la página de notificaciones y no muestra notificaciones propias.
+- **Actualizaciones:**
+  - Canal firmado con ECDSA P-256, el SHA-256 del paquete y extracción segura.
+  - Se aplican al cerrar con un script que conserva `data`, `backups` y `updates` y revierte si falla.
+  - Sin clave de publicación ni canal hasta que el usuario decida publicar; mientras tanto, el launcher lo explica y no instala nada.
+- **Versión:** el launcher se identifica como 0.10.0 para comparar actualizaciones.
+Archivos: `WindowsIntegration.cs`, `SafeArchive.cs`, `LauncherUpdates.cs`, `ProjectLauncher.Windows/*`, `ProfilesScreen.Windows.cs`, `LauncherInput.cs`, `scripts/ConsoleLive.ps1` y PHASE_10.
+
 ## 2026-12-07 · Vídeos de la fase 9
 
 El usuario pidió continuar hasta terminar la fase 9. Su autorización de YouTube para uso personal («no me importa si va en contra de las políticas») y la confirmación de las descargas offline del 2026-12-05 se extienden a los vídeos:

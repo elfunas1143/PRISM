@@ -494,3 +494,26 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - Confirmar debía enviarse como tecla real.
 - **Portable:** `Package.ps1` generó `build/portable-be1fae28`, con las comprobaciones de motor, arranque y mando correctas; también pasa la verificación real de YouTube.
 - **Pendiente:** la validación visual del TV y del reproductor por el usuario, y Windows 10. La fase 10 no se empezó, por indicación del usuario.
+
+### 2026-12-07 · Fase 10: integración con Windows (F10-01 a F10-13). Cierre
+
+- **Commit f5db2fe y siguientes, esquema 32:** nuevo proyecto `ProjectLauncher.Windows`.
+  - Modo consola con vigilante y recuperación.
+  - Menú universal en las tres interfaces.
+  - Aplicaciones externas.
+  - Audio general y por aplicación.
+  - Rendimiento, monitor, planes de energía, inicio con Windows y páginas de ajustes.
+  - Salida y energía confirmadas.
+  - Actualizaciones firmadas con reversión.
+- **Pruebas (Windows 11):**
+  - `Test.ps1 -Desktop`: 208/208 .NET, sin avisos. Hay 21 nuevas en `WindowsIntegrationTests`, algunas contra el sistema real.
+  - Regresión de mando correcta sin ventana y en escritorio, con `CheckWindowsIntegration`.
+  - Prueba real de la barra de tareas con fallo simulado.
+  - `scripts/ConsoleLive.ps1` correcto con el portable `build/portable-45e04943`.
+- **Hallazgos:**
+  - En Windows 11 Insider 26300, `ISimpleAudioVolume` no está disponible en las sesiones de otras aplicaciones; se ofrece el mezclador de Windows.
+  - Windows devolvía el foco al minimizar; ahora se ignora durante la minimización.
+- **Pendiente:**
+  - Windows 10.
+  - El volumen por aplicación en Windows estable.
+  - La clave y el canal de publicación (decisión del usuario).
