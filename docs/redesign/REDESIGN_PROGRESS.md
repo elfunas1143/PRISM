@@ -20,6 +20,8 @@ Detalle, pruebas y criterios de finalización en [R0.md](R0.md).
 | Documentación de la etapa en `docs/redesign/` y actualización de AGENTS, CLAUDE, HANDOFF y guías de usuario | Hecho |
 | Compilación, pruebas completas, portable y prueba de arranque | Hecho: 223/223 .NET, regresión correcta sin ventana y en escritorio, portable `build/portable-d036bd01`, arranque con copia de los datos reales |
 
+Commits: `34ca83f` (código y regresión) y `942fccb` (documentación), más el registro de identificadores.
+
 ## R1 a R18
 
 Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.

@@ -10,6 +10,7 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 - **Última tarea completada:** R0 (auditoría, respaldo, suspensiones y documentación).
   - `Test.ps1 -Desktop`: 223/223 .NET y regresión de mando correcta sin ventana y en escritorio; Windows y WebView2 correctos.
   - Portable `build/portable-d036bd01/ProjectLauncher.exe`, con arranque, motor y regresión correctos; arranque verificado también con una copia de los datos reales del usuario.
+- **Commits de R0:** `34ca83f` (código y regresión) y `942fccb` (documentación), más el registro de identificadores. Sin push.
 - **Tarea en desarrollo:** ninguna.
 - **Siguiente tarea exacta:** esperar la autorización y las especificaciones de R1 (estructura visual general y navegación). No empezar R1 sin ellas.
 - **Punto de restauración:** etiqueta local `pre-redesign-r0` → `3818753`.
