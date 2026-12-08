@@ -19,7 +19,7 @@ public partial class ProfilesScreen
         var browse = AddButton(T("Explorar…", "Browse…"), () => SelectPath(folder, GameSource.Rom, true));
         var scan = new Button { Text = T("Detectar juegos", "Detect games") };
         _content.AddChild(scan);
-        var list = new ItemList { Name = steam ? "SteamDetectedGames" : "EpicDetectedGames", CustomMinimumSize = new Vector2(0, 125), Visible = false, WraparoundItems = false };
+        var list = new ItemList { AccessibilityName = T("Juegos detectados", "Detected games"), Name = steam ? "SteamDetectedGames" : "EpicDetectedGames", CustomMinimumSize = new Vector2(0, 125), Visible = false, WraparoundItems = false };
         _content.AddChild(list);
         var auto = new CheckBox
         {

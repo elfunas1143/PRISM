@@ -519,6 +519,13 @@ public sealed class LauncherDatabase
             package_id TEXT NOT NULL REFERENCES community_packages(id) ON DELETE CASCADE,
             file TEXT NOT NULL
         );
+        """,
+        """
+        CREATE TABLE control_shortcuts (
+            action INTEGER PRIMARY KEY CHECK(action BETWEEN 0 AND 5),
+            button INTEGER CHECK(button BETWEEN 0 AND 20),
+            key INTEGER CHECK(key > 0)
+        );
         """
     ];
 
@@ -563,6 +570,7 @@ public sealed class LauncherDatabase
         Videos = new GameVideoStore(this);
         Apps = new ExternalAppStore(this);
         Packages = new PackageStore(this);
+        Shortcuts = new ShortcutStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -589,6 +597,7 @@ public sealed class LauncherDatabase
     public GameVideoStore Videos { get; }
     public ExternalAppStore Apps { get; }
     public PackageStore Packages { get; }
+    public ShortcutStore Shortcuts { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

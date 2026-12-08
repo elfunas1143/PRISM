@@ -81,7 +81,7 @@ public partial class ProfilesScreen
 
         var body = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         browser.AddChild(body);
-        var list = new ItemList { Name = "MusicList", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
+        var list = new ItemList { AccessibilityName = T("Álbumes", "Albums"), Name = "MusicList", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
             AutoHeight = false, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         body.AddChild(list);
         var detail = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.4f };
@@ -98,7 +98,7 @@ public partial class ProfilesScreen
         info.AddChild(title);
         var facts = new Label { Name = "MusicFacts", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         info.AddChild(facts);
-        var tracks = new ItemList { Name = "MusicTracks", SizeFlagsVertical = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        var tracks = new ItemList { AccessibilityName = T("Canciones del álbum", "Album tracks"), Name = "MusicTracks", SizeFlagsVertical = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         detail.AddChild(tracks);
         var stats = new RichTextLabel { Name = "MusicStatisticsText", SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false, FocusMode = FocusModeEnum.All,
             ScrollFollowing = false, SelectionEnabled = false };
@@ -518,7 +518,7 @@ public partial class ProfilesScreen
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicQueue", T("Cola de reproducción", "Play queue"), opener);
         apply.Text = T("Reproducir", "Play");
         cancel.Text = T("Cerrar", "Close");
-        var items = new ItemList { Name = "MusicQueueList", CustomMinimumSize = new Vector2(0, 240), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var items = new ItemList { AccessibilityName = T("Cola de reproducción", "Play queue"), Name = "MusicQueueList", CustomMinimumSize = new Vector2(0, 240), SizeFlagsVertical = SizeFlags.ExpandFill };
         body.AddChild(items);
         var row = new HBoxContainer();
         var remove = new Button { Name = "MusicQueueRemove", Text = T("Quitar de la cola", "Remove from queue") };

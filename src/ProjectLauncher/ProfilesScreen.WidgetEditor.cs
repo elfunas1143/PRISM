@@ -66,7 +66,7 @@ public partial class ProfilesScreen
         var background = PaletteOption(body, "WidgetBackground", T("Fondo", "Background"), draft.Background);
 
         body.AddChild(new Label { Text = T("Elementos", "Elements") });
-        var elements = new ItemList { Name = "WidgetElements", CustomMinimumSize = new Vector2(0, 110) };
+        var elements = new ItemList { AccessibilityName = T("Elementos del widget", "Widget elements"), Name = "WidgetElements", CustomMinimumSize = new Vector2(0, 110) };
         body.AddChild(elements);
         var addRow = new HFlowContainer();
         var addText = new Button { Name = "WidgetAddText", Text = T("+ Texto", "+ Text") };

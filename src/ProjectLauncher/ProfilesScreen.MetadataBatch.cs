@@ -101,6 +101,7 @@ public partial class ProfilesScreen
                 });
                 var included = new ItemList
                 {
+                    AccessibilityName = T("Juegos afectados", "Affected games"),
                     CustomMinimumSize = new Vector2(0, 120), WraparoundItems = false,
                     TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
                 };

@@ -23,13 +23,14 @@ internal static class TextEntry
 
     private static void Open(LineEdit field, Button opener, bool spanish)
     {
-        var popup = new PopupPanel { Exclusive = true, Transient = true };
+        var popup = new PopupPanel { Name = "OnScreenKeyboard", Exclusive = true, Transient = true };
         var margin = new MarginContainer();
         margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         foreach (string edge in new[] { "left", "right", "top", "bottom" })
             margin.AddThemeConstantOverride($"margin_{edge}", 12);
         var content = new VBoxContainer();
-        var draft = new LineEdit { Text = field.Text, MaxLength = field.MaxLength, FocusMode = Control.FocusModeEnum.None, Editable = false };
+        var draft = new LineEdit { Text = field.Text, MaxLength = field.MaxLength, FocusMode = Control.FocusModeEnum.None, Editable = false,
+            AccessibilityName = spanish ? "Texto escrito" : "Typed text" };
         content.AddChild(draft);
         var grid = new GridContainer { Columns = 10 };
         content.AddChild(grid);
@@ -54,7 +55,8 @@ internal static class TextEntry
         Button? first = null;
         foreach (char character in "abcdefghijklmnopqrstuvwxyzñáéíóúü0123456789:/\\._-?&=%#@+~()!$,[];")
         {
-            var key = new Button { Text = character.ToString(), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var key = new Button { Text = character.ToString(), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                AccessibilityName = SpokenName(character, spanish) };
             key.Pressed += () => Append(key.Text);
             grid.AddChild(key);
             first ??= key;
@@ -65,7 +67,10 @@ internal static class TextEntry
         {
             uppercase = !uppercase;
             foreach (Button key in grid.GetChildren().OfType<Button>())
+            {
                 key.Text = uppercase ? key.Text.ToUpperInvariant() : key.Text.ToLowerInvariant();
+                key.AccessibilityName = SpokenName(key.Text[0], spanish);
+            }
         });
         Key(commands, spanish ? "Espacio" : "Space", () => Append(" "));
         Key(commands, spanish ? "Borrar" : "Backspace", () =>
@@ -98,6 +103,35 @@ internal static class TextEntry
         popup.PopupCentered(new Vector2I(500, 410));
         first?.GrabFocus();
     }
+
+    /// <summary>What a screen reader says for a key: the letter or digit itself, or the name of a symbol.</summary>
+    private static string SpokenName(char character, bool spanish) => character switch
+    {
+        ':' => spanish ? "dos puntos" : "colon",
+        '/' => spanish ? "barra" : "slash",
+        '\\' => spanish ? "barra invertida" : "backslash",
+        '.' => spanish ? "punto" : "period",
+        '_' => spanish ? "guion bajo" : "underscore",
+        '-' => spanish ? "guion" : "hyphen",
+        '?' => spanish ? "interrogación" : "question mark",
+        '&' => spanish ? "et" : "ampersand",
+        '=' => spanish ? "igual" : "equals",
+        '%' => spanish ? "por ciento" : "percent",
+        '#' => spanish ? "almohadilla" : "number sign",
+        '@' => spanish ? "arroba" : "at sign",
+        '+' => spanish ? "más" : "plus",
+        '~' => spanish ? "virgulilla" : "tilde",
+        '(' => spanish ? "abrir paréntesis" : "left parenthesis",
+        ')' => spanish ? "cerrar paréntesis" : "right parenthesis",
+        '!' => spanish ? "exclamación" : "exclamation mark",
+        '$' => spanish ? "dólar" : "dollar",
+        ',' => spanish ? "coma" : "comma",
+        '[' => spanish ? "abrir corchete" : "left bracket",
+        ']' => spanish ? "cerrar corchete" : "right bracket",
+        ';' => spanish ? "punto y coma" : "semicolon",
+        _ when char.IsUpper(character) => (spanish ? "mayúscula " : "capital ") + character,
+        _ => character.ToString()
+    };
 
     private static Button Key(Container parent, string text, Action activate)
     {

@@ -315,7 +315,7 @@ public partial class ProfilesScreen
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Text = T("Programas que añades tú, aparte de la biblioteca de juegos.", "Programs you add yourself, apart from the game library.")
         });
-        var list = new ItemList { Name = "ExternalAppList", CustomMinimumSize = new Vector2(0, 180), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var list = new ItemList { AccessibilityName = T("Aplicaciones externas", "External apps"), Name = "ExternalAppList", CustomMinimumSize = new Vector2(0, 180), SizeFlagsVertical = SizeFlags.ExpandFill };
         var apps = _database.Apps.List();
         foreach (var app in apps)
         {

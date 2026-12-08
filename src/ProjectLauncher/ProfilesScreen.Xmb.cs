@@ -99,7 +99,8 @@ public partial class ProfilesScreen
         long openAlbum = 0;
         int albumReturn = 0;
 
-        var surface = new PanelContainer { Name = "XmbNavigation", FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill };
+        var surface = new PanelContainer { Name = "XmbNavigation", FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill,
+            AccessibilityName = T("Menú XMB", "XMB menu") };
         browser.AddChild(surface);
         Label? launchStatus = preview ? null : AddLaunchStatus(browser);
         var waves = new ColorRect { Name = "XmbWaves", MouseFilter = MouseFilterEnum.Ignore };
@@ -212,6 +213,12 @@ public partial class ProfilesScreen
         var subtitle = new Label { Name = "XmbSelectedPlatform", HorizontalAlignment = HorizontalAlignment.Center,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
         presentation.AddChild(subtitle);
+        // A screen reader describes the menu with the selected item and its platform.
+        Callable.From(() =>
+        {
+            if (IsInstanceValid(surface) && surface.IsInsideTree())
+                surface.AccessibilityDescribedByNodes = [surface.GetPathTo(title), surface.GetPathTo(subtitle)];
+        }).CallDeferred();
         // The PS3-style player line: what plays, where it comes from and how far it has gone.
         var nowPlaying = new VBoxContainer { Name = "XmbNowPlaying", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
         presentation.AddChild(nowPlaying);

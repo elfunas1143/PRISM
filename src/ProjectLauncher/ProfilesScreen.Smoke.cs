@@ -17,6 +17,26 @@ public partial class ProfilesScreen
             shellLaunches.Add(plan.Target);
             return new LaunchResult(plan, null, LaunchProblem.None);
         };
+        // F12-05: every dialog the regression opens is checked for focusable controls without an accessible name.
+        var unnamed = new SortedSet<string>(StringComparer.Ordinal);
+        var audited = new HashSet<string>(StringComparer.Ordinal);
+        void WatchDialog(Node node)
+        {
+            if (node is not Window window || node == GetWindow())
+                return;
+            window.VisibilityChanged += () =>
+            {
+                if (!IsInstanceValid(window) || !window.Visible || !IsInsideTree())
+                    return;
+                GetTree().CreateTimer(0.1).Timeout += () =>
+                {
+                    if (IsInstanceValid(window) && window.Visible && audited.Add(window.Name))
+                        foreach (string missing in Unnamed(window))
+                            unnamed.Add($"{window.Name}/{missing}");
+                };
+            };
+        }
+        GetTree().NodeAdded += WatchDialog;
         try
         {
             await Frame();
@@ -335,6 +355,8 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Guardar controles", "Save controls");
             Require(_controls.Confirm == FaceButton.Right && _inputHints.Text.StartsWith("A ", StringComparison.Ordinal),
                 "eastern convention and Nintendo symbols update on save");
+            await CheckShortcutRemapping();
+            await CheckAbout();
             await FocusAndConfirm("Biblioteca de juegos", "Game library");
             await FocusAndConfirm("Recursos del juego", "Game resources");
             await FocusAndConfirm("Añadir recurso", "Add resource");
@@ -407,6 +429,7 @@ public partial class ProfilesScreen
             await CheckLaunch();
             await CheckEmulators();
             await CheckStatistics();
+            await CheckAccessibility();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -1344,7 +1367,7 @@ public partial class ProfilesScreen
             // Repeat ended up off, so the album finished on its own; play it again for the quick menu.
             Require(!_music.Active, "without repeat the player stops after the last song");
             _music.Play(_database.Music.Tracks(lightsId).Select(track => track.Id).ToArray());
-            await Tap(LauncherInput.MusicButton(_controls));
+            await Tap(LauncherInput.Button(ShortcutAction.Music));
             var quick = Dialog("MusicQuickMenu");
             Require(FindChildrenIn<Button>(quick).Single(button => button.Name == "MusicToggle").HasFocus(), "the music button opens the quick menu on play/pause");
             await Tap((JoyButton)_controls.Confirm);
@@ -3181,7 +3204,7 @@ public partial class ProfilesScreen
             Control Overlay() => GetChildren().OfType<Control>().SingleOrDefault(child => child.Name == "GameInspection" && !child.IsQueuedForDeletion())!;
             Node3D Part(string name) => FindChildrenIn<Node3D>(Overlay()).Single(node => node.Name == name);
             Button Action(string name) => FindChildrenIn<Button>(Overlay()).Single(button => button.Name == name);
-            var inspect = (JoyButton)LauncherInput.InspectButton(_controls);
+            var inspect = LauncherInput.Button(ShortcutAction.Inspect);
 
             ShowXmb(profile, "PlayStation", game.Id);
             await Frame();
@@ -3225,7 +3248,7 @@ public partial class ProfilesScreen
             await Frame();
             await Tap(inspect);
             Require(Overlay() is not null, "the inspect button opens the inspection from Shelf");
-            await Tap((JoyButton)LauncherInput.OptionsButton(_controls));
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             Require(Action("InspectionOpen").HasFocus(), "Options moves focus to the inspection actions");
             var formatButton = Action("InspectionFormatButton");
             formatButton.GrabFocus();
@@ -3486,6 +3509,67 @@ public partial class ProfilesScreen
                 "the controller saves custom arguments for this game and keeps the platform default");
         }
 
+        // F12-05: every focusable control a screen reader can reach has a name, in the three interfaces, the music
+        // section, the universal menu and the controls screen; with 145 % text, high contrast and reduced motion the
+        // interfaces still fit the window and keep the focus visible.
+        async Task CheckAccessibility()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var original = profile.Settings;
+            var game = _database.Library.ListAll(profile.Id).First();
+            var screens = new (string Name, Action Show)[]
+            {
+                ("Grid", () => ShowGrid(_store.GetActiveProfile()!)),
+                ("Shelf", () => ShowShelf(_store.GetActiveProfile()!, game.Platform, game.Id)),
+                ("XMB", () => ShowXmb(_store.GetActiveProfile()!, null, game.Id)),
+                ("Music", () => ShowMusic(_store.GetActiveProfile()!, () => ShowGrid(_store.GetActiveProfile()!)))
+            };
+            foreach (bool demanding in new[] { false, true })
+            {
+                if (demanding)
+                    _store.UpdateSettings(profile.Id, original with { Display = original.Display with { TextPercent = 145, HighContrast = true, ReduceMotion = true } });
+                foreach (var (name, show) in screens)
+                {
+                    show();
+                    await Frame();
+                    await Frame();
+                    AuditNames(this, name);
+                    if (demanding)
+                    {
+                        var viewport = GetViewport().GetVisibleRect();
+                        var focused = GetViewport().GuiGetFocusOwner();
+                        Require(focused is not null && focused.IsVisibleInTree() && viewport.Grow(2).Encloses(focused.GetGlobalRect().Intersection(viewport)),
+                            $"{name} keeps a visible focus with 145 % text and high contrast ({focused?.Name})");
+                        var toolbarButtons = FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.Name.ToString().StartsWith("Interface", StringComparison.Ordinal) && button.IsVisibleInTree()).ToList();
+                        var outside = toolbarButtons.Where(button => !viewport.Grow(2).Encloses(button.GetGlobalRect())).Select(button => button.Name.ToString()).ToList();
+                        Require((toolbarButtons.Count > 0 || name == "Music") && outside.Count == 0, $"{name}'s toolbar fits the window with 145 % text (outside: {string.Join(", ", outside)})");
+                    }
+                }
+            }
+            ShowUniversalMenu(_store.GetActiveProfile()!, null);
+            await Frame();
+            AuditNames(this, "the universal menu");
+            foreach (var dialog in GetChildren().OfType<Window>().Where(window => window.Visible))
+                dialog.Hide();
+            _store.UpdateSettings(profile.Id, original);
+            ShowProfiles(_store.GetActiveProfile()!);
+            await Frame();
+            await FocusAndConfirm("Controles", "Controls");
+            AuditNames(this, "the controls screen");
+            GetTree().NodeAdded -= WatchDialog;
+            GD.Print($"Accessibility audit: {audited.Count} dialogs checked.");
+            Require(audited.Count >= 25, $"the accessibility audit saw the dialogs of the regression ({audited.Count})");
+            Require(unnamed.Count == 0, $"every dialog opened by the regression names its focusable controls (missing {unnamed.Count}: {string.Join(", ", unnamed.Take(60))})");
+            ShowProfiles(_store.GetActiveProfile()!);
+            await Frame();
+        }
+
+        void AuditNames(Node root, string where)
+        {
+            var missing = Unnamed(root);
+            Require(missing.Count == 0, $"every focusable control in {where} has an accessible name (missing {missing.Count}: {string.Join(", ", missing.Take(40))})");
+        }
+
         async Task CheckStatistics()
         {
             var active = _store.GetActiveProfile()!;
@@ -3617,6 +3701,85 @@ public partial class ProfilesScreen
             await Frame();
         }
 
+        async Task PressKey(Godot.Key key)
+        {
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
+            Input.FlushBufferedEvents();
+            await Frame();
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
+            Input.FlushBufferedEvents();
+            await Frame();
+        }
+
+        // F12-09: version, credits, the third-party notices and the engine's licenses.
+        async Task CheckAbout()
+        {
+            await FocusAndConfirm("Acerca de", "About");
+            var notices = FindChildrenIn<TextEdit>(_content).Single(edit => edit.Name == "AboutNotices");
+            Require(FindChildrenIn<Label>(_content).Single(label => label.Name == "AboutVersion").Text.Contains(LauncherVersion.Current.ToString(), StringComparison.Ordinal)
+                && notices.Text.Contains("LibVLC", StringComparison.Ordinal) && notices.Text.Contains("LGPL-2.1", StringComparison.Ordinal),
+                "About shows the version and the third-party notices");
+            await FocusAndConfirm("Licencias del motor Godot", "Godot Engine licenses");
+            Require(notices.Text.StartsWith("Godot Engine 4.6", StringComparison.Ordinal) && notices.Text.Contains("FreeType", StringComparison.Ordinal)
+                && notices.Text.Contains("License texts", StringComparison.Ordinal), "About shows Godot's license and its components");
+            await FocusAndConfirm("Volver", "Back");
+            Require(_content.GetChildren().OfType<Button>().Any(button => button.Text is "Acerca de" or "About"), "Back returns to the profile menu");
+        }
+
+        // F12-01: the global shortcuts are reassigned by capturing a button and a key, conflicts block the save and
+        // the reset brings the automatic assignment back.
+        async Task CheckShortcutRemapping()
+        {
+            Require((long)Godot.Key.F1 == ControlShortcuts.KeyF1 && (long)Godot.Key.Escape == ControlShortcuts.KeyEscape
+                && (long)Godot.Key.Down == ControlShortcuts.KeyDown && (long)Godot.Key.Shift == ControlShortcuts.KeyShift
+                && (long)Godot.Key.Alt == ControlShortcuts.KeyAlt && (long)Godot.Key.KpAdd == ControlShortcuts.KeyPadAdd
+                && (long)Godot.Key.KpSubtract == ControlShortcuts.KeyPadSubtract && (int)JoyButton.Touchpad == ControlShortcuts.Touchpad
+                && (int)JoyButton.Misc1 == ControlShortcuts.Misc1, "the core's key and button codes match the engine's");
+            await FocusAndConfirm("Controles", "Controls");
+            Button Shortcut(string name) => FindChildrenIn<Button>(_content).Single(button => button.Name == name);
+            Label Status() => FindChildrenIn<Label>(_content).Single(label => label.Name == "ShortcutStatus");
+            Require(Shortcut("ShortcutPadMenu").Text == "+" && Shortcut("ShortcutKeyMenu").Text == "F1" && Status().Text == "",
+                "the shortcuts show the automatic assignment in the chosen symbols");
+            // Esc cancels a capture and leaves the shortcut as it was.
+            Shortcut("ShortcutPadMenu").EmitSignal(BaseButton.SignalName.Pressed);
+            await PressKey(Godot.Key.Escape);
+            Require(Shortcut("ShortcutPadMenu").Text == "+" && _back is not null, "Esc cancels the capture without leaving the screen");
+            Shortcut("ShortcutPadMenu").EmitSignal(BaseButton.SignalName.Pressed);
+            await Tap(JoyButton.Misc1);
+            Shortcut("ShortcutKeyMenu").EmitSignal(BaseButton.SignalName.Pressed);
+            await PressKey(Godot.Key.F9);
+            Require(Shortcut("ShortcutPadMenu").Text == "Capture" && Shortcut("ShortcutKeyMenu").Text == "F9" && Status().Text == "",
+                "a pressed button and key are captured for the menu");
+            // The same button for two shortcuts, and a reserved key, are conflicts that block the save.
+            Shortcut("ShortcutPadInspect").EmitSignal(BaseButton.SignalName.Pressed);
+            await Tap(JoyButton.Misc1);
+            Shortcut("ShortcutKeyMusic").EmitSignal(BaseButton.SignalName.Pressed);
+            await PressKey(Godot.Key.Space);
+            Require(Status().Text.Contains(T("el mismo botón", "the same button"), StringComparison.Ordinal)
+                && Status().Text.Contains(T("tecla reservada", "reserved key"), StringComparison.Ordinal), "conflicts are listed while editing");
+            await FocusAndConfirm("Guardar controles", "Save controls");
+            Require(_back is not null && Shortcut("ShortcutPadMenu").IsInsideTree() && _database.Shortcuts.Get().Count == 0,
+                "a conflicting assignment is not saved");
+            await FocusAndConfirm("Restablecer atajos", "Reset shortcuts");
+            Require(Shortcut("ShortcutPadInspect").Text != "Capture" && Status().Text == "", "reset brings the automatic shortcuts back");
+            Shortcut("ShortcutPadMenu").EmitSignal(BaseButton.SignalName.Pressed);
+            await Tap(JoyButton.Misc1);
+            Shortcut("ShortcutKeyMenu").EmitSignal(BaseButton.SignalName.Pressed);
+            await PressKey(Godot.Key.F9);
+            await FocusAndConfirm("Guardar controles", "Save controls");
+            Require(_database.Shortcuts.Get()[ShortcutAction.Menu] == new ShortcutBinding(ControlShortcuts.Misc1, (long)Godot.Key.F9)
+                && InputMap.EventIsAction(new InputEventJoypadButton { ButtonIndex = JoyButton.Misc1, Pressed = true }, "launcher_menu")
+                && InputMap.EventIsAction(new InputEventKey { PhysicalKeycode = Godot.Key.F9, Pressed = true }, "launcher_menu")
+                && !InputMap.EventIsAction(new InputEventJoypadButton { ButtonIndex = JoyButton.Start, Pressed = true }, "launcher_menu"),
+                "the saved shortcut replaces the menu button and key");
+            // Back to the automatic shortcuts for the rest of the regression.
+            await FocusAndConfirm("Controles", "Controls");
+            await FocusAndConfirm("Restablecer atajos", "Reset shortcuts");
+            await FocusAndConfirm("Guardar controles", "Save controls");
+            Require(_database.Shortcuts.Get().Count == 0 && LauncherInput.Button(ShortcutAction.Menu) == JoyButton.Start
+                && LauncherInput.KeyOf(ShortcutAction.Menu) == Godot.Key.F1, "the reset is saved");
+        }
+
         async Task MoveMouse(Window dialog, Vector2 delta)
         {
             Vector2 position = (Vector2)dialog.Position + (Vector2)dialog.Size / 2;
@@ -3632,6 +3795,20 @@ public partial class ProfilesScreen
         }
 
         static bool CursorIs(Input.MouseModeEnum mode) => DisplayServer.GetName() == "headless" || Input.MouseMode == mode;
+    }
+
+    /// <summary>Focusable, visible controls a screen reader could not name: no accessible name, and no readable text.</summary>
+    private static List<string> Unnamed(Node root)
+    {
+        static bool Named(Control control) => !string.IsNullOrWhiteSpace(control.AccessibilityName) || control switch
+        {
+            Button button => button.Text.Count(char.IsLetterOrDigit) >= 2,
+            LineEdit edit => !string.IsNullOrWhiteSpace(edit.PlaceholderText) || control.AccessibilityLabeledByNodes.Count > 0,
+            _ => control.AccessibilityLabeledByNodes.Count > 0
+        };
+        return FindChildrenIn<Control>(root)
+            .Where(control => control.IsVisibleInTree() && control.FocusMode != Control.FocusModeEnum.None && !Named(control))
+            .Select(control => $"{control.GetType().Name}:{control.Name}").Distinct().ToList();
     }
 
     private async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

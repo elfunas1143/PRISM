@@ -85,6 +85,15 @@ public partial class ProfilesScreen : CenterContainer
             GetTree().Quit(built ? 0 : 1);
             return;
         }
+        // Packaging also writes the engine's licenses next to the program.
+        int licenses = Array.IndexOf(arguments, "--write-godot-licenses");
+        if (licenses >= 0 && licenses + 1 < arguments.Length)
+        {
+            bool written = WriteGodotLicenses(arguments[licenses + 1]);
+            GD.Print(written ? "PROJECT_LAUNCHER_LICENSES_OK" : "PROJECT_LAUNCHER_LICENSES_FAILED");
+            GetTree().Quit(written ? 0 : 1);
+            return;
+        }
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         if (!DisplayServer.GetName().Equals("headless", StringComparison.Ordinal))
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
@@ -126,6 +135,18 @@ public partial class ProfilesScreen : CenterContainer
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
                 && Path.GetFileName(directory).StartsWith("controller-test-", StringComparison.Ordinal))
                 _ = RunControllerSmoke();
+
+            // Performance measurement on a synthetic library, only in a throwaway data folder (scripts/Benchmark.ps1).
+            var userArguments = OS.GetCmdlineUserArgs();
+            int benchmark = Array.IndexOf(userArguments, "--benchmark");
+            if (benchmark >= 0 && benchmark + 1 < userArguments.Length
+                && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
+                && Path.GetFileName(directory).StartsWith("benchmark-", StringComparison.Ordinal))
+            {
+                int games = Array.IndexOf(userArguments, "--games") is int at and >= 0 && at + 1 < userArguments.Length
+                    && int.TryParse(userArguments[at + 1], out int parsed) ? Math.Clamp(parsed, 1, 50000) : 2000;
+                _ = RunBenchmark(userArguments[benchmark + 1], games);
+            }
 
             // Real YouTube verification, only in a throwaway data folder (scripts/YouTubeLive.ps1).
             if (OS.GetCmdlineUserArgs().Contains("--youtube-live-check")
@@ -213,6 +234,7 @@ public partial class ProfilesScreen : CenterContainer
         provider.Pressed += () => ShowMetadataPreferences(_database.Metadata.Preferences,
             preferences => _database.Metadata.Preferences = preferences, provider);
         _content.AddChild(provider);
+        AddButton(T("Acerca de", "About"), () => ShowAbout(active));
         _content.AddChild(errorLabel);
         AddExit();
         picker.GrabFocus();

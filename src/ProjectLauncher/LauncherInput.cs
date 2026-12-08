@@ -9,7 +9,7 @@ internal static class LauncherInput
         ("ui_up", JoyButton.DpadUp, JoyAxis.LeftY, -1), ("ui_down", JoyButton.DpadDown, JoyAxis.LeftY, 1)
     ];
 
-    public static void Configure(ControlPreferences settings)
+    public static void Configure(ControlPreferences settings, IReadOnlyDictionary<ShortcutAction, ShortcutBinding>? custom = null)
     {
         ReplaceButton("ui_accept", (JoyButton)settings.Confirm);
         ReplaceButton("ui_cancel", (JoyButton)settings.Back);
@@ -22,42 +22,58 @@ internal static class LauncherInput
                 InputMap.ActionAddEvent(action, new InputEventJoypadMotion { Device = -1, Axis = axis, AxisValue = value });
         }
 
-        AddShortcut("launcher_menu", JoyButton.Start, Key.F1);
-        AddShortcut("launcher_interfaces", JoyButton.Back, Key.F2);
-        AddShortcut("launcher_view_options", JoyButton.Y, Key.F3);
-        ReplaceButton("launcher_view_options", OptionsButton(settings));
-        AddShortcut("launcher_inspect", JoyButton.X, Key.F4);
-        ReplaceButton("launcher_inspect", InspectButton(settings));
-        AddShortcut("launcher_music", JoyButton.RightStick, Key.F5);
-        // The guide button (Xbox, PS or Home) opens the universal menu; Windows may keep it for the Game Bar, so F6 and the toolbar do too.
-        AddShortcut("launcher_universal", JoyButton.Guide, Key.F6);
-        ReplaceButton("launcher_music", MusicButton(settings));
-    }
-
-    /// <summary>
-    /// The right stick press opens the music quick menu. When it inspects instead, the left stick press does, and
-    /// when that one opens the toolbar too, the extra button (Share, Capture or Create) does.
-    /// </summary>
-    public static JoyButton MusicButton(ControlPreferences settings) =>
-        InspectButton(settings) != JoyButton.RightStick ? JoyButton.RightStick
-        : OptionsButton(settings) != JoyButton.LeftStick ? JoyButton.LeftStick : JoyButton.Misc1;
-
-    /// <summary>The left face button inspects, unless it confirms or goes back; then the right stick press does.</summary>
-    public static JoyButton InspectButton(ControlPreferences settings) =>
-        settings.Confirm == FaceButton.Left || settings.Back == FaceButton.Left ? JoyButton.RightStick : JoyButton.X;
-
-    public static JoyButton OptionsButton(ControlPreferences settings) =>
-        settings.Confirm == FaceButton.Top || settings.Back == FaceButton.Top ? JoyButton.LeftStick : JoyButton.Y;
-
-    private static void AddShortcut(string action, JoyButton button, Key key)
-    {
-        if (!InputMap.HasAction(action))
+        Shortcuts = ControlShortcuts.Resolve(settings, custom ?? new Dictionary<ShortcutAction, ShortcutBinding>());
+        foreach (var (action, input) in Shortcuts)
         {
-            InputMap.AddAction(action);
-            BindButton(action, button);
-            InputMap.ActionAddEvent(action, new InputEventKey { PhysicalKeycode = key });
+            StringName name = ActionName(action);
+            if (!InputMap.HasAction(name))
+                InputMap.AddAction(name);
+            Input.ActionRelease(name);
+            InputMap.ActionEraseEvents(name);
+            BindButton(name, (JoyButton)input.Button);
+            InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = (Key)input.Key });
         }
     }
+
+    /// <summary>The shortcuts in effect since the last <see cref="Configure"/>.</summary>
+    public static IReadOnlyDictionary<ShortcutAction, ShortcutInput> Shortcuts { get; private set; } =
+        ControlShortcuts.Resolve(new ControlPreferences(), new Dictionary<ShortcutAction, ShortcutBinding>());
+
+    public static JoyButton Button(ShortcutAction action) => (JoyButton)Shortcuts[action].Button;
+
+    public static Key KeyOf(ShortcutAction action) => (Key)Shortcuts[action].Key;
+
+    /// <summary>The input action of a shortcut: launcher_menu, launcher_interfaces and so on.</summary>
+    public static StringName ActionName(ShortcutAction action) => action switch
+    {
+        ShortcutAction.Menu => "launcher_menu",
+        ShortcutAction.Interfaces => "launcher_interfaces",
+        ShortcutAction.ViewOptions => "launcher_view_options",
+        ShortcutAction.Inspect => "launcher_inspect",
+        ShortcutAction.Music => "launcher_music",
+        _ => "launcher_universal"
+    };
+
+    /// <summary>"F4 / R3": how to press a shortcut, for the hints and tutorials.</summary>
+    public static string Describe(ShortcutAction action, ControllerSymbols symbols) =>
+        $"{KeyName(KeyOf(action))} / {ButtonName(Button(action), symbols)}";
+
+    public static string KeyName(Key key) => OS.GetKeycodeString(key);
+
+    /// <summary>A controller button's name in the symbols in use (face buttons) or its usual name.</summary>
+    public static string ButtonName(JoyButton button, ControllerSymbols symbols) => button switch
+    {
+        <= JoyButton.Y => ButtonLabel(symbols, (FaceButton)(int)button),
+        JoyButton.Back => symbols == ControllerSymbols.PlayStation ? "Share" : symbols == ControllerSymbols.Nintendo ? "−" : "View",
+        JoyButton.Guide => symbols == ControllerSymbols.PlayStation ? "PS" : symbols == ControllerSymbols.Nintendo ? "Home" : "Xbox",
+        JoyButton.Start => symbols == ControllerSymbols.PlayStation ? "Options" : symbols == ControllerSymbols.Nintendo ? "+" : "Menu",
+        JoyButton.LeftStick => "L3",
+        JoyButton.RightStick => "R3",
+        JoyButton.Misc1 => symbols == ControllerSymbols.Nintendo ? "Capture" : symbols == ControllerSymbols.PlayStation ? "Mic" : "Share",
+        JoyButton.Touchpad => "Touchpad",
+        >= JoyButton.Paddle1 and <= JoyButton.Paddle4 => $"P{(int)button - (int)JoyButton.Paddle1 + 1}",
+        _ => button.ToString()
+    };
 
     private static void ReplaceButton(StringName action, JoyButton button)
     {

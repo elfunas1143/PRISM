@@ -1,0 +1,34 @@
+# Avisos de terceros · Third-party notices
+
+Project Launcher incluye o descarga los componentes siguientes. Los textos completos de las licencias están en la carpeta `licenses/`, junto al ejecutable.
+Project Launcher bundles or downloads the components below. The full license texts are in the `licenses/` folder next to the executable.
+
+## Incluidos en la versión portable y en el instalador · Bundled
+
+| Componente · Component | Versión · Version | Licencia · License | Texto · Text |
+| --- | --- | --- | --- |
+| Godot Engine (.NET) | 4.6.3 | MIT; sus componentes propios, con sus licencias · its own components, with their licenses | `licenses/MIT.txt`, `licenses/godot-engine.txt` |
+| .NET runtime | 10.0.15 | MIT y avisos de terceros · MIT and third-party notices | `licenses/dotnet-runtime-LICENSE.txt`, `licenses/dotnet-runtime-THIRD-PARTY-NOTICES.txt` |
+| Microsoft.Data.Sqlite | 10.0.12 | MIT | `licenses/MIT.txt` |
+| SQLitePCLRaw (bundle_e_sqlite3) | 2.1.12 | Apache-2.0 | `licenses/Apache-2.0.txt` |
+| SQLite (e_sqlite3) | incluida en SQLitePCLRaw · bundled with SQLitePCLRaw | Dominio público · Public domain | — |
+| LibVLCSharp | 3.10.2 | LGPL-2.1-or-later | `licenses/LGPL-2.1.txt` |
+| LibVLC (VideoLAN.LibVLC.Windows) | 3.0.24 | LGPL-2.1-or-later (VideoLAN) | `licenses/LGPL-2.1.txt` |
+| ValveKeyValue | 0.80.0.542 | MIT | `licenses/MIT.txt` |
+| Microsoft.Windows.SDK.NET (C#/WinRT) | 10.0.17763.57 | MIT | `licenses/MIT.txt` |
+| Paquete oficial de contenido · Official content package | 1.0 | CC0 1.0 (Project Launcher) | — |
+
+**LibVLC y LibVLCSharp (LGPL):** se cargan como bibliotecas dinámicas desde `data_ProjectLauncher_windows_x86_64/libvlc/win-x64` y `LibVLCSharp.dll`. Puedes sustituirlas por otra versión compatible. El código fuente está en <https://code.videolan.org/videolan/vlc> y <https://code.videolan.org/videolan/LibVLCSharp>.
+**LibVLC and LibVLCSharp (LGPL):** they load as dynamic libraries from `data_ProjectLauncher_windows_x86_64/libvlc/win-x64` and `LibVLCSharp.dll`, and may be replaced with another compatible build. Source: the links above.
+
+## Descargados solo a petición del usuario · Downloaded only on request
+
+| Componente · Component | Licencia · License | Origen · Source |
+| --- | --- | --- |
+| yt-dlp | Unlicense (dominio público · public domain) | <https://github.com/yt-dlp/yt-dlp> (versión oficial, SHA-256 comprobado · official release, SHA-256 checked) |
+| Deno | MIT | <https://github.com/denoland/deno> (versión oficial, SHA-256 comprobado · official release, SHA-256 checked) |
+
+## Contenido de los usuarios · User content
+
+Los paquetes comunitarios declaran su propia licencia y atribución, y el launcher las muestra antes de instalarlos. Los juegos, la música, los vídeos y las imágenes que importas siguen siendo de sus titulares.
+Community packages state their own license and attribution, shown before installing. Games, music, videos and images you import remain their owners'.

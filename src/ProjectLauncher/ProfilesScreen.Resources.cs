@@ -16,7 +16,7 @@ public partial class ProfilesScreen
         var resources = _database.Resources.List(game.Id);
         var usage = _database.Resources.Usage(gameId: game.Id);
         _content.AddChild(new Label { Text = FormatUsage(usage) });
-        var list = new ItemList { CustomMinimumSize = new Vector2(0, 190) };
+        var list = new ItemList { AccessibilityName = T("Recursos del juego", "Game resources"), CustomMinimumSize = new Vector2(0, 190) };
         foreach (var item in resources)
             list.AddItem($"{ResourceName(item.Kind)} · {item.Name} · {(item.Present ? FormatBytes(item.Bytes) : T("Ausente", "Missing"))}"
                 + (item.Edited ? T(" · Editada", " · Edited") : ""));

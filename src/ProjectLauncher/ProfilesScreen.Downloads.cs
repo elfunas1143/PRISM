@@ -102,7 +102,7 @@ public partial class ProfilesScreen
         Action close = returnTo ?? (() => ShowProfiles(active));
         _back = close;
         AddHeading(T("Descargas de recursos", "Resource downloads"));
-        var list = new ItemList { CustomMinimumSize = new Vector2(0, 210) };
+        var list = new ItemList { AccessibilityName = T("Descargas de recursos", "Resource downloads"), CustomMinimumSize = new Vector2(0, 210) };
         var details = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _content.AddChild(list);
         _content.AddChild(details);

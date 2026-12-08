@@ -47,7 +47,7 @@ public partial class ProfilesScreen
         personal.ItemSelected += index => ShowLibrary(active, query.Text, returnTo: returnTo, source: source, personalFilter: (int)index);
         _content.AddChild(personal);
 
-        var list = new ItemList { CustomMinimumSize = new Vector2(0, 240) };
+        var list = new ItemList { AccessibilityName = T("Juegos de la biblioteca", "Library games"), CustomMinimumSize = new Vector2(0, 240) };
         foreach (GameEntry game in results.Entries)
         {
             string edition = game.Edition.Length == 0 ? "" : " · " + game.Edition;

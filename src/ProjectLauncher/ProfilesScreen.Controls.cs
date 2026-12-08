@@ -73,11 +73,76 @@ public partial class ProfilesScreen
 
     private void TrackSubwindow(Node node)
     {
+        if (node is BaseButton or Godot.Range or LineEdit or TextEdit or ItemList or Tree or TabBar or SubViewportContainer)
+            NameForAccessibility((Control)node);
         if (node is Window window && IsAncestorOf(window))
             window.WindowInput += TrackInput;
     }
 
-    public override void _Input(InputEvent input) => TrackInput(input);
+    /// <summary>
+    /// Screen readers announce a control by its accessible name. A control without one, whose text is only a symbol
+    /// (☰, ♪, ⏸) or empty, takes its tooltip, which every icon button has; the tooltip may be set after the control
+    /// enters the tree, so the name is filled again on the next frame.
+    /// </summary>
+    private static void NameForAccessibility(Control control)
+    {
+        void Fill()
+        {
+            if (!IsInstanceValid(control) || !string.IsNullOrEmpty(control.AccessibilityName))
+                return;
+            if (!string.IsNullOrWhiteSpace(control.TooltipText))
+                control.AccessibilityName = control.TooltipText;
+            else if (control is not Button && CaptionOf(control) is { } caption)
+                control.AccessibilityName = caption;
+        }
+        Fill();
+        Callable.From(Fill).CallDeferred();
+    }
+
+    /// <summary>
+    /// The text of the label shown with a field: the label just before it, or, when the field sits in a row, the
+    /// label that starts the row or comes just before it.
+    /// </summary>
+    private static string? CaptionOf(Control control)
+    {
+        static string? LabelBefore(Node node)
+        {
+            if (node.GetParent() is not { } parent)
+                return null;
+            for (int index = node.GetIndex(includeInternal: true) - 1; index >= 0; index--)
+            {
+                var sibling = parent.GetChild(index, includeInternal: true);
+                if (sibling is Label { Visible: true } label && !string.IsNullOrWhiteSpace(label.Text))
+                    return label.Text.TrimEnd(':');
+                if (sibling is Control { Visible: true } and not Label)
+                    return null;
+            }
+            return null;
+        }
+        return LabelBefore(control) ?? (control.GetParent() is HBoxContainer row ? LabelBefore(row) : null);
+    }
+
+    public override void _Input(InputEvent input)
+    {
+        TrackInput(input);
+        CaptureShortcut(input);
+    }
+
+    /// <summary>While a shortcut waits for its new button or key, the next press is taken for it and goes nowhere else.</summary>
+    private Action<InputEvent>? _shortcutCapture;
+
+    private void CaptureShortcut(InputEvent input)
+    {
+        if (_shortcutCapture is not { } capture)
+            return;
+        if (input is InputEventJoypadButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
+        {
+            _shortcutCapture = null;
+            capture(input);
+        }
+        if (input is InputEventJoypadButton or InputEventJoypadMotion or InputEventKey)
+            GetViewport().SetInputAsHandled();
+    }
 
     public override void _Process(double delta)
     {
@@ -160,7 +225,7 @@ public partial class ProfilesScreen
     private void ApplyControls(ControlPreferences controls)
     {
         _controls = controls;
-        LauncherInput.Configure(controls);
+        LauncherInput.Configure(controls, _database.Shortcuts.Get());
         RefreshInputHints();
     }
 
@@ -169,26 +234,29 @@ public partial class ProfilesScreen
         RefreshConnectionNotice();
         if (_lastInput == InputKind.Controller)
         {
-            var symbols = _controls.Symbols == ControllerSymbols.Auto
-                ? LauncherInput.DetectSymbols(Input.GetJoyName(_lastController))
-                : _controls.Symbols;
+            var symbols = CurrentSymbols();
             var confirm = LauncherInput.ButtonLabel(symbols, _controls.Confirm);
             var back = LauncherInput.ButtonLabel(symbols, _controls.Back);
-            string menu = symbols switch
-            {
-                ControllerSymbols.PlayStation => "Options",
-                ControllerSymbols.Nintendo => "+",
-                _ => "Menu"
-            };
+            string menu = LauncherInput.ButtonName(LauncherInput.Button(ShortcutAction.Menu), symbols);
             _inputHints.Text = T($"{confirm} Confirmar   {back} Volver   {menu} Menú", $"{confirm} Confirm   {back} Back   {menu} Menu");
         }
         else
         {
             _inputHints.Text = _lastInput == InputKind.Mouse
-                ? T("Clic para seleccionar   F1 Menú", "Click to select   F1 Menu")
-                : T("Enter Confirmar   Esc Volver   F1 Menú", "Enter Confirm   Esc Back   F1 Menu");
+                ? T($"Clic para seleccionar   {MenuKey()} Menú", $"Click to select   {MenuKey()} Menu")
+                : T($"Enter Confirmar   Esc Volver   {MenuKey()} Menú", $"Enter Confirm   Esc Back   {MenuKey()} Menu");
         }
     }
+
+    private static string MenuKey() => LauncherInput.KeyName(LauncherInput.KeyOf(ShortcutAction.Menu));
+
+    /// <summary>The symbols of the controller in use: the chosen ones, or those of the last controller.</summary>
+    private ControllerSymbols CurrentSymbols() => _controls.Symbols == ControllerSymbols.Auto
+        ? LauncherInput.DetectSymbols(Input.GetJoyName(_lastController))
+        : _controls.Symbols;
+
+    /// <summary>"F4 / R3": a shortcut's key and button, as the hints and tutorials name it.</summary>
+    private string ShortcutHint(ShortcutAction action) => LauncherInput.Describe(action, CurrentSymbols());
 
     private void ShowControls(LauncherProfile active)
     {
@@ -208,6 +276,78 @@ public partial class ProfilesScreen
             [T("Cruceta y stick", "D-pad and stick"), T("Solo cruceta", "D-pad only"), T("Solo stick", "Stick only")]);
         var sounds = new CheckBox { Text = T("Sonidos de confirmación y regreso", "Confirm and back sounds") };
         _content.AddChild(sounds);
+
+        // Global shortcuts: a controller button and a key each. Unchanged ones follow the automatic assignment.
+        var custom = new Dictionary<ShortcutAction, ShortcutBinding>(_database.Shortcuts.Get());
+        _content.AddChild(new Label { Text = T("Atajos (mando y teclado)", "Shortcuts (controller and keyboard)") });
+        var padButtons = new Dictionary<ShortcutAction, Button>();
+        var keyButtons = new Dictionary<ShortcutAction, Button>();
+        var shortcutStatus = new Label { Name = "ShortcutStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        ControlPreferences Chosen() => new((ControllerSymbols)symbols.Selected, (FaceButton)confirm.Selected,
+            (FaceButton)back.Selected, (NavigationInput)navigation.Selected, sounds.ButtonPressed);
+        void RefreshShortcuts()
+        {
+            var settings = Chosen();
+            var shown = settings.Symbols == ControllerSymbols.Auto ? CurrentSymbols() : settings.Symbols;
+            var inputs = ControlShortcuts.Resolve(settings, custom);
+            foreach (var action in ControlShortcuts.Actions)
+            {
+                padButtons[action].Text = LauncherInput.ButtonName((JoyButton)inputs[action].Button, shown);
+                keyButtons[action].Text = LauncherInput.KeyName((Key)inputs[action].Key);
+            }
+            shortcutStatus.Text = string.Join("\n", ControlShortcuts.Conflicts(settings, custom).Select(ConflictText));
+        }
+        void Capture(ShortcutAction action, bool pad)
+        {
+            var target = pad ? padButtons[action] : keyButtons[action];
+            target.Text = pad ? T("Pulsa un botón… (Esc cancela)", "Press a button… (Esc cancels)") : T("Pulsa una tecla… (Esc cancela)", "Press a key… (Esc cancels)");
+            _shortcutCapture = input =>
+            {
+                if (!IsInstanceValid(target))
+                    return;
+                var own = custom.GetValueOrDefault(action) ?? new ShortcutBinding();
+                switch (input)
+                {
+                    case InputEventKey { Keycode: Key.Escape }:
+                    case InputEventMouseButton:
+                    case InputEventJoypadButton when !pad:
+                    case InputEventKey when pad:
+                        break;
+                    case InputEventJoypadButton joy when (int)joy.ButtonIndex == back.Selected:
+                        break;
+                    case InputEventJoypadButton joy:
+                        custom[action] = own with { Button = (int)joy.ButtonIndex };
+                        break;
+                    case InputEventKey key:
+                        custom[action] = own with { Key = (long)(key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode) };
+                        break;
+                }
+                RefreshShortcuts();
+                target.GrabFocus();
+            };
+        }
+        foreach (var action in ControlShortcuts.Actions)
+        {
+            var row = new HBoxContainer { Name = $"Shortcut{action}" };
+            row.AddChild(new Label { Text = ShortcutName(action), SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            var pad = new Button { Name = $"ShortcutPad{action}", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var key = new Button { Name = $"ShortcutKey{action}", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            pad.TooltipText = T($"Botón del mando para {ShortcutName(action)}", $"Controller button for {ShortcutName(action)}");
+            key.TooltipText = T($"Tecla para {ShortcutName(action)}", $"Key for {ShortcutName(action)}");
+            pad.Pressed += () => Capture(action, pad: true);
+            key.Pressed += () => Capture(action, pad: false);
+            row.AddChild(pad);
+            row.AddChild(key);
+            padButtons[action] = pad;
+            keyButtons[action] = key;
+            _content.AddChild(row);
+        }
+        _content.AddChild(shortcutStatus);
+        AddButton(T("Restablecer atajos", "Reset shortcuts"), () =>
+        {
+            custom.Clear();
+            RefreshShortcuts();
+        });
         var status = new Label();
         _content.AddChild(status);
         var save = AddButton(T("Guardar controles", "Save controls"), () =>
@@ -218,11 +358,16 @@ public partial class ProfilesScreen
                 return;
             }
 
-            var updated = new ControlPreferences((ControllerSymbols)symbols.Selected, (FaceButton)confirm.Selected,
-                (FaceButton)back.Selected, (NavigationInput)navigation.Selected, sounds.ButtonPressed);
+            var updated = Chosen();
+            if (ControlShortcuts.Conflicts(updated, custom).Count > 0)
+            {
+                status.Text = T("Resuelve los conflictos de los atajos antes de guardar.", "Resolve the shortcut conflicts before saving.");
+                RefreshShortcuts();
+                return;
+            }
             try
             {
-                _database.Preferences.SaveControls(updated);
+                _database.Shortcuts.Save(updated, custom);
                 ApplyControls(updated);
                 ShowProfiles(active);
             }
@@ -232,7 +377,11 @@ public partial class ProfilesScreen
                 status.Text = T("No se pudieron guardar los controles.", "Could not save controls.");
             }
         });
-        AddButton(T("Valores predeterminados", "Defaults"), () => Populate(new ControlPreferences()));
+        AddButton(T("Valores predeterminados", "Defaults"), () =>
+        {
+            custom.Clear();
+            Populate(new ControlPreferences());
+        });
         AddButton(T("Volver", "Back"), () => ShowProfiles(active));
 
         void SelectConvention()
@@ -253,6 +402,7 @@ public partial class ProfilesScreen
             navigation.Select((int)settings.Navigation);
             sounds.ButtonPressed = settings.Sounds;
             SelectConvention();
+            RefreshShortcuts();
         }
 
         conventions.ItemSelected += index =>
@@ -264,11 +414,38 @@ public partial class ProfilesScreen
             }
             confirm.Select(index == 0 ? (int)FaceButton.Bottom : (int)FaceButton.Right);
             back.Select(index == 0 ? (int)FaceButton.Right : (int)FaceButton.Bottom);
+            RefreshShortcuts();
         };
-        confirm.ItemSelected += _ => SelectConvention();
-        back.ItemSelected += _ => SelectConvention();
+        confirm.ItemSelected += _ => { SelectConvention(); RefreshShortcuts(); };
+        back.ItemSelected += _ => { SelectConvention(); RefreshShortcuts(); };
+        symbols.ItemSelected += _ => RefreshShortcuts();
         Populate(_controls);
         conventions.GrabFocus();
+    }
+
+    private string ShortcutName(ShortcutAction action) => action switch
+    {
+        ShortcutAction.Menu => T("Menú", "Menu"),
+        ShortcutAction.Interfaces => T("Cambiar de interfaz", "Switch interface"),
+        ShortcutAction.ViewOptions => T("Barra superior y opciones", "Toolbar and options"),
+        ShortcutAction.Inspect => T("Inspeccionar", "Inspect"),
+        ShortcutAction.Music => T("Menú rápido de música", "Music quick menu"),
+        _ => T("Menú universal", "Universal menu")
+    };
+
+    private string ConflictText(ShortcutConflict conflict)
+    {
+        string name = ShortcutName(conflict.Action), other = conflict.Other is { } with ? ShortcutName(with) : "";
+        return conflict.Kind switch
+        {
+            ShortcutConflictKind.SameButton => T($"«{name}» y «{other}» usan el mismo botón.", $"“{name}” and “{other}” use the same button."),
+            ShortcutConflictKind.SameKey => T($"«{name}» y «{other}» usan la misma tecla.", $"“{name}” and “{other}” use the same key."),
+            ShortcutConflictKind.ConfirmOrBack => T($"«{name}» usa el botón de confirmar o volver.", $"“{name}” uses the confirm or back button."),
+            ShortcutConflictKind.ButtonNotAllowed => T($"«{name}» usa un botón reservado para moverse o hacer zoom (cruceta, hombros o gatillos).",
+                $"“{name}” uses a button kept for moving or zooming (D-pad, shoulders or triggers)."),
+            _ => T($"«{name}» usa una tecla reservada (flechas, Enter, Esc, Tab, espacio, Retroceso, + o -, Mayús, Ctrl o Alt).",
+                $"“{name}” uses a reserved key (arrows, Enter, Esc, Tab, space, Backspace, + or -, Shift, Ctrl or Alt).")
+        };
     }
 
     private OptionButton AddOptions(string label, string[] values)

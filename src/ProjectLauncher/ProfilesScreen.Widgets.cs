@@ -124,7 +124,8 @@ public partial class ProfilesScreen
         var imageBox = new VBoxContainer { Name = "GridWidgetImageBox" };
         body.AddChild(imageBox);
         imageBox.AddChild(new Label { Text = T("Archivo PNG, JPEG, WebP, BMP o GIF (hasta 20 MB)", "PNG, JPEG, WebP, BMP or GIF file (up to 20 MB)") });
-        var path = new LineEdit { Name = "GridWidgetImage", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var path = new LineEdit { Name = "GridWidgetImage", SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            AccessibilityName = T("Ruta de la imagen o GIF", "Image or GIF path"), PlaceholderText = T("Ruta de la imagen o GIF", "Image or GIF path") };
         imageBox.AddChild(path);
         var browse = new Button { Name = "GridWidgetBrowse", Text = T("Explorar…", "Browse…") };
         browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));

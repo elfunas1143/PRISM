@@ -72,11 +72,11 @@ public partial class ProfilesScreen
         tools.AddChild(details);
         // The music section is reachable from every interface, and from anywhere with the quick menu.
         // A compact symbol keeps the toolbar within small windows; the name is spoken and shown as a tooltip.
-        var music = new Button { Name = "InterfaceMusic", Text = "♪", TooltipText = T("Música (F5: menú rápido)", "Music (F5: quick menu)"),
+        var music = new Button { Name = "InterfaceMusic", Text = "♪", TooltipText = T($"Música ({ShortcutHint(ShortcutAction.Music)}: menú rápido)", $"Music ({ShortcutHint(ShortcutAction.Music)}: quick menu)"),
             AccessibilityName = T("Música", "Music") };
         music.Pressed += () => ShowMusic(active, () => ShowInterface(active, type));
         tools.AddChild(music);
-        var universal = new Button { Name = "InterfaceUniversal", Text = "☰", TooltipText = T("Menú universal (F6)", "Universal menu (F6)"),
+        var universal = new Button { Name = "InterfaceUniversal", Text = "☰", TooltipText = T($"Menú universal ({ShortcutHint(ShortcutAction.Universal)})", $"Universal menu ({ShortcutHint(ShortcutAction.Universal)})"),
             AccessibilityName = T("Menú universal", "Universal menu") };
         universal.Pressed += () => ShowUniversalMenu(active, universal);
         tools.AddChild(universal);
@@ -105,9 +105,7 @@ public partial class ProfilesScreen
         };
     }
 
-    private string ToolbarShortcut() => LauncherInput.OptionsButton(_controls) == JoyButton.LeftStick
-        ? "F3 / L3"
-        : T("F3 / botón superior", "F3 / top face button");
+    private string ToolbarShortcut() => ShortcutHint(ShortcutAction.ViewOptions);
 
     private void ScheduleInterfaceTutorial(LauncherProfile active, LauncherInterface type, Control browser, Control opener, string name, string instructions)
     {

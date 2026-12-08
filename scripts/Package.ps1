@@ -1,4 +1,4 @@
-. "$PSScriptRoot/Common.ps1"
+﻿. "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Setup.ps1" -ExportTemplates
 $export = Join-Path $BuildRoot "portable-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
 New-Item -ItemType Directory -Force $export | Out-Null
@@ -27,6 +27,15 @@ try {
     if (!$process.WaitForExit(60000)) { $process.Kill(); throw 'El paquete oficial no terminó de generarse.' }
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $official) -or !(Select-String -LiteralPath $officialLog -SimpleMatch 'PROJECT_LAUNCHER_OFFICIAL_PACKAGE_OK' -Quiet)) {
         throw 'No se pudo generar el paquete oficial.'
+    }
+    # Third-party notices and license texts go next to the program; the engine writes its own licenses.
+    Copy-Item -LiteralPath (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.md') -Destination $export
+    Copy-Item -Recurse -LiteralPath (Join-Path $ProjectRoot 'licenses') -Destination $export
+    $licensesLog = Join-Path $export 'licenses.log'
+    $process = Start-Process $exe -ArgumentList ('--headless --log-file "{0}" -- --write-godot-licenses "{1}"' -f $licensesLog, (Join-Path $export 'licenses\godot-engine.txt')) -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'Las licencias del motor no terminaron de escribirse.' }
+    if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath (Join-Path $export 'licenses\godot-engine.txt') -SimpleMatch 'FreeType' -Quiet)) {
+        throw 'No se pudieron escribir las licencias del motor.'
     }
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("startup-test-" + [Guid]::NewGuid().ToString('N'))
     $startupLog = Join-Path $export 'startup.log'

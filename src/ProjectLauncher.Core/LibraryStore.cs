@@ -205,7 +205,8 @@ public sealed class LibraryStore
         return platforms;
     }
 
-    private ImportResult ImportMany(IEnumerable<GameImport> imports)
+    /// <summary>Imports many games in one transaction (scans and the performance benchmark).</summary>
+    public ImportResult ImportMany(IEnumerable<GameImport> imports)
     {
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();

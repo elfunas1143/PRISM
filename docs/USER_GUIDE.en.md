@@ -1,0 +1,176 @@
+# Project Launcher user guide
+
+Project Launcher is a game and media launcher for Windows 10 (1809 or later) and Windows 11. It works with a controller, keyboard and mouse, and has three interfaces that share one library: **Grid**, **Shelf** and **XMB**. It is available in Spanish and English. *Versión en español: [USER_GUIDE.md](USER_GUIDE.md).*
+
+## 1. Installation
+
+- **Installer** (`ProjectLauncher-Setup-<version>.exe`): installs for your user, without administrator rights, in `%LOCALAPPDATA%\Programs\Project Launcher`.
+  - It adds a Start menu shortcut. If you choose, it also adds one on the desktop and another that starts in console mode.
+  - To update, run the new installer: your data is kept.
+  - Uninstall from *Settings › Apps*. Uninstalling asks whether to delete your data as well; by default it is kept.
+- **Portable build:** unzip the folder anywhere and open `ProjectLauncher.exe`.
+- **Data:** in both cases it lives in the `data` folder next to the executable, and backups in `backups`.
+
+## 2. First start
+
+1. The wizard creates your profile and lets you choose:
+   - the language;
+   - the interfaces you will use and which one to start with;
+   - the resource types you want (covers, spines, manuals, music…) and when to download them.
+   All three interfaces have a preview.
+2. Add your games in **Game library**: files and shortcuts, ROM folders, links, and the installed **Steam** and **Epic Games** games.
+3. To play ROMs, add your installed emulators in **Local profiles › Emulators**.
+   - `{rom}` in the arguments is the game's path.
+   - Each platform can have several emulators and a default one.
+   - Each game can use another emulator or its own arguments.
+
+Each profile has its own settings, play time, favourites and music. Switching profiles switches all of these.
+
+## 3. Controls
+
+| Action | Controller (Xbox) | Keyboard |
+| --- | --- | --- |
+| Move | D-pad or left stick | Arrows |
+| Confirm / play | A | Enter |
+| Back | B | Esc |
+| Menu | Menu (Start) | F1 |
+| Switch interface | View (Select) | F2 |
+| Toolbar and options | Y | F3 |
+| Inspect box | X | F4 |
+| Music quick menu | R3 | F5 |
+| Universal menu | Xbox / PS / Home button | F6 |
+
+- **Customise:** in **Local profiles › Controls** you can:
+  - pick the western or eastern convention (confirm with A or with B), or your own;
+  - pick the button symbols (Xbox, PlayStation or Nintendo) and whether to move with the D-pad, the stick or both;
+  - **reassign every shortcut** to another button and key: press the shortcut's button, then the new button or key; Esc cancels.
+- **Conflicts:** if two shortcuts share a button or key, or one uses a reserved input (confirm, back, D-pad, shoulders, arrows, Enter…), the screen says so and does not save until you fix it. **Reset shortcuts** brings back the automatic assignment.
+- **Controller and mouse:** moving the mouse shows the cursor; going back to the controller hides it.
+- **Notices:** connecting or disconnecting a controller shows a short notice.
+
+## 4. The three interfaces
+
+In all three interfaces, **Confirm** starts the selected game, the **Details** button opens its details and **Inspect** shows its box in 3D.
+
+### Grid
+
+- **Browsing:** browse games page by page or with continuous scrolling.
+- **Options › Grid view:** pick pages, horizontal or vertical scrolling, and the size (8 × 4, 6 × 3 or 4 × 2).
+- **Options › Edit layout:**
+  - place games anywhere and leave gaps;
+  - Confirm picks a game up and drops it on another cell;
+  - with the mouse, drag it.
+- **Folders:** they can be manual, or automatic by filter.
+- **Widgets:** clock, last game, play time, image or GIF, plus widgets from community content.
+
+### Shelf
+
+- **The room:** games stand on shelves in their real physical box format and size.
+- **Browsing:**
+  - up and down change shelves;
+  - left and right move along the row;
+  - the camera glides to each selection.
+- **Zoom:** use the shoulders, + and -, or Ctrl + wheel.
+- **Options:**
+  - sort by title, year, recently played or by hand;
+  - create collections;
+  - customise the room (materials, colours, textures, and lighting with a day and night cycle);
+  - decorate the base with posters, stickers and widgets.
+- **Record cabinet and turntable:** at the end of the shelves you will find the record cabinet and the turntable, which plays the music.
+- **Television:** it plays the game's videos.
+
+### XMB
+
+- **Browsing:**
+  - left and right change category (platforms, collections and music);
+  - up and down browse its items.
+- **Presentation:** after a few seconds on a game, its 3D presentation appears, with its music if it has any.
+- **Appearance:** the waves, colour and background image are set in **Appearance**.
+
+## 5. Details, inspection and manual
+
+- **Details:** information (with lookup in Wikidata or in your own library), your personal data (favourite, rating, status), resources, soundtracks, videos, emulator and play history.
+- **3D inspection:**
+  - rotate the box with the D-pad or the right stick;
+  - zoom with the triggers or the wheel;
+  - Confirm opens the box, takes out the disc or cartridge, and plays.
+- **Physical format:** the format and its size can be changed per game.
+- **Read manual:** opens the game's PDF, CBZ or image and remembers the page per profile.
+
+## 6. Music
+
+- **Opening it:** the **♪** button or the quick menu (R3 / F5) opens **Music**. It has soundtracks, albums, playlists, favourites and statistics.
+- **Importing:**
+  - from local folders;
+  - from YouTube and YouTube Music, with a video, playlist or album link. This needs yt-dlp, which the program downloads and verifies itself.
+- **YouTube:**
+  - songs play by streaming, or download in the best quality available to play offline;
+  - YouTube streaming and downloading are for personal use; review its terms.
+- **A game's soundtracks:** in the game's details, **Soundtracks…** searches for the game's soundtrack by its name and lets you listen before importing. A game can have several linked soundtracks.
+
+## 7. Videos
+
+**Game videos** in the details gathers trailers, advertisements, interviews and documentaries:
+
+- **Adding:** from files, YouTube links or a search.
+- **Downloading:** YouTube videos can be downloaded to watch offline.
+- **Where they play:** full screen in Grid and XMB, and on the room's television in Shelf.
+
+## 8. Windows
+
+- **Universal menu (Guide button / F6):**
+  - switch interface;
+  - user and settings;
+  - external applications;
+  - audio and volume;
+  - power plans and performance;
+  - monitor;
+  - Windows settings;
+  - community content;
+  - go to the desktop;
+  - exit and power.
+- **Console mode** (in the settings, or with the console-mode shortcut):
+  - opens the launcher full screen and hides the taskbar;
+  - when the launcher closes, the taskbar comes back, even if the program crashed or Explorer restarted.
+- **Start with Windows:** the launcher can start when you sign in.
+
+## 9. Community content
+
+- **`.plpack` packages:** they add 3D models of boxes, televisions and turntables, templates, materials, decorations and widgets.
+- **When installing:** the launcher validates each package and shows its license and attribution. If it refuses one, it explains why and installs nothing.
+- **Widget editor:** creates your own widgets with the controller and exports them as a package.
+- **Official package:** it is included and in the public domain (CC0).
+
+## 10. Accessibility and appearance
+
+- **Appearance:**
+  - **Text size** (100 to 145 %);
+  - **High contrast**;
+  - **Reduce motion**: the camera and models stop animating;
+  - **FPS limit**;
+  - the **Standard**, **Reading** and **Low power** presets.
+- **Screen readers:** every control has an accessible name. Shelf and XMB announce the selected game.
+- **On-screen keyboard:** any text can be typed with the controller using the **On-screen keyboard**.
+
+## 11. Data, backups and storage
+
+- **Backup and reset:** exports and imports a copy of your data, including profiles, library, music, packages and settings.
+- **Storage:** shows the space used, clears the cache and compresses resources.
+- **Resource downloads:** manages the download queue.
+
+## 12. About and licenses
+
+**Local profiles › About** shows:
+
+- the version;
+- the credits;
+- the third-party notices;
+- the Godot Engine licenses.
+
+The full license texts are in the `licenses` folder next to the executable.
+
+## 13. Troubleshooting
+
+- **A game does not start:** the reason appears on screen, and the details in `data/logs/launch.log`.
+- **YouTube stops working:** update yt-dlp from **Music › Import… › From YouTube…**.
+- **The controller's Guide button does nothing:** Windows may keep it for the Game Bar. Use F6 or the ☰ button in the toolbar.

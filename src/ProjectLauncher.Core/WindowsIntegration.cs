@@ -170,7 +170,7 @@ public sealed record AudioDevice(string Id, string Name);
 public static class LauncherVersion
 {
     /// <summary>The version of this build, compared with the one an update offers.</summary>
-    public static Version Current { get; } = new(0, 11, 0);
+    public static Version Current { get; } = new(0, 12, 0);
 
     public static string Text => Current.ToString(3);
 

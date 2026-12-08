@@ -13,6 +13,7 @@ public partial class ProfilesScreen
         _content.AddChild(new Label { Text = T($"Perfil · {active.Name}", $"Profile · {active.Name}") });
         var list = new ItemList
         {
+            AccessibilityName = T("Juegos por tiempo jugado", "Games by play time"),
             Name = "StatisticsList", CustomMinimumSize = new Vector2(0, 360), SizeFlagsHorizontal = SizeFlags.ExpandFill,
             AutoHeight = false, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
         };
@@ -90,6 +91,7 @@ public partial class ProfilesScreen
         var records = _database.Sessions.History(profile.Id, game.Id);
         var list = new ItemList
         {
+            AccessibilityName = T("Sesiones de juego", "Play sessions"),
             Name = "SessionHistoryList", CustomMinimumSize = new Vector2(0, 180), SizeFlagsVertical = SizeFlags.ExpandFill,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
         };

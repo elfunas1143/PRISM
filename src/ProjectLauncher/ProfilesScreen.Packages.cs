@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                 "Local packages of models, templates, widgets, materials and decorations. They are checked before installing and never run code.")
         });
         var packages = _database.Packages.List();
-        var list = new ItemList { Name = "PackageList", CustomMinimumSize = new Vector2(0, 150), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var list = new ItemList { AccessibilityName = T("Paquetes instalados", "Installed packages"), Name = "PackageList", CustomMinimumSize = new Vector2(0, 150), SizeFlagsVertical = SizeFlags.ExpandFill };
         foreach (var package in packages)
         {
             string text = $"{package.Manifest.Name} {package.Manifest.Version} · {package.Manifest.Author}";

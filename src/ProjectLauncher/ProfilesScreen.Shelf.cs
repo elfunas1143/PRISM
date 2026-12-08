@@ -46,9 +46,7 @@ public partial class ProfilesScreen
                 $"Up and down change shelves. Left and right browse games. Confirm to play or press {InspectShortcut()} to inspect the box, take the disc out and play from it. The shoulders, + and - change the zoom. Use {ToolbarShortcut()} for the toolbar, where Options sorts, creates collections, customises the room and decorates the base."));
     }
 
-    private string InspectShortcut() => LauncherInput.InspectButton(_controls) == JoyButton.RightStick
-        ? "F4 / R3"
-        : T("F4 / botón izquierdo", "F4 / left face button");
+    private string InspectShortcut() => ShortcutHint(ShortcutAction.Inspect);
 
     private Control BuildShelf(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
         string? initialShelf = null, long initialGame = 0, Button? libraryButton = null, Button? detailsButton = null, Button? optionsButton = null)
@@ -129,6 +127,12 @@ public partial class ProfilesScreen
         var title = new Label { Name = "ShelfSelectedTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(260, 0) };
         var platformLabel = new Label { Name = "ShelfSelectedPlatform", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         var facts = new Label { Name = "ShelfSelectedFacts", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        // A screen reader describes the shelf with the selected game, its format and its facts.
+        Callable.From(() =>
+        {
+            if (IsInstanceValid(surface) && surface.IsInsideTree() && title.IsInsideTree())
+                surface.AccessibilityDescribedByNodes = [surface.GetPathTo(title), surface.GetPathTo(platformLabel), surface.GetPathTo(facts)];
+        }).CallDeferred();
         facts.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 4));
         info.AddChild(title);
         info.AddChild(platformLabel);
