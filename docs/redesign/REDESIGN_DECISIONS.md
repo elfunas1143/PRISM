@@ -182,3 +182,8 @@ Desde R2, las entradas suspendidas solo aparecen en el menú si se activa su int
 - «Rendimiento» va al final de Ajustes rápidos, con `LauncherFeatures.PerformanceMonitor`.
 
 La regresión comprueba las 11 secciones sin ellas.
+
+### D-R3-06 · Aprobación de R3 y paso a R4 (usuario, 2026-12-08)
+
+El usuario aprobó la dirección visual de la nueva Cuadrícula y autorizó R4 (objetos físicos e inspección 3D). Pidió cerrar antes las pruebas pendientes de R3 y anotar los detalles menores para el pulido final (P-R3-07, R18).
+

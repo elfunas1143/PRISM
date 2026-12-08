@@ -631,6 +631,6 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - Nueva Cuadrícula inspirada en iiSU y Cocoon: superficie virtualizada, iconos redondeados dibujados, selección luminosa, presentación superior o cuadrícula completa, cinco tamaños, tres desplazamientos, cuatro fondos, formato de icono global y por juego, carpetas con tres aspectos y tres aperturas, widgets de varias celdas, accesos a aplicaciones y música, edición con huecos e indicadores. Migración 35.
 - Corrección: `busy_timeout` en cada conexión SQLite («database is locked» al escribir mientras se leían imágenes).
 - **Verificación:** `Test.ps1 -Desktop`, 241/241 y regresión de 682 comprobaciones; `Benchmark.ps1` (R3.md, apartado 8); 24 capturas en `redesign/screenshots/R3/`.
-- **Sin verificar:** mando físico, televisor, monitores mayores de 1080p, transición de ejecución, sonidos y tráilers de la Cuadrícula.
+- **Sin verificar:** mando físico, televisor y monitores mayores de 1080p. Al cerrar la fase (tras la aprobación) se verificaron la transición de ejecución, los sonidos y los tráilers.
 - **Siguiente paso:** esperar la revisión de R3 y las especificaciones de R4.
 

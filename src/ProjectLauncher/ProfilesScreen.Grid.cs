@@ -857,7 +857,8 @@ public partial class ProfilesScreen
         var curtain = new GridHero { Name = "GridLaunchCurtain", Fade = new Color(appearance.Color), Dark = dark, Full = true, ReduceMotion = true,
             MouseFilter = Control.MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0) };
         root.AddChild(curtain);
-        curtain.Size = root.Size;
+        // Anchored to the whole Grid, so it follows a window that changes size while the game starts.
+        curtain.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var logo = new TextureRect
         {
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,

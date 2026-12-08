@@ -762,7 +762,8 @@ public partial class ProfilesScreen
             await Frame();
         }
 
-        void Pick(PopupPanel dialog, string name, int id)
+        void Pick(PopupPanel dialog, string name, int id) => PickOption(dialog, name, id);
+        void PickOption(PopupPanel dialog, string name, int id)
         {
             var choice = FindChildrenIn<OptionButton>(dialog).Single(option => option.Name == name);
             choice.Select(choice.GetItemIndex(id));
@@ -2813,6 +2814,67 @@ public partial class ProfilesScreen
             await Frame();
             Require(Player() is null && _interfaceBrowser is not null && FindChildrenIn<GridSurface>(_interfaceBrowser).Single().ContainsFocus,
                 "closing the video returns to the selected game in the Grid");
+
+            // The Grid's other two trailer modes: inside the presentation on top and full screen. None starts by itself.
+            await SetGridView(choice =>
+            {
+                PickOption(choice, "GridDistribution", (int)GridDistribution.Presentation);
+                PickOption(choice, "GridTrailerMode", (int)GridTrailerMode.Presentation);
+            });
+            Require(Player() is null && !_video.Active, "selecting a game never starts its trailer");
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await Until(() => _video.FramesShown >= 2);
+            var hero = FindChildrenIn<Control>(_interfaceBrowser!).First(control => control.Name == "GridPresentation").GetGlobalRect();
+            var embedded = InPlayer<PanelContainer>("VideoFrame").GetGlobalRect();
+            // The frame takes the presentation's place and width; at the 640 px test window its controls make it a little taller.
+            Require(embedded.Position.DistanceTo(hero.Position) < 2 && Math.Abs(embedded.Size.X - hero.Size.X) < 2 && embedded.Size.Y < hero.Size.Y * 1.25f
+                && !InPlayer<ColorRect>("VideoBackdrop").Visible,
+                $"the trailer can replace the presentation on top (frame {embedded}, presentation {hero})");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            await SetGridView(choice => PickOption(choice, "GridTrailerMode", (int)GridTrailerMode.FullScreen));
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await Until(() => _video.FramesShown >= 2);
+            Require(InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the trailer can open full screen");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(Player() is null && FindChildrenIn<GridSurface>(_interfaceBrowser!).Single().ContainsFocus, "and returns to the Grid");
+            await SetGridView(choice => PickOption(choice, "GridTrailerMode", (int)GridTrailerMode.Window));
+
+            // The launch curtain shows the game's logo or name over the whole Grid, never blocks input and goes away.
+            var curtainRoot = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "GridRoot");
+            var hide = LaunchCurtain(curtainRoot, game, profile, GridAppearance.Default, reduce: true, dark: false)!;
+            var curtain = FindChildrenIn<Control>(curtainRoot).Single(control => control.Name == "GridLaunchCurtain");
+            await Frame();
+            Require(curtain.Size.X >= curtainRoot.Size.X - 1 && curtain.Size.Y >= curtainRoot.Size.Y - 1 && curtain.MouseFilter == MouseFilterEnum.Ignore
+                && FindChildrenIn<Label>(curtain).Any(label => label.Text == game.Title || !label.Visible),
+                $"launching from the Grid covers it with the game's logo or name (curtain {curtain.Size}, Grid {curtainRoot.Size}, "
+                + $"labels {string.Join("|", FindChildrenIn<Label>(curtain).Select(label => label.Text))})");
+            hide(false);
+            await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
+            Require(!IsInstanceValid(curtain), "the launch curtain goes away by itself");
+
+            // The Grid's own sounds follow navigation and can be switched off. The test profile keeps the general
+            // sounds off, so they are switched on here only for this check.
+            var gridSounds = _gridSounds!;
+            var soundSurface = FindChildrenIn<GridSurface>(_interfaceBrowser!).Single();
+            bool soundsBefore = gridSounds.Enabled;
+            gridSounds.Enabled = true;
+            soundSurface.GrabFocus();
+            await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+            await Tap(JoyButton.DpadRight);
+            Require(gridSounds.LastCue is GridSounds.Cue.Move or GridSounds.Cue.Edge, $"moving in the Grid plays its sound ({gridSounds.LastCue})");
+            gridSounds.Enabled = soundsBefore;
+            await SetGridView(choice => FindChildrenIn<CheckBox>(choice).Single(check => check.Name == "GridSoundsEnabled").ButtonPressed = false);
+            Require(!_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds && !_gridSounds!.Enabled, "the Grid sounds can be switched off");
+            await SetGridView(choice => FindChildrenIn<CheckBox>(choice).Single(check => check.Name == "GridSoundsEnabled").ButtonPressed = true);
+            Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds, "and on again");
 
             // XMB: a videos category; the video plays inside the stage.
             ShowXmb(profile, XmbVideosKey, _database.Videos.List(game.Id)[0].Id);

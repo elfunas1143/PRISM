@@ -67,7 +67,7 @@ Detalle, pruebas y limitaciones en [R2.md](R2.md).
 | Documentación | Hecho |
 | Ajustes tras la revisión (D-R2-10): fondo más suave, textos e iconos mayores, engranaje, solo la ventana activa resaltada, indicaciones del contexto activo, esquinas, Organizar para todos los juegos | Hecho y verificado con la regresión en ventana real (R2.md, apartado 15) |
 
-## R3 · Rediseño de la Cuadrícula (2026-12-08, Claude Code) · cerrada, pendiente de la revisión del usuario
+## R3 · Rediseño de la Cuadrícula (2026-12-08, Claude Code) · aprobada por el usuario (dirección visual), cerrada
 
 Detalle en [R3.md](R3.md).
 
@@ -80,7 +80,7 @@ Detalle en [R3.md](R3.md).
 | Dos distribuciones, cinco tamaños, tres desplazamientos, cuatro fondos, formato de icono global y por juego | Hecho y verificado (regresión) |
 | Carpetas (tres aspectos y tres aperturas), widgets de varias celdas, accesos a aplicaciones y música, edición con huecos | Hecho y verificado (regresión) |
 | Indicadores (favorito, progreso, no instalado) | Hecho y verificado (regresión y captura r3-14) |
-| Transición de ejecución con logotipo, sonidos propios, tráilers en tres modos | Implementado **sin verificar**: la regresión no los comprueba de forma específica; comprobación manual recomendada |
+| Transición de ejecución con logotipo, sonidos propios, tráilers en tres modos | Verificado en el cierre (regresión, 691 comprobaciones); la prueba nueva encontró y corrigió una cortina de lanzamiento sin anclar |
 | Migración 35 con conservación de los datos de la 34 | Hecho y verificado (.NET) |
 | Corrección de «database is locked» con `busy_timeout` | Hecho y verificado (.NET, falla sin el cambio) |
 | Rendimiento medido (`Benchmark.ps1`) | Hecho: 195–209 FPS navegando, p95 ≤ 9,1 ms con 500 y 5 000 juegos |

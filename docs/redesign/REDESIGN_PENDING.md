@@ -6,7 +6,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 
 | ID | Decisión | Contexto | Bloquea |
 | --- | --- | --- | --- |
-| P-R3-01 | Revisión de R3, especificaciones detalladas y autorización de R4 | R3 cerrada el 2026-12-08, pendiente de revisión. La etapa avanza fase a fase con especificaciones del usuario. | R4 |
+| ~~P-R3-01~~ | ~~Revisión de R3 y autorización de R4~~ | El usuario aprobó la dirección visual de R3 y autorizó R4 el 2026-12-08 (D-R3-06) | — |
 | P-R1-02 | Copias antiguas de los datos en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` | El usuario decidió conservarlas por ahora (D-R2-09). No se limpia `build/` en general. | Limpieza de `build/` |
 | P-R0-03 | Contenido comunitario y monitorización de rendimiento | Suspendidos (D-R0-01, D-R0-02). Reactivarlos requiere una decisión expresa. | — |
 
@@ -32,7 +32,8 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R3-03 | Con pocos juegos, el desplazamiento horizontal en la cuadrícula completa deja columnas vacías a la derecha (los elementos van por columnas, D-R3-05) | Captura `r3-02` | Abierto, se puede ajustar tras la revisión del usuario |
 | P-R3-04 | Meter un juego en una carpeta dentro del diseño libre deja su celda vacía (no se compacta, según §9) | Visto al preparar las capturas | Comportamiento esperado; revisar con el usuario si prefiere cerrar el hueco |
 | P-R3-05 | Las ventanas internas de la Cuadrícula (Personalizar Cuadrícula, icono por juego, editor de carpetas y de widgets) usan los formularios universales de R2, no un diseño propio | Especificación §15: no rediseñar pantallas internas | R12 |
-| P-R3-06 | Transición de ejecución con logotipo, sonidos de la Cuadrícula y tráilers en sus tres modos sin prueba específica | Implementados; la regresión no los comprueba | Comprobación del usuario; prueba automática en R11 o R16 |
+| ~~P-R3-06~~ | ~~Transición de ejecución, sonidos y tráilers de la Cuadrícula sin prueba específica~~ | Resuelto al cerrar R3: la regresión los comprueba (modos presentación, ventana y pantalla completa; cortina; sonidos y su interruptor) | — |
+| P-R3-07 | Detalles menores de la Cuadrícula para el pulido final (R18): columnas vacías en horizontal con pocos juegos (P-R3-03), hueco al archivar en carpeta (P-R3-04), recorte del título en «Imagen completa» sin icono cuadrado, reproductor embebido algo más alto que la presentación en ventanas muy pequeñas, ventanas internas con formularios universales (P-R3-05) | Anotados al aprobar R3 | R18 (y R12 para las ventanas) |
 | P-R1-06 | El botón guía puede quedar reservado por Windows (Game Bar) | Comportamiento del sistema; Menu y F6 son el acceso principal | Informativo |
 
 ## Dependencias externas que siguen bloqueadas
