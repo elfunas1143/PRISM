@@ -132,7 +132,7 @@ public partial class ProfilesScreen : CenterContainer
             var location = DataLocations.Resolve(OS.GetExecutablePath(), System.Environment.GetEnvironmentVariable(DataLocations.OverrideVariable));
             if (DataLocations.IsAutomatedRun(OS.GetCmdlineUserArgs()) && location.Kind != DataLocationKind.Override)
             {
-                GD.PushError("Automatic checks need a throwaway data folder in PROJECT_LAUNCHER_DATA; the user's library is never used.");
+                GD.PushError($"Automatic checks need a throwaway data folder in PROJECT_LAUNCHER_DATA; the user's library is never used (data folder: {location.Kind}).");
                 GetTree().Quit(2);
                 return;
             }
