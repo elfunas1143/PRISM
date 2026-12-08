@@ -111,10 +111,25 @@ public partial class ProfilesScreen : CenterContainer
         RefreshFormSize();
         try
         {
-            string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")
-                ?? Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "data");
-            _backupDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(directory)) ?? directory, "backups");
+            // R1: development builds share the repository's user-data folder; distributed builds keep data next to
+            // the program; PROJECT_LAUNCHER_DATA points tests and measurements to throwaway folders.
+            var location = DataLocations.Resolve(OS.GetExecutablePath(), System.Environment.GetEnvironmentVariable(DataLocations.OverrideVariable));
+            if (DataLocations.IsAutomatedRun(OS.GetCmdlineUserArgs()) && location.Kind != DataLocationKind.Override)
+            {
+                GD.PushError("Automatic checks need a throwaway data folder in PROJECT_LAUNCHER_DATA; the user's library is never used.");
+                GetTree().Quit(2);
+                return;
+            }
+            if (Array.IndexOf(OS.GetCmdlineUserArgs(), "--migrate-user-data") is int migrate and >= 0)
+            {
+                MigrateUserData(location, OS.GetCmdlineUserArgs().ElementAtOrDefault(migrate + 1));
+                return;
+            }
+            string directory = location.DataDirectory;
+            _dataLocation = location;
+            _backupDirectory = location.BackupDirectory;
             _dataDirectory = Path.GetFullPath(directory);
+            GD.Print($"Data folder: {location.Kind}.");
             _database = new LauncherDatabase(Path.Combine(directory, "launcher.sqlite"));
             _database.Sessions.CloseInterrupted();
             _store = _database.Profiles;
@@ -176,6 +191,32 @@ public partial class ProfilesScreen : CenterContainer
             GD.PushError($"Profile initialization failed ({error.GetType().Name}).");
             _content.AddChild(new Label { Text = T("No se pudieron abrir los datos locales.", "Could not open local data.") });
             AddExit();
+        }
+    }
+
+    private DataLocation? _dataLocation;
+
+    /// <summary>
+    /// <c>--migrate-user-data &lt;data folder&gt;</c> (scripts/MigrateUserData.ps1): copies a portable build's data into the
+    /// persistent folder of development builds, checks it and quits. It never overwrites a library.
+    /// </summary>
+    private void MigrateUserData(DataLocation location, string? source)
+    {
+        try
+        {
+            if (location.Kind != DataLocationKind.Development || string.IsNullOrWhiteSpace(source))
+                throw new DataMigrationException("Migration needs a development build and a source data folder.");
+            var report = UserDataMigration.Migrate(source, location.DataDirectory);
+            GD.Print($"Migrated {report.Files} file(s), {report.Bytes} bytes, schema {report.SchemaVersion}, "
+                + $"{report.Rows.GetValueOrDefault("profiles")} profile(s), {report.Rows.GetValueOrDefault("games")} game(s).");
+            GD.Print("PROJECT_LAUNCHER_MIGRATION_OK");
+            GetTree().Quit(0);
+        }
+        catch (Exception error) when (error is DataMigrationException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            GD.PrintErr($"Migration refused: {error.Message}");
+            GD.Print("PROJECT_LAUNCHER_MIGRATION_FAILED");
+            GetTree().Quit(1);
         }
     }
 

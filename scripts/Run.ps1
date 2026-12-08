@@ -3,7 +3,8 @@ param([switch]$Compatibility, [switch]$Smoke, [switch]$Diagnostic)
 New-Item -ItemType Directory -Force $BuildRoot | Out-Null
 $log = Join-Path $BuildRoot 'launcher.log'
 $launchArguments = @('--path', $LauncherRoot, '--log-file', $log)
-$env:PROJECT_LAUNCHER_DATA = Join-Path $ProjectRoot 'data'
+# Sin PROJECT_LAUNCHER_DATA: el launcher usa la carpeta persistente user-data del repositorio (R1).
+Remove-Item Env:PROJECT_LAUNCHER_DATA -ErrorAction SilentlyContinue
 if ($Compatibility) { $launchArguments += @('--rendering-method', 'gl_compatibility') }
 if ($Smoke) { $launchArguments += @('--quit-after', '120', '--', '--engine-smoke') }
 elseif ($Diagnostic) { $launchArguments += @('--', '--diagnostic') }

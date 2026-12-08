@@ -10,3 +10,6 @@ backups/
 *.csproj.old
 *.log
 .env
+# Biblioteca real del usuario de las compilaciones de desarrollo (R1). Nunca en Git.
+user-data/
+user-data.incoming-*/

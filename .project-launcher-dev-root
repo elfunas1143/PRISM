@@ -1,0 +1,3 @@
+Marca la raíz del repositorio de desarrollo de Project Launcher.
+Las compilaciones de desarrollo que estén dentro de esta carpeta guardan los datos del usuario en user-data/ (ver src/ProjectLauncher.Core/DataLocations.cs).
+No borrar ni mover.
