@@ -157,6 +157,8 @@ public partial class ProfilesScreen
         }
         if (what is (int)NotificationApplicationFocusIn or (int)NotificationApplicationFocusOut)
             UpdateRenderState();
+        if (what == NotificationApplicationFocusIn)
+            WindowsFocusChanged(true);
     }
 
     /// <summary>Stops drawing while a launched game has the foreground, and draws again when the launcher is back.</summary>

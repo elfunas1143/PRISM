@@ -103,6 +103,12 @@
         "dependencies": {
           "ProjectLauncher.Core": "[1.0.0, )"
         }
+      },
+      "projectlauncher.windows": {
+        "type": "Project",
+        "dependencies": {
+          "ProjectLauncher.Core": "[1.0.0, )"
+        }
       }
     },
     "net10.0-windows10.0.17763/win-x64": {

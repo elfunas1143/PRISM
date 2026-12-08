@@ -61,6 +61,8 @@ public partial class ProfilesScreen
         _sessionCancellation?.Cancel();
         Input.JoyConnectionChanged -= ControllerConnectionChanged;
         GetTree().NodeAdded -= TrackSubwindow;
+        // Closing the launcher always gives the desktop back.
+        LeaveConsole();
     }
 
     private void TrackSubwindow(Node node)

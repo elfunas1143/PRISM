@@ -12,6 +12,7 @@
     <ProjectReference Include="../ProjectLauncher.Core/ProjectLauncher.Core.csproj" />
     <ProjectReference Include="../ProjectLauncher.Pdf.Windows/ProjectLauncher.Pdf.Windows.csproj" />
     <ProjectReference Include="../ProjectLauncher.Media.Windows/ProjectLauncher.Media.Windows.csproj" />
+    <ProjectReference Include="../ProjectLauncher.Windows/ProjectLauncher.Windows.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- Copies libvlc/win-x64 next to the assembly in the build and in the exported game. -->

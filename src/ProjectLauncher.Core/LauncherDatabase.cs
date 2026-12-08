@@ -492,6 +492,19 @@ public sealed class LauncherDatabase
             profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
             settings TEXT NOT NULL
         );
+        """,
+        """
+        CREATE TABLE windows_preferences (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            settings TEXT NOT NULL
+        );
+        CREATE TABLE external_apps (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 120),
+            path TEXT NOT NULL CHECK(length(path) BETWEEN 1 AND 1000),
+            arguments TEXT NOT NULL DEFAULT '' CHECK(length(arguments) <= 2000),
+            added INTEGER NOT NULL
+        );
         """
     ];
 
@@ -534,6 +547,7 @@ public sealed class LauncherDatabase
         Xmb = new XmbStore(this);
         Music = new MusicStore(this);
         Videos = new GameVideoStore(this);
+        Apps = new ExternalAppStore(this);
         Backups = new LauncherBackups(this);
     }
 
@@ -558,6 +572,7 @@ public sealed class LauncherDatabase
     public XmbStore Xmb { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }
+    public ExternalAppStore Apps { get; }
 
     internal static void Migrate(SqliteConnection connection, SqliteTransaction transaction, int? targetVersion = null)
     {

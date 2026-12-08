@@ -1,5 +1,6 @@
 using Godot;
 using ProjectLauncher.Core;
+using ProjectLauncher.Windows;
 using System.IO;
 
 public partial class ProfilesScreen
@@ -395,6 +396,7 @@ public partial class ProfilesScreen
             await CheckShelf();
             await CheckGameSoundtracks();
             await CheckVideos();
+            await CheckWindowsIntegration();
             await CheckMetadataBatch();
             await CheckSteamImport();
             await CheckEpicImport();
@@ -1655,6 +1657,202 @@ public partial class ProfilesScreen
                 _database.Music.DeleteAlbum(album.Id);
             YouTubeBackendOverride = null;
             SoundtrackSearchOverride = null;
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        async Task CheckWindowsIntegration()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var system = new SmokeWindows();
+            var audio = new SmokeAudio();
+            var opened = new List<string>();
+            var started = new List<string>();
+            _windows = system;
+            _systemAudio = audio;
+            _openPage = opened.Add;
+            _startApp = app =>
+            {
+                started.Add(app.Name);
+                return true;
+            };
+            T2 InDialog<T2>(string dialog, string name) where T2 : Node => FindChildrenIn<T2>(Dialog(dialog)).Single(node => node.Name == name);
+            async Task Open(string dialog, string item)
+            {
+                var button = InDialog<Button>(dialog, item);
+                button.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            async Task Close(string dialog)
+            {
+                await Tap((JoyButton)_controls.Back);
+                Require(!GetChildren().OfType<PopupPanel>().Any(panel => panel.Name == dialog && panel.Visible), $"Back closes {dialog}");
+            }
+
+            // The universal menu opens from the three interfaces: the toolbar button, F6 and the guide button.
+            foreach (var (type, show) in new (LauncherInterface, Action)[]
+            {
+                (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile))
+            })
+            {
+                show();
+                await Frame();
+                await Frame();
+                var toolbar = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "InterfaceUniversal");
+                toolbar.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                var menu = Dialog("UniversalMenu");
+                Require(FindChildrenIn<Button>(menu).Count(button => button.Name.ToString().StartsWith("Universal", StringComparison.Ordinal)) == 9,
+                    $"the universal menu offers interface, user, applications, audio, performance, monitor, settings, desktop and exit in {type}");
+                await Close("UniversalMenu");
+                Require(toolbar.HasFocus(), $"closing the universal menu returns to the {type} toolbar");
+            }
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.F6, Keycode = Key.F6, Pressed = true });
+            Input.FlushBufferedEvents();
+            await Frame();
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.F6, Keycode = Key.F6, Pressed = false });
+            await Frame();
+            Require(Dialog("UniversalMenu").Visible, "F6 opens the universal menu");
+            await Close("UniversalMenu");
+            await Tap(JoyButton.Guide);
+            Require(Dialog("UniversalMenu").Visible, "the guide button opens the universal menu");
+
+            // Applications added by hand, apart from the library.
+            await Open("UniversalMenu", "UniversalApps");
+            Require(Dialog("ExternalApps").Visible && InDialog<Label>("ExternalApps", "ExternalAppStatus").Text.Length > 0, "an empty applications section explains how to add one");
+            await Open("ExternalApps", "ExternalAppAdd");
+            InDialog<LineEdit>("ExternalAppAdd", "ExternalAppPath").Text = "tools\\relative.exe";
+            await Apply(Dialog("ExternalAppAdd"));
+            Require(InDialog<Label>("ExternalAppAdd", "ExternalAppAddStatus").Text.Length > 0 && _database.Apps.List().Count == 0, "a relative path is refused with an explanation");
+            InDialog<LineEdit>("ExternalAppAdd", "ExternalAppPath").Text = Path.Combine(_dataDirectory, "Smoke Chat.exe");
+            InDialog<LineEdit>("ExternalAppAdd", "ExternalAppArguments").Text = "--quiet";
+            await Apply(Dialog("ExternalAppAdd"));
+            Require(_database.Apps.List() is [{ Name: "Smoke Chat", Arguments: "--quiet" }] && Dialog("ExternalApps").Visible, "an application is added with its arguments");
+            await Apply(Dialog("ExternalApps"));
+            Require(started.SequenceEqual(["Smoke Chat"]) && _awaitingReturn, "an application opens from the section like a game");
+            _awaitingReturn = false;
+            _music.ResumeAfterGame();
+            await Open("ExternalApps", "ExternalAppRemove");
+            await Apply(Dialog("ExternalAppRemoveConfirm"));
+            Require(_database.Apps.List().Count == 0 && Dialog("ExternalApps").Visible, "an application is removed after confirming");
+            await Close("ExternalApps");
+
+            // Audio: Windows volume, applications and the launcher's own output.
+            ShowUniversalMenu(profile, null);
+            await Frame();
+            await Open("UniversalMenu", "UniversalAudio");
+            var master = InDialog<HSlider>("AudioPanel", "AudioMaster");
+            Require(Math.Abs(master.Value - 50) < 0.5 && master.HasFocus(), "the audio panel shows the Windows volume");
+            await Tap(JoyButton.DpadRight);
+            Require(audio.Master > 0.5f, $"the controller raises the Windows volume ({audio.Master})");
+            InDialog<HSlider>("AudioPanel", "AudioApp4242").Value = 30;
+            Require(Math.Abs(audio.Sessions().Single(session => session.ProcessId == 4242).Volume!.Value - 0.3f) < 0.01f, "an application's volume changes");
+            Require(FindChildrenIn<Label>(Dialog("AudioPanel")).Any(label => label.Text.Contains(T("mezclador", "mixer"), StringComparison.Ordinal)),
+                "an application whose volume Windows keeps is sent to the Windows mixer");
+            Require(InDialog<OptionButton>("AudioPanel", "AudioDevice").ItemCount >= 1, "the launcher's output device can be chosen");
+            InDialog<Button>("AudioPanel", "AudioMixer").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(opened.Contains("mixer"), "the Windows mixer opens");
+            await Close("AudioPanel");
+
+            // Performance.
+            ShowUniversalMenu(profile, null);
+            await Frame();
+            await Open("UniversalMenu", "UniversalPerformance");
+            Require(InDialog<Label>("PerformancePanel", "PerformanceCpu").Text.Contains("37", StringComparison.Ordinal)
+                && InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8.0", StringComparison.Ordinal) | InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8,0", StringComparison.Ordinal)
+                && InDialog<Label>("PerformancePanel", "PerformanceBattery").Text.Contains("64", StringComparison.Ordinal), "performance shows processor, memory and battery");
+            await Close("PerformancePanel");
+
+            // Monitor.
+            ShowUniversalMenu(profile, null);
+            await Frame();
+            await Open("UniversalMenu", "UniversalMonitor");
+            InDialog<OptionButton>("MonitorChoice", "MonitorList").Select(1);
+            await Apply(Dialog("MonitorChoice"));
+            Require(_database.GetWindowsPreferences().Monitor == 0, "the chosen monitor is remembered");
+
+            // Windows settings: console mode, start with Windows, power plan, Windows pages and updates.
+            ShowUniversalMenu(profile, null);
+            await Frame();
+            await Open("UniversalMenu", "UniversalSettings");
+            InDialog<OptionButton>("WindowsSettings", "WindowsMode").Select((int)LauncherMode.Console);
+            InDialog<CheckBox>("WindowsSettings", "WindowsAutoStart").ButtonPressed = true;
+            InDialog<OptionButton>("WindowsSettings", "WindowsPowerPlan").Select(1);
+            InDialog<Button>("WindowsSettings", "WindowsPagenotifications").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(opened.Contains("notifications"), "the Windows notification settings open");
+            using var release = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            string key = release.ExportSubjectPublicKeyInfoPem();
+            string updates = Directory.CreateDirectory(Path.Combine(_dataDirectory, "UpdateFixture")).FullName;
+            byte[] package;
+            using (var memory = new MemoryStream())
+            {
+                using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+                using (var entry = zip.CreateEntry("ProjectLauncher.exe").Open())
+                    entry.Write([1, 2, 3]);
+                package = memory.ToArray();
+            }
+            File.WriteAllBytes(Path.Combine(updates, "ProjectLauncher-99.0.0.zip"), package);
+            var manifest = new UpdateManifest(LauncherUpdates.Product, "99.0.0", "ProjectLauncher-99.0.0.zip",
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(package)), package.Length, "Smoke");
+            File.WriteAllText(Path.Combine(updates, "feed.json"), LauncherUpdates.Sign(manifest, release));
+            using var stranger = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            File.WriteAllText(Path.Combine(updates, "forged.json"), LauncherUpdates.Sign(manifest, stranger));
+            _updateKey = () => key;
+            _updateFolder = Path.Combine(updates, "staged");
+            var feed = InDialog<LineEdit>("WindowsSettings", "UpdateFeed");
+            feed.Text = Path.Combine(updates, "forged.json");
+            InDialog<Button>("WindowsSettings", "UpdateCheck").EmitSignal(BaseButton.SignalName.Pressed);
+            await Until(() => InDialog<Label>("WindowsSettings", "UpdateStatus").Text.Contains(T("rechazada", "rejected"), StringComparison.Ordinal), "a feed signed by another key is rejected");
+            Require(InDialog<Button>("WindowsSettings", "UpdateInstall").Disabled, "nothing can be installed from a rejected update");
+            feed.Text = Path.Combine(updates, "feed.json");
+            InDialog<Button>("WindowsSettings", "UpdateCheck").EmitSignal(BaseButton.SignalName.Pressed);
+            await Until(() => !InDialog<Button>("WindowsSettings", "UpdateInstall").Disabled, "a signed update is downloaded, verified and offered");
+            Require(File.Exists(Path.Combine(updates, "staged", "99.0.0", "ProjectLauncher.exe")), "the verified update is staged apart from the program");
+            await Apply(Dialog("WindowsSettings"));
+            Require(_database.GetWindowsPreferences() is { Mode: LauncherMode.Console, AutoStart: true } && system.StartsWithWindows() && system.ActivePlan == system.Plans[1].Id,
+                "the console mode, start with Windows and the power plan are applied");
+            Require(_console is { Active: true } && _taskbar.Hidden && File.Exists(_console.Marker), "the console mode hides the taskbar and records it");
+
+            // Desktop: the taskbar comes back for a moment and hides again when the launcher returns.
+            ShowUniversalMenu(profile, null);
+            await Frame();
+            var windowMode = DisplayServer.GetName() == "headless" ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowGetMode();
+            await Open("UniversalMenu", "UniversalDesktop");
+            Require(!_taskbar.Hidden && _console!.DesktopShown, "going to the desktop shows the taskbar without leaving the console mode");
+            if (DisplayServer.GetName() != "headless")
+            {
+                Require(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized, "going to the desktop minimizes the launcher");
+                DisplayServer.WindowSetMode(windowMode);
+                await Frame();
+            }
+            WindowsFocusChanged(true, fromWindows: false);
+            Require(_taskbar.Hidden && !_console!.DesktopShown, "returning to the launcher hides the taskbar again");
+
+            // Exit and power: only what Windows offers, always confirmed, Cancel first.
+            ShowUniversalMenu(profile, null);
+            await Frame();
+            await Open("UniversalMenu", "UniversalExit");
+            Require(FindChildrenIn<Button>(Dialog("ExitMenu")).Count(button => button.Name.ToString().StartsWith("Exit", StringComparison.Ordinal)) == 4
+                && !FindChildrenIn<Button>(Dialog("ExitMenu")).Any(button => button.Name == "ExitHibernate"), "the exit menu offers only the power actions Windows has");
+            await Open("ExitMenu", "ExitRestart");
+            Require(Dialog("ExitConfirm").Visible && InDialog<Button>("ExitConfirm", "Cancel").HasFocus(), "restarting asks for confirmation with Cancel focused");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(system.Executed.Count == 0, "confirming Cancel does nothing");
+            ShowExitMenu(null);
+            await Frame();
+            await Open("ExitMenu", "ExitShutDown");
+            await Apply(Dialog("ExitConfirm"));
+            Require(system.Executed.SequenceEqual([PowerAction.ShutDown]) && _console is { Active: false } && !_taskbar.Hidden && !File.Exists(_console.Marker),
+                "shutting down gives the desktop back first");
+            ShowExitMenu(null);
+            await Frame();
+            await Open("ExitMenu", "ExitSleep");
+            await Apply(Dialog("ExitConfirm"));
+            Require(system.Executed.Last() == PowerAction.Sleep, "sleep is offered and confirmed");
+
+            _database.SaveWindowsPreferences(WindowsPreferences.Default);
+            _updateKey = null;
+            _updateFolder = null;
             ShowXmb(profile);
             await Frame();
         }
@@ -3233,6 +3431,37 @@ public partial class ProfilesScreen
     }
 
     private async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+
+    private sealed class SmokeWindows : IWindowsSystem
+    {
+        public readonly List<PowerAction> Executed = [];
+        public readonly PowerPlan[] Plans = [new(Guid.Parse("381b4222-f694-41f0-9685-ff5bb260df2e"), "Equilibrado", true), new(Guid.Parse("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"), "Alto rendimiento", false)];
+        public Guid ActivePlan = Guid.Parse("381b4222-f694-41f0-9685-ff5bb260df2e");
+        private bool _starts;
+        public IReadOnlySet<PowerAction> AvailablePowerActions() => new HashSet<PowerAction> { PowerAction.CloseLauncher, PowerAction.Sleep, PowerAction.Restart, PowerAction.ShutDown };
+        public void Execute(PowerAction action) => Executed.Add(action);
+        public IReadOnlyList<PowerPlan> PowerPlans() => [.. Plans.Select(plan => plan with { Active = plan.Id == ActivePlan })];
+        public void ActivatePowerPlan(Guid plan) => ActivePlan = plan;
+        public SystemSnapshot Snapshot() => new(37, 8L << 30, 16L << 30, 64, false, DateTimeOffset.Now);
+        public void OpenSettings(string page) { }
+        public bool StartsWithWindows() => _starts;
+        public void SetStartWithWindows(bool enabled, string executable) => _starts = enabled;
+    }
+
+    private sealed class SmokeAudio : ISystemAudio
+    {
+        public float Master = 0.5f;
+        private readonly List<AudioSession> _sessions = [new(4242, "Smoke Chat", 0.8f, false), new(4343, "Protected Player", null, null)];
+        public float? MasterVolume { get => Master; set => Master = value ?? Master; }
+        public bool MasterMuted { get; set; }
+        public IReadOnlyList<AudioSession> Sessions() => _sessions;
+        public void SetSessionVolume(int processId, float volume)
+        {
+            int index = _sessions.FindIndex(session => session.ProcessId == processId);
+            _sessions[index] = _sessions[index] with { Volume = volume };
+        }
+        public void SetSessionMuted(int processId, bool muted) { }
+    }
 
     private sealed class FixtureMetadataProvider : IMetadataProvider
     {

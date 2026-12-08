@@ -76,6 +76,10 @@ public partial class ProfilesScreen
             AccessibilityName = T("Música", "Music") };
         music.Pressed += () => ShowMusic(active, () => ShowInterface(active, type));
         tools.AddChild(music);
+        var universal = new Button { Name = "InterfaceUniversal", Text = "☰", TooltipText = T("Menú universal (F6)", "Universal menu (F6)"),
+            AccessibilityName = T("Menú universal", "Universal menu") };
+        universal.Pressed += () => ShowUniversalMenu(active, universal);
+        tools.AddChild(universal);
         browser.AddChild(tools);
         return (tools, library, details);
     }

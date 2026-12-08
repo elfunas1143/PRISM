@@ -29,6 +29,8 @@ internal static class LauncherInput
         AddShortcut("launcher_inspect", JoyButton.X, Key.F4);
         ReplaceButton("launcher_inspect", InspectButton(settings));
         AddShortcut("launcher_music", JoyButton.RightStick, Key.F5);
+        // The guide button (Xbox, PS or Home) opens the universal menu; Windows may keep it for the Game Bar, so F6 and the toolbar do too.
+        AddShortcut("launcher_universal", JoyButton.Guide, Key.F6);
         ReplaceButton("launcher_music", MusicButton(settings));
     }
 

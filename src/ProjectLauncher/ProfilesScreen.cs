@@ -41,6 +41,12 @@ public partial class ProfilesScreen : CenterContainer
             inspect();
             return;
         }
+        if (input.IsActionPressed("launcher_universal") && _store.GetActiveProfile() is { } user && _back is not null)
+        {
+            GetViewport().SetInputAsHandled();
+            ShowUniversalMenu(user, GetViewport().GuiGetFocusOwner());
+            return;
+        }
         if (input.IsActionPressed("launcher_music") && _store.GetActiveProfile() is { } listener && _back is not null)
         {
             GetViewport().SetInputAsHandled();
@@ -93,6 +99,7 @@ public partial class ProfilesScreen : CenterContainer
             _music.Initialize(_database, () => _store.GetActiveProfile()?.Id);
             InitializeYouTubeMusic();
             InitializeVideos();
+            InitializeWindows();
             InitializeControls();
             StartBackgroundWork();
             var active = _store.GetActiveProfile();

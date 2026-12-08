@@ -175,6 +175,12 @@
         "dependencies": {
           "ProjectLauncher.Core": "[1.0.0, )"
         }
+      },
+      "projectlauncher.windows": {
+        "type": "Project",
+        "dependencies": {
+          "ProjectLauncher.Core": "[1.0.0, )"
+        }
       }
     }
   }
