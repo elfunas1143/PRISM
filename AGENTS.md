@@ -3,6 +3,13 @@ El usuario dirige el producto, no programa. Trabaja autónomamente en Windows: p
 Al iniciar cada sesión lee primero docs/HANDOFF.md y después README, docs/DECISIONS.md, PROGRESS.md, ROADMAP.md, TECHNICAL_PENDING.md y las especificaciones pertinentes. Inspecciona Git y el estado real. Trabaja en incrementos verificables, conserva cambios ajenos, ejecuta pruebas y compilación, registra resultados y crea commits coherentes cuando esté autorizado. Nunca publiques código, secretos ni recursos sin permiso. No hagas push ni releases automáticamente. Mantén documentación y progreso sincronizados. Si hay conflicto, consulta al usuario; las decisiones explícitas más recientes prevalecen sobre propuestas técnicas. Las propuestas técnicas pueden cambiar con justificación y pruebas, sin alterar la experiencia acordada.
 Automatiza setup, build, test, run, packaging y diagnóstico con scripts PowerShell; proporciona ejecutable o ruta clara para pruebas visuales. Registra logs sin secretos. No exijas conocimientos técnicos al usuario. Distingue pruebas automáticas, visuales y pendientes de hardware. No uses datos reales en pruebas destructivas. Respeta licencias y condiciones de proveedores; no eludas restricciones de YouTube. Mantén requisitos bloqueados explícitos y continúa tareas independientes. No inventes credenciales ni uses claves compartidas inseguras.
 
+Scripts de verificación más allá de `Build.ps1`, `Test.ps1` y `Package.ps1`, que no forman parte de `Test.ps1` porque actúan sobre el sistema real:
+- `Installer.ps1` e `InstallerTest.ps1`: instalan y desinstalan de verdad para el usuario.
+- `ConsoleLive.ps1`: oculta la barra de tareas real.
+- `YouTubeLive.ps1`: usa YouTube real.
+- `Benchmark.ps1`: mide el rendimiento con bibliotecas sintéticas.
+Al cerrar un incremento que los afecte, ejecútalos y registra el resultado.
+
 ## Continuidad entre agentes
 El desarrollo alterna entre Codex y Claude Code, y una sesión puede interrumpirse sin aviso por límites de uso. Ningún contexto debe quedar solo en la conversación.
 - docs/HANDOFF.md es el estado vivo para retomar el trabajo: fase, tarea en curso, siguiente paso, bloqueos, últimos resultados y cambios sin confirmar. Actualízalo tras cada bloque significativo de trabajo, antes de cada commit de incremento y antes de una tarea larga.

@@ -547,3 +547,23 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
   - `Test.ps1 -Desktop`: 220/220 .NET; regresión de mando correcta sin ventana y en escritorio, más la comprobación de Windows.
   - `Package.ps1`: portable `build/portable-becd43ad` correcto, con la advertencia del cierre del controlador AMD.
   - `ConsoleLive.ps1` real con ese portable: 5/5 comprobaciones, incluida la barra que reaparece.
+
+### 2026-12-07 · Fase 12, bloques 2 y 3: atajos, accesibilidad, rendimiento, modelos, instalador y cierre
+
+- **Hecho:**
+  - F12-01: atajos reasignables por botón y tecla, con conflictos y restablecimiento.
+  - F12-05: auditoría de accesibilidad en la regresión.
+  - F12-09: «Acerca de», avisos de terceros y `licenses/`.
+  - F12-08: instalador de Inno Setup por usuario.
+  - F12-10: guías de usuario en español e inglés y README.
+  - F12-07: modelos oficiales biselados y con PBR; paquete 1.1.0.
+  - F12-06: medición con 500 y 5000 juegos.
+    - Se corrigió el agotamiento de VRAM del Librero.
+    - El paso con 5000 juegos baja de ~800 ms a 24 ms de p95.
+- **Pruebas (Windows 11):**
+  - `Test.ps1 -Desktop`: 223/223.
+  - `Package.ps1`: `build/portable-90c015fc`.
+  - `InstallerTest.ps1` real: 5/5.
+  - `ConsoleLive.ps1` real: 5/5.
+  - `Benchmark.ps1`: 500 y 5000 juegos.
+- **Fase 12 cerrada.** Detalle en PHASE_12.

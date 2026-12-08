@@ -2,30 +2,62 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 12 en curso** (el usuario pidió terminarla y detenerse). Matriz en [PHASE_12.md](PHASE_12.md).
+Última actualización: 2026-12-07 · Claude Code. **Fase 12 cerrada.** Con ella termina la hoja de ruta de [ROADMAP.md](ROADMAP.md). El usuario pidió detenerse al terminarla.
 
 ## Situación
 
-- **Fase actual:** 12 ([PHASE_12.md](PHASE_12.md)). Hechos: F12-02, F12-03 y F12-04.
-- **Completado y verificado:**
-  - Fases 0 y 1.
-  - Fase 2, salvo lo bloqueado.
-  - Fase 3, salvo F3-10.
-  - Fases 4 a 11.
-- **Última tarea completada:** F12-02 (cámara animada del Librero).
-- **Siguiente tarea exacta:** F12-01, la asignación global de atajos por mando y teclado (acciones `launcher_*` de `LauncherInput.cs` y tabla `control_preferences`). Después, en orden: F12-05, F12-06, F12-07, F12-08, F12-09, F12-10 y F12-11.
+- **Fases completadas y verificadas (Windows 11):**
+  - 0 y 1;
+  - 2, salvo lo bloqueado;
+  - 3, salvo F3-10;
+  - 4 a 12.
+- **Última tarea completada:** F12-11, las pruebas finales:
+  - `Test.ps1 -Desktop`: 223/223;
+  - portable `build/portable-90c015fc`;
+  - instalador `build/ProjectLauncher-Setup-0.12.0.exe`, con `InstallerTest.ps1` real 5/5;
+  - `ConsoleLive.ps1` real 5/5;
+  - `Benchmark.ps1` con 500 y 5000 juegos.
+- **Tarea en desarrollo:** ninguna.
+- **Siguiente tarea exacta:** no hay fase pendiente en la hoja de ruta. Lo siguiente depende del usuario:
+  1. su revisión visual (lista abajo);
+  2. la decisión de publicar o no, de la que dependen la licencia, la firma, las actualizaciones, la revisión legal de YouTube y el inventario de plugins GPL de LibVLC;
+  3. las mejoras medidas que quedan:
+     - carga asíncrona de carátulas al cambiar de estante en el Librero (peor caso, 237 ms con 5000 juegos);
+     - la apertura del Librero con 5000 juegos (1,3 s);
+     - el cambio de página de la Cuadrícula (~40 ms).
 - **Bloqueado:**
   - F3-10, RetroAchievements: requiere credenciales.
-  - Los puntos de la fase 2 de abajo.
-  - La clave y el canal de publicación de actualizaciones: dependen de la decisión de publicar.
+  - Los catálogos poseídos de Steam y Epic: requieren claves de API.
+  - La clave y el canal de actualizaciones: dependen de la decisión de publicar.
 - **Validación pendiente:**
-  - Windows 10.
+  - Windows 10 y Windows 10 1809.
+  - Otras GPU y gráficos integrados.
+  - Una unidad exFAT.
   - El volumen por aplicación en Windows estable.
-  - Revisión visual del usuario: TV (F9-10), propuestas de las fases 7 y 8, y modelos y widgets de la fase 11.
+  - Narrador o NVDA con una persona.
+  - La pregunta interactiva al desinstalar.
+  - La revisión visual del usuario: TV (F9-10), propuestas de las fases 7 y 8, modelos y widgets de las fases 11 y 12. Los modelos se pueden ver con `--render-official-models <carpeta>`.
   - Detalle en TECHNICAL_PENDING.
 - **Errores conocidos:**
-  - El controlador AMD hace que Godot termine con 0xC0000409 al cerrar tras la regresión. En el portable ocurre siempre desde el 2026-12-07; `Test.ps1` y `Package.ps1` lo advierten.
+  - El controlador AMD hace que Godot termine con 0xC0000409 al cerrar, después de terminar bien. En el portable ocurre siempre. `Test.ps1`, `Package.ps1` y `Benchmark.ps1` lo advierten.
   - La restauración de un respaldo falló una vez en el portable (ver TECHNICAL_PENDING).
+
+## Notas técnicas de la fase 12
+
+- **Atajos:**
+  - `ControlShortcuts` (núcleo) define las acciones, la asignación automática, los conflictos y `ShortcutStore` (`control_shortcuts`, esquema 34).
+  - `LauncherInput.Configure(settings, custom)` reconstruye las acciones `launcher_*`. `ShortcutHint(action)` da el texto de ayuda con la asignación real.
+- **Accesibilidad:** `NameForAccessibility` se conecta a `NodeAdded`. La regresión audita con `CheckAccessibility` y vigila todos los diálogos.
+- **Librero:**
+  - La cámara se desliza con `cameraMove`; `Project()` usa el encuadre de destino.
+  - Caché de carátulas: `spines` (materiales) con `artUse` y `TrimArt()` al final de `Render()`. `ReleaseArt()` al recargar.
+  - Las cajas visibles se reutilizan (metadatos `game` y `art`).
+- **Medición:** `--benchmark <informe> [--games N]` solo se ejecuta si la carpeta de datos empieza por `benchmark-`. Úsese `scripts/Benchmark.ps1`.
+- **Modelos oficiales:** `RoundedBox` (SurfaceTool) y texturas procedurales en `ProfilesScreen.OfficialPackage.cs`. Cambiar los modelos exige subir la versión del paquete (hoy 1.1.0) para que se actualice solo.
+- **Instalador:**
+  - `installer/ProjectLauncher.iss`, `scripts/Setup.ps1 -Installer` (Inno Setup 6.7.4 verificado), `scripts/Installer.ps1` y `scripts/InstallerTest.ps1`.
+  - La versión sale de `LauncherVersion.Current` (0.12.0).
+- **Licencias:** `THIRD_PARTY_NOTICES.md`, `licenses/` y `--write-godot-licenses <ruta>` (lo usa `Package.ps1`).
 
 ## Notas técnicas de la fase 11
 

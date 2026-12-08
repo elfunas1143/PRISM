@@ -92,6 +92,14 @@ Requisitos pendientes viables, pulido visual, accesibilidad, rendimiento, instal
 - **Cuadrícula, cambio de página:** reconstruye la página. Ronda los 40 ms de p95 con cualquier tamaño de biblioteca.
 - **Lo que no se midió:** no hay medidas en otras GPU, en gráficos integrados ni con el límite de FPS activo.
 
+## Pruebas finales (F12-11, 2026-12-07, Windows 11 Insider 26300)
+
+- **`Test.ps1 -Desktop`:** 223/223 pruebas .NET. La regresión de mando pasa sin ventana y en escritorio, con la auditoría de accesibilidad y la comprobación de Windows.
+- **`Package.ps1`:** portable `build/portable-90c015fc`, con paquete oficial 1.1.0, avisos, licencias y guías. Pasan las pruebas de motor, arranque y mando. Aparece la advertencia conocida del cierre con 0xC0000409 del controlador AMD, después de que la prueba ya había terminado bien.
+- **`InstallerTest.ps1` (real):** 5/5 sobre `ProjectLauncher-Setup-0.12.0.exe`. No quedan entrada de Aplicaciones, accesos ni carpetas.
+- **`ConsoleLive.ps1` (real, con el portable final):** 5/5, sobre la barra de tareas real.
+- **`Benchmark.ps1`:** 500 y 5000 juegos (ver «Medición»).
+
 ## Estado
 
-En desarrollo (2026-12-07, Claude Code).
+**Cerrada el 2026-12-07 (Claude Code).** F12-01 a F12-11 están hechos y verificados en Windows 11. Lo que queda fuera del alcance viable y las validaciones que dependen de otro hardware o de decisiones del usuario están en TECHNICAL_PENDING.
