@@ -2,59 +2,66 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-07 · Claude Code. **Fase 8 cerrada definitivamente: F8-13 (YouTube) verificado contra YouTube real y F8-14 (bandas sonoras por juego) añadido.** El usuario pidió detenerse al terminarla; la fase 9 no se ha empezado.
+Última actualización: 2026-12-07 · Claude Code. **Fase 9 (vídeos) cerrada: verificada con pruebas automáticas, con la regresión de mando y contra YouTube real.** El usuario pidió detenerse al terminarla; la fase 10 no se ha empezado.
 
 ## Situación
 
-- **Fase actual:** 8 cerrada ([PHASE_8.md](PHASE_8.md)). Siguiente: fase 9, vídeos.
+- **Fase actual:** 9 cerrada ([PHASE_9.md](PHASE_9.md)). Siguiente: fase 10, Windows: modo consola reversible, audio, energía, monitores, apps y actualizaciones (punto 10 de [ROADMAP.md](ROADMAP.md)).
 - **Completado y verificado:**
   - Fases 0 y 1, incluida la prueba física del mando.
   - Fase 2, salvo lo bloqueado (ver abajo).
   - Fase 3, salvo F3-10.
   - Fases 4, 5 y 6. El usuario validó visualmente el Librero el 2026-12-07.
-  - Fase 7. De F7-10 solo queda el vídeo, que depende de la fase 9.
-  - Fase 8, incluidos F8-13 (YouTube) y F8-14 (bandas sonoras por juego), verificados contra YouTube real con `scripts/YouTubeLive.ps1`.
-- **Última tarea completada:** verificación real de YouTube y búsqueda de bandas sonoras (commits 9fa358a, 0d84e44 y 6e31321).
+  - Fase 7, con F7-10 completo (vídeos de la XMB).
+  - Fase 8, incluidos F8-13 y F8-14.
+  - Fase 9, F9-01 a F9-12.
+- **Última tarea completada:** verificación real de los vídeos, más cobertura del reproductor en la regresión y portable (commits a637c5f, 96d59c4 y 40cb8e1, más el de documentación).
 - **En desarrollo:** nada.
 - **Bloqueado:**
   - F3-10, RetroAchievements: requiere credenciales.
   - Los puntos de la fase 2 de abajo.
-- **Decisiones pendientes del usuario:** ninguna. F8-13 se resolvió el 2026-12-07 (ver DECISIONS).
+- **Decisiones pendientes del usuario:** ninguna. Se registró en DECISIONS (2026-12-07, fase 9) que los vídeos usan un reproductor propio y no el oficial; se revisará antes de distribuir.
 - **Validación pendiente:**
-  - La pantalla de bandas sonoras contra YouTube real, pulsándola (su lógica sí se probó en real).
+  - Visual, del usuario en pantalla completa: los estilos y efectos del TV (F9-10) y el reproductor en ventana e integrado en la XMB.
   - Windows 10.
   - Detalle en TECHNICAL_PENDING.
 - **Errores conocidos:**
-  - El controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409 en `amdxx64.dll`).
-  - También ocurre sin cambios, en 9fa358a.
-  - `Test.ps1` lo muestra como advertencia; ver TECHNICAL_PENDING.
-- **Pendiente visual del usuario:**
+  - El controlador AMD falla a veces al cerrar Godot tras la regresión (0xC0000409 en `amdxx64.dll`). Es anterior a la fase 9.
+  - `Test.ps1` lo muestra como advertencia.
+- **Pendiente visual del usuario (fases anteriores):**
   - De la fase 7: la presentación 3D y las ondas de la XMB.
   - De la fase 8: el mueble de vinilos, la tornamesa animada y los visualizadores en pantalla completa.
 
-## Siguiente tarea exacta: fase 9, vídeos
+## Siguiente tarea exacta: fase 10, integración con Windows
 
-1. Crear `docs/PHASE_9.md` a partir del punto 9 de [ROADMAP.md](ROADMAP.md), [VIDEO_PLAYER.md](VIDEO_PLAYER.md) y [MULTIMEDIA.md](MULTIMEDIA.md): vídeos locales y fuentes autorizadas, búsqueda, reproductores y TV.
-2. LibVLC ya está integrado (`ProjectLauncher.Media.Windows`). Para el vídeo hará falta una salida de vídeo a textura de Godot (callbacks de vídeo de LibVLC) en lugar de `--no-video`. Debe ir en un motor separado de `VlcEngine.Instance`, que es solo audio.
-3. La TV del Librero (`ShelfTelevision` y `ShelfTelevisionScreen`) y la categoría de vídeo de la XMB (F7-10) esperan la fase 9.
+1. Crear `docs/PHASE_10.md` a partir del punto 10 de [ROADMAP.md](ROADMAP.md) y de los documentos de Windows y del modo consola que enlaza.
+2. Prototipar sin alterar Windows de forma permanente (ver TECHNICAL_PENDING): ocultar y restaurar el escritorio, notificaciones, audio por aplicación, monitores y actualización segura. La ventana auxiliar de la fase 0 ya ocultaba y restauraba su propio HWND.
 
-## Últimos resultados (2026-12-07, Claude Code, Windows local)
+## Notas técnicas de la fase 9
 
-- Verificación real y F8-14:
-  - `Test.ps1 -Desktop`: 152/152 pruebas .NET; regresión de mando correcta sin ventana y en escritorio (con `CheckGameSoundtracks`); Windows correcto.
-  - `scripts/YouTubeLive.ps1`: correcta sin ventana, con `-Windowed` y con `-Portable build/portable-ab9b5fe4/ProjectLauncher.exe`. Necesita conexión y tarda unos 5 minutos.
-  - `Package.ps1`: `build/portable-ab9b5fe4/ProjectLauncher.exe`, con las comprobaciones de motor, arranque y mando correctas.
-  - Esquema 30.
-- Tras F8-13:
-  - `Test.ps1 -Desktop`: 140/140 pruebas .NET; regresión de mando correcta sin ventana y en escritorio, ahora con `CheckYouTubeMusic`.
-  - `Package.ps1`: `build/portable-e6773b23/ProjectLauncher.exe`, con las comprobaciones de motor, arranque y mando correctas.
-- Antes de F8-13: `Test.ps1 -Desktop`: sin avisos; 120/120 pruebas .NET; regresión de mando correcta sin ventana y en escritorio.
-- `Package.ps1`:
-  - `build/portable-ad1b1033/ProjectLauncher.exe` verificado. Su regresión importó y reprodujo música con LibVLC, con el pico del espectro en la banda de 450 Hz.
-  - LibVLC ocupa 108 MB en `data_ProjectLauncher_windows_x86_64/libvlc/win-x64`.
-- Esquema 29.
-- La regresión de mando tiene un límite de 6000 fotogramas.
-- Capturas opcionales: definir `PROJECT_LAUNCHER_CAPTURE_DIR` antes de `Test.ps1 -Desktop`. Ahora también guarda `shelf-turntable.png`, `shelf-records.png` y `xmb-visualizer-<modo>.png`.
+- **Reproductor:** `LauncherVideo` es un nodo hijo de `ProfilesScreen` (`_video`).
+  - Usa `VlcVideoEngine.Instance`, separado de `VlcEngine.Instance` (solo audio).
+  - Fotogramas RGBA en una `ImageTexture`; sonido por `AudioStreamGenerator` en el bus `Video`.
+  - Los eventos `Started` y `Stopped` llaman a `_music.SuspendForVideo()` y `ResumeAfterVideo()`.
+- **YouTube:**
+  - `YtDlpBackend.ResolveVideoAsync` y `DownloadVideoAsync`; los enlaces pasan por `LocalStreamProxy` (127.0.0.1).
+  - La calidad automática usa `VideoPreferences.MeasuredBitsPerSecond`, guardado al cerrar el reproductor.
+- **Interfaz:**
+  - `PlayVideo(active, video, surface, opener, region, television, closed, rememberGrid)` crea la capa `VideoPlayerLayer` y sustituye `_back`, `_inspect` y `_viewOptions` mientras dura.
+  - Superficies: `Window`, `FullScreen`, `Embedded` (zona de presentación de la XMB) y `Television` (la textura va a `ShelfTelevisionScreen` y la cámara mira al TV).
+  - Categoría XMB `video:games`.
+  - Botones `GameVideos` (ficha) y `ShelfVideos` (panel del Librero).
+- **Regresión:**
+  - `CheckVideos` en `ProfilesScreen.Smoke.cs` usa AVI y WAV sintéticos (`SyntheticVideo`) servidos por `SmokeYouTube`.
+  - La verificación real (`CheckLiveVideos` en `ProfilesScreen.YouTubeLive.cs`) usa el tráiler de Sintel (`HOfdboHvshg`), de Blender, CC BY.
+  - En headless la ventana mide 64 px de ancho: las comprobaciones de diseño comparan con la zona de presentación, no con la ventana.
+
+## Últimos resultados (2026-12-07, Claude Code, Windows local, fase 9)
+
+- `Test.ps1 -Desktop`: sin avisos; 187/187 pruebas .NET (35 en `VideoTests`); regresión de mando correcta sin ventana y en escritorio, con `CheckVideos`; Windows correcto.
+- `scripts/YouTubeLive.ps1`: correcta sin ventana contra YouTube real, fases 8 y 9 (unos 8 min), y con `-Portable build/portable-be1fae28/ProjectLauncher.exe`.
+- `Package.ps1`: `build/portable-be1fae28/ProjectLauncher.exe` (318 MB), con las comprobaciones de motor, arranque y mando correctas.
+- Esquema 31.
 
 ## Notas técnicas de la fase 8
 
@@ -113,7 +120,7 @@ Independientes, sin credenciales, pendientes de priorizar:
 
 ## Cambios sin confirmar
 
-Ninguno al cierre de la fase 8. Revisar `git status` al empezar.
+Ninguno al cierre de la fase 9. Revisar `git status` al empezar.
 
 ## Cómo retomar
 
@@ -126,7 +133,8 @@ Ninguno al cierre de la fase 8. Revisar `git status` al empezar.
 ## Archivos clave
 
 - Núcleo, en `src/ProjectLauncher.Core/`:
-  - `LauncherDatabase.cs`: migraciones (esquema 30).
+  - `LauncherDatabase.cs`: migraciones (esquema 31).
+  - `GameVideos.cs`: vídeos por juego, clasificador, búsqueda, calidad y preferencias de vídeo.
   - `LauncherBackups.cs`: Reset y respaldos.
   - `LibraryStore.cs`: biblioteca.
   - `ResourceStore.cs`: recursos y `OpenManual`.

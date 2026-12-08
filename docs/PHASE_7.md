@@ -44,4 +44,4 @@ XMB. Requisitos de origen: [INTERFACE_XMB.md](INTERFACE_XMB.md), [MODELS_3D.md](
   - Movimiento reducido.
 - F7-10:
   - La parte de música quedó cerrada en la fase 8 ([PHASE_8.md](PHASE_8.md), F8-12): categorías, reproductor y visualizadores.
-  - La parte de vídeo depende de la fase 9.
+  - La parte de vídeo quedó cerrada en la fase 9 ([PHASE_9.md](PHASE_9.md), F9-08): categoría Vídeos, vídeo integrado o a pantalla completa, verificado también con YouTube real.

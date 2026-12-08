@@ -19,4 +19,4 @@ La fase 7 ([PHASE_7.md](PHASE_7.md)) completó el resto:
 - Personalización de colores y fondo.
 - Movimiento reducido.
 
-Las categorías de música y vídeo llegarán con las fases 8 y 9.
+Las categorías de música llegaron con la fase 8. La fase 9 ([PHASE_9.md](PHASE_9.md)) añade la categoría Vídeos: los vídeos de cada juego, con su miniatura, que se reproducen integrados en la zona de presentación o a pantalla completa. Opciones › Vídeos… reproduce los de un juego desde su categoría.

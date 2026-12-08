@@ -470,3 +470,27 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - **Portable:** `Package.ps1` generó `build/portable-ab9b5fe4`, que pasa las comprobaciones de motor, arranque y mando.
 - **Aviso:** el controlador AMD a veces falla al cerrar Godot tras completar la regresión (0xC0000409 en `amdxx64.dll`). Se reprodujo también sin cambios en 9fa358a; ver TECHNICAL_PENDING.
 - **Fase 8 cerrada.** No se empezó la fase 9, por indicación del usuario.
+
+### 2026-12-07 · Fase 9: vídeos (F9-01 a F9-12). Cierre
+
+- **Núcleo (a637c5f, esquema 31):**
+  - `GameVideos.cs`: vídeos por juego (tráiler, anuncio, entrevista, documental, diario de desarrollo, otro), clasificador y exclusión de gameplay.
+  - Consultas en el idioma del programa, búsqueda con yt-dlp `ytsearch` sin clave de API, calidad automática y preferencias por perfil.
+  - `VlcVideoDecoder` (LibVLC a RGBA y PCM, sonido separado con `:input-slave`), `LocalStreamProxy` y `SyntheticVideo`.
+- **Interfaz (96d59c4):**
+  - Gestión desde la ficha: búsqueda con vista previa y confirmación, enlace manual, archivo local, tipo, título, descarga y quitar.
+  - Reproductor en ventana o a pantalla completa en la Cuadrícula, integrado en la XMB (categoría Vídeos, cierra F7-10) y en el TV del Librero, con cámara de frente y estilos moderno, LCD, CRT y madera con efectos.
+  - La música se pausa durante el vídeo.
+- **Verificación (40cb8e1):** comprobación real en `YouTubeLive.ps1` y más cobertura del reproductor en la regresión (+10 s, arrastrar la posición, doble clic, enlace que parece gameplay).
+- **Pruebas simuladas, sin red:** `Test.ps1 -Desktop` pasa 187/187 pruebas .NET (35 de `VideoTests`), sin avisos, y la regresión de mando sin ventana y en escritorio.
+- **Pruebas reales contra YouTube** (`YouTubeLive.ps1`, tráiler de Sintel de Blender, CC BY):
+  - Búsqueda con exclusión de gameplay (15 de 15 excluidos en una búsqueda de walkthrough) y sin duplicados.
+  - Streaming a 546p con sonido y pausa de la música, pausa, reanudación y salto; cierre al terminar y medida de velocidad para la calidad automática.
+  - Reproducción integrada en la XMB y en el TV del Librero.
+  - Descarga de la imagen de 1080p y el sonido M4A sin unir ni recodificar, reproducción sin conexión, error explicado sin conexión, y quitar el vídeo borra la copia.
+- **Correcciones que salieron de la prueba real** (todas en la propia comprobación, no en el launcher):
+  - Los tutoriales de primer uso tapaban el reproductor.
+  - La ventana headless de 64 px invalidaba la comparación de tamaños.
+  - Confirmar debía enviarse como tecla real.
+- **Portable:** `Package.ps1` generó `build/portable-be1fae28`, con las comprobaciones de motor, arranque y mando correctas; también pasa la verificación real de YouTube.
+- **Pendiente:** la validación visual del TV y del reproductor por el usuario, y Windows 10. La fase 10 no se empezó, por indicación del usuario.

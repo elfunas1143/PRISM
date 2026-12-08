@@ -19,7 +19,7 @@
 - Modelos GLB artísticos (F5-08): el cargador, el PBR y las animaciones están verificados con un modelo propio. Faltan modelos de calidad artística con licencia compatible y evaluar su calidad, junto con los paquetes comunitarios seguros (fases 11 y 12).
 
 - XMB (fase 7):
-  - La categoría de vídeo depende de la fase 9. La música quedó resuelta en la fase 8, incluidos FLAC, M4A y AAC.
+  - La categoría de vídeo quedó resuelta en la fase 9. La música quedó resuelta en la fase 8, incluidos FLAC, M4A y AAC.
   - Falta la validación visual del usuario de la presentación 3D y de las ondas en pantalla completa: las capturas automáticas son de 640 × 360.
 - Biblioteca musical (fase 8):
   - **F8-13 y F8-14, YouTube y bandas sonoras: verificados contra YouTube real el 2026-12-07** (`scripts/YouTubeLive.ps1`, sin ventana, en escritorio y en el portable; detalle en PHASE_8). Queda:
@@ -36,3 +36,11 @@
   - **Modelos de la tornamesa:** los oficiales o comunitarios llegarán con los paquetes de la fase 11.
   - **Descarga automática de arte y metadatos musicales:** pendiente de un proveedor con licencia o credenciales (por ejemplo, MusicBrainz y Cover Art Archive), que habrá que evaluar.
   - **Validación visual del usuario:** el mueble de vinilos, la tornamesa animada y los visualizadores en pantalla completa.
+
+- Vídeos (fase 9), verificados el 2026-12-07 con pruebas automáticas, la regresión de mando y YouTube real (detalle en PHASE_9). Queda:
+  - **Validación visual del usuario en pantalla completa:** los cuatro estilos del TV y sus efectos (curvatura, líneas de barrido, fósforo, aspecto y encendido), el reproductor en ventana y el vídeo integrado en la XMB. Las capturas automáticas son pequeñas.
+  - **Modelos GLB del TV**, oficiales o de la comunidad: con los recursos de la fase 11.
+  - **Windows 10:** todo se verificó en Windows 11.
+  - **Calidad:** el streaming pide H.264. Si un vídeo no lo ofrece en la altura pedida, se usa otro códec que LibVLC también decodifica (VP9 o AV1), con más carga de CPU. La reproducción de AV1 a 1080p no se probó en equipos lentos.
+  - **Los archivos locales se refieren sin copiarse:** si se mueven, el vídeo avisa de que falta y se puede quitar.
+  - **Antes de una distribución pública:** el reproductor propio sustituye al oficial de YouTube, y la descarga de vídeos para uso personal van contra los términos del servicio. Hay que reevaluarlas, junto con los derechos del contenido.

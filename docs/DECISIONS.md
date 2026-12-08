@@ -1,6 +1,21 @@
 # Registro inicial de decisiones
 Las especificaciones funcionales de los documentos son la línea base acordada; las opciones señaladas como propuestas o pendientes no son aprobaciones definitivas. Últimas decisiones: nombre provisional (Project Launcher elegido por planificación), uso personal y posible publicación, código abierto, autonomía de Codex salvo necesidad, funcionalidad antes de pulido, ES/EN. Tres interfaces iniciales, biblioteca compartida, varios perfiles locales, modo consola reversible. Modelos por formato físico equivalente, no por consola; distintos formatos propios y ediciones especiales específicas. Soundtracks y álbumes separados incluso en estadísticas, playlists mixtas permitidas. Excluir gameplays. YouTube oculto para música y offline solicitados pero no resueltos; video respeta reproductor oficial. Tecnologías propuestas delegadas a Codex para validación. Licencia de código y distribución exacta pendientes. Registrar nuevas decisiones con fecha, motivo, alcance y archivos afectados; no borrar historial.
 
+## 2026-12-07 · Vídeos de la fase 9
+
+El usuario pidió continuar hasta terminar la fase 9. Su autorización de YouTube para uso personal («no me importa si va en contra de las políticas») y la confirmación de las descargas offline del 2026-12-05 se extienden a los vídeos:
+- **Reproductor propio, no el oficial:** los vídeos se reproducen con LibVLC a partir de los enlaces que resuelve yt-dlp. La especificación pedía «respetar el reproductor oficial», pero el reproductor incrustado de YouTube no puede dibujarse en el TV 3D con efectos ni integrarse en la XMB. Esto sustituye la nota «video respeta reproductor oficial» del registro inicial, solo para uso personal. Hay que reevaluarlo antes de una distribución pública.
+- **Sin FFmpeg:** se pide H.264 con AAC hasta la altura elegida. Si YouTube sirve la imagen y el sonido por separado, se reproducen juntos (`:input-slave`) y se guardan como dos archivos, sin unirlos ni recodificarlos.
+- **Calidad automática:** el servidor local mide la velocidad real de cada vídeo por streaming y el siguiente elige 360p, 480p, 720p o 1080p (720p antes de la primera medida). En las preferencias de vídeo se puede fijar una calidad.
+- **Gameplays:** se excluyen de toda búsqueda. Un enlace manual que lo parece se añade solo tras una segunda confirmación, porque añadirlo es una elección explícita del usuario.
+- **Dónde se reproduce:**
+  - Desde la gestión de la ficha: ventana o pantalla completa, según la preferencia de la Cuadrícula.
+  - En la XMB, desde su categoría Vídeos u Opciones: integrado.
+  - En el Librero, desde el botón Vídeos del panel u Opciones: en el TV.
+- **TV del Librero (propuesta por validar):** cuatro estilos dibujados con primitivas y efectos activables. Los modelos GLB oficiales o de la comunidad llegarán con los recursos de la fase 11.
+- **Contenido de prueba real:** el tráiler de «Sintel», de Blender Foundation. La película es CC BY 3.0 según su publicación en durian.blender.org; el campo de licencia de YouTube está vacío para ese vídeo.
+Archivos: `GameVideos.cs`, `SyntheticVideo.cs`, `YouTubeMusic.cs`, `LauncherDatabase.cs` (esquema 31), `LauncherBackups.cs`, `VlcVideoDecoder.cs`, `LocalStreamProxy.cs`, `RangedHttpStream.cs`, `LauncherVideo.cs`, `LauncherMusic.cs`, `ProfilesScreen.Videos.cs`, `ProfilesScreen.ShelfTelevision.cs`, `ProfilesScreen.Shelf.cs`, `ProfilesScreen.Xmb.cs`, `ProfilesScreen.Grid.cs`, `ProfilesScreen.Metadata.cs` y `ProfilesScreen.YouTubeLive.cs`.
+
 ## 2026-12-07 · YouTube con yt-dlp (F8-13)
 
 El usuario indicó: «no me importa si va en contra de las políticas, realízalo». Se implementa F8-13 para uso personal:
