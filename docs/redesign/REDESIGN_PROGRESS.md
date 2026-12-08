@@ -43,7 +43,7 @@ Detalle, pruebas y limitaciones en [R1.md](R1.md).
 | Pruebas: `Test.ps1 -Desktop` | 230/230 .NET, motor, regresión sin ventana y en escritorio, Windows y WebView2 correctos |
 | Portable `build/portable-68277225` y capturas `screenshots/R1` | Hecho |
 
-Commits: `491084d` (user-data y migración), `797f167` (estructura, navegación, ventanas y foco), `4ac8542` (estilos, tarjeta del Librero y capturas), `461218e` (mensaje de protección), más la documentación.
+Commits: `491084d` (user-data y migración), `797f167` (estructura, navegación, ventanas y foco), `4ac8542` (estilos, tarjeta del Librero y capturas), `461218e` (mensaje de protección) y `065c862` (documentación).
 
 ## R2 a R18
 

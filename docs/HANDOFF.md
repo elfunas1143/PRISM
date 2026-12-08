@@ -11,7 +11,7 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - `Test.ps1 -Desktop`: 230/230 .NET, motor, regresión de mando sin ventana y en escritorio (incluidas las resoluciones), Windows y WebView2 correctos.
   - Portable `build/portable-68277225/ProjectLauncher.exe`: arranque, motor y regresión correctos; resuelve `user-data` sin copiar datos.
   - Capturas de R1 en `docs/redesign/screenshots/R1/`.
-- **Commits de R1:** `491084d`, `797f167`, `4ac8542`, `461218e` y el de documentación. Sin push.
+- **Commits de R1:** `491084d`, `797f167`, `4ac8542`, `461218e` y `065c862` (documentación). Sin push.
 - **Tarea en desarrollo:** ninguna.
 - **Siguiente tarea exacta:** esperar la revisión de R1 y la autorización y especificaciones de R2 (menú universal y ventanas flotantes).
 - **Datos reales del usuario:**
