@@ -1800,6 +1800,22 @@ public partial class ProfilesScreen
             await PlayerPress("VideoToggle");
             Require(_video.Playing, "and resumes");
             await PlayerPress("VideoBack10");
+            Require(_video.PositionMs < 1500, $"10 s back returns to the start ({_video.PositionMs} ms)");
+            // The mouse: dragging the position, a click pauses, a double click toggles full screen.
+            var bar = InPlayer<HSlider>("VideoProgress");
+            bar.EmitSignal(Slider.SignalName.DragStarted);
+            bar.Value = 0.6;
+            bar.EmitSignal(Slider.SignalName.DragEnded, true);
+            await Until(() => _video.PositionMs >= 1500, 40);
+            Require(_video.PositionMs >= 1500, $"dragging the position bar seeks ({_video.PositionMs} ms of {_video.LengthMs})");
+            var surface = InPlayer<TextureRect>("VideoPicture");
+            surface.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, DoubleClick = true });
+            await Frame();
+            Require(frame.Size.X >= viewport.X - 1, "a double click on the picture goes full screen");
+            surface.EmitSignal(Control.SignalName.GuiInput, new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, DoubleClick = true });
+            await Frame();
+            Require(frame.Size.X < viewport.X * 0.9f, "and another returns to the window");
+            await PlayerPress("VideoForward10");
             await Until(() => Player() is null, 160);
             Require(Player() is null && !_video.Active && Find<Button>("VideoPlay").HasFocus(), "at the end the player closes and returns where it was opened");
             await Until(() => album is null || _music.Playing);
@@ -1846,6 +1862,24 @@ public partial class ProfilesScreen
             await Press("VideoRemove");
             await Apply(Dialog("VideoRemoveConfirm"));
             Require(_database.Videos.Get(localId) is null, "a video is removed individually");
+
+            // A manual link that looks like gameplay is added only after a second confirmation.
+            int before = _database.Videos.List(game.Id).Count;
+            await Press("VideoAddLink");
+            var linkDialog = Dialog("VideoLinkDialog");
+            FindChildrenIn<LineEdit>(linkDialog).Single(field => field.Name == "VideoLinkField").Text = "https://www.youtube.com/watch?v=SmokeGplay1";
+            var linkStatus = FindChildrenIn<Label>(linkDialog).Single(label => label.Name == "VideoLinkStatus");
+            await Apply(linkDialog);
+            await Until(() => linkStatus.Text.Contains("gameplay", StringComparison.Ordinal));
+            Require(linkStatus.Text.Contains("gameplay", StringComparison.Ordinal) && _database.Videos.List(game.Id).Count == before,
+                "a manual link that looks like gameplay asks for confirmation");
+            await Apply(linkDialog);
+            await Until(() => _database.Videos.List(game.Id).Count == before + 1);
+            var linked = _database.Videos.List(game.Id).SingleOrDefault(video => video.YouTubeId == "SmokeGplay1");
+            Require(linked is not null && (!IsInstanceValid(linkDialog) || !linkDialog.Visible), "a second Add keeps it because the user chose it");
+            await Press("VideoRemove");
+            await Apply(Dialog("VideoRemoveConfirm"));
+            Require(_database.Videos.Get(linked!.Id) is null, "the linked video is removed again");
 
             // Changing the kind.
             list = Find<ItemList>("VideoList");
@@ -3257,6 +3291,8 @@ public partial class ProfilesScreen
                      "entries": [{"id": "SmokeTrack3", "title": "Title Screen", "duration": 2, "channel": "Smoke Composer - Topic"},
                                  {"id": "SmokeTrack4", "title": "Overworld", "duration": 2, "channel": "Smoke Composer - Topic"}]}
                     """;
+            if (url.Contains("SmokeGplay1", StringComparison.Ordinal))
+                return """{"id": "SmokeGplay1", "title": "Smoke Quest 100% walkthrough part 1", "duration": 2400, "channel": "Smoke Player"}""";
             if (url.Contains("PLsmokefanlist", StringComparison.Ordinal))
                 return """
                     {"_type": "playlist", "title": "Smoke Quest OST piano covers", "channel": "Fan Pianist",

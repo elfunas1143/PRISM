@@ -185,6 +185,8 @@ public partial class ProfilesScreen
             Need(unavailable.Contains("unavailable", StringComparison.OrdinalIgnoreCase) || unavailable.Contains("not available", StringComparison.OrdinalIgnoreCase)
                 || unavailable.Contains("does not exist", StringComparison.OrdinalIgnoreCase), $"an unavailable video is explained (with the connection back): {unavailable}");
 
+            await CheckLiveVideos(profile, tool, offline);
+
             GD.Print("PROJECT_LAUNCHER_YOUTUBE_LIVE_OK");
         }
         catch (Exception error)
@@ -196,5 +198,161 @@ public partial class ProfilesScreen
             YouTubeBackendOverride = null;
             GetTree().Quit();
         }
+    }
+
+    /// <summary>
+    /// Phase 9 against the real YouTube: the trailer of Blender Foundation's open movie "Sintel" (CC BY 3.0, published by
+    /// the Blender Foundation at durian.blender.org; YouTube's own licence field is empty for it).
+    /// </summary>
+    private async Task CheckLiveVideos(LauncherProfile profile, string tool, IReadOnlyDictionary<string, string> offline)
+    {
+        const string Sintel = "HOfdboHvshg", SintelFilm = "eRsGyueVLvQ";
+        // The tutorials of first use are covered by the controller regression; here they would sit over the player.
+        foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
+            _store.CompleteTutorial(profile.Id, type);
+        foreach (var popup in GetChildren().OfType<PopupPanel>().Where(panel => panel.Visible))
+            popup.Hide();
+        static void Ok(string text) => GD.Print($"LIVE OK: {text}");
+        static void Need(bool passed, string text)
+        {
+            if (!passed)
+                throw new InvalidOperationException($"Live check failed: {text}");
+            Ok(text);
+        }
+        async Task Until(Func<bool> condition, double seconds)
+        {
+            for (double waited = 0; waited < seconds && !condition(); waited += 0.1)
+                await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        }
+        async Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
+        CanvasLayer? Player() => GetChildren().OfType<CanvasLayer>().SingleOrDefault(layer => layer.Name == "VideoPlayerLayer" && !layer.IsQueuedForDeletion());
+        float VideoPeak() => Math.Max(AudioServer.GetBusPeakVolumeLeftDb(AudioServer.GetBusIndex(LauncherVideo.Bus), 0),
+            AudioServer.GetBusPeakVolumeRightDb(AudioServer.GetBusIndex(LauncherVideo.Bus), 0));
+        async Task Choose(string dialogName)
+        {
+            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == dialogName && panel.Visible);
+            FindChildrenIn<OptionButton>(dialog).Single().Select(0);
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.2);
+        }
+
+        _library.Import(new GameImport(GameSource.Cloud, "https://example.test/sintel-fixture", "Cloud", Title: "Sintel"));
+        var film = _library.ListAll(profile.Id).Single(entry => entry.Title == "Sintel");
+
+        // Search: the trailer is found and classified; gameplay is left out of a real search.
+        var search = new VideoSearch(YouTube.Backend);
+        var found = await search.SearchAsync("Sintel trailer Blender Foundation", LauncherLanguage.Spanish, 15);
+        var trailer = found.Candidates.FirstOrDefault(candidate => candidate.Id == Sintel);
+        Need(trailer is { Kind: VideoKind.Trailer, DurationMs: > 40_000 }, $"video search: {found.Candidates.Count} result(s); the trailer is found and classified: \"{trailer?.Title}\" by {trailer?.Channel}, {trailer?.DurationMs / 1000} s");
+        var gameplay = await search.SearchAsync("Chrono Trigger gameplay walkthrough", LauncherLanguage.Spanish, 15);
+        Need(gameplay.ExcludedGameplay > 0 && gameplay.Candidates.All(candidate => !VideoClassifier.IsGameplay(candidate.Title, candidate.DurationMs ?? 0)),
+            $"a real search leaves gameplay out: {gameplay.ExcludedGameplay} excluded, {gameplay.Candidates.Count} kept ({string.Join(" | ", gameplay.Candidates.Take(3).Select(candidate => candidate.Title))})");
+        byte[]? thumbnail = await YouTube.Backend.ImageAsync(trailer!.Thumbnail!, CancellationToken.None);
+        Need(thumbnail is { Length: > 1000 }, $"the thumbnail is downloaded ({thumbnail?.Length} bytes)");
+        long videoId = _database.Videos.Add(film.Id, trailer.Title, trailer.Kind, trailer.Source, trailer.Channel, trailer.DurationMs ?? 0, thumbnail);
+        Need(_database.Videos.Add(film.Id, trailer.Title, trailer.Kind, trailer.Source) == videoId, "adding the same video again does not duplicate it");
+
+        // Streaming in the Grid window, with the music paused meanwhile.
+        ShowGrid(profile);
+        await Wait(0.5);
+        var songs = _database.Music.Albums().SelectMany(album => _database.Music.Tracks(album.Id)).Where(track => !YouTubeLinks.IsStream(track.Path)).Take(3).ToArray();
+        _music.Play([.. songs.Select(track => track.Id)]);
+        await Until(() => _music.Playing && _music.PositionMs > 1000, 15);
+        int asked = _database.GetVideoPreferences(profile.Id).Height;
+        PlayVideo(profile, _database.Videos.Get(videoId)!, VideoSurface.Window, null);
+        float peak = -80;
+        for (double waited = 0; waited < 40 && !(_video.FramesShown > 60 && _video.PositionMs > 5000); waited += 0.1)
+        {
+            await Wait(0.1);
+            peak = Math.Max(peak, VideoPeak());
+        }
+        var (width, height) = _video.Size;
+        Need(_video.Playing && _video.FramesShown > 60 && _video.PositionMs > 5000 && !_video.Local && height > 0 && _video.Height <= asked,
+            $"the trailer streams: {width}×{height}, {_video.Height}p for {asked}p asked, {_video.FramesShown} frames by {_video.PositionMs / 1000.0:0.0} s, {_video.MeasuredBitsPerSecond / 1e6:0.0} Mbit/s measured");
+        Need(peak > -40, $"its sound plays on the video bus (peak {peak:0.0} dB)");
+        Need(!_music.Playing && _music.Suspended, "the music pauses while the video plays");
+        _video.Pause();
+        long paused = _video.PositionMs;
+        await Wait(1);
+        Need(!_video.Playing && Math.Abs(_video.PositionMs - paused) < 300, "pause holds the video");
+        _video.Resume();
+        await Wait(1.5);
+        Need(_video.Playing && _video.PositionMs > paused + 500, "resume continues the stream");
+        _video.Seek(40_000);
+        await Until(() => _video.PositionMs > 41_000, 15);
+        Need(_video.PositionMs is > 40_000 and < 50_000, $"seeking jumps within the stream ({_video.PositionMs / 1000.0:0.0} s)");
+        await Until(() => Player() is null, 30);
+        Need(Player() is null && !_video.Active, "at its end the player closes by itself");
+        await Until(() => _music.Playing, 10);
+        Need(_music.Playing, "the music continues after the video");
+        double measured = _database.GetVideoPreferences(profile.Id).MeasuredBitsPerSecond;
+        Need(measured > 0, $"the connection speed is kept for the automatic quality: {measured / 1e6:0.0} Mbit/s → {VideoQuality.Describe(_database.GetVideoPreferences(profile.Id).Height)}");
+        _music.Pause();
+
+        // XMB: inside the layout.
+        ShowXmb(profile, XmbVideosKey, videoId);
+        await Wait(0.5);
+        // A fresh profile sees the XMB tutorial first; close it like the user would before choosing a video.
+        await Wait(0.6);
+        foreach (var popup in GetChildren().OfType<PopupPanel>().Where(panel => panel.Visible))
+            popup.Hide();
+        await Wait(0.2);
+        FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbNavigation").GrabFocus();
+        await Wait(0.1);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true });
+        await Wait(0.05);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
+        await Until(() => _video.FramesShown > 30, 30);
+        Need(Player() is not null, "Confirm on a video of the XMB category opens the player");
+        var frame = FindChildrenIn<PanelContainer>(Player()!).Single(panel => panel.Name == "VideoFrame");
+        var stage = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbStage").GetGlobalRect();
+        var backdrop = FindChildrenIn<ColorRect>(Player()!).Single(rect => rect.Name == "VideoBackdrop");
+        Need(_video.FramesShown > 30 && Math.Abs(frame.GetGlobalRect().Position.X - stage.Position.X) < 2 && !backdrop.Visible,
+            $"the XMB streams the trailer inside its layout (frame {frame.GetGlobalRect()}, stage {stage}, {_video.FramesShown} frames)");
+        _back!();
+        await Wait(0.3);
+
+        // Shelf: on the television.
+        ShowShelf(profile, film.Platform, film.Id);
+        await Wait(0.6);
+        foreach (var popup in GetChildren().OfType<PopupPanel>().Where(panel => panel.Visible))
+            popup.Hide();
+        await Wait(0.2);
+        FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfVideos").EmitSignal(BaseButton.SignalName.Pressed);
+        await Wait(0.2);
+        await Choose("VideoPicker");
+        await Until(() => _video.FramesShown > 30, 30);
+        await Wait(0.3);
+        var screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
+        Need(_video.FramesShown > 30 && ((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("has_picture").AsBool(), "the Shelf television streams the trailer");
+        _back!();
+        await Wait(0.3);
+
+        // Offline copy through the management screen: picture and sound kept as YouTube serves them.
+        ShowGameVideos(profile, film, () => ShowGrid(profile), videoId);
+        await Wait(0.2);
+        FindChildrenIn<Button>(_content).Single(button => button.Name == "VideoDownload").EmitSignal(BaseButton.SignalName.Pressed);
+        await Until(() => _database.Videos.Get(videoId)!.Downloaded, 180);
+        var saved = _database.Videos.Get(videoId)!;
+        Need(saved.Downloaded, $"the trailer is downloaded: {Path.GetFileName(saved.VideoFile)} ({new FileInfo(saved.VideoFile!).Length / 1_048_576.0:0.0} MB)"
+            + (saved.AudioFile is { } audio ? $" + {Path.GetFileName(audio)} ({new FileInfo(audio).Length / 1024.0:0} KB), not merged nor re-encoded" : " with its own sound"));
+        await Wait(0.5);
+        Need(FindChildrenIn<Label>(_content).Single(label => label.Name == "VideoListStatus").Text.Contains("sin conexión", StringComparison.Ordinal), "the download is reported");
+
+        // Without a connection: the copy plays; a streamed video explains the problem.
+        YouTubeBackendOverride = new YtDlpBackend(tool, YouTubeHttp, YtDlpBackend.DenoPath(_dataDirectory), offline);
+        PlayVideo(profile, saved, VideoSurface.Window, null);
+        await Until(() => _video.FramesShown > 30, 20);
+        Need(_video.Local && _video.FramesShown > 30, $"the downloaded trailer plays without a connection ({_video.Size.Width}×{_video.Size.Height})");
+        _back!();
+        long streamed = _database.Videos.Add(film.Id, "Sintel", VideoKind.Other, YouTubeLinks.TrackPath(SintelFilm));
+        PlayVideo(profile, _database.Videos.Get(streamed)!, VideoSurface.Window, null);
+        await Until(() => _video.Error is not null, 60);
+        Need(_video.Error is { Length: > 0 }, $"a streamed video without a connection explains the problem: {_video.Error}");
+        _back!();
+        YouTubeBackendOverride = null;
+        foreach (var video in _database.Videos.List(film.Id))
+            DeleteVideoFiles(_database.Videos.Remove(video.Id));
+        Need(!File.Exists(saved.VideoFile), "removing the video deletes its downloaded copy");
     }
 }
