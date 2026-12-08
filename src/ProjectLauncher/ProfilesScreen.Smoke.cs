@@ -1942,6 +1942,8 @@ public partial class ProfilesScreen
             string[] toolbarNames = ["InterfaceDetails", "InterfaceMusic", "InterfaceUniversal", "ShelfOptionsButton", "XmbOptionsButton"];
             string[] universalItems = ["UniversalSearch", "UniversalLibrary", "UniversalMusic", "UniversalInterfaceOptions", "UniversalInterface",
                 "UniversalUser", "UniversalApps", "UniversalAudio", "UniversalMonitor", "UniversalSettings", "UniversalDesktop", "UniversalExit"];
+            Require(Enum.GetValues<StyleScope>().Select(scope => LauncherStyles.For(scope).Background).Distinct().Count() == 4,
+                "the Grid, Shelf, XMB and universal styles are independent");
             foreach (var (type, show) in new (LauncherInterface, Action)[]
             {
                 (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile))
@@ -1973,6 +1975,8 @@ public partial class ProfilesScreen
                         || button.Text == T("Rendimiento", "Performance")),
                     $"the universal menu hides the suspended community content and performance monitor in {type}");
                 Require(_windowLayer.Active == menu && HintText.Contains(T("Cerrar", "Close")), $"the hints follow the open window in {type}");
+                Require(_display.HighContrast || menu.Theme.GetStylebox("panel", "PopupPanel") is StyleBoxFlat { } panel
+                    && panel.BgColor == LauncherStyles.For(StyleScope.Universal).Panel, $"the universal menu keeps the universal style over {type}");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(_interfaceBrowser == browser && Dialog("UniversalMenu").Visible, $"the search shortcut does not act under the universal menu in {type}");
                 await Close("UniversalMenu");

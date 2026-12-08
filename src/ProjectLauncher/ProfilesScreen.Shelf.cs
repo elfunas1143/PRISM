@@ -127,8 +127,10 @@ public partial class ProfilesScreen
         var info = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         panel.AddChild(info);
         var title = new Label { Name = "ShelfSelectedTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(260, 0) };
-        var platformLabel = new Label { Name = "ShelfSelectedPlatform", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        var facts = new Label { Name = "ShelfSelectedFacts", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        // Wrapped labels measure their height at their current width: with the title's width from the start, the card
+        // does not grow tall before the first layout.
+        var platformLabel = new Label { Name = "ShelfSelectedPlatform", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(260, 0) };
+        var facts = new Label { Name = "ShelfSelectedFacts", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(260, 0) };
         // A screen reader describes the shelf with the selected game, its format and its facts.
         Callable.From(() =>
         {
