@@ -154,8 +154,6 @@ public partial class ProfilesScreen
     /// <summary>The material of a shell, from how the real object is made.</summary>
     private static StandardMaterial3D ShellMaterial(Color color, ShellKind kind, bool contrast)
     {
-        if (contrast)
-            return new StandardMaterial3D { AlbedoColor = color.Luminance > 0.5f ? Colors.White : Colors.Black, Roughness = 0.6f };
         var material = new StandardMaterial3D { AlbedoColor = color };
         switch (kind)
         {
@@ -190,6 +188,9 @@ public partial class ProfilesScreen
                 material.MetallicSpecular = 0.5f;
                 break;
         }
+        // High contrast keeps the finish of the material and only reduces its colour to black or white.
+        if (contrast)
+            material.AlbedoColor = new Color(color.Luminance > 0.5f ? Colors.White : Colors.Black, material.AlbedoColor.A);
         return material;
     }
 
