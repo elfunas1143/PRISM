@@ -852,7 +852,12 @@ public partial class ProfilesScreen
                 if (included is not null)
                     PlayIncluded(included, true);
                 else
+                {
+                    // Lifted out of a box, the item would leave the top of the view: the camera steps back meanwhile.
+                    if (ExitOf(node).Y > 0.15f)
+                        CameraTo(distance * zoom * 1.45f, 0.4);
                     heldMotion = Animate(node, "position", node.Position + ExitOf(node), 0.4, 0, Tween.TransitionType.Cubic, Tween.EaseType.Out);
+                }
             });
             // After a model's own extraction animation the item rests a moment where the animation left it.
             wait += included is null ? Pace(0.42) : Pace(included.GetAnimation(included.GetAnimationList()[0]).Length + 0.3);
@@ -1238,9 +1243,9 @@ public partial class ProfilesScreen
     private static void Quad(Node3D parent, string name, Texture2D texture, Vector2 size, Vector3 position, Vector3 rotation, bool transparent)
     {
         using var mesh = new QuadMesh { Size = size };
-        using var material = new StandardMaterial3D { AlbedoTexture = texture, Roughness = 0.55f };
-        if (transparent)
-            material.Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor;
+        // Cropped to the surface's proportion, never stretched (R4.2).
+        var material = PrintMaterial(texture, transparent, size);
+        material.Roughness = 0.55f;
         parent.AddChild(new MeshInstance3D { Name = name, Mesh = mesh, MaterialOverride = material, Position = position, RotationDegrees = rotation });
     }
 

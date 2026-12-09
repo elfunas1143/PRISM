@@ -598,6 +598,12 @@ public sealed class LauncherDatabase
             WHERE format = 'ps1-pal';
         UPDATE OR IGNORE package_choices SET slot = 'model:cd-jewel' WHERE slot = 'model:ps1-pal';
         DELETE FROM package_choices WHERE slot = 'model:ps1-pal';
+        """,
+        // R4.2: the European DS case is retired the same way; its games keep the DS case.
+        """
+        UPDATE game_physical_formats SET format = 'ds-case' WHERE format = 'ds-eu';
+        UPDATE OR IGNORE package_choices SET slot = 'model:ds-case' WHERE slot = 'model:ds-eu';
+        DELETE FROM package_choices WHERE slot = 'model:ds-eu';
         """
     ];
 

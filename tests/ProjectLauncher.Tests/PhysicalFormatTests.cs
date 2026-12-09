@@ -92,7 +92,6 @@ public sealed class PhysicalFormatTests : IDisposable
         PhysicalFormat Get(string key) => PhysicalFormats.Find(key)!;
         // Sizes from the references: DS and 3DS cases are taller than wide, 3DS is thinner, Europe's DS case thicker.
         Assert.Equal((122f, 135f, 15f), (Get("ds-case").Width, Get("ds-case").Height, Get("ds-case").Depth));
-        Assert.Equal(20f, Get("ds-eu").Depth);
         Assert.Equal(12f, Get("3ds-case").Depth);
         Assert.Equal((104f, 170f, 10f), (Get("switch-case").Width, Get("switch-case").Height, Get("switch-case").Depth));
         Assert.Equal((107f, 149f, 17f), (Get("gamecube-jp").Width, Get("gamecube-jp").Height, Get("gamecube-jp").Depth));
@@ -115,7 +114,8 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Null(PhysicalFormats.Find(PhysicalFormats.RetiredPalJewel));
         Assert.Equal(PhysicalTemplate.CardboardBox, PhysicalFormats.Find("ps1-longbox")!.Template);
         Assert.Equal("gamecube-jp", Format("GameCube", "Japón", ""));
-        Assert.Equal("ds-eu", Format("DS", "Europe", ""));
+        Assert.Equal("ds-case", Format("DS", "Europe", ""));
+        Assert.Equal("ds-case", PhysicalFormats.Current(PhysicalFormats.RetiredEuropeanDs, 1));
         Assert.Equal("ds-case", Format("Nintendo DS", "USA", ""));
         Assert.Equal("3ds-case", Format("Nintendo 3DS", "Europe", ""));
         Assert.Equal("gamecube-case", Format("GameCube", "PAL", ""));
@@ -146,7 +146,7 @@ public sealed class PhysicalFormatTests : IDisposable
             connection.Open();
             using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 1);
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 2);
                 transaction.Commit();
             }
             long Game(string name)

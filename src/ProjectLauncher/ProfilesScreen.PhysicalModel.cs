@@ -207,7 +207,7 @@ public partial class ProfilesScreen
                 // Cartridges, cards and UMDs sit in a moulded pocket, where the real case keeps them.
                 float spot = format.Key switch
                 {
-                    "ds-case" or "ds-eu" => -0.12f,
+                    "ds-case" => -0.12f,
                     "3ds-case" => 0.08f,
                     "switch-case" or "switch-steelbook" => 0.16f,
                     "vita-case" => 0.18f,
@@ -303,36 +303,36 @@ public partial class ProfilesScreen
             // The booklet is 120.6 mm square and sits right of the hinge strip, under the clear lid.
             var bookletSize = new Vector2(Math.Min(120.6f * Millimetre, size.X - strip - CaseWall * 2), Math.Min(120.6f * Millimetre, size.Y - CaseWall * 2 - 1 * Millimetre));
             float bookletX = size.X - CaseWall - 0.6f * Millimetre - bookletSize.X / 2;
-            // Two tabs inside the lid, at its open edge, hold the booklet.
+            // The front insert is the case's own: a printed sheet under the clear lid, with its inner page or plain paper
+            // behind. It stays in place whether the game has a manual or not (R4.2).
+            float bookletTop = half - CaseWall - 0.0003f;
+            var sheet = new Vector3(bookletX, 0, bookletTop);
+            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, bookletSize, sheet, Vector3.Zero))
+                FrontPlaceholder(hinge, bookletSize, sheet);
+            if (!Face(hinge, "Interior", ResourceKind.Interior, bookletSize, sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
+            {
+                using var paper = new QuadMesh { Size = bookletSize };
+                AddPart(hinge, "BookletPaper", paper, ShellMaterial(new Color("f2f0ea"), ShellKind.Paper, contrast), sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0));
+            }
+            // The game's manual, when it has one, is a separate booklet behind the insert with its own covers from the
+            // manual resource; it leaves the lid sideways, out from under the tabs, and the insert stays.
+            float inner = bookletTop - 0.0022f;
+            if (manual)
+            {
+                var room = bookletSize - new Vector2(1, 1) * Millimetre;
+                var booklet = AddManual(hinge, ManualSpec.Fit(room), new Vector3(bookletX, 0, inner - 0.0003f - ManualThickness / 2), Vector3.Zero);
+                exits[booklet] = new Vector3(size.X - bookletX + bookletSize.X / 2 + 0.04f, 0, -0.6f * Millimetre);
+                inner -= ManualThickness + 0.0006f;
+            }
+            // Two tabs inside the lid, at its open edge, hold the insert and the manual.
             foreach (float sign in new[] { -1f, 1f })
             {
                 using var tab = new BoxMesh { Size = new Vector3(3 * Millimetre, 14 * Millimetre, 1.2f * Millimetre) };
-                AddPart(hinge, "BookletTab", tab, clear, new Vector3(size.X - CaseWall - 1.5f * Millimetre, sign * size.Y * 0.26f, half - CaseWall - ManualThickness - 0.8f * Millimetre));
-            }
-            float bookletTop = half - CaseWall - 0.0003f;
-            if (manual)
-            {
-                // With the game's manual, the booklet is the manual: its cover is the front of the case, and it leaves
-                // the lid sideways, out from under the tabs.
-                var booklet = AddManual(hinge, ManualSpec.Fit(bookletSize), new Vector3(bookletX, 0, bookletTop - ManualThickness / 2), Vector3.Zero,
-                    FindArt(ResourceKind.FrontCover), FindArt(ResourceKind.Interior));
-                exits[booklet] = new Vector3(size.X - bookletX + bookletSize.X / 2 + 0.04f, 0, -0.6f * Millimetre);
-            }
-            else
-            {
-                // Without a manual, only the front insert: a printed sheet, with its inner page or plain paper behind.
-                var sheet = new Vector3(bookletX, 0, bookletTop);
-                if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, bookletSize, sheet, Vector3.Zero))
-                    FrontPlaceholder(hinge, bookletSize, sheet);
-                if (!Face(hinge, "Interior", ResourceKind.Interior, bookletSize, sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
-                {
-                    using var paper = new QuadMesh { Size = bookletSize };
-                    AddPart(hinge, "BookletPaper", paper, ShellMaterial(new Color("f2f0ea"), ShellKind.Paper, contrast), sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0));
-                }
+                AddPart(hinge, "BookletTab", tab, clear, new Vector3(size.X - CaseWall - 1.5f * Millimetre, sign * size.Y * 0.26f, inner - 0.6f * Millimetre - 0.0002f));
             }
 
             PlaceDiscs(root, format, size, floor, new Vector2(CaseWall * 0.4f, 0), tray, well: false, leafOpen: -140,
-                lidTray: bookletTop - (manual ? ManualThickness : 0.0016f) - 0.4f * Millimetre);
+                lidTray: inner - 1.4f * Millimetre);
             openShift = new Vector3(size.X / 2, 0, 0);
         }
 
@@ -684,7 +684,7 @@ public partial class ProfilesScreen
             var size = new Vector3(format.MediaWidth, format.MediaHeight, format.MediaDepth) * Millimetre;
             float w = size.X / 2, h = size.Y / 2;
             string key = format.Key;
-            bool n64 = key == "n64-box", ds = key is "ds-case" or "ds-eu" or "3ds-case", nx = key.StartsWith("switch", StringComparison.Ordinal);
+            bool n64 = key == "n64-box", ds = key is "ds-case" or "3ds-case", nx = key.StartsWith("switch", StringComparison.Ordinal);
             List<Vector2> outline;
             if (n64)
             {

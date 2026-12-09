@@ -83,9 +83,6 @@ public sealed class PhysicalFormats
         new("ds-case", "Caja de DS", "DS case", PhysicalTemplate.HingedCase, 122, 135, 15, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1,
             DimensionSource.Verified, KeepCase + ": Nintendo DS, América y Japón, 135 × 122 × 15 mm",
             KeepCase + ": Nintendo DS, America and Japan, 135 × 122 × 15 mm"),
-        new("ds-eu", "Caja europea de DS", "European DS case", PhysicalTemplate.HingedCase, 122, 135, 20, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1,
-            DimensionSource.Verified, KeepCase + ": Nintendo DS, Europa, 135 × 122 × 20 mm",
-            KeepCase + ": Nintendo DS, Europe, 135 × 122 × 20 mm"),
         new("3ds-case", "Caja de 3DS", "3DS case", PhysicalTemplate.HingedCase, 122, 135, 12, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1,
             DimensionSource.Verified, KeepCase + ": Nintendo 3DS, todas las regiones, 135 × 122 × 12 mm",
             KeepCase + ": Nintendo 3DS, all regions, 135 × 122 × 12 mm"),
@@ -149,7 +146,15 @@ public sealed class PhysicalFormats
     /// database). R4.2 retired the PAL PlayStation jewel case: the NTSC jewel case serves every region, and the
     /// multi-disc one when the game has more than one disc. Other keys are returned unchanged.
     /// </summary>
-    public static string Current(string key, int discs) => key == RetiredPalJewel ? discs > 1 ? "cd-jewel-multi" : "cd-jewel" : key;
+    public static string Current(string key, int discs) => key switch
+    {
+        RetiredPalJewel => discs > 1 ? "cd-jewel-multi" : "cd-jewel",
+        RetiredEuropeanDs => "ds-case",
+        _ => key
+    };
+
+    /// <summary>The European DS case, retired in R4.2: only 5 mm thicker and clear, it shares the DS case (NTSC first).</summary>
+    public const string RetiredEuropeanDs = "ds-eu";
 
     /// <summary>The PAL PlayStation jewel case, retired in R4.2 in favour of the shared jewel case.</summary>
     public const string RetiredPalJewel = "ps1-pal";
@@ -172,7 +177,6 @@ public sealed class PhysicalFormats
         }
         if (game.Source != GameSource.Rom) return Find(CodeCardKey)!;
         string region = Key(details.Region);
-        bool european = region is "europe" or "europa" or "eu" or "pal";
         var key = Proposals.FirstOrDefault(entry => entry.Platforms.Contains(platform)).Format ?? VirtualCaseKey;
         if (edition.Contains("steelbook") && key == "switch-case") key = "switch-steelbook";
         else if (edition.Contains("steelbook") && Find(key)?.Media == PhysicalMedia.Disc) key = "steelbook";
@@ -183,7 +187,6 @@ public sealed class PhysicalFormats
             else if (edition.Contains("longbox")) key = "ps1-longbox";
         }
         else if (key == "gamecube-case" && region is "japan" or "japon" or "jp" or "ntscj") key = "gamecube-jp";
-        else if (key == "ds-case" && european) key = "ds-eu";
         return Find(key)!;
     }
 

@@ -10,7 +10,7 @@ public partial class ProfilesScreen
 {
     private const string Ps1GalleryArt = "Hades";
 
-    private async Task RunPs1Gallery(string art, string output)
+    private async Task RunPs1Gallery(string art, string output, string set = "ps1")
     {
         try
         {
@@ -65,9 +65,11 @@ public partial class ProfilesScreen
                 parent.AddChild(frame);
                 var rect = new TextureRect
                 {
-                    Texture = ImageTexture.CreateFromImage(image), Size = area.Size, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    Texture = ImageTexture.CreateFromImage(image), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = cover ? TextureRect.StretchModeEnum.KeepAspectCovered : TextureRect.StretchModeEnum.KeepAspectCentered
                 };
+                // Sized only once the texture's own size no longer counts, or it would grow to the image.
+                rect.Size = area.Size;
                 frame.AddChild(rect);
                 return rect;
             }
@@ -89,11 +91,11 @@ public partial class ProfilesScreen
                 parent.AddChild(band);
             }
             // The front: the game's capsule art under a black PlayStation band, with the test stamp at the foot.
-            async Task<string> Front(string name, Vector2I size) => await Compose(name, size, root =>
+            async Task<string> Front(string name, Vector2I size, string band = "PlayStation") => await Compose(name, size, root =>
             {
                 Picture(root, capsule, new Rect2(0, 0, size.X, size.Y));
                 Band(root, new Rect2(0, 0, size.X, size.Y * 0.09f), new Color("0b0b0d"));
-                Text(root, "PlayStation", new Rect2(24, 0, size.X - 48, size.Y * 0.09f), (int)(size.Y * 0.045f), Colors.White, HorizontalAlignment.Left);
+                Text(root, band, new Rect2(24, 0, size.X - 48, size.Y * 0.09f), (int)(size.Y * 0.045f), Colors.White, HorizontalAlignment.Left);
                 Band(root, new Rect2(0, size.Y * 0.94f, size.X, size.Y * 0.06f), new Color(0, 0, 0, 0.75f));
                 Text(root, Stamp, new Rect2(0, size.Y * 0.94f, size.X, size.Y * 0.06f), (int)(size.Y * 0.026f), new Color("ffd25a"));
             });
@@ -107,10 +109,10 @@ public partial class ProfilesScreen
                 Band(root, new Rect2(0, size.Y * 0.9f, size.X, size.Y * 0.1f), new Color("0b0b0d"));
                 Text(root, Stamp, new Rect2(0, size.Y * 0.9f, size.X, size.Y * 0.1f), (int)(size.Y * 0.032f), new Color("ffd25a"));
             });
-            async Task<string> Spine(string name, Vector2I size) => await Compose(name, size, root =>
+            async Task<string> Spine(string name, Vector2I size, string mark = "PS") => await Compose(name, size, root =>
             {
                 Band(root, new Rect2(0, 0, size.Y * 2.2f, size.Y), new Color("0b0b0d"));
-                Text(root, "PS", new Rect2(0, 0, size.Y * 2.2f, size.Y), (int)(size.Y * 0.6f), Colors.White);
+                Text(root, mark, new Rect2(0, 0, size.Y * 2.2f, size.Y), (int)(size.Y * (mark.Length > 2 ? 0.42f : 0.6f)), Colors.White);
                 Picture(root, logo, new Rect2(size.Y * 2.6f, size.Y * 0.1f, size.X * 0.42f, size.Y * 0.8f), cover: false);
                 Text(root, "PRUEBA", new Rect2(size.X * 0.78f, 0, size.X * 0.2f, size.Y), (int)(size.Y * 0.42f), new Color("ffd25a"));
             }, spine: true);
@@ -129,7 +131,18 @@ public partial class ProfilesScreen
                 Text(root, Stamp, new Rect2(0, 790, 1024, 60), 26, new Color("ffd25a"));
             });
             // The manual: its cover is the front, then pages with the same game's art, and a back cover.
-            var pages = new List<string> { jewelFront };
+            // The manual has its own cover, distinct from the case's front insert (R4.2).
+            var pages = new List<string>
+            {
+                await Compose("manual-cover", new Vector2I(1024, 1024), root =>
+                {
+                    Band(root, new Rect2(0, 0, 1024, 1024), new Color("15161a"));
+                    Picture(root, hero, new Rect2(0, 0, 1024, 620));
+                    Picture(root, logo, new Rect2(212, 650, 600, 170), cover: false);
+                    Text(root, "MANUAL DE INSTRUCCIONES", new Rect2(0, 830, 1024, 70), 44, Colors.White);
+                    Text(root, Stamp, new Rect2(0, 940, 1024, 60), 24, new Color("ffd25a"));
+                })
+            };
             for (int page = 2; page <= 5; page++)
             {
                 int number = page;
@@ -195,11 +208,12 @@ public partial class ProfilesScreen
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
             int shot = 0;
+            string prefix = "r42";
             async Task Snap(string name)
             {
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var image = GetViewport().GetTexture().GetImage();
-                image.SaveJpg(Path.Combine(output, $"r42-{++shot:D2}-{name}.jpg"), 0.9f);
+                image.SaveJpg(Path.Combine(output, $"{prefix}-{++shot:D2}-{name}.jpg"), 0.9f);
                 GD.Print($"PS1 gallery: {name}.");
             }
             async Task Shot(string name, double seconds = 1.6)
@@ -233,6 +247,123 @@ public partial class ProfilesScreen
                     view.EmitSignal(Control.SignalName.GuiInput, new InputEventAction { Action = "ui_right", Pressed = true });
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 }
+            }
+
+            // ---- R4.2, every other console: one test game per format, the same Hades test art fitted to each format ----
+            if (set != "ps1")
+            {
+                prefix = "r43";
+                var formats = new (string Name, string Format, string Platform, string Discs, string Region, bool Manual, bool Leaf)[]
+                {
+                    ("ps2", "dvd-case", "PlayStation 2", "1", "USA", true, false),
+                    ("ps2-multi", "dvd-case", "PlayStation 2", "2", "USA", false, true),
+                    ("ps3", "ps3-case", "PlayStation 3", "1", "USA", false, false),
+                    ("ps4", "bluray-game", "PlayStation 4", "1", "USA", true, false),
+                    ("ps5", "bluray-game", "PlayStation 5", "1", "USA", false, false),
+                    ("steelbook", "steelbook", "PlayStation 5", "1", "USA", false, false),
+                    ("n64", "n64-box", "Nintendo 64", "1", "USA", true, false),
+                    ("gamecube", "gamecube-case", "GameCube", "2", "USA", true, true),
+                    ("gamecube-jp", "gamecube-jp", "GameCube", "1", "Japan", false, false),
+                    ("ds", "ds-case", "Nintendo DS", "1", "USA", true, false),
+                    ("3ds", "3ds-case", "Nintendo 3DS", "1", "USA", false, false),
+                    ("switch", "switch-case", "Nintendo Switch", "1", "USA", true, false),
+                    ("switch-steelbook", "switch-steelbook", "Nintendo Switch", "1", "USA", false, false),
+                    ("xbox", "dvd-case", "Xbox", "1", "USA", false, false),
+                    ("xbox360", "dvd-case", "Xbox 360", "1", "USA", false, false),
+                    ("xboxone", "bluray-game", "Xbox One", "1", "USA", false, false),
+                    ("wii", "dvd-case", "Wii", "1", "USA", false, false),
+                    ("wiiu", "dvd-case", "Wii U", "1", "USA", false, false),
+                    ("psp", "psp-case", "PSP", "1", "USA", true, false),
+                    ("vita", "vita-case", "PlayStation Vita", "1", "USA", false, false),
+                    ("pc-bigbox", "pc-bigbox", "Windows", "1", "USA", true, false),
+                    ("pc-dvd", "dvd-case", "Windows", "1", "USA", false, false),
+                    ("pc-jewel", "cd-jewel", "Windows", "1", "USA", false, false),
+                    ("code-card", PhysicalFormats.CodeCardKey, "Windows", "", "USA", false, false),
+                    ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
+                };
+                string games = Directory.CreateDirectory(Path.Combine(_dataDirectory, "format-gallery-games")).FullName;
+                foreach (var item in formats)
+                    File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
+                _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
+                    Title: $"Hades · prueba {item.Platform}")).ToList());
+                var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
+                var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
+                foreach (var item in formats)
+                {
+                    long id = ids[item.Name] = located[Path.GetFullPath(Path.Combine(games, item.Name + ".rom"))];
+                    _database.Metadata.SaveDetails(id, new GameDetails(Region: item.Region, DiscCount: item.Discs, Developer: "Supergiant Games", ReleaseYear: "2020",
+                        Description: "Juego de prueba de la galería R4.2: el arte se generó a partir del arte público de Hades."));
+                    _database.PhysicalFormats.Choose(id, item.Format);
+                    var format = PhysicalFormats.Find(item.Format)!;
+                    // The front of a jewel case is its square insert; every other format prints its whole face.
+                    var face = item.Format == "cd-jewel" ? new Vector2(120.6f, 120.6f) : new Vector2(format.Width, format.Height);
+                    float scale = 1200 / Math.Max(face.X, face.Y);
+                    string size = $"{face.X:0}x{face.Y:0}x{format.Depth:0}-{item.Platform}";
+                    if (!prints.TryGetValue(size, out var set3))
+                    {
+                        var pixels = new Vector2I((int)(face.X * scale), (int)(face.Y * scale));
+                        string tag = prints.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        set3 = prints[size] = (await Front($"front-{tag}", pixels, item.Platform), await Back($"back-{tag}", pixels),
+                            await Spine($"spine-{tag}", new Vector2I(1200, Math.Max(48, (int)(1200 * format.Depth / format.Height))), Mark(item.Platform)));
+                    }
+                    _database.Resources.Import(id, ResourceKind.FrontCover, set3.Front);
+                    _database.Resources.Import(id, ResourceKind.BackCover, set3.Back);
+                    _database.Resources.Import(id, ResourceKind.Spine, set3.Spine);
+                    if (format.Media != PhysicalMedia.None)
+                        _database.Resources.Import(id, ResourceKind.Disc, disc);
+                    if (item.Manual)
+                        _database.Resources.Import(id, ResourceKind.Manual, manualFile);
+                }
+                GD.Print($"Format gallery: {formats.Length} test games ready.");
+                // The spine's platform mark, a neutral text: no console logos are drawn.
+                static string Mark(string platform) => platform switch
+                {
+                    "PlayStation 2" => "PS2", "PlayStation 3" => "PS3", "PlayStation 4" => "PS4", "PlayStation 5" => "PS5",
+                    "PlayStation Vita" => "VITA", "PSP" => "PSP", "Nintendo 64" => "N64", "GameCube" => "GC", "Nintendo DS" => "DS",
+                    "Nintendo 3DS" => "3DS", "Nintendo Switch" => "NSW", "Xbox" => "XB", "Xbox 360" => "360", "Xbox One" => "XB1",
+                    "Wii" => "Wii", "Wii U" => "WiiU", "Windows" => "PC", _ => platform[..Math.Min(3, platform.Length)].ToUpperInvariant()
+                };
+                foreach (var item in formats)
+                {
+                    var format = PhysicalFormats.Find(item.Format)!;
+                    await Inspect(item.Name, yaw: 32, pitch: 8);
+                    await Shot(item.Name + "-front-spine");
+                    Turn(148, 8);
+                    await Shot(item.Name + "-back-spine", 0.6);
+                    if (format.Template is PhysicalTemplate.CodeCard or PhysicalTemplate.VirtualCase && format.Media == PhysicalMedia.None)
+                    {
+                        if (format.Template == PhysicalTemplate.VirtualCase)
+                        {
+                            Turn(-14, 18);
+                            Press("InspectionOpen");
+                            await Shot(item.Name + "-open", 1.8);
+                        }
+                        continue;
+                    }
+                    bool box = format.Template == PhysicalTemplate.CardboardBox;
+                    Turn(box ? -24 : -14, box ? 18 : item.Leaf ? 22 : 16);
+                    Press("InspectionOpen");
+                    await Shot(item.Name + "-open", 1.8);
+                    Press("InspectionMedia");
+                    await Shot(item.Name + "-medium-leaves", 0.3);
+                    await Shot(item.Name + "-medium-centre", 1.6);
+                    if (item.Leaf)
+                    {
+                        Press("InspectionMedia");
+                        await Shot(item.Name + "-disc-2-centre", 2.4);
+                    }
+                    if (item.Manual)
+                    {
+                        Press("InspectionMedia");
+                        await Shot(item.Name + "-manual-centre", 2.6);
+                    }
+                    Press("InspectionOpen");
+                    await Shot(item.Name + "-closed-again", 2.8);
+                }
+                CloseInspection();
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
             }
 
             // ---- Standard jewel case ----

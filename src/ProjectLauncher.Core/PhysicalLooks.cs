@@ -69,7 +69,6 @@ public static class PhysicalLooks
                 _ => new("2453a0", ShellKind.Translucent, "1f4a90", "c9cdd3")
             },
             "ds-case" => Black with { Medium = "5b5e66" },
-            "ds-eu" => new("e4eaf0", ShellKind.Clear, "e4eaf0", "5b5e66"),
             "3ds-case" => new("eeeeec", ShellKind.Opaque, "eeeeec", "e3e5e8"),
             "switch-case" => new("b8242b", ShellKind.Translucent, "a52027", "2c2d31"),
             "psp-case" => new("e4eaf0", ShellKind.Clear, "d9dde2", "eceef0"),
