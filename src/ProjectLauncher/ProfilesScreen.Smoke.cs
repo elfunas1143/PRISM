@@ -4208,7 +4208,7 @@ public partial class ProfilesScreen
             var reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
             Label PageNumber() => FindChildrenIn<Label>(reader).Single(label => label.Name == "ManualPageNumber");
             Require(FindChildrenIn<Button>(reader).Single(button => button.Name == "ManualNext").HasFocus()
-                && FindChildrenIn<TextureRect>(reader).Single().Texture is not null && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
+                && FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualPage").Texture is not null && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
                 "the manual opens on its first page with Next focused");
             await Tap(JoyButton.RightShoulder);
             Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "a bumper turns the manual page");
@@ -4222,7 +4222,7 @@ public partial class ProfilesScreen
             _database.Resources.Import(game.Id, ResourceKind.Manual, pdfPath);
             await Tap((JoyButton)_controls.Confirm);
             reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
-            var pdfPage = FindChildrenIn<TextureRect>(reader).Single();
+            var pdfPage = FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualPage");
             Require(pdfPage.Texture is not null && PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "the PDF resumes at the saved page");
             await Tap(JoyButton.LeftShoulder);
             Require(pdfPage.Texture!.GetHeight() > pdfPage.Texture.GetWidth() && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
@@ -4237,6 +4237,69 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
             Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "reopening the PDF restores its last page");
+            await Tap((JoyButton)_controls.Back);
+            // R4: the hints of the inspection, the information panel that folds away and the manual inside the case.
+            await Frame();
+            RefreshInputHints();
+            Require(HintText.Contains(T("Objeto", "Object")) && HintText.Contains(T("Volver", "Back")),
+                $"the inspection shows its own hints ({HintText})");
+            var infoPanel = FindChildrenIn<PanelContainer>(Overlay()).Single(panel => panel.Name == "InspectionPanel");
+            bool infoShown = infoPanel.Visible;
+            Action("InspectionInfoToggle").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(infoPanel.Visible != infoShown, "the information panel folds and unfolds");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(infoPanel.Visible == infoShown, "the information panel comes back");
+            var view3d = FindChildrenIn<SubViewportContainer>(Overlay()).Single();
+            view3d.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, -165), "Confirm opens the case with the manual");
+            Action("InspectionMedia").GrabFocus();
+            for (int press = 0; press < 3; press++)
+                await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Part("Manual").GetParent().Name == "InspectionModel" && Action("InspectionMedia").Text == T("Guardar", "Put back")
+                && Action("InspectionPlay").Disabled, "after the discs the manual comes out of its clips in the lid");
+            await Until(() => Part("Manual").Position.Z > 0.2f, "the manual comes to the front of the case");
+            view3d.GrabFocus();
+            await Frame();
+            var turntableNow = Part("InspectionTurntable").RotationDegrees;
+            var manualTurn = Part("Manual").Quaternion;
+            await Tap(JoyButton.DpadRight);
+            Require(Part("InspectionTurntable").RotationDegrees == turntableNow && !Part("Manual").Quaternion.IsEqualApprox(manualTurn),
+                "with the manual out, the D-pad turns the manual and not the case");
+            RefreshInputHints();
+            Require(HintText.Contains(T("Leer", "Read")) && HintText.Contains(T("Guardar", "Put back")), $"the hints follow the manual in hand ({HintText})");
+            await Tap((JoyButton)_controls.Confirm);
+            reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            Require(reader.Visible, "Confirm on the manual in hand opens the reader");
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => Part("Manual").GetParent().Name == "CaseHinge", "Back puts the manual back in the lid");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, 0), "Back closes the case after the manual");
+            // A longer manual opens as a booklet: the cover alone, then facing pages.
+            string booklet = Path.Combine(directory, "Inspection", "booklet.cbz");
+            using (var zip = System.IO.Compression.ZipFile.Open(booklet, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                foreach (string name in new[] { "page1.png", "page2.png", "page3.png" })
+                {
+                    using var entry = zip.CreateEntry(name).Open();
+                    entry.Write(File.ReadAllBytes(fixture));
+                }
+            }
+            _database.Resources.Import(game.Id, ResourceKind.Manual, booklet);
+            _database.Resources.SaveManualPage(profile.Id, game.Id, 0);
+            Action("InspectionManual").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
+            await Frame();
+            Require(PageNumber().Text == T("Página 1 de 3", "Page 1 of 3"), "the booklet opens on its cover alone");
+            await Tap(JoyButton.RightShoulder);
+            Require(PageNumber().Text == T("Páginas 2–3 de 3", "Pages 2–3 of 3")
+                && FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualFacing").Visible,
+                "the next turn shows two facing pages");
+            await Tap(JoyButton.LeftShoulder);
+            Require(PageNumber().Text == T("Página 1 de 3", "Page 1 of 3"), "turning back returns to the cover");
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
             Require(Overlay() is null && detailsButton.HasFocus(), "closing returns to the details button");

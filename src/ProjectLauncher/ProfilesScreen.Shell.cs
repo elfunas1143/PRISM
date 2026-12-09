@@ -291,6 +291,9 @@ public partial class ProfilesScreen
             hints.Add(new(back, T("Cerrar", "Close"), window.Hide));
             return hints;
         }
+        // The open inspection (R4) describes its own controls.
+        if (_inspection is not null && _inspectionHints is { } inspection)
+            return inspection();
         if (FrontInterface() is { } context)
         {
             var game = context.SelectedGame();
