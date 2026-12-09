@@ -67,3 +67,9 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - R16: notificaciones y sonidos por interfaz.
 - R17: carátulas asíncronas del Librero, apertura con 5000 juegos, cambio de página de la Cuadrícula.
 - Unificar «GridWidgetAdd» y «ShelfDecorationAdd» cuando se rediseñen R3 y R5.
+
+## R4.2 · PlayStation 1
+
+- P-R4.2-01 · Etiqueta distinta por disco en los multidisco: el catálogo de recursos solo guarda una imagen `Disc` por juego (R7).
+- P-R4.2-02 · Apertura real de la long box sin fuente documental; confirmar con fotografías o con el usuario.
+- P-R4.2-03 · Un `ps1-pal.glb` del usuario no se migra automáticamente (renombrar a `cd-jewel.glb`).

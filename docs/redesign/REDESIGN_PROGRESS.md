@@ -110,6 +110,13 @@ Commits: `8910caf` (modelos, sesión anterior), `dcd85d8`, `f813d50`, `4d1caa3` 
 
 Detalle en [R4.1.md](R4.1.md): referencias reales, modelos (biseles, ejes, pozos, pinzas, soportes de tarjeta, hoja multidisco, bolsillos, UMD y cartuchos con su contorno, caja de cartón con bandeja), materiales y SSAO, interfaz de inspección, P-R4-01 a P-R4-03 cerrados. 66 capturas en `screenshots/R4.1/`. Regresión con mando ampliada (hoja multidisco).
 
+## R4.2 · Reconstrucción por consola: PlayStation 1 (2026-12-09, Claude Code) · implementada, pendiente de la aprobación visual
+
+Detalle en [R4.2-PS1.md](R4.2-PS1.md). Jewel PAL retirado (migración 36), long box de cartón con jewel dentro, disco universal, manuales universales, arte sin deformar y extracción universal. 38 capturas en `screenshots/R4.2-PS1/` (`PhysicalGallery.ps1 -Set ps1`).
+
+- `Test.ps1 -Desktop` (Windows 11, 2026-12-09): 243/243 pruebas .NET; regresión con mando correcta sin ventana y en ventana real (con el aviso conocido 0xC0000409 al cerrar, P-R0-05); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-fd0e4ddf/ProjectLauncher.exe`.
+
 ## R5 a R18
 
 Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.

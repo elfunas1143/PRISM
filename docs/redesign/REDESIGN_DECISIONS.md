@@ -206,3 +206,23 @@ Los formatos con más de un disco (jewel, keep case, GameCube) usan una hoja aba
 ### D-R4.1-02 · Referencias solo de fotografías reales de Wikimedia Commons (Claude Code, 2026-12-08)
 
 Se examinaron fotografías reales de Commons (licencias libres) y se citan en R4.1.md; lo que no se pudo ver en una foto se marca como aproximado. Los logotipos moldeados de las cajas no se reproducen.
+
+### D-R4.2-01 · Un solo jewel de PlayStation para todas las regiones (usuario, 2026-12-09)
+
+Se elimina el modelo PAL (`ps1-pal`). El jewel NTSC sirve a Europa y Japón y el multidisco a todo juego con más de un disco. La región sigue en los metadatos. Las elecciones guardadas migran (esquema 36) y las de copias antiguas se traducen al leerlas (`PhysicalFormats.Current`).
+
+### D-R4.2-02 · Extracción universal con la caja fuera de la vista (usuario, 2026-12-09)
+
+Al sacar un disco, cartucho o manual, el objeto sale de su sitio, la caja se desliza a la izquierda hasta salir de la vista y se oculta, y el objeto queda en el centro; al guardar, la caja vuelve y el objeto entra por el mismo camino. Vale para todas las plataformas y para los modelos GLB.
+
+### D-R4.2-03 · Long box como caja de cartón con la jewel dentro (Claude Code, 2026-12-09)
+
+Las fuentes describen la long box norteamericana como caja de cartón alta con la jewel y el manual dentro. Se modela así, con solapa superior (aproximado: la forma de apertura no está documentada). Abrirla saca la jewel, aparta la caja y abre la jewel.
+
+### D-R4.2-04 · En la jewel, el folleto es el manual (Claude Code, 2026-12-09)
+
+Cuando el juego tiene manual, el folleto bajo la tapa es ese manual (portada del juego o primera página delante, última página detrás) y sale lateralmente de las lengüetas. Sin manual solo hay hoja de portada: no se inventan manuales.
+
+### D-R4.2-05 · Arte recortado, nunca estirado (Claude Code, 2026-12-09)
+
+Las caras impresas recortan el arte al centro con la proporción de la superficie. Las diferencias menores del 2 % se ignoran.
