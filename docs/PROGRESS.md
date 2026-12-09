@@ -638,4 +638,5 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 ### 2026-12-09 · Rediseño, R4 cerrada y planificación de R5–R18 (Claude Code)
 
 - R4 (con R4.1 y R4.2) aprobada por el usuario. Planificación completa de R5 a R18 en `redesign/R5.md`–`R18.md`, con tareas, dependencias, criterios y aclaraciones (P-PLAN-01 a 07). Detalle en [redesign/REDESIGN_PROGRESS.md](redesign/REDESIGN_PROGRESS.md).
-- **Siguiente paso:** R5 · Librero 3D y habitación.
+- R5 · Librero 3D y habitación implementada (2026-12-09), pendiente de la revisión del usuario. Detalle en [redesign/R5.md](redesign/R5.md) y [redesign/REDESIGN_PROGRESS.md](redesign/REDESIGN_PROGRESS.md).
+- **Siguiente paso:** revisión de R5 por el usuario; después, R6 · XMB.

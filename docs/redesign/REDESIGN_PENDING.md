@@ -75,6 +75,13 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R4.2-03 · Un `ps1-pal.glb` del usuario no se migra automáticamente (renombrar a `cd-jewel.glb`).
 - P-R4.2-04 · Igual que P-R4.2-03 con un `ds-eu.glb` del usuario (renombrar a `ds-case.glb`).
 
+## R5 (2026-12-09)
+
+- P-R5-01 · R5-08.3: unificar los diálogos de añadir decoración de la Cuadrícula y del Librero. Se deja para R12 (ventanas de opciones).
+- P-R5-02 · R5-09: la cámara, la selección y los diálogos siguen en `BuildShelf`. Ya se extrajo la habitación (`ProfilesScreen.ShelfRoom.cs`).
+- P-R5-03 · La luz de ventana proyectada es sutil y solo se aprecia en algunas zonas. El aspecto lo valida el usuario.
+- P-R5-04 · Los logotipos de plataforma no vienen incluidos. Las placas los muestran solo si el usuario los importa («Logotipo del estante…»). Los rellena R6.
+
 ## Planificación R5–R18 (2026-12-09): aclaraciones y contradicciones
 
 Detectadas al desglosar la especificación. No se inventa ninguna decisión: cada una indica cómo se procede mientras el usuario no diga otra cosa.

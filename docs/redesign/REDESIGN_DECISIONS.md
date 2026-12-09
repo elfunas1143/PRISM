@@ -249,3 +249,41 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - «Continúa con la siguiente fase» basta para empezar la primera fase pendiente, implementarla, probarla y detenerse (protocolo en REDESIGN_MASTER, sección 2 ter).
 - Desde R5, como máximo cinco capturas por fase, incluidas las de depuración.
 - Se mantienen los requisitos generales de la sección 2 bis de REDESIGN_MASTER, entre ellos la suspensión del contenido comunitario sin afectar a la importación manual de recursos personalizados.
+
+### D-R5-01 · Luz natural sin ciclo automático (Claude Code, 2026-12-09)
+
+- Se retira el modo «según la hora del equipo» (P-PLAN-01). Un `Clock` guardado se lee como `Off`, que ahora es una tarde cálida; las otras opciones son día luminoso y noche con lámparas.
+- La luz natural entra por una ventana fuera de cuadro: un foco proyecta el dibujo de sus cristales. No se ve ninguna ventana.
+
+### D-R5-02 · Cámara en perspectiva, siempre de frente (Claude Code, 2026-12-09)
+
+- Sustituye la cámara ortográfica ligeramente girada. Es perpendicular al librero, con un campo de visión estrecho (26°) para que apenas se vean los cantos de las cajas.
+- Los tres zooms son la altura encuadrada en el frente del librero: 5,5, 9 y 15 unidades.
+- La habitación es una caja cerrada (60 de fondo), así que ningún encuadre muestra el exterior.
+
+### D-R5-03 · Caja flotante con el modelo R4 (Claude Code, 2026-12-09; revisable)
+
+- El lomo sale entero del estante.
+- Tras 0,14 s sin cambiar de selección se construye el modelo físico R4, que sale de lomo y gira −16° para mostrar la portada. Después se balancea suavemente; el lomo del estante se oculta.
+- Navegar deprisa solo desplaza lomos.
+
+### D-R5-04 · Habitaciones prediseñadas y madera oscura por defecto (Claude Code, 2026-12-09)
+
+- Cuatro presets:
+  - estudio del coleccionista (predeterminado, nogal oscuro y pared verde botella);
+  - salón de los noventa;
+  - ático de ladrillo;
+  - sala nocturna.
+- Las superficies de un perfil que seguían en los valores por defecto anteriores pasan al estudio; las elegidas por el usuario se conservan.
+- Superficies nuevas: alfombra y zócalo/friso/moldura.
+
+### D-R5-05 · Pósteres en la pared y logotipos de estante (Claude Code, 2026-12-09)
+
+- `shelf_decorations.place` indica si la decoración va en la base o en la pared. Un póster puede colgar a la izquierda del librero, hasta −2 m.
+- SQLite no permite cambiar un CHECK, así que la migración 38 reconstruye la tabla conservando sus filas.
+- `shelf_logos` guarda un logotipo por clave de estante, compartido por todos los perfiles, con respaldo y restablecimiento. R6 lo llenará con los logotipos de plataforma.
+
+### D-R5-06 · Atenuación y fundido de ejecución (Claude Code, 2026-12-09)
+
+- Se atenúan los juegos de tienda no instalados y los juegos cuyo archivo falta.
+- El fundido a negro empieza a la vez que el lanzamiento y no lo retrasa (igual que la cortina de la Cuadrícula). Con movimiento reducido no hay fundido.

@@ -67,3 +67,7 @@
 ## Rediseño: aclaraciones de la planificación R5–R18 (2026-12-09)
 
 Las aclaraciones y contradicciones detectadas al planificar R5–R18 (P-PLAN-01 a 07) están en [redesign/REDESIGN_PENDING.md](redesign/REDESIGN_PENDING.md). La que necesita al usuario es P-PLAN-04 (sonidos originales de PS3).
+
+## Rediseño: R5 (2026-12-09)
+
+Los pendientes P-R5-01 a P-R5-04 están en [redesign/REDESIGN_PENDING.md](redesign/REDESIGN_PENDING.md). Ninguno bloquea ni necesita al usuario.

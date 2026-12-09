@@ -127,3 +127,37 @@ Detalle en [R4.2-formats.md](R4.2-formats.md). En PS1, la portada de la caja y e
 ## Planificación de R5 a R18 (2026-12-09, Claude Code) · hecha
 
 R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a R18 se documentaron en `R5.md`–`R18.md`, con sus tareas, el contraste con las funciones existentes (REDESIGN_AUDIT), las dependencias, los criterios de aceptación y las aclaraciones (P-PLAN-01 a 07). El protocolo de avance está en REDESIGN_MASTER (sección 2 ter).
+
+## R5 · Librero 3D y habitación (2026-12-09, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho:** detalle por tarea en [R5.md](R5.md), sección 12. Decisiones D-R5-01 a D-R5-06; pendientes P-R5-01 a P-R5-04.
+  - Habitación procedural (`ProfilesScreen.ShelfRoom.cs`) con cuatro presets.
+  - Librero de nogal oscuro con placas de latón y logotipos.
+  - Cámara en perspectiva siempre de frente, con tres zooms.
+  - Caja flotante con el modelo R4 y una cartela junto a ella (nombre, plataforma, año, valoración y estado).
+  - Juegos no instalados atenuados.
+  - Fundido a negro al ejecutar.
+  - Pósteres en la pared, pegatinas en la base y luz natural sin ciclo automático.
+- **Datos:**
+  - Migración 38: `shelf_decorations.place` y tabla `shelf_logos`.
+  - Las preferencias anteriores se adaptan: `Clock` pasa a `Off`, y las superficies que seguían por defecto pasan al estudio.
+- **Pruebas (Windows 11):**
+  - `Test.ps1 -Desktop`: 245/245 .NET (dos pruebas nuevas del Librero). Regresión con mando correcta sin ventana y en ventana real, con comprobaciones nuevas (cámara en perspectiva, placas, caja flotante y luz sin ciclo). Windows y WebView2 correctos. Godot sigue cerrándose con 0xC0000409 después de terminar la prueba.
+  - `Benchmark.ps1` en RX 6600 / Ryzen 7 5700X, 1680×1050. Navegar es pulsar la cruceta cada 3 fotogramas.
+
+    | Juegos | Abrir | Reposo | Navegando | Antes de R5 (F12-06) |
+    |---|---|---|---|---|
+    | 500 | 759 ms | 450 FPS | 294 FPS · p95 8,6 ms · peor 108 ms | 604 ms · 951 FPS · navegando p95 6,5 ms, peor 129 ms |
+    | 5000 | 940 ms | 513 FPS | 96 FPS · p95 25,9 ms · peor 285 ms | 1304 ms · 916 FPS · navegando p95 23,9 ms, peor 237 ms |
+
+    - Se corrigieron dos causas medidas: la disponibilidad se leía del disco por cada caja y paso (ahora se guarda en caché por carga), y las placas se reconstruían en cada paso (ahora se crean una vez con la habitación y no proyectan sombra).
+    - El reposo baja por la oclusión ambiental y la iluminación nueva, pero queda muy por encima de 60 FPS.
+    - El peor fotograma sigue siendo el primer paso a un estante nuevo, por la decodificación síncrona de carátulas que ya existía antes de R5 (para R17).
+- **Capturas** (5, en `screenshots/R5/`, con `scripts/PhysicalGallery.ps1 -Set shelf`; 168 juegos de prueba con el arte de Hades):
+  1. Estudio con zoom normal.
+  2. Estudio con zoom lejano.
+  3. Estudio con zoom cercano.
+  4. Salón de día.
+  5. Sala nocturna.
+- **Portable:** `build/portable-59af8024/ProjectLauncher.exe` (su prueba de mando es correcta).
+

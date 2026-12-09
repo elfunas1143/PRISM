@@ -21,7 +21,7 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | R2 | Menú universal y ventanas flotantes | Cerrada y aprobada por el usuario (2026-12-08) | [R2.md](R2.md) |
 | R3 | Cuadrícula iiSU | Cerrada y aprobada por el usuario (2026-12-08) | [R3.md](R3.md) |
 | R4 | Cajas, discos, cartuchos y manuales | Cerrada y aprobada por el usuario (2026-12-09), con R4.1 y R4.2 | [R4.md](R4.md), [R4.1.md](R4.1.md), [R4.2-PS1.md](R4.2-PS1.md), [R4.2-formats.md](R4.2-formats.md) |
-| R5 | Librero 3D y habitación | Pendiente (planificada) | [R5.md](R5.md) |
+| R5 | Librero 3D y habitación | Implementada, pendiente de la revisión del usuario | [R5.md](R5.md) |
 | R6 | Interfaz XMB de PlayStation 3 | Pendiente (planificada) | [R6.md](R6.md) |
 | R7 | Administrador de recursos gráficos y variantes físicas | Pendiente (planificada) | [R7.md](R7.md) |
 | R8 | Biblioteca musical de la Cuadrícula | Pendiente (planificada) | [R8.md](R8.md) |
