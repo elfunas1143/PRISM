@@ -170,7 +170,12 @@ public partial class ProfilesScreen
             var booklet = new Vector3(size.X / 2, 0, half - CaseWall - 0.0008f);
             if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, face * 0.94f, booklet, Vector3.Zero))
                 FrontPlaceholder(hinge, face * 0.94f, booklet);
-            Face(hinge, "Interior", ResourceKind.Interior, face * 0.94f, booklet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0));
+            // Seen from inside the open lid, the booklet shows its inner page, or plain paper without that artwork.
+            if (!Face(hinge, "Interior", ResourceKind.Interior, face * 0.94f, booklet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
+            {
+                using var paper = new QuadMesh { Size = face * 0.94f };
+                AddPart(hinge, "BookletPaper", paper, ShellMaterial(new Color("f2f0ea"), ShellKind.Paper, contrast), booklet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0));
+            }
             if (manual)
                 AddManual(hinge, new Vector2(size.X * 0.92f, size.Y * 0.94f), booklet - new Vector3(0, 0, 0.012f), cover: false);
 

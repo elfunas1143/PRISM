@@ -53,11 +53,12 @@ public partial class ProfilesScreen
         var spines = new Dictionary<long, StandardMaterial3D?>();
         var artUse = new Dictionary<long, int>();
         int renderCount = 0;
-        var boxMaterials = new Dictionary<(string, bool), StandardMaterial3D>();
-        StandardMaterial3D BoxMaterial(PhysicalFormat format, bool contrast)
+        var boxMaterials = new Dictionary<(PhysicalLook, bool), StandardMaterial3D>();
+        StandardMaterial3D BoxMaterial(PhysicalFormat format, GameEntry game, bool contrast)
         {
-            if (!boxMaterials.TryGetValue((format.Key, contrast), out var material))
-                boxMaterials[(format.Key, contrast)] = material = ShelfBoxMaterial(format, contrast);
+            var look = PhysicalLooks.For(format, game.Platform, "");
+            if (!boxMaterials.TryGetValue((look, contrast), out var material))
+                boxMaterials[(look, contrast)] = material = ShelfBoxMaterial(look, contrast);
             return material;
         }
         var mode = ShelfMode.Browse;
@@ -585,7 +586,7 @@ public partial class ProfilesScreen
                     float z = Depth() / 2 - 0.05f - boxDepth / 2 + (selected ? ShelfOutset : 0);
                     var shellSize = new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth);
                     var shellPosition = new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2, z);
-                    var shellMaterial = selected && mode == ShelfMode.MoveGame ? accent : BoxMaterial(slot.Assignment.Format, display.HighContrast);
+                    var shellMaterial = selected && mode == ShelfMode.MoveGame ? accent : BoxMaterial(slot.Assignment.Format, slot.Game, display.HighContrast);
                     var artMaterial = Art(slot.Game, slot.FaceOut ? ResourceKind.FrontCover : ResourceKind.Spine);
                     string artKey = $"{slot.FaceOut}:{artMaterial?.GetInstanceId() ?? 0}";
                     if (kept.Remove(slot.Game.Id, out var reused) && reused.Mesh is BoxMesh reusedMesh && reusedMesh.Size.IsEqualApprox(shellSize)
@@ -1577,18 +1578,21 @@ public partial class ProfilesScreen
     }
 
     /// <summary>The shell of a box on the shelf, in the colour of its real case.</summary>
-    private static StandardMaterial3D ShelfBoxMaterial(PhysicalFormat format, bool contrast) => PhysicalMaterial(format.Key switch
+    /// <summary>
+    /// The plastic of a box on the shelf, in the colour each console sells it in (R4, <see cref="PhysicalLooks"/>). The
+    /// shelf box is solid, so clear and tinted plastics become opaque in their colour; their artwork covers the faces.
+    /// </summary>
+    private static StandardMaterial3D ShelfBoxMaterial(PhysicalLook look, bool contrast)
     {
-        "cd-jewel" or "cd-jewel-multi" or "ps1-pal" => new Color("c9ced4"),
-        "switch-case" or "switch-steelbook" => new Color("c8202a"),
-        "3ds-case" => new Color("e8e8e6"),
-        "steelbook" => new Color("a6abb3"),
-        "bluray-game" or "ps3-case" => new Color("1f4fa8"),
-        "n64-box" or "pc-bigbox" => new Color("d9d2c3"),
-        PhysicalFormats.CodeCardKey => new Color("e9e4da"),
-        PhysicalFormats.VirtualCaseKey => new Color("27486b"),
-        _ => new Color("16171a")
-    }, contrast, 0.5f);
+        var kind = look.Kind switch
+        {
+            ShellKind.Clear => ShellKind.Opaque,
+            ShellKind.Translucent => ShellKind.Opaque,
+            _ => look.Kind
+        };
+        var colour = look.Kind == ShellKind.Clear ? new Color("c9ced4") : new Color("#" + look.Shell);
+        return ShellMaterial(colour, kind, contrast);
+    }
 
     /// <summary>
     /// The material of a room surface: its colour and material, with a procedural grain for wood, stone and fabric, or

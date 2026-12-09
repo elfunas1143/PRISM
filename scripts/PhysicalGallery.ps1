@@ -1,0 +1,27 @@
+﻿param(
+    [string]$Output = '',
+    [int]$Width = 1920,
+    [int]$Height = 1080
+)
+# R4: capturas de las cajas, discos, cartuchos y manuales con una biblioteca de prueba aislada.
+# Reutiliza el arte promocional público de Steam que descarga GridGallery.ps1 en build/grid-gallery-art (fuera de Git);
+# si falta, ejecuta primero ese script. Nunca se usa ni se modifica user-data: el launcher trabaja en una carpeta
+# desechable build/physical-gallery-*, y el modo --physical-gallery se niega a ejecutarse con otra carpeta de datos.
+. "$PSScriptRoot/Common.ps1"
+& "$PSScriptRoot/Build.ps1"
+if (!$Output) { $Output = Join-Path $ProjectRoot 'docs/redesign/screenshots/R4' }
+New-Item -ItemType Directory -Force $Output | Out-Null
+$art = Join-Path $BuildRoot 'grid-gallery-art'
+if (!(Test-Path -LiteralPath (Join-Path $art '1145360/capsule.jpg'))) {
+    throw "Falta el arte de prueba en $art. Ejecuta antes scripts/GridGallery.ps1, que lo descarga."
+}
+$oldData = $env:PROJECT_LAUNCHER_DATA
+try {
+    $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ('physical-gallery-' + [Guid]::NewGuid().ToString('N'))
+    $log = Join-Path $BuildRoot 'physical-gallery.log'
+    $arguments = @('--path', $LauncherRoot, '--resolution', "${Width}x$Height", '--log-file', $log, '--', '--physical-gallery', $art, $Output)
+    Invoke-Checked $Godot $arguments
+    if (!(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_GALLERY_OK' -Quiet)) { throw 'No se generaron las capturas de R4.' }
+    Write-Output "Capturas en $Output"
+}
+finally { $env:PROJECT_LAUNCHER_DATA = $oldData }

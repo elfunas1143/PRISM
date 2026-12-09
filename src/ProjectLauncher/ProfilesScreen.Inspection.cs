@@ -25,6 +25,9 @@ public partial class ProfilesScreen
         overlay.QueueFree();
     }
 
+    /// <summary>The render layer of the floor under an inspected object: the only one that takes the floor reflection.</summary>
+    private const uint StandLayer = 2;
+
     /// <summary>Whether the information panel of the inspection is shown; remembered for the session (R4).</summary>
     private static bool _inspectionInfoShown = true;
 
@@ -73,7 +76,11 @@ public partial class ProfilesScreen
         surface.AddChild(viewport);
         var scene = new Node3D { Name = "InspectionScene" };
         viewport.AddChild(scene);
-        var camera = new Camera3D { Name = "InspectionCamera", Fov = 30, Current = true };
+        // The camera looks slightly down on the object, so the floor and its reflection read; it stays on that line as it zooms.
+        const float CameraTilt = 9;
+        float lift = Mathf.Tan(Mathf.DegToRad(CameraTilt));
+        Vector3 Orbit(float z) => new(0, z * lift, z);
+        var camera = new Camera3D { Name = "InspectionCamera", Fov = 30, Current = true, RotationDegrees = new Vector3(-CameraTilt, 0, 0) };
         scene.AddChild(camera);
         // A fixed studio light: a soft key with shadows, a fill from the other side and a rim from behind.
         scene.AddChild(new DirectionalLight3D
@@ -205,7 +212,7 @@ public partial class ProfilesScreen
         // A gentle approach when the inspection opens.
         if (!reduceMotion)
         {
-            camera.Position = new Vector3(0, 0, distance * 1.3f);
+            camera.Position = Orbit(distance * 1.3f);
             CameraTo(distance * zoom, 0.6);
             surface.Modulate = new Color(1, 1, 1, 0);
             surface.CreateTween().TweenProperty(surface, "modulate:a", 1.0f, UniversalMotion.WindowOpen);
@@ -279,7 +286,7 @@ public partial class ProfilesScreen
             using (var plane = new PlaneMesh { Size = new Vector2(extent, extent) })
                 stand.AddChild(new MeshInstance3D
                 {
-                    Name = "InspectionFloor", Mesh = plane, Position = new Vector3(0, floor, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Name = "InspectionFloor", Mesh = plane, Position = new Vector3(0, floor, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = StandLayer,
                     MaterialOverride = new StandardMaterial3D
                     {
                         AlbedoColor = contrast ? new Color(0.12f, 0.12f, 0.12f) : new Color("12151b"), AlbedoTexture = fadeTexture,
@@ -295,18 +302,21 @@ public partial class ProfilesScreen
                 stand.AddChild(new MeshInstance3D
                 {
                     Name = "InspectionContactShadow", Mesh = blob, Position = new Vector3(0, floor + 0.002f, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                    Layers = StandLayer,
                     MaterialOverride = new StandardMaterial3D
                     {
                         AlbedoTexture = shadeTexture, Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                         ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
                     }
                 });
-            // The probe follows the object as it turns, so the floor reflects it softly.
+            // The probe follows the object as it turns, so the floor reflects it softly. It sees only the object, from
+            // just above the floor in front of it, and only the floor takes its reflection: the object keeps its own colours.
             stand.AddChild(new ReflectionProbe
             {
                 Name = "InspectionReflection", Position = new Vector3(0, floor + size.Y / 2, 0), Size = new Vector3(extent, size.Y * 2.5f, extent),
+                OriginOffset = new Vector3(0, -size.Y / 2 + 0.02f, Math.Min(size.Z / 2 + 0.3f, extent / 2 - 0.05f)),
                 BoxProjection = true, UpdateMode = reduceMotion ? ReflectionProbe.UpdateModeEnum.Once : ReflectionProbe.UpdateModeEnum.Always,
-                Intensity = 0.55f, MaxDistance = extent * 2
+                Intensity = 0.55f, MaxDistance = extent * 2, CullMask = 1, ReflectionMask = StandLayer
             });
         }
 
@@ -516,7 +526,7 @@ public partial class ProfilesScreen
         {
             zoom = Math.Clamp(zoom * factor, 0.35f, 1.8f);
             cameraMotion?.Kill();
-            camera.Position = new Vector3(0, 0, distance * zoom);
+            camera.Position = Orbit(distance * zoom);
         }
 
         void CameraTo(float z, double seconds)
@@ -524,11 +534,11 @@ public partial class ProfilesScreen
             cameraMotion?.Kill();
             if (reduceMotion || seconds <= 0)
             {
-                camera.Position = new Vector3(0, 0, z);
+                camera.Position = Orbit(z);
                 return;
             }
             cameraMotion = camera.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            cameraMotion.TweenProperty(camera, "position", new Vector3(0, 0, z), seconds);
+            cameraMotion.TweenProperty(camera, "position", Orbit(z), seconds);
         }
 
         void SetView(InspectionView target)
