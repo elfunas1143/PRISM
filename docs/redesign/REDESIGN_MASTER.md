@@ -1,6 +1,6 @@
 # Especificación maestra del rediseño visual
 
-Documento maestro de la etapa de rediseño (R0–R18), iniciada el 2026-12-08. Reúne los requisitos generales aprobados por el usuario y, cuando cada fase empiece, sus especificaciones detalladas.
+Documento maestro de la etapa de rediseño (R0–R18), iniciada el 2026-12-08. Reúne los requisitos generales aprobados por el usuario, la planificación completa de R5 a R18 (entregada el 2026-12-09) y el protocolo para avanzar fase a fase. Cada fase restante tiene su documento `R<n>.md` con objetivo, requisitos, comportamiento, referencias, tareas numeradas (`R<n>-NN`), dependencias, criterios de aceptación, pruebas, estado y pendientes.
 
 **No contiene decisiones de diseño inventadas.** Lo que no figura aquí no está decidido. Si un agente necesita una decisión que falta, la registra en [REDESIGN_PENDING.md](REDESIGN_PENDING.md) y consulta al usuario.
 
@@ -50,7 +50,40 @@ Se documentan en R0 para preparar las fases siguientes. **No se implementan visu
 
 ### Forma de trabajo
 
-20. Las especificaciones detalladas de cada fase las proporcionará el usuario más adelante.
+20. ~~Las especificaciones detalladas de cada fase las proporcionará el usuario más adelante.~~ Desde el 2026-12-09 están todas en los documentos `R5.md` a `R18.md` (sección 4).
+
+## 2 bis. Requisitos generales vigentes para R5–R18 (2026-12-09)
+
+Se aplican a todas las fases restantes. Completan, sin anular, los de la sección 2.
+
+1. Las interfaces usan todo el espacio de la ventana, sin recuadros grises que las hagan parecer insertadas en otra aplicación y sin barras superiores genéricas de navegación.
+2. Cada interfaz tiene su propia identidad visual:
+   - la Cuadrícula se inspira en iiSU y Cocoon Frontend;
+   - el Librero representa una colección física dentro de una habitación tridimensional;
+   - la XMB es lo más fiel posible a la de PlayStation 3;
+   - el menú universal tiene el mismo diseño en las tres interfaces.
+3. Toda función se puede usar con mando, teclado y ratón cuando corresponda.
+4. Se mantienen los botones dedicados para ejecutar, inspeccionar, abrir las opciones del juego, abrir el buscador y abrir el menú universal (atajos de R1), la reasignación de controles y las indicaciones de controles visibles e integradas en cada interfaz.
+5. No se eliminan funcionalidades existentes para simplificar el rediseño. Se reutilizan componentes y sistemas existentes cuando convenga.
+6. Compatibilidad con Windows 10 y 11; español e inglés; se preservan datos, bibliotecas, configuraciones y recursos.
+7. Se prioriza la calidad visual sin comprometer innecesariamente el rendimiento (referencia: Ryzen 7 5700X, RX 6600 8 GB, 16 GB, 1080p a 60 Hz; sin depender solo de ese equipo).
+8. **Contenido comunitario suspendido** (D-R0-01, ratificado el 2026-12-09): sus accesos, configuraciones y opciones están ocultos y sus procesos automáticos desactivados. El código se conserva para una posible reactivación. La importación manual de recursos personalizados **no** forma parte de la suspensión y se mantiene.
+
+## 2 ter. Forma de trabajo desde R5 (2026-12-09)
+
+1. **Protocolo «Continúa con la siguiente fase».** Cuando el usuario lo escriba, el agente:
+   1. identifica la primera fase de [REDESIGN_ROADMAP.md](REDESIGN_ROADMAP.md) que no esté cerrada ni aprobada (y comprueba en HANDOFF que la anterior fue aprobada);
+   2. lee su `R<n>.md` y solo los documentos y el código que sus tareas citan;
+   3. revisa el estado real del repositorio (`git status`, `git log`);
+   4. implementa sus tareas `R<n>-NN`, compila, ejecuta las pruebas, corrige regresiones y hace las comprobaciones visuales;
+   5. genera como máximo cinco capturas y un portable funcional;
+   6. actualiza la documentación (fase, progreso, decisiones, pendientes, HANDOFF) y hace los commits locales, sin push;
+   7. entrega un informe y **se detiene** hasta la autorización del usuario.
+2. **Sin adelantar fases.** No se implementan fases posteriores, salvo cambios de infraestructura estrictamente necesarios, documentados en la fase que los hace y en la que los aprovechará.
+3. **Capturas.** Desde R5, como máximo **cinco capturas por fase**, incluidas las de depuración. Se eligen las más representativas, sin galerías extensas, sin capturar cada estado o variante y sin repetir capturas de fases anteriores salvo necesidad técnica. Se guardan en `docs/redesign/screenshots/R<n>/`. Las capturas no sustituyen a las pruebas funcionales.
+4. **Estados honestos.** Una tarea no se marca como hecha con una implementación parcial, una simulación o una prueba insuficiente. Lo que requiera credenciales, permisos, hardware o intervención del usuario se documenta como bloqueado y se sigue con lo independiente.
+5. **Documentos al día:** AGENTS.md, CLAUDE.md, HANDOFF.md, PROGRESS.md, DECISIONS.md, TECHNICAL_PENDING.md (con referencias, según la regla de la etapa) y los de `docs/redesign/`.
+6. **Economía de tokens sin pérdida de calidad:** documentación del repositorio como memoria, lecturas y búsquedas específicas, salidas de compilación resumidas, reutilización de scripts y componentes. Nunca se omiten pruebas ni requisitos para ahorrar.
 
 ## 3. Especificaciones por fase
 
@@ -62,7 +95,23 @@ Se añadirán aquí, una sección por fase, cuando el usuario las proporcione.
 | R1 | Estructura visual general y navegación (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R1.md](R1.md). |
 | R2 | Menú universal y ventanas flotantes (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R2.md](R2.md). |
 | R3 | Rediseño de la Cuadrícula (especificación del usuario del 2026-12-08). Resumen abajo; detalle en [R3.md](R3.md). |
-| R4–R18 | Pendientes de recibir. |
+| R4 | Cajas, discos, cartuchos y manuales. Cerrada y aprobada por el usuario el 2026-12-09 ([R4.md](R4.md), [R4.1.md](R4.1.md), [R4.2-PS1.md](R4.2-PS1.md), [R4.2-formats.md](R4.2-formats.md)). |
+| R5 | Librero 3D y habitación: [R5.md](R5.md) |
+| R6 | Interfaz XMB de PlayStation 3: [R6.md](R6.md) |
+| R7 | Administrador de recursos gráficos y variantes físicas: [R7.md](R7.md) |
+| R8 | Biblioteca musical de la Cuadrícula: [R8.md](R8.md) |
+| R9 | Vinilos, mobiliario musical y tornamesa: [R9.md](R9.md) |
+| R10 | Música y visualizadores de la XMB: [R10.md](R10.md) |
+| R11 | Televisor y tráilers: [R11.md](R11.md) |
+| R12 | Configuración y opciones: [R12.md](R12.md) |
+| R13 | Buscador, teclado virtual y gestión de biblioteca: [R13.md](R13.md) |
+| R14 | Descargas, almacenamiento y estadísticas: [R14.md](R14.md) |
+| R15 | Perfiles, asistente y tutoriales: [R15.md](R15.md) |
+| R16 | Animaciones, sonidos y notificaciones: [R16.md](R16.md) |
+| R17 | Calidad gráfica y optimización: [R17.md](R17.md) |
+| R18 | Pruebas finales y correcciones visuales: [R18.md](R18.md) |
+
+Las especificaciones de R5 a R18 se recibieron completas el 2026-12-09. Cada `R<n>.md` las recoge íntegramente (sección 2 de cada documento) y las desglosa en tareas. Las contradicciones con requisitos o funciones anteriores y los puntos que necesitan aclaración están en la sección «Aclaraciones» de cada fase y en [REDESIGN_PENDING.md](REDESIGN_PENDING.md) (P-PLAN-*).
 
 ### R1 · Estructura visual general y navegación (aprobada el 2026-12-08)
 

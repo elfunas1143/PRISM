@@ -634,3 +634,8 @@ Añadir fecha, fase, tareas/requisitos, archivos, pruebas reales, resultado, com
 - **Sin verificar:** mando físico, televisor y monitores mayores de 1080p. Al cerrar la fase (tras la aprobación) se verificaron la transición de ejecución, los sonidos y los tráilers.
 - **Siguiente paso:** esperar la revisión de R3 y las especificaciones de R4.
 
+
+### 2026-12-09 · Rediseño, R4 cerrada y planificación de R5–R18 (Claude Code)
+
+- R4 (con R4.1 y R4.2) aprobada por el usuario. Planificación completa de R5 a R18 en `redesign/R5.md`–`R18.md`, con tareas, dependencias, criterios y aclaraciones (P-PLAN-01 a 07). Detalle en [redesign/REDESIGN_PROGRESS.md](redesign/REDESIGN_PROGRESS.md).
+- **Siguiente paso:** R5 · Librero 3D y habitación.

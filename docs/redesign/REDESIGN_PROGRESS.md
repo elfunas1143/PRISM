@@ -106,7 +106,7 @@ Detalle en [R4.md](R4.md).
 
 Commits: `8910caf` (modelos, sesión anterior), `dcd85d8`, `f813d50`, `4d1caa3` y el de cierre.
 
-## R4.1 · Fidelidad física de los modelos 3D (2026-12-08, Claude Code) · implementada, pendiente de la aprobación visual
+## R4.1 · Fidelidad física de los modelos 3D (2026-12-08, Claude Code) · aprobada por el usuario con R4.2 (2026-12-09)
 
 Detalle en [R4.1.md](R4.1.md): referencias reales, modelos (biseles, ejes, pozos, pinzas, soportes de tarjeta, hoja multidisco, bolsillos, UMD y cartuchos con su contorno, caja de cartón con bandeja), materiales y SSAO, interfaz de inspección, P-R4-01 a P-R4-03 cerrados. 66 capturas en `screenshots/R4.1/`. Regresión con mando ampliada (hoja multidisco).
 
@@ -117,13 +117,13 @@ Detalle en [R4.2-PS1.md](R4.2-PS1.md). Jewel PAL retirado (migración 36), long 
 - `Test.ps1 -Desktop` (Windows 11, 2026-12-09): 243/243 pruebas .NET; regresión con mando correcta sin ventana y en ventana real (con el aviso conocido 0xC0000409 al cerrar, P-R0-05); Windows y WebView2 correctos.
 - `Package.ps1`: `build/portable-fd0e4ddf/ProjectLauncher.exe`.
 
-## R4.2 · Resto de consolas (2026-12-09, Claude Code) · implementada
+## R4.2 · Resto de consolas (2026-12-09, Claude Code) · aprobada por el usuario; R4 cerrada (D-R4-CIERRE)
 
 Detalle en [R4.2-formats.md](R4.2-formats.md). En PS1, la portada de la caja y el manual pasan a ser independientes (D-R4.2-06). Se retira la caja europea de DS (D-R4.2-07, migración 37). Todos los formatos se revisaron con la extracción universal; galería `PhysicalGallery.ps1 -Set formats` con 119 capturas en `screenshots/R4.2-formats/`.
 
 - `Test.ps1 -Desktop` (Windows 11, 2026-12-09): 243/243 .NET; regresión con mando correcta sin ventana y en ventana real (con el aviso conocido 0xC0000409 al cerrar); Windows y WebView2 correctos.
 - `Package.ps1`: `build/portable-751a23a3/ProjectLauncher.exe`.
 
-## R5 a R18
+## Planificación de R5 a R18 (2026-12-09, Claude Code) · hecha
 
-Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.
+R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a R18 se documentaron en `R5.md`–`R18.md`, con sus tareas, el contraste con las funciones existentes (REDESIGN_AUDIT), las dependencias, los criterios de aceptación y las aclaraciones (P-PLAN-01 a 07). El protocolo de avance está en REDESIGN_MASTER (sección 2 ter).

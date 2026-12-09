@@ -238,3 +238,14 @@ Solo era 5 mm más gruesa y transparente: diferencia física pequeña, así que 
 ### D-R4.2-08 · Se conserva la caja japonesa de GameCube (Claude Code, 2026-12-09)
 
 Mide 107 × 149 × 17 mm frente a 135 × 190 × 14 de la NTSC: otra caja, no una variante de material. Sigue siendo la propuesta para juegos japoneses de GameCube.
+
+### D-R4-CIERRE · Aprobación de R4.2 y cierre de R4 (usuario, 2026-12-09)
+
+El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas) y dio por concluida la fase R4.
+
+### D-PLAN-01 · Planificación completa de R5 a R18 y protocolo de avance (usuario, 2026-12-09)
+
+- El usuario entregó las especificaciones de R5 a R18. Se documentan en un `R<n>.md` por fase con tareas `R<n>-NN`, dependencias, criterios de aceptación, pruebas, estado y pendientes.
+- «Continúa con la siguiente fase» basta para empezar la primera fase pendiente, implementarla, probarla y detenerse (protocolo en REDESIGN_MASTER, sección 2 ter).
+- Desde R5, como máximo cinco capturas por fase, incluidas las de depuración.
+- Se mantienen los requisitos generales de la sección 2 bis de REDESIGN_MASTER, entre ellos la suspensión del contenido comunitario sin afectar a la importación manual de recursos personalizados.

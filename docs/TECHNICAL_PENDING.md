@@ -63,3 +63,7 @@
     - el canal y la clave de actualizaciones;
     - el inventario de los plugins de LibVLC incluidos (algunos módulos de VLC son GPL);
     - la revisión legal de YouTube.
+
+## Rediseño: aclaraciones de la planificación R5–R18 (2026-12-09)
+
+Las aclaraciones y contradicciones detectadas al planificar R5–R18 (P-PLAN-01 a 07) están en [redesign/REDESIGN_PENDING.md](redesign/REDESIGN_PENDING.md). La que necesita al usuario es P-PLAN-04 (sonidos originales de PS3).

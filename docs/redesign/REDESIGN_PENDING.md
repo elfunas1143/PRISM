@@ -74,3 +74,17 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R4.2-02 · Apertura real de la long box sin fuente documental; confirmar con fotografías o con el usuario.
 - P-R4.2-03 · Un `ps1-pal.glb` del usuario no se migra automáticamente (renombrar a `cd-jewel.glb`).
 - P-R4.2-04 · Igual que P-R4.2-03 con un `ds-eu.glb` del usuario (renombrar a `ds-case.glb`).
+
+## Planificación R5–R18 (2026-12-09): aclaraciones y contradicciones
+
+Detectadas al desglosar la especificación. No se inventa ninguna decisión: cada una indica cómo se procede mientras el usuario no diga otra cosa.
+
+| ID | Asunto | Cómo se procede | Fase |
+| --- | --- | --- | --- |
+| P-PLAN-01 | El ciclo automático de día y noche (fase 6) contradice «No implementar ciclos automáticos de día y noche» | Prevalece la especificación más reciente: se retira el modo automático y se conservan la luz de día y de noche fijas | R5 |
+| P-PLAN-02 | El TV y el mueble musical ya existen y funcionan; R5 solo pide reservarles espacio | Se mantienen funcionales en sus espacios; su rediseño es de R9 y R11 | R5 |
+| P-PLAN-03 | El proyecto no incluye logotipos de plataformas; el usuario autoriza los originales para uso personal | R5 crea el almacén y la importación manual; R6 los obtiene, documenta su fuente y escribe `LICENSING.md` | R5, R6 |
+| P-PLAN-04 | La autorización expresa cubre los logotipos, no los sonidos originales de PS3 | Sonidos propios inspirados en PS3 y paquete del usuario. **Preguntar** si quiere usar los originales con la misma autorización | R6, R16 |
+| P-PLAN-05 | R7 pide credenciales configurables; AGENTS.md prohíbe pedirlas hasta que el usuario lo indique | Se ofrece dónde introducirlas, sin solicitarlas; sin ellas el proveedor queda bloqueado y documentado | R7 |
+| P-PLAN-06 | «Mostrar siempre el selector al iniciar» cuando solo hay un perfil | Se muestra también con un solo perfil; se confirmará el comportamiento actual en R15 | R15 |
+| P-PLAN-07 | Tarjetas de código sin lomo frente a «mostrar únicamente los lomos» | Se siguen mostrando de frente: no tienen lomo físico | R5 |

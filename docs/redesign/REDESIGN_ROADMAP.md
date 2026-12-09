@@ -4,7 +4,8 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 
 ## Reglas de la etapa
 
-- Cada fase empieza solo con la autorización del usuario y sus especificaciones detalladas. Al terminarla, el agente se detiene.
+- Cada fase empieza solo con la autorización del usuario. Desde el 2026-12-09 todas las especificaciones están en `R5.md`–`R18.md`, y «Continúa con la siguiente fase» autoriza la primera fase pendiente (protocolo en REDESIGN_MASTER, sección 2 ter). Al terminarla, el agente se detiene.
+- Desde R5, como máximo cinco capturas por fase.
 - Cada fase tiene su documento `docs/redesign/R<n>.md` desde que empieza, con objetivos, cambios, pruebas, resultados y criterios de finalización.
 - Las especificaciones aprobadas se incorporan a [REDESIGN_MASTER.md](REDESIGN_MASTER.md). Las decisiones, a [REDESIGN_DECISIONS.md](REDESIGN_DECISIONS.md).
 - Las funcionalidades existentes se conservan salvo autorización expresa. El contenido comunitario y la monitorización de rendimiento siguen suspendidos.
@@ -19,21 +20,21 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | R1 | Estructura visual general y navegación | Cerrada y aprobada por el usuario (2026-12-08) | [R1.md](R1.md) |
 | R2 | Menú universal y ventanas flotantes | Cerrada y aprobada por el usuario (2026-12-08) | [R2.md](R2.md) |
 | R3 | Cuadrícula iiSU | Cerrada y aprobada por el usuario (2026-12-08) | [R3.md](R3.md) |
-| R4 | Cajas, discos, cartuchos y manuales | Implementada (2026-12-08); R4.1 implementada; R4.2 (reconstrucción por consola): PlayStation 1 implementada, pendiente de la aprobación visual | [R4.md](R4.md), [R4.1.md](R4.1.md), [R4.2-PS1.md](R4.2-PS1.md) |
-| R5 | Librero 3D y habitación | Pendiente | — |
-| R6 | Interfaz XMB | Pendiente | — |
-| R7 | Administrador de recursos gráficos y variantes físicas | Pendiente | — |
-| R8 | Biblioteca musical de la cuadrícula | Pendiente | — |
-| R9 | Vinilos, mobiliario musical y tornamesa | Pendiente | — |
-| R10 | Biblioteca musical y visualizadores de la XMB | Pendiente | — |
-| R11 | Televisor y reproducción de tráilers | Pendiente | — |
-| R12 | Configuración general y opciones de videojuegos | Pendiente | — |
-| R13 | Buscador, teclado virtual y gestión de biblioteca | Pendiente | — |
-| R14 | Descargas, almacenamiento y estadísticas | Pendiente | — |
-| R15 | Perfiles, asistente inicial y tutoriales | Pendiente | — |
-| R16 | Animaciones, sonidos y notificaciones | Pendiente | — |
-| R17 | Calidad gráfica y optimización | Pendiente | — |
-| R18 | Pruebas finales y correcciones visuales | Pendiente | — |
+| R4 | Cajas, discos, cartuchos y manuales | Cerrada y aprobada por el usuario (2026-12-09), con R4.1 y R4.2 | [R4.md](R4.md), [R4.1.md](R4.1.md), [R4.2-PS1.md](R4.2-PS1.md), [R4.2-formats.md](R4.2-formats.md) |
+| R5 | Librero 3D y habitación | Pendiente (planificada) | [R5.md](R5.md) |
+| R6 | Interfaz XMB de PlayStation 3 | Pendiente (planificada) | [R6.md](R6.md) |
+| R7 | Administrador de recursos gráficos y variantes físicas | Pendiente (planificada) | [R7.md](R7.md) |
+| R8 | Biblioteca musical de la Cuadrícula | Pendiente (planificada) | [R8.md](R8.md) |
+| R9 | Vinilos, mobiliario musical y tornamesa | Pendiente (planificada) | [R9.md](R9.md) |
+| R10 | Música y visualizadores de la XMB | Pendiente (planificada) | [R10.md](R10.md) |
+| R11 | Televisor y tráilers | Pendiente (planificada) | [R11.md](R11.md) |
+| R12 | Configuración y opciones | Pendiente (planificada) | [R12.md](R12.md) |
+| R13 | Buscador, teclado virtual y gestión de biblioteca | Pendiente (planificada) | [R13.md](R13.md) |
+| R14 | Descargas, almacenamiento y estadísticas | Pendiente (planificada) | [R14.md](R14.md) |
+| R15 | Perfiles, asistente y tutoriales | Pendiente (planificada) | [R15.md](R15.md) |
+| R16 | Animaciones, sonidos y notificaciones | Pendiente (planificada) | [R16.md](R16.md) |
+| R17 | Calidad gráfica y optimización | Pendiente (planificada) | [R17.md](R17.md) |
+| R18 | Pruebas finales y correcciones visuales | Pendiente (planificada) | [R18.md](R18.md) |
 
 ## Preparación técnica asociada a cada fase (propuesta de R0)
 
