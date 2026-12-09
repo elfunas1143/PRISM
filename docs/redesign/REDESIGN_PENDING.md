@@ -27,9 +27,10 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R2-03 | El selector de perfiles y el asistente son provisionales; el selector solo muestra la inicial del nombre como avatar | Especificación de R2, secciones 8 y 23 | R15 |
 | P-R2-04 | Las pantallas completas abiertas desde el menú (biblioteca, emuladores, controles, almacenamiento, música…) conservan su contenido interno anterior; solo su regreso se integró | Especificación de R2, sección 11 | R8, R12, R13, R14 |
 | P-R2-05 | El menú universal y las ventanas no se probaron con un mando físico ni en monitores reales mayores de 1080p | La regresión simula las pulsaciones y redimensiona la ventana | Comprobación del usuario |
-| P-R4-01 | Coste de la sonda de reflejos de la inspección (se actualiza cada fotograma) sin medir con `Benchmark.ps1` | Con movimiento reducido se actualiza una sola vez | Medir en R17 o antes si el usuario nota tirones |
-| P-R4-02 | El Librero no conoce la región del juego: una PS2 PAL sale negra en el Librero y azul en la inspección | `ShelfSlot` no lleva los metadatos; leerlos por caja costaría una consulta por juego | R5 |
-| P-R4-03 | En el jewel multidisco los discos se superponen en la bandeja en lugar de ir en una bandeja abatible | Captura r4-04 | R7 (variantes físicas) |
+| P-R4-01 | ~~Coste de la sonda de reflejos sin medir~~ **Cerrado en R4.1:** diferencia dentro del ruido (5,47 frente a 5,32 ms de GPU) | R4.1.md, apartado 5 | — |
+| P-R4-02 | ~~El Librero no conoce la región~~ **Cerrado en R4.1:** `PhysicalAssignment.Region` | R4.1.md, apartado 5 | — |
+| P-R4-03 | ~~Discos superpuestos en el multidisco~~ **Cerrado en R4.1:** hoja abatible | Capturas r41-04 a r41-06 | — |
+| P-R4.1-01 | Posición de los soportes de Switch, Vita, 3DS y PSP, colores de Vita y Xbox One e interior de la GameCube japonesa y de la big box, aproximados (sin fotografía real examinada) | R4.1.md, apartado 3 | Afinar si el usuario aporta referencias |
 | P-R4-04 | Inspección y lector de manual sin probar con un mando físico | La regresión inyecta eventos | Comprobación del usuario |
 | P-R2-06 | La prueba base en ventana real de R2 (código de R1) se quedó 28 minutos sin avanzar, justo antes de cargar LibVLC | Ocurrió una sola vez. En esa ejecución se detectaron 4 mandos en lugar del simulado. Siete ejecuciones posteriores en ventana real, sin bloqueo. Causa sin identificar. | Abierto, en observación; `Test.ps1` lo corta a los 30 minutos con un error claro |
 | P-R3-02 | La Cuadrícula no se ha probado con un mando físico, en un televisor ni en monitores reales mayores de 1080p | La regresión inyecta eventos y simula tamaños; las capturas son de una ventana de 1920×1080 | Comprobación del usuario |

@@ -198,3 +198,11 @@ La `ReflectionProbe` de la inspección captura solo el objeto (capa 1) y solo la
 ### D-R4-03 · Orden de extracción (Claude Code, 2026-12-08)
 
 Confirmar y «Sacar…» recorren cada disco, después el manual y después guardan. Atrás guarda lo que esté fuera, después cierra la caja y por último sale. Cerrar la caja con algo fuera lo guarda primero. Con un objeto fuera, los controles de giro lo giran a él.
+
+### D-R4.1-01 · Hoja abatible para todos los multidisco (Claude Code, 2026-12-08)
+
+Los formatos con más de un disco (jewel, keep case, GameCube) usan una hoja abatible sobre el lomo, como la caja multidisco real: disco 1 en la base, 2 bajo la hoja, 3 sobre ella y 4 en la tapa. La hoja se abre a −140° y la tapa a −165° con la misma curva, de modo que nunca se cruzan. El segundo disco va bajo la hoja porque es la cara que mira a la cámara al abrir.
+
+### D-R4.1-02 · Referencias solo de fotografías reales de Wikimedia Commons (Claude Code, 2026-12-08)
+
+Se examinaron fotografías reales de Commons (licencias libres) y se citan en R4.1.md; lo que no se pudo ver en una foto se marca como aproximado. Los logotipos moldeados de las cajas no se reproducen.

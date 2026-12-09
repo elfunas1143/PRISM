@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: R4 implementada, pendiente de la aprobación visual del usuario.** No empezar R5 sin su aprobación y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: R4 y su revisión R4.1 (fidelidad física) implementadas, pendientes de la aprobación visual del usuario.** No empezar R5 sin su aprobación y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
@@ -14,8 +14,9 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Capturas: `scripts/PhysicalGallery.ps1` (modo `--physical-gallery`, carpeta desechable `build/physical-gallery-*`; necesita el arte de `GridGallery.ps1`) → `docs/redesign/screenshots/R4/` (20).
   - `Test.ps1 -Desktop` correcto (242/242 .NET, regresión sin ventana y en ventana real, Windows, WebView2). Portable `build/portable-0052abc7/ProjectLauncher.exe`.
   - La lista original de las 20 capturas se perdió con la conversación; se reconstruyó (D-R4-01). Pendientes P-R4-01 a P-R4-04.
+- **R4.1** (revisión pedida por el usuario tras ver R4), detalle en [R4.1.md](redesign/R4.1.md): referencias reales de Commons, modelos fieles (hoja abatible multidisco con `PhysicalModel.Leaves`, `MediaLift` para cajas de cartón, bolsillos, UMD y cartuchos con `Prism`), materiales recalibrados, SSAO, botones e información de la inspección con estilo definitivo, región en el Librero (`PhysicalAssignment.Region`). Capturas: `scripts/PhysicalGallery.ps1` → `docs/redesign/screenshots/R4.1/` (66). `Test.ps1 -Desktop` correcto (242/242 .NET, regresión sin ventana y en ventana real, Windows, WebView2). Portable `build/portable-9000da47/ProjectLauncher.exe`.
 - **Tarea en desarrollo:** ninguna.
-- **Siguiente tarea exacta:** esperar la revisión visual de R4 del usuario; aplicar sus correcciones si las pide; después, sus especificaciones y autorización de R5.
+- **Siguiente tarea exacta:** esperar la revisión visual de R4.1 del usuario; aplicar sus correcciones si las pide; no empezar R5 sin su aprobación y sus especificaciones.
 - **Recuperación tras interrupciones:** los commits no tienen identidad global de Git; usar `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`. En PowerShell 5.1 no redirigir la salida de error de los scripts (`2>&1`, `*>`) cuando se quiera su código de salida: los avisos de Godot por stderr los convierten en error.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).

@@ -106,6 +106,10 @@ Detalle en [R4.md](R4.md).
 
 Commits: `8910caf` (modelos, sesión anterior), `dcd85d8`, `f813d50`, `4d1caa3` y el de cierre.
 
+## R4.1 · Fidelidad física de los modelos 3D (2026-12-08, Claude Code) · implementada, pendiente de la aprobación visual
+
+Detalle en [R4.1.md](R4.1.md): referencias reales, modelos (biseles, ejes, pozos, pinzas, soportes de tarjeta, hoja multidisco, bolsillos, UMD y cartuchos con su contorno, caja de cartón con bandeja), materiales y SSAO, interfaz de inspección, P-R4-01 a P-R4-03 cerrados. 66 capturas en `screenshots/R4.1/`. Regresión con mando ampliada (hoja multidisco).
+
 ## R5 a R18
 
 Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.
