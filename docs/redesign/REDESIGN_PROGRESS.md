@@ -89,6 +89,23 @@ Detalle en [R3.md](R3.md).
 
 Commits: `39b2e59` (especificación), `b1dc8da` (Cuadrícula), `940cb83` (ajustes, SQLite y capturas) y el de la documentación y las capturas.
 
-## R4 a R18
+## R4 · Cajas, discos, cartuchos y manuales (2026-12-08, Claude Code) · implementada, pendiente de la aprobación visual
+
+Detalle en [R4.md](R4.md).
+
+| Tarea | Estado |
+| --- | --- |
+| Aspecto por consola (`PhysicalLooks`), formatos PSP y Vita | Hecho y verificado (.NET y regresión) |
+| Geometría nueva: cajas huecas, jewel, cartón, discos, UMD, cartuchos, manual, portada provisional | Hecho y verificado (regresión, exportación GLB, capturas) |
+| Escena de inspección a pantalla completa, luz de estudio, suelo con reflejo y sombra, panel plegable, indicaciones | Hecho y verificado (regresión y capturas) |
+| Cierre secuenciado, manual extraíble, giro del objeto extraído | Hecho y verificado (regresión) |
+| Lector de manual a doble página con paso animado | Hecho y verificado (regresión y captura r4-20) |
+| Librero con colores por consola | Hecho (sin captura: R4 no rediseña el Librero) |
+| 20 capturas (`PhysicalGallery.ps1`) | Hecho: `screenshots/R4/` |
+| `Test.ps1 -Desktop`, portable y documentación | Ver R4.md, apartado 10 |
+
+Commits: `8910caf` (modelos, sesión anterior), `dcd85d8`, `f813d50`, `4d1caa3` y el de cierre.
+
+## R5 a R18
 
 Sin empezar. Cada una necesita la autorización y las especificaciones del usuario.

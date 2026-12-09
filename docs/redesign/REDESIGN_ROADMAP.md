@@ -17,9 +17,9 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | --- | --- | --- | --- |
 | R0 | Auditoría, respaldo y preparación del rediseño | Cerrada (2026-12-08) | [R0.md](R0.md) |
 | R1 | Estructura visual general y navegación | Cerrada y aprobada por el usuario (2026-12-08) | [R1.md](R1.md) |
-| R2 | Menú universal y ventanas flotantes | Cerrada (2026-12-08), pendiente de revisión del usuario | [R2.md](R2.md) |
-| R3 | Cuadrícula iiSU | Pendiente | — |
-| R4 | Cajas, discos, cartuchos y manuales | Pendiente | — |
+| R2 | Menú universal y ventanas flotantes | Cerrada y aprobada por el usuario (2026-12-08) | [R2.md](R2.md) |
+| R3 | Cuadrícula iiSU | Cerrada y aprobada por el usuario (2026-12-08) | [R3.md](R3.md) |
+| R4 | Cajas, discos, cartuchos y manuales | Implementada (2026-12-08), pendiente de la aprobación visual | [R4.md](R4.md) |
 | R5 | Librero 3D y habitación | Pendiente | — |
 | R6 | Interfaz XMB | Pendiente | — |
 | R7 | Administrador de recursos gráficos y variantes físicas | Pendiente | — |

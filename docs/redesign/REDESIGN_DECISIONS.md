@@ -187,3 +187,14 @@ La regresión comprueba las 11 secciones sin ellas.
 
 El usuario aprobó la dirección visual de la nueva Cuadrícula y autorizó R4 (objetos físicos e inspección 3D). Pidió cerrar antes las pruebas pendientes de R3 y anotar los detalles menores para el pulido final (P-R3-07, R18).
 
+### D-R4-01 · Lista de capturas de R4 reconstruida (Claude Code, 2026-12-08)
+
+La especificación de R4 pedía 20 capturas obligatorias, pero su lista solo estaba en la conversación, que se interrumpió. Se reconstruyó cubriendo todas las consolas con aspecto propio y todos los estados de la inspección (R4.md, apartado 7). El usuario puede pedir capturas distintas en su revisión.
+
+### D-R4-02 · Reflejo del suelo limitado al suelo (Claude Code, 2026-12-08)
+
+La `ReflectionProbe` de la inspección captura solo el objeto (capa 1) y solo la recibe el suelo (capa 2). Con el valor por defecto, la sonda quedaba dentro de la caja y teñía la portada con el color de la carcasa.
+
+### D-R4-03 · Orden de extracción (Claude Code, 2026-12-08)
+
+Confirmar y «Sacar…» recorren cada disco, después el manual y después guardan. Atrás guarda lo que esté fuera, después cierra la caja y por último sale. Cerrar la caja con algo fuera lo guarda primero. Con un objeto fuera, los controles de giro lo giran a él.

@@ -2,22 +2,21 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: R3 aprobada y cerrada; R4 en curso** (autorizada por el usuario). Al terminar R4, detenerse para su aprobación visual; no empezar R5. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-08 · Claude Code. **Etapa de rediseño visual: R4 implementada, pendiente de la aprobación visual del usuario.** No empezar R5 sin su aprobación y sus especificaciones. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
 - **Etapa:** rediseño visual, experiencia y optimización, fases R0–R18. Documentación en [redesign/](redesign/): empezar por [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), [REDESIGN_ROADMAP](redesign/REDESIGN_ROADMAP.md), [R1](redesign/R1.md) y [R2](redesign/R2.md).
-- **Última tarea completada:** cierre de R3 (`f9db658`): aprobación registrada (D-R3-06), pruebas pendientes añadidas (tráileres en tres modos, cortina, sonidos, no instalado; 691 comprobaciones), detalles menores en P-R3-07. `Test.ps1` sin ventana: 241/241 y regresión correcta.
-- **Tarea en desarrollo: R4 (objetos físicos e inspección 3D)**, especificación del usuario del 2026-12-08 (20 capturas obligatorias, ver la conversación o, cuando exista, `docs/redesign/R4.md`). Hecho y **compilado, sin probar**:
-  - Núcleo: `PhysicalLooks.cs` (color y tipo de plástico por consola: PS2 negra/azul PAL, Xbox 360 verde, Wii blanca, Wii U cian, PS4 azul, Xbox One verde, Switch roja…), formatos `psp-case` (UMD, `PhysicalMedia.Umd`) y `vita-case`, `PhysicalFormats.Fold`. Pruebas nuevas en `PhysicalFormatTests` (sin ejecutar).
-  - `ProfilesScreen.PhysicalParts.cs` (nuevo): placas redondeadas, marcos huecos, coronas de disco, materiales de plástico transparente/translúcido/opaco, metal, cartón, papel, película del encarte y cara de datos irisada.
-  - `ProfilesScreen.PhysicalModel.cs` reescrito: cajas huecas con bandeja, eje del disco, ranura de cartucho, pinzas y manual dentro; caja jewel transparente con bandeja negra; cartón hueco con solapa; folleto digital; disco con agujero, etiqueta y cara de datos; UMD; cartuchos con etiqueta, contactos o estrías; portada provisional con nombre y consola en texto (sin logotipos copiados) cuando falta arte. Nuevo parámetro `manual` y campo `Manual` en `PhysicalModel`.
-- **Siguiente tarea exacta (R4):**
-  1. Ejecutar `Test.ps1` y corregir lo que rompa la reescritura (la regresión de inspección espera `CaseHinge` a -165°, `Medium1` con Z > 0,2 al sacarlo, `DiscLabel`, exportación a GLB del modelo).
-  2. Rediseñar la escena de `ProfilesScreen.Inspection.cs`: pantalla completa sobre la interfaz desenfocada y oscurecida (sombreador de `UniversalBackdrop`), viewport transparente, suelo con reflejo discreto (ReflectionProbe) y sombra de contacto, luz de estudio fija, acercamiento suave al abrir, indicaciones de controles propias (estilo universal), panel de información plegable, apertura y cierre más naturales sin atravesar piezas (guardar el disco antes de cerrar), girar el objeto extraído en lugar de la caja, sacar el manual (`BuildPhysicalModel(..., manual: HasManual(game))`).
-  3. Lector de manual con doble página y paso de página animado (`ProfilesScreen.Manual.cs`); actualizar las pruebas que usan `FindChildrenIn<TextureRect>(reader).Single()`.
-  4. Que el Librero use `PhysicalLooks` en `ShelfBoxMaterial` (sin rediseñar el Librero).
-  5. Galería de capturas R4 (20 capturas, biblioteca aislada como `GridGallery.ps1`), documentación (`docs/redesign/R4.md`, procedencia y licencias de logotipos y arte), `Test.ps1 -Desktop`, `Package.ps1`, commits y detenerse para la aprobación visual.
+- **Última tarea completada: R4** (objetos físicos e inspección 3D), detalle en [R4.md](redesign/R4.md).
+  - Modelos: `PhysicalLooks.cs`, `ProfilesScreen.PhysicalParts.cs`, `ProfilesScreen.PhysicalModel.cs` (cajas huecas, jewel, cartón, discos, UMD, cartuchos, manual, portada provisional).
+  - Inspección (`ProfilesScreen.Inspection.cs`): pantalla completa sobre la interfaz desenfocada, luz de estudio, suelo con reflejo (sonda solo para el suelo, capa 2) y sombra, panel plegable, indicaciones propias (`_inspectionHints` en `CurrentHints`), cierre secuenciado, manual extraíble, giro del objeto extraído.
+  - Lector a doble página con paso animado (`ProfilesScreen.Manual.cs`). Librero con colores por consola.
+  - Capturas: `scripts/PhysicalGallery.ps1` (modo `--physical-gallery`, carpeta desechable `build/physical-gallery-*`; necesita el arte de `GridGallery.ps1`) → `docs/redesign/screenshots/R4/` (20).
+  - `Test.ps1 -Desktop` correcto (242/242 .NET, regresión sin ventana y en ventana real, Windows, WebView2). Portable `build/portable-0052abc7/ProjectLauncher.exe`.
+  - La lista original de las 20 capturas se perdió con la conversación; se reconstruyó (D-R4-01). Pendientes P-R4-01 a P-R4-04.
+- **Tarea en desarrollo:** ninguna.
+- **Siguiente tarea exacta:** esperar la revisión visual de R4 del usuario; aplicar sus correcciones si las pide; después, sus especificaciones y autorización de R5.
+- **Recuperación tras interrupciones:** los commits no tienen identidad global de Git; usar `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`. En PowerShell 5.1 no redirigir la salida de error de los scripts (`2>&1`, `*>`) cuando se quiera su código de salida: los avisos de Godot por stderr los convierten en error.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).
   - Versión instalada: `%LOCALAPPDATA%\Project Launcher\data` (marcador `project-launcher-install.ini`). Portable de distribución: `data` junto al ejecutable.
