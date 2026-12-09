@@ -106,6 +106,9 @@ public partial class ProfilesScreen
         scene.AddChild(turntable);
         var stand = new Node3D { Name = "InspectionStand" };
         scene.AddChild(stand);
+        // R4.2: what is taken out comes here, to the centre of the scene, apart from the case, which slides out of view.
+        var held = new Node3D { Name = "InspectionHeld" };
+        scene.AddChild(held);
 
         // The title stays in view; the rest of the information lives in a panel that folds away.
         var titleCard = new VBoxContainer { Name = "InspectionTitle", MouseFilter = MouseFilterEnum.Ignore };
@@ -220,12 +223,20 @@ public partial class ProfilesScreen
         float hingeOpen = 0;
         Vector3 hingeAxis = Vector3.Up, modelSize = Vector3.One;
         var media = new List<(Node3D Node, Vector3 Home)>();
-        var mediaTurn = new Dictionary<Node3D, Quaternion>();
         // Media that live on a leaf or in the lid leave it while they are out, and go back to it afterwards.
-        var mediaHomes = new Dictionary<Node3D, (Node3D Parent, Transform3D Local)>();
+        // Where each item out of the case belongs, and the pose it had when it left its place.
+        var homes = new Dictionary<Node3D, (Node3D Parent, Transform3D Local)>();
+        var exitPoses = new Dictionary<Node3D, Transform3D>();
+        var asideHomes = new Dictionary<Node3D, (Node3D Parent, Transform3D Local)>();
         var leaves = new List<(Node3D Pivot, float Open)>();
-        Vector3? mediaLift = null;
-        Vector3 mediaOut = Vector3.Zero, openShift = Vector3.Zero;
+        IReadOnlyDictionary<Node3D, Vector3> exits = new Dictionary<Node3D, Vector3>();
+        IReadOnlyDictionary<Node3D, float> leafPoses = new Dictionary<Node3D, float>();
+        OuterBox? outer = null;
+        Vector3 openShift = Vector3.Zero;
+        // The case out of view while an item is at the centre, and the run of the current extraction, which later steps check.
+        bool caseAside = false;
+        int sequence = 0;
+        Tween? caseMotion = null;
         string? modelFile = null;
         // Animations included in a GLB/glTF model: Open for the lid and Medium<N>Extract for each medium.
         AnimationPlayer? openAnimation = null;
@@ -238,7 +249,10 @@ public partial class ProfilesScreen
         float heldYaw = 0, heldPitch = 0;
         Tween? heldMotion = null, cameraMotion = null;
         var view = InspectionView.Front;
-        float yaw = 0, pitch = 0, zoom = 1, distance = 3;
+        // The camera frames the case at distance, or the item at the centre at range.
+        float yaw = 0, pitch = 0, zoom = 1, distance = 3, range = 3;
+        // The distance for the case in view: the case itself, or the jewel case once it is out of its long box.
+        float caseRange = 3;
         Tween? motion = null;
         Button openButton = null!, formatButton = null!, mediaButton = null!, playButton = null!, infoButton = null!, manualButton = null!;
         Button Action(string name, string text, System.Action pressed)
@@ -297,13 +311,21 @@ public partial class ProfilesScreen
 
         void Build()
         {
-            foreach (var node in turntable.GetChildren().Concat(stand.GetChildren()))
+            foreach (var node in turntable.GetChildren().Concat(stand.GetChildren()).Concat(held.GetChildren()))
             {
                 node.GetParent().RemoveChild(node);
                 node.QueueFree();
             }
             open = false;
             extracted = -1;
+            sequence++;
+            caseMotion?.Kill();
+            caseAside = false;
+            turntable.Position = Vector3.Zero;
+            turntable.Visible = true;
+            homes.Clear();
+            exitPoses.Clear();
+            asideHomes.Clear();
             var built = BuildPhysicalModel(turntable, "InspectionModel", profile, game, assignment, details, manual: HasManual(game));
             model = built.Root;
             hinge = built.Hinge;
@@ -312,14 +334,11 @@ public partial class ProfilesScreen
             manualNode = built.Manual;
             leaves.Clear();
             leaves.AddRange(built.Leaves ?? []);
-            mediaLift = built.MediaLift;
-            mediaHomes.Clear();
+            exits = built.Exits ?? new Dictionary<Node3D, Vector3>();
+            leafPoses = built.LeafPoses ?? new Dictionary<Node3D, float>();
+            outer = built.Outer;
             media.Clear();
             media.AddRange(built.Media);
-            mediaTurn.Clear();
-            foreach (var (node, _) in media)
-                mediaTurn[node] = node.Quaternion;
-            mediaOut = built.MediaOut;
             openShift = built.OpenShift;
             modelFile = built.File;
             openAnimation = built.OpenAnimation;
@@ -327,7 +346,7 @@ public partial class ProfilesScreen
             foreach (var (node, player) in built.MediumAnimations)
                 mediumAnimations[node] = player;
             modelSize = built.Size;
-            distance = Math.Max(built.Size.X, built.Size.Y) * 2.6f + built.Size.Z;
+            caseRange = range = distance = Math.Max(built.Size.X, built.Size.Y) * 2.6f + built.Size.Z;
             BuildStand(built.Size);
             subtitle.Text = $"{game.Platform} · {assignment.Format.Name(_language)}";
             formatLabel.Text = FormatSummary();
@@ -565,19 +584,19 @@ public partial class ProfilesScreen
             }
         }
 
-        // With something taken out, that item turns in front of the case; otherwise the whole object turns.
+        // With something taken out, that item turns at the centre on its own; otherwise the whole object turns.
         void Turn(float x, float y)
         {
-            if (Held() is { } item && !mediumAnimations.ContainsKey(item))
+            if (Held() is { } item && item.GetParent() == held)
             {
                 if (heldMotion is { } running && running.IsValid() && running.IsRunning())
                 {
                     running.Kill();
-                    item.Position = OutPosition();
+                    item.Position = Vector3.Zero;
                 }
                 heldYaw = Mathf.Wrap(heldYaw + x, -180, 180);
                 heldPitch = Math.Clamp(heldPitch + y, -85, 85);
-                item.Quaternion = OutTurn(item) * Quaternion.FromEuler(new Vector3(Mathf.DegToRad(heldPitch), Mathf.DegToRad(heldYaw), 0));
+                item.Quaternion = HeldTurn();
                 return;
             }
             yaw = Mathf.Wrap(yaw + x, -180, 180);
@@ -586,11 +605,13 @@ public partial class ProfilesScreen
             turntable.RotationDegrees = new Vector3(pitch, yaw, 0);
         }
 
+        Quaternion HeldTurn() => Quaternion.FromEuler(new Vector3(Mathf.DegToRad(heldPitch), Mathf.DegToRad(heldYaw), 0));
+
         void Zoom(float factor)
         {
             zoom = Math.Clamp(zoom * factor, 0.35f, 1.8f);
             cameraMotion?.Kill();
-            camera.Position = Orbit(distance * zoom);
+            camera.Position = Orbit(range * zoom);
         }
 
         void CameraTo(float z, double seconds)
@@ -608,7 +629,7 @@ public partial class ProfilesScreen
         void SetView(InspectionView target)
         {
             view = target;
-            (pitch, yaw) = target switch
+            var (presetPitch, presetYaw) = target switch
             {
                 InspectionView.Back => (0f, 180f),
                 InspectionView.Spine => (0f, 90f),
@@ -616,7 +637,16 @@ public partial class ProfilesScreen
                 _ => (0f, 0f)
             };
             zoom = target == InspectionView.Inside ? 0.8f : 1;
-            CameraTo(distance * zoom, 0.35);
+            CameraTo(range * zoom, 0.35);
+            // With an item at the centre, the views turn the item: its front, its back, its edge.
+            if (Held() is { } item && item.GetParent() == held)
+            {
+                (heldPitch, heldYaw) = (presetPitch, presetYaw);
+                heldMotion?.Kill();
+                heldMotion = Animate(item, "quaternion", HeldTurn());
+                return;
+            }
+            (pitch, yaw) = (presetPitch, presetYaw);
             Animate(turntable, "rotation_degrees", new Vector3(pitch, yaw, 0));
         }
 
@@ -641,11 +671,25 @@ public partial class ProfilesScreen
             // Closing puts away what is out first, so nothing passes through the lid.
             double delay = 0;
             if (!value && extracted >= 0)
-            {
-                Extract(-1);
-                delay = reduceMotion ? 0 : 0.4;
-            }
+                delay = Extract(-1);
             open = value;
+            // A long box opens first: the flap lifts, the case inside rises out, the box slides away to the left and
+            // the case comes to the centre, where it opens as any other.
+            if (outer is { } box && value)
+            {
+                Animate(box.Flap, "rotation_degrees", Vector3.Right * box.FlapOpen, 0.45, delay, Tween.TransitionType.Sine, Tween.EaseType.InOut);
+                Animate(box.Inner, "position", box.Lift, 0.5, delay + Pace(0.45), Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                // The camera steps back while the case rises over the box, then frames the case alone.
+                After(delay, () => CameraTo(distance * zoom * 1.75f, 0.8));
+                After(delay + Pace(0.95), () => SlideAside(box.Shell, true));
+                Animate(box.Inner, "position", Vector3.Zero, 0.55, delay + Pace(1.0), Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                After(delay + Pace(1.0), () =>
+                {
+                    caseRange = range = ItemRange(box.Inner);
+                    CameraTo(range * zoom, 0.55);
+                });
+                delay += Pace(1.55);
+            }
             if (openAnimation is not null)
                 After(delay, () => PlayIncluded(openAnimation, value));
             else
@@ -656,6 +700,21 @@ public partial class ProfilesScreen
                     Animate(pivot, "rotation_degrees", hingeAxis * (value ? angle : 0), 0.6, delay, Tween.TransitionType.Sine, Tween.EaseType.InOut);
             }
             Animate(model, "position", value ? openShift : Vector3.Zero, 0.6, delay, Tween.TransitionType.Sine, Tween.EaseType.InOut);
+            if (outer is { } closing && !value)
+            {
+                // Closed, the case rises over its place, the box comes back from the left and takes it in.
+                double back = delay + Pace(0.65);
+                After(back, () =>
+                {
+                    caseRange = range = distance;
+                    CameraTo(distance * zoom * 1.75f, 0.45);
+                });
+                After(back + Pace(1.05), () => CameraTo(distance * zoom, 0.45));
+                Animate(closing.Inner, "position", closing.Lift, 0.45, back, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                After(back, () => SlideAside(closing.Shell, false));
+                Animate(closing.Inner, "position", closing.InnerHome, 0.45, back + Pace(0.6), Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                Animate(closing.Flap, "rotation_degrees", Vector3.Zero, 0.45, back + Pace(1.05), Tween.TransitionType.Sine, Tween.EaseType.InOut);
+            }
             RefreshActions();
         }
 
@@ -668,96 +727,223 @@ public partial class ProfilesScreen
 
         Node3D? Held() => extracted < 0 ? null : extracted < media.Count ? media[extracted].Node : manualNode;
 
-        Vector3 OutPosition() => extracted >= media.Count ? mediaOut + new Vector3(modelSize.X * 0.05f, 0, 0.05f) : mediaOut;
+        Node3D? Item(int index) => index < 0 ? null : index < media.Count ? media[index].Node : manualNode;
 
-        // How an item faces the camera once out: a medium keeps its orientation, the manual shows its cover.
-        Quaternion OutTurn(Node3D item) => mediaHomes.ContainsKey(item) ? Quaternion.Identity
-            : mediaTurn.TryGetValue(item, out var turn) ? turn : Quaternion.FromEuler(new Vector3(0, Mathf.Pi, 0));
+        // Seconds of an animation step, or none with reduced motion.
+        double Pace(double seconds) => reduceMotion ? 0 : seconds;
 
-        void Extract(int index)
+        // How far left a node must go to leave the view entirely, even fully zoomed out and with the widest window.
+        float Offscreen()
         {
-            if (extracted >= 0)
-                PutAway(extracted);
+            var pixels = viewport.Size;
+            float aspect = pixels.Y > 0 ? (float)pixels.X / pixels.Y : 16f / 9;
+            float far = Math.Max(distance, range) * 1.8f;
+            return far * Mathf.Tan(Mathf.DegToRad(camera.Fov / 2)) * aspect * 1.3f + modelSize.Length() * 1.5f;
+        }
+
+        // R4.2, the universal extraction: the case slides away to the left until none of it is in view, and hides; it
+        // comes back from the left when the item is put away.
+        void CaseAside(bool aside)
+        {
+            caseMotion?.Kill();
+            caseAside = aside;
+            turntable.Visible = true;
+            if (reduceMotion)
+            {
+                turntable.Position = aside ? new Vector3(-Offscreen(), 0, 0) : Vector3.Zero;
+                turntable.Visible = !aside;
+                return;
+            }
+            caseMotion = turntable.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(aside ? Tween.EaseType.In : Tween.EaseType.Out);
+            caseMotion.TweenProperty(turntable, "position", aside ? new Vector3(-Offscreen(), 0, 0) : Vector3.Zero, 0.55);
+            if (aside)
+                caseMotion.TweenCallback(Callable.From(() => turntable.Visible = !caseAside));
+        }
+
+        // A part of the model (the long box) leaves the same way, through the stage, and comes back to its place.
+        void SlideAside(Node3D part, bool aside)
+        {
+            if (!IsInstanceValid(part))
+                return;
+            if (aside)
+            {
+                asideHomes[part] = (part.GetParent<Node3D>(), part.Transform);
+                part.Reparent(held, true);
+                var away = part.Position + new Vector3(-Offscreen(), 0, 0);
+                if (reduceMotion)
+                {
+                    part.Position = away;
+                    part.Visible = false;
+                    return;
+                }
+                var tween = part.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+                tween.TweenProperty(part, "position", away, 0.5);
+                tween.TweenCallback(Callable.From(() => part.Visible = part.GetParent() != held));
+                return;
+            }
+            if (!asideHomes.Remove(part, out var home) || !IsInstanceValid(home.Parent))
+                return;
+            part.Visible = true;
+            var target = home.Parent.GlobalTransform * home.Local;
+            void Settle()
+            {
+                part.Reparent(home.Parent, false);
+                part.Transform = home.Local;
+            }
+            if (reduceMotion)
+            {
+                Settle();
+                return;
+            }
+            part.Quaternion = target.Basis.GetRotationQuaternion();
+            var back = part.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            back.TweenProperty(part, "position", target.Origin, 0.5);
+            back.TweenCallback(Callable.From(Settle));
+        }
+
+        // The leaves take the pose an item needs (laid down for the disc on top of the leaf or in the lid), or their
+        // open angle. Returns how long they take.
+        double PoseLeaves(Node3D? item)
+        {
+            float? pose = item is not null && leafPoses.TryGetValue(item, out float angle) ? angle : null;
+            bool moves = false;
+            foreach (var (pivot, open) in leaves)
+            {
+                var target = hingeAxis * (pose ?? open);
+                if (pivot.RotationDegrees.IsEqualApprox(target))
+                    continue;
+                moves = true;
+                Animate(pivot, "rotation_degrees", target, 0.45, 0, Tween.TransitionType.Sine, Tween.EaseType.InOut);
+            }
+            return moves ? Pace(0.5) : 0;
+        }
+
+        // Puts away what is out and takes out <paramref name="index"/> (−1 takes nothing out). Returns how long it takes.
+        double Extract(int index)
+        {
+            int previous = extracted;
             extracted = index;
             heldYaw = heldPitch = 0;
+            int run = ++sequence;
+            double wait = previous >= 0 ? PutAway(previous) : 0;
             if (index >= 0)
-                TakeOut(index);
+                After(wait, () =>
+                {
+                    if (run == sequence)
+                        TakeOut(index, run);
+                });
             RefreshActions();
+            return wait;
         }
 
-        void TakeOut(int index)
+        // The item leaves its place (off its hub, out of the box, out from under the clips); then the case slides away
+        // to the left while the item comes to the centre, facing the camera, where it turns and zooms on its own.
+        void TakeOut(int index, int run)
         {
-            if (index < media.Count)
+            if (Item(index) is not { } node || node.GetParent<Node3D>() is not { } parent)
+                return;
+            double wait = PoseLeaves(node);
+            mediumAnimations.TryGetValue(node, out var included);
+            After(wait, () =>
             {
-                var node = media[index].Node;
-                if (mediumAnimations.TryGetValue(node, out var included))
-                {
+                if (run != sequence)
+                    return;
+                homes[node] = (parent, node.Transform);
+                if (included is not null)
                     PlayIncluded(included, true);
+                else
+                    heldMotion = Animate(node, "position", node.Position + ExitOf(node), 0.4, 0, Tween.TransitionType.Cubic, Tween.EaseType.Out);
+            });
+            // After a model's own extraction animation the item rests a moment where the animation left it.
+            wait += included is null ? Pace(0.42) : Pace(included.GetAnimation(included.GetAnimationList()[0]).Length + 0.3);
+            After(wait, () =>
+            {
+                if (run != sequence || !IsInstanceValid(node))
                     return;
-                }
-                if (node.GetParent() is Node3D holder && holder != model)
-                {
-                    // A disc on the leaf or in the lid comes out with its label towards the camera.
-                    mediaHomes[node] = (holder, node.Transform);
-                    node.Reparent(model, true);
-                    Animate(node, "quaternion", Quaternion.Identity, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
-                }
-                if (mediaLift is { } lift)
-                {
-                    // From a box the medium first rises out of its slot, then comes forward over the front wall.
-                    heldMotion = CreateTween();
-                    heldMotion.TweenProperty(node, "position", new Vector3(node.Position.X, lift.Y, node.Position.Z), reduceMotion ? 0.01 : 0.3)
-                        .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-                    heldMotion.TweenProperty(node, "position", mediaOut, reduceMotion ? 0.01 : 0.35).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
-                    return;
-                }
-                heldMotion = Animate(node, "position", mediaOut, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
-                return;
-            }
-            if (manualNode is null)
-                return;
-            // The manual leaves its clips in the lid and comes to the front of the case.
-            manualParent = manualNode.GetParent<Node3D>();
-            manualHome = manualNode.Transform;
-            manualNode.Reparent(model, true);
-            heldMotion = Animate(manualNode, "position", OutPosition(), 0.5, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
-            Animate(manualNode, "quaternion", OutTurn(manualNode), 0.5, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                if (included is not null)
+                    homes[node] = (parent, node.Transform);
+                exitPoses[node] = node.Transform;
+                // Kept on the node for the regression: where the item left its place.
+                node.SetMeta("exit_position", node.Position);
+                node.Reparent(held, true);
+                CaseAside(true);
+                range = ItemRange(node);
+                CameraTo(range * zoom, 0.55);
+                heldMotion = Animate(node, "position", Vector3.Zero, 0.55, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                Animate(node, "quaternion", HeldTurn(), 0.55, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+            });
         }
 
-        void PutAway(int index)
+        // The reverse: the case comes back from the left while the item goes to where it left its place, then it goes in.
+        double PutAway(int index)
         {
             heldMotion?.Kill();
-            if (index < media.Count)
+            if (Item(index) is not { } node || !homes.TryGetValue(node, out var home) || !IsInstanceValid(home.Parent))
+                return 0;
+            mediumAnimations.TryGetValue(node, out var included);
+            var exit = exitPoses.GetValueOrDefault(node, new Transform3D(home.Local.Basis, home.Local.Origin + ExitOf(node)));
+            double wait = 0;
+            if (node.GetParent() == held)
             {
-                var (node, home) = media[index];
-                if (mediumAnimations.TryGetValue(node, out var included))
-                {
-                    PlayIncluded(included, false);
-                    return;
-                }
-                if (mediaHomes.Remove(node, out var origin) && IsInstanceValid(origin.Parent))
-                {
-                    node.Reparent(origin.Parent, true);
-                    Animate(node, "quaternion", origin.Local.Basis.GetRotationQuaternion(), 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
-                    Animate(node, "position", origin.Local.Origin, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
-                    return;
-                }
-                Animate(node, "quaternion", mediaTurn[node], 0.3);
-                if (mediaLift is { } lift)
-                {
-                    var back = CreateTween();
-                    back.TweenProperty(node, "position", new Vector3(home.X, lift.Y, home.Z), reduceMotion ? 0.01 : 0.35).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
-                    back.TweenProperty(node, "position", home, reduceMotion ? 0.01 : 0.3).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
-                    return;
-                }
-                Animate(node, "position", home, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
-                return;
+                // Where the exit point will be once the case is back in place.
+                var relative = turntable.GlobalTransform.AffineInverse() * home.Parent.GlobalTransform;
+                var target = new Transform3D(turntable.Basis, Vector3.Zero) * relative * exit;
+                CaseAside(false);
+                range = caseRange;
+                CameraTo(range * zoom, 0.55);
+                Animate(node, "position", target.Origin, 0.55, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                Animate(node, "quaternion", target.Basis.GetRotationQuaternion(), 0.55, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                wait = Pace(0.58);
             }
-            if (manualNode is null || manualParent is null || !IsInstanceValid(manualParent))
-                return;
-            manualNode.Reparent(manualParent, true);
-            Animate(manualNode, "quaternion", manualHome.Basis.GetRotationQuaternion(), 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
-            Animate(manualNode, "position", manualHome.Origin, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+            else
+            {
+                // Taken back before it reached the centre: it returns from where it is.
+                CaseAside(false);
+                range = caseRange;
+            }
+            After(wait, () =>
+            {
+                if (!IsInstanceValid(node) || !IsInstanceValid(home.Parent))
+                    return;
+                node.Reparent(home.Parent, node.GetParent() != held);
+                if (node.GetParent() == home.Parent && wait > 0)
+                    node.Transform = exit;
+                if (included is not null)
+                    PlayIncluded(included, false);
+                else
+                {
+                    Animate(node, "quaternion", home.Local.Basis.GetRotationQuaternion(), 0.4, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                    Animate(node, "position", home.Local.Origin, 0.4, 0, Tween.TransitionType.Cubic, Tween.EaseType.In);
+                }
+                homes.Remove(node);
+                exitPoses.Remove(node);
+            });
+            wait += included is null ? Pace(0.42) : Pace(included.GetAnimation(included.GetAnimationList()[0]).Length + 0.05);
+            // The leaves go back to their open angle once the item is home, unless the next item needs them down too.
+            if (leafPoses.ContainsKey(node))
+                After(wait, () =>
+                {
+                    if (extracted < 0 || !leafPoses.ContainsKey(Item(extracted)!))
+                        PoseLeaves(null);
+                });
+            return wait;
+        }
+
+        Vector3 ExitOf(Node3D node) => exits.TryGetValue(node, out var exit) ? exit : node.Basis.Z * 0.3f;
+
+        // The camera distance that frames an item at the centre as the case was framed.
+        float ItemRange(Node3D item)
+        {
+            Aabb? bounds = null;
+            foreach (var mesh in FindNodes<MeshInstance3D>(item))
+            {
+                if (mesh.Mesh is null || !mesh.Visible)
+                    continue;
+                var box = LocalTransform(item, mesh) * mesh.Mesh.GetAabb();
+                bounds = bounds is { } current ? current.Merge(box) : box;
+            }
+            var size = bounds?.Size ?? modelSize;
+            return Math.Max(Math.Max(size.X, size.Y) * 2.6f + size.Z, 0.5f);
         }
 
         // An included animation runs forwards to open or extract and backwards to close or put away; with reduced

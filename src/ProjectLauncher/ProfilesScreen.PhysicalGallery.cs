@@ -34,7 +34,6 @@ public partial class ProfilesScreen
             {
                 ("ps1", "Portal", "PlayStation", "", new GameDetails(Developer: "Valve", ReleaseYear: "2007"), true, null),
                 ("ps1-multi", "The Witcher 3: Wild Hunt", "PlayStation", "", new GameDetails(DiscCount: "4", Developer: "CD PROJEKT RED", ReleaseYear: "2015"), true, null),
-                ("ps1-pal", "Outer Wilds", "PlayStation", "", new GameDetails(Region: "Europe", DiscCount: "2", Developer: "Mobius Digital", ReleaseYear: "2019"), true, null),
                 ("ps1-longbox", "Valheim", "PlayStation", "Longbox", new GameDetails(Developer: "Iron Gate", ReleaseYear: "2021"), true, null),
                 ("ps2", "God of War", "PlayStation 2", "", new GameDetails(Region: "Europe", Developer: "Santa Monica Studio", ReleaseYear: "2005"), true, null),
                 ("xbox", "Half-Life 2", "Xbox", "", new GameDetails(Developer: "Valve", ReleaseYear: "2005"), true, null),
@@ -153,8 +152,6 @@ public partial class ProfilesScreen
             await Opened("ps1", "ps1-jewel");
             await Closed("ps1-multi", "ps1-multi-disc", yaw: -40);
             await Opened("ps1-multi", "ps1-multi-disc", takeOut: 2, yaw: -6, pitch: 22);
-            await Closed("ps1-pal", "ps1-pal");
-            await Opened("ps1-pal", "ps1-pal", yaw: -6, pitch: 22);
             await Closed("ps1-longbox", "ps1-longbox");
             await Opened("ps1-longbox", "ps1-longbox");
             await Closed("ps2", "ps2-pal", info: true);

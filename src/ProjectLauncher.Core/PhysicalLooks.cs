@@ -22,7 +22,17 @@ public enum ShellKind
 /// <param name="Shell">Shell colour, hexadecimal without #.</param>
 /// <param name="Tray">Colour of the inner tray that holds the media.</param>
 /// <param name="Medium">Colour of a cartridge or of a UMD shell.</param>
-public sealed record PhysicalLook(string Shell, ShellKind Kind, string Tray, string Medium);
+/// <param name="Disc">The data side of its optical discs: silver, or the black of PlayStation discs.</param>
+public sealed record PhysicalLook(string Shell, ShellKind Kind, string Tray, string Medium, DiscFinish Disc = DiscFinish.Silver);
+
+/// <summary>The data side of an optical disc.</summary>
+public enum DiscFinish
+{
+    /// <summary>Aluminium seen through clear polycarbonate, with the rainbow of the pits.</summary>
+    Silver,
+    /// <summary>Black-tinted polycarbonate (PlayStation): very dark, glossy, with a faint purple sheen.</summary>
+    Black
+}
 
 public static class PhysicalLooks
 {
@@ -39,8 +49,9 @@ public static class PhysicalLooks
         bool pal = place is "europe" or "europa" or "eu" or "pal";
         return format.Key switch
         {
-            "cd-jewel" or "cd-jewel-multi" or "ps1-pal" => new("e4eaf0", ShellKind.Clear, "1a1b1e", "c9cdd3"),
-            "ps1-longbox" => new("1c1d20", ShellKind.Opaque, "1a1b1e", "c9cdd3"),
+            // The jewel case serves PlayStation and PC; only PlayStation discs are black.
+            "cd-jewel" or "cd-jewel-multi" => new("e4eaf0", ShellKind.Clear, "1a1b1e", "c9cdd3", PlayStation(console) ? DiscFinish.Black : DiscFinish.Silver),
+            "ps1-longbox" => new("e9e6df", ShellKind.Cardboard, "1a1b1e", "c9cdd3", DiscFinish.Black),
             "dvd-case" => console switch
             {
                 "playstation2" or "ps2" => pal ? new("1d2d63", ShellKind.Opaque, "17224b", "c9cdd3") : Black,
@@ -71,4 +82,6 @@ public static class PhysicalLooks
             _ => Black
         };
     }
+
+    private static bool PlayStation(string console) => console is "playstation" or "ps1" or "psx" or "psone" or "playstation1" or "sonyplaystation";
 }

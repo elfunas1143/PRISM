@@ -98,7 +98,7 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal((107f, 149f, 17f), (Get("gamecube-jp").Width, Get("gamecube-jp").Height, Get("gamecube-jp").Depth));
         Assert.Equal(171.5f, Get("bluray-game").Height);
         // Estimates and contradicted sources are never presented as verified.
-        foreach (string key in new[] { "steelbook", "switch-steelbook", "pc-bigbox", "ps1-longbox", "ps1-pal", "ps3-case", "bluray-game", "gamecube-case", "cd-jewel-multi", "n64-box" })
+        foreach (string key in new[] { "steelbook", "switch-steelbook", "pc-bigbox", "ps1-longbox", "ps3-case", "bluray-game", "gamecube-case", "cd-jewel-multi", "n64-box" })
             Assert.Equal(DimensionSource.Approximate, Get(key).DimensionSource);
     }
 
@@ -109,17 +109,21 @@ public sealed class PhysicalFormatTests : IDisposable
             new GameEntry(1, GameSource.Rom, "game", "Game", console, edition), new GameDetails(Region: region)).Key;
         Assert.Equal("cd-jewel", Format("PS1", "NTSC-U", ""));
         Assert.Equal("ps1-longbox", Format("PS1", "NTSC-U", "Long Box"));
-        Assert.Equal("ps1-pal", Format("PS1", "Europa", ""));
+        // R4.2: the PlayStation jewel case is shared by every region; the region stays in the metadata.
+        Assert.Equal("cd-jewel", Format("PS1", "Europa", ""));
+        Assert.Equal("cd-jewel", Format("PlayStation", "Japan", ""));
+        Assert.Null(PhysicalFormats.Find(PhysicalFormats.RetiredPalJewel));
+        Assert.Equal(PhysicalTemplate.CardboardBox, PhysicalFormats.Find("ps1-longbox")!.Template);
         Assert.Equal("gamecube-jp", Format("GameCube", "Japón", ""));
         Assert.Equal("ds-eu", Format("DS", "Europe", ""));
         Assert.Equal("ds-case", Format("Nintendo DS", "USA", ""));
         Assert.Equal("3ds-case", Format("Nintendo 3DS", "Europe", ""));
         Assert.Equal("gamecube-case", Format("GameCube", "PAL", ""));
-        // Two discs need the multi-disc case in America, while the PAL jewel case holds two.
+        // Two discs need the multi-disc case in every region.
         string Discs(string region) => PhysicalFormats.Propose(new GameEntry(1, GameSource.Rom, "game", "Game", "PS1", ""),
             new GameDetails(Region: region, DiscCount: "2")).Key;
         Assert.Equal("cd-jewel-multi", Discs("NTSC-U"));
-        Assert.Equal("ps1-pal", Discs("PAL"));
+        Assert.Equal("cd-jewel-multi", Discs("PAL"));
         Assert.Equal("cd-jewel", Format("PC", "", "Jewel case"));
         // A Windows game keeps the digital booklet unless its edition names a physical PC package.
         string Windows(string edition) => PhysicalFormats.Propose(new GameEntry(1, GameSource.Windows, "game.exe", "Game", "PC", edition), new GameDetails()).Key;
@@ -130,6 +134,43 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("pc-bigbox", Format("PC", "", "Big Box"));
         Assert.Equal("dvd-case", Format("PC", "", "DVD"));
         Assert.All(PhysicalFormats.All, format => Assert.False(string.IsNullOrWhiteSpace(format.SourceSpanish) || string.IsNullOrWhiteSpace(format.SourceEnglish)));
+    }
+
+    [Fact]
+    public void RetiredPalJewelChoicesMoveToTheSharedJewelCase()
+    {
+        string path = Path.Combine(_temp.FullName, "retired.sqlite");
+        long single, multi;
+        {
+            using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=True");
+            connection.Open();
+            using (var transaction = connection.BeginTransaction(deferred: false))
+            {
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 1);
+                transaction.Commit();
+            }
+            long Game(string name)
+            {
+                using var insert = new Microsoft.Data.Sqlite.SqliteCommand($"INSERT INTO games(source, location, location_key, title, title_key, platform, platform_key, edition, edition_key) VALUES(2, 'C:/{name}.cue', 'c:/{name}.cue', '{name}', '{name}', 'PlayStation', 'playstation', '', '') RETURNING id;", connection);
+                return (long)insert.ExecuteScalar()!;
+            }
+            single = Game("one");
+            multi = Game("two");
+            using var rows = new Microsoft.Data.Sqlite.SqliteCommand($$"""
+                INSERT INTO game_physical_formats(game_id, format) VALUES({{single}}, 'ps1-pal'), ({{multi}}, 'ps1-pal');
+                INSERT INTO game_physical_dimensions VALUES({{single}}, 140, 128, 16);
+                INSERT INTO game_metadata(game_id, details, manual_fields) VALUES({{multi}}, '{"DiscCount":"2 discos","Region":"Europe"}', 0);
+                """, connection);
+            rows.ExecuteNonQuery();
+        }
+        var database = new LauncherDatabase(path);
+        var games = database.Library.ListAll(database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid)));
+        var assigned = database.PhysicalFormats.AssignMany(games);
+        // The choice stays manual, the custom dimensions and the region stay, and two discs get the multi-disc case.
+        Assert.Equal(("cd-jewel", true, 140f), (assigned[single].Format.Key, assigned[single].Manual, assigned[single].Format.Width));
+        Assert.Equal(("cd-jewel-multi", true, 2, "Europe"), (assigned[multi].Format.Key, assigned[multi].Manual, assigned[multi].MediaCount, assigned[multi].Region));
+        Assert.Equal("cd-jewel-multi", PhysicalFormats.Current(PhysicalFormats.RetiredPalJewel, 3));
+        Assert.Equal("dvd-case", PhysicalFormats.Current("dvd-case", 3));
     }
 
     [Fact]

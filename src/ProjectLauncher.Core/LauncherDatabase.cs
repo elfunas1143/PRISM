@@ -587,6 +587,17 @@ public sealed class LauncherDatabase
             PRIMARY KEY(profile_id, game_id)
         );
         CREATE INDEX grid_game_icons_game ON grid_game_icons(game_id);
+        """,
+        // R4.2: the PAL PlayStation jewel case is retired. Games that chose it keep their choice on the shared jewel
+        // case, or on the multi-disc one when their metadata has more than one disc; custom dimensions, artwork and
+        // region are untouched. A package model chosen for the PAL case moves to the jewel case unless it has its own.
+        """
+        UPDATE game_physical_formats SET format = CASE
+            WHEN COALESCE((SELECT CAST(json_extract(m.details, '$.DiscCount') AS INTEGER) FROM game_metadata m
+                WHERE m.game_id = game_physical_formats.game_id), 1) > 1 THEN 'cd-jewel-multi' ELSE 'cd-jewel' END
+            WHERE format = 'ps1-pal';
+        UPDATE OR IGNORE package_choices SET slot = 'model:cd-jewel' WHERE slot = 'model:ps1-pal';
+        DELETE FROM package_choices WHERE slot = 'model:ps1-pal';
         """
     ];
 

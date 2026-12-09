@@ -333,23 +333,66 @@ public partial class ProfilesScreen
     };
 
     /// <summary>A printed surface: artwork on paper or card, matte with a slight sheen.</summary>
-    private static StandardMaterial3D PrintMaterial(Texture2D texture, bool transparent = false) => new()
+    /// <param name="fit">
+    /// The size of the surface: the artwork is then cropped around its centre to that proportion instead of being
+    /// stretched (R4.2). Without it the texture fills the surface as it is.
+    /// </param>
+    private static StandardMaterial3D PrintMaterial(Texture2D texture, bool transparent = false, Vector2? fit = null)
     {
-        AlbedoTexture = texture, Roughness = 0.7f, MetallicSpecular = 0.25f,
-        Transparency = transparent ? BaseMaterial3D.TransparencyEnum.AlphaScissor : BaseMaterial3D.TransparencyEnum.Disabled
-    };
+        var material = new StandardMaterial3D
+        {
+            AlbedoTexture = texture, Roughness = 0.7f, MetallicSpecular = 0.25f,
+            Transparency = transparent ? BaseMaterial3D.TransparencyEnum.AlphaScissor : BaseMaterial3D.TransparencyEnum.Disabled
+        };
+        var pixels = texture.GetSize();
+        if (fit is { X: > 0, Y: > 0 } surface && pixels.X > 0 && pixels.Y > 0)
+        {
+            float art = pixels.X / pixels.Y, target = surface.X / surface.Y;
+            // Differences under 2 % are invisible; cropping them would only lose the edge of the print.
+            if (Math.Abs(art / target - 1) > 0.02f)
+            {
+                var scale = art > target ? new Vector2(target / art, 1) : new Vector2(1, art / target);
+                material.Uv1Scale = new Vector3(scale.X, scale.Y, 1);
+                material.Uv1Offset = new Vector3((1 - scale.X) / 2, (1 - scale.Y) / 2, 0);
+            }
+        }
+        return material;
+    }
 
-    private static ImageTexture? _discDataTexture;
+    private static readonly Dictionary<DiscFinish, ImageTexture> _discDataTextures = [];
+    private static readonly Dictionary<(DiscFinish, float, bool), StandardMaterial3D> _discDataMaterials = [];
 
     /// <summary>
-    /// The data side of an optical disc: silver with the faint rainbow that the pits split from the light, generated
-    /// once and shared by every disc.
+    /// The data side of an optical disc in its finish, shared by every disc with that finish and reflectivity. Silver is
+    /// aluminium under clear polycarbonate; black is the black-tinted polycarbonate of PlayStation discs: very dark and
+    /// glossy, with a faint purple rainbow under a clear coat.
     /// </summary>
-    private static ImageTexture DiscDataTexture()
+    private static StandardMaterial3D DiscDataMaterial(DiscFinish finish, float reflectivity, bool contrast)
     {
-        if (_discDataTexture is not null)
-            return _discDataTexture;
+        if (_discDataMaterials.TryGetValue((finish, reflectivity, contrast), out var cached))
+            return cached;
+        var material = contrast ? new StandardMaterial3D { AlbedoColor = finish == DiscFinish.Black ? Colors.Black : Colors.White, Roughness = 0.4f }
+            : finish == DiscFinish.Black
+                ? new StandardMaterial3D
+                {
+                    AlbedoTexture = DiscDataTexture(finish), Metallic = 0.35f * reflectivity, Roughness = 0.12f, MetallicSpecular = 0.8f,
+                    ClearcoatEnabled = true, Clearcoat = reflectivity, ClearcoatRoughness = 0.04f
+                }
+                : new StandardMaterial3D { AlbedoTexture = DiscDataTexture(finish), Metallic = 0.9f * reflectivity, Roughness = 0.16f };
+        return _discDataMaterials[(finish, reflectivity, contrast)] = material;
+    }
+
+    /// <summary>
+    /// The colour of a disc's data side: its base with the soft rainbow that the pits split from the light, generated
+    /// once per finish.
+    /// </summary>
+    private static ImageTexture DiscDataTexture(DiscFinish finish = DiscFinish.Silver)
+    {
+        if (_discDataTextures.TryGetValue(finish, out var cached))
+            return cached;
         const int side = 256;
+        bool black = finish == DiscFinish.Black;
+        var basis = black ? new Color(0.03f, 0.028f, 0.04f) : new Color(0.8f, 0.82f, 0.86f);
         using var image = Image.CreateEmpty(side, side, false, Image.Format.Rgb8);
         for (int y = 0; y < side; y++)
         {
@@ -358,18 +401,22 @@ public partial class ProfilesScreen
                 var point = new Vector2(x + 0.5f - side / 2f, y + 0.5f - side / 2f) / (side / 2f);
                 float angle = Mathf.Atan2(point.Y, point.X) / Mathf.Tau + 0.5f;
                 float radius = point.Length();
-                // Two soft bands of colour cross the disc, as a light above it would show.
-                float hue = Mathf.PosMod(angle * 2 + radius * 0.6f, 1);
+                // Two soft bands of colour cross the disc, as a light above it would show; on black, only a purple sheen.
+                float hue = black ? 0.72f + 0.1f * Mathf.Sin(radius * 6) : Mathf.PosMod(angle * 2 + radius * 0.6f, 1);
                 float band = Mathf.Pow(Mathf.Abs(Mathf.Sin(angle * Mathf.Tau)), 3);
-                var rainbow = Color.FromHsv(hue, 0.5f, 1);
-                var silver = new Color(0.8f, 0.82f, 0.86f);
-                image.SetPixel(x, y, silver.Lerp(rainbow, 0.32f * band + 0.06f));
+                var rainbow = Color.FromHsv(hue, black ? 0.6f : 0.5f, black ? 0.35f : 1);
+                image.SetPixel(x, y, basis.Lerp(rainbow, (black ? 0.22f : 0.32f) * band + 0.06f));
             }
         }
-        return _discDataTexture = ImageTexture.CreateFromImage(image);
+        return _discDataTextures[finish] = ImageTexture.CreateFromImage(image);
     }
 
     private static ImageTexture? _pageEdgeTexture;
+    private static StandardMaterial3D? _pageEdgeMaterial;
+
+    /// <summary>The material of the page block of every manual, shared.</summary>
+    private static StandardMaterial3D PageEdgeMaterial() =>
+        _pageEdgeMaterial ??= new StandardMaterial3D { AlbedoTexture = PageEdgeTexture(), Roughness = 0.85f, MetallicSpecular = 0.15f };
 
     /// <summary>The edge of a block of pages: thin lines of paper, lighter and darker, along its thickness.</summary>
     private static ImageTexture PageEdgeTexture()

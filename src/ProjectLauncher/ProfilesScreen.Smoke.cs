@@ -4025,17 +4025,22 @@ public partial class ProfilesScreen
             Require(Mathf.IsEqualApprox(Part("CaseLeaf").RotationDegrees.Y, -140) && Part("Medium2").GetParent().Name == "CaseLeaf",
                 "the multi-disc case turns its leaf, which holds the second disc, instead of stacking the discs");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => Part("Medium1").Position.Z > 0.2f && !Action("InspectionPlay").Disabled, "Confirm takes out the first disc and enables Play");
+            // R4.2: the disc leaves its hub, the case slides left out of view and hides, and the disc waits at the centre.
+            await Until(() => Part("Medium1").GetParent().Name == "InspectionHeld" && Part("Medium1").Position.Length() < 0.001f
+                && !Part("InspectionTurntable").Visible && Part("InspectionTurntable").Position.X < -1 && !Action("InspectionPlay").Disabled,
+                "Confirm takes the first disc to the centre, slides the case out of view and enables Play");
             Require(Action("InspectionMedia").Text.Contains('2'), "the next disc of a multi-disc game is offered");
             Action("InspectionMedia").EmitSignal(Button.SignalName.Pressed);
-            await Until(() => Part("Medium2").GetParent().Name == "InspectionModel" && Part("Medium2").Position.Z > 0.2f
-                && Part("Medium1").Position.Z < 0.2f, "the second disc leaves the leaf while the first goes back");
+            await Until(() => Part("Medium2").GetParent().Name == "InspectionHeld" && Part("Medium2").Position.Length() < 0.001f
+                && Part("Medium1").GetParent().Name == "InspectionModel" && Part("Medium1").Position.Z < 0.2f && !Part("InspectionTurntable").Visible,
+                "the first disc goes home with the case, then the second leaves the leaf for the centre");
             await Tap((JoyButton)_controls.Back);
-            await Until(() => Part("Medium2").GetParent().Name == "CaseLeaf", "the second disc returns to the leaf");
+            await Until(() => Part("Medium2").GetParent().Name == "CaseLeaf" && Part("InspectionTurntable").Visible
+                && Part("InspectionTurntable").Position.IsZeroApprox(), "the case comes back from the left and the second disc returns to the leaf");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => Part("Medium1").Position.Z > 0.2f, "Confirm takes out the first disc again");
+            await Until(() => Part("Medium1").GetParent().Name == "InspectionHeld", "Confirm takes out the first disc again");
             await Tap((JoyButton)_controls.Back);
-            await Until(() => Part("Medium1").Position.Z < 0.2f, "Back puts the disc away");
+            await Until(() => Part("Medium1").GetParent().Name == "InspectionModel" && Part("Medium1").Position.Z < 0.2f, "Back puts the disc away");
             await Tap((JoyButton)_controls.Back);
             await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, 0), "Back closes the case");
             await Tap((JoyButton)_controls.Back);
@@ -4160,8 +4165,11 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Math.Abs(Part("CaseHinge").RotationDegrees.Y + 120) < 0.5f, "the GLB's own Open animation opens the case");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => Part("Medium1").Position.Y > discHome.Y + 0.45f && Math.Abs(Part("Medium1").Position.Z - discHome.Z) < 0.01f,
-                "the GLB's own Medium1Extract animation takes the disc out");
+            // The disc follows the GLB's own animation, rests where it left it, and then goes to the centre as any other.
+            await Until(() => Part("Medium1").GetParent().Name == "InspectionHeld" && !Part("InspectionTurntable").Visible
+                && Part("Medium1").GetMeta("exit_position", Vector3.Zero).AsVector3() is var exit
+                && exit.Y > discHome.Y + 0.45f && Math.Abs(exit.Z - discHome.Z) < 0.01f,
+                "the GLB's own Medium1Extract animation takes the disc out before it goes to the centre");
             byte[] validModel = File.ReadAllBytes(glb);
             var lone = new GltfState();
             Require(new GltfDocument().AppendFromScene(Part("Medium1"), lone) == Error.Ok && new GltfDocument().WriteToFilesystem(lone, glb) == Error.Ok,
@@ -4266,9 +4274,9 @@ public partial class ProfilesScreen
             Action("InspectionMedia").GrabFocus();
             for (int press = 0; press < 3; press++)
                 await Tap((JoyButton)_controls.Confirm);
-            await Until(() => Part("Manual").GetParent().Name == "InspectionModel" && Action("InspectionMedia").Text == T("Guardar", "Put back")
-                && Action("InspectionPlay").Disabled, "after the discs the manual comes out of its clips in the lid");
-            await Until(() => Part("Manual").Position.Z > 0.2f, "the manual comes to the front of the case");
+            await Until(() => Part("Manual").GetParent().Name == "InspectionHeld" && Action("InspectionMedia").Text == T("Guardar", "Put back")
+                && Action("InspectionPlay").Disabled, "after the discs the manual slides out of the lid");
+            await Until(() => Part("Manual").Position.Length() < 0.001f && !Part("InspectionTurntable").Visible, "the manual comes to the centre with the case out of view");
             view3d.GrabFocus();
             await Frame();
             var turntableNow = Part("InspectionTurntable").RotationDegrees;

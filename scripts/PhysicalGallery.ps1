@@ -1,7 +1,9 @@
 ﻿param(
     [string]$Output = '',
     [int]$Width = 1920,
-    [int]$Height = 1080
+    [int]$Height = 1080,
+    # ps1: solo los modelos de PlayStation (R4.2), con un único juego de prueba.
+    [string]$Set = ''
 )
 # R4: capturas de las cajas, discos, cartuchos y manuales con una biblioteca de prueba aislada.
 # Reutiliza el arte promocional público de Steam que descarga GridGallery.ps1 en build/grid-gallery-art (fuera de Git);
@@ -9,7 +11,7 @@
 # desechable build/physical-gallery-*, y el modo --physical-gallery se niega a ejecutarse con otra carpeta de datos.
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
-if (!$Output) { $Output = Join-Path $ProjectRoot 'docs/redesign/screenshots/R4.1' }
+if (!$Output) { $Output = Join-Path $ProjectRoot $(if ($Set -eq 'ps1') { 'docs/redesign/screenshots/R4.2-PS1' } else { 'docs/redesign/screenshots/R4.1' }) }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $art = Join-Path $BuildRoot 'grid-gallery-art'
 if (!(Test-Path -LiteralPath (Join-Path $art '1145360/capsule.jpg'))) {
@@ -20,6 +22,7 @@ try {
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ('physical-gallery-' + [Guid]::NewGuid().ToString('N'))
     $log = Join-Path $BuildRoot 'physical-gallery.log'
     $arguments = @('--path', $LauncherRoot, '--resolution', "${Width}x$Height", '--log-file', $log, '--', '--physical-gallery', $art, $Output)
+    if ($Set) { $arguments += $Set }
     Invoke-Checked $Godot $arguments
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_GALLERY_OK' -Quiet)) { throw 'No se generaron las capturas de R4.' }
     Write-Output "Capturas en $Output"

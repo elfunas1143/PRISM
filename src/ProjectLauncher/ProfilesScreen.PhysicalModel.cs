@@ -10,10 +10,49 @@ using ProjectLauncher.Pdf.Windows;
 /// </summary>
 public partial class ProfilesScreen
 {
+    /// <param name="Exits">
+    /// Where each medium or the manual goes when it leaves its place, as an offset from its home in its parent's space:
+    /// straight off its hub, up out of a box, or sideways out of the clips. From there the universal extraction takes it
+    /// to the centre while the case slides away (R4.2). Items without an entry rise along their own +Z.
+    /// </param>
+    /// <param name="LeafPoses">The angle the leaves of a multi-disc case take before an item leaves, when it differs from the open angle.</param>
+    /// <param name="Outer">A box around the case (the PlayStation long box), opened and set aside before the case inside.</param>
     private sealed record PhysicalModel(Node3D Root, Vector3 Size, Node3D? Hinge, float HingeOpen, Vector3 HingeAxis,
-        IReadOnlyList<(Node3D Node, Vector3 Home)> Media, Vector3 MediaOut, Vector3 OpenShift, string? File,
+        IReadOnlyList<(Node3D Node, Vector3 Home)> Media, Vector3 OpenShift, string? File,
         AnimationPlayer? OpenAnimation, IReadOnlyDictionary<Node3D, AnimationPlayer> MediumAnimations, Node3D? Manual = null,
-        IReadOnlyList<(Node3D Pivot, float Open)>? Leaves = null, Vector3? MediaLift = null);
+        IReadOnlyList<(Node3D Pivot, float Open)>? Leaves = null, IReadOnlyDictionary<Node3D, Vector3>? Exits = null,
+        IReadOnlyDictionary<Node3D, float>? LeafPoses = null, OuterBox? Outer = null);
+
+    /// <summary>
+    /// The outer box of a case that ships inside another package: its shell (walls, faces and insert), the flap that
+    /// opens it, the case inside and the height that case rises to before it leaves the box.
+    /// </summary>
+    private sealed record OuterBox(Node3D Shell, Node3D Flap, float FlapOpen, Node3D Inner, Vector3 InnerHome, Vector3 Lift);
+
+    /// <summary>
+    /// The universal optical disc (R4.2): every 120 mm CD, DVD and Blu-ray, and the 80 mm GameCube disc, share this one
+    /// model. Only its dimensions, the finish of the data side and how much it reflects change; the label is the game's
+    /// disc artwork cut to the printable ring. Reference: ECMA-130 and IEC 60908 (120 mm, 1.2 mm, 15 mm hole, clamping
+    /// area to about 33 mm).
+    /// </summary>
+    private sealed record OpticalDisc(float Diameter, float Thickness, DiscFinish Finish, float Reflectivity = 1, float Hole = 15, float Clamp = 34)
+    {
+        public static OpticalDisc For(PhysicalFormat format, PhysicalLook look) => new(format.MediaWidth, format.MediaDepth, look.Disc);
+    }
+
+    /// <summary>The two universal manual models (R4.2): square booklets (CD jewel cases) and rectangular ones (every other case).</summary>
+    private enum ManualShape { Square, Rectangular }
+
+    /// <summary>A manual's shape, its page size and its thickness, all adjustable per format.</summary>
+    private sealed record ManualSpec(ManualShape Shape, Vector2 Size, float Thickness)
+    {
+        /// <summary>The booklet that fills <paramref name="room"/>: square when the room is nearly square.</summary>
+        public static ManualSpec Fit(Vector2 room, float thickness = ManualThickness) =>
+            new(Math.Abs(room.X / room.Y - 1) < 0.12f ? ManualShape.Square : ManualShape.Rectangular, room, thickness);
+    }
+
+    /// <summary>How far a medium leaves its place before it goes to the centre, in units of 100 mm.</summary>
+    private const float ExitDistance = 0.3f;
 
     /// <summary>Plastic wall of a case, in units of 100 mm.</summary>
     private const float CaseWall = 1.4f * Millimetre;
@@ -41,13 +80,14 @@ public partial class ProfilesScreen
         float hingeOpen = 0;
         Vector3 hingeAxis = Vector3.Up;
         var media = new List<(Node3D Node, Vector3 Home)>();
-        Vector3 mediaOut = Vector3.Zero, openShift = Vector3.Zero;
+        Vector3 openShift = Vector3.Zero;
         AnimationPlayer? openAnimation = null;
         var mediumAnimations = new Dictionary<Node3D, AnimationPlayer>();
         // Pivots that turn with the hinge, such as the leaf of a multi-disc case, and their open angle.
         var leaves = new List<(Node3D Pivot, float Open)>();
-        // The height a medium rises to before it comes forward, for media that stand in a box.
-        Vector3? mediaLift = null;
+        var exits = new Dictionary<Node3D, Vector3>();
+        var leafPoses = new Dictionary<Node3D, float>();
+        OuterBox? outer = null;
         string? modelFile = null;
         var format = assignment.Format;
         var size = new Vector3(format.Width, format.Height, format.Depth) * Millimetre;
@@ -63,9 +103,12 @@ public partial class ProfilesScreen
             case PhysicalTemplate.HingedCase:
             case PhysicalTemplate.VirtualCase:
                 if (IsJewel(format))
-                    BuildJewel(format, size);
+                    BuildJewel(model, format, size);
                 else
                     BuildCase(format, size);
+                break;
+            case PhysicalTemplate.CardboardBox when format.Key == "ps1-longbox":
+                BuildLongBox(format, size);
                 break;
             case PhysicalTemplate.CardboardBox:
                 BuildCardboard(format, size);
@@ -74,7 +117,8 @@ public partial class ProfilesScreen
                 BuildCard(size);
                 break;
         }
-        return new PhysicalModel(model, size, hinge, hingeOpen, hingeAxis, media, mediaOut, openShift, modelFile, openAnimation, mediumAnimations, manualNode, leaves, mediaLift);
+        return new PhysicalModel(model, size, hinge, hingeOpen, hingeAxis, media, openShift, modelFile, openAnimation, mediumAnimations, manualNode, leaves,
+            exits, leafPoses, outer);
 
         // ---- Keep cases: DVD, Blu-ray, GameCube, DS, 3DS, Switch, PSP, Vita, SteelBook and the virtual case ----
         // The back half is a deep tray with its rim; the cover is a flat plate with a low lip, as the moulded case is.
@@ -99,7 +143,7 @@ public partial class ProfilesScreen
             Face(model, "BackCover", ResourceKind.BackCover, face * 0.985f, new Vector3(0, 0, -half - 0.0004f), new Vector3(0, 180, 0));
             Face(model, "Spine", ResourceKind.Spine, new Vector2(size.Z * 0.9f, size.Y * 0.985f), new Vector3(-size.X / 2 - 0.0004f, 0, 0), new Vector3(0, -90, 0));
             if (FindArt(ResourceKind.Spine) is null)
-                SpinePlaceholder(size, 0);
+                SpinePlaceholder(model, size, 0);
             if (!metal)
                 Sleeve(model, "BackSleeve", face * 0.985f, new Vector3(0, 0, -half - 0.0008f), new Vector3(0, 180, 0));
             if (virtualCase && FindArt(ResourceKind.BackCover) is null)
@@ -133,8 +177,13 @@ public partial class ProfilesScreen
             float lidInner = half - CaseWall;
             foreach (float sign in new[] { -1f, 1f })
                 ManualClip(hinge, new Vector3(size.X - CaseWall - 4 * Millimetre, sign * (size.Y / 2 - CaseWall - 9 * Millimetre), lidInner), moulding);
+            // The manual lies on the inside of the cover with its front towards the disc, so it shows when the case opens.
             if (manual && format.Media != PhysicalMedia.None)
-                AddManual(hinge, new Vector2(size.X * 0.84f, size.Y * 0.86f), new Vector3(size.X / 2, 0, lidInner - ManualThickness / 2 - 0.1f * Millimetre), cover: true);
+            {
+                var booklet = AddManual(hinge, ManualSpec.Fit(new Vector2(size.X * 0.84f, size.Y * 0.86f)),
+                    new Vector3(size.X / 2, 0, lidInner - ManualThickness / 2 - 0.1f * Millimetre), new Vector3(0, 180, 0));
+                exits[booklet] = new Vector3(0, 0, -ExitDistance);
+            }
 
             if (format.Media == PhysicalMedia.Disc)
             {
@@ -151,7 +200,7 @@ public partial class ProfilesScreen
                     float discRadius = format.MediaWidth * Millimetre / 2 + 2.4f * Millimetre;
                     centre.Y = Math.Min(-size.Y * 0.08f, top - holder.Y - 2 * Millimetre - discRadius);
                 }
-                PlaceDiscs(format, size, floor, centre, tray, well: true, leafOpen: -140);
+                PlaceDiscs(model, format, size, floor, centre, tray, well: true, leafOpen: -140);
             }
             else if (format.Media != PhysicalMedia.None)
             {
@@ -183,31 +232,33 @@ public partial class ProfilesScreen
                 }
                 AddMedium(format, 0, centre + new Vector3(0, 0, depth / 2 + 0.2f * Millimetre));
             }
-            // Opened, the case is centred with both halves in view and a medium comes forward towards the camera.
+            // Opened, the case is centred with both halves in view.
             openShift = new Vector3(size.X / 2, 0, 0);
-            mediaOut = new Vector3(-size.X * 0.1f, 0, half + 0.55f);
         }
 
-        // ---- Jewel cases (PlayStation): a clear lid and base, a black tray, the booklet under the lid ----
-        void BuildJewel(PhysicalFormat format, Vector3 size)
+        // ---- Jewel cases (PlayStation and PC CDs): a clear lid and base, a black tray, the booklet under the lid ----
+        // References: https://commons.wikimedia.org/wiki/File:Cd_jewel_case.jpg and, for the multi-disc case,
+        // https://commons.wikimedia.org/wiki/File:Multiple_CD_case_1.jpg. One model serves every region (R4.2).
+        // <paramref name="root"/> is the model itself, or the node of a jewel case that ships inside a long box.
+        void BuildJewel(Node3D root, PhysicalFormat format, Vector3 size)
         {
             var clear = ShellMaterial(new Color("#" + look.Shell), ShellKind.Clear, contrast);
             var tray = ShellMaterial(new Color("#" + look.Tray), ShellKind.Opaque, contrast);
             float half = size.Z / 2;
             float radius = 0.8f * Millimetre;
             var face = new Vector2(size.X, size.Y);
-            AddPart(model, "CaseBack", RoundedSlab(new Vector3(size.X, size.Y, CaseWall), radius, 0.3f * Millimetre), clear, new Vector3(0, 0, -half + CaseWall / 2));
-            AddPart(model, "CaseBackRim", RoundedFrame(face, radius, CaseWall, half - CaseWall), clear, new Vector3(0, 0, (-half + CaseWall) / 2));
+            AddPart(root, "CaseBack", RoundedSlab(new Vector3(size.X, size.Y, CaseWall), radius, 0.3f * Millimetre), clear, new Vector3(0, 0, -half + CaseWall / 2));
+            AddPart(root, "CaseBackRim", RoundedFrame(face, radius, CaseWall, half - CaseWall), clear, new Vector3(0, 0, (-half + CaseWall) / 2));
             // The back inlay sits inside the clear base and is read through it; the spine is part of the inlay.
-            Face(model, "BackCover", ResourceKind.BackCover, face * 0.96f, new Vector3(0, 0, -half + CaseWall + 0.0004f), new Vector3(0, 180, 0));
-            Face(model, "Spine", ResourceKind.Spine, new Vector2(size.Z * 0.8f, size.Y * 0.96f), new Vector3(-size.X / 2 + CaseWall + 0.0004f, 0, 0), new Vector3(0, -90, 0));
+            Face(root, "BackCover", ResourceKind.BackCover, face * 0.96f, new Vector3(0, 0, -half + CaseWall + 0.0004f), new Vector3(0, 180, 0));
+            Face(root, "Spine", ResourceKind.Spine, new Vector2(size.Z * 0.8f, size.Y * 0.96f), new Vector3(-size.X / 2 + CaseWall + 0.0004f, 0, 0), new Vector3(0, -90, 0));
             if (FindArt(ResourceKind.Spine) is null)
-                SpinePlaceholder(size, CaseWall + 0.0002f);
+                SpinePlaceholder(root, size, CaseWall + 0.0002f);
             // The black tray rests on the inlay, a little narrower than the base, with cut-outs at its corners.
             const float trayThickness = 2.4f * Millimetre;
             float floor = -half + CaseWall + 0.2f * Millimetre + trayThickness;
             var trayFace = face - new Vector2(CaseWall, CaseWall) * 2.6f;
-            AddPart(model, "CaseTray", RoundedSlab(new Vector3(trayFace.X, trayFace.Y, trayThickness), 0.6f * Millimetre, 0.3f * Millimetre), tray,
+            AddPart(root, "CaseTray", RoundedSlab(new Vector3(trayFace.X, trayFace.Y, trayThickness), 0.6f * Millimetre, 0.3f * Millimetre), tray,
                 new Vector3(CaseWall * 0.4f, 0, floor - trayThickness / 2));
             // Through the cut-outs the paper of the inlay shows: rounded triangles at the corners of the tray.
             var window = ShellMaterial(new Color("d6d3cb"), ShellKind.Paper, contrast);
@@ -221,87 +272,114 @@ public partial class ProfilesScreen
                 var cut = triangle.Select(point => new Vector2((corner.X + point.X) * sx, (corner.Y + point.Y) * sy)).ToArray();
                 if (sx * sy < 0)
                     Array.Reverse(cut);
-                AddPart(model, "TrayCutout", Prism(cut, 0.2f * Millimetre), window, new Vector3(CaseWall * 0.4f, 0, floor + 0.0002f));
+                AddPart(root, "TrayCutout", Prism(cut, 0.2f * Millimetre), window, new Vector3(CaseWall * 0.4f, 0, floor + 0.0002f));
             }
+            // Two thumb recesses at the sides of the disc, moulded into the tray, where the fingers lift it by its edge.
+            var recess = PlainMaterial(new Color("#" + look.Tray).Darkened(0.35f), 0.7f);
+            float discRadius = format.MediaWidth * Millimetre / 2;
+            foreach (float sign in new[] { -1f, 1f })
+                AddPart(root, "TrayThumbRecess", Ring(0, 7 * Millimetre, 14 * Millimetre, true, 32), recess,
+                    new Vector3(CaseWall * 0.4f + sign * (discRadius + 1.2f * Millimetre), 0, floor + 0.0003f));
             // The lid turns on two pins at the ends of the spine.
-            var pins = ShellMaterial(new Color("#" + look.Shell), ShellKind.Clear, contrast);
             foreach (float sign in new[] { -1f, 1f })
             {
                 using var knuckle = new CylinderMesh { TopRadius = 2.2f * Millimetre, BottomRadius = 2.2f * Millimetre, Height = 7 * Millimetre, RadialSegments = 20 };
-                AddPart(model, "HingeKnuckle", knuckle, pins, new Vector3(-size.X / 2 + 2.2f * Millimetre, sign * (size.Y / 2 - 4.5f * Millimetre), half - 2.4f * Millimetre));
+                AddPart(root, "HingeKnuckle", knuckle, clear, new Vector3(-size.X / 2 + 2.2f * Millimetre, sign * (size.Y / 2 - 4.5f * Millimetre), half - 2.4f * Millimetre));
             }
 
             hinge = new Node3D { Name = "CaseHinge", Position = new Vector3(-size.X / 2, 0, 0) };
-            model.AddChild(hinge);
+            root.AddChild(hinge);
             hingeAxis = Vector3.Up;
             hingeOpen = -165;
             AddPart(hinge, "CaseCover", RoundedSlab(new Vector3(size.X, size.Y, CaseWall), radius, 0.3f * Millimetre), clear, new Vector3(size.X / 2, 0, half - CaseWall / 2));
             AddPart(hinge, "CaseCoverRim", RoundedFrame(face, radius, CaseWall, 3 * Millimetre), clear, new Vector3(size.X / 2, 0, half - CaseWall - 1.5f * Millimetre));
-            // Two tabs inside the lid, near its open edge, hold the booklet.
+            // The moulded ribs of the hinge strip, left of the booklet, as on every jewel case.
+            float strip = Math.Max(4 * Millimetre, size.X - 120.6f * Millimetre - CaseWall * 2 - 1 * Millimetre);
+            for (int rib = 0; rib < 3; rib++)
+            {
+                using var mesh = new BoxMesh { Size = new Vector3(0.6f * Millimetre, size.Y - 9 * Millimetre, 0.5f * Millimetre) };
+                AddPart(hinge, "HingeRib", mesh, clear, new Vector3(strip * (0.3f + rib * 0.22f), 0, half + 0.25f * Millimetre));
+            }
+            // The booklet is 120.6 mm square and sits right of the hinge strip, under the clear lid.
+            var bookletSize = new Vector2(Math.Min(120.6f * Millimetre, size.X - strip - CaseWall * 2), Math.Min(120.6f * Millimetre, size.Y - CaseWall * 2 - 1 * Millimetre));
+            float bookletX = size.X - CaseWall - 0.6f * Millimetre - bookletSize.X / 2;
+            // Two tabs inside the lid, at its open edge, hold the booklet.
             foreach (float sign in new[] { -1f, 1f })
             {
                 using var tab = new BoxMesh { Size = new Vector3(3 * Millimetre, 14 * Millimetre, 1.2f * Millimetre) };
-                AddPart(hinge, "BookletTab", tab, pins, new Vector3(size.X - CaseWall - 1.5f * Millimetre, sign * size.Y * 0.26f, half - CaseWall - ManualThickness - 0.8f * Millimetre));
+                AddPart(hinge, "BookletTab", tab, clear, new Vector3(size.X - CaseWall - 1.5f * Millimetre, sign * size.Y * 0.26f, half - CaseWall - ManualThickness - 0.8f * Millimetre));
             }
-            // The booklet lies under the clear lid: its cover is the front artwork.
-            var booklet = new Vector3(size.X / 2, 0, half - CaseWall - 0.0008f);
-            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, face * 0.94f, booklet, Vector3.Zero))
-                FrontPlaceholder(hinge, face * 0.94f, booklet);
-            // Seen from inside the open lid, the booklet shows its inner page, or plain paper without that artwork.
-            if (!Face(hinge, "Interior", ResourceKind.Interior, face * 0.94f, booklet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
-            {
-                using var paper = new QuadMesh { Size = face * 0.94f };
-                AddPart(hinge, "BookletPaper", paper, ShellMaterial(new Color("f2f0ea"), ShellKind.Paper, contrast), booklet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0));
-            }
+            float bookletTop = half - CaseWall - 0.0003f;
             if (manual)
-                AddManual(hinge, new Vector2(size.X * 0.92f, size.Y * 0.94f), booklet - new Vector3(0, 0, 0.0016f + ManualThickness / 2 + 0.0002f), cover: false);
+            {
+                // With the game's manual, the booklet is the manual: its cover is the front of the case, and it leaves
+                // the lid sideways, out from under the tabs.
+                var booklet = AddManual(hinge, ManualSpec.Fit(bookletSize), new Vector3(bookletX, 0, bookletTop - ManualThickness / 2), Vector3.Zero,
+                    FindArt(ResourceKind.FrontCover), FindArt(ResourceKind.Interior));
+                exits[booklet] = new Vector3(size.X - bookletX + bookletSize.X / 2 + 0.04f, 0, -0.6f * Millimetre);
+            }
+            else
+            {
+                // Without a manual, only the front insert: a printed sheet, with its inner page or plain paper behind.
+                var sheet = new Vector3(bookletX, 0, bookletTop);
+                if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, bookletSize, sheet, Vector3.Zero))
+                    FrontPlaceholder(hinge, bookletSize, sheet);
+                if (!Face(hinge, "Interior", ResourceKind.Interior, bookletSize, sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
+                {
+                    using var paper = new QuadMesh { Size = bookletSize };
+                    AddPart(hinge, "BookletPaper", paper, ShellMaterial(new Color("f2f0ea"), ShellKind.Paper, contrast), sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0));
+                }
+            }
 
-            PlaceDiscs(format, size, floor, new Vector2(CaseWall * 0.4f, 0), tray, well: false, leafOpen: -140);
+            PlaceDiscs(root, format, size, floor, new Vector2(CaseWall * 0.4f, 0), tray, well: false, leafOpen: -140,
+                lidTray: bookletTop - (manual ? ManualThickness : 0.0016f) - 0.4f * Millimetre);
             openShift = new Vector3(size.X / 2, 0, 0);
-            mediaOut = new Vector3(-size.X * 0.1f, 0, half + 0.55f);
         }
 
         // Discs of a case: the first on the base; with more, a leaf hinged on the spine holds one on each side, as the
         // multi-disc cases do (https://commons.wikimedia.org/wiki/File:Multiple_CD_case_1.jpg), and a fourth goes in the lid.
-        void PlaceDiscs(PhysicalFormat format, Vector3 size, float floor, Vector2 centre, StandardMaterial3D material, bool well, float leafOpen)
+        // The disc under the leaf faces the first and shows when the case opens; the one on top of the leaf and the one in
+        // the lid show when the leaf is laid back down on the base, which the extraction does before taking them out.
+        void PlaceDiscs(Node3D root, PhysicalFormat format, Vector3 size, float floor, Vector2 centre, StandardMaterial3D material, bool well, float leafOpen,
+            float? lidTray = null)
         {
             int count = assignment.MediaCount;
             float half = size.Z / 2;
             float radius = format.MediaWidth * Millimetre / 2;
             float rest = DiscSeat + format.MediaDepth * Millimetre / 2;
-            DiscHub(model, new Vector3(centre.X, centre.Y, floor), material, flipped: false);
+            DiscHub(root, new Vector3(centre.X, centre.Y, floor), material, flipped: false);
             if (well)
-                AddPart(model, "DiscWell", Tube(radius + 0.8f * Millimetre, radius + 2.2f * Millimetre, 1.8f * Millimetre), material,
+                AddPart(root, "DiscWell", Tube(radius + 0.8f * Millimetre, radius + 2.2f * Millimetre, 1.8f * Millimetre), material,
                     new Vector3(centre.X, centre.Y, floor + 0.9f * Millimetre));
-            AddMedium(format, 0, new Vector3(centre.X, centre.Y, floor + rest));
+            AddMedium(format, 0, new Vector3(centre.X, centre.Y, floor + rest), root);
             if (count < 2)
                 return;
             // The leaf sits above the first disc with room for the hubs on both sides.
             const float leafThickness = 1.2f * Millimetre;
+            const float leafDown = -6;
             float leafBottom = floor + HubHeight * 2 + 0.2f * Millimetre;
             var leaf = new Node3D { Name = "CaseLeaf", Position = new Vector3(-size.X / 2, 0, leafBottom + leafThickness / 2) };
-            model.AddChild(leaf);
+            root.AddChild(leaf);
             leaves.Add((leaf, leafOpen));
             var leafFace = new Vector2(size.X, size.Y) - new Vector2(CaseWall + 0.6f * Millimetre, CaseWall + 0.6f * Millimetre) * 2;
             AddPart(leaf, "CaseLeafPlate", RoundedSlab(new Vector3(leafFace.X, leafFace.Y, leafThickness), 1 * Millimetre, 0.3f * Millimetre), material,
                 new Vector3(size.X / 2, 0, 0));
             var onLeaf = new Vector2(size.X / 2 + centre.X, centre.Y);
-            // The second disc hangs under the leaf, facing the first: it shows when the leaf is turned.
             DiscHub(leaf, new Vector3(onLeaf.X, onLeaf.Y, -leafThickness / 2), material, flipped: true);
             AddMedium(format, 1, new Vector3(onLeaf.X, onLeaf.Y, -leafThickness / 2 - rest), leaf, flipped: true);
             if (count >= 3)
             {
                 DiscHub(leaf, new Vector3(onLeaf.X, onLeaf.Y, leafThickness / 2), material, flipped: false);
-                AddMedium(format, 2, new Vector3(onLeaf.X, onLeaf.Y, leafThickness / 2 + rest), leaf);
+                leafPoses[AddMedium(format, 2, new Vector3(onLeaf.X, onLeaf.Y, leafThickness / 2 + rest), leaf)] = leafDown;
             }
             if (count >= 4 && hinge is not null)
             {
-                // The fourth disc sits on a thin tray fixed in the lid, under the booklet.
-                float trayTop = half - CaseWall - 0.0016f - ManualThickness - 0.4f * Millimetre;
+                // The fourth disc sits on a thin tray fixed in the lid, in front of the booklet.
+                float trayTop = lidTray ?? half - CaseWall - 0.0016f - ManualThickness - 0.4f * Millimetre;
                 AddPart(hinge, "LidTray", RoundedSlab(new Vector3(leafFace.X, leafFace.Y, leafThickness), 1 * Millimetre, 0.3f * Millimetre), material,
                     new Vector3(size.X / 2, 0, trayTop - leafThickness / 2));
                 DiscHub(hinge, new Vector3(onLeaf.X, onLeaf.Y, trayTop - leafThickness), material, flipped: true);
-                AddMedium(format, 3, new Vector3(onLeaf.X, onLeaf.Y, trayTop - leafThickness - rest), hinge, flipped: true);
+                leafPoses[AddMedium(format, 3, new Vector3(onLeaf.X, onLeaf.Y, trayTop - leafThickness - rest), hinge, flipped: true)] = leafDown;
             }
         }
 
@@ -379,7 +457,9 @@ public partial class ProfilesScreen
                     mediumAnimations[medium] = extract;
             }
             openShift = flap ? Vector3.Zero : new Vector3(size.X / 2, 0, 0);
-            mediaOut = flap ? new Vector3(0, size.Y / 2 + format.MediaHeight * Millimetre * 0.7f, 0.2f) : new Vector3(-size.X * 0.1f, 0, size.Z / 2 + 0.55f);
+            // Media of a box rise out of it; those of a case leave along the side they show.
+            foreach (var (medium, home) in media)
+                exits[medium] = flap ? new Vector3(0, size.Y / 2 + format.MediaHeight * Millimetre * 0.7f - home.Y, 0) : medium.Basis.Z * ExitDistance;
         }
 
         // ---- Cardboard boxes (N64, PC big box): hollow, the top flap opens on the back edge and tucks in at the front ----
@@ -387,20 +467,10 @@ public partial class ProfilesScreen
         {
             var card = ShellMaterial(new Color("#" + look.Shell), ShellKind.Cardboard, contrast);
             var inner = ShellMaterial(new Color("#" + look.Tray), ShellKind.Cardboard, contrast);
-            float wall = 0.8f * Millimetre;
-            // The walls are a frame stood upright: the frame's Z becomes the box's height.
-            var walls = new Node3D { Name = "BoxWalls", RotationDegrees = new Vector3(-90, 0, 0) };
-            model.AddChild(walls);
-            AddPart(walls, "BoxBody", RoundedFrame(new Vector2(size.X, size.Z), 0.6f * Millimetre, wall, size.Y - wall), card, new Vector3(0, 0, -wall / 2));
-            using (var bottom = new BoxMesh { Size = new Vector3(size.X, wall, size.Z) })
-                AddPart(model, "BoxBottom", bottom, card, new Vector3(0, -size.Y / 2 + wall / 2, 0));
-            var face = new Vector2(size.X, size.Y);
-            if (!Face(model, "FrontCover", ResourceKind.FrontCover, face, new Vector3(0, 0, size.Z / 2 + 0.0004f), Vector3.Zero))
-                FrontPlaceholder(model, face, new Vector3(0, 0, size.Z / 2 + 0.0004f));
-            Face(model, "BackCover", ResourceKind.BackCover, face, new Vector3(0, 0, -size.Z / 2 - 0.0004f), new Vector3(0, 180, 0));
-            Face(model, "Spine", ResourceKind.Spine, new Vector2(size.Z, size.Y), new Vector3(-size.X / 2 - 0.0004f, 0, 0), new Vector3(0, -90, 0));
-            if (FindArt(ResourceKind.Spine) is null)
-                SpinePlaceholder(size, 0);
+            const float wall = 0.8f * Millimetre;
+            hinge = CardboardShell(model, size, card, inner, wall);
+            hingeAxis = Vector3.Right;
+            hingeOpen = -115;
 
             // A folded cardboard insert holds the media upright in a slot: a block in front, one behind, the manual at the back.
             int count = Math.Max(1, assignment.MediaCount);
@@ -421,30 +491,82 @@ public partial class ProfilesScreen
             using (var under = new BoxMesh { Size = new Vector3(insertWidth, 1 * Millimetre, slotFront - slotBack) })
                 AddPart(model, "BoxInsertFloor", under, inner, new Vector3(0, insertY + insertHeight / 2 - 0.5f * Millimetre - (format.Media == PhysicalMedia.Disc ? 0 : insertHeight * 0.4f), (slotFront + slotBack) / 2));
 
-            hinge = new Node3D { Name = "BoxFlap", Position = new Vector3(0, size.Y / 2, -size.Z / 2) };
-            model.AddChild(hinge);
-            hingeAxis = Vector3.Right;
-            hingeOpen = -115;
-            using (var lid = new BoxMesh { Size = new Vector3(size.X, wall, size.Z) })
-                AddPart(hinge, "BoxLid", lid, card, new Vector3(0, -wall / 2, size.Z / 2));
-            // The tuck flap folds down inside the front wall.
-            float tuck = Math.Min(18 * Millimetre, size.Y * 0.14f);
-            using (var flap = new BoxMesh { Size = new Vector3(size.X - wall * 3, tuck, wall * 0.8f) })
-                AddPart(hinge, "BoxTuck", flap, inner, new Vector3(0, -wall - tuck / 2, size.Z - wall * 1.6f));
-
             float mediumHeight = format.MediaHeight * Millimetre;
-            // The media stand on the floor of the slot: deep for a cartridge, level with the insert for discs.
+            // The media stand on the floor of the slot: deep for a cartridge, level with the insert for discs. Each rises
+            // straight up out of its slot, clear of the open flap, before it goes to the centre.
             float slotFloor = insertY + insertHeight / 2 - (format.Media == PhysicalMedia.Disc ? 0 : insertHeight * 0.4f);
+            float lift = size.Y / 2 + mediumHeight / 2 + 0.2f;
             for (int index = 0; index < assignment.MediaCount; index++)
             {
                 float z = slotBack + 1 * Millimetre + mediumDepth / 2 + index * (mediumDepth + gap);
-                AddMedium(format, index, new Vector3(0, slotFloor + mediumHeight / 2 + 0.2f * Millimetre, z), upright: true);
+                var rest = new Vector3(0, slotFloor + mediumHeight / 2 + 0.2f * Millimetre, z);
+                exits[AddMedium(format, index, rest, upright: true)] = new Vector3(0, lift - rest.Y, 0);
             }
             if (manual)
-                AddManual(model, new Vector2(size.X * 0.9f, size.Y * 0.86f), new Vector3(0, -size.Y * 0.04f, -size.Z / 2 + wall + ManualThickness / 2 + 0.3f * Millimetre), cover: true);
+            {
+                var face = new Vector2(size.X * 0.9f, size.Y * 0.86f);
+                var at = new Vector3(0, -size.Y * 0.04f, -size.Z / 2 + wall + ManualThickness / 2 + 0.3f * Millimetre);
+                exits[AddManual(model, ManualSpec.Fit(face), at, Vector3.Zero)] = new Vector3(0, size.Y / 2 - at.Y + face.Y / 2 + 0.03f, 0);
+            }
             openShift = Vector3.Zero;
-            mediaLift = new Vector3(0, size.Y / 2 + mediumHeight / 2 + 0.2f, 0);
-            mediaOut = new Vector3(0, size.Y * 0.1f, size.Z / 2 + 0.45f);
+        }
+
+        // The cardboard of a box under <paramref name="parent"/>: walls, bottom, printed faces and the top flap with its tuck,
+        // returned as the pivot that opens it (on the back edge, around +X).
+        Node3D CardboardShell(Node3D parent, Vector3 size, StandardMaterial3D card, StandardMaterial3D inner, float wall)
+        {
+            // The walls are a frame stood upright: the frame's Z becomes the box's height.
+            var walls = new Node3D { Name = "BoxWalls", RotationDegrees = new Vector3(-90, 0, 0) };
+            parent.AddChild(walls);
+            AddPart(walls, "BoxBody", RoundedFrame(new Vector2(size.X, size.Z), 0.6f * Millimetre, wall, size.Y - wall), card, new Vector3(0, 0, -wall / 2));
+            using (var bottom = new BoxMesh { Size = new Vector3(size.X, wall, size.Z) })
+                AddPart(parent, "BoxBottom", bottom, card, new Vector3(0, -size.Y / 2 + wall / 2, 0));
+            var face = new Vector2(size.X, size.Y);
+            if (!Face(parent, "FrontCover", ResourceKind.FrontCover, face, new Vector3(0, 0, size.Z / 2 + 0.0004f), Vector3.Zero))
+                FrontPlaceholder(parent, face, new Vector3(0, 0, size.Z / 2 + 0.0004f));
+            Face(parent, "BackCover", ResourceKind.BackCover, face, new Vector3(0, 0, -size.Z / 2 - 0.0004f), new Vector3(0, 180, 0));
+            Face(parent, "Spine", ResourceKind.Spine, new Vector2(size.Z, size.Y), new Vector3(-size.X / 2 - 0.0004f, 0, 0), new Vector3(0, -90, 0));
+            if (FindArt(ResourceKind.Spine) is null)
+                SpinePlaceholder(parent, size, 0);
+            var flap = new Node3D { Name = "BoxFlap", Position = new Vector3(0, size.Y / 2, -size.Z / 2) };
+            parent.AddChild(flap);
+            using (var lid = new BoxMesh { Size = new Vector3(size.X, wall, size.Z) })
+                AddPart(flap, "BoxLid", lid, card, new Vector3(0, -wall / 2, size.Z / 2));
+            // The tuck flap folds down inside the front wall.
+            float tuck = Math.Min(18 * Millimetre, size.Y * 0.14f);
+            using (var fold = new BoxMesh { Size = new Vector3(size.X - wall * 3, tuck, wall * 0.8f) })
+                AddPart(flap, "BoxTuck", fold, inner, new Vector3(0, -wall - tuck / 2, size.Z - wall * 1.6f));
+            return flap;
+        }
+
+        // ---- The PlayStation long box (North America, 1995–96): a tall cardboard box with a tuck flap on top, holding the
+        // standard jewel case on a folded cardboard insert (https://nostos.pages.dev/guides/ps1-long-box-games-value-guide).
+        // Opening it lifts the jewel case out and sets the box aside; the jewel case then opens as any other (R4.2).
+        void BuildLongBox(PhysicalFormat format, Vector3 size)
+        {
+            var card = ShellMaterial(new Color("#" + look.Shell), ShellKind.Cardboard, contrast);
+            var inner = ShellMaterial(new Color("d9d4c8"), ShellKind.Cardboard, contrast);
+            const float wall = 0.8f * Millimetre;
+            var shell = new Node3D { Name = "LongBoxShell" };
+            model.AddChild(shell);
+            var flap = CardboardShell(shell, size, card, inner, wall);
+            var jewelFormat = PhysicalFormats.Find("cd-jewel")!;
+            var jewelSize = new Vector3(jewelFormat.Width, jewelFormat.Height, jewelFormat.Depth) * Millimetre;
+            float bottom = -size.Y / 2 + wall;
+            float filler = size.Y - wall * 2 - jewelSize.Y - 2 * Millimetre;
+            // The insert fills the box under the case and frames it front and back, so it cannot slide.
+            using (var block = new BoxMesh { Size = new Vector3(size.X - wall * 2.4f, filler, size.Z - wall * 2.4f) })
+                AddPart(shell, "LongBoxInsert", block, inner, new Vector3(0, bottom + filler / 2, 0));
+            float cheek = (size.Z - wall * 2.4f - jewelSize.Z) / 2;
+            foreach (float sign in new[] { -1f, 1f })
+            {
+                using var guide = new BoxMesh { Size = new Vector3(size.X - wall * 2.4f, jewelSize.Y * 0.35f, cheek - 0.3f * Millimetre) };
+                AddPart(shell, "LongBoxGuide", guide, inner, new Vector3(0, bottom + filler + jewelSize.Y * 0.175f, sign * (jewelSize.Z / 2 + cheek / 2 + 0.15f * Millimetre)));
+            }
+            var jewel = new Node3D { Name = "LongBoxJewel", Position = new Vector3(0, bottom + filler + jewelSize.Y / 2 + 0.3f * Millimetre, 0) };
+            model.AddChild(jewel);
+            BuildJewel(jewel, jewelFormat, jewelSize);
+            outer = new OuterBox(shell, flap, -115, jewel, jewel.Position, new Vector3(0, size.Y / 2 + jewelSize.Y / 2 + 0.06f, 0));
         }
 
         // ---- The digital booklet: a thin printed card, cover in front, metadata and a decorative code behind ----
@@ -461,7 +583,7 @@ public partial class ProfilesScreen
             BackText(model, size, new Vector3(0, 0, -size.Z / 2 - 0.0008f), template?.Text ?? new Color("1f232b"));
         }
 
-        void AddMedium(PhysicalFormat format, int index, Vector3 rest, Node3D? parent = null, bool flipped = false, bool upright = false)
+        Node3D AddMedium(PhysicalFormat format, int index, Vector3 rest, Node3D? parent = null, bool flipped = false, bool upright = false)
         {
             // An upright medium stands in its slot facing the front, as it lies flat facing the lid: both are its home pose.
             var holder = new Node3D { Name = $"Medium{index + 1}", Position = rest, RotationDegrees = flipped ? new Vector3(0, 180, 0) : Vector3.Zero };
@@ -470,7 +592,7 @@ public partial class ProfilesScreen
             switch (format.Media)
             {
                 case PhysicalMedia.Disc:
-                    BuildDisc(holder, format.MediaWidth * Millimetre / 2, format.MediaDepth * Millimetre, art);
+                    BuildDisc(holder, OpticalDisc.For(format, look), art);
                     break;
                 case PhysicalMedia.Umd:
                     BuildUmd(holder, format, art);
@@ -480,26 +602,31 @@ public partial class ProfilesScreen
                     break;
             }
             media.Add((holder, rest));
+            // By default a medium leaves its place off its hub or out of its pocket, along the side it shows.
+            exits[holder] = holder.Basis.Z * ExitDistance;
+            return holder;
         }
 
-        // An optical disc: centre hole, clear hub with its stacking ring, printed label on top, the data side below.
-        void BuildDisc(Node3D holder, float radius, float thickness, Texture2D? art)
+        // The universal optical disc: centre hole, clear hub with its stacking ring, printed label on top, the data side
+        // below in the disc's finish (silver, or PlayStation black).
+        void BuildDisc(Node3D holder, OpticalDisc disc, Texture2D? art)
         {
-            float hole = 7.5f * Millimetre, hub = 17 * Millimetre, top = thickness / 2;
-            var silver = PlainMaterial(contrast ? Colors.White : new Color("cfd3d9"), 0.3f, 0.85f);
+            float radius = disc.Diameter * Millimetre / 2, thickness = disc.Thickness * Millimetre;
+            float hole = disc.Hole * Millimetre / 2, hub = disc.Clamp * Millimetre / 2, top = thickness / 2;
+            bool black = disc.Finish == DiscFinish.Black;
+            var data = DiscDataMaterial(disc.Finish, disc.Reflectivity, contrast);
+            // A black disc is black polycarbonate right through: its edge and hub are dark too.
+            var rim = black ? PlainMaterial(contrast ? Colors.White : new Color("141318"), 0.15f, 0.2f) : PlainMaterial(contrast ? Colors.White : new Color("cfd3d9"), 0.3f, 0.85f);
             using (var edge = new CylinderMesh { TopRadius = radius, BottomRadius = radius, Height = thickness, RadialSegments = 96, CapTop = false, CapBottom = false })
-                AddPart(holder, "Disc", edge, silver, Vector3.Zero, new Vector3(90, 0, 0));
+                AddPart(holder, "Disc", edge, rim, Vector3.Zero, new Vector3(90, 0, 0));
             using (var bore = new CylinderMesh { TopRadius = hole, BottomRadius = hole, Height = thickness, RadialSegments = 32, CapTop = false, CapBottom = false })
-                AddPart(holder, "DiscBore", bore, PlainMaterial(new Color("b9c0c8"), 0.3f), Vector3.Zero, new Vector3(90, 0, 0));
-            var clear = ShellMaterial(new Color("e8eef4"), ShellKind.Clear, contrast);
+                AddPart(holder, "DiscBore", bore, black ? rim : PlainMaterial(new Color("b9c0c8"), 0.3f), Vector3.Zero, new Vector3(90, 0, 0));
+            var clear = black ? ShellMaterial(new Color("3a3640"), ShellKind.Translucent, contrast) : ShellMaterial(new Color("e8eef4"), ShellKind.Clear, contrast);
             AddPart(holder, "DiscHubTop", Ring(hole, hub, radius * 2, true), clear, new Vector3(0, 0, top));
             AddPart(holder, "DiscHubBottom", Ring(hole, hub, radius * 2, false), clear, new Vector3(0, 0, -top));
             // The stacking ring moulded around the hub, on the data side.
             AddPart(holder, "DiscStackRing", Tube(hub * 0.78f, hub * 0.84f, 0.25f * Millimetre, 48), clear, new Vector3(0, 0, -top - 0.12f * Millimetre));
-            AddPart(holder, "DiscTop", Ring(hub, radius, radius * 2, true), silver, new Vector3(0, 0, top));
-            var data = new StandardMaterial3D { AlbedoTexture = DiscDataTexture(), Metallic = 0.9f, Roughness = 0.16f };
-            if (contrast)
-                data = PlainMaterial(Colors.White, 0.4f);
+            AddPart(holder, "DiscTop", Ring(hub, radius, radius * 2, true), black ? data : rim, new Vector3(0, 0, top));
             AddPart(holder, "DiscData", Ring(hub, radius, radius * 2, false), data, new Vector3(0, 0, -top));
             if (art is not null && CircularLabel(art) is { } label)
                 AddPart(holder, "DiscLabel", Ring(hub + 1 * Millimetre, radius - 1 * Millimetre, radius * 2, true), PrintMaterial(label, transparent: true),
@@ -645,45 +772,69 @@ public partial class ProfilesScreen
             AddPart(hub, "TrayHubButton", button, material, new Vector3(0, 0, HubHeight * 0.4f), new Vector3(90, 0, 0));
         }
 
-        // The game's manual as a stapled booklet: card covers around a block of pages, two staples on the fold, and
-        // the first page as its cover (or the box art until the manual loads).
-        void AddManual(Node3D parent, Vector2 face, Vector3 position, bool cover)
+        // The universal manual (square or rectangular, R4.2): a stapled booklet with card covers around a block of pages,
+        // a rounded fold on its left edge (-X) with two staples, the front cover on +Z and the back cover on -Z. The front
+        // is the manual's first page, or <paramref name="cover"/> until it loads; the back is its last page, or
+        // <paramref name="back"/>. Without either, the front shows the provisional print and the back plain paper.
+        Node3D AddManual(Node3D parent, ManualSpec spec, Vector3 position, Vector3 rotation, Texture2D? cover = null, Texture2D? back = null)
         {
-            manualNode = new Node3D { Name = "Manual", Position = position };
-            parent.AddChild(manualNode);
+            var node = manualNode = new Node3D { Name = "Manual", Position = position, RotationDegrees = rotation };
+            parent.AddChild(node);
+            var face = spec.Size;
             const float sheet = 0.22f * Millimetre;
-            float pages = ManualThickness - sheet * 2;
+            float pages = Math.Max(0.2f * Millimetre, spec.Thickness - sheet * 2);
             var paper = ShellMaterial(new Color("f4f2ee"), ShellKind.Paper, contrast);
-            var edges = contrast ? paper : new StandardMaterial3D { AlbedoTexture = PageEdgeTexture(), Roughness = 0.85f, MetallicSpecular = 0.15f };
-            AddPart(manualNode, "ManualBody", RoundedSlab(new Vector3(face.X - 0.8f * Millimetre, face.Y - 0.8f * Millimetre, pages), 0.4f * Millimetre), edges,
-                new Vector3(0.4f * Millimetre, 0, 0), new Vector3(0, 180, 0));
+            var edges = contrast ? paper : PageEdgeMaterial();
+            // The pages stand back a little from the fore-edge of the covers, as a trimmed booklet's do.
+            AddPart(node, "ManualBody", RoundedSlab(new Vector3(face.X - 0.8f * Millimetre, face.Y - 0.8f * Millimetre, pages), 0.4f * Millimetre), edges,
+                new Vector3(-0.2f * Millimetre, 0, 0));
             var stock = ShellMaterial(new Color("f7f6f3"), ShellKind.Paper, contrast);
             foreach (float sign in new[] { -1f, 1f })
-                AddPart(manualNode, sign < 0 ? "ManualFrontSheet" : "ManualBackSheet", RoundedSlab(new Vector3(face.X, face.Y, sheet), 0.6f * Millimetre), stock,
-                    new Vector3(0, 0, sign * (pages + sheet) / 2), new Vector3(0, 180, 0));
+                AddPart(node, sign > 0 ? "ManualFrontSheet" : "ManualBackSheet", RoundedSlab(new Vector3(face.X, face.Y, sheet), 0.6f * Millimetre), stock,
+                    new Vector3(0, 0, sign * (pages + sheet) / 2));
+            // The fold: the cover wraps round the pages on the left edge.
+            using (var fold = new CylinderMesh { TopRadius = spec.Thickness / 2, BottomRadius = spec.Thickness / 2, Height = face.Y, RadialSegments = 12 })
+                AddPart(node, "ManualFold", fold, stock, new Vector3(-face.X / 2, 0, 0));
             var steel = PlainMaterial(contrast ? Colors.White : new Color("b8bdc4"), 0.3f, 0.9f);
+            float staples = spec.Shape == ManualShape.Square ? 0.3f : 0.27f;
             foreach (float sign in new[] { -1f, 1f })
             {
-                using var staple = new BoxMesh { Size = new Vector3(0.25f * Millimetre, 9 * Millimetre, ManualThickness * 0.7f) };
-                AddPart(manualNode, "ManualStaple", staple, steel, new Vector3(face.X / 2 + 0.1f * Millimetre, sign * face.Y * 0.27f, 0));
+                using var staple = new BoxMesh { Size = new Vector3(0.25f * Millimetre, 9 * Millimetre, spec.Thickness * 0.7f) };
+                AddPart(node, "ManualStaple", staple, steel, new Vector3(-face.X / 2 - spec.Thickness / 2 - 0.05f * Millimetre, sign * face.Y * staples, 0));
             }
-            var printed = new MeshInstance3D { Name = "ManualCover", Position = new Vector3(0, 0, -ManualThickness / 2 - 0.0003f), RotationDegrees = new Vector3(0, 180, 0) };
-            using (var quad = new QuadMesh { Size = face * 0.995f })
-                printed.Mesh = quad;
-            printed.Visible = false;
-            manualNode.AddChild(printed);
-            if (cover && FindArt(ResourceKind.FrontCover) is { } front)
+            var print = face - new Vector2(0.4f, 0.4f) * Millimetre;
+            var front = new MeshInstance3D { Name = "ManualCover", Position = new Vector3(0, 0, spec.Thickness / 2 + 0.0003f), Visible = false };
+            var rear = new MeshInstance3D { Name = "ManualBack", Position = new Vector3(0, 0, -spec.Thickness / 2 - 0.0003f), RotationDegrees = new Vector3(0, 180, 0), Visible = false };
+            foreach (var surface in new[] { front, rear })
             {
-                printed.MaterialOverride = PrintMaterial(front);
-                printed.Visible = true;
+                using var quad = new QuadMesh { Size = print };
+                surface.Mesh = quad;
+                node.AddChild(surface);
             }
-            LoadManualCover(game.Id, texture =>
+            var placeholder = new Node3D { Name = "ManualPlaceholder" };
+            node.AddChild(placeholder);
+            void Show(MeshInstance3D surface, Texture2D texture)
             {
-                if (!IsInstanceValid(printed))
+                surface.MaterialOverride = PrintMaterial(texture, fit: print);
+                surface.Visible = true;
+                if (surface == front)
+                    placeholder.Visible = false;
+            }
+            if (cover is not null)
+                Show(front, cover);
+            else
+                FrontPlaceholder(placeholder, print, new Vector3(0, 0, spec.Thickness / 2 + 0.0003f));
+            if (back is not null)
+                Show(rear, back);
+            LoadManualPages(game.Id, (first, last) =>
+            {
+                if (!IsInstanceValid(node))
                     return;
-                printed.MaterialOverride = PrintMaterial(texture);
-                printed.Visible = true;
+                Show(front, first);
+                if (last is not null)
+                    Show(rear, last);
             });
+            return node;
         }
 
         void Sleeve(Node3D parent, string name, Vector2 face, Vector3 position, Vector3 rotation)
@@ -714,14 +865,14 @@ public partial class ProfilesScreen
         }
 
         // The name on the spine, sized to fit its depth and length so it never stands out of the case.
-        void SpinePlaceholder(Vector3 size, float inset)
+        void SpinePlaceholder(Node3D parent, Vector3 size, float inset)
         {
             float length = size.Y * 0.8f;
             float pixel = length / 1000;
             int fontSize = (int)Math.Clamp(size.Z * 0.5f / pixel, 16, 120);
             int fits = Math.Max(4, (int)(length / (fontSize * pixel * 0.56f)));
             string title = game.Title.Length > fits ? game.Title[..(fits - 1)].TrimEnd() + "…" : game.Title;
-            var label = PrintedText(model, "SpinePlaceholder", title, length, new Vector3(-size.X / 2 - 0.0003f + inset, 0, 0), new Vector3(0, -90, 90),
+            var label = PrintedText(parent, "SpinePlaceholder", title, length, new Vector3(-size.X / 2 - 0.0003f + inset, 0, 0), new Vector3(0, -90, 90),
                 contrast ? Colors.White : new Color("#" + look.Shell).Luminance > 0.5f && look.Kind != ShellKind.Clear ? new Color("1f232b") : new Color("f1f2f4"),
                 fontSize);
             label.AutowrapMode = TextServer.AutowrapMode.Off;
@@ -782,18 +933,19 @@ public partial class ProfilesScreen
             if (FindArt(kind) is not { } texture)
                 return false;
             using var mesh = new QuadMesh { Size = faceSize };
-            AddPart(parent, name, mesh, PrintMaterial(texture), position, rotation);
+            // The artwork keeps its proportions: it is cropped to the surface, never stretched (R4.2).
+            AddPart(parent, name, mesh, PrintMaterial(texture, fit: faceSize), position, rotation);
             return true;
         }
     }
 
-    private static bool IsJewel(PhysicalFormat format) => format.Key is "cd-jewel" or "cd-jewel-multi" or "ps1-pal";
+    private static bool IsJewel(PhysicalFormat format) => format.Key is "cd-jewel" or "cd-jewel-multi";
 
     /// <summary>
-    /// The first page of a game's manual, read and decoded away from the main thread, for the cover of the booklet
-    /// inside the case.
+    /// The first and last pages of a game's manual, read and decoded away from the main thread, for the covers of the
+    /// booklet inside the case. The last page is null for a manual of one page.
     /// </summary>
-    private void LoadManualCover(long gameId, Action<Texture2D> loaded)
+    private void LoadManualPages(long gameId, Action<Texture2D, Texture2D?> loaded)
     {
         if (!_database.Resources.List(gameId).Any(resource => resource.Kind == ResourceKind.Manual && resource.Present))
             return;
@@ -803,12 +955,14 @@ public partial class ProfilesScreen
             try
             {
                 using var manual = database.Resources.OpenManual(gameId, new WindowsPdfRenderer());
-                if (manual?.ReadPage(0, 1024) is not { } page || DecodePresentationImage(page) is not { } image)
+                if (manual?.ReadPage(0, 1024) is not { } page || DecodePresentationImage(page) is not { } first)
                     return;
+                var last = manual.PageCount > 1 && manual.ReadPage(manual.PageCount - 1, 1024) is { } end ? DecodePresentationImage(end) : null;
                 Callable.From(() =>
                 {
-                    using (image)
-                        loaded(ImageTexture.CreateFromImage(image));
+                    using (first)
+                    using (last)
+                        loaded(ImageTexture.CreateFromImage(first), last is null ? null : ImageTexture.CreateFromImage(last));
                 }).CallDeferred();
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
