@@ -83,6 +83,7 @@ public sealed class GridMedia
             using (var command = new SqliteCommand("""
                 SELECT media FROM grid_widgets WHERE media IS NOT NULL
                 UNION SELECT media FROM shelf_decorations WHERE media IS NOT NULL
+                UNION SELECT media FROM shelf_logos
                 UNION SELECT cover FROM music_albums WHERE cover IS NOT NULL
                 UNION SELECT back FROM music_albums WHERE back IS NOT NULL
                 UNION SELECT vinyl FROM music_albums WHERE vinyl IS NOT NULL

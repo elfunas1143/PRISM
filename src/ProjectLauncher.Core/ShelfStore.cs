@@ -12,8 +12,14 @@ public enum ShelfRowOrder { Automatic, Manual }
 
 public enum ShelfZoom { Near, Normal, Far }
 
-/// <summary>Off keeps the chosen lighting; Clock follows the time of day; Day and Night fix one of them.</summary>
+/// <summary>
+/// Off keeps the chosen lighting; Day and Night fix one of them. Clock, the automatic cycle that followed the time of day,
+/// was retired in R5 (the user asked for no automatic day and night cycle): a stored Clock reads as Off.
+/// </summary>
 public enum ShelfDayCycle { Off, Clock, Day, Night }
+
+/// <summary>Where a decoration lives: on the shelf (a sticker on its base) or on the room's wall (a poster), R5.</summary>
+public enum ShelfDecorationPlace { Base, Wall }
 
 public enum ShelfMaterial { Wood, Painted, Lacquer, Metal, Stone, Fabric }
 
@@ -28,18 +34,31 @@ public sealed record ShelfPreferences
     public ShelfGameOrder Order { get; init; } = ShelfGameOrder.Title;
     public ShelfRowOrder RowOrder { get; init; } = ShelfRowOrder.Automatic;
     public ShelfZoom Zoom { get; init; } = ShelfZoom.Normal;
-    public ShelfSurface Furniture { get; init; } = new("936344", ShelfMaterial.Wood);
-    public ShelfSurface Walls { get; init; } = new("53483e", ShelfMaterial.Painted);
-    public ShelfSurface Floor { get; init; } = new("5e4636", ShelfMaterial.Wood);
-    public float LightIntensity { get; init; } = 1f;
+    /// <summary>The room preset last applied (<see cref="ShelfRoomPresets"/>); the surfaces may have been changed since.</summary>
+    public string Preset { get; init; } = ShelfRoomPresets.Default.Key;
+    public ShelfSurface Furniture { get; init; } = ShelfRoomPresets.Default.Furniture;
+    public ShelfSurface Walls { get; init; } = ShelfRoomPresets.Default.Walls;
+    public ShelfSurface Floor { get; init; } = ShelfRoomPresets.Default.Floor;
+    /// <summary>The rug in front of the shelf (R5).</summary>
+    public ShelfSurface Rug { get; init; } = ShelfRoomPresets.Default.Rug;
+    /// <summary>The wall trim: skirting, wainscot rail and cornice (R5).</summary>
+    public ShelfSurface Trim { get; init; } = ShelfRoomPresets.Default.Trim;
+    public float LightIntensity { get; init; } = ShelfRoomPresets.Default.LightIntensity;
     /// <summary>Colour temperature of the room light in kelvin.</summary>
-    public int LightTemperature { get; init; } = 4200;
+    public int LightTemperature { get; init; } = ShelfRoomPresets.Default.LightTemperature;
     public bool Shadows { get; init; } = true;
     public ShelfDayCycle DayCycle { get; init; } = ShelfDayCycle.Off;
 
     public static ShelfPreferences Default { get; } = new();
 
-    public IEnumerable<string> Textures => new[] { Furniture.Texture, Walls.Texture, Floor.Texture }.OfType<string>();
+    public IEnumerable<string> Textures => new[] { Furniture.Texture, Walls.Texture, Floor.Texture, Rug.Texture, Trim.Texture }.OfType<string>();
+
+    /// <summary>The preferences with a room preset's surfaces and light; order, zoom and shadows stay.</summary>
+    public ShelfPreferences WithPreset(ShelfRoomPreset preset) => this with
+    {
+        Preset = preset.Key, Furniture = preset.Furniture, Walls = preset.Walls, Floor = preset.Floor, Rug = preset.Rug, Trim = preset.Trim,
+        LightIntensity = preset.LightIntensity, LightTemperature = preset.LightTemperature, DayCycle = preset.DayCycle
+    };
 
     public ShelfPreferences Validated()
     {
@@ -57,7 +76,11 @@ public sealed record ShelfPreferences
             throw new ArgumentException("Invalid shelf preferences.");
         return this with
         {
-            Furniture = Surface(Furniture, Default.Furniture), Walls = Surface(Walls, Default.Walls), Floor = Surface(Floor, Default.Floor)
+            Preset = ShelfRoomPresets.Find(Preset)?.Key ?? Default.Preset,
+            Furniture = Surface(Furniture, Default.Furniture), Walls = Surface(Walls, Default.Walls), Floor = Surface(Floor, Default.Floor),
+            Rug = Surface(Rug, Default.Rug), Trim = Surface(Trim, Default.Trim),
+            // R5: no automatic day and night cycle.
+            DayCycle = DayCycle == ShelfDayCycle.Clock ? ShelfDayCycle.Off : DayCycle
         };
     }
 }
@@ -65,15 +88,21 @@ public sealed record ShelfPreferences
 /// <summary>A shelf: a platform or a collection of the profile, with its games already in the profile's order.</summary>
 public sealed record ShelfRow(string Key, string Name, UserCollection? Collection, IReadOnlyList<GameEntry> Games);
 
-/// <summary>An item placed on the decorative base: an image or GIF, or a widget, with free position, scale and rotation.</summary>
-/// <param name="X">Distance in millimetres from the left end of the base.</param>
-/// <param name="Y">Height on the base, from 0 (bottom) to 1 (top).</param>
-public sealed record ShelfDecoration(long Id, GridWidgetKind Kind, string? Media, float X, float Y, float Scale, float Rotation);
+/// <summary>
+/// A sticker on the shelf's base or a poster on the wall: an image or GIF, or a widget, with free position, scale and
+/// rotation.
+/// </summary>
+/// <param name="X">Millimetres from the left end of the shelf; a poster may hang left of it, down to <see cref="ShelfStore.MinWallX"/>.</param>
+/// <param name="Y">Height from 0 (bottom) to 1 (top) of the base, or of the wall for a poster.</param>
+public sealed record ShelfDecoration(long Id, GridWidgetKind Kind, string? Media, float X, float Y, float Scale, float Rotation,
+    ShelfDecorationPlace Place = ShelfDecorationPlace.Base);
 
 public sealed class ShelfStore
 {
     public const int DecorationLimit = 200;
     public const float MaxDecorationX = 100000;
+    /// <summary>A poster may hang over the television's corner, left of the shelf (R5).</summary>
+    public const float MinWallX = -2000;
     private const string PlatformPrefix = "platform:";
     private const string CollectionPrefix = "collection:";
     private readonly LauncherDatabase _database;
@@ -82,6 +111,10 @@ public sealed class ShelfStore
 
     public static string PlatformKey(string platform) => PlatformPrefix + LibraryStore.Fold(platform.Trim());
     public static string CollectionKey(long collectionId) => CollectionPrefix + collectionId.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The shelf colour before R5; a profile still on it never chose one and gets the new default (dark wood).</summary>
+    private static readonly ShelfSurface LegacyFurniture = new("936344", ShelfMaterial.Wood), LegacyWalls = new("53483e", ShelfMaterial.Painted),
+        LegacyFloor = new("5e4636", ShelfMaterial.Wood);
 
     public ShelfPreferences GetPreferences(long profileId)
     {
@@ -92,7 +125,14 @@ public sealed class ShelfStore
             return ShelfPreferences.Default;
         try
         {
-            return (JsonSerializer.Deserialize<ShelfPreferences>(json) ?? ShelfPreferences.Default).Validated();
+            var stored = (JsonSerializer.Deserialize<ShelfPreferences>(json) ?? ShelfPreferences.Default).Validated();
+            // Surfaces still on the defaults before R5 take the new room's defaults; chosen ones stay.
+            return stored with
+            {
+                Furniture = stored.Furniture == LegacyFurniture ? ShelfPreferences.Default.Furniture : stored.Furniture,
+                Walls = stored.Walls == LegacyWalls ? ShelfPreferences.Default.Walls : stored.Walls,
+                Floor = stored.Floor == LegacyFloor ? ShelfPreferences.Default.Floor : stored.Floor
+            };
         }
         catch (Exception error) when (error is JsonException or ArgumentException or NotSupportedException)
         {
@@ -274,20 +314,20 @@ public sealed class ShelfStore
     public IReadOnlyList<ShelfDecoration> Decorations(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT id, kind, media, x, y, scale, rotation FROM shelf_decorations WHERE profile_id=$profile ORDER BY id;", connection);
+        using var command = new SqliteCommand("SELECT id, kind, media, x, y, scale, rotation, place FROM shelf_decorations WHERE profile_id=$profile ORDER BY id;", connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         var items = new List<ShelfDecoration>();
         while (reader.Read())
             items.Add(new ShelfDecoration(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.GetFloat(3), reader.GetFloat(4), reader.GetFloat(5), reader.GetFloat(6)));
+                reader.GetFloat(3), reader.GetFloat(4), reader.GetFloat(5), reader.GetFloat(6), (ShelfDecorationPlace)reader.GetInt32(7)));
         return items;
     }
 
-    /// <summary>Places a widget, or a copy of a local image or GIF, on the base.</summary>
-    public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y)
+    /// <summary>Places a widget, or a copy of a local image or GIF, on the base or, as a poster, on the wall.</summary>
+    public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y, ShelfDecorationPlace place = ShelfDecorationPlace.Base)
     {
-        if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null))
+        if (!Enum.IsDefined(kind) || !Enum.IsDefined(place) || (kind == GridWidgetKind.Image) != (image is not null))
             throw new ArgumentException("Invalid decoration.", nameof(kind));
         string? media = image is null ? null : _database.Packages.StoreMedia(image);
         using var connection = _database.Open();
@@ -297,12 +337,13 @@ public sealed class ShelfStore
         if ((long)command.ExecuteScalar()! >= DecorationLimit)
             throw new InvalidOperationException("The base is full.");
         command.CommandText = """
-            INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation) VALUES($profile, $kind, $media, $x, $y, 1, 0) RETURNING id;
+            INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES($profile, $kind, $media, $x, $y, 1, 0, $place) RETURNING id;
             """;
         command.Parameters.AddWithValue("$kind", (int)kind);
         command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
-        command.Parameters.AddWithValue("$x", Math.Clamp(Finite(x), 0, MaxDecorationX));
+        command.Parameters.AddWithValue("$x", Math.Clamp(Finite(x), MinX(place), MaxDecorationX));
         command.Parameters.AddWithValue("$y", Math.Clamp(Finite(y), 0, 1));
+        command.Parameters.AddWithValue("$place", (int)place);
         long id = (long)command.ExecuteScalar()!;
         transaction.Commit();
         return id;
@@ -313,7 +354,7 @@ public sealed class ShelfStore
     {
         var placed = decoration with
         {
-            X = Math.Clamp(Finite(decoration.X), 0, MaxDecorationX), Y = Math.Clamp(Finite(decoration.Y), 0, 1),
+            X = Math.Clamp(Finite(decoration.X), MinX(decoration.Place), MaxDecorationX), Y = Math.Clamp(Finite(decoration.Y), 0, 1),
             Scale = Math.Clamp(Finite(decoration.Scale, 1), 0.25f, 4), Rotation = Wrap(Finite(decoration.Rotation))
         };
         using var connection = _database.Open();
@@ -338,6 +379,48 @@ public sealed class ShelfStore
         {
             command.Parameters.AddWithValue("$profile", profileId);
             command.Parameters.AddWithValue("$id", decorationId);
+            command.ExecuteNonQuery();
+        }
+        _database.GridMedia.PruneUnused();
+    }
+
+    private static float MinX(ShelfDecorationPlace place) => place == ShelfDecorationPlace.Wall ? MinWallX : 0;
+
+    /// <summary>The logo shown on a shelf's plaque (R5): a managed image per shelf key, shared by every profile.</summary>
+    public string? Logo(string shelfKey)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT media FROM shelf_logos WHERE shelf_key=$key;", connection);
+        command.Parameters.AddWithValue("$key", shelfKey);
+        return command.ExecuteScalar() as string is { } media && _database.GridMedia.PathOf(media) is not null ? media : null;
+    }
+
+    /// <summary>Every shelf key with a logo, for drawing all plaques without one query each.</summary>
+    public IReadOnlyDictionary<string, string> Logos()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT shelf_key, media FROM shelf_logos;", connection);
+        using var reader = command.ExecuteReader();
+        var logos = new Dictionary<string, string>(StringComparer.Ordinal);
+        while (reader.Read())
+            logos[reader.GetString(0)] = reader.GetString(1);
+        return logos;
+    }
+
+    /// <summary>Stores a copy of a local image as the shelf's logo, or removes it with null.</summary>
+    public void SetLogo(string shelfKey, string? image)
+    {
+        if (string.IsNullOrWhiteSpace(shelfKey) || shelfKey.Length > 300)
+            throw new ArgumentException("Invalid shelf.", nameof(shelfKey));
+        string? media = image is null ? null : _database.GridMedia.Import(image);
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand(media is null
+            ? "DELETE FROM shelf_logos WHERE shelf_key=$key;"
+            : "INSERT INTO shelf_logos(shelf_key, media) VALUES($key, $media) ON CONFLICT(shelf_key) DO UPDATE SET media=excluded.media;", connection))
+        {
+            command.Parameters.AddWithValue("$key", shelfKey);
+            if (media is not null)
+                command.Parameters.AddWithValue("$media", media);
             command.ExecuteNonQuery();
         }
         _database.GridMedia.PruneUnused();

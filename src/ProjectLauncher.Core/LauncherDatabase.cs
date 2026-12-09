@@ -604,6 +604,32 @@ public sealed class LauncherDatabase
         UPDATE game_physical_formats SET format = 'ds-case' WHERE format = 'ds-eu';
         UPDATE OR IGNORE package_choices SET slot = 'model:ds-case' WHERE slot = 'model:ds-eu';
         DELETE FROM package_choices WHERE slot = 'model:ds-eu';
+        """,
+        // R5: decorations are stickers on the shelf (base) or posters on the wall, which may hang left of the shelf, and
+        // each shelf can carry a logo on its plaque, shared by every profile. SQLite cannot change a CHECK, so the table
+        // is rebuilt with its rows.
+        """
+        CREATE TABLE shelf_decorations_r5 (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 4),
+            media TEXT,
+            x REAL NOT NULL CHECK(x BETWEEN -2000 AND 100000),
+            y REAL NOT NULL CHECK(y BETWEEN 0 AND 1),
+            scale REAL NOT NULL CHECK(scale BETWEEN 0.25 AND 4),
+            rotation REAL NOT NULL CHECK(rotation BETWEEN -180 AND 180),
+            place INTEGER NOT NULL DEFAULT 0 CHECK(place IN (0, 1)),
+            CHECK((kind = 4) = (media IS NOT NULL)),
+            CHECK(place = 1 OR x >= 0)
+        );
+        INSERT INTO shelf_decorations_r5(id, profile_id, kind, media, x, y, scale, rotation, place)
+            SELECT id, profile_id, kind, media, x, y, scale, rotation, 0 FROM shelf_decorations;
+        DROP TABLE shelf_decorations;
+        ALTER TABLE shelf_decorations_r5 RENAME TO shelf_decorations;
+        CREATE TABLE shelf_logos (
+            shelf_key TEXT PRIMARY KEY,
+            media TEXT NOT NULL
+        );
         """
     ];
 

@@ -86,11 +86,76 @@ public sealed class ShelfTests : IDisposable
         };
         shelves.SavePreferences(profile, custom);
         var stored = shelves.GetPreferences(profile);
-        Assert.Equal(("aabbcc", texture, ShelfDayCycle.Clock, 3000), (stored.Furniture.Color, stored.Furniture.Texture, stored.DayCycle, stored.LightTemperature));
+        // R5: the automatic day and night cycle is retired; a stored Clock reads as the natural afternoon (Off).
+        Assert.Equal(("aabbcc", texture, ShelfDayCycle.Off, 3000), (stored.Furniture.Color, stored.Furniture.Texture, stored.DayCycle, stored.LightTemperature));
         Assert.Equal(0, database.GridMedia.PruneUnused());
         Assert.NotNull(database.GridMedia.PathOf(texture));
         shelves.SavePreferences(profile, stored with { Furniture = stored.Furniture with { Texture = null } });
         Assert.Null(database.GridMedia.PathOf(texture));
+    }
+
+    [Fact]
+    public void RoomPresetsApplyAndOldDefaultsBecomeTheNewRoom()
+    {
+        var (database, profile, _) = Library();
+        var shelves = database.Shelves;
+        // A new profile gets the collector's study with its dark wood bookcase.
+        var fresh = shelves.GetPreferences(profile);
+        Assert.Equal((ShelfRoomPresets.Default.Key, ShelfRoomPresets.Default.Furniture), (fresh.Preset, fresh.Furniture));
+        Assert.True(ShelfRoomPresets.All.Count >= 3);
+        Assert.Equal(ShelfRoomPresets.All.Count, ShelfRoomPresets.All.Select(item => item.Key).Distinct().Count());
+
+        // Preferences saved before R5 on the old defaults take the new room; a chosen colour stays.
+        var legacy = ShelfPreferences.Default with
+        {
+            Furniture = new("936344", ShelfMaterial.Wood), Walls = new("53483e", ShelfMaterial.Painted), Floor = new("112233", ShelfMaterial.Stone)
+        };
+        shelves.SavePreferences(profile, legacy);
+        var upgraded = shelves.GetPreferences(profile);
+        Assert.Equal((ShelfRoomPresets.Default.Furniture, ShelfRoomPresets.Default.Walls, "112233"), (upgraded.Furniture, upgraded.Walls, upgraded.Floor.Color));
+
+        // A preset changes every surface and the light, and keeps the order and zoom.
+        var night = ShelfRoomPresets.Find("night")!;
+        shelves.SavePreferences(profile, (upgraded with { Zoom = ShelfZoom.Near }).WithPreset(night));
+        var stored = shelves.GetPreferences(profile);
+        Assert.Equal(("night", night.Rug, night.Trim, ShelfDayCycle.Night, ShelfZoom.Near), (stored.Preset, stored.Rug, stored.Trim, stored.DayCycle, stored.Zoom));
+        Assert.Equal(ShelfRoomPresets.Default.Key, (stored with { Preset = "unknown" }).Validated().Preset);
+        Assert.Throws<ArgumentException>(() => shelves.SavePreferences(profile, stored with { Rug = new("nope", ShelfMaterial.Fabric) }));
+    }
+
+    [Fact]
+    public void PostersHangOnTheWallAndShelvesKeepALogo()
+    {
+        var (database, profile, _) = Library();
+        var shelves = database.Shelves;
+        string image = Path.Combine(_temp.FullName, "poster.png");
+        File.WriteAllBytes(image, Png());
+        long poster = shelves.AddDecoration(profile, GridWidgetKind.Image, image, -900, 0.4f, ShelfDecorationPlace.Wall);
+        long sticker = shelves.AddDecoration(profile, GridWidgetKind.Image, image, -900, 0.4f);
+        var placed = shelves.Decorations(profile);
+        // A poster may hang left of the shelf, over the television's corner; a sticker stays on the base.
+        Assert.Equal((ShelfDecorationPlace.Wall, -900f), (placed.Single(item => item.Id == poster).Place, placed.Single(item => item.Id == poster).X));
+        Assert.Equal((ShelfDecorationPlace.Base, 0f), (placed.Single(item => item.Id == sticker).Place, placed.Single(item => item.Id == sticker).X));
+        var moved = shelves.PlaceDecoration(profile, placed.Single(item => item.Id == poster) with { X = -99999 });
+        Assert.Equal(ShelfStore.MinWallX, moved.X);
+
+        string key = ShelfStore.PlatformKey("PlayStation");
+        Assert.Null(shelves.Logo(key));
+        shelves.SetLogo(key, image);
+        string logo = shelves.Logo(key)!;
+        Assert.Equal(logo, shelves.Logos()[key]);
+        Assert.NotNull(database.GridMedia.PathOf(logo));
+        Assert.Equal(0, database.GridMedia.PruneUnused());
+        Assert.Throws<ArgumentException>(() => shelves.SetLogo(" ", image));
+
+        string backup = Path.Combine(_temp.FullName, "logos" + LauncherBackups.Extension);
+        database.Backups.Export(backup);
+        shelves.SetLogo(key, null);
+        Assert.Null(shelves.Logo(key));
+        database.Backups.Restore(backup);
+        Assert.Equal(logo, shelves.Logo(key));
+        database.Backups.Reset();
+        Assert.Empty(shelves.Logos());
     }
 
     [Fact]

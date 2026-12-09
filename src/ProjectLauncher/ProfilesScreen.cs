@@ -208,7 +208,7 @@ public partial class ProfilesScreen : CenterContainer
             if (physical >= 0 && physical + 2 < userArguments.Length && active is null
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
                 && Path.GetFileName(directory).StartsWith("physical-gallery-", StringComparison.Ordinal))
-                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats"
+                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf"
                     ? RunPs1Gallery(userArguments[physical + 1], userArguments[physical + 2], userArguments[physical + 3])
                     : RunPhysicalGallery(userArguments[physical + 1], userArguments[physical + 2]);
 

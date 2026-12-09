@@ -281,11 +281,21 @@ public partial class ProfilesScreen
                     ("code-card", PhysicalFormats.CodeCardKey, "Windows", "", "USA", false, false),
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
+                // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
+                if (set == "shelf")
+                    formats = new (string Key, string Format, string Platform, int Count)[]
+                    {
+                        ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
+                        ("ps2", "dvd-case", "PlayStation 2", 38), ("ps5", "bluray-game", "PlayStation 5", 12), ("n64", "n64-box", "Nintendo 64", 14),
+                        ("gamecube", "gamecube-case", "GameCube", 18), ("switch", "switch-case", "Nintendo Switch", 26),
+                        ("pc-bigbox", "pc-bigbox", "Windows", 7), ("pc-dvd", "dvd-case", "Windows", 8), ("code-card", PhysicalFormats.CodeCardKey, "Windows", 4)
+                    }.SelectMany(group => Enumerable.Range(1, group.Count).Select(index => (Name: $"{group.Key}-{index:D2}", group.Format, group.Platform,
+                        group.Format == "cd-jewel-multi" ? "3" : group.Format == PhysicalFormats.CodeCardKey ? "" : "1", "USA", index == 1, false))).ToArray();
                 string games = Directory.CreateDirectory(Path.Combine(_dataDirectory, "format-gallery-games")).FullName;
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set == "shelf" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -323,6 +333,48 @@ public partial class ProfilesScreen
                     "Nintendo 3DS" => "3DS", "Nintendo Switch" => "NSW", "Xbox" => "XB", "Xbox 360" => "360", "Xbox One" => "XB1",
                     "Wii" => "Wii", "Wii U" => "WiiU", "Windows" => "PC", _ => platform[..Math.Min(3, platform.Length)].ToUpperInvariant()
                 };
+                // ---- R5: the Shelf room with the same test games, at most five captures ----
+                if (set == "shelf")
+                {
+                    prefix = "r5";
+                    // A few games lose their file, so the shelf shows them dimmed.
+                    foreach (string missing in new[] { "ps2-06", "ps2-07", "switch-03", "n64-04" })
+                        File.Delete(Path.Combine(games, missing + ".rom"));
+                    var ps2 = _database.Library.ListAll(profile.Id).Single(game => game.Id == ids["ps2-05"]);
+                    _library.SavePersonalDetails(profile.Id, ps2.Id, new PersonalGameDetails(true, 4, GameStatus.Playing));
+                    // A test logo for the PS2 plaque and a test poster for the wall, both marked as test resources.
+                    string plaqueLogo = await Compose("shelf-logo", new Vector2I(360, 120), root =>
+                    {
+                        var text = new Label { Text = "LOGO\nDE PRUEBA", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                            Size = new Vector2(360, 120) };
+                        text.AddThemeFontSizeOverride("font_size", 40);
+                        root.AddChild(text);
+                    });
+                    _database.Shelves.SetLogo(ShelfStore.PlatformKey("PlayStation 2"), plaqueLogo);
+                    string poster = await Compose("shelf-poster", new Vector2I(600, 840), root =>
+                    {
+                        Picture(root, capsule, new Rect2(0, 0, 600, 760));
+                        var stamp = new Label { Text = Stamp, Position = new Vector2(16, 780), Size = new Vector2(568, 40), HorizontalAlignment = HorizontalAlignment.Center };
+                        root.AddChild(stamp);
+                    });
+                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.Image, poster, -1400, 0.2f, ShelfDecorationPlace.Wall);
+                    async Task Room(string name, string preset, ShelfZoom zoom, string game, double seconds = 2.2)
+                    {
+                        var preferences = _database.Shelves.GetPreferences(profile.Id).WithPreset(ShelfRoomPresets.Find(preset)!) with { Zoom = zoom };
+                        _database.Shelves.SavePreferences(profile.Id, preferences);
+                        CloseAllWindows();
+                        ShowShelf(profile, ShelfStore.PlatformKey(Game(game).Platform), ids[game]);
+                        await Shot(name, seconds);
+                    }
+                    await Room("study-normal", "study", ShelfZoom.Normal, "ps2-05");
+                    await Room("study-far", "study", ShelfZoom.Far, "n64-02");
+                    await Room("study-near", "study", ShelfZoom.Near, "gamecube-03");
+                    await Room("living-day", "living", ShelfZoom.Normal, "switch-04");
+                    await Room("night-lamps", "night", ShelfZoom.Far, "pc-bigbox-02");
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
                 foreach (var item in formats)
                 {
                     var format = PhysicalFormats.Find(item.Format)!;

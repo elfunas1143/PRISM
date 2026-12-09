@@ -172,6 +172,7 @@ public sealed class SettingsAndBackupTests : IDisposable
                 DROP TABLE music_preferences;
                 DROP TABLE xmb_game_representations;
                 DROP TABLE xmb_preferences;
+                DROP TABLE shelf_logos;
                 DROP TABLE shelf_decorations;
                     DROP TABLE shelf_game_positions;
                     DROP TABLE shelf_rows;

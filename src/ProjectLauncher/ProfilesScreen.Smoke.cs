@@ -3011,7 +3011,11 @@ public partial class ProfilesScreen
             MeshInstance3D Room(string name) => FindChildrenIn<MeshInstance3D>(viewport).Single(node => node.Name == name);
             MeshInstance3D BoxOf(string game) => FindChildrenIn<MeshInstance3D>(_interfaceBrowser!)
                 .Single(node => node.Name == $"ShelfBox{_library.ListAll(profile.Id).Single(entry => entry.Title == game).Id}");
-            Require(viewport.GetCamera3D() == camera && rack.GetChildren().OfType<Label3D>().Count() == 2
+            // R5: each shelf carries a brass plaque with its name (repeated along long shelves).
+            Require(viewport.GetCamera3D() == camera && camera.Projection == Camera3D.ProjectionType.Perspective
+                && FindChildrenIn<Node3D>(viewport).Single(node => node.Name == "ShelfPlaques") is { } plaques
+                && plaques.GetChildren().Select(node => node.Name.ToString()).Where(name => name.StartsWith("ShelfName")).Select(name => name.Split('-')[0]).Distinct().Count() == 2
+                && FindChildrenIn<Label3D>(plaques).Count(label => label.Name == "ShelfPlaqueText") >= 2
                 && ((BoxMesh)Room("ShelfBase").Mesh).Size.X > 6 && Room("ShelfTelevision") is not null && Room("ShelfMusicCabinet") is not null,
                 "Shelf creates the room, the furniture as wide as its longest row, the TV and the music cabinet");
             Require(surface.HasFocus() && title.Text == _library.ListByPlatform("Windows").Single().Title, "Shelf starts centered on a real game's shelf");
@@ -3042,6 +3046,11 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadRight);
             Require(title.Text == "Test game 01" && CameraGoal(camera).X > originalCamera.X, "right changes game on the selected shelf");
             Require(BoxOf("Test game 01").Position.Z > BoxOf("Test game 00").Position.Z, "the selected box sticks out of the shelf");
+            // R5: once the selection rests, its R4 case floats in front of the shelf and its spine leaves the row.
+            await Until(() => FindChildrenIn<Node3D>(viewport).Any(node => node.Name == "ShelfFloatingModel"), "the selected case floats in front of the shelf");
+            var floatingCase = FindChildrenIn<Node3D>(viewport).Single(node => node.Name == "ShelfFloating");
+            Require(!BoxOf("Test game 01").Visible && floatingCase.Position.Z > BoxOf("Test game 00").Position.Z + 1f
+                && floatingCase.GetChildren().Count == 1, "the floating case replaces the spine and stands clear of the shelf");
             if (DisplayServer.GetName() != "headless")
             {
                 // R1: the room fills the window, so the floating actions of the selection may cover a box; the
@@ -3080,7 +3089,7 @@ public partial class ProfilesScreen
             for (int step = 0; step < 4; step++)
                 await Tap(JoyButton.DpadLeft);
             float halfWidth = CameraGoalSize(camera) / 2 * Math.Clamp(surface.Size.X / Math.Max(1, surface.Size.Y), 0.5f, 4f);
-            Require(title.Text == "Test game 00" && CameraGoal(camera).X - 1.8f - halfWidth >= Room("ShelfLeftWall").Position.X - 0.2f,
+            Require(title.Text == "Test game 00" && CameraGoal(camera).X - halfWidth >= Room("ShelfLeftWall").Position.X - 0.2f,
                 "the camera is limited to the room at the left end");
 
             var selected = title.Text;
@@ -3538,7 +3547,10 @@ public partial class ProfilesScreen
                 "the furniture material and wall colour are saved and rebuilt");
             await ShelfOption("Iluminación…", "Lighting…");
             var lightDialog = Dialog("ShelfLighting");
-            FindChildrenIn<OptionButton>(lightDialog).Single(choice => choice.Name == "ShelfDayCycle").Select((int)ShelfDayCycle.Night);
+            // R5: afternoon, day and night; no automatic cycle.
+            var moments = FindChildrenIn<OptionButton>(lightDialog).Single(choice => choice.Name == "ShelfDayCycle");
+            Require(moments.ItemCount == 3, "the room light offers afternoon, day and night, without an automatic cycle");
+            moments.Select(2);
             FindChildrenIn<OptionButton>(lightDialog).Single(choice => choice.Name == "ShelfLightTemperature").Select(0);
             FindChildrenIn<CheckBox>(lightDialog).Single(check => check.Name == "ShelfShadows").ButtonPressed = false;
             await Apply(lightDialog);
