@@ -219,10 +219,22 @@ Al sacar un disco, cartucho o manual, el objeto sale de su sitio, la caja se des
 
 Las fuentes describen la long box norteamericana como caja de cartón alta con la jewel y el manual dentro. Se modela así, con solapa superior (aproximado: la forma de apertura no está documentada). Abrirla saca la jewel, aparta la caja y abre la jewel.
 
-### D-R4.2-04 · En la jewel, el folleto es el manual (Claude Code, 2026-12-09)
+### D-R4.2-04 · En la jewel, el folleto es el manual (Claude Code, 2026-12-09) · sustituida por D-R4.2-06
 
 Cuando el juego tiene manual, el folleto bajo la tapa es ese manual (portada del juego o primera página delante, última página detrás) y sale lateralmente de las lengüetas. Sin manual solo hay hoja de portada: no se inventan manuales.
 
 ### D-R4.2-05 · Arte recortado, nunca estirado (Claude Code, 2026-12-09)
 
 Las caras impresas recortan el arte al centro con la proporción de la superficie. Las diferencias menores del 2 % se ignoran.
+
+### D-R4.2-06 · Portada de la caja y manual independientes (usuario, 2026-12-09)
+
+La caja tiene su propia portada, que no cambia con o sin manual y se queda en su sitio al extraerlo. El manual es otro objeto, con portada y contraportada sacadas de su propio recurso (primera y última página). En la jewel va detrás de la hoja de portada, bajo las lengüetas.
+
+### D-R4.2-07 · Se retira la caja europea de DS (Claude Code, 2026-12-09)
+
+Solo era 5 mm más gruesa y transparente: diferencia física pequeña, así que se prioriza NTSC (`ds-case`). Migración 37 y `PhysicalFormats.Current` trasladan las asignaciones y elecciones de modelo, como con el jewel PAL.
+
+### D-R4.2-08 · Se conserva la caja japonesa de GameCube (Claude Code, 2026-12-09)
+
+Mide 107 × 149 × 17 mm frente a 135 × 190 × 14 de la NTSC: otra caja, no una variante de material. Sigue siendo la propuesta para juegos japoneses de GameCube.

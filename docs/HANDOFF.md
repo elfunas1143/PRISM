@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-09 · Claude Code. **Etapa de rediseño visual: R4.2, reconstrucción de modelos físicos consola por consola. PlayStation 1 implementada, pendiente de la aprobación visual del usuario.** No pasar a otra consola sin su aprobación. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-09 · Claude Code. **Etapa de rediseño visual: R4.2, reconstrucción de modelos físicos, terminada.** PlayStation 1 aprobada por el usuario como estándar de calidad ([R4.2-PS1.md](redesign/R4.2-PS1.md)); el resto de consolas, con la misma metodología, en [R4.2-formats.md](redesign/R4.2-formats.md). Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
@@ -17,7 +17,7 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
 - **R4.1** (revisión pedida por el usuario tras ver R4), detalle en [R4.1.md](redesign/R4.1.md): referencias reales de Commons, modelos fieles (hoja abatible multidisco con `PhysicalModel.Leaves`, `MediaLift` para cajas de cartón, bolsillos, UMD y cartuchos con `Prism`), materiales recalibrados, SSAO, botones e información de la inspección con estilo definitivo, región en el Librero (`PhysicalAssignment.Region`). Capturas: `scripts/PhysicalGallery.ps1` → `docs/redesign/screenshots/R4.1/` (66). `Test.ps1 -Desktop` correcto (242/242 .NET, regresión sin ventana y en ventana real, Windows, WebView2). Portable `build/portable-9000da47/ProjectLauncher.exe`.
 - **R4.2 · PlayStation 1** (2026-12-09), detalle en [R4.2-PS1.md](redesign/R4.2-PS1.md): se retira el jewel PAL (migración 36 y `PhysicalFormats.Current`), long box de cartón con la jewel dentro, disco universal (`OpticalDisc`, reverso negro en PS1), manuales universales cuadrado/rectangular (`ManualSpec`), arte recortado sin deformar y **extracción universal** (la caja sale por la izquierda y el objeto queda en el centro, `InspectionHeld`). Capturas: `scripts/PhysicalGallery.ps1 -Set ps1` → `docs/redesign/screenshots/R4.2-PS1/`.
 - **Tarea en desarrollo:** ninguna.
-- **Siguiente tarea exacta:** esperar la revisión visual de PlayStation 1 (R4.2); aplicar sus correcciones; después, la siguiente consola que indique el usuario, reutilizando los componentes del apartado 4 de R4.2-PS1.md. No empezar R5 sin su aprobación.
+- **Siguiente tarea exacta:** esperar la revisión del usuario de R4.2 (resto de consolas, capturas en `docs/redesign/screenshots/R4.2-formats/`) y aplicar sus correcciones. Para un formato nuevo, reutilizar los componentes de R4.2-PS1.md §4 y añadirlo a la galería `-Set formats` (`ProfilesScreen.PhysicalGalleryPs1.cs`). No empezar R5 sin su aprobación.
 - **Recuperación tras interrupciones:** los commits no tienen identidad global de Git; usar `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`. En PowerShell 5.1 no redirigir la salida de error de los scripts (`2>&1`, `*>`) cuando se quiera su código de salida: los avisos de Godot por stderr los convierten en error.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).

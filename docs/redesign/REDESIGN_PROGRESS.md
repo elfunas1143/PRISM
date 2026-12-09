@@ -89,7 +89,7 @@ Detalle en [R3.md](R3.md).
 
 Commits: `39b2e59` (especificación), `b1dc8da` (Cuadrícula), `940cb83` (ajustes, SQLite y capturas) y el de la documentación y las capturas.
 
-## R4 · Cajas, discos, cartuchos y manuales (2026-12-08, Claude Code) · implementada, pendiente de la aprobación visual
+## R4 · Cajas, discos, cartuchos y manuales (2026-12-08, Claude Code) · aprobada por el usuario (2026-12-09)
 
 Detalle en [R4.md](R4.md).
 
@@ -116,6 +116,13 @@ Detalle en [R4.2-PS1.md](R4.2-PS1.md). Jewel PAL retirado (migración 36), long 
 
 - `Test.ps1 -Desktop` (Windows 11, 2026-12-09): 243/243 pruebas .NET; regresión con mando correcta sin ventana y en ventana real (con el aviso conocido 0xC0000409 al cerrar, P-R0-05); Windows y WebView2 correctos.
 - `Package.ps1`: `build/portable-fd0e4ddf/ProjectLauncher.exe`.
+
+## R4.2 · Resto de consolas (2026-12-09, Claude Code) · implementada
+
+Detalle en [R4.2-formats.md](R4.2-formats.md). En PS1, la portada de la caja y el manual pasan a ser independientes (D-R4.2-06). Se retira la caja europea de DS (D-R4.2-07, migración 37). Todos los formatos se revisaron con la extracción universal; galería `PhysicalGallery.ps1 -Set formats` con 119 capturas en `screenshots/R4.2-formats/`.
+
+- `Test.ps1 -Desktop` (Windows 11, 2026-12-09): 243/243 .NET; regresión con mando correcta sin ventana y en ventana real (con el aviso conocido 0xC0000409 al cerrar); Windows y WebView2 correctos.
+- `Package.ps1`: `build/portable-751a23a3/ProjectLauncher.exe`.
 
 ## R5 a R18
 

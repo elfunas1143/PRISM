@@ -73,3 +73,4 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R4.2-01 · Etiqueta distinta por disco en los multidisco: el catálogo de recursos solo guarda una imagen `Disc` por juego (R7).
 - P-R4.2-02 · Apertura real de la long box sin fuente documental; confirmar con fotografías o con el usuario.
 - P-R4.2-03 · Un `ps1-pal.glb` del usuario no se migra automáticamente (renombrar a `cd-jewel.glb`).
+- P-R4.2-04 · Igual que P-R4.2-03 con un `ds-eu.glb` del usuario (renombrar a `ds-case.glb`).
