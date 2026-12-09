@@ -96,7 +96,9 @@ public partial class ProfilesScreen
             BackgroundMode = Godot.Environment.BGMode.ClearColor,
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("e8edf5"), AmbientLightEnergy = 0.5f,
             ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled,
-            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapExposure = 1.05f
+            TonemapMode = Godot.Environment.ToneMapper.Filmic, TonemapExposure = 1.05f,
+            // Ambient occlusion gives the inside of a case its depth: corners, rims, hubs and pockets.
+            SsaoEnabled = true, SsaoRadius = 0.18f, SsaoIntensity = 1.4f, SsaoPower = 1.3f, SsaoLightAffect = 0.12f
         })
             environment.Environment = settings;
         scene.AddChild(environment);
@@ -148,14 +150,35 @@ public partial class ProfilesScreen
         var side = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         side.AddThemeConstantOverride("separation", 12);
         scroll.AddChild(side);
+        // Two sections, each under a small heading: the physical object, then the game's record.
+        Label Heading(string name, string text)
+        {
+            var heading = new Label { Name = name, Text = text.ToUpperInvariant() };
+            heading.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("8f9bab"));
+            heading.AddThemeFontSizeOverride("font_size", 13);
+            side.AddChild(heading);
+            return heading;
+        }
+        Heading("InspectionFormatHeading", T("Objeto físico", "Physical object"));
         var formatLabel = new Label { Name = "InspectionFormat", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        formatLabel.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("c8d0dc"));
+        formatLabel.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("dfe5ee"));
+        formatLabel.AddThemeConstantOverride("line_spacing", 4);
         side.AddChild(formatLabel);
+        using (var rule = new StyleBoxLine { Color = contrast ? Colors.White : new Color(1, 1, 1, 0.1f), Thickness = 1 })
+        {
+            var separator = new HSeparator();
+            separator.AddThemeStyleboxOverride("separator", rule);
+            separator.AddThemeConstantOverride("separation", 14);
+            side.AddChild(separator);
+        }
+        Heading("InspectionInfoHeading", T("Ficha del juego", "Game record"));
         var info = new RichTextLabel
         {
             Name = "InspectionInfo", FitContent = true, ScrollActive = false, SelectionEnabled = false, FocusMode = FocusModeEnum.None,
             BbcodeEnabled = true
         };
+        info.AddThemeColorOverride("default_color", contrast ? Colors.White : new Color("d4dbe5"));
+        info.AddThemeConstantOverride("line_separation", 6);
         side.AddChild(info);
 
         var bar = new HFlowContainer { Name = "InspectionActions", Alignment = FlowContainer.AlignmentMode.Center };
@@ -165,7 +188,32 @@ public partial class ProfilesScreen
         bar.OffsetBottom = -64;
         bar.GrowVertical = GrowDirection.Begin;
         bar.AddThemeConstantOverride("h_separation", 10);
+        bar.AddThemeConstantOverride("v_separation", 10);
         stage.AddChild(bar);
+        // The actions are rounded chips on frosted glass, like the rest of the redesigned interface: a quiet normal state,
+        // a lighter hover and an outlined focus that reads from the sofa.
+        var chipStyles = new Dictionary<string, StyleBoxFlat>();
+        foreach (var (state, fill, border, width) in new (string, Color, Color, int)[]
+        {
+            ("normal", new Color(0.1f, 0.11f, 0.14f, 0.72f), new Color(1, 1, 1, 0.1f), 1),
+            ("hover", new Color(0.18f, 0.2f, 0.25f, 0.85f), new Color(1, 1, 1, 0.2f), 1),
+            ("pressed", new Color(0.24f, 0.27f, 0.33f, 0.92f), new Color(1, 1, 1, 0.28f), 1),
+            ("focus", new Color(0, 0, 0, 0), new Color(0.92f, 0.95f, 1f, 0.95f), 2),
+            ("disabled", new Color(0.08f, 0.09f, 0.11f, 0.5f), new Color(1, 1, 1, 0.05f), 1)
+        })
+        {
+            var chip = new StyleBoxFlat
+            {
+                BgColor = contrast ? (state == "focus" ? new Color(0, 0, 0, 0) : Colors.Black) : fill,
+                BorderColor = contrast ? Colors.White : border, ContentMarginLeft = 20, ContentMarginRight = 20, ContentMarginTop = 10, ContentMarginBottom = 10,
+                AntiAliasing = true
+            };
+            chip.SetBorderWidthAll(contrast && state == "focus" ? 3 : width);
+            chip.SetCornerRadiusAll(22);
+            if (state == "focus")
+                chip.ExpandMarginLeft = chip.ExpandMarginRight = chip.ExpandMarginTop = chip.ExpandMarginBottom = 3;
+            chipStyles[state] = chip;
+        }
 
         Node3D model = null!;
         Node3D? hinge = null, manualNode = null;
@@ -173,6 +221,10 @@ public partial class ProfilesScreen
         Vector3 hingeAxis = Vector3.Up, modelSize = Vector3.One;
         var media = new List<(Node3D Node, Vector3 Home)>();
         var mediaTurn = new Dictionary<Node3D, Quaternion>();
+        // Media that live on a leaf or in the lid leave it while they are out, and go back to it afterwards.
+        var mediaHomes = new Dictionary<Node3D, (Node3D Parent, Transform3D Local)>();
+        var leaves = new List<(Node3D Pivot, float Open)>();
+        Vector3? mediaLift = null;
         Vector3 mediaOut = Vector3.Zero, openShift = Vector3.Zero;
         string? modelFile = null;
         // Animations included in a GLB/glTF model: Open for the lid and Medium<N>Extract for each medium.
@@ -192,6 +244,13 @@ public partial class ProfilesScreen
         Button Action(string name, string text, System.Action pressed)
         {
             var button = new Button { Name = name, Text = text };
+            foreach (var (state, chip) in chipStyles)
+                button.AddThemeStyleboxOverride(state, chip);
+            button.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("e6ebf2"));
+            button.AddThemeColorOverride("font_hover_color", Colors.White);
+            button.AddThemeColorOverride("font_focus_color", Colors.White);
+            button.AddThemeColorOverride("font_pressed_color", Colors.White);
+            button.AddThemeColorOverride("font_disabled_color", contrast ? new Color(1, 1, 1, 0.6f) : new Color(0.8f, 0.84f, 0.9f, 0.38f));
             button.Pressed += pressed;
             bar.AddChild(button);
             return button;
@@ -251,6 +310,10 @@ public partial class ProfilesScreen
             hingeOpen = built.HingeOpen;
             hingeAxis = built.HingeAxis;
             manualNode = built.Manual;
+            leaves.Clear();
+            leaves.AddRange(built.Leaves ?? []);
+            mediaLift = built.MediaLift;
+            mediaHomes.Clear();
             media.Clear();
             media.AddRange(built.Media);
             mediaTurn.Clear();
@@ -316,7 +379,7 @@ public partial class ProfilesScreen
                 Name = "InspectionReflection", Position = new Vector3(0, floor + size.Y / 2, 0), Size = new Vector3(extent, size.Y * 2.5f, extent),
                 OriginOffset = new Vector3(0, -size.Y / 2 + 0.02f, Math.Min(size.Z / 2 + 0.3f, extent / 2 - 0.05f)),
                 BoxProjection = true, UpdateMode = reduceMotion ? ReflectionProbe.UpdateModeEnum.Once : ReflectionProbe.UpdateModeEnum.Always,
-                Intensity = 0.55f, MaxDistance = extent * 2, CullMask = 1, ReflectionMask = StandLayer
+                Intensity = 0.4f, MaxDistance = extent * 2, CullMask = 1, ReflectionMask = StandLayer
             });
         }
 
@@ -342,10 +405,11 @@ public partial class ProfilesScreen
             })
             {
                 if (value.Length > 0)
-                    lines.Add($"[b]{label}[/b]  {value.Replace("[", "[lb]")}");
+                    lines.Add(contrast ? $"[b]{label}[/b]  {value.Replace("[", "[lb]")}"
+                        : $"[color=#8f9bab]{label}[/color]\n{value.Replace("[", "[lb]")}");
             }
             return lines.Count == 0 ? T("Sin metadatos guardados. El reverso queda vacío hasta que los confirmes en la ficha.",
-                "No saved metadata. The back stays empty until you confirm it in the details.") : string.Join("\n", lines);
+                "No saved metadata. The back stays empty until you confirm it in the details.") : string.Join("\n\n", lines);
         }
 
         string FormatSummary()
@@ -585,7 +649,12 @@ public partial class ProfilesScreen
             if (openAnimation is not null)
                 After(delay, () => PlayIncluded(openAnimation, value));
             else
+            {
                 Animate(hinge, "rotation_degrees", hingeAxis * (value ? hingeOpen : 0), 0.6, delay, Tween.TransitionType.Sine, Tween.EaseType.InOut);
+                // A leaf turns less than the lid and on the same curve, so the lid always stays outside it.
+                foreach (var (pivot, angle) in leaves)
+                    Animate(pivot, "rotation_degrees", hingeAxis * (value ? angle : 0), 0.6, delay, Tween.TransitionType.Sine, Tween.EaseType.InOut);
+            }
             Animate(model, "position", value ? openShift : Vector3.Zero, 0.6, delay, Tween.TransitionType.Sine, Tween.EaseType.InOut);
             RefreshActions();
         }
@@ -602,7 +671,8 @@ public partial class ProfilesScreen
         Vector3 OutPosition() => extracted >= media.Count ? mediaOut + new Vector3(modelSize.X * 0.05f, 0, 0.05f) : mediaOut;
 
         // How an item faces the camera once out: a medium keeps its orientation, the manual shows its cover.
-        Quaternion OutTurn(Node3D item) => mediaTurn.TryGetValue(item, out var turn) ? turn : Quaternion.FromEuler(new Vector3(0, Mathf.Pi, 0));
+        Quaternion OutTurn(Node3D item) => mediaHomes.ContainsKey(item) ? Quaternion.Identity
+            : mediaTurn.TryGetValue(item, out var turn) ? turn : Quaternion.FromEuler(new Vector3(0, Mathf.Pi, 0));
 
         void Extract(int index)
         {
@@ -621,9 +691,27 @@ public partial class ProfilesScreen
             {
                 var node = media[index].Node;
                 if (mediumAnimations.TryGetValue(node, out var included))
+                {
                     PlayIncluded(included, true);
-                else
-                    heldMotion = Animate(node, "position", mediaOut, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                    return;
+                }
+                if (node.GetParent() is Node3D holder && holder != model)
+                {
+                    // A disc on the leaf or in the lid comes out with its label towards the camera.
+                    mediaHomes[node] = (holder, node.Transform);
+                    node.Reparent(model, true);
+                    Animate(node, "quaternion", Quaternion.Identity, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                }
+                if (mediaLift is { } lift)
+                {
+                    // From a box the medium first rises out of its slot, then comes forward over the front wall.
+                    heldMotion = CreateTween();
+                    heldMotion.TweenProperty(node, "position", new Vector3(node.Position.X, lift.Y, node.Position.Z), reduceMotion ? 0.01 : 0.3)
+                        .SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+                    heldMotion.TweenProperty(node, "position", mediaOut, reduceMotion ? 0.01 : 0.35).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+                    return;
+                }
+                heldMotion = Animate(node, "position", mediaOut, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
                 return;
             }
             if (manualNode is null)
@@ -647,7 +735,21 @@ public partial class ProfilesScreen
                     PlayIncluded(included, false);
                     return;
                 }
+                if (mediaHomes.Remove(node, out var origin) && IsInstanceValid(origin.Parent))
+                {
+                    node.Reparent(origin.Parent, true);
+                    Animate(node, "quaternion", origin.Local.Basis.GetRotationQuaternion(), 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                    Animate(node, "position", origin.Local.Origin, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
+                    return;
+                }
                 Animate(node, "quaternion", mediaTurn[node], 0.3);
+                if (mediaLift is { } lift)
+                {
+                    var back = CreateTween();
+                    back.TweenProperty(node, "position", new Vector3(home.X, lift.Y, home.Z), reduceMotion ? 0.01 : 0.35).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
+                    back.TweenProperty(node, "position", home, reduceMotion ? 0.01 : 0.3).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.In);
+                    return;
+                }
                 Animate(node, "position", home, 0.45, 0, Tween.TransitionType.Cubic, Tween.EaseType.InOut);
                 return;
             }

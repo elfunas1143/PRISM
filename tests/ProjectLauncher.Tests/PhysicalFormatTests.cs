@@ -58,14 +58,14 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("1d2d63", Look("PlayStation 2", "Europe").Shell);
         Assert.Equal(ShellKind.Translucent, Look("Xbox 360").Kind);
         Assert.Equal("f3f3f1", Look("Wii").Shell);
-        Assert.Equal("1e9fd8", Look("Wii U").Shell);
+        Assert.Equal("2a93c9", Look("Wii U").Shell);
         // PS4 and Xbox One share the console Blu-ray case: blue and green.
-        Assert.Equal("1f4fa8", Look("PS4").Shell);
+        Assert.Equal("2453a0", Look("PS4").Shell);
         Assert.Equal("2a8a3a", Look("Xbox One").Shell);
         Assert.Equal(ShellKind.Clear, Look("PlayStation").Kind);
         Assert.Equal(ShellKind.Clear, Look("PSP").Kind);
         Assert.Equal(ShellKind.Cardboard, Look("Nintendo 64").Kind);
-        Assert.Equal("c8202a", Look("Nintendo Switch").Shell);
+        Assert.Equal("b8242b", Look("Nintendo Switch").Shell);
         // Every format has a look with valid colours.
         foreach (var format in PhysicalFormats.All)
         {
@@ -147,6 +147,9 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal(("cd-jewel", 1, false), (automatic.Format.Key, automatic.MediaCount, automatic.Manual));
         database.Metadata.SaveDetails(game.Id, new GameDetails(DiscCount: "4"));
         Assert.Equal(("cd-jewel-multi", 4), (formats.Assign(game).Format.Key, formats.Assign(game).MediaCount));
+        // The region travels with the assignment, so views without the metadata (the Shelf) colour PAL cases right.
+        database.Metadata.SaveDetails(game.Id, new GameDetails(DiscCount: "4", Region: "Europe"));
+        Assert.Equal("Europe", formats.AssignMany([game])[game.Id].Region);
 
         formats.Choose(game.Id, "dvd-case");
         var manual = formats.Assign(game);

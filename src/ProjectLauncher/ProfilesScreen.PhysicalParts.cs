@@ -33,10 +33,15 @@ public partial class ProfilesScreen
         return [.. points];
     }
 
-    /// <summary>A solid plate with rounded corners, centred, its faces on ±Z. The faces map the whole texture.</summary>
-    private static ArrayMesh RoundedSlab(Vector3 size, float radius)
+    /// <summary>
+    /// A solid plate with rounded corners, centred, its faces on ±Z. The faces map the whole texture. A
+    /// <paramref name="bevel"/> softens the edges of both faces, as moulded plastic and folded card have.
+    /// </summary>
+    private static ArrayMesh RoundedSlab(Vector3 size, float radius, float bevel = 0)
     {
+        bevel = Math.Clamp(bevel, 0, Math.Min(size.Z / 2.2f, Math.Min(size.X, size.Y) / 4));
         var outline = RoundedOutline(new Vector2(size.X, size.Y), radius);
+        var face = bevel > 0 ? RoundedOutline(new Vector2(size.X, size.Y) - new Vector2(bevel, bevel) * 2, Math.Max(0.0002f, radius - bevel)) : outline;
         var tool = new SurfaceTool();
         tool.Begin(Mesh.PrimitiveType.Triangles);
         float front = size.Z / 2, back = -size.Z / 2;
@@ -50,16 +55,117 @@ public partial class ProfilesScreen
         }
         for (int index = 0; index < outline.Length; index++)
         {
+            int next = (index + 1) % outline.Length;
             var (a, normalA) = outline[index];
-            var (b, normalB) = outline[(index + 1) % outline.Length];
+            var (b, normalB) = outline[next];
+            var (c, _) = face[index];
+            var (d, _) = face[next];
             // Godot draws clockwise triangles as front faces.
             Vertex(new Vector3(0, 0, front), Vector3.Back, Uv(Vector2.Zero, false));
+            Vertex(new Vector3(d.X, d.Y, front), Vector3.Back, Uv(d, false));
+            Vertex(new Vector3(c.X, c.Y, front), Vector3.Back, Uv(c, false));
+            Vertex(new Vector3(0, 0, back), Vector3.Forward, Uv(Vector2.Zero, true));
+            Vertex(new Vector3(c.X, c.Y, back), Vector3.Forward, Uv(c, true));
+            Vertex(new Vector3(d.X, d.Y, back), Vector3.Forward, Uv(d, true));
+            Side(tool, a, b, normalA, normalB, front - bevel, back + bevel, index, outline.Length);
+            if (bevel <= 0)
+                continue;
+            Vector3 Slant(Vector2 normal, float z) => new Vector3(normal.X, normal.Y, z).Normalized();
+            Band(tool, new Vector3(c.X, c.Y, front), new Vector3(d.X, d.Y, front), new Vector3(a.X, a.Y, front - bevel), new Vector3(b.X, b.Y, front - bevel),
+                Slant(normalA, 1), Slant(normalB, 1), Slant(normalA, 0.4f), Slant(normalB, 0.4f));
+            Band(tool, new Vector3(a.X, a.Y, back + bevel), new Vector3(b.X, b.Y, back + bevel), new Vector3(c.X, c.Y, back), new Vector3(d.X, d.Y, back),
+                Slant(normalA, -0.4f), Slant(normalB, -0.4f), Slant(normalA, -1), Slant(normalB, -1));
+        }
+        return tool.Commit();
+    }
+
+    /// <summary>
+    /// A solid of <paramref name="depth"/> along Z from a convex outline given counter-clockwise, in units: the shape
+    /// of a UMD, a cartridge or a card. Gentle turns of the outline are smoothed and sharp ones keep their edge. The
+    /// faces map the bounding box of the outline.
+    /// </summary>
+    private static ArrayMesh Prism(IReadOnlyList<Vector2> outline, float depth)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        float front = depth / 2, back = -depth / 2;
+        var min = new Vector2(outline.Min(point => point.X), outline.Min(point => point.Y));
+        var max = new Vector2(outline.Max(point => point.X), outline.Max(point => point.Y));
+        var span = max - min;
+        var centre = outline.Aggregate(Vector2.Zero, (sum, point) => sum + point) / outline.Count;
+        Vector2 Uv(Vector2 point, bool mirrored) =>
+            new(mirrored ? 1 - (point.X - min.X) / span.X : (point.X - min.X) / span.X, 1 - (point.Y - min.Y) / span.Y);
+        void Vertex(Vector3 position, Vector3 normal, Vector2 uv)
+        {
+            tool.SetNormal(normal);
+            tool.SetUV(uv);
+            tool.AddVertex(position);
+        }
+        int count = outline.Count;
+        var edges = new Vector2[count];
+        for (int index = 0; index < count; index++)
+        {
+            var direction = outline[(index + 1) % count] - outline[index];
+            edges[index] = new Vector2(direction.Y, -direction.X).Normalized();
+        }
+        Vector2 Smooth(Vector2 own, Vector2 other) => own.Dot(other) > 0.8f ? (own + other).Normalized() : own;
+        for (int index = 0; index < count; index++)
+        {
+            var a = outline[index];
+            var b = outline[(index + 1) % count];
+            Vertex(new Vector3(centre.X, centre.Y, front), Vector3.Back, Uv(centre, false));
             Vertex(new Vector3(b.X, b.Y, front), Vector3.Back, Uv(b, false));
             Vertex(new Vector3(a.X, a.Y, front), Vector3.Back, Uv(a, false));
-            Vertex(new Vector3(0, 0, back), Vector3.Forward, Uv(Vector2.Zero, true));
+            Vertex(new Vector3(centre.X, centre.Y, back), Vector3.Forward, Uv(centre, true));
             Vertex(new Vector3(a.X, a.Y, back), Vector3.Forward, Uv(a, true));
             Vertex(new Vector3(b.X, b.Y, back), Vector3.Forward, Uv(b, true));
-            Side(tool, a, b, normalA, normalB, front, back, index, outline.Length);
+            Side(tool, a, b, Smooth(edges[index], edges[(index + count - 1) % count]), Smooth(edges[index], edges[(index + 1) % count]),
+                front, back, index, count);
+        }
+        return tool.Commit();
+    }
+
+    /// <summary>Points of an arc, counter-clockwise from <paramref name="from"/> to <paramref name="to"/> radians.</summary>
+    private static IEnumerable<Vector2> Arc(Vector2 centre, Vector2 radii, float from, float to, int segments)
+    {
+        for (int step = 0; step <= segments; step++)
+        {
+            float angle = Mathf.Lerp(from, to, step / (float)segments);
+            yield return centre + new Vector2(Mathf.Cos(angle) * radii.X, Mathf.Sin(angle) * radii.Y);
+        }
+    }
+
+    /// <summary>A round wall, open at both ends, <paramref name="height"/> tall along Z: the well around a disc or a hub.</summary>
+    private static ArrayMesh Tube(float inner, float outer, float height, int segments = 64)
+    {
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        var ring = new List<(Vector2, Vector2)>();
+        var hole = new List<(Vector2, Vector2)>();
+        for (int index = 0; index < segments; index++)
+        {
+            var normal = new Vector2(Mathf.Cos(Mathf.Tau * index / segments), Mathf.Sin(Mathf.Tau * index / segments));
+            ring.Add((normal * outer, normal));
+            hole.Add((normal * inner, normal));
+        }
+        float top = height / 2, bottom = -height / 2;
+        for (int index = 0; index < segments; index++)
+        {
+            int next = (index + 1) % segments;
+            Side(tool, ring[index].Item1, ring[next].Item1, ring[index].Item2, ring[next].Item2, top, bottom, index, segments);
+            Side(tool, hole[next].Item1, hole[index].Item1, -hole[next].Item2, -hole[index].Item2, top, bottom, index, segments);
+            var a = ring[index].Item1; var b = ring[next].Item1; var c = hole[index].Item1; var d = hole[next].Item1;
+            foreach (var (z, normal, clockwise) in new[] { (top, Vector3.Back, true), (bottom, Vector3.Forward, false) })
+            {
+                var quad = new[] { new Vector3(a.X, a.Y, z), new Vector3(c.X, c.Y, z), new Vector3(d.X, d.Y, z), new Vector3(b.X, b.Y, z) };
+                int[] order = clockwise ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+                foreach (int corner in order)
+                {
+                    tool.SetNormal(normal);
+                    tool.SetUV(new Vector2(quad[corner].X / (outer * 2) + 0.5f, 0.5f - quad[corner].Y / (outer * 2)));
+                    tool.AddVertex(quad[corner]);
+                }
+            }
         }
         return tool.Commit();
     }
@@ -118,6 +224,22 @@ public partial class ProfilesScreen
         }
     }
 
+    /// <summary>A strip between an upper edge (a→b) and a lower one, wound like <see cref="Side"/>.</summary>
+    private static void Band(SurfaceTool tool, Vector3 aUp, Vector3 bUp, Vector3 aDown, Vector3 bDown, Vector3 normalAUp, Vector3 normalBUp,
+        Vector3 normalADown, Vector3 normalBDown)
+    {
+        var corners = new (Vector3 Position, Vector3 Normal, Vector2 Uv)[]
+        {
+            (bUp, normalBUp, new Vector2(1, 0)), (bDown, normalBDown, new Vector2(1, 1)), (aDown, normalADown, new Vector2(0, 1)), (aUp, normalAUp, new Vector2(0, 0))
+        };
+        foreach (int corner in new[] { 0, 1, 2, 0, 2, 3 })
+        {
+            tool.SetNormal(corners[corner].Normal);
+            tool.SetUV(corners[corner].Uv);
+            tool.AddVertex(corners[corner].Position);
+        }
+    }
+
     /// <summary>
     /// A flat ring on Z = 0, facing +Z (or -Z when <paramref name="up"/> is false). Its UVs map a square texture over
     /// the full <paramref name="span"/> diameter, so a circular label lines up with the disc whatever the ring.
@@ -158,34 +280,37 @@ public partial class ProfilesScreen
         switch (kind)
         {
             case ShellKind.Clear:
-                // Clear plastic: almost no colour of its own, a sharp reflection and the insert seen through it.
-                material.AlbedoColor = new Color(color, 0.14f);
+                // Clear polystyrene: a faint grey body that still reads as a solid object, and a soft reflection.
+                material.AlbedoColor = new Color(color.Lerp(new Color(0.78f, 0.81f, 0.84f), 0.4f), 0.12f);
                 material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-                material.Roughness = 0.05f;
-                material.MetallicSpecular = 0.75f;
-                break;
-            case ShellKind.Translucent:
-                material.AlbedoColor = new Color(color, 0.86f);
-                material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
-                material.Roughness = 0.2f;
-                material.MetallicSpecular = 0.6f;
-                break;
-            case ShellKind.Metal:
-                material.Metallic = 0.85f;
-                material.Roughness = 0.3f;
-                break;
-            case ShellKind.Cardboard:
-                material.Roughness = 0.86f;
-                material.MetallicSpecular = 0.25f;
-                break;
-            case ShellKind.Paper:
-                material.Roughness = 0.74f;
+                material.Roughness = 0.22f;
                 material.MetallicSpecular = 0.3f;
                 break;
+            case ShellKind.Translucent:
+                // Tinted polypropylene: mostly its own colour, with the insert only faintly through it.
+                material.AlbedoColor = new Color(Desaturate(color), 0.93f);
+                material.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
+                material.Roughness = 0.38f;
+                material.MetallicSpecular = 0.4f;
+                break;
+            case ShellKind.Metal:
+                // Painted steel: metallic under a satin lacquer.
+                material.Metallic = 0.65f;
+                material.Roughness = 0.42f;
+                break;
+            case ShellKind.Cardboard:
+                material.Roughness = 0.93f;
+                material.MetallicSpecular = 0.12f;
+                break;
+            case ShellKind.Paper:
+                material.Roughness = 0.84f;
+                material.MetallicSpecular = 0.18f;
+                break;
             default:
-                // Moulded plastic with a satin finish.
-                material.Roughness = 0.36f;
-                material.MetallicSpecular = 0.5f;
+                // Moulded plastic with a matte, slightly textured finish.
+                material.AlbedoColor = Desaturate(color);
+                material.Roughness = 0.52f;
+                material.MetallicSpecular = 0.35f;
                 break;
         }
         // High contrast keeps the finish of the material and only reduces its colour to black or white.
@@ -194,20 +319,23 @@ public partial class ProfilesScreen
         return material;
     }
 
+    /// <summary>Real plastics are less saturated than the colour names suggest.</summary>
+    private static Color Desaturate(Color color) => color.Lerp(new Color(color.Luminance, color.Luminance, color.Luminance, color.A), 0.2f);
+
     private static StandardMaterial3D PlainMaterial(Color color, float roughness, float metallic = 0) =>
         new() { AlbedoColor = color, Roughness = roughness, Metallic = metallic };
 
     /// <summary>The clear film over a printed insert: barely visible, it only adds a glossy reflection.</summary>
     private static StandardMaterial3D SleeveMaterial() => new()
     {
-        AlbedoColor = new Color(1, 1, 1, 0.045f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.04f,
-        MetallicSpecular = 0.8f, CullMode = BaseMaterial3D.CullModeEnum.Back
+        AlbedoColor = new Color(1, 1, 1, 0.03f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.16f,
+        MetallicSpecular = 0.35f, CullMode = BaseMaterial3D.CullModeEnum.Back
     };
 
     /// <summary>A printed surface: artwork on paper or card, matte with a slight sheen.</summary>
     private static StandardMaterial3D PrintMaterial(Texture2D texture, bool transparent = false) => new()
     {
-        AlbedoTexture = texture, Roughness = 0.58f, MetallicSpecular = 0.4f,
+        AlbedoTexture = texture, Roughness = 0.7f, MetallicSpecular = 0.25f,
         Transparency = transparent ? BaseMaterial3D.TransparencyEnum.AlphaScissor : BaseMaterial3D.TransparencyEnum.Disabled
     };
 
@@ -239,6 +367,24 @@ public partial class ProfilesScreen
             }
         }
         return _discDataTexture = ImageTexture.CreateFromImage(image);
+    }
+
+    private static ImageTexture? _pageEdgeTexture;
+
+    /// <summary>The edge of a block of pages: thin lines of paper, lighter and darker, along its thickness.</summary>
+    private static ImageTexture PageEdgeTexture()
+    {
+        if (_pageEdgeTexture is not null)
+            return _pageEdgeTexture;
+        using var image = Image.CreateEmpty(4, 64, false, Image.Format.Rgb8);
+        var random = new Random(7);
+        for (int y = 0; y < 64; y++)
+        {
+            float shade = 0.9f + (float)random.NextDouble() * 0.07f - (y % 3 == 0 ? 0.06f : 0);
+            for (int x = 0; x < 4; x++)
+                image.SetPixel(x, y, new Color(shade, shade * 0.985f, shade * 0.95f));
+        }
+        return _pageEdgeTexture = ImageTexture.CreateFromImage(image);
     }
 
     /// <summary>A soft round shadow or glow: white in the centre fading to transparent, for a contact shadow.</summary>

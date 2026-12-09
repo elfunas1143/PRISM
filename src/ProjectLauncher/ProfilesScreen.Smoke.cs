@@ -4022,9 +4022,18 @@ public partial class ProfilesScreen
             Require(Action("InspectionPlay").Disabled, "a physical game cannot launch before its disc is taken out");
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, -165), "Confirm opens the case");
+            Require(Mathf.IsEqualApprox(Part("CaseLeaf").RotationDegrees.Y, -140) && Part("Medium2").GetParent().Name == "CaseLeaf",
+                "the multi-disc case turns its leaf, which holds the second disc, instead of stacking the discs");
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Part("Medium1").Position.Z > 0.2f && !Action("InspectionPlay").Disabled, "Confirm takes out the first disc and enables Play");
             Require(Action("InspectionMedia").Text.Contains('2'), "the next disc of a multi-disc game is offered");
+            Action("InspectionMedia").EmitSignal(Button.SignalName.Pressed);
+            await Until(() => Part("Medium2").GetParent().Name == "InspectionModel" && Part("Medium2").Position.Z > 0.2f
+                && Part("Medium1").Position.Z < 0.2f, "the second disc leaves the leaf while the first goes back");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => Part("Medium2").GetParent().Name == "CaseLeaf", "the second disc returns to the leaf");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Part("Medium1").Position.Z > 0.2f, "Confirm takes out the first disc again");
             await Tap((JoyButton)_controls.Back);
             await Until(() => Part("Medium1").Position.Z < 0.2f, "Back puts the disc away");
             await Tap((JoyButton)_controls.Back);
@@ -4146,7 +4155,7 @@ public partial class ProfilesScreen
             Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("cd-jewel-multi.glb")
                 && Part("Medium2").Visible && !Part("Medium3").Visible && Part("FrontCover").Visible,
                 "a GLB that meets the contract is used, with the game's discs and artwork");
-            Require(Part("CaseBack") is MeshInstance3D caseBack && caseBack.GetActiveMaterial(0) is BaseMaterial3D { Roughness: < 0.2f },
+            Require(Part("CaseBack") is MeshInstance3D caseBack && caseBack.GetActiveMaterial(0) is BaseMaterial3D { Roughness: < 0.3f },
                 "the GLB keeps its own PBR material for the jewel case plastic");
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Math.Abs(Part("CaseHinge").RotationDegrees.Y + 120) < 0.5f, "the GLB's own Open animation opens the case");

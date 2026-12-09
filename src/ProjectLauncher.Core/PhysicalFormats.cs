@@ -42,7 +42,8 @@ public sealed record PhysicalFormat(string Key, string Spanish, string English, 
 }
 
 /// <summary>The format shown for a game, how many media it holds and whether the user chose it.</summary>
-public sealed record PhysicalAssignment(PhysicalFormat Format, int MediaCount, bool Manual, PhysicalFormat Proposed);
+/// <param name="Region">The game's region from its metadata, which decides regional colours (a PAL PS2 case is blue).</param>
+public sealed record PhysicalAssignment(PhysicalFormat Format, int MediaCount, bool Manual, PhysicalFormat Proposed, string Region = "");
 
 public sealed class PhysicalFormats
 {
@@ -88,10 +89,10 @@ public sealed class PhysicalFormats
         new("3ds-case", "Caja de 3DS", "3DS case", PhysicalTemplate.HingedCase, 122, 135, 12, PhysicalMedia.Cartridge, 35, 33, 3.8f, 1,
             DimensionSource.Verified, KeepCase + ": Nintendo 3DS, todas las regiones, 135 × 122 × 12 mm",
             KeepCase + ": Nintendo 3DS, all regions, 135 × 122 × 12 mm"),
-        new("switch-case", "Caja de Switch", "Switch case", PhysicalTemplate.HingedCase, 104, 170, 10, PhysicalMedia.Cartridge, 31, 21, 3.3f, 1,
+        new("switch-case", "Caja de Switch", "Switch case", PhysicalTemplate.HingedCase, 104, 170, 10, PhysicalMedia.Cartridge, 21, 31, 3.3f, 1,
             DimensionSource.Verified, KeepCase + ": Nintendo Switch, 170 × 104 × 10 mm",
             KeepCase + ": Nintendo Switch, 170 × 104 × 10 mm"),
-        new("switch-steelbook", "SteelBook de Switch", "Switch SteelBook", PhysicalTemplate.HingedCase, 105, 170, 12, PhysicalMedia.Cartridge, 31, 21, 3.3f, 1,
+        new("switch-steelbook", "SteelBook de Switch", "Switch SteelBook", PhysicalTemplate.HingedCase, 105, 170, 12, PhysicalMedia.Cartridge, 21, 31, 3.3f, 1,
             DimensionSource.Approximate, "Estimación a partir de la caja de Switch; https://steelbook.com/releases/steelbook-switch/ no publica medidas",
             "Estimated from the Switch case; https://steelbook.com/releases/steelbook-switch/ gives no size"),
         new("psp-case", "Caja de PSP", "PSP case", PhysicalTemplate.HingedCase, 99, 168, 14, PhysicalMedia.Umd, 64, 65, 4.2f, 1,
@@ -228,7 +229,7 @@ public sealed class PhysicalFormats
                 format = format with { Width = dimensions.Width, Height = dimensions.Height, Depth = dimensions.Depth,
                     DimensionSource = DimensionSource.Custom, SourceSpanish = "Usuario", SourceEnglish = "User" };
             int media = format.Media == PhysicalMedia.None ? 0 : Math.Clamp(DiscCount(info), 1, format.Capacity);
-            result[game.Id] = new PhysicalAssignment(format, media, manual is not null, proposed);
+            result[game.Id] = new PhysicalAssignment(format, media, manual is not null, proposed, info.Region);
         }
         return result;
     }

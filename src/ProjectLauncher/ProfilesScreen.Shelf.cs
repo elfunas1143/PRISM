@@ -54,9 +54,9 @@ public partial class ProfilesScreen
         var artUse = new Dictionary<long, int>();
         int renderCount = 0;
         var boxMaterials = new Dictionary<(PhysicalLook, bool), StandardMaterial3D>();
-        StandardMaterial3D BoxMaterial(PhysicalFormat format, GameEntry game, bool contrast)
+        StandardMaterial3D BoxMaterial(PhysicalAssignment assignment, GameEntry game, bool contrast)
         {
-            var look = PhysicalLooks.For(format, game.Platform, "");
+            var look = PhysicalLooks.For(assignment.Format, game.Platform, assignment.Region);
             if (!boxMaterials.TryGetValue((look, contrast), out var material))
                 boxMaterials[(look, contrast)] = material = ShelfBoxMaterial(look, contrast);
             return material;
@@ -586,7 +586,7 @@ public partial class ProfilesScreen
                     float z = Depth() / 2 - 0.05f - boxDepth / 2 + (selected ? ShelfOutset : 0);
                     var shellSize = new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth);
                     var shellPosition = new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2, z);
-                    var shellMaterial = selected && mode == ShelfMode.MoveGame ? accent : BoxMaterial(slot.Assignment.Format, slot.Game, display.HighContrast);
+                    var shellMaterial = selected && mode == ShelfMode.MoveGame ? accent : BoxMaterial(slot.Assignment, slot.Game, display.HighContrast);
                     var artMaterial = Art(slot.Game, slot.FaceOut ? ResourceKind.FrontCover : ResourceKind.Spine);
                     string artKey = $"{slot.FaceOut}:{artMaterial?.GetInstanceId() ?? 0}";
                     if (kept.Remove(slot.Game.Id, out var reused) && reused.Mesh is BoxMesh reusedMesh && reusedMesh.Size.IsEqualApprox(shellSize)
