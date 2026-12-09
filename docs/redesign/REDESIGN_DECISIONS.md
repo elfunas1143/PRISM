@@ -287,3 +287,10 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 
 - Se atenúan los juegos de tienda no instalados y los juegos cuyo archivo falta.
 - El fundido a negro empieza a la vez que el lanzamiento y no lo retrasa (igual que la cortina de la Cuadrícula). Con movimiento reducido no hay fundido.
+
+### D-PLAN-02 · Sonidos originales de PS3 en la XMB (usuario, 2026-12-09)
+
+- El usuario quiere usar los sonidos originales de PlayStation 3 en su instalación personal, con la misma autorización que los logotipos de las plataformas (resuelve P-PLAN-04).
+- No se versionan en Git ni se distribuyen. Su origen y las consideraciones de licencia se documentan en `LICENSING.md` (R6), para revisarlas antes de cualquier publicación.
+- El paquete de sonidos del usuario y la reasignación de sonidos se conservan.
+
