@@ -48,7 +48,6 @@ public partial class ProfilesScreen
                     Description: "Biblioteca de prueba de la galería R4.1: el arte es el promocional público de la tienda."), true, null),
                 ("xboxone", "Red Dead Redemption 2", "Xbox One", "", new GameDetails(DiscCount: "2", Developer: "Rockstar Games", ReleaseYear: "2018"), true, null),
                 ("ds", "Vampire Survivors", "Nintendo DS", "", new GameDetails(Developer: "poncle", ReleaseYear: "2022"), true, null),
-                ("ds-eu", "DAVE THE DIVER", "Nintendo DS", "", new GameDetails(Region: "Europe", Developer: "MINTROCKET", ReleaseYear: "2023"), true, null),
                 ("3ds", "Terraria", "Nintendo 3DS", "", new GameDetails(Developer: "Re-Logic", ReleaseYear: "2016"), true, null),
                 ("switch", "Hades", "Nintendo Switch", "", new GameDetails(Developer: "Supergiant Games", ReleaseYear: "2020"), true, null),
                 ("switch-steelbook", "Hollow Knight", "Nintendo Switch", "SteelBook", new GameDetails(Developer: "Team Cherry", ReleaseYear: "2018"), true, null),
@@ -175,8 +174,6 @@ public partial class ProfilesScreen
             await Opened("xboxone", "xbox-one", yaw: -6, pitch: 20);
             await Closed("ds", "ds");
             await Opened("ds", "ds", takeOut: 1);
-            await Closed("ds-eu", "ds-eu");
-            await Opened("ds-eu", "ds-eu");
             await Closed("3ds", "3ds");
             await Opened("3ds", "3ds", takeOut: 1);
             await Closed("switch", "switch");
