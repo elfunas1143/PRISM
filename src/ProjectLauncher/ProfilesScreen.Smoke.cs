@@ -1674,6 +1674,10 @@ public partial class ProfilesScreen
                     new Uri("https://upload.wikimedia.org/wikipedia/commons/b/bb/B.png"), 48, 48, CommonsArtwork.License, null)
             ], [new ProviderOutcome("commons", ProviderOutcomeKind.Found, 2), new ProviderOutcome("steamgriddb", ProviderOutcomeKind.NeedsCredential, 0)]);
             _artworkFetchOverride = (candidate, thumbnail) => (File.ReadAllBytes(blue), ".png");
+            ArtworkCandidate Piece(string name) => new("launchbox", name, new Uri($"https://images.launchbox-app.com/{name}.png"),
+                new Uri($"https://images.launchbox-app.com/{name}.png"), 48, 48, "", null) { Region = "North America", Variant = ArtworkVariant.Scan };
+            _artworkSetsOverride = query => [new ArtworkSet("launchbox", "North America", "Sony Playstation",
+                [(ResourceKind.FrontCover, 0, Piece("front")), (ResourceKind.BackCover, 0, Piece("back")), (ResourceKind.Spine, 0, Piece("spine"))])];
             try
             {
                 // Opened from the game options of each interface.
@@ -1712,9 +1716,13 @@ public partial class ProfilesScreen
                     await Close(await Open(type));
 
                 var manager = await Open(LauncherInterface.Grid);
+                await Until(() => manager.Size == GetWindow().Size && manager.Position == Vector2I.Zero,
+                    $"the resource manager covers the whole window ({manager.Size}, {GetWindow().Size})");
+                Require(InWindow<Label>(manager, "ResourceCrumbs").Text.Contains("PLAYSTATION") && InWindow<Label>(manager, "ResourceTitle").Text == game.Title,
+                    "the manager shows the breadcrumb and the game's title");
                 string[] names = [.. Tabs(manager).Select(button => button.Text)];
                 Require(names.Contains(T("Disco 1", "Disc 1")) && names.Contains(T("Disco 2", "Disc 2")) && names.Contains(T("Interior", "Inside"))
-                    && names.Contains(T("Formato y estante", "Format and shelf")) && !names.Contains(T("Etiqueta del cartucho", "Cartridge label")),
+                    && names.Contains(T("Formato y estante", "Format and shelf")) && names[0] == T("Conjuntos", "Sets") && !names.Contains(T("Etiqueta del cartucho", "Cartridge label")),
                     $"the tabs follow the multi-disc jewel case ({string.Join(", ", names)})");
                 Require(Pressed(manager).Text == T("Portada", "Front cover"), "the manager opens on the front cover");
                 await Tap(JoyButton.RightShoulder);
@@ -1741,6 +1749,14 @@ public partial class ProfilesScreen
                 await Until(() => FindChildrenIn<TextureRect>(manager).Any(picture => picture.GetParent()?.Name == "ResourceResultArt0" && picture.Texture is not null),
                     "the result thumbnails load");
                 Require(InWindow<Button>(manager, "ResourceResult0").HasFocus(), "the first result takes the focus");
+                Require(FindChildrenIn<Control>(manager).Any(control => control.Name == "ResourceBadgeBest"), "the first result is marked as the best match");
+                // Back leaves the preview first; the manager stays open.
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => InWindow<Control>(manager, "ResourcePreview").Visible, "choosing a result opens its preview");
+                await Tap((JoyButton)_controls.Back);
+                await Frame();
+                Require(manager.Visible && !InWindow<Control>(manager, "ResourcePreview").Visible && InWindow<Button>(manager, "ResourceResult0").HasFocus(),
+                    "Back closes the preview and returns to the result");
                 await Tap((JoyButton)_controls.Confirm);
                 await Until(() => InWindow<Control>(manager, "ResourcePreview").Visible && !InWindow<Button>(manager, "ResourceUse").Disabled,
                     "choosing a result opens its enlarged preview");
@@ -1749,6 +1765,9 @@ public partial class ProfilesScreen
                     "the preview compares the current image with the new one");
                 await Tap((JoyButton)_controls.Confirm);
                 await Until(() => _database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.Disc && item.Slot == 1), "disc 2 gets its own label");
+                Require(_database.Resources.Origin(game.Id, ResourceKind.Disc, 1) is { Provider: "commons" }, "the chosen image remembers its provider");
+                await Until(() => FindChildrenIn<Control>(manager).Any(control => control.Name == "ResourceBadgeInUse" && control.IsVisibleInTree()),
+                    "the result in use is marked as your pick");
                 Require(!AllPopups().Any(panel => panel.Name == "ResourceReplaceConfirm" && panel.Visible), "filling an empty place asks nothing");
 
                 // The front cover from a local file, then replaced after a confirmation.
@@ -1773,20 +1792,47 @@ public partial class ProfilesScreen
                 await Until(() => _database.Resources.FindPresentationSource(game.Id, ResourceKind.FrontCover)?.Hash != firstCover!.Hash, "the confirmed image replaces the cover");
                 Require(_database.Resources.FindPresentationSource(game.Id, ResourceKind.Manual) is null, "cover and manual stay separate");
 
-                // The providers: order, switches, optional keys and the ones not integrated with their reason.
-                InWindow<Button>(manager, "ResourceProvidersButton").GrabFocus();
+                // The lock: queued downloads and bulk imports leave a locked game alone.
+                var lockToggle = InWindow<CheckButton>(manager, "ResourceLock");
+                lockToggle.GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
+                Require(_database.Resources.IsLocked(game.Id), "the lock card locks the game");
+                await Tap((JoyButton)_controls.Confirm);
+                Require(!_database.Resources.IsLocked(game.Id), "pressing it again unlocks the game");
+
+                // Sets: a whole edition of LaunchBox at once, after a confirmation.
+                var sets = Tabs(manager).Single(button => button.Name == "ResourceTabSets");
+                sets.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => FindChildrenIn<Button>(manager).Any(button => button.Name == "ResourceSet0"), "the sets tab lists the editions");
+                InWindow<Button>(manager, "ResourceSet0").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                var setConfirm = Dialog("ResourceSetConfirm");
+                InWindow<Button>(setConfirm, "Apply").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => _database.Resources.Origin(game.Id, ResourceKind.Spine) is { Provider: "launchbox" }
+                    && _database.Resources.Origin(game.Id, ResourceKind.BackCover) is { Provider: "launchbox" }, "the set fills back cover and spine");
+                Require(_database.Resources.Origin(game.Id, ResourceKind.FrontCover)?.Label.Contains(T("Norteamérica", "North America")) == true,
+                    "each piece remembers its region");
+
+                // The providers live in the universal menu (Settings › Artwork): LaunchBox, order, switches, optional keys
+                // and the ones not integrated with their reason.
+                Require(ResourcesPage(profile).Entries.Any(entry => entry.Name == "ResourcesProviders"), "the providers are in Settings › Artwork");
+                Require(!FindChildrenIn<Button>(manager).Any(button => button.Name == "ResourceProvidersButton"), "the manager no longer opens the providers");
+                ShowProviderSettings(InWindow<Button>(manager, "ResourceLock"), () => { });
                 var providers = Dialog("ResourceProviders");
                 Require(InWindow<LineEdit>(providers, "ProviderKeysteamgriddb").Secret && InWindow<LineEdit>(providers, "ProviderKeydiscogs").Secret
+                    && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderLaunchBoxUpdate")
                     && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedscreenscraper")
+                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedgoogle")
                     && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedthecoverproject"),
-                    "the providers show their optional hidden keys and why the others are not integrated");
+                    "the providers show LaunchBox, their optional hidden keys and why the others are not integrated");
                 InWindow<Button>(providers, "ProviderDownmusicbrainz").EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
                 InWindow<Button>(providers, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
                 await Until(() => !IsInstanceValid(providers) || !providers.Visible, "saving the providers closes their window");
-                Require(_database.Providers.Order().Select(item => item.Provider.Id).SequenceEqual(new[] { "commons", "steamgriddb", "discogs", "musicbrainz" }),
-                    "the providers keep the new order");
+                string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
+                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,bing", $"the providers keep the new order ({order})");
                 _database.Providers.Save([]);
 
                 // Format and shelf: shown with PlayStation 2 games while it runs as the PlayStation game it is.
@@ -1830,6 +1876,7 @@ public partial class ProfilesScreen
             {
                 _artworkSearchOverride = null;
                 _artworkFetchOverride = null;
+                _artworkSetsOverride = null;
                 _database.Shelves.SetDisplayPlatform(game.Id, null);
                 _library.Remove(game.Id);
             }

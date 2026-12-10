@@ -84,7 +84,9 @@ public static class UniversalIcons
         ["move"] = "<path d=\"M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3\"/>",
         ["text"] = "<path d=\"M4 6V4h16v2M12 4v16M9 20h6\"/>",
         ["refresh"] = "<path d=\"M20 12a8 8 0 0 1-14.3 4.9M4 12A8 8 0 0 1 18.3 7.1\"/><path d=\"M18.5 3v4.3h-4.3M5.5 21v-4.3h4.3\"/>",
-        ["keyboard"] = "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><path d=\"M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10\"/>"
+        ["keyboard"] = "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><path d=\"M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10\"/>",
+        ["lock"] = "<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>",
+        ["sets"] = "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"1.5\"/><circle cx=\"17\" cy=\"17\" r=\"4\"/>"
     };
 
     private static readonly Dictionary<(string, int), Texture2D> Cache = [];

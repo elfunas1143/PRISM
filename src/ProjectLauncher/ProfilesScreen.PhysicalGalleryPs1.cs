@@ -351,12 +351,25 @@ public partial class ProfilesScreen
                         ("capsule", capsule, new Vector2I(600, 900)), ("header", header, new Vector2I(920, 430)), ("hero", hero, new Vector2I(960, 310)),
                         ("square", capsule, new Vector2I(800, 800)), ("wide", hero, new Vector2I(1280, 720)), ("tall", header, new Vector2I(600, 900))
                     }.Select(item => (item.Name, File: Candidate(item.Name, item.Source, item.Size), item.Size)).ToArray();
+                    // Fake origins for the captures: test art labelled as LaunchBox, the web and Commons (no provider is contacted).
+                    var looks = new (string Provider, string Region, ArtworkVariant Variant)[]
+                    {
+                        ("launchbox", "North America", ArtworkVariant.Scan), ("launchbox", "Europe", ArtworkVariant.Reconstructed),
+                        ("launchbox", "Japan", ArtworkVariant.Scan), ("bing", "www.example.org", ArtworkVariant.Web),
+                        ("commons", "", ArtworkVariant.Unknown), ("launchbox", "North America", ArtworkVariant.FanArt)
+                    };
+                    ArtworkCandidate Fake(int index, string name, Vector2I size) => new(looks[index % looks.Length].Provider, $"RECURSO DE PRUEBA · {name}",
+                        new Uri($"https://upload.wikimedia.org/test/{name}.png"), new Uri($"https://upload.wikimedia.org/test/{name}.png"), size.X, size.Y, "Prueba", null)
+                        { Region = looks[index % looks.Length].Region, Variant = looks[index % looks.Length].Variant };
                     _artworkSearchOverride = (query, request) => new ArtworkSearchResult(
-                        [.. candidates.Select((item, index) => new ArtworkCandidate(index % 2 == 0 ? "commons" : "musicbrainz", $"RECURSO DE PRUEBA · {item.Name}",
-                            new Uri($"https://upload.wikimedia.org/test/{item.Name}.png"), new Uri($"https://upload.wikimedia.org/test/{item.Name}.png"),
-                            item.Size.X, item.Size.Y, "Prueba", null))],
-                        [new ProviderOutcome("commons", ProviderOutcomeKind.Found, 3), new ProviderOutcome("musicbrainz", ProviderOutcomeKind.Found, 3),
-                            new ProviderOutcome("steamgriddb", ProviderOutcomeKind.NeedsCredential, 0)]);
+                        [.. candidates.Select((item, index) => Fake(index, item.Name, item.Size))],
+                        [new ProviderOutcome("launchbox", ProviderOutcomeKind.Found, 4), new ProviderOutcome("bing", ProviderOutcomeKind.Found, 1),
+                            new ProviderOutcome("commons", ProviderOutcomeKind.Found, 1), new ProviderOutcome("steamgriddb", ProviderOutcomeKind.NeedsCredential, 0)]);
+                    _artworkSetsOverride = query => [.. new[] { "North America", "Europe", "Japan" }.Select(region => new ArtworkSet("launchbox", region, "Sony Playstation",
+                        [(ResourceKind.FrontCover, 0, Fake(0, "square", new Vector2I(800, 800)) with { Region = region }),
+                         (ResourceKind.BackCover, 0, Fake(0, "wide", new Vector2I(1280, 720)) with { Region = region }),
+                         (ResourceKind.Spine, 0, Fake(0, "hero", new Vector2I(960, 310)) with { Region = region }),
+                         (ResourceKind.Disc, 0, Fake(0, "header", new Vector2I(920, 430)) with { Region = region })]))];
                     _artworkFetchOverride = (candidate, thumbnail) =>
                         (File.ReadAllBytes(candidates.Single(item => candidate.Title.EndsWith(item.Name, StringComparison.Ordinal)).File), ".png");
                     var game = Game("ps1-multi-01");
@@ -375,20 +388,15 @@ public partial class ProfilesScreen
                     Click("ResourceResult0");
                     await Shot("preview-compare", 1.6);
                     Click("ResourcePreviewBack");
+                    Click("ResourceTabSets");
+                    await Shot("sets", 1.6);
                     TabNamed("Disco 2").EmitSignal(BaseButton.SignalName.Pressed);
-                    await Shot("disc-two", 1.2);
-                    Click("ResourceTabFormat");
-                    await Wait(0.4);
-                    var shelf = Find<OptionButton>("ResourceShelf");
-                    shelf.Select(Enumerable.Range(0, shelf.ItemCount).First(index => shelf.GetItemText(index) == "PlayStation 2"));
-                    await Shot("format-and-shelf", 1.0);
-                    shelf.Select(0);
-                    TabNamed("Portada").EmitSignal(BaseButton.SignalName.Pressed);
-                    await Wait(0.3);
-                    Click("ResourceProvidersButton");
+                    await Shot("disc-two", 1.4);
+                    ShowProviderSettings(Find<Button>("ResourceLock"), () => { });
                     await Shot("providers", 1.2);
                     _artworkSearchOverride = null;
                     _artworkFetchOverride = null;
+                    _artworkSetsOverride = null;
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

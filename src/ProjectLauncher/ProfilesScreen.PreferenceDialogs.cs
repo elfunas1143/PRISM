@@ -87,6 +87,9 @@ public partial class ProfilesScreen
                 .OfType<OptionButton>().Any(option => option.GetPopup().Visible))
             {
                 dialog.SetInputAsHandled();
+                // A window can take Back for itself first (the resource manager leaves its preview).
+                if (_windowBack.TryGetValue(dialog.GetInstanceId(), out var back) && back())
+                    return;
                 dialog.Hide();
             }
         };
@@ -94,6 +97,7 @@ public partial class ProfilesScreen
         dialog.PopupHide += () =>
         {
             _universalWindows.Remove(dialog.GetInstanceId());
+            _windowBack.Remove(dialog.GetInstanceId());
             LeaveAfterimage(dialog, bounds);
             dialog.QueueFree();
             // The common layer validates the opener: a row, a hidden or a freed control hands the focus elsewhere.
@@ -104,6 +108,22 @@ public partial class ProfilesScreen
     }
 
     private readonly Dictionary<ulong, UniversalWindow> _universalWindows = [];
+    private readonly Dictionary<ulong, Func<bool>> _windowBack = [];
+    private const string WindowFullMeta = "universal_full";
+
+    /// <summary>A universal window that covers the whole launcher window (the resource manager, R7).</summary>
+    private void OpenFullScreenWindow(PopupPanel dialog, Control initialFocus)
+    {
+        dialog.SetMeta(WindowFullMeta, true);
+        // Not a popup for Godot: its own Back would close it before the window can leave its preview first.
+        // The universal Back of CreateUniversalWindow closes it; nothing lies outside it to click.
+        dialog.PopupWindow = false;
+        dialog.PopupOnParent(new Rect2I(Vector2I.Zero, GetWindow().Size));
+        initialFocus.GrabFocus();
+        // As with the other windows, the size given to the popup is settled once it is shown.
+        Callable.From(() => FitWindow(dialog)).CallDeferred();
+        GetTree().CreateTimer(0.05).Timeout += () => FitWindow(dialog);
+    }
 
     private void OpenPreferencesDialog(PopupPanel dialog, Vector2I maximum, Control initialFocus)
     {
@@ -125,6 +145,15 @@ public partial class ProfilesScreen
     {
         if (!IsInstanceValid(dialog) || !dialog.Visible || !_universalWindows.TryGetValue(dialog.GetInstanceId(), out var parts))
             return;
+        if (dialog.HasMeta(WindowFullMeta))
+        {
+            if (dialog.Size != GetWindow().Size || dialog.Position != Vector2I.Zero)
+            {
+                dialog.Size = GetWindow().Size;
+                dialog.Position = Vector2I.Zero;
+            }
+            return;
+        }
         var maximum = dialog.HasMeta(WindowMaximumMeta) ? dialog.GetMeta(WindowMaximumMeta).AsVector2I() : dialog.Size;
         var viewport = GetWindow().Size;
         int width = Mathf.Clamp(viewport.X - 24, 1, Math.Max(maximum.X, ScaledWidth(maximum.X)));

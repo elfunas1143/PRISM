@@ -643,6 +643,14 @@ public sealed class LauncherDatabase
             game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
             platform TEXT NOT NULL CHECK(length(trim(platform)) BETWEEN 1 AND 120)
         );
+        """,
+        """
+        CREATE TABLE game_artwork_locks (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE
+        );
+        ALTER TABLE game_media ADD COLUMN source_provider TEXT;
+        ALTER TABLE game_media ADD COLUMN source_image TEXT;
+        ALTER TABLE game_media ADD COLUMN source_label TEXT;
         """
     ];
 
@@ -685,6 +693,7 @@ public sealed class LauncherDatabase
         Xmb = new XmbStore(this);
         Providers = new ArtworkProviderSettings(this);
         Credentials = new ProviderCredentials(Path.GetDirectoryName(FilePath)!);
+        LaunchBox = new LaunchBoxIndex(Path.GetDirectoryName(FilePath)!);
         Music = new MusicStore(this);
         Videos = new GameVideoStore(this);
         Apps = new ExternalAppStore(this);
@@ -715,6 +724,9 @@ public sealed class LauncherDatabase
     public ArtworkProviderSettings Providers { get; }
     /// <summary>The user's provider keys, encrypted with DPAPI outside the database (R7).</summary>
     public ProviderCredentials Credentials { get; }
+
+    /// <summary>The local copy of the LaunchBox Games Database (R7), in the cache, outside the backups.</summary>
+    public LaunchBoxIndex LaunchBox { get; }
     public XmbStore Xmb { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }

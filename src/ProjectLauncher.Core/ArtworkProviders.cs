@@ -17,7 +17,14 @@ public sealed record ArtworkRequest(ResourceKind? Kind, MusicArt? Music = null)
 }
 
 /// <summary>The terms of a search: the game (or album) title, its platform, its Steam app and the album's artist.</summary>
-public sealed record ArtworkQuery(string Title, string Platform = "", uint? SteamAppId = null, string Artist = "");
+/// <param name="Part">The part being looked for, in English («front cover», «disc»…), for the web search.</param>
+/// <param name="OtherPlatform">The platform the game runs on when it is shown on another console's shelf.</param>
+/// <param name="Region">The region the user prefers for this game (USA, Europe, Japan), first in the results.</param>
+public sealed record ArtworkQuery(string Title, string Platform = "", uint? SteamAppId = null, string Artist = "",
+    string Part = "", string OtherPlatform = "", string Region = "");
+
+/// <summary>What kind of image a result is: a scan of the real item, a clean reconstruction, fan art, or found on the web.</summary>
+public enum ArtworkVariant { Unknown, Scan, Reconstructed, FanArt, Official, Web }
 
 /// <summary>
 /// One image a provider offers: a thumbnail for the grid, the full image, its size when known, the licence or terms it
@@ -28,10 +35,19 @@ public sealed record ArtworkCandidate(string Provider, string Title, Uri Thumbna
 {
     /// <summary>The SHA-1 that Commons publishes for the file, checked after the download.</summary>
     public string? Sha1 { get; init; }
+    /// <summary>The region printed on the item (LaunchBox: North America, Europe, Japan…), or empty.</summary>
+    public string Region { get; init; } = "";
+    public ArtworkVariant Variant { get; init; }
 }
 
+/// <summary>
+/// The pieces of one edition of a game from the same source (R7, «Conjuntos»): front, back, spine and discs of one
+/// region, applied together.
+/// </summary>
+public sealed record ArtworkSet(string Provider, string Region, string Platform, IReadOnlyList<(ResourceKind Kind, int Slot, ArtworkCandidate Image)> Pieces);
+
 /// <summary>Whether a provider can be used now: open to everyone, or waiting for the user's own key or token.</summary>
-public enum ProviderAccess { Open, Credential }
+public enum ProviderAccess { Open, Credential, LocalBase }
 
 /// <summary>A source of artwork with the common search of R7.</summary>
 public interface IArtworkProvider
@@ -47,7 +63,7 @@ public interface IArtworkProvider
 }
 
 /// <summary>How a provider answered a search.</summary>
-public enum ProviderOutcomeKind { Found, Empty, NeedsCredential, Rejected, Throttled, Failed }
+public enum ProviderOutcomeKind { Found, Empty, NeedsCredential, Rejected, Throttled, Failed, NeedsDownload }
 public sealed record ProviderOutcome(string Provider, ProviderOutcomeKind Kind, int Count);
 public sealed record ArtworkSearchResult(IReadOnlyList<ArtworkCandidate> Candidates, IReadOnlyList<ProviderOutcome> Outcomes);
 
@@ -62,13 +78,25 @@ public static class ArtworkProviders
 
     /// <summary>The integrated providers, in their default priority.</summary>
     public static IReadOnlyList<IArtworkProvider> All { get; } =
-        [new CommonsProvider(), new SteamGridDbProvider(), new MusicBrainzProvider(), new DiscogsProvider()];
+        [new LaunchBoxProvider(), new SteamGridDbProvider(), new CommonsProvider(), new MusicBrainzProvider(), new DiscogsProvider(), new BingImagesProvider()];
 
     public static IArtworkProvider? Find(string id) => All.FirstOrDefault(provider => provider.Id == id);
 
     /// <summary>The evaluation of R7-01 (2026-12-09), checked with real requests to every service.</summary>
     public static IReadOnlyList<ProviderEvaluation> Evaluated { get; } =
     [
+        new("launchbox", "LaunchBox Games Database", ProviderDecision.Integrated,
+            "Sin API de búsqueda: se descarga su base pública (Metadata.zip, unos 110 MB, actualizada a diario) y se consulta en tu equipo, como hacen otros programas. Las imágenes vienen de images.launchbox-app.com.",
+            "No search API: its public database (Metadata.zip, about 110 MB, updated daily) is downloaded and searched on your computer, as other programs do. Images come from images.launchbox-app.com.",
+            new Uri("https://gamesdb.launchbox-app.com")),
+        new("bing", "Bing Imágenes", ProviderDecision.Integrated,
+            "Búsqueda web automática con el título, la plataforma y la parte buscada. Lee la página pública de resultados, contra las condiciones de Bing, por decisión expresa del usuario para su uso personal (D-R7-07); si Bing bloquea la búsqueda, se detiene sin reintentar.",
+            "Automatic web search with the title, platform and part. It reads the public results page, against Bing's terms, by the user's express decision for personal use (D-R7-07); if Bing blocks the search, it stops without retrying.",
+            new Uri("https://www.bing.com/images")),
+        new("google", "Google Imágenes", ProviderDecision.Blocked,
+            "Su API de búsqueda está cerrada a clientes nuevos y se apaga el 1 de enero de 2027, y la web solo responde a navegadores con JavaScript. Sustituida por Bing (decisión del usuario).",
+            "Its search API is closed to new customers and shuts down on 1 January 2027, and the site only answers browsers with JavaScript. Replaced by Bing (the user's decision).",
+            new Uri("https://images.google.com")),
         new("commons", "Wikimedia Commons", ProviderDecision.Integrated,
             "API pública sin clave. Solo imágenes CC0, con la página de origen.",
             "Public API without a key. CC0 images only, with their source page.", new Uri("https://commons.wikimedia.org")),
@@ -87,13 +115,9 @@ public static class ArtworkProviders
             "La API exige credenciales de desarrollador del programa (devid y devpassword), que concede ScreenScraper; sin ellas responde 403. No se integra hasta tenerlas.",
             "The API needs the program's developer credentials (devid and devpassword), granted by ScreenScraper; without them it answers 403. Not integrated until they exist.",
             new Uri("https://www.screenscraper.fr")),
-        new("launchbox", "LaunchBox Games Database", ProviderDecision.Blocked,
-            "No tiene API de búsqueda: solo publica un volcado completo (Metadata.zip, 111 MB) pensado para LaunchBox, sin condiciones de uso para otros programas.",
-            "It has no search API: it only publishes a full dump (Metadata.zip, 111 MB) meant for LaunchBox, with no terms for other programs.",
-            new Uri("https://gamesdb.launchbox-app.com")),
         new("thecoverproject", "The Cover Project", ProviderDecision.Discarded,
-            "Sin API; la web exige un desafío de navegador (Cloudflare) a los clientes automáticos. No se hace scraping.",
-            "No API; the site puts automated clients through a browser challenge (Cloudflare). No scraping is done.",
+            "Sin API; la web exige un desafío de navegador (Cloudflare) a los clientes automáticos. No se salta esa protección; el usuario decidió dejarlo descartado (2026-12-10).",
+            "No API; the site puts automated clients through a browser challenge (Cloudflare). That protection is not bypassed; the user chose to leave it out (2026-12-10).",
             new Uri("https://www.thecoverproject.net"))
     ];
 
@@ -102,12 +126,33 @@ public static class ArtworkProviders
     /// user did not enter is not contacted.
     /// </summary>
     public static async Task<ArtworkSearchResult> SearchAsync(HttpClient client, IEnumerable<IArtworkProvider> providers,
-        ArtworkQuery query, ArtworkRequest request, Func<string, string?> credential, CancellationToken cancellation = default)
+        ArtworkQuery query, ArtworkRequest request, Func<string, string?> credential, CancellationToken cancellation = default,
+        LaunchBoxIndex? launchBox = null)
     {
         var candidates = new List<ArtworkCandidate>();
         var outcomes = new List<ProviderOutcome>();
         foreach (var provider in providers.Where(provider => provider.Supports(request)))
         {
+            // LaunchBox is searched in its local copy, once the user has downloaded it.
+            if (provider.Access == ProviderAccess.LocalBase)
+            {
+                if (launchBox is not { Available: true })
+                {
+                    outcomes.Add(new(provider.Id, ProviderOutcomeKind.NeedsDownload, 0));
+                    continue;
+                }
+                try
+                {
+                    var local = await Task.Run(() => launchBox.Find(query, request), cancellation).ConfigureAwait(false);
+                    candidates.AddRange(local);
+                    outcomes.Add(new(provider.Id, local.Count == 0 ? ProviderOutcomeKind.Empty : ProviderOutcomeKind.Found, local.Count));
+                }
+                catch (Exception error) when (error is SqliteException or IOException)
+                {
+                    outcomes.Add(new(provider.Id, ProviderOutcomeKind.Failed, 0));
+                }
+                continue;
+            }
             string? secret = provider.Access == ProviderAccess.Credential ? credential(provider.Id) : null;
             if (provider.Access == ProviderAccess.Credential && string.IsNullOrWhiteSpace(secret))
             {

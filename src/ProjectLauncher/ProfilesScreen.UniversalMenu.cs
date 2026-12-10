@@ -604,7 +604,7 @@ public partial class ProfilesScreen
         new("SettingsMetadata", "document", T("Metadatos", "Metadata"), MenuStep.Window,
             row => ShowMetadataPreferences(_database.Metadata.Preferences, preferences => _database.Metadata.Preferences = preferences, (Button)row),
             T("Fuentes y modo de los metadatos", "Metadata sources and mode")),
-        Sub("SettingsResources", "image", T("Recursos gráficos", "Artwork"), "resources", T("Región del arte y recursos por interfaz", "Artwork region and resources per interface")),
+        Sub("SettingsResources", "image", T("Recursos gráficos", "Artwork"), "resources", T("Región del arte, recursos por interfaz y proveedores", "Artwork region, resources per interface and providers")),
         new("SettingsStorage", "storage", T("Almacenamiento", "Storage"), MenuStep.Screen, _ => ShowStorage(profile)),
         Sub("SettingsSystem", "settings", T("Sistema", "System"), "system", T("Respaldo, asistente y acerca de", "Backup, setup and about"))
     ]);
@@ -645,7 +645,10 @@ public partial class ProfilesScreen
         new("ResourcesPerInterface", "image", T("Recursos por interfaz", "Resources per interface"), MenuStep.Window,
             row => ShowResourcePreferences(profile, profile.Settings.Interfaces, profile.Settings.Resources,
                 resources => SaveProfileSettings(profile.Id, settings => settings with { Resources = resources }), (Button)row),
-            T("Qué se descarga y se muestra en cada interfaz", "What is downloaded and shown in each interface"))
+            T("Qué se descarga y se muestra en cada interfaz", "What is downloaded and shown in each interface")),
+        new("ResourcesProviders", "download", T("Proveedores de imágenes", "Image providers"), MenuStep.Window,
+            row => ShowProviderSettings((Button)row, () => { }),
+            T("Base de LaunchBox, orden de búsqueda y claves opcionales", "LaunchBox database, search order and optional keys"))
     ]);
 
     private MenuPage SystemPage(LauncherProfile profile) => new("system", T("Sistema", "System"),

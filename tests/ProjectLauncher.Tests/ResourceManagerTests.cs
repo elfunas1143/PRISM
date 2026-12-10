@@ -117,10 +117,10 @@ public sealed class ResourceManagerTests : IDisposable
     public void ProvidersKeepTheUsersOrderAndKeysAreEncrypted()
     {
         var (database, _, _) = Library();
-        Assert.Equal(["commons", "steamgriddb", "musicbrainz", "discogs"], database.Providers.Order().Select(item => item.Provider.Id).ToArray());
+        Assert.Equal(["launchbox", "steamgriddb", "commons", "musicbrainz", "discogs", "bing"], database.Providers.Order().Select(item => item.Provider.Id).ToArray());
         database.Providers.Save([("musicbrainz", true), ("commons", false)]);
-        Assert.Equal(["musicbrainz", "commons", "steamgriddb", "discogs"], database.Providers.Order().Select(item => item.Provider.Id).ToArray());
-        Assert.Equal(["musicbrainz", "steamgriddb", "discogs"], database.Providers.Enabled().Select(provider => provider.Id).ToArray());
+        Assert.Equal(["musicbrainz", "commons", "launchbox", "steamgriddb", "discogs", "bing"], database.Providers.Order().Select(item => item.Provider.Id).ToArray());
+        Assert.Equal(["musicbrainz", "launchbox", "steamgriddb", "discogs", "bing"], database.Providers.Enabled().Select(provider => provider.Id).ToArray());
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("unknown", true)]));
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("commons", true), ("commons", false)]));
 
@@ -161,7 +161,8 @@ public sealed class ResourceManagerTests : IDisposable
                 return Json("""{"images":[{"front":true,"back":false,"image":"https://coverartarchive.org/release/x/1.jpg","thumbnails":{"500":"https://coverartarchive.org/release/x/1-500.jpg","1200":"https://coverartarchive.org/release/x/1-1200.jpg"}},{"front":false,"back":true,"image":"https://coverartarchive.org/release/x/2.jpg","thumbnails":{}}]}""");
             return (HttpStatusCode.NotFound, new StringContent(""));
         }));
-        var providers = ArtworkProviders.All;
+        // The web search has its own test (it would reach Bing here).
+        var providers = ArtworkProviders.All.Where(provider => provider.Id != "bing").ToArray();
         var query = new ArtworkQuery("Hades", "Windows", SteamAppId: 1145360, Artist: "Darren Korb");
 
         // Without keys the providers that need one are not contacted.
@@ -169,6 +170,8 @@ public sealed class ResourceManagerTests : IDisposable
             ArtworkRequest.For(ResourceKind.FrontCover), _ => null);
         Assert.Empty(requests);
         Assert.Equal(ProviderOutcomeKind.NeedsCredential, noKeys.Outcomes.Single(outcome => outcome.Provider == "steamgriddb").Kind);
+        // LaunchBox needs its local copy first.
+        Assert.Equal(ProviderOutcomeKind.NeedsDownload, noKeys.Outcomes.Single(outcome => outcome.Provider == "launchbox").Kind);
 
         var grids = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("steamgriddb")!], query,
             ArtworkRequest.For(ResourceKind.FrontCover), id => id == "steamgriddb" ? "secret" : null);
@@ -215,7 +218,7 @@ public sealed class ResourceManagerTests : IDisposable
     [Fact]
     public void EveryEvaluatedProviderHasADecisionAndTheIntegratedOnesExist()
     {
-        Assert.Equal(7, ArtworkProviders.Evaluated.Count);
+        Assert.Equal(9, ArtworkProviders.Evaluated.Count);
         foreach (var evaluation in ArtworkProviders.Evaluated)
         {
             Assert.False(string.IsNullOrWhiteSpace(evaluation.Spanish));
@@ -226,6 +229,113 @@ public sealed class ResourceManagerTests : IDisposable
                 Assert.Equal(evaluation.Decision == ProviderDecision.IntegratedWithCredential,
                     ArtworkProviders.Find(evaluation.Id)!.Access == ProviderAccess.Credential);
         }
+    }
+
+    [Fact]
+    public async Task LaunchBoxIsIndexedFromItsDumpAndSearchedOnTheComputer()
+    {
+        string archive = Path.Combine(_temp.FullName, "Metadata.zip");
+        using (var zip = System.IO.Compression.ZipFile.Open(archive, System.IO.Compression.ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(zip.CreateEntry("Metadata.xml").Open()))
+            writer.Write("""
+                <?xml version="1.0" standalone="yes"?>
+                <LaunchBox>
+                  <Game><Name>God of War</Name><DatabaseID>10</DatabaseID><Platform>Sony Playstation 4</Platform><Genres /></Game>
+                  <Game><Name>God of War</Name><DatabaseID>11</DatabaseID><Platform>Sony Playstation 2</Platform></Game>
+                  <Game><Name>Pokémon: Red Version</Name><DatabaseID>12</DatabaseID><Platform>Nintendo Game Boy</Platform></Game>
+                  <Platform><Name>Sony Playstation 4</Name></Platform>
+                  <GameAlternateName><AlternateName>GoW 2018</AlternateName><DatabaseID>10</DatabaseID></GameAlternateName>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>fanart.jpg</FileName><Type>Fanart - Box - Front</Type><CRC32>1</CRC32></GameImage>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>front-eu.jpg</FileName><Type>Box - Front</Type><Region>Europe</Region></GameImage>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>front-us.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>back-us.jpg</FileName><Type>Box - Back</Type><Region>North America</Region></GameImage>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>spine-us.jpg</FileName><Type>Box - Spine</Type><Region>North America</Region></GameImage>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>disc-us.png</FileName><Type>Disc</Type><Region>North America</Region></GameImage>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>box3d.png</FileName><Type>Box - 3D</Type></GameImage>
+                  <GameImage><DatabaseID>10</DatabaseID><FileName>../escape.jpg</FileName><Type>Box - Front</Type></GameImage>
+                  <GameImage><DatabaseID>11</DatabaseID><FileName>ps2-front.jpg</FileName><Type>Box - Front</Type><Region>North America</Region></GameImage>
+                </LaunchBox>
+                """);
+        var index = new LaunchBoxIndex(_temp.FullName);
+        Assert.False(index.Available);
+        var steps = new List<LaunchBoxStep>();
+        index.Build(archive, new SyncProgress(item => steps.Add(item.Step)));
+        Assert.True(index.Available);
+        Assert.Equal(LaunchBoxStep.Ready, steps.Last());
+        Assert.Equal((3L, 7L), (index.Summary()!.Games, index.Summary()!.Images));
+
+        // The shown platform decides the game; the preferred region and real scans come first; unsafe names are skipped.
+        var fronts = index.Find(new ArtworkQuery("God of War (USA)", "PlayStation 4", Region: "USA"), ArtworkRequest.For(ResourceKind.FrontCover));
+        Assert.Equal(["front-us.jpg", "front-eu.jpg", "fanart.jpg"], fronts.Select(item => item.Image.Segments.Last()).ToArray());
+        Assert.All(fronts, item => Assert.Equal(LaunchBoxIndex.ImageHost, item.Image.Host));
+        Assert.Equal(("North America", ArtworkVariant.Scan), (fronts[0].Region, fronts[0].Variant));
+        Assert.Equal(ArtworkVariant.FanArt, fronts[2].Variant);
+        Assert.Equal("ps2-front.jpg", index.Find(new ArtworkQuery("God of War", "PlayStation 2", OtherPlatform: "PlayStation 4"),
+            ArtworkRequest.For(ResourceKind.FrontCover)).Single().Image.Segments.Last());
+        // Other names, accents and subtitles.
+        Assert.NotEmpty(index.Find(new ArtworkQuery("GoW 2018", "PlayStation 4"), ArtworkRequest.For(ResourceKind.Spine)));
+        Assert.Equal(("pokemon red version", "legend of zelda"), (LaunchBoxIndex.Fold("Pokémon: Red Version"), LaunchBoxIndex.Fold("The Legend of Zelda")));
+        Assert.Empty(index.Find(new ArtworkQuery("God of War", "PlayStation 4"), ArtworkRequest.For(ResourceKind.Manual)));
+
+        // A set gathers one region's front, back, spine and disc.
+        var set = index.Sets(new ArtworkQuery("God of War", "PlayStation 4", Region: "USA")).First();
+        Assert.Equal("North America", set.Region);
+        Assert.Equal([ResourceKind.FrontCover, ResourceKind.BackCover, ResourceKind.Spine, ResourceKind.Disc], set.Pieces.Select(piece => piece.Kind).ToArray());
+
+        // Through the common search, with the local copy.
+        var found = await ArtworkProviders.SearchAsync(new HttpClient(), [ArtworkProviders.Find("launchbox")!],
+            new ArtworkQuery("God of War", "PlayStation 4"), ArtworkRequest.For(ResourceKind.Disc), _ => null, launchBox: index);
+        Assert.Equal("disc-us.png", Assert.Single(found.Candidates).Image.Segments.Last());
+        Assert.True(LaunchBoxIndex.PlatformMatches("Nintendo GameCube", "GameCube") && LaunchBoxIndex.PlatformMatches("Microsoft Xbox 360", "Xbox 360")
+            && !LaunchBoxIndex.PlatformMatches("Sony Playstation 2", "PlayStation"));
+    }
+
+    [Fact]
+    public void TheWebSearchReadsBingsResultsAndOnlyPublicHttpsImages()
+    {
+        string page = """
+            <a class="iusc" m="{&quot;murl&quot;:&quot;https://cdn.mobygames.com/covers/1-front.jpg&quot;,&quot;turl&quot;:&quot;https://tse1.mm.bing.net/th?id=1&quot;,&quot;purl&quot;:&quot;https://www.mobygames.com/game/1&quot;,&quot;t&quot;:&quot;God of War &amp;amp; cover&quot;}" href="#">
+            <a class="iusc" m="{&quot;murl&quot;:&quot;http://insecure.example/a.jpg&quot;,&quot;turl&quot;:&quot;https://tse1.mm.bing.net/th?id=2&quot;}" href="#">
+            """;
+        var found = BingImagesProvider.Parse(page);
+        var item = Assert.Single(found);
+        Assert.Equal(("https://cdn.mobygames.com/covers/1-front.jpg", "www.mobygames.com", ArtworkVariant.Web),
+            (item.Image.AbsoluteUri, item.Region, item.Variant));
+        Assert.Throws<MetadataThrottledException>(() => BingImagesProvider.Parse("<html>Please solve this captcha</html>"));
+        Assert.Empty(BingImagesProvider.Parse("<html>no results</html>"));
+        var bing = ArtworkProviders.Find("bing")!;
+        Assert.True(bing.Serves(new Uri("https://cdn.mobygames.com/a.jpg")));
+        Assert.False(bing.Serves(new Uri("https://127.0.0.1/a.jpg")) || bing.Serves(new Uri("https://localhost/a.jpg"))
+            || bing.Serves(new Uri("http://cdn.mobygames.com/a.jpg")) || bing.Serves(new Uri("https://nas.local/a.jpg")));
+        Assert.Equal("Hades Windows front cover", BingImagesProvider.Terms(new ArtworkQuery("Hades", "Windows", Part: "front cover"),
+            ArtworkRequest.For(ResourceKind.FrontCover)));
+    }
+
+    [Fact]
+    public void ALockedGameKeepsItsImagesAndEachImageRemembersWhereItCameFrom()
+    {
+        var (database, _, games) = Library();
+        long game = games["Alpha"];
+        using (var input = File.OpenRead(Image("front.png", 11)))
+            database.Resources.ImportAt(game, ResourceKind.FrontCover, 0, "front.png", input,
+                origin: new ResourceOrigin("launchbox", "https://images.launchbox-app.com/front-us.jpg", "North America · scan"));
+        Assert.Equal(new ResourceOrigin("launchbox", "https://images.launchbox-app.com/front-us.jpg", "North America · scan"),
+            database.Resources.Origin(game, ResourceKind.FrontCover));
+        // A local file has no provider.
+        database.Resources.ImportAt(game, ResourceKind.BackCover, 0, Image("back.png", 12));
+        Assert.Null(database.Resources.Origin(game, ResourceKind.BackCover));
+
+        Assert.False(database.Resources.IsLocked(game));
+        database.Resources.SetLocked(game, true);
+        database.Resources.SetLocked(game, true);
+        Assert.True(database.Resources.IsLocked(game));
+        database.Resources.SetLocked(game, false);
+        Assert.False(database.Resources.IsLocked(game));
+    }
+
+    private sealed class SyncProgress(Action<LaunchBoxProgress> report) : IProgress<LaunchBoxProgress>
+    {
+        public void Report(LaunchBoxProgress value) => report(value);
     }
 
     private static (HttpStatusCode, HttpContent) Json(string text) => (HttpStatusCode.OK, new StringContent(text));
@@ -301,6 +411,42 @@ public sealed class ResourceProvidersLiveTests
             new ArtworkQuery("Compact Disc"), ArtworkRequest.For(ResourceKind.Disc), _ => null);
         Assert.Equal(ProviderOutcomeKind.Found, result.Outcomes.Single().Kind);
         Assert.All(result.Candidates, candidate => Assert.Equal(CommonsArtwork.License, candidate.License));
+    }
+
+    [Fact]
+    public async Task LaunchBoxDownloadsItsRealDatabaseAndFindsABoxWithItsPieces()
+    {
+        var folder = Directory.CreateTempSubdirectory("launcher-launchbox-live-");
+        try
+        {
+            var index = new LaunchBoxIndex(folder.FullName);
+            using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+            await index.UpdateAsync(client);
+            Assert.True(index.Summary()!.Games > 100_000);
+            var query = new ArtworkQuery("God of War", "PlayStation 4", Region: "USA");
+            var fronts = index.Find(query, ArtworkRequest.For(ResourceKind.FrontCover));
+            Assert.True(fronts.Count >= 3);
+            Assert.Contains(index.Sets(query), set => set.Pieces.Count >= 3);
+            var (bytes, extension) = await ArtworkProviders.DownloadAsync(Client, fronts[0]);
+            Assert.True(bytes.Length > 10_000);
+            Assert.Contains(extension, new[] { ".jpg", ".png" });
+        }
+        finally
+        {
+            try { folder.Delete(recursive: true); }
+            catch (IOException) { }
+        }
+    }
+
+    [Fact]
+    public async Task BingFindsRealImagesOnTheWeb()
+    {
+        var result = await ArtworkProviders.SearchAsync(Client, [ArtworkProviders.Find("bing")!],
+            new ArtworkQuery("Hades", "Windows", Part: "logo"), ArtworkRequest.For(ResourceKind.Logo), _ => null);
+        Assert.Equal(ProviderOutcomeKind.Found, result.Outcomes.Single().Kind);
+        Assert.True(result.Candidates.Count >= 5);
+        var (bytes, _) = await ArtworkProviders.DownloadAsync(Client, result.Candidates[0], thumbnail: true);
+        Assert.True(bytes.Length > 500);
     }
 
     [Theory]

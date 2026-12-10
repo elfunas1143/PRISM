@@ -24,6 +24,9 @@ public sealed record PresentationImage(string Extension, byte[] Bytes);
 public sealed record ResourceEditSource(PresentationImage Image, string OriginalHash, string? EditedHash);
 public sealed record PresentationSource(string Hash, long Size, string Extension);
 
+/// <summary>Where a resource came from (R7): the provider, the image it was downloaded from and how it was described.</summary>
+public sealed record ResourceOrigin(string Provider, string Image, string Label);
+
 public sealed class ResourceStore
 {
     private int _version;
@@ -91,7 +94,8 @@ public sealed class ResourceStore
     /// Stores a resource in a given slot, replacing what was there (R7): a disc label by its number, or the single
     /// resource of any other kind (slot 0). The image of one disc can be another's too: the same content is kept once.
     /// </summary>
-    public void ImportAt(long gameId, ResourceKind kind, int slot, string name, Stream input, string? commonsPage = null)
+    public void ImportAt(long gameId, ResourceKind kind, int slot, string name, Stream input, string? commonsPage = null,
+        ResourceOrigin? origin = null)
     {
         if (!AcceptsFileName(kind, name))
             throw new ArgumentException("Unsupported resource file.", nameof(name));
@@ -111,21 +115,70 @@ public sealed class ResourceStore
             command.Parameters.AddWithValue("$hash", hash);
             command.Parameters.AddWithValue("$name", name);
             command.Parameters.AddWithValue("$commons", (object?)commonsPage ?? DBNull.Value);
+            command.Parameters.AddWithValue("$provider", (object?)origin?.Provider ?? DBNull.Value);
+            command.Parameters.AddWithValue("$image", (object?)origin?.Image ?? DBNull.Value);
+            command.Parameters.AddWithValue("$label", (object?)origin?.Label ?? DBNull.Value);
             object? other = command.ExecuteScalar();
             // A game keeps each image once. A disc given disc 1's image simply shows disc 1's label (the fallback);
             // the same image given to another disc moves there.
             if (other is null)
-                command.CommandText = "INSERT INTO game_media(game_id, kind, slot, hash, original_name, commons_page) VALUES($game, $kind, $slot, $hash, $name, $commons);";
+                command.CommandText = """
+                    INSERT INTO game_media(game_id, kind, slot, hash, original_name, commons_page, source_provider, source_image, source_label)
+                    VALUES($game, $kind, $slot, $hash, $name, $commons, $provider, $image, $label);
+                    """;
             else if (slot > 0 && other is 0L)
                 command.CommandText = "";
             else
-                command.CommandText = "UPDATE game_media SET slot=$slot WHERE game_id=$game AND kind=$kind AND hash=$hash;";
+                command.CommandText = """
+                    UPDATE game_media SET slot=$slot, source_provider=coalesce($provider, source_provider), source_image=coalesce($image, source_image),
+                        source_label=coalesce($label, source_label) WHERE game_id=$game AND kind=$kind AND hash=$hash;
+                    """;
             if (command.CommandText.Length > 0)
                 command.ExecuteNonQuery();
             transaction.Commit();
         }
         Interlocked.Increment(ref _version);
         PruneAfterWrite();
+    }
+
+    /// <summary>Where the resource in a slot came from, when it was chosen in the resource manager.</summary>
+    public ResourceOrigin? Origin(long gameId, ResourceKind kind, int slot = 0)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT source_provider, source_image, source_label FROM game_media
+            WHERE game_id=$game AND kind=$kind AND slot=$slot AND source_provider IS NOT NULL;
+            """, connection);
+        BindSlot(command, gameId, kind, slot);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? new ResourceOrigin(reader.GetString(0), reader.IsDBNull(1) ? "" : reader.GetString(1), reader.IsDBNull(2) ? "" : reader.GetString(2)) : null;
+    }
+
+    /// <summary>
+    /// A locked game (R7, «Bloquear este juego»): queued downloads and bulk imports never change its images. The user's
+    /// own choices in the resource manager still do.
+    /// </summary>
+    public bool IsLocked(long gameId)
+    {
+        using var connection = _database.Open();
+        return IsLocked(connection, null, gameId);
+    }
+
+    internal static bool IsLocked(SqliteConnection connection, SqliteTransaction? transaction, long gameId)
+    {
+        using var command = new SqliteCommand("SELECT 1 FROM game_artwork_locks WHERE game_id=$game;", connection, transaction);
+        command.Parameters.AddWithValue("$game", gameId);
+        return command.ExecuteScalar() is not null;
+    }
+
+    public void SetLocked(long gameId, bool locked)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand(locked
+            ? "INSERT INTO game_artwork_locks(game_id) SELECT id FROM games WHERE id=$game ON CONFLICT DO NOTHING;"
+            : "DELETE FROM game_artwork_locks WHERE game_id=$game;", connection);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.ExecuteNonQuery();
     }
 
     /// <summary>A local file stored in a given slot (see <see cref="ImportAt(long, ResourceKind, int, string, Stream, string?)"/>).</summary>
@@ -194,6 +247,9 @@ public sealed class ResourceStore
             game.Parameters.AddWithValue("$game", gameId);
             if (!Equals(game.ExecuteScalar(), (long)appId))
                 throw new InvalidOperationException("The game does not match the Steam app ID.");
+            // A locked game keeps its images (R7).
+            if (IsLocked(connection, transaction, gameId))
+                return 0;
             var occupied = new HashSet<ResourceKind>();
             using (var links = new SqliteCommand("SELECT kind FROM game_media WHERE game_id=$game;", connection, transaction))
             {

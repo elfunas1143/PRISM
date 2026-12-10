@@ -3,20 +3,24 @@ using ProjectLauncher.Core;
 using System.IO;
 
 /// <summary>
-/// The resource manager (R7): a large universal window (PS5 style, R2) with one tab per resource the game's physical
-/// format has, the current image with its real proportions, a grid of results from the providers in priority order, an
-/// enlarged preview that compares the current image with the new one, a confirmation before replacing, local files,
-/// the physical format and shelf of the game, its soundtrack artwork and the provider settings.
+/// The resource manager (R7, revised after the user's review): a full-screen view, not a floating window. A breadcrumb
+/// and the game's title, one card per resource the physical format has (with its current image) and the lock of the
+/// game; on the left, what the game wears now («En tu estante», with where it came from and its neighbours' spines);
+/// on the right, every version the providers found, the best match first, with region, type, provider and quality,
+/// filters, the enlarged preview that compares, and the confirmation before replacing. «Conjuntos» applies a whole
+/// edition (front, back, spine and discs of one region) at once. The provider settings live in the universal menu.
 /// </summary>
 public partial class ProfilesScreen
 {
     /// <summary>A place the manager can fill: a game resource (a disc by its number) or an artwork of a soundtrack album.</summary>
     private sealed record ManagerTarget(string Name, ArtworkRequest Request, float Aspect, bool Round, ArtworkQuery Query,
-        Func<Texture2D?> Current, Func<bool> HasCurrent, Action<string, Stream, string?> Store, Action? Remove, string? Note = null);
+        Func<Texture2D?> Current, Func<bool> HasCurrent, Action<string, Stream, string?, ResourceOrigin?> Store, Action? Remove,
+        Func<ResourceOrigin?> Origin, string? Note = null, bool OnShelf = false);
 
-    /// <summary>The regression replaces the network with these (it never reaches a real provider).</summary>
+    /// <summary>The regression and the gallery replace the network with these (they never reach a real provider).</summary>
     private Func<ArtworkQuery, ArtworkRequest, ArtworkSearchResult>? _artworkSearchOverride;
     private Func<ArtworkCandidate, bool, (byte[] Bytes, string Extension)>? _artworkFetchOverride;
+    private Func<ArtworkQuery, IReadOnlyList<ArtworkSet>>? _artworkSetsOverride;
 
     private static readonly string[] DisplayConsoles =
     [
@@ -25,13 +29,109 @@ public partial class ProfilesScreen
         "Xbox", "Xbox 360", "Xbox One", "Xbox Series X|S"
     ];
 
+    // ---- The look of the reference: deep navy, soft cards, white focus ring ----
+    private static readonly Color ManagerBackground = new("0b1020");
+    private static readonly Color ManagerCard = new(1, 1, 1, 0.045f);
+    private static readonly Color ManagerCardBorder = new(1, 1, 1, 0.08f);
+    private static readonly Color ManagerSelected = new("1c2646");
+    private static readonly Color ManagerAccent = new("5a67f2");
+    private static readonly Color ManagerMuted = new(0.72f, 0.75f, 0.84f);
+
+    private static StyleBoxFlat Rounded(Color background, int radius, Color? border = null, int width = 0, int padding = 0)
+    {
+        var box = new StyleBoxFlat
+        {
+            BgColor = background, BorderColor = border ?? Colors.Transparent,
+            CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius, CornerRadiusBottomLeft = radius, CornerRadiusBottomRight = radius,
+            BorderWidthLeft = width, BorderWidthTop = width, BorderWidthRight = width, BorderWidthBottom = width,
+            ContentMarginLeft = padding, ContentMarginRight = padding, ContentMarginTop = padding, ContentMarginBottom = padding
+        };
+        return box;
+    }
+
+    /// <summary>A card style for a button: soft fill, lighter on hover, a white ring with a glow when focused.</summary>
+    private static void CardStyle(Button button, int radius = 12, bool toggle = false)
+    {
+        button.AddThemeStyleboxOverride("normal", Rounded(ManagerCard, radius, ManagerCardBorder, 1, 8));
+        button.AddThemeStyleboxOverride("hover", Rounded(new Color(1, 1, 1, 0.08f), radius, new Color(1, 1, 1, 0.14f), 1, 8));
+        var pressed = Rounded(toggle ? ManagerSelected : new Color(1, 1, 1, 0.1f), radius, new Color(0.55f, 0.63f, 1, 0.6f), 1, 8);
+        button.AddThemeStyleboxOverride("pressed", pressed);
+        button.AddThemeStyleboxOverride("hover_pressed", pressed);
+        button.AddThemeStyleboxOverride("disabled", Rounded(new Color(1, 1, 1, 0.02f), radius, ManagerCardBorder, 1, 8));
+        var focus = Rounded(Colors.Transparent, radius, Colors.White, 2);
+        focus.DrawCenter = false;
+        focus.ShadowColor = new Color(0.47f, 0.55f, 1, 0.35f);
+        focus.ShadowSize = 10;
+        focus.ExpandMarginLeft = focus.ExpandMarginTop = focus.ExpandMarginRight = focus.ExpandMarginBottom = 2;
+        button.AddThemeStyleboxOverride("focus", focus);
+    }
+
+    private Label ManagerText(string text, int size, Color? color = null, bool bold = false, bool caps = false, string? name = null)
+    {
+        var font = new FontVariation { BaseFont = GetThemeDefaultFont() };
+        if (bold)
+            font.VariationEmbolden = 0.55f;
+        if (caps)
+            font.SpacingGlyph = 2;
+        var label = new Label
+        {
+            Text = caps ? text.ToUpper(System.Globalization.CultureInfo.CurrentCulture) : text,
+            LabelSettings = new LabelSettings { Font = font, FontSize = Math.Max(10, size * Math.Max(16, Theme?.DefaultFontSize ?? 16) / 16), FontColor = color ?? Colors.White },
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        };
+        if (name is not null)
+            label.Name = name;
+        return label;
+    }
+
+    private PanelContainer Pill(string text, Color background, Color foreground, string? name = null)
+    {
+        var pill = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin };
+        if (name is not null)
+            pill.Name = name;
+        var style = Rounded(background, 999);
+        style.ContentMarginLeft = style.ContentMarginRight = 9;
+        style.ContentMarginTop = style.ContentMarginBottom = 2;
+        pill.AddThemeStyleboxOverride("panel", style);
+        var label = ManagerText(text, 12, foreground, bold: true, caps: text.Length > 4);
+        label.AutowrapMode = TextServer.AutowrapMode.Off;
+        label.MouseFilter = Control.MouseFilterEnum.Ignore;
+        pill.AddChild(label);
+        return pill;
+    }
+
     private void ShowResourceManager(InterfaceContext context, LauncherProfile profile, GameEntry game, Control? opener,
         ResourceKind? select = null)
     {
         var window = CreateUniversalWindow("ResourceManager", T($"Recursos · {game.Title}", $"Resources · {game.Title}"), opener);
         var dialog = window.Dialog;
-        window.Apply.Hide();
+        window.Header.Hide();
+        window.Actions.Hide();
         window.Cancel.Text = T("Cerrar", "Close");
+        window.Body.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        // The page fills the screen; only the versions and the tabs scroll.
+        window.Scroll.VerticalScrollMode = ScrollContainer.ScrollMode.Disabled;
+        window.Scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
+        window.Body.AddThemeConstantOverride("separation", 14);
+        // Full screen: the deep navy of the reference with a soft glow at the top.
+        if (window.Frame.GetParent()?.GetParent() is PanelContainer panel)
+        {
+            panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = ManagerBackground });
+            var glow = new TextureRect
+            {
+                Name = "ManagerGlow", MouseFilter = Control.MouseFilterEnum.Ignore, StretchMode = TextureRect.StretchModeEnum.Scale,
+                Texture = new GradientTexture2D
+                {
+                    Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.35f, 0), FillTo = new Vector2(1.05f, 0.9f),
+                    Gradient = new Gradient { Colors = [new Color(0.16f, 0.22f, 0.45f, 0.55f), new Color(0.04f, 0.06f, 0.13f, 0)], Offsets = [0, 1] }
+                }
+            };
+            panel.AddChild(glow);
+            panel.MoveChild(glow, 0);
+            if (window.Frame.GetParent() is MarginContainer margin)
+                foreach (string edge in new[] { "left", "right" })
+                    margin.AddThemeConstantOverride($"margin_{edge}", Math.Max(24, ScaledWidth(40)));
+        }
         bool changed = false;
         dialog.PopupHide += () =>
         {
@@ -40,10 +140,42 @@ public partial class ProfilesScreen
                 Callable.From(() => context.ReturnToSelection()()).CallDeferred();
         };
 
-        var tabsRow = new HFlowContainer { Name = "ResourceTabs" };
-        tabsRow.AddThemeConstantOverride("h_separation", 6);
-        tabsRow.AddThemeConstantOverride("v_separation", 6);
-        window.Body.AddChild(tabsRow);
+        var details = _database.Metadata.GetDetails(game.Id);
+        string? displayPlatform = _database.Shelves.DisplayPlatform(game.Id);
+        string shownPlatform = displayPlatform ?? game.Platform;
+        var crumbs = ManagerText(T($"Cajas y manuales › {shownPlatform} › {game.Title}", $"Box art & manuals › {shownPlatform} › {game.Title}"),
+            13, ManagerMuted, bold: true, caps: true, name: "ResourceCrumbs");
+        window.Body.AddChild(crumbs);
+        window.Body.AddChild(ManagerText(game.Title, 44, bold: true, name: "ResourceTitle"));
+
+        // Tabs as cards with the current image, and the lock of the game at the right.
+        var tabsBar = new HBoxContainer { Name = "ResourceTabsBar" };
+        tabsBar.AddThemeConstantOverride("separation", 12);
+        window.Body.AddChild(tabsBar);
+        var tabsScroll = new ScrollContainer
+        {
+            Name = "ResourceTabsScroll", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            FollowFocus = true, CustomMinimumSize = new Vector2(0, ScaledWidth(66))
+        };
+        tabsBar.AddChild(tabsScroll);
+        var tabsRow = new HBoxContainer { Name = "ResourceTabs" };
+        tabsRow.AddThemeConstantOverride("separation", 10);
+        tabsScroll.AddChild(tabsRow);
+        var lockButton = new CheckButton
+        {
+            Name = "ResourceLock", Text = T("Bloquear este juego", "Lock this game"), ButtonPressed = _database.Resources.IsLocked(game.Id),
+            Icon = UniversalIcons.Get("lock", 22), CustomMinimumSize = new Vector2(ScaledWidth(230), ScaledWidth(58)),
+            TooltipText = T("Las descargas en cola y las importaciones en bloque no cambian sus imágenes; tus elecciones aquí, sí.",
+                "Queued downloads and bulk imports do not change its images; your choices here do.")
+        };
+        CardStyle(lockButton);
+        lockButton.Toggled += locked =>
+        {
+            _database.Resources.SetLocked(game.Id, locked);
+            GD.Print($"Resource manager: lock {(locked ? "on" : "off")}.");
+        };
+        tabsBar.AddChild(lockButton);
+
         var page = new VBoxContainer { Name = "ResourcePage", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         page.AddThemeConstantOverride("separation", 10);
         window.Body.AddChild(page);
@@ -52,6 +184,11 @@ public partial class ProfilesScreen
         int current = -1;
         var tabActions = new List<Action>();
         IReadOnlyList<ResourceTab> tabs = [];
+        // Results already found in this visit, per tab: flipping between tabs does not search again.
+        var found = new Dictionary<string, ArtworkSearchResult>(StringComparer.Ordinal);
+        var thumbnails = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+        Func<bool>? back = null;
+        _windowBack[dialog.GetInstanceId()] = () => back?.Invoke() ?? false;
 
         void BuildTabs(int keep)
         {
@@ -65,21 +202,34 @@ public partial class ProfilesScreen
             tabActions.Clear();
             var assignment = _database.PhysicalFormats.Assign(game);
             tabs = ResourceCatalog.Tabs(assignment);
-            for (int index = 0; index < tabs.Count; index++)
+            // The box and its media first, as on the shelf; then the rest.
+            bool Boxed(ResourceTab tab) => tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover
+                or ResourceKind.Interior or ResourceKind.Disc or ResourceKind.Manual or ResourceKind.Booklet;
+            var order = Enumerable.Range(0, tabs.Count).OrderBy(index => Boxed(tabs[index]) ? 0 : 1).ToArray();
+            if (tabs.Any(tab => tab.Kind == ResourceKind.FrontCover) && assignment.Format.Key != PhysicalFormats.CodeCardKey)
+                AddTab("ResourceTabSets", T("Conjuntos", "Sets"), UniversalIcons.Get("sets", 30), () => ShowSetsTab(), null);
+            foreach (int index in order)
             {
                 var tab = tabs[index];
-                AddTab($"ResourceTab{index}", tab.Name(_language), () => ShowResourceTab(GameTarget(profile, game, tab)));
+                var art = tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(game.Id, tab.Kind, tab.Slot);
+                AddTab($"ResourceTab{index}", tab.Name(_language), art, () => ShowResourceTab(GameTarget(tab)), tab.Kind);
             }
             var albums = _database.Music.GameAlbums(game.Id);
             if (albums.Count > 0)
-                AddTab("ResourceTabSoundtrack", T("Banda sonora", "Soundtrack"), () => ShowSoundtrackTab(albums));
-            AddTab("ResourceTabFormat", T("Formato y estante", "Format and shelf"), ShowFormatTab);
+                AddTab("ResourceTabSoundtrack", T("Banda sonora", "Soundtrack"), UniversalIcons.Get("music", 30), () => ShowSoundtrackTab(albums), null);
+            AddTab("ResourceTabFormat", T("Formato y estante", "Format and shelf"), UniversalIcons.Get("shelf", 30), ShowFormatTab, null);
             Select(Math.Clamp(keep, 0, tabButtons.Count - 1));
         }
 
-        void AddTab(string name, string text, Action open)
+        void AddTab(string name, string text, Texture2D? art, Action open, ResourceKind? kind)
         {
-            var button = new Button { Name = name, Text = text, ToggleMode = true, ButtonGroup = group };
+            var button = new Button
+            {
+                Name = name, Text = text, ToggleMode = true, ButtonGroup = group, Alignment = HorizontalAlignment.Left,
+                CustomMinimumSize = new Vector2(ScaledWidth(kind is null ? 150 : 170), ScaledWidth(58)), ExpandIcon = false,
+                Icon = art is null ? null : ThumbnailIcon(art, ScaledWidth(40)), AccessibilityName = text
+            };
+            CardStyle(button, 10, toggle: true);
             int index = tabButtons.Count;
             button.Pressed += () => Select(index);
             tabsRow.AddChild(button);
@@ -92,6 +242,7 @@ public partial class ProfilesScreen
             if (index < 0 || index >= tabButtons.Count)
                 return;
             current = index;
+            back = null;
             // Without signals the button group does not release the others, so each tab is set here.
             for (int other = 0; other < tabButtons.Count; other++)
                 tabButtons[other].SetPressedNoSignal(other == index);
@@ -103,9 +254,16 @@ public partial class ProfilesScreen
             tabActions[index]();
         }
 
-        // LB / RB (and Page Up / Page Down) change tab, as in the PS5 pickers.
+        // LB / RB (and Page Up / Page Down) change tab, as in the PS5 pickers; F goes to the filters.
         dialog.WindowInput += input =>
         {
+            if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F } && dialog.GuiGetFocusOwner() is not LineEdit
+                && page.FindChild("ResourceRegionFilter", true, false) is Control filters && filters.IsVisibleInTree())
+            {
+                dialog.SetInputAsHandled();
+                filters.GrabFocus();
+                return;
+            }
             int step = input switch
             {
                 InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } => -1,
@@ -121,16 +279,18 @@ public partial class ProfilesScreen
             tabButtons[current].GrabFocus();
         };
 
-        ManagerTarget GameTarget(LauncherProfile owner, GameEntry entry, ResourceTab tab)
+        ArtworkQuery QueryFor(string part) => new(game.Title, shownPlatform, game.SteamAppId, Part: part,
+            OtherPlatform: displayPlatform is null ? "" : game.Platform, Region: details.Region);
+
+        ManagerTarget GameTarget(ResourceTab tab)
         {
-            bool HasOwn() => _database.Resources.List(entry.Id).Any(item => item.Kind == tab.Kind && item.Slot == tab.Slot);
+            bool HasOwn() => _database.Resources.List(game.Id).Any(item => item.Kind == tab.Kind && item.Slot == tab.Slot);
             string? note = tab.Kind == ResourceKind.Disc && tab.Slot > 0 && !HasOwn()
                 ? T("Sin etiqueta propia: usa la del disco 1.", "No label of its own: it uses disc 1's.") : null;
-            return new ManagerTarget(tab.Name(_language), ArtworkRequest.For(tab.Kind), tab.Aspect, tab.Round,
-                new ArtworkQuery(entry.Title, entry.Platform, entry.SteamAppId),
-                () => tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(entry.Id, tab.Kind, tab.Slot),
+            return new ManagerTarget(tab.Name(_language), ArtworkRequest.For(tab.Kind), tab.Aspect, tab.Round, QueryFor(SearchPart(tab)),
+                () => tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(game.Id, tab.Kind, tab.Slot),
                 HasOwn,
-                (name, input, source) =>
+                (name, input, source, origin) =>
                 {
                     if (tab.Kind == ResourceKind.Screenshot)
                     {
@@ -139,13 +299,15 @@ public partial class ProfilesScreen
                         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                         using (var output = File.Create(file))
                             input.CopyTo(output);
-                        try { _database.Resources.Import(entry.Id, tab.Kind, file); }
+                        try { _database.Resources.Import(game.Id, tab.Kind, file); }
                         finally { File.Delete(file); }
                     }
                     else
-                        _database.Resources.ImportAt(entry.Id, tab.Kind, tab.Slot, name, input, source);
+                        _database.Resources.ImportAt(game.Id, tab.Kind, tab.Slot, name, input, source, origin);
                 },
-                () => _database.Resources.Remove(entry.Id, tab.Kind, tab.Slot), note);
+                () => _database.Resources.Remove(game.Id, tab.Kind, tab.Slot),
+                () => _database.Resources.Origin(game.Id, tab.Kind, tab.Slot), note,
+                tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover);
         }
 
         void ShowSoundtrackTab(IReadOnlyList<MusicAlbum> albums)
@@ -162,6 +324,7 @@ public partial class ProfilesScreen
                 {
                     var button = new Button { Name = $"ResourceAlbum{count++}", ToggleMode = true, ButtonGroup = subGroup,
                         Text = T($"{album.Title} · {spanish}", $"{album.Title} · {english}") };
+                    CardStyle(button, 10, toggle: true);
                     sub.AddChild(button);
                     button.Pressed += () =>
                     {
@@ -184,7 +347,7 @@ public partial class ProfilesScreen
             return new ManagerTarget(album.Title, ArtworkRequest.ForAlbum(art), 1, false, new ArtworkQuery(album.Title, Artist: album.Artist),
                 () => Stored() is { } media && _database.GridMedia.PathOf(media) is { } path ? LoadLocalTexture(path) : null,
                 () => Stored() is not null,
-                (name, input, _) =>
+                (name, input, _, _) =>
                 {
                     string file = Path.Combine(_dataDirectory, "cache", "artwork", Guid.NewGuid().ToString("N") + Path.GetExtension(name));
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -193,123 +356,235 @@ public partial class ProfilesScreen
                     try { _database.Music.SetArt(album.Id, art, file); }
                     finally { File.Delete(file); }
                 },
-                () => _database.Music.SetArt(album.Id, art, null));
+                () => _database.Music.SetArt(album.Id, art, null), () => null);
         }
+
+        // ---- The left card: what the game wears now ----
+
+        (VBoxContainer Card, Action Refresh, AspectRatioContainer Frame) CurrentCard(ManagerTarget target, Container into)
+        {
+            var card = new PanelContainer { Name = "ResourceCurrentCard", CustomMinimumSize = new Vector2(ScaledWidth(360), 0),
+                SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            card.AddThemeStyleboxOverride("panel", Rounded(new Color(1, 1, 1, 0.035f), 16, ManagerCardBorder, 1, Math.Max(18, ScaledWidth(22))));
+            into.AddChild(card);
+            var body = new VBoxContainer { Name = "ResourceCurrentColumn" };
+            body.AddThemeConstantOverride("separation", 10);
+            card.AddChild(body);
+            body.AddChild(ManagerText(target.OnShelf ? T("En tu estante", "On your shelf") : T("En uso", "In use"), 13, ManagerMuted, bold: true, caps: true));
+            var frame = ArtFrame("ResourceCurrent", target.Aspect, ScaledWidth(target.Round || target.Aspect <= 1.2f ? 300 : 320));
+            frame.Box.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            body.AddChild(frame.Box);
+            var caption = ManagerText("", 21, bold: true, name: "ResourceCurrentCaption");
+            caption.HorizontalAlignment = HorizontalAlignment.Center;
+            body.AddChild(caption);
+            var info = ManagerText("", 14, ManagerMuted, name: "ResourceCurrentInfo");
+            info.HorizontalAlignment = HorizontalAlignment.Center;
+            body.AddChild(info);
+
+            void Refresh()
+            {
+                var texture = target.Current();
+                frame.Picture.Texture = texture;
+                bool has = target.HasCurrent();
+                var origin = target.Origin();
+                string size = texture is null ? "" : $"{texture.GetWidth()} × {texture.GetHeight()}";
+                string provider = origin is null ? "" : ArtworkProviders.Find(origin.Provider)?.Name ?? origin.Provider;
+                caption.Text = !has ? T("Sin imagen", "No image") : origin is { Label.Length: > 0 } ? origin.Label : T("Imagen propia", "Your own image");
+                string where = origin is null ? size : T($"{size} de {provider}", $"{size} from {provider}");
+                string locked = _database.Resources.IsLocked(game.Id)
+                    ? T(" Juego bloqueado: las descargas automáticas no la cambian.", " Game locked: automatic downloads leave it.") : "";
+                info.Text = target.Note ?? (has
+                    ? T($"{where}. En uso: tu elección.{locked}", $"{where}. In use: your pick.{locked}")
+                    : T("Elige una versión a la derecha o usa un archivo tuyo.", "Choose a version on the right or use your own file."));
+            }
+            Refresh();
+            return (body, Refresh, frame.Box);
+        }
+
+        /// <summary>The spines of the games beside this one on its shelf, this one in the middle (the reference's «next to its neighbours»).</summary>
+        void Neighbours(VBoxContainer body)
+        {
+            var row = _database.Shelves.Rows(profile.Id).FirstOrDefault(item => item.Games.Any(entry => entry.Id == game.Id));
+            if (row is null)
+                return;
+            int at = row.Games.ToList().FindIndex(entry => entry.Id == game.Id);
+            body.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+            var spines = new HBoxContainer { Name = "ResourceNeighbours", Alignment = BoxContainer.AlignmentMode.Center };
+            spines.AddThemeConstantOverride("separation", 4);
+            body.AddChild(spines);
+            float aspect = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game)).FirstOrDefault(tab => tab.Kind == ResourceKind.Spine)?.Aspect ?? 0.1f;
+            for (int index = Math.Max(0, at - 2); index <= Math.Min(row.Games.Count - 1, at + 2); index++)
+            {
+                var neighbour = row.Games[index];
+                var spine = ArtFrame($"ResourceNeighbour{index - at}", aspect, ScaledWidth(index == at ? 230 : 200));
+                spine.Box.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
+                spine.Picture.Texture = LoadPresentationArt(neighbour.Id, ResourceKind.Spine);
+                if (index == at && spine.Box.GetNode<Panel>("Backdrop") is { } backdrop)
+                    backdrop.AddThemeStyleboxOverride("panel", Rounded(new Color(1, 1, 1, 0.12f), 4, Colors.White, 2));
+                spine.Box.Modulate = index == at ? Colors.White : new Color(1, 1, 1, 0.55f);
+                spine.Box.TooltipText = neighbour.Title;
+                spines.AddChild(spine.Box);
+            }
+            var label = ManagerText(T("Junto a sus vecinos", "Next to its neighbours"), 12, ManagerMuted, bold: true, caps: true);
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            body.AddChild(label);
+        }
+
+        // ---- A resource: its versions from the providers ----
 
         void ShowResourceTab(ManagerTarget target, Container? into = null)
         {
             into ??= page;
             var columns = new HBoxContainer { Name = "ResourceColumns", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-            columns.AddThemeConstantOverride("separation", 18);
+            columns.AddThemeConstantOverride("separation", Math.Max(20, ScaledWidth(28)));
             into.AddChild(columns);
-
-            // Left: what the game has now.
-            var left = new VBoxContainer { Name = "ResourceCurrentColumn", CustomMinimumSize = new Vector2(ScaledWidth(300), 0) };
-            columns.AddChild(left);
-            left.AddChild(new Label { Text = T("Actual", "Current"), ThemeTypeVariation = "UniversalHeader" });
-            var currentFrame = ArtFrame("ResourceCurrent", target.Aspect, ScaledWidth(target.Round || target.Aspect <= 1.2f ? 230 : 280));
-            left.AddChild(currentFrame.Box);
-            var currentInfo = new Label { Name = "ResourceCurrentInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            left.AddChild(currentInfo);
-            var path = new LineEdit { Name = "ResourceLocalPath", PlaceholderText = T("Archivo local", "Local file"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            left.AddChild(path);
-            var localRow = new HBoxContainer();
-            left.AddChild(localRow);
-            var browse = new Button { Name = "ResourceBrowse", Text = T("Explorar…", "Browse…") };
+            var (left, refreshCurrent, _) = CurrentCard(target, columns);
             bool music = target.Request.Kind == ResourceKind.Music;
             bool manual = target.Request.Kind == ResourceKind.Manual;
+
+            // Your own file, removing, and the older tools (edit, split, Steam, HTTPS link).
+            var path = new LineEdit { Name = "ResourceLocalPath", PlaceholderText = T("Archivo de tu equipo", "File on your computer"),
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            left.AddChild(path);
+            var localRow = new HBoxContainer();
+            localRow.AddThemeConstantOverride("separation", 8);
+            left.AddChild(localRow);
+            var browse = new Button { Name = "ResourceBrowse", Text = T("Explorar…", "Browse…"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false,
                 music ? "*.flac,*.wav,*.mp3,*.ogg,*.m4a,*.aac" : manual ? "*.pdf,*.cbz,*.png,*.jpg,*.jpeg,*.webp" : "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif",
                 music ? T("Audio", "Audio") : T("Imágenes", "Images"));
+            var useLocal = new Button { Name = "ResourceUseLocal", Text = T("Usar este archivo", "Use this file"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             localRow.AddChild(browse);
-            var useLocal = new Button { Name = "ResourceUseLocal", Text = T("Usar este archivo", "Use this file") };
             localRow.AddChild(useLocal);
-            var remove = new Button { Name = "ResourceRemove", Text = T("Quitar", "Remove") };
-            left.AddChild(remove);
-            var tools = new Button { Name = "ResourceTools", Text = T("Editar, dividir y más…", "Edit, split and more…"), Visible = target.Request.Kind is not null };
-            left.AddChild(tools);
+            var toolsRow = new HBoxContainer();
+            toolsRow.AddThemeConstantOverride("separation", 8);
+            left.AddChild(toolsRow);
+            var remove = new Button { Name = "ResourceRemove", Text = T("Quitar", "Remove"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var tools = new Button { Name = "ResourceTools", Text = T("Editar, dividir…", "Edit, split…"), Visible = target.Request.Kind is not null,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            toolsRow.AddChild(remove);
+            toolsRow.AddChild(tools);
+            foreach (var button in new[] { browse, useLocal, remove, tools })
+                CardStyle(button, 10);
+            if (target.OnShelf)
+                Neighbours(left);
 
-            // Right: search, results and the preview that compares.
+            // Right: the versions.
             var right = new VBoxContainer { Name = "ResourceSearchColumn", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            right.AddThemeConstantOverride("separation", 10);
             columns.AddChild(right);
-            var searchRow = new HBoxContainer();
-            right.AddChild(searchRow);
-            var provider = new OptionButton { Name = "ResourceProvider", AccessibilityName = T("Proveedor", "Provider") };
+            var head = new HBoxContainer();
+            right.AddChild(head);
+            var section = ManagerText(target.Name, 28, bold: true, name: "ResourceSection");
+            section.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            head.AddChild(section);
+            var counter = ManagerText("", 14, ManagerMuted, name: "ResourceCounter");
+            counter.AutowrapMode = TextServer.AutowrapMode.Off;
+            counter.HorizontalAlignment = HorizontalAlignment.Right;
+            counter.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            head.AddChild(counter);
+
+            var filters = new HBoxContainer { Name = "ResourceFilters" };
+            filters.AddThemeConstantOverride("separation", 8);
+            right.AddChild(filters);
+            OptionButton Chip(string name, string accessible)
+            {
+                var chip = new OptionButton { Name = name, AccessibilityName = accessible, FitToLongestItem = false };
+                chip.AddThemeStyleboxOverride("normal", Rounded(new Color(1, 1, 1, 0.07f), 999, ManagerCardBorder, 1, 6));
+                chip.AddThemeStyleboxOverride("hover", Rounded(new Color(1, 1, 1, 0.12f), 999, ManagerCardBorder, 1, 6));
+                var focus = Rounded(Colors.Transparent, 999, Colors.White, 2);
+                focus.DrawCenter = false;
+                chip.AddThemeStyleboxOverride("focus", focus);
+                filters.AddChild(chip);
+                return chip;
+            }
+            var regionFilter = Chip("ResourceRegionFilter", T("Región", "Region"));
+            var typeFilter = Chip("ResourceTypeFilter", T("Tipo", "Type"));
+            var provider = Chip("ResourceProvider", T("Proveedor", "Provider"));
             var usable = _database.Providers.Enabled().Where(item => item.Supports(target.Request)).ToArray();
-            provider.AddItem(T("Todos, por prioridad", "All, by priority"));
+            provider.AddItem(T("Proveedor: todos", "Provider: all"));
             foreach (var item in usable)
                 provider.AddItem(item.Name);
-            searchRow.AddChild(provider);
             var query = new LineEdit { Name = "ResourceQuery", Text = target.Query.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 AccessibilityName = T("Buscar", "Search") };
-            searchRow.AddChild(query);
-            searchRow.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
+            filters.AddChild(query);
+            filters.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
             var search = new Button { Name = "ResourceSearch", Text = T("Buscar", "Search"), Disabled = usable.Length == 0 };
-            searchRow.AddChild(search);
-            var providersButton = new Button { Name = "ResourceProvidersButton", Text = T("Proveedores…", "Providers…") };
-            searchRow.AddChild(providersButton);
-            var status = new Label { Name = "ResourceStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = usable.Length == 0 && !music
-                    ? T("Ningún proveedor activo ofrece este recurso. Puedes usar un archivo local.", "No active provider offers this resource. You can use a local file.")
-                    : music ? T("La música se añade desde un archivo local.", "Music is added from a local file.") : "" };
+            CardStyle(search, 999);
+            filters.AddChild(search);
+            var status = ManagerText(usable.Length == 0 && !music
+                    ? T("Ningún proveedor activo ofrece este recurso. Puedes usar un archivo tuyo.", "No active provider offers this resource. You can use your own file.")
+                    : music ? T("La música se añade desde un archivo de tu equipo.", "Music is added from a file on your computer.") : "",
+                13, ManagerMuted, name: "ResourceStatus");
             right.AddChild(status);
+
             var resultsScroll = new ScrollContainer { Name = "ResourceResultsScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 CustomMinimumSize = new Vector2(0, ScaledWidth(300)), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
             right.AddChild(resultsScroll);
-            int cell = target.Round || target.Aspect <= 1.2f ? ScaledWidth(170) : ScaledWidth(230);
-            var results = new GridContainer { Name = "ResourceResults", Columns = Math.Max(2, ScaledWidth(700) / (cell + 18)),
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            results.AddThemeConstantOverride("h_separation", 10);
-            results.AddThemeConstantOverride("v_separation", 10);
-            resultsScroll.AddChild(results);
-            // As many columns as fit the space left by the current image.
+            int cell = target.Aspect < 0.4f ? ScaledWidth(150) : target.Round || target.Aspect <= 1.2f ? ScaledWidth(250) : ScaledWidth(330);
+            // The picture fits the card: as wide as the card for landscape shapes, as tall as allowed for portrait ones.
+            int inner = cell - 20;
+            int pictureLongest = target.Aspect >= 1 ? inner : Math.Min(ScaledWidth(300), (int)(inner / Math.Max(0.05f, target.Aspect)));
+            var results = new GridContainer { Name = "ResourceResults", Columns = 4, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            results.AddThemeConstantOverride("h_separation", 16);
+            results.AddThemeConstantOverride("v_separation", 16);
+            var resultsMargin = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            foreach (string edge in new[] { "left", "top", "right", "bottom" })
+                resultsMargin.AddThemeConstantOverride($"margin_{edge}", 6);
+            resultsMargin.AddChild(results);
+            resultsScroll.AddChild(resultsMargin);
+            // As many columns as fit the space beside the current image.
             resultsScroll.Resized += () =>
             {
-                int fit = Math.Max(1, (int)((resultsScroll.Size.X - 16) / (cell + 18)));
+                int fit = Math.Max(1, (int)((resultsScroll.Size.X - 20) / (cell + 16)));
                 if (fit != results.Columns)
                     results.Columns = fit;
             };
 
+            // The enlarged preview that compares, over the results.
             var preview = new VBoxContainer { Name = "ResourcePreview", Visible = false, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            preview.AddThemeConstantOverride("separation", 12);
             right.AddChild(preview);
-            var compare = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            compare.AddThemeConstantOverride("separation", 24);
+            var compare = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            compare.AddThemeConstantOverride("separation", 36);
             preview.AddChild(compare);
             var before = new VBoxContainer();
-            before.AddChild(new Label { Text = T("Actual", "Current"), HorizontalAlignment = HorizontalAlignment.Center });
-            var beforeFrame = ArtFrame("ResourceCompareCurrent", target.Aspect, ScaledWidth(300));
+            before.AddChild(ManagerText(T("Actual", "Current"), 13, ManagerMuted, bold: true, caps: true));
+            var beforeFrame = ArtFrame("ResourceCompareCurrent", target.Aspect, ScaledWidth(380));
             before.AddChild(beforeFrame.Box);
             compare.AddChild(before);
             var after = new VBoxContainer();
-            after.AddChild(new Label { Text = T("Nuevo", "New"), HorizontalAlignment = HorizontalAlignment.Center });
-            var afterFrame = ArtFrame("ResourceCompareNew", target.Aspect, ScaledWidth(300));
+            after.AddChild(ManagerText(T("Nuevo", "New"), 13, ManagerMuted, bold: true, caps: true));
+            var afterFrame = ArtFrame("ResourceCompareNew", target.Aspect, ScaledWidth(380));
             after.AddChild(afterFrame.Box);
             compare.AddChild(after);
-            var details = new Label { Name = "ResourcePreviewInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            preview.AddChild(details);
-            var previewActions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
+            var previewInfo = ManagerText("", 15, name: "ResourcePreviewInfo");
+            previewInfo.HorizontalAlignment = HorizontalAlignment.Center;
+            preview.AddChild(previewInfo);
+            var previewActions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            previewActions.AddThemeConstantOverride("separation", 10);
             preview.AddChild(previewActions);
             var sourcePage = new Button { Name = "ResourceSourcePage", Text = T("Ver origen", "View source") };
-            var back = new Button { Name = "ResourcePreviewBack", Text = T("Volver a los resultados", "Back to results") };
-            var use = new Button { Name = "ResourceUse", Text = T("Usar", "Use") };
-            previewActions.AddChild(sourcePage);
-            previewActions.AddChild(back);
-            previewActions.AddChild(use);
+            var backButton = new Button { Name = "ResourcePreviewBack", Text = T("Volver a las versiones", "Back to the versions") };
+            var use = new Button { Name = "ResourceUse", Text = T("Usar esta", "Use this one") };
+            foreach (var button in new[] { sourcePage, backButton, use })
+            {
+                CardStyle(button, 999);
+                previewActions.AddChild(button);
+            }
 
             ArtworkCandidate? chosen = null;
             (byte[] Bytes, string Extension, string Name)? pending = null;
             Button? lastResult = null;
             int searchGeneration = 0;
+            ArtworkSearchResult? shown = null;
+            string key = $"{target.Name}|{target.Request.Kind}|{target.Request.Music}";
 
             void RefreshCurrent()
             {
-                var texture = target.Current();
-                currentFrame.Picture.Texture = texture;
-                beforeFrame.Picture.Texture = texture;
-                bool has = target.HasCurrent();
-                remove.Disabled = !has || target.Remove is null;
-                currentInfo.Text = has ? (target.Note ?? (texture is null && music ? T("Tiene música.", "Has music.") : ""))
-                    : target.Note ?? T("Sin recurso.", "No resource.");
+                refreshCurrent();
+                beforeFrame.Picture.Texture = target.Current();
+                remove.Disabled = !target.HasCurrent() || target.Remove is null;
             }
             RefreshCurrent();
 
@@ -317,76 +592,126 @@ public partial class ProfilesScreen
             {
                 afterFrame.Picture.Texture = texture;
                 beforeFrame.Picture.Texture = target.Current();
-                details.Text = info;
+                previewInfo.Text = info;
                 sourcePage.Visible = source is not null;
                 sourcePage.SetMeta("uri", source?.AbsoluteUri ?? "");
                 resultsScroll.Visible = false;
+                filters.Visible = false;
                 preview.Visible = true;
                 use.Disabled = pending is null;
                 use.GrabFocus();
+                back = () =>
+                {
+                    HidePreview();
+                    return true;
+                };
             }
 
             void HidePreview()
             {
                 preview.Visible = false;
                 resultsScroll.Visible = true;
+                filters.Visible = true;
                 pending = null;
                 chosen = null;
-                if (lastResult is not null && IsInstanceValid(lastResult))
+                back = null;
+                if (lastResult is not null && IsInstanceValid(lastResult) && lastResult.IsVisibleInTree())
                     lastResult.GrabFocus();
                 else
                     search.GrabFocus();
             }
-            back.Pressed += HidePreview;
+            backButton.Pressed += HidePreview;
             sourcePage.Pressed += () =>
             {
                 if (ArtworkProviders.Https(sourcePage.GetMeta("uri").AsString()) is { } uri)
                     OS.ShellOpen(uri.AbsoluteUri);
             };
 
-            async void RunSearch()
+            async void RunSearch(bool focusResults)
             {
                 int generation = ++searchGeneration;
-                foreach (var child in results.GetChildren())
-                    child.QueueFree();
                 var providers = provider.Selected <= 0 ? usable : [usable[provider.Selected - 1]];
                 var terms = target.Query with { Title = query.Text.Trim().Length > 0 ? query.Text.Trim() : target.Query.Title };
                 status.Text = T("Buscando…", "Searching…");
                 search.Disabled = true;
-                ArtworkSearchResult found;
+                ArtworkSearchResult result;
                 try
                 {
-                    found = _artworkSearchOverride is { } fake ? fake(terms, target.Request)
-                        : await ArtworkProviders.SearchAsync(DownloadClient, providers, terms, target.Request, _database.Credentials.Get);
+                    result = _artworkSearchOverride is { } fake ? fake(terms, target.Request)
+                        : await ArtworkProviders.SearchAsync(DownloadClient, providers, terms, target.Request, _database.Credentials.Get,
+                            launchBox: _database.LaunchBox);
                 }
                 catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException)
                 {
-                    found = new ArtworkSearchResult([], []);
+                    result = new ArtworkSearchResult([], []);
                 }
                 if (!IsInstanceValid(results) || generation != searchGeneration)
                     return;
                 search.Disabled = false;
-                status.Text = Summary(found);
+                found[key] = result;
+                Show(result, focusResults);
+            }
+
+            // The region and type filters only narrow what was found.
+            void Show(ArtworkSearchResult result, bool focusResults)
+            {
+                shown = result;
+                status.Text = Summary(result);
+                string Region(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : "";
+                var regions = result.Candidates.Select(Region).Where(text => text.Length > 0).Distinct().OrderBy(text => text).ToList();
+                string pickedRegion = regionFilter.Selected > 0 ? regionFilter.GetItemText(regionFilter.Selected) : "";
+                regionFilter.Clear();
+                regionFilter.AddItem(T("Región: todas", "Region: all"));
+                foreach (string region in regions)
+                    regionFilter.AddItem(region);
+                regionFilter.Select(Math.Max(0, regions.IndexOf(pickedRegion) + 1));
+                var variants = result.Candidates.Select(item => item.Variant).Where(item => item != ArtworkVariant.Unknown).Distinct().OrderBy(item => item).ToList();
+                var pickedVariant = typeFilter.Selected > 0 ? (ArtworkVariant?)typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
+                typeFilter.Clear();
+                typeFilter.AddItem(T("Tipo: todos", "Type: all"));
+                typeFilter.SetItemMetadata(0, -1);
+                foreach (var variant in variants)
+                {
+                    typeFilter.AddItem(VariantName(variant));
+                    typeFilter.SetItemMetadata(typeFilter.ItemCount - 1, (int)variant);
+                }
+                typeFilter.Select(pickedVariant is { } wanted ? Math.Max(0, variants.IndexOf(wanted) + 1) : 0);
+                Render(focusResults);
+            }
+
+            void Render(bool focusResults)
+            {
+                foreach (var child in results.GetChildren())
+                {
+                    results.RemoveChild(child);
+                    child.QueueFree();
+                }
+                if (shown is null)
+                    return;
+                string region = regionFilter.Selected > 0 ? regionFilter.GetItemText(regionFilter.Selected) : "";
+                var variant = typeFilter.Selected > 0 ? (ArtworkVariant?)typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
+                var list = shown.Candidates.Where(item => (region.Length == 0 || item.Provider == "launchbox" && RegionName(item.Region) == region)
+                    && (variant is null || item.Variant == variant)).ToArray();
+                string inUse = target.Origin()?.Image ?? "";
+                counter.Text = list.Length == 0 ? "" : T($"{list.Length} {(list.Length == 1 ? "versión" : "versiones")} · la mejor coincidencia primero",
+                    $"{list.Length} {(list.Length == 1 ? "version" : "versions")} · best match first");
                 int index = 0;
                 Button? first = null;
-                foreach (var candidate in found.Candidates)
+                foreach (var candidate in list)
                 {
-                    var frame = ArtFrame($"ResourceResultArt{index}", target.Aspect, cell);
-                    var button = new Button { Name = $"ResourceResult{index++}", CustomMinimumSize = frame.Box.CustomMinimumSize + new Vector2(8, 8),
-                        TooltipText = candidate.Title, AccessibilityName = candidate.Title };
-                    frame.Box.MouseFilter = Control.MouseFilterEnum.Ignore;
-                    frame.Picture.MouseFilter = Control.MouseFilterEnum.Ignore;
-                    frame.Box.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect, Control.LayoutPresetMode.KeepSize, 4);
-                    button.AddChild(frame.Box);
-                    results.AddChild(button);
-                    first ??= button;
+                    var card = ResultCard(candidate, index, target.Aspect, cell, pictureLongest, index == 0 && region.Length == 0 && variant is null,
+                        candidate.Image.AbsoluteUri == inUse);
+                    results.AddChild(card.Button);
+                    first ??= card.Button;
                     var item = candidate;
+                    var button = card.Button;
+                    var picture = card.Picture;
                     button.Pressed += async () =>
                     {
                         lastResult = button;
                         chosen = item;
                         pending = null;
-                        ShowPreview(frame.Picture.Texture, T("Descargando la imagen completa…", "Downloading the full image…"), item.Page);
+                        ShowPreview(picture.Texture, T("Descargando la imagen completa…", "Downloading the full image…"), item.Page);
                         try
                         {
                             var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(item, false)
@@ -395,46 +720,62 @@ public partial class ProfilesScreen
                                 return;
                             using var image = DecodePresentationImage(new PresentationImage(extension, bytes));
                             pending = (bytes, extension, $"{item.Provider}-{Guid.NewGuid():N}"[..24] + extension);
-                            afterFrame.Picture.Texture = image is null ? frame.Picture.Texture : ImageTexture.CreateFromImage(image);
-                            details.Text = CandidateInfo(item, image);
+                            afterFrame.Picture.Texture = image is null ? picture.Texture : ImageTexture.CreateFromImage(image);
+                            previewInfo.Text = CandidateInfo(item, image);
                             use.Disabled = false;
                         }
                         catch (Exception error) when (error is HttpRequestException or InvalidDataException or ArgumentException
                             or TaskCanceledException or UnauthorizedAccessException or MetadataThrottledException)
                         {
-                            if (IsInstanceValid(details))
-                                details.Text = T("No se pudo descargar la imagen. Prueba con otra o más tarde.", "Could not download the image. Try another or later.");
+                            if (IsInstanceValid(previewInfo))
+                                previewInfo.Text = T("No se pudo descargar la imagen. Prueba con otra o más tarde.", "Could not download the image. Try another or later.");
                         }
                     };
-                    LoadThumbnail(candidate, frame.Picture, generation);
+                    LoadThumbnail(candidate, picture, card.Quality, searchGeneration);
+                    index++;
                 }
-                if (first is not null)
+                if (focusResults && first is not null)
                     first.GrabFocus();
             }
+            regionFilter.ItemSelected += _ => Render(false);
+            typeFilter.ItemSelected += _ => Render(false);
 
-            async void LoadThumbnail(ArtworkCandidate candidate, TextureRect picture, int generation)
+            async void LoadThumbnail(ArtworkCandidate candidate, TextureRect picture, Control quality, int generation)
             {
+                string cacheKey = candidate.Thumbnail.AbsoluteUri;
+                if (thumbnails.TryGetValue(cacheKey, out var cached))
+                {
+                    picture.Texture = cached;
+                    SetQuality(quality, candidate, cached.HasMeta("full") ? cached.GetMeta("full").AsVector2I() : default);
+                    return;
+                }
                 try
                 {
                     var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(candidate, true)
                         : await ArtworkProviders.DownloadAsync(DownloadClient, candidate, thumbnail: true);
-                    if (!IsInstanceValid(picture) || generation != searchGeneration)
+                    if (!IsInstanceValid(picture))
                         return;
                     using var image = DecodePresentationImage(new PresentationImage(extension, bytes));
-                    if (image is not null)
-                    {
-                        int longest = Math.Max(image.GetWidth(), image.GetHeight());
-                        if (longest > 512)
-                            image.Resize(Math.Max(1, image.GetWidth() * 512 / longest), Math.Max(1, image.GetHeight() * 512 / longest), Image.Interpolation.Bilinear);
-                        picture.Texture = ImageTexture.CreateFromImage(image);
-                    }
+                    if (image is null)
+                        return;
+                    // The thumbnail of LaunchBox is the image itself: its size tells the quality.
+                    var full = candidate.Thumbnail == candidate.Image ? new Vector2I(image.GetWidth(), image.GetHeight()) : default;
+                    int longest = Math.Max(image.GetWidth(), image.GetHeight());
+                    if (longest > 512)
+                        image.Resize(Math.Max(1, image.GetWidth() * 512 / longest), Math.Max(1, image.GetHeight() * 512 / longest), Image.Interpolation.Bilinear);
+                    var texture = ImageTexture.CreateFromImage(image);
+                    texture.SetMeta("full", full);
+                    thumbnails[cacheKey] = texture;
+                    picture.Texture = texture;
+                    SetQuality(quality, candidate, full);
                 }
                 catch (Exception error) when (error is HttpRequestException or InvalidDataException or ArgumentException
                     or TaskCanceledException or UnauthorizedAccessException or MetadataThrottledException) { }
             }
 
-            search.Pressed += RunSearch;
-            query.TextSubmitted += _ => RunSearch();
+            search.Pressed += () => RunSearch(true);
+            query.TextSubmitted += _ => RunSearch(true);
+            provider.ItemSelected += _ => RunSearch(false);
 
             useLocal.Pressed += () =>
             {
@@ -452,7 +793,7 @@ public partial class ProfilesScreen
                 if (music || manual && Path.GetExtension(file).ToLowerInvariant() is ".pdf" or ".cbz")
                 {
                     // Not an image: nothing to compare, only the confirmation when it replaces one.
-                    Apply(() => { using var input = File.OpenRead(file); target.Store(Path.GetFileName(file), input, null); });
+                    Apply(() => { using var input = File.OpenRead(file); target.Store(Path.GetFileName(file), input, null, null); });
                     return;
                 }
                 byte[] bytes = File.ReadAllBytes(file);
@@ -462,7 +803,7 @@ public partial class ProfilesScreen
                 chosen = null;
                 lastResult = useLocal;
                 ShowPreview(image is null ? null : ImageTexture.CreateFromImage(image),
-                    T($"Archivo local: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}", $"Local file: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}"), null);
+                    T($"Archivo de tu equipo: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}", $"File on your computer: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}"), null);
             };
 
             use.Pressed += () =>
@@ -470,7 +811,8 @@ public partial class ProfilesScreen
                 if (pending is not { } ready)
                     return;
                 string? commons = chosen is { Provider: "commons", Page: { } page } ? page.AbsoluteUri : null;
-                Apply(() => { using var input = new MemoryStream(ready.Bytes); target.Store(ready.Name, input, commons); });
+                var origin = chosen is { } item ? new ResourceOrigin(item.Provider, item.Image.AbsoluteUri, CandidateLabel(item)) : null;
+                Apply(() => { using var input = new MemoryStream(ready.Bytes); target.Store(ready.Name, input, commons, origin); });
             };
 
             void Apply(Action store)
@@ -494,8 +836,10 @@ public partial class ProfilesScreen
                     if (!IsInstanceValid(preview))
                         return;
                     RefreshCurrent();
+                    RefreshTabIcon();
                     if (preview.Visible)
                         HidePreview();
+                    Render(false);
                 }
                 // Replacing asks first; filling an empty place does not.
                 if (target.HasCurrent())
@@ -516,8 +860,11 @@ public partial class ProfilesScreen
                     {
                         removal();
                         changed = true;
-                        if (IsInstanceValid(currentInfo))
+                        if (IsInstanceValid(remove))
+                        {
                             RefreshCurrent();
+                            RefreshTabIcon();
+                        }
                     }, remove);
             };
 
@@ -528,25 +875,213 @@ public partial class ProfilesScreen
                 ShowResources(profile, game, context.ReturnToSelection(), target.Request.Kind);
             };
 
-            providersButton.Pressed += () => ShowProviderSettings(providersButton, () =>
-            {
-                if (IsInstanceValid(page))
-                    Select(current);
-            });
+            // The versions appear at once: the search starts by itself (once per tab in this visit).
+            if (found.TryGetValue(key, out var earlier))
+                Show(earlier, false);
+            else if (usable.Length > 0 && !music)
+                Callable.From(() =>
+                {
+                    if (IsInstanceValid(results))
+                        RunSearch(false);
+                }).CallDeferred();
+        }
 
-            (usable.Length > 0 ? search : (Control)browse).GrabFocus();
-            if (usable.Length > 0 && _artworkSearchOverride is null && !music)
-                status.Text = T("Pulsa Buscar para consultar los proveedores en orden de prioridad.", "Press Search to query the providers in priority order.");
+        void RefreshTabIcon()
+        {
+            if (current < 0 || current >= tabButtons.Count || !tabButtons[current].Name.ToString().StartsWith("ResourceTab", StringComparison.Ordinal))
+                return;
+            string name = tabButtons[current].Name;
+            if (int.TryParse(name["ResourceTab".Length..], out int index) && index < tabs.Count && tabs[index].Kind != ResourceKind.Music
+                && LoadPresentationArt(game.Id, tabs[index].Kind, tabs[index].Slot) is { } art)
+                tabButtons[current].Icon = ThumbnailIcon(art, ScaledWidth(40));
+        }
+
+        // ---- Sets: a whole edition at once ----
+
+        void ShowSetsTab()
+        {
+            var columns = new HBoxContainer { Name = "ResourceColumns", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            columns.AddThemeConstantOverride("separation", Math.Max(20, ScaledWidth(28)));
+            page.AddChild(columns);
+            var front = tabs.FirstOrDefault(tab => tab.Kind == ResourceKind.FrontCover);
+            if (front is null)
+                return;
+            var frontTarget = GameTarget(front);
+            var (left, refreshLeft, _) = CurrentCard(frontTarget, columns);
+            Neighbours(left);
+            var right = new VBoxContainer { Name = "ResourceSetsColumn", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            right.AddThemeConstantOverride("separation", 10);
+            columns.AddChild(right);
+            var head = new HBoxContainer();
+            right.AddChild(head);
+            var section = ManagerText(T("Conjuntos", "Sets"), 28, bold: true);
+            section.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            head.AddChild(section);
+            var counter = ManagerText("", 14, ManagerMuted, name: "ResourceSetsCounter");
+            counter.AutowrapMode = TextServer.AutowrapMode.Off;
+            counter.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            head.AddChild(counter);
+            var status = ManagerText(T("Portada, contraportada, lomo y discos de una misma edición, aplicados juntos.",
+                "Front, back, spine and discs of one edition, applied together."), 13, ManagerMuted, name: "ResourceSetsStatus");
+            right.AddChild(status);
+            var scroll = new ScrollContainer { Name = "ResourceSetsScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+            right.AddChild(scroll);
+            var grid = new GridContainer { Name = "ResourceSets", Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            grid.AddThemeConstantOverride("h_separation", 16);
+            grid.AddThemeConstantOverride("v_separation", 16);
+            var margin = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            foreach (string edge in new[] { "left", "top", "right", "bottom" })
+                margin.AddThemeConstantOverride($"margin_{edge}", 6);
+            margin.AddChild(grid);
+            scroll.AddChild(margin);
+            int cardWidth = ScaledWidth(500);
+            int pieceHeight = ScaledWidth(120);
+            scroll.Resized += () => grid.Columns = Math.Max(1, (int)((scroll.Size.X - 20) / (cardWidth + 16)));
+
+            var assignment = _database.PhysicalFormats.Assign(game);
+            int discs = PhysicalFormats.DiscCount(details);
+            var query = QueryFor("box");
+            async void Load()
+            {
+                IReadOnlyList<ArtworkSet> sets;
+                if (_artworkSetsOverride is { } fake)
+                    sets = fake(query);
+                else if (!_database.LaunchBox.Available)
+                {
+                    status.Text = T("Los conjuntos vienen de LaunchBox. Descarga su base en Menú universal › Ajustes › Recursos gráficos › Proveedores de imágenes.",
+                        "Sets come from LaunchBox. Download its database in Universal menu › Settings › Artwork › Image providers.");
+                    return;
+                }
+                else
+                    sets = await Task.Run(() => _database.LaunchBox.Sets(query, discs));
+                if (!IsInstanceValid(grid))
+                    return;
+                counter.Text = sets.Count == 0 ? "" : T($"{sets.Count} {(sets.Count == 1 ? "edición" : "ediciones")} · tu región primero",
+                    $"{sets.Count} {(sets.Count == 1 ? "edition" : "editions")} · your region first");
+                if (sets.Count == 0)
+                    status.Text = T("LaunchBox no tiene ediciones completas de este juego.", "LaunchBox has no complete editions of this game.");
+                int index = 0;
+                foreach (var set in sets)
+                {
+                    var button = new Button { Name = $"ResourceSet{index++}", CustomMinimumSize = new Vector2(cardWidth, pieceHeight + ScaledWidth(90)),
+                        AccessibilityName = $"{RegionName(set.Region)} · {set.Platform}" };
+                    CardStyle(button);
+                    var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+                    body.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect, Control.LayoutPresetMode.KeepSize, 12);
+                    button.AddChild(body);
+                    var strip = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                        Alignment = BoxContainer.AlignmentMode.Center };
+                    strip.AddThemeConstantOverride("separation", 8);
+                    body.AddChild(strip);
+                    foreach (var (kind, slot, image) in set.Pieces)
+                    {
+                        float aspect = ResourceCatalog.Tabs(assignment).FirstOrDefault(tab => tab.Kind == kind && tab.Slot == slot)?.Aspect ?? 0.7f;
+                        var piece = ArtFrame($"ResourceSetPiece{kind}{slot}", aspect, aspect >= 1 ? (int)(pieceHeight * aspect) : pieceHeight);
+                        piece.Box.MouseFilter = Control.MouseFilterEnum.Ignore;
+                        piece.Box.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+                        strip.AddChild(piece.Box);
+                        LoadSetPiece(image, piece.Picture);
+                    }
+                    var title = ManagerText($"{RegionName(set.Region)} · {set.Platform}", 16, bold: true);
+                    title.MouseFilter = Control.MouseFilterEnum.Ignore;
+                    body.AddChild(title);
+                    var meta = ManagerText(T($"LaunchBox · {set.Pieces.Count} piezas", $"LaunchBox · {set.Pieces.Count} pieces"), 13, ManagerMuted);
+                    meta.MouseFilter = Control.MouseFilterEnum.Ignore;
+                    body.AddChild(meta);
+                    grid.AddChild(button);
+                    var chosen = set;
+                    button.Pressed += () => ConfirmSet(chosen, status, refreshLeft, button);
+                }
+            }
+            Load();
+        }
+
+        async void LoadSetPiece(ArtworkCandidate candidate, TextureRect picture)
+        {
+            if (thumbnails.TryGetValue(candidate.Thumbnail.AbsoluteUri, out var cached))
+            {
+                picture.Texture = cached;
+                return;
+            }
+            try
+            {
+                var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(candidate, true)
+                    : await ArtworkProviders.DownloadAsync(DownloadClient, candidate, thumbnail: true);
+                using var image = DecodePresentationImage(new PresentationImage(extension, bytes));
+                if (image is null || !IsInstanceValid(picture))
+                    return;
+                int longest = Math.Max(image.GetWidth(), image.GetHeight());
+                if (longest > 400)
+                    image.Resize(Math.Max(1, image.GetWidth() * 400 / longest), Math.Max(1, image.GetHeight() * 400 / longest), Image.Interpolation.Bilinear);
+                picture.Texture = thumbnails[candidate.Thumbnail.AbsoluteUri] = ImageTexture.CreateFromImage(image);
+            }
+            catch (Exception error) when (error is HttpRequestException or InvalidDataException or ArgumentException
+                or TaskCanceledException or UnauthorizedAccessException or MetadataThrottledException) { }
+        }
+
+        void ConfirmSet(ArtworkSet set, Label status, Action refreshLeft, Button opener)
+        {
+            bool replaces = set.Pieces.Any(piece => _database.Resources.List(game.Id).Any(item => item.Kind == piece.Kind && item.Slot == piece.Slot));
+            async void Run()
+            {
+                status.Text = T("Descargando el conjunto…", "Downloading the set…");
+                int saved = 0;
+                foreach (var (kind, slot, image) in set.Pieces)
+                {
+                    try
+                    {
+                        var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(image, false)
+                            : await ArtworkProviders.DownloadAsync(DownloadClient, image);
+                        using var input = new MemoryStream(bytes);
+                        _database.Resources.ImportAt(game.Id, kind, slot, $"launchbox-{kind}-{slot}{extension}".ToLowerInvariant(), input,
+                            origin: new ResourceOrigin(image.Provider, image.Image.AbsoluteUri, CandidateLabel(image)));
+                        saved++;
+                    }
+                    catch (Exception error) when (error is HttpRequestException or InvalidDataException or ArgumentException or IOException
+                        or TaskCanceledException or UnauthorizedAccessException or MetadataThrottledException or Microsoft.Data.Sqlite.SqliteException)
+                    {
+                        GD.PushWarning($"Resource manager: a set piece failed ({error.GetType().Name}).");
+                    }
+                }
+                changed |= saved > 0;
+                GD.Print($"Resource manager: set applied ({saved}/{set.Pieces.Count}).");
+                if (!IsInstanceValid(status))
+                    return;
+                status.Text = saved == set.Pieces.Count ? T($"Conjunto aplicado: {saved} piezas.", $"Set applied: {saved} pieces.")
+                    : T($"Se aplicaron {saved} de {set.Pieces.Count} piezas; las demás no se pudieron descargar.",
+                        $"{saved} of {set.Pieces.Count} pieces applied; the others could not be downloaded.");
+                refreshLeft();
+                // The tab cards show the new images.
+                for (int index = 0; index < tabButtons.Count; index++)
+                    if (tabButtons[index].Name.ToString() is var name && name.StartsWith("ResourceTab", StringComparison.Ordinal)
+                        && int.TryParse(name["ResourceTab".Length..], out int at) && at < tabs.Count && tabs[at].Kind != ResourceKind.Music
+                        && LoadPresentationArt(game.Id, tabs[at].Kind, tabs[at].Slot) is { } art)
+                        tabButtons[index].Icon = ThumbnailIcon(art, ScaledWidth(40));
+                found.Clear();
+            }
+            string pieces = string.Join(", ", set.Pieces.Select(piece => tabs.FirstOrDefault(tab => tab.Kind == piece.Kind && tab.Slot == piece.Slot)?.Name(_language)
+                ?? piece.Kind.ToString()));
+            ShowConfirm("ResourceSetConfirm", T("¿Usar este conjunto?", "Use this set?"),
+                replaces ? T($"Se sustituirán: {pieces}.", $"These will be replaced: {pieces}.") : T($"Se añadirán: {pieces}.", $"These will be added: {pieces}."),
+                T("Usar conjunto", "Use set"), Run, opener, destructive: false);
         }
 
         void ShowFormatTab()
         {
             var assignment = _database.PhysicalFormats.Assign(game);
             var info = _database.Metadata.GetDetails(game.Id);
+            var card = new PanelContainer { Name = "ResourceFormatCard", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            card.AddThemeStyleboxOverride("panel", Rounded(new Color(1, 1, 1, 0.035f), 16, ManagerCardBorder, 1, Math.Max(18, ScaledWidth(24))));
+            page.AddChild(card);
+            var content = new VBoxContainer();
+            content.AddThemeConstantOverride("separation", 12);
+            card.AddChild(content);
+            content.AddChild(ManagerText(T("Formato y estante", "Format and shelf"), 28, bold: true));
             var grid = new GridContainer { Name = "ResourceFormatGrid", Columns = 2 };
             grid.AddThemeConstantOverride("h_separation", 16);
             grid.AddThemeConstantOverride("v_separation", 10);
-            page.AddChild(grid);
+            content.AddChild(grid);
             Label Caption(string text)
             {
                 var label = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center };
@@ -595,29 +1130,26 @@ public partial class ProfilesScreen
                 .Where(platform => PhysicalFormats.Fold(platform) != PhysicalFormats.Fold(game.Platform))
                 .DistinctBy(PhysicalFormats.Fold).OrderBy(platform => platform, StringComparer.CurrentCultureIgnoreCase))
                 shelves.Add(platform);
-            string? shown = _database.Shelves.DisplayPlatform(game.Id);
-            if (shown is not null && shelves.All(item => item is null || PhysicalFormats.Fold(item) != PhysicalFormats.Fold(shown)))
-                shelves.Add(shown);
+            string? shownShelf = _database.Shelves.DisplayPlatform(game.Id);
+            if (shownShelf is not null && shelves.All(item => item is null || PhysicalFormats.Fold(item) != PhysicalFormats.Fold(shownShelf)))
+                shelves.Add(shownShelf);
             var shelf = new OptionButton { Name = "ResourceShelf", AccessibilityName = T("Estante", "Shelf") };
             foreach (var item in shelves)
                 shelf.AddItem(item is null ? T($"El suyo ({game.Platform})", $"Its own ({game.Platform})") : item);
-            shelf.Select(Math.Max(0, shelves.FindIndex(item => item is not null && shown is not null && PhysicalFormats.Fold(item) == PhysicalFormats.Fold(shown))));
+            shelf.Select(Math.Max(0, shelves.FindIndex(item => item is not null && shownShelf is not null && PhysicalFormats.Fold(item) == PhysicalFormats.Fold(shownShelf))));
             grid.AddChild(shelf);
 
-            page.AddChild(new Label
-            {
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = T($"Se ejecuta siempre como juego de {game.Platform}; el estante solo cambia dónde se muestra y su caja.",
-                    $"It always runs as a {game.Platform} game; the shelf only changes where it shows and its case.")
-            });
+            content.AddChild(ManagerText(T($"Se ejecuta siempre como juego de {game.Platform}; el estante solo cambia dónde se muestra y su caja.",
+                $"It always runs as a {game.Platform} game; the shelf only changes where it shows and its case."), 14, ManagerMuted));
             var status = new Label { Name = "ResourceFormatStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             var apply = new Button { Name = "ResourceFormatApply", Text = T("Guardar formato y estante", "Save format and shelf") };
-            page.AddChild(apply);
-            page.AddChild(status);
+            CardStyle(apply, 999);
+            content.AddChild(apply);
+            content.AddChild(status);
             apply.Pressed += () =>
             {
-                string? key = format.Selected <= 0 ? null : PhysicalFormats.All[format.Selected - 1].Key;
-                _database.PhysicalFormats.Choose(game.Id, key, assignment.Format.DimensionSource == DimensionSource.Custom
+                string? formatKey = format.Selected <= 0 ? null : PhysicalFormats.All[format.Selected - 1].Key;
+                _database.PhysicalFormats.Choose(game.Id, formatKey, assignment.Format.DimensionSource == DimensionSource.Custom
                     ? new PhysicalDimensions(assignment.Format.Width, assignment.Format.Height, assignment.Format.Depth) : null);
                 _database.Metadata.SaveDetails(game.Id, _database.Metadata.GetDetails(game.Id) with
                 {
@@ -626,19 +1158,24 @@ public partial class ProfilesScreen
                     DiscCount = ((int)discs.Value).ToString(System.Globalization.CultureInfo.InvariantCulture)
                 });
                 _database.Shelves.SetDisplayPlatform(game.Id, shelves[Math.Max(0, shelf.Selected)]);
+                details = _database.Metadata.GetDetails(game.Id);
+                displayPlatform = _database.Shelves.DisplayPlatform(game.Id);
+                shownPlatform = displayPlatform ?? game.Platform;
+                crumbs.Text = T($"Cajas y manuales › {shownPlatform} › {game.Title}", $"Box art & manuals › {shownPlatform} › {game.Title}").ToUpper(System.Globalization.CultureInfo.CurrentCulture);
+                found.Clear();
                 changed = true;
                 GD.Print("Resource manager: format and shelf saved.");
-                // The tabs follow the format and its number of discs.
-                BuildTabs(current);
+                // The tabs follow the format and its number of discs; the format stays selected.
+                BuildTabs(tabButtons.Count);
                 if (page.FindChild("ResourceFormatStatus", true, false) is Label saved)
                     saved.Text = T("Guardado.", "Saved.");
             };
 
             // Own 3D model of the format: a GLB that meets the contract of docs/PHASE_5.md, or the built-in model.
-            page.AddChild(new HSeparator());
+            content.AddChild(new HSeparator());
             string modelFile = Path.Combine(_dataDirectory, "models", assignment.Format.Key + ".glb");
             var modelInfo = new Label { Name = "ResourceModelInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            page.AddChild(modelInfo);
+            content.AddChild(modelInfo);
             void ModelText() => modelInfo.Text = File.Exists(modelFile)
                 ? T($"Modelo 3D propio para «{assignment.Format.Name(_language)}»: {Path.GetFileName(modelFile)}. Si no cumple el contrato, se usa el modelo integrado.",
                     $"Own 3D model for \"{assignment.Format.Name(_language)}\": {Path.GetFileName(modelFile)}. If it does not meet the contract, the built-in model is used.")
@@ -646,7 +1183,7 @@ public partial class ProfilesScreen
                     $"\"{assignment.Format.Name(_language)}\" uses the built-in model. You can set your own GLB; every game with this format shares it.");
             ModelText();
             var modelRow = new HBoxContainer();
-            page.AddChild(modelRow);
+            content.AddChild(modelRow);
             var modelPath = new LineEdit { Name = "ResourceModelPath", PlaceholderText = "GLB", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             modelRow.AddChild(modelPath);
             var modelBrowse = new Button { Name = "ResourceModelBrowse", Text = T("Explorar…", "Browse…") };
@@ -655,7 +1192,9 @@ public partial class ProfilesScreen
             var modelImport = new Button { Name = "ResourceModelImport", Text = T("Usar modelo", "Use model") };
             modelRow.AddChild(modelImport);
             var modelRemove = new Button { Name = "ResourceModelRemove", Text = T("Quitar modelo propio", "Remove own model"), Disabled = !File.Exists(modelFile) };
-            page.AddChild(modelRemove);
+            content.AddChild(modelRemove);
+            foreach (var button in new[] { modelBrowse, modelImport, modelRemove })
+                CardStyle(button, 10);
             modelImport.Pressed += () =>
             {
                 string source = modelPath.Text.Trim();
@@ -690,9 +1229,156 @@ public partial class ProfilesScreen
             format.GrabFocus();
         }
 
-        BuildTabs(ResourceCatalog.Default(ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game)), select));
-        OpenPreferencesDialog(dialog, new Vector2I(ScaledWidth(1400), 900), tabButtons[Math.Max(0, current)]);
+        var initialTabs = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game));
+        BuildTabs(0);
+        // The tab of the wanted resource (the front cover by default).
+        int wanted = ResourceCatalog.Default(initialTabs, select);
+        int start = tabButtons.FindIndex(button => button.Name == $"ResourceTab{wanted}");
+        Select(Math.Max(0, start));
+        OpenFullScreenWindow(dialog, tabButtons[Math.Max(0, current)]);
     }
+
+    /// <summary>A result as a card: the image with its real shape, a badge, «region · type», the provider and the quality.</summary>
+    private (Button Button, TextureRect Picture, Control Quality) ResultCard(ArtworkCandidate candidate, int index, float aspect, int cell, int longest,
+        bool best, bool inUse)
+    {
+        var button = new Button { Name = $"ResourceResult{index}", TooltipText = candidate.Title, AccessibilityName = $"{CandidateLabel(candidate)} · {candidate.Title}",
+            CustomMinimumSize = new Vector2(cell, 0) };
+        CardStyle(button);
+        if (inUse)
+            button.AddThemeStyleboxOverride("normal", Rounded(new Color(1, 1, 1, 0.06f), 12, new Color(1, 1, 1, 0.85f), 2, 8));
+        var body = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        body.AddThemeConstantOverride("separation", 6);
+        body.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect, Control.LayoutPresetMode.KeepSize, 10);
+        button.AddChild(body);
+        var frame = ArtFrame($"ResourceResultArt{index}", aspect, longest);
+        frame.Box.MouseFilter = Control.MouseFilterEnum.Ignore;
+        frame.Picture.MouseFilter = Control.MouseFilterEnum.Ignore;
+        frame.Box.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+        body.AddChild(frame.Box);
+        if (inUse || best)
+        {
+            var badge = inUse ? Pill(T("En uso · tu elección", "In use · your pick"), Colors.White, new Color("101320"), "ResourceBadgeInUse")
+                : Pill(T("Mejor coincidencia", "Best match"), ManagerAccent, Colors.White, "ResourceBadgeBest");
+            badge.Position = new Vector2(18, 18);
+            button.AddChild(badge);
+        }
+        var label = ManagerText(CandidateLabel(candidate), 15, bold: true);
+        label.MouseFilter = Control.MouseFilterEnum.Ignore;
+        label.AutowrapMode = TextServer.AutowrapMode.Off;
+        label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        body.AddChild(label);
+        var footer = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        body.AddChild(footer);
+        var source = ManagerText(ArtworkProviders.Find(candidate.Provider)?.Name ?? candidate.Provider, 13, ManagerMuted);
+        source.MouseFilter = Control.MouseFilterEnum.Ignore;
+        source.AutowrapMode = TextServer.AutowrapMode.Off;
+        source.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        source.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        footer.AddChild(source);
+        var quality = new MarginContainer { Name = "ResourceQuality", MouseFilter = Control.MouseFilterEnum.Ignore };
+        footer.AddChild(quality);
+        SetQuality(quality, candidate, default);
+        // The card is as tall as its content.
+        button.CustomMinimumSize = new Vector2(cell, frame.Box.CustomMinimumSize.Y + ScaledWidth(76));
+        return (button, frame.Picture, quality);
+    }
+
+    /// <summary>HD, sharp or low resolution, from the image's size once known.</summary>
+    private void SetQuality(Control holder, ArtworkCandidate candidate, Vector2I measured)
+    {
+        foreach (var child in holder.GetChildren())
+            child.QueueFree();
+        int width = measured.X > 0 ? measured.X : candidate.Width, height = measured.Y > 0 ? measured.Y : candidate.Height;
+        if (width <= 0 || height <= 0)
+            return;
+        int longest = Math.Max(width, height);
+        var (text, color) = longest >= 1400 ? ("HD", new Color(0.35f, 0.4f, 0.95f, 0.55f))
+            : longest >= 700 ? (T("Nítida", "Sharp"), new Color(1, 1, 1, 0.14f))
+            : (T("Baja resolución", "Low-res"), new Color(1, 1, 1, 0.08f));
+        var pill = Pill(text, color, Colors.White);
+        pill.TooltipText = $"{width} × {height}";
+        holder.AddChild(pill);
+    }
+
+    private ImageTexture ThumbnailIcon(Texture2D art, int height)
+    {
+        using var image = art.GetImage();
+        if (image is null || image.IsEmpty())
+            return (ImageTexture)UniversalIcons.Get("image", height);
+        if (image.IsCompressed())
+            image.Decompress();
+        int width = Math.Clamp((int)Math.Round(height * (float)image.GetWidth() / Math.Max(1, image.GetHeight())), 6, height * 2);
+        image.Resize(width, height, Image.Interpolation.Bilinear);
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    /// <summary>The words for the web search: the part being looked for, in English.</summary>
+    private static string SearchPart(ResourceTab tab) => tab.Kind switch
+    {
+        ResourceKind.FrontCover => "front cover",
+        ResourceKind.BackCover => "back cover",
+        ResourceKind.Spine => "spine",
+        ResourceKind.FullCover => "full cover",
+        ResourceKind.Interior => "inside cover",
+        ResourceKind.Disc when tab.English.Contains("Cartridge", StringComparison.OrdinalIgnoreCase) => "cartridge label",
+        ResourceKind.Disc when tab.English.Contains("UMD", StringComparison.OrdinalIgnoreCase) => "UMD",
+        ResourceKind.Disc => "disc",
+        ResourceKind.Manual => "manual",
+        ResourceKind.Booklet => "booklet",
+        ResourceKind.Logo => "logo",
+        ResourceKind.Icon => "icon",
+        ResourceKind.Card => "cover art",
+        ResourceKind.Background => "wallpaper",
+        ResourceKind.Screenshot => "screenshot",
+        _ => ""
+    };
+
+    /// <summary>«Norteamérica · escaneo», «mobygames.com · web», «SteamGridDB · Ana»…</summary>
+    private string CandidateLabel(ArtworkCandidate candidate)
+    {
+        string where = candidate.Provider switch
+        {
+            "launchbox" => RegionName(candidate.Region),
+            "bing" => candidate.Region.StartsWith("www.", StringComparison.Ordinal) ? candidate.Region[4..] : candidate.Region,
+            _ => candidate.Title
+        };
+        string kind = candidate.Variant == ArtworkVariant.Unknown ? "" : VariantName(candidate.Variant).ToLower(System.Globalization.CultureInfo.CurrentCulture);
+        return string.Join(" · ", new[] { where.Length > 0 ? where : T("Sin región", "No region"), kind }.Where(part => part.Length > 0));
+    }
+
+    private string VariantName(ArtworkVariant variant) => variant switch
+    {
+        ArtworkVariant.Scan => T("Escaneo", "Scan"),
+        ArtworkVariant.Reconstructed => T("Reconstruida", "Clean"),
+        ArtworkVariant.FanArt => T("Fan art", "Fan art"),
+        ArtworkVariant.Official => T("Oficial", "Official"),
+        ArtworkVariant.Web => T("Web", "Web"),
+        _ => T("Otra", "Other")
+    };
+
+    private string RegionName(string region) => region switch
+    {
+        "" => "",
+        "North America" => T("Norteamérica", "North America"),
+        "United States" => T("EE. UU.", "USA"),
+        "Europe" => T("Europa", "Europe"),
+        "Japan" => T("Japón", "Japan"),
+        "World" => T("Mundial", "World"),
+        "United Kingdom" => T("Reino Unido", "United Kingdom"),
+        "Germany" => T("Alemania", "Germany"),
+        "Spain" => T("España", "Spain"),
+        "France" => T("Francia", "France"),
+        "Italy" => T("Italia", "Italy"),
+        "Korea" => T("Corea", "Korea"),
+        "Brazil" => T("Brasil", "Brazil"),
+        "Canada" => T("Canadá", "Canada"),
+        "South America" => T("Sudamérica", "South America"),
+        "The Netherlands" => T("Países Bajos", "The Netherlands"),
+        "Russia" => T("Rusia", "Russia"),
+        "Sweden" => T("Suecia", "Sweden"),
+        _ => region
+    };
 
     /// <summary>A picture inside a frame with the real proportions of the surface (portrait cover, thin spine, round disc).</summary>
     private (AspectRatioContainer Box, TextureRect Picture) ArtFrame(string name, float aspect, int longest)
@@ -730,9 +1416,10 @@ public partial class ProfilesScreen
             {
                 ProviderOutcomeKind.Found => $"{name}: {outcome.Count}",
                 ProviderOutcomeKind.Empty => T($"{name}: sin resultados", $"{name}: no results"),
-                ProviderOutcomeKind.NeedsCredential => T($"{name}: necesita tu clave (Proveedores…)", $"{name}: needs your key (Providers…)"),
+                ProviderOutcomeKind.NeedsCredential => T($"{name}: necesita tu clave (Ajustes › Recursos gráficos)", $"{name}: needs your key (Settings › Artwork)"),
+                ProviderOutcomeKind.NeedsDownload => T($"{name}: descarga su base en Ajustes › Recursos gráficos", $"{name}: download its database in Settings › Artwork"),
                 ProviderOutcomeKind.Rejected => T($"{name}: rechazó la clave", $"{name}: refused the key"),
-                ProviderOutcomeKind.Throttled => T($"{name}: espera un momento", $"{name}: wait a moment"),
+                ProviderOutcomeKind.Throttled => T($"{name}: bloqueó la búsqueda o pide esperar", $"{name}: blocked the search or asks to wait"),
                 _ => T($"{name}: sin conexión o no disponible", $"{name}: offline or unavailable")
             };
         });
@@ -745,16 +1432,67 @@ public partial class ProfilesScreen
         string size = image is not null ? $"{image.GetWidth()} × {image.GetHeight()}"
             : candidate.Width > 0 ? $"{candidate.Width} × {candidate.Height}" : "";
         string provider = ArtworkProviders.Find(candidate.Provider)?.Name ?? candidate.Provider;
-        return string.Join(" · ", new[] { candidate.Title, provider, size, candidate.License }.Where(part => part.Length > 0));
+        return string.Join(" · ", new[] { CandidateLabel(candidate), provider, size, candidate.License }.Where(part => part.Length > 0));
     }
 
+    private static Task? _launchBoxUpdate;
+    private static LaunchBoxProgress? _launchBoxProgress;
+
     /// <summary>
-    /// The providers (R7-04.3, 04.4): order, switch, and the optional key of those that need one, encrypted for the
-    /// Windows user. The launcher never asks for a key: the fields are there for whoever wants to use those services.
+    /// The image providers (R7-04.3, 04.4), in the universal menu (Settings › Artwork): the local copy of LaunchBox,
+    /// the order and switch of each provider, and the optional key of those that need one, encrypted for the Windows
+    /// user. The launcher never asks for a key: the fields are there for whoever wants to use those services.
     /// </summary>
     private void ShowProviderSettings(Control opener, Action saved)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ResourceProviders", T("Proveedores de recursos", "Resource providers"), opener);
+        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ResourceProviders", T("Proveedores de imágenes", "Image providers"), opener);
+
+        // LaunchBox: its database lives on the computer; download or update it here.
+        body.AddChild(new Label { Text = "LaunchBox Games Database", ThemeTypeVariation = "UniversalHeader" });
+        var launchBoxInfo = new Label { Name = "ProviderLaunchBoxInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        body.AddChild(launchBoxInfo);
+        var launchBoxButton = new Button { Name = "ProviderLaunchBoxUpdate" };
+        body.AddChild(launchBoxButton);
+        void LaunchBoxText()
+        {
+            if (!IsInstanceValid(launchBoxInfo))
+                return;
+            var summary = _database.LaunchBox.Summary();
+            bool running = _launchBoxUpdate is { IsCompleted: false };
+            launchBoxButton.Disabled = running;
+            launchBoxButton.Text = summary is null ? T("Descargar la base (unos 110 MB)", "Download the database (about 110 MB)")
+                : T("Actualizar la base", "Update the database");
+            string state = summary is null
+                ? T("Sin descargar. Sus portadas, contraportadas, lomos, discos y conjuntos se buscan en tu equipo una vez descargada; ocupa unos 300 MB en la caché.",
+                    "Not downloaded. Its fronts, backs, spines, discs and sets are searched on your computer once downloaded; it takes about 300 MB in the cache.")
+                : T($"{summary.Games:N0} juegos y {summary.Images:N0} imágenes · actualizada el {summary.Built.LocalDateTime:d}.",
+                    $"{summary.Games:N0} games and {summary.Images:N0} images · updated on {summary.Built.LocalDateTime:d}.");
+            if (running && _launchBoxProgress is { } progress)
+                state = progress.Step == LaunchBoxStep.Downloading
+                    ? T($"Descargando… {FormatBytes(progress.Done)} de {FormatBytes(progress.Total)}", $"Downloading… {FormatBytes(progress.Done)} of {FormatBytes(progress.Total)}")
+                    : T($"Preparando la búsqueda… {(progress.Total > 0 ? 100 * progress.Done / progress.Total : 0)} %",
+                        $"Preparing the search… {(progress.Total > 0 ? 100 * progress.Done / progress.Total : 0)} %");
+            else if (_launchBoxUpdate is { IsFaulted: true })
+                state += T(" La última descarga falló; vuelve a intentarlo.", " The last download failed; try again.");
+            launchBoxInfo.Text = state;
+        }
+        LaunchBoxText();
+        var ticker = new Godot.Timer { WaitTime = 0.5, Autostart = true };
+        ticker.Timeout += LaunchBoxText;
+        body.AddChild(ticker);
+        launchBoxButton.Pressed += () =>
+        {
+            if (_launchBoxUpdate is { IsCompleted: false })
+                return;
+            var progress = new Progress<LaunchBoxProgress>(value => _launchBoxProgress = value);
+            var index = _database.LaunchBox;
+            var client = DownloadClient;
+            _launchBoxUpdate = Task.Run(() => index.UpdateAsync(client, progress));
+            GD.Print("Providers: LaunchBox database update started.");
+            LaunchBoxText();
+        };
+        body.AddChild(new HSeparator());
+
         body.AddChild(new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -848,6 +1586,6 @@ public partial class ProfilesScreen
             dialog.Hide();
             saved();
         };
-        OpenPreferencesDialog(dialog, new Vector2I(ScaledWidth(760), 760), checks.Values.First());
+        OpenPreferencesDialog(dialog, new Vector2I(ScaledWidth(760), 820), launchBoxButton);
     }
 }

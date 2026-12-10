@@ -327,6 +327,10 @@ public sealed class MetadataTests : IDisposable
             {
                 legacy.CommandText = """
                     DROP TABLE game_display_platforms;
+                    DROP TABLE game_artwork_locks;
+                    ALTER TABLE game_media DROP COLUMN source_provider;
+                    ALTER TABLE game_media DROP COLUMN source_image;
+                    ALTER TABLE game_media DROP COLUMN source_label;
                     DROP TABLE artwork_providers;
                     DROP TABLE control_shortcuts;
                     DROP TABLE package_choices;
