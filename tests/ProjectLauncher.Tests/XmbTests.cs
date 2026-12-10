@@ -65,6 +65,126 @@ public sealed class XmbTests : IDisposable
     }
 
     [Fact]
+    public void ThemesFollowTheMonthAndOldColoursBecomeTheUsersOwnTheme()
+    {
+        var (database, profile, _) = Library();
+        var xmb = database.Xmb;
+        Assert.Equal(XmbTheme.Monthly, xmb.GetPreferences(profile).Theme);
+        var monthly = XmbPreferences.Default;
+        var january = XmbThemes.Colors(monthly, new DateTime(2026, 1, 15, 13, 0, 0));
+        var december = XmbThemes.Colors(monthly, new DateTime(2026, 12, 15, 13, 0, 0));
+        var night = XmbThemes.Colors(monthly, new DateTime(2026, 12, 15, 1, 0, 0));
+        Assert.NotEqual(january, december);
+        Assert.Equal(december.Wave, night.Wave);
+        Assert.True(Luminance(night.Background) < Luminance(december.Background), "the monthly background is darker at night");
+        Assert.Equal(("5fc4e8", "0b1d2e"), XmbThemes.Colors(monthly with { Theme = XmbTheme.Classic }, DateTime.Now));
+        Assert.Equal(("ff8800", "102030"), XmbThemes.Colors(monthly with { Theme = XmbTheme.Custom, WaveColor = "ff8800", BackgroundColor = "102030" }, DateTime.Now));
+        Assert.Throws<ArgumentException>(() => xmb.SavePreferences(profile, monthly with { Theme = (XmbTheme)9 }));
+        Assert.Throws<ArgumentException>(() => xmb.SavePreferences(profile, monthly with { Brightness = 20 }));
+        Assert.Throws<ArgumentException>(() => xmb.SavePreferences(profile, monthly with { SoundVolume = 101 }));
+        xmb.SavePreferences(profile, monthly with { Theme = XmbTheme.Dark, Brightness = 120, Sounds = false, SoundVolume = 30 });
+        Assert.Equal((XmbTheme.Dark, 120, false, 30), xmb.GetPreferences(profile) is var saved ? (saved.Theme, saved.Brightness, saved.Sounds, saved.SoundVolume) : default);
+
+        // Colours saved before R6 (no theme in the stored settings) keep showing as the user's own theme.
+        using (var connection = database.Open())
+        using (var command = new Microsoft.Data.Sqlite.SqliteCommand("UPDATE xmb_preferences SET settings=$json WHERE profile_id=$profile;", connection))
+        {
+            command.Parameters.AddWithValue("$json", "{\"WaveColor\":\"ff8800\",\"BackgroundColor\":\"102030\",\"Representation\":0,\"Music\":true}");
+            command.Parameters.AddWithValue("$profile", profile);
+            command.ExecuteNonQuery();
+        }
+        Assert.Equal(XmbTheme.Custom, xmb.GetPreferences(profile).Theme);
+
+        static double Luminance(string hex) => Convert.ToInt32(hex[..2], 16) + Convert.ToInt32(hex[2..4], 16) + Convert.ToInt32(hex[4..], 16);
+    }
+
+    [Fact]
+    public async Task PlatformLogosMatchTheirPlatformsAndDownloadOnlyPngFromCommons()
+    {
+        Assert.Equal("File:PlayStation 2 logo.svg", PlatformLogos.For("PlayStation 2")?.File);
+        Assert.Equal("File:PlayStation 2 logo.svg", PlatformLogos.For("ps2")?.File);
+        Assert.Equal("File:Nintendo GameCube Official Logo.svg", PlatformLogos.For("Nintendo GameCube")?.File);
+        Assert.Equal("File:Windows logo - 2021.svg", PlatformLogos.For("Windows")?.File);
+        Assert.Null(PlatformLogos.For("Mi colección"));
+        Assert.Null(PlatformLogos.For(""));
+        // Every alias belongs to one logo only.
+        var aliases = PlatformLogos.All.SelectMany(logo => logo.Aliases).ToArray();
+        Assert.Equal(aliases.Length, aliases.Distinct().Count());
+        Assert.Equal("https://commons.wikimedia.org/wiki/File:PSP_Logo.svg", PlatformLogos.For("PSP")!.Page.ToString());
+
+        byte[] png = Png();
+        var requests = new List<Uri>();
+        using var client = new HttpClient(new Routes(request =>
+        {
+            requests.Add(request.RequestUri!);
+            return request.RequestUri!.Host == "commons.wikimedia.org"
+                ? new StringContent("{\"query\":{\"pages\":[{\"title\":\"File:PSP Logo.svg\",\"imageinfo\":[{\"thumburl\":\"https://upload.wikimedia.org/psp.png\"}]}]}}")
+                : new ByteArrayContent(png);
+        }));
+        string file = await PlatformLogos.DownloadAsync(client, PlatformLogos.For("PSP")!, _temp.FullName);
+        Assert.Equal(png, File.ReadAllBytes(file));
+        Assert.Contains("iiurlwidth=640", requests[0].Query);
+        // Commons now serves its thumbnails from thumb.wikimedia.org (seen on 2026-12-09).
+        using var thumbs = new HttpClient(new Routes(request => request.RequestUri!.Host == "commons.wikimedia.org"
+            ? new StringContent("{\"query\":{\"pages\":[{\"imageinfo\":[{\"thumburl\":\"https://thumb.wikimedia.org/psp.png?utm_source=commons\"}]}]}}")
+            : new ByteArrayContent(png)));
+        Assert.Equal(png, File.ReadAllBytes(await PlatformLogos.DownloadAsync(thumbs, PlatformLogos.For("PSP")!, _temp.FullName)));
+
+        using var wrongHost = new HttpClient(new Routes(request => request.RequestUri!.Host == "commons.wikimedia.org"
+            ? new StringContent("{\"query\":{\"pages\":[{\"imageinfo\":[{\"thumburl\":\"https://example.com/psp.png\"}]}]}}")
+            : new ByteArrayContent(png)));
+        await Assert.ThrowsAsync<InvalidDataException>(() => PlatformLogos.DownloadAsync(wrongHost, PlatformLogos.For("PSP")!, _temp.FullName));
+        using var notPng = new HttpClient(new Routes(request => request.RequestUri!.Host == "commons.wikimedia.org"
+            ? new StringContent("{\"query\":{\"pages\":[{\"imageinfo\":[{\"thumburl\":\"https://upload.wikimedia.org/psp.png\"}]}]}}")
+            : new StringContent("<html>")));
+        await Assert.ThrowsAsync<InvalidDataException>(() => PlatformLogos.DownloadAsync(notPng, PlatformLogos.For("PSP")!, _temp.FullName));
+    }
+
+    [Fact]
+    public void OriginalSoundsAreImportedByTheirNames()
+    {
+        Assert.Equal(XmbSoundCue.Cursor, XmbSoundFiles.CueOf("snd_cursor.wav"));
+        Assert.Equal(XmbSoundCue.Confirm, XmbSoundFiles.CueOf("snd_decide.wav"));
+        Assert.Equal(XmbSoundCue.Back, XmbSoundFiles.CueOf("snd_cancel.ogg"));
+        Assert.Equal(XmbSoundCue.Options, XmbSoundFiles.CueOf("snd_option.wav"));
+        Assert.Equal(XmbSoundCue.Launch, XmbSoundFiles.CueOf("snd_system_ok.wav"));
+        Assert.Equal(XmbSoundCue.Error, XmbSoundFiles.CueOf("snd_system_ng.wav"));
+        Assert.Equal(XmbSoundCue.Category, XmbSoundFiles.CueOf("snd_category_decide.mp3"));
+        Assert.Equal(XmbSoundCue.Back, XmbSoundFiles.CueOf("Back.wav"));
+        Assert.Null(XmbSoundFiles.CueOf("snd_cursor.txt"));
+        Assert.Null(XmbSoundFiles.CueOf("1.wav"));
+        Assert.Null(XmbSoundFiles.CueOf("readme.wav"));
+
+        string source = Directory.CreateDirectory(Path.Combine(_temp.FullName, "ps3")).FullName;
+        File.WriteAllBytes(Path.Combine(source, "snd_cursor.wav"), [1, 2, 3]);
+        File.WriteAllBytes(Path.Combine(source, "snd_decide.ogg"), [4]);
+        File.WriteAllBytes(Path.Combine(source, "notes.txt"), [5]);
+        File.WriteAllBytes(Path.Combine(source, "snd_cancel.wav"), []);
+        string folder = XmbSoundFiles.Folder(Path.Combine(_temp.FullName, "data"));
+        Assert.Equal([XmbSoundCue.Cursor, XmbSoundCue.Confirm], XmbSoundFiles.Import(source, folder));
+        var installed = XmbSoundFiles.Installed(folder);
+        Assert.Equal([1, 2, 3], File.ReadAllBytes(installed[XmbSoundCue.Cursor]));
+        Assert.EndsWith("confirm.ogg", installed[XmbSoundCue.Confirm]);
+        Assert.False(installed.ContainsKey(XmbSoundCue.Back));
+
+        // A new import replaces the cue's file even with another format.
+        File.Delete(Path.Combine(source, "snd_cursor.wav"));
+        File.WriteAllBytes(Path.Combine(source, "snd_cursor.mp3"), [9]);
+        XmbSoundFiles.Import(source, folder);
+        Assert.EndsWith("cursor.mp3", XmbSoundFiles.Installed(folder)[XmbSoundCue.Cursor]);
+        Assert.False(File.Exists(Path.Combine(folder, "cursor.wav")));
+        Assert.Empty(XmbSoundFiles.Import(Directory.CreateDirectory(Path.Combine(_temp.FullName, "empty")).FullName, folder));
+        XmbSoundFiles.Clear(folder);
+        Assert.Empty(XmbSoundFiles.Installed(folder));
+    }
+
+    private sealed class Routes(Func<HttpRequestMessage, HttpContent> content) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request, Content = content(request) });
+    }
+
+    [Fact]
     public void CategoriesArePlatformsThenCollectionsIndependentOfTheShelfOrder()
     {
         var (database, profile, games) = Library();

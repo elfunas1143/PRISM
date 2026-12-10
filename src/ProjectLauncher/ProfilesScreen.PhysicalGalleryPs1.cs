@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set == "shelf")
+                if (set is "shelf" or "xmb")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set == "shelf" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -333,6 +333,55 @@ public partial class ProfilesScreen
                     "Nintendo 3DS" => "3DS", "Nintendo Switch" => "NSW", "Xbox" => "XB", "Xbox 360" => "360", "Xbox One" => "XB1",
                     "Wii" => "Wii", "Wii U" => "WiiU", "Windows" => "PC", _ => platform[..Math.Min(3, platform.Length)].ToUpperInvariant()
                 };
+                // ---- R6: the XMB with the same test games, at most five captures ----
+                if (set == "xmb")
+                {
+                    prefix = "r6";
+                    // The Hades test art as each game's icon, logo and background.
+                    foreach (var (key, id) in ids.Where(item => item.Key.StartsWith("ps2-") || item.Key.StartsWith("switch-") || item.Key.StartsWith("gamecube-")))
+                    {
+                        _database.Resources.Import(id, ResourceKind.Icon, Path.Combine(folder, "header.jpg"));
+                        _database.Resources.Import(id, ResourceKind.Logo, Path.Combine(folder, "logo.png"));
+                        _database.Resources.Import(id, ResourceKind.Background, Path.Combine(folder, "hero.jpg"));
+                    }
+                    // The original platform logos, downloaded from Wikimedia Commons as the user does it (R6-03).
+                    foreach (string platform in formats.Select(item => item.Platform).Distinct())
+                    {
+                        if (PlatformLogos.For(platform) is not { } original)
+                            continue;
+                        try
+                        {
+                            string file = await PlatformLogos.DownloadAsync(DownloadClient, original, Path.Combine(_dataDirectory, "cache", "logos"));
+                            _database.Shelves.SetLogo(ShelfStore.PlatformKey(platform), file);
+                            GD.Print($"XMB gallery: logo of {platform} from {original.Page}");
+                        }
+                        catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException or TaskCanceledException or MetadataThrottledException)
+                        {
+                            GD.Print($"XMB gallery: logo of {platform} unavailable ({error.GetType().Name})");
+                        }
+                        await Wait(0.8);
+                    }
+                    _xmbLogos.Clear();
+                    _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default);
+                    CloseAllWindows();
+                    ShowXmb(profile, ShelfStore.PlatformKey("PlayStation 2"), ids["ps2-05"]);
+                    await Shot("bar-and-column", 1.4);
+                    await Shot("presentation", 3.4);
+                    _viewOptions?.Invoke(null);
+                    await Shot("options-menu", 0.8);
+                    _back?.Invoke();
+                    _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default with { Theme = XmbTheme.Dark });
+                    ShowXmb(profile, ShelfStore.PlatformKey("Nintendo Switch"), ids["switch-04"]);
+                    await Shot("dark-theme", 1.4);
+                    _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default with { Theme = XmbTheme.Classic });
+                    ShowXmb(profile, ShelfStore.PlatformKey("GameCube"), ids["gamecube-03"]);
+                    await Wait(1.2);
+                    _interface?.Play?.Invoke();
+                    await Shot("launch", 0.3);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
                 // ---- R5: the Shelf room with the same test games, at most five captures ----
                 if (set == "shelf")
                 {

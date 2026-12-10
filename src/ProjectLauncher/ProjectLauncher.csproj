@@ -15,6 +15,11 @@
     <ProjectReference Include="../ProjectLauncher.Windows/ProjectLauncher.Windows.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The XMB typeface (R6-05), M PLUS 1p under the SIL OFL 1.1: embedded in the assembly so Godot never imports it. -->
+    <EmbeddedResource Include="Fonts/MPLUS1p-Regular.ttf" LogicalName="Fonts.MPLUS1p-Regular.ttf" />
+    <EmbeddedResource Include="Fonts/MPLUS1p-Medium.ttf" LogicalName="Fonts.MPLUS1p-Medium.ttf" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Copies libvlc/win-x64 next to the assembly in the build and in the exported game. -->
     <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
   </ItemGroup>

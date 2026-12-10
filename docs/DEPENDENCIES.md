@@ -30,3 +30,11 @@ El lector usa Windows.Data.Pdf del sistema a través de Microsoft.Windows.SDK.NE
   - las licencias de Godot, escritas por el motor.
   Los textos de LGPL-2.1 y Apache-2.0 proceden de gnu.org y apache.org.
 - **Pendiente antes de publicar:** inventariar los plugins de LibVLC incluidos (algunos módulos de VLC son GPL) y decidir la licencia propia del proyecto.
+
+## Tipografía de la XMB (R6)
+
+M PLUS 1p (Regular y Medium), de The M+ Project Authors, con SIL Open Font License 1.1. Es la fuente libre más cercana a la Rodin de PS3, que es propietaria. Se incrusta en el ensamblado (`src/ProjectLauncher/Fonts/`, `EmbeddedResource`, con `.gdignore` para que Godot no la importe) y su licencia está en `licenses/OFL-1.1-MPLUS1p.txt`. Origen: <https://github.com/google/fonts/tree/main/ofl/mplus1p>.
+
+## Logotipos y sonidos de la XMB (R6)
+
+No forman parte del programa. Los logotipos se descargan de Wikimedia Commons a petición del usuario y los sonidos originales de PS3 los importa el propio usuario. Condiciones en [redesign/LICENSING.md](redesign/LICENSING.md).

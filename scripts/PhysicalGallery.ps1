@@ -2,7 +2,8 @@
     [string]$Output = '',
     [int]$Width = 1920,
     [int]$Height = 1080,
-    # ps1: los modelos de PlayStation (R4.2); formats: el resto de consolas (R4.2); shelf: la habitación del librero (R5, cinco capturas).
+    # ps1: los modelos de PlayStation (R4.2); formats: el resto de consolas (R4.2); shelf: la habitación del librero (R5, cinco capturas);
+    # xmb: la XMB (R6, cinco capturas; descarga los logotipos originales de Wikimedia Commons a la carpeta desechable).
     # Todos con el arte de prueba de Hades.
     [string]$Set = ''
 )
@@ -12,7 +13,7 @@
 # desechable build/physical-gallery-*, y el modo --physical-gallery se niega a ejecutarse con otra carpeta de datos.
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
-if (!$Output) { $Output = Join-Path $ProjectRoot $(if ($Set -eq 'ps1') { 'docs/redesign/screenshots/R4.2-PS1' } elseif ($Set -eq 'formats') { 'docs/redesign/screenshots/R4.2-formats' } elseif ($Set -eq 'shelf') { 'docs/redesign/screenshots/R5' } else { 'docs/redesign/screenshots/R4.1' }) }
+if (!$Output) { $Output = Join-Path $ProjectRoot $(if ($Set -eq 'ps1') { 'docs/redesign/screenshots/R4.2-PS1' } elseif ($Set -eq 'formats') { 'docs/redesign/screenshots/R4.2-formats' } elseif ($Set -eq 'shelf') { 'docs/redesign/screenshots/R5' } elseif ($Set -eq 'xmb') { 'docs/redesign/screenshots/R6' } else { 'docs/redesign/screenshots/R4.1' }) }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $art = Join-Path $BuildRoot 'grid-gallery-art'
 if (!(Test-Path -LiteralPath (Join-Path $art '1145360/capsule.jpg'))) {

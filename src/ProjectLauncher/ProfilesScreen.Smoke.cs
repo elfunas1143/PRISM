@@ -437,6 +437,7 @@ public partial class ProfilesScreen
             await Frame();
             await CheckXmb();
             await CheckXmbPresentation();
+            await CheckXmbR6();
             await CheckMusic();
             await CheckXmbMusic();
             await CheckYouTubeMusic();
@@ -474,6 +475,12 @@ public partial class ProfilesScreen
         {
             await Until(() => _windowLayer.Count == 0 && _viewOptions is not null, "the interface is ready for its options");
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            // In the XMB, Triangle opens its PS3 options menu, whose first entry is the game options (R6).
+            if (XmbSideMenu() is { } side)
+            {
+                FindChildrenIn<Button>(side).First().GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
             var gameOptions = Dialog("GameOptions");
             FindChildrenIn<Button>(gameOptions).Single(button => button.Name == "GameOptionsDetails").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
@@ -596,12 +603,27 @@ public partial class ProfilesScreen
 
         // R2: an interface's own option is in the universal menu (Interface options); the organisation of the selected
         // game is in its options (Y), under Organise game.
+        Control? XmbSideMenu() => _interfaceBrowser is { } shown && IsInstanceValid(shown)
+            ? FindChildrenIn<Control>(shown).FirstOrDefault(node => node.Name == "XmbOptionsMenu" && !node.IsQueuedForDeletion()) : null;
+
         async Task InterfaceAction(string spanish, string english)
         {
             string text = T(spanish, english);
             await Until(() => _windowLayer.Count == 0 && FrontInterface() is not null, "the interface is ready for its options");
             var context = FrontInterface()!;
             var actions = context.InterfaceActions!(context.Surface);
+            if (context.Type == LauncherInterface.Xmb)
+            {
+                // The XMB keeps its options in the PS3 side menu that Triangle opens (R6).
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                await Until(() => XmbSideMenu() is not null, "Triangle opens the XMB options menu");
+                var row = FindChildrenIn<Button>(XmbSideMenu()!).SingleOrDefault(button => button.Text == text);
+                Require(row is not null, $"the XMB options menu offers \"{text}\" (it has: {string.Join(", ", FindChildrenIn<Button>(XmbSideMenu()!).Select(button => button.Text))})");
+                row!.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                return;
+            }
             if (actions.Game.Any(action => action.Text == text))
             {
                 await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
@@ -1361,9 +1383,18 @@ public partial class ProfilesScreen
             var regularControls = _controls;
             ApplyControls(regularControls with { Confirm = FaceButton.Top });
             await Tap(JoyButton.LeftStick);
-            Require(Dialog("GameOptions").Visible, "L3 opens the game options when the top button is assigned to confirm");
+            Require(XmbSideMenu() is not null, "L3 opens the XMB options menu when the top button is assigned to confirm");
             await Tap((JoyButton)_controls.Back);
             ApplyControls(regularControls);
+            await Until(() => surface.HasFocus() && _windowLayer.Count == 0 && XmbSideMenu() is null, "closing the options menu returns the focus to the XMB");
+            // R6: the side menu's first entry is the universal window of the game's options.
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            await Until(() => XmbSideMenu() is not null, "Triangle opens the PS3 options menu");
+            var firstOption = FindChildrenIn<Button>(XmbSideMenu()!).First();
+            Require(firstOption.HasFocus() && firstOption.Text == T("Opciones del juego…", "Game options…"), "the options menu starts on the game options");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(Dialog("GameOptions").Visible && XmbSideMenu() is null, "the options menu opens the universal game options");
+            await Tap((JoyButton)_controls.Back);
             await Until(() => surface.HasFocus() && _windowLayer.Count == 0, "closing the game options returns the focus to the XMB");
             // The music categories follow the games, so left from the first platform reaches them first.
             var subtitleLabel = FindChildrenIn<Label>(browser).Single(label => label.Name == "XmbSelectedPlatform");
@@ -1472,9 +1503,10 @@ public partial class ProfilesScreen
             ShowXmb(profile, "Windows", windows.Id);
             await Frame();
             var slots = FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal) && button.Visible).ToArray();
-            Require(slots.Length > 1 && slots.All(slot => slot.Icon is not null && slot.Text.Length > 0)
-                && slots.Single(slot => slot.Text == "Windows").Icon == XmbIcon(XmbIconKind.Computer),
-                "each XMB category shows an icon with its name below");
+            Require(slots.Length > 1 && slots.All(slot => slot.Icon is not null && slot.Text.Length == 0 && slot.TooltipText.Length > 0)
+                && slots.Single(slot => slot.TooltipText == "Windows").Icon == XmbIcon(XmbIconKind.Computer)
+                && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbCategoryName").Text == "Windows",
+                "XMB categories are icons; only the selected one is named");
             Require(Title().Text == windows.Title && !View().Visible && Delay().TimeLeft > 2.5, "opening a game starts its delay without a presentation");
             await Presented(wait: true);
             Require(View().Visible && HasPart("XmbModel") && Turntable().Position.X > 0.01f,
@@ -1536,7 +1568,7 @@ public partial class ProfilesScreen
             // Appearance: only colours and a background.
             ShowXmb(profile, "Windows", windows.Id);
             await Frame();
-            await XmbOption("Apariencia…", "Appearance…");
+            await XmbOption("Tema y apariencia…", "Theme and appearance…");
             dialog = Dialog("XmbAppearance");
             FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "XmbBackgroundImage").Text = Path.Combine(data, "missing.png");
             await Apply(dialog);
@@ -1552,7 +1584,7 @@ public partial class ProfilesScreen
                 && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbCustomBackground").Visible
                 && Title().Text == windows.Title, "the wave colour and the background image apply to the XMB");
             await Capture("xmb-appearance");
-            await XmbOption("Apariencia…", "Appearance…");
+            await XmbOption("Tema y apariencia…", "Theme and appearance…");
             dialog = Dialog("XmbAppearance");
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "XmbAppearanceDefaults").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
@@ -1605,6 +1637,138 @@ public partial class ProfilesScreen
             _store.UpdateSettings(profile.Id, previous);
             ShowXmb(_store.GetActiveProfile()!);
             await Frame();
+        }
+
+        // R6: the PS3 layout (clock, fixed selection in the bar and the column), sounds, themes, logos, the download
+        // mark and the launch animation that gives the XMB back with the same selection.
+        async Task CheckXmbR6()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var previous = profile.Settings;
+            _store.UpdateSettings(profile.Id, previous with { Display = new DisplayPreferences(100, false, false, 60) });
+            profile = _store.GetActiveProfile()!;
+            var regularControls = _controls;
+            ApplyControls(_controls with { Sounds = true });
+            var windows = _library.ListByPlatform("Windows").Single();
+            ShowXmb(profile);
+            await Settle();
+            Label Named(string name) => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == name);
+            Button SelectedCategory() => FindChildrenIn<Button>(_interfaceBrowser!).Single(button =>
+                button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal) && button.ButtonPressed && button.Visible);
+            var area = _interfaceBrowser!.GetGlobalRect();
+            var clock = Named("XmbClock");
+            Require(clock.Text.Contains(':') && clock.Text.Contains('/') && clock.GetGlobalRect().Position.X >= area.Position.X + area.Size.X * 0.5f
+                && clock.GetGlobalRect().Position.Y <= area.Position.Y + area.Size.Y * 0.2f, $"the date and time sit at the top right ({clock.Text})");
+            Require(FindChildrenIn<Control>(_interfaceBrowser!).All(node => node is not PanelContainer panel || panel.Name == "XmbNavigation"),
+                "the XMB has no panels besides its own surface");
+            Require(_xmbSounds is { Enabled: true }, "the XMB sounds follow its switch and the profile's sound setting");
+
+            // The selection stays in place: the items and the categories slide under it.
+            var title = Named("XmbSelectedTitle");
+            var place = title.GetGlobalRect().Position;
+            var categoryPlace = SelectedCategory().GetGlobalRect().GetCenter();
+            await Tap(JoyButton.DpadDown);
+            Require(_xmbSounds!.LastCue == XmbSoundCue.Cursor && title.Text == "Test game 01", "moving down the column plays the cursor sound");
+            await Settle();
+            Require(title.GetGlobalRect().Position.DistanceTo(place) < 2, $"the selected item stays in place ({place} → {title.GetGlobalRect().Position})");
+            await Tap(JoyButton.DpadRight);
+            Require(_xmbSounds.LastCue == XmbSoundCue.Category, "changing category plays its sound");
+            await Settle();
+            Require(SelectedCategory().GetGlobalRect().GetCenter().DistanceTo(categoryPlace) < 2
+                && Named("XmbCategoryName").Text == SelectedCategory().TooltipText, "the selected category stays in place and is the only one named");
+            await Tap(JoyButton.DpadLeft);
+            await Settle();
+            Require(title.Text == "Test game 00", "coming back to a category starts at its first item");
+
+            // The download mark follows the game's availability.
+            var notInstalled = new GameEntry(-90, GameSource.Steam, "steam://rungameid/1", "Not installed", "Windows", "");
+            Require(XmbNeedsDownload(notInstalled) && !XmbNeedsDownload(windows)
+                && FindChildrenIn<TextureRect>(_interfaceBrowser!).Where(mark => mark.Name == "XmbDownload").All(mark => !mark.Visible),
+                "only games that are not installed carry the download mark");
+
+            // Launching: the screen darkens around the growing icon, then the XMB returns with the same selection.
+            ShowXmb(profile, "Windows", windows.Id);
+            await Settle();
+            var fade = FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbLaunchFade");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_xmbSounds!.LastCue == XmbSoundCue.Launch, "launching plays its sound");
+            await ToSignal(GetTree().CreateTimer(0.45), SceneTreeTimer.SignalName.Timeout);
+            Require(fade.Color.A > 0.3f, "the launch animation darkens the XMB");
+            await Until(() => fade.Color.A < 0.01f, "the XMB comes back after the launch animation");
+            Require(Named("XmbSelectedTitle").Text == windows.Title && Named("XmbCategoryName").Text == "Windows", "the selection is kept after launching");
+
+            // Themes: the monthly colour by default, then a preset, applied to the waves.
+            var waves = (ShaderMaterial)FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbWaves").Material;
+            var (monthWave, _) = XmbThemes.Colors(XmbPreferences.Default, DateTime.Now);
+            Require(((Color)waves.GetShaderParameter("wave")).IsEqualApprox(new Color("#" + monthWave)), "the waves take the colour of the month by default");
+            await XmbOption("Tema y apariencia…", "Theme and appearance…");
+            var dialog = Dialog("XmbAppearance");
+            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbTheme").Select((int)XmbTheme.Dark);
+            FindChildrenIn<HSlider>(dialog).Single(slider => slider.Name == "XmbBrightness").Value = 80;
+            await Apply(dialog);
+            waves = (ShaderMaterial)FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbWaves").Material;
+            Require(_database.Xmb.GetPreferences(profile.Id) is { Theme: XmbTheme.Dark, Brightness: 80 }
+                && ((Color)waves.GetShaderParameter("wave")).IsEqualApprox(new Color("#8d939c")) && Mathf.IsEqualApprox((float)waves.GetShaderParameter("brightness"), 0.8f),
+                "a preset theme and the brightness apply to the waves");
+            Require(Named("XmbSelectedTitle").Text == windows.Title, "changing the theme keeps the selection");
+
+            // Sounds: the switch and the volume are saved; the user's original copies are imported by name.
+            await XmbOption("Sonidos de la XMB…", "XMB sounds…");
+            dialog = Dialog("XmbSoundSettings");
+            string originals = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "ps3-sounds");
+            Directory.CreateDirectory(originals);
+            File.Copy(Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "theme.wav"), Path.Combine(originals, "snd_cursor.wav"), overwrite: true);
+            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "XmbSoundsFolder").Text = originals;
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "XmbSoundsImport").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(XmbSoundFiles.Installed(XmbSoundFiles.Folder(_dataDirectory)).ContainsKey(XmbSoundCue.Cursor)
+                && FindChildrenIn<Label>(dialog).Single(label => label.Name == "XmbSoundsInstalled").Text.Length > 0, "the original sounds are imported from a folder");
+            FindChildrenIn<HSlider>(dialog).Single(slider => slider.Name == "XmbSoundVolume").Value = 40;
+            await Apply(dialog);
+            Require(_database.Xmb.GetPreferences(profile.Id).SoundVolume == 40 && _xmbSounds is { Original: true }, "the XMB plays the imported originals");
+            XmbSoundFiles.Clear(XmbSoundFiles.Folder(_dataDirectory));
+
+            // Logos: a category with a logo shows it, in white, instead of its glyph.
+            string fixture = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "fixture.png");
+            _database.Shelves.SetLogo(ShelfStore.PlatformKey("Windows"), fixture);
+            _xmbLogos.Clear();
+            ShowXmb(profile, "Windows", windows.Id);
+            await Settle();
+            Require(SelectedCategory().TooltipText == "Windows" && SelectedCategory().Icon is ImageTexture logo && logo != XmbIcon(XmbIconKind.Computer),
+                "a category with a logo shows the logo");
+            Require(PlatformLogos.For("Windows") is not null && PlatformLogos.For(windows.Platform) is not null, "Windows has an original logo to download");
+            await XmbOption("Logotipos de las categorías…", "Category logos…");
+            dialog = Dialog("XmbLogos");
+            FindChildrenIn<CheckBox>(dialog).Single(box => box.Name == "XmbLogoClear").ButtonPressed = true;
+            await Apply(dialog);
+            Require(_database.Shelves.Logo(ShelfStore.PlatformKey("Windows")) is null && SelectedCategory().Icon == XmbIcon(XmbIconKind.Computer),
+                "the logo can be removed from the XMB");
+
+            // White logos: a filled logo (four coloured squares) is drawn whole; a dark badge keeps its light mark.
+            using (var squares = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8))
+            using (var badge = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8))
+            {
+                squares.Fill(new Color(0, 0, 0, 0));
+                foreach (var corner in new[] { new Vector2I(0, 0), new Vector2I(33, 0), new Vector2I(0, 33), new Vector2I(33, 33) })
+                    squares.FillRect(new Rect2I(corner, new Vector2I(31, 31)), new Color("0078d4"));
+                badge.Fill(new Color("1b2838"));
+                badge.FillRect(new Rect2I(24, 24, 16, 16), Colors.White);
+                var whole = XmbKit.WhiteLogo(squares);
+                var mark = XmbKit.WhiteLogo(badge);
+                Require(whole is not null && whole.GetWidth() == 64 && mark is not null && mark.GetWidth() == 16,
+                    "logos become white icons: filled ones whole, badges by their light mark");
+            }
+
+            _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default);
+            ApplyControls(regularControls);
+            _store.UpdateSettings(profile.Id, previous);
+            ShowXmb(_store.GetActiveProfile()!);
+            await Frame();
+
+            async Task Settle()
+            {
+                for (int frame = 0; frame < 40; frame++)
+                    await Frame();
+            }
         }
 
         async Task CheckMusic()

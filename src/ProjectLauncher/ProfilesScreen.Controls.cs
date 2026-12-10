@@ -171,7 +171,9 @@ public partial class ProfilesScreen
                 break;
         }
 
-        if (_controls.Sounds && (input.IsActionPressed("ui_accept") || input.IsActionPressed("ui_cancel")))
+        // The XMB plays its own confirm and back sounds (R6-09).
+        bool xmbSounds = _xmbSounds is { Enabled: true } own && IsInstanceValid(own) && own.IsInsideTree();
+        if (_controls.Sounds && !xmbSounds && (input.IsActionPressed("ui_accept") || input.IsActionPressed("ui_cancel")))
         {
             _inputSound.Stream ??= _clickSound ??= CreateClickSound();
             _inputSound.Play();

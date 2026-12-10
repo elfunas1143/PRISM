@@ -30,6 +30,9 @@ public partial class ProfilesScreen
         /// selected game (game options), from the control that opens them.
         /// </summary>
         public Func<Control, InterfaceActionSet>? InterfaceActions { get; init; }
+
+        /// <summary>The interface's own options menu for Y, when it has one (the XMB's PS3 side menu, R6).</summary>
+        public Action<Control?>? Options { get; init; }
     }
 
     /// <summary>What an interface offers now: its own options, and the organisation of the selected game.</summary>
@@ -78,7 +81,9 @@ public partial class ProfilesScreen
         // On anything else (a folder, a widget, an empty cell) it opens the interface's options in the universal menu.
         _viewOptions = opener =>
         {
-            if (context.SelectedGame() is { } game)
+            if (context.Options is { } own)
+                own(opener);
+            else if (context.SelectedGame() is { } game)
                 ShowGameOptions(context, game, opener ?? context.Surface);
             else
                 _interfaceOptions?.Invoke(opener ?? context.Surface);

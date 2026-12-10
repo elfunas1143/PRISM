@@ -17,6 +17,7 @@ Project Launcher bundles or downloads the components below. The full license tex
 | ValveKeyValue | 0.80.0.542 | MIT | `licenses/MIT.txt` |
 | Microsoft.Windows.SDK.NET (C#/WinRT) | 10.0.17763.57 | MIT | `licenses/MIT.txt` |
 | Paquete oficial de contenido · Official content package | 1.0 | CC0 1.0 (Project Launcher) | — |
+| Tipografía M PLUS 1p (Regular, Medium) · M PLUS 1p typeface | Google Fonts, 2016 | SIL Open Font License 1.1 (The M+ Project Authors) | `licenses/OFL-1.1-MPLUS1p.txt` |
 
 **LibVLC y LibVLCSharp (LGPL):** se cargan como bibliotecas dinámicas desde `data_ProjectLauncher_windows_x86_64/libvlc/win-x64` y `LibVLCSharp.dll`. Puedes sustituirlas por otra versión compatible. El código fuente está en <https://code.videolan.org/videolan/vlc> y <https://code.videolan.org/videolan/LibVLCSharp>.
 **LibVLC and LibVLCSharp (LGPL):** they load as dynamic libraries from `data_ProjectLauncher_windows_x86_64/libvlc/win-x64` and `LibVLCSharp.dll`, and may be replaced with another compatible build. Source: the links above.
@@ -27,6 +28,7 @@ Project Launcher bundles or downloads the components below. The full license tex
 | --- | --- | --- |
 | yt-dlp | Unlicense (dominio público · public domain) | <https://github.com/yt-dlp/yt-dlp> (versión oficial, SHA-256 comprobado · official release, SHA-256 checked) |
 | Deno | MIT | <https://github.com/denoland/deno> (versión oficial, SHA-256 comprobado · official release, SHA-256 checked) |
+| Logotipos originales de plataformas (XMB) · Original platform logos (XMB) | Dominio público según Wikimedia Commons (PD-textlogo), salvo Xbox Series (CC BY-SA 4.0); marcas de sus propietarios · Public domain per Wikimedia Commons (PD-textlogo), except Xbox Series (CC BY-SA 4.0); trademarks of their owners | <https://commons.wikimedia.org> — solo para la instalación personal; ver `docs/redesign/LICENSING.md` · personal installation only |
 
 ## Contenido de los usuarios · User content
 

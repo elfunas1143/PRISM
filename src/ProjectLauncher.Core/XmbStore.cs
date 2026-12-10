@@ -10,7 +10,13 @@ namespace ProjectLauncher.Core;
 /// </summary>
 public enum XmbRepresentation { Physical, Booklet, None }
 
-/// <summary>The XMB look. Only the waves' colour and the background can change: the XMB has no widgets or decorations.</summary>
+/// <summary>
+/// The XMB themes (R6-10): the PS3 colour of the month, which also dims at night; the classic blue; a dark one; or the
+/// user's own wave and background colours.
+/// </summary>
+public enum XmbTheme { Monthly, Classic, Dark, Custom }
+
+/// <summary>The XMB look and behaviour. The XMB has no widgets or decorations: only waves, colours and a background.</summary>
 public sealed record XmbPreferences
 {
     public string WaveColor { get; init; } = "5fc4e8";
@@ -20,6 +26,14 @@ public sealed record XmbPreferences
     public XmbRepresentation Representation { get; init; } = XmbRepresentation.Physical;
     /// <summary>Plays the game's own music during the presentation; games without music stay silent.</summary>
     public bool Music { get; init; } = true;
+    /// <summary>The colours in use: the monthly theme by default, as on PS3 (R6-02.2).</summary>
+    public XmbTheme Theme { get; init; } = XmbTheme.Monthly;
+    /// <summary>Brightness of the background, in percent (50–150).</summary>
+    public int Brightness { get; init; } = 100;
+    /// <summary>The XMB's navigation sounds (R6-09), besides the profile's general sound switch.</summary>
+    public bool Sounds { get; init; } = true;
+    /// <summary>Volume of the navigation sounds, in percent (0–100).</summary>
+    public int SoundVolume { get; init; } = 80;
 
     public static XmbPreferences Default { get; } = new();
 
@@ -32,10 +46,51 @@ public sealed record XmbPreferences
                 throw new ArgumentException("Invalid XMB colour.");
             return color;
         }
-        if (!Enum.IsDefined(Representation) || BackgroundImage is { Length: 0 or > 200 })
+        if (!Enum.IsDefined(Representation) || !Enum.IsDefined(Theme) || BackgroundImage is { Length: 0 or > 200 }
+            || Brightness is < 50 or > 150 || SoundVolume is < 0 or > 100)
             throw new ArgumentException("Invalid XMB preferences.");
         return this with { WaveColor = Color(WaveColor), BackgroundColor = Color(BackgroundColor) };
     }
+}
+
+/// <summary>The colours each XMB theme gives at a given moment.</summary>
+public static class XmbThemes
+{
+    /// <summary>
+    /// The base colour of each month on the original PS3 theme, January first. Approximations from captures of the
+    /// console (the firmware does not document them): silver, gold, light green, pink, green, purple, turquoise, blue,
+    /// violet, ochre, brown and red.
+    /// </summary>
+    public static IReadOnlyList<string> Months { get; } =
+        ["a7adb8", "c9a227", "6cb24a", "d9729f", "2e9b49", "8c58b5", "1fa6b5", "2c6dd1", "6e4bb0", "b9822a", "86572f", "c22f2f"];
+
+    /// <summary>The wave and background colours (RRGGBB) of the preferences' theme at <paramref name="now"/>.</summary>
+    public static (string Wave, string Background) Colors(XmbPreferences preferences, DateTime now)
+    {
+        switch (preferences.Theme)
+        {
+            case XmbTheme.Classic:
+                return (XmbPreferences.Default.WaveColor, XmbPreferences.Default.BackgroundColor);
+            case XmbTheme.Dark:
+                return ("8d939c", "08090b");
+            case XmbTheme.Custom:
+                return (preferences.WaveColor, preferences.BackgroundColor);
+        }
+        var (r, g, b) = Rgb(Months[now.Month - 1]);
+        // Like the console, the background follows the time of day: full colour by day, darker at night.
+        double hour = now.Hour + now.Minute / 60.0;
+        double daylight = Math.Clamp(Math.Cos((hour - 13) / 24 * 2 * Math.PI) * 0.5 + 0.5, 0, 1);
+        double shade = 0.34 + 0.3 * daylight;
+        string background = Hex(r * shade, g * shade, b * shade);
+        string wave = Hex(r + (255 - r) * 0.55, g + (255 - g) * 0.55, b + (255 - b) * 0.55);
+        return (wave, background);
+    }
+
+    private static (double R, double G, double B) Rgb(string hex) =>
+        (Convert.ToInt32(hex[..2], 16), Convert.ToInt32(hex[2..4], 16), Convert.ToInt32(hex[4..], 16));
+
+    private static string Hex(double r, double g, double b) =>
+        string.Concat(new[] { r, g, b }.Select(value => ((int)Math.Round(Math.Clamp(value, 0, 255))).ToString("x2", CultureInfo.InvariantCulture)));
 }
 
 public sealed class XmbStore
@@ -53,7 +108,13 @@ public sealed class XmbStore
             return XmbPreferences.Default;
         try
         {
-            return (JsonSerializer.Deserialize<XmbPreferences>(json) ?? XmbPreferences.Default).Validated();
+            var stored = (JsonSerializer.Deserialize<XmbPreferences>(json) ?? XmbPreferences.Default).Validated();
+            // Before R6 there were no themes: colours chosen then stay as the user's own theme.
+            using var document = JsonDocument.Parse(json);
+            if (!document.RootElement.TryGetProperty(nameof(XmbPreferences.Theme), out _)
+                && (stored.WaveColor != XmbPreferences.Default.WaveColor || stored.BackgroundColor != XmbPreferences.Default.BackgroundColor))
+                stored = stored with { Theme = XmbTheme.Custom };
+            return stored;
         }
         catch (Exception error) when (error is JsonException or ArgumentException or NotSupportedException)
         {
