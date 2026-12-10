@@ -225,8 +225,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Where your data lives:** the installer and the portable keep data in the `data` folder next to the program. Development builds from the repository use the shared `user-data` folder at its root.
 
 - **Backup and reset:** exports and imports a copy of your data, including profiles, library, music, packages and settings.
-- **Storage:** shows the space used, clears the cache and compresses resources.
-- **Resource downloads:** manages the download queue.
+- **Storage:** a bar shows what each content type takes (covers, discs and manuals, images, music, videos and caches) and a list shows the largest resources; Confirm opens that game on its Resources tab. It also clears the cache and compresses resources.
+- **Downloads:** cards grouped as In progress, Pending, Failed and Finished, with progress, speed and time left. Download now, retry, cancel (YouTube music and videos too) and clear the finished ones there.
 
 ## 12. About and licenses
 
@@ -255,4 +255,4 @@ The full license texts are in the `licenses` folder next to the executable.
 - **Metadata sources:** pick Local library or Wikidata, their order, and when to search. Use *Review metadata in bulk* and *Edit metadata in bulk* in the Game library.
 - **Personal data:** favourite, rating from 1 to 5, and status. The library filters by them.
 - **Storage:** new managed resources are compressed with Windows compression where the drive supports it. *Optimize saved resources* shrinks existing ones, and *Prefer portable compression* uses the launcher's own compression.
-- **Statistics:** *Universal menu › Game library › Statistics* shows observed play time and sessions by platform, most played, and recent sessions. *Play history* in the details lists one game's sessions.
+- **Statistics:** *Universal menu › Game library › Statistics* charts the observed play time by platform, by month (last 12 months) and the most played games; the *Albums* and *Soundtracks* tabs chart plays by artist, album and song. The *Details* list has every figure as text. *Play history* in the details lists one game's sessions.

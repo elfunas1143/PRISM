@@ -225,8 +225,8 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 - **Dónde están tus datos:** el instalador y el portable guardan los datos en la carpeta `data`, junto al ejecutable. Las compilaciones de desarrollo del repositorio usan la carpeta común `user-data` de su raíz.
 
 - **Respaldo y restablecimiento:** exporta e importa una copia de tus datos, que incluye los perfiles, la biblioteca, la música, los paquetes y los ajustes.
-- **Almacenamiento:** muestra el espacio usado, vacía la caché y comprime los recursos.
-- **Descargas de recursos:** gestiona la cola de descargas.
+- **Almacenamiento:** una barra muestra lo que ocupa cada tipo de contenido (carátulas, discos y manuales, imágenes, música, vídeos y cachés) y una lista los recursos que más ocupan; Confirmar abre ese juego en su pestaña Recursos. También vacía la caché y comprime los recursos.
+- **Descargas:** tarjetas agrupadas en En curso, Pendientes, Con error y Completadas, con progreso, velocidad y tiempo restante. Desde ahí se descarga ahora, se reintenta, se cancela (también la música y los vídeos de YouTube) y se quitan las completadas.
 
 ## 12. Acerca de y licencias
 
@@ -277,6 +277,6 @@ En Biblioteca de juegos, **Revisar metadatos en lote** permite marcar una coinci
 
 En Cuadrícula, Librero y XMB, **Confirmar** inicia el juego seleccionado. **Opciones del juego** (Y / O) → **Ficha, recursos y ajustes del juego** abre la ficha del juego, donde **Jugar** es la primera acción. Los EXE y accesos directos se ejecutan directamente, los enlaces cloud se abren en el navegador y los juegos de Steam o Epic se inician con su cliente; si no están instalados, el botón ofrece instalarlos. La ficha muestra el tiempo jugado que el programa pudo observar. Al terminar el juego, el launcher vuelve al frente con el mismo juego seleccionado. Los errores se resumen en pantalla y se detallan en `data/logs/launch.log`.
 
-**Menú universal › Biblioteca de juegos › Estadísticas** muestra el tiempo observado y las partidas del perfil activo por plataforma, los juegos más jugados y las partidas recientes. En la ficha, **Historial de partidas** lista las sesiones de ese juego. Las partidas sin duración medible se cuentan aparte.
+**Menú universal › Biblioteca de juegos › Estadísticas** muestra en gráficas el tiempo observado del perfil activo por plataforma, por mes (últimos 12 meses) y los juegos más jugados; las pestañas **Álbumes** y **Soundtracks** muestran las escuchas por artista, álbum y canción. La lista **Detalle** tiene todas las cifras en texto. En la ficha, **Historial de partidas** lista las sesiones de ese juego. Las partidas sin duración medible se cuentan aparte.
 
 Para jugar ROM e imágenes de disco, añade tus emuladores ya instalados en **Menú universal › Usuario y configuración › Emuladores**: nombre, ejecutable, argumentos (`{rom}` es la ruta del juego) y plataformas. Cada plataforma puede tener varios emuladores y uno predeterminado. En la ficha de una ROM, **Emulador del juego** permite elegir otro emulador y argumentos propios para ese juego.

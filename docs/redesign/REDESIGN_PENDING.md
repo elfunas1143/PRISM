@@ -98,6 +98,13 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R14 (2026-12-10)
+
+- P-R14-01 · Las descargas completadas no se guardan entre sesiones (D-R14-02).
+- P-R14-02 · La música no guarda la fecha de cada escucha; una gráfica mensual de música exigiría registrarla desde ahora (decisión del usuario).
+- P-R14-03 · P-R13-01 sigue: los dos selectores de archivos de Godot (respaldo y archivo de la biblioteca) no se sustituyeron en esta fase.
+- P-R14-04 · Las gráficas son aproximadas a las referencias (PS5, Windows, resúmenes anuales); validar el aspecto con la revisión del usuario.
+
 ## R13 (2026-12-10)
 
 - P-R13-01 · Los dos selectores de archivos de Godot (P-R12-01) siguen: no se hizo el explorador de archivos propio con mando. Se propone para R14 (almacenamiento).

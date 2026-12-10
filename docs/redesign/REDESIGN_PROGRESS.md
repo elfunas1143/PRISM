@@ -342,3 +342,14 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (LibraryBrowsingTests, LibraryStoreTests, WindowsIntegrationTests) 33/33, con la regresión con mando sin ventana completa y la nueva `CheckGlobalSearchR13`. Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R13/`). **Portable:** `build/portable-1469c04b/ProjectLauncher.exe`.
 
+### R14 · Descargas, almacenamiento y estadísticas (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R14.md](R14.md), sección 12):
+  - descargas a pantalla completa en tarjetas por estado, con progreso, velocidad y tiempo restante medidos (D-R14-01), descargar ahora, reintentar, cancelar y quitar completadas; YouTube incluido (D-R14-02);
+  - almacenamiento con barra apilada por tipo de contenido, recursos que más ocupan y las acciones existentes;
+  - estadísticas de juegos y de música por separado con gráficas propias (D-R14-03) y solo datos registrados (D-R14-04).
+- **Sin hacer en la fase:** historial de descargas entre sesiones (P-R14-01), música por mes (P-R14-02), selectores de archivos (P-R14-03).
+- **Corregido durante la fase:** los bytes recibidos de una descarga en curso se quedaban en 0 mientras seguían en el búfer del archivo.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (DownloadsStorageStatisticsTests, ResourceDownloadTests, MusicTests) 60/60 con la regresión con mando sin ventana completa y la nueva `CheckDownloadsStorageR14`; descarga real con cancelación y reintento (`ProvidersLive.ps1 -Filter ResourceQueueLiveTests`) 1/1. Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R14/`). **Portable:** `build/portable-40fc6628/ProjectLauncher.exe`.
+

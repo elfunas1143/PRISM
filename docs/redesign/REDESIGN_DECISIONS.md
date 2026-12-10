@@ -488,3 +488,19 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 
 - El icono de una aplicación externa es el que muestra el Explorador (`SHGetFileInfo` + lista de imágenes del shell), válido para .exe, .lnk, .bat y .url, en un hilo STA propio; se guarda como PNG en la caché con la ruta y la fecha del programa como clave.
 
+### D-R14-01 · Velocidad y tiempo restante medidos, nunca estimados sin datos (Claude Code, 2026-12-10)
+
+- `TransferMeter` mide sobre una ventana de 8 s y no responde hasta medio segundo de muestras; sin tamaño total o con la transferencia parada no hay tiempo restante. La cola lo actualiza mientras escribe y cuenta como recibidos los bytes aún en el búfer del archivo.
+
+### D-R14-02 · Un solo administrador para todas las descargas (Claude Code, 2026-12-10)
+
+- La cola de recursos sigue persistente en la base; las descargas de música y vídeo de YouTube se registran en memoria (`DownloadActivity`) con su token de cancelación, así Descargas las lista y las cancela. Las completadas se muestran durante la sesión (hasta 40 recursos y 30 de YouTube).
+
+### D-R14-03 · Gráficas propias con la paleta validada (Claude Code, 2026-12-10)
+
+- `UniversalChart` dibuja barras, columnas y barra apilada con Godot. Colores categóricos en orden fijo (el color sigue al tipo, nunca a su tamaño), validados sobre el fondo universal; toda cifra también está en texto (leyenda, etiquetas directas, lista «Detalle»).
+
+### D-R14-04 · Estadísticas solo con lo registrado (Claude Code, 2026-12-10)
+
+- Juegos: sesiones con fecha (por plataforma, por mes, más jugados). Música: totales por canción, por eso sin línea temporal. Los meses sin partidas valen cero; las partidas sin duración se cuentan aparte.
+
