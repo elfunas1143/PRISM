@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-10 · Claude Code. **Etapa de rediseño visual: R4 cerrada y aprobada; R5 a R18 planificadas (un `R<n>.md` por fase); R5 (Librero 3D y habitación), R6 (XMB de PS3), R7 (administrador de recursos) y R8 (biblioteca musical) implementadas y pendientes de la revisión del usuario.** Con «Continúa con la siguiente fase» se avanza por la planificación según el protocolo de [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), sección 2 ter. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-10 · Claude Code. **Etapa de rediseño visual: R4 cerrada y aprobada; R5 a R18 planificadas (un `R<n>.md` por fase); R5 (Librero 3D y habitación), R6 (XMB de PS3), R7 (administrador de recursos), R8 (biblioteca musical) y R9 (vinilos y tornamesa) implementadas y pendientes de la revisión del usuario.** Con «Continúa con la siguiente fase» se avanza por la planificación según el protocolo de [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), sección 2 ter. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
@@ -41,7 +41,11 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Código: `ProfilesScreen.MusicLibrary.cs` (biblioteca, barra, reproductor completo), `ProfilesScreen.Toasts.cs` (aviso mínimo), `CoverPalette.cs` (colores de la portada); `ProfilesScreen.Music.cs` conserva diálogos, cola y menú rápido. Estilo `StyleScope.Music`. Migración 41 (imagen de playlist, origen de YouTube por canción).
   - Pruebas: MusicTests, YouTubeMusicTests, `CheckMusic` y `CheckYouTubeMusic` en la regresión, `scripts/YouTubeLive.ps1`. Capturas: `scripts/PhysicalGallery.ps1 -Set music`.
   - Pendientes P-R8-01 a P-R8-04 (el tráiler de la XMB falla en `YouTubeLive.ps1`, ajeno a R8). Portable `build/portable-63bda531/ProjectLauncher.exe`.
-- **Siguiente tarea exacta:** esperar la revisión de R5 a R8 por el usuario y aplicar sus correcciones. Con «Continúa con la siguiente fase», empezar R9 según [R9.md](redesign/R9.md). **No empezar R9 sin su autorización.** Máximo cinco capturas por fase; solo las pruebas de la fase (D-PLAN-03).
+- **Última fase implementada: R9** · vinilos y tornamesa ([R9.md](redesign/R9.md), sección 12).
+  - Código: `ProfilesScreen.ShelfTurntables.cs` (tres modelos), `ProfilesScreen.ShelfRecords.cs` (funda flotante, colocación y retirada, brazo y aguja), `ProfilesScreen.Vinyl.cs` (colores de la portada, vistas de la inspección), panel de canciones en `ProfilesScreen.Shelf.cs`. Preferencia `MusicPreferences.Turntable`.
+  - Pruebas: `CheckShelfRecords` (incluye la latencia), MusicTests. Capturas: `scripts/PhysicalGallery.ps1 -Set records`. La prueba con mando usa `--quit-after 12000` (D-R9-04).
+  - Pendientes P-R9-01 a P-R9-03. Portable `build/portable-cfa37d60/ProjectLauncher.exe`.
+- **Siguiente tarea exacta:** esperar la revisión de R5 a R9 por el usuario y aplicar sus correcciones. Con «Continúa con la siguiente fase», empezar R10 según [R10.md](redesign/R10.md). **No empezar R10 sin su autorización.** Máximo cinco capturas por fase; solo las pruebas de la fase (D-PLAN-03).
 - **Recuperación tras interrupciones:** los commits no tienen identidad global de Git; usar `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`. En PowerShell 5.1 no redirigir la salida de error de los scripts (`2>&1`, `*>`) cuando se quiera su código de salida: los avisos de Godot por stderr los convierten en error.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).

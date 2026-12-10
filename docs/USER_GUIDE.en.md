@@ -93,7 +93,11 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - create collections;
   - customise the room (materials, colours, textures, and lighting with a day and night cycle);
   - decorate the base with posters, stickers and widgets.
-- **Record cabinet and turntable:** at the end of the shelves you will find the record cabinet and the turntable, which plays the music.
+- **Record cabinet and turntable:** at the end of the shelves is the record cabinet, with soundtracks above and albums below.
+  - The chosen record comes out of its compartment and floats in front of the cabinet.
+  - **Confirm** plays it: the music starts right away, the view rises to the turntable and the record goes onto the platter. The song list appears beside it. Down goes back to the cabinet.
+  - **Inspect** shows the sleeve and the record: turn them freely or use the shoulders (Q / E) to see the cover, the back, the spine or the record.
+  - In **Options › Record cabinet…** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.
 - **Television:** it plays the game's videos.
 
 ### XMB

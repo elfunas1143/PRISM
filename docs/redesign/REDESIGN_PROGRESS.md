@@ -273,3 +273,18 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (Music, YouTubeMusic, Metadata, SettingsAndBackup) correctas, con la regresión con mando sin ventana completa; `YouTubeLive.ps1`: música correcta, falla una comprobación de vídeo de la XMB ajena a R8 (P-R8-01). Sin batería completa ni `-Desktop`, por indicación del usuario.
 - **Capturas** (5, `screenshots/R8/`): álbumes, vista de álbum, playlists, reproductor completo, aviso sobre la Cuadrícula.
 - **Portable:** `build/portable-63bda531/ProjectLauncher.exe`.
+
+### R9 · Vinilos, mobiliario musical y tornamesa (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R9.md](R9.md), sección 12):
+  - tres tornamesas (clásica, DJ, retro) con aguja (D-R9-01);
+  - la funda elegida sale entera y flota;
+  - la música empieza sin esperar a la animación y la vista sube a la tornamesa (D-R9-02);
+  - cambio de canción inmediato y cambio de álbum animado;
+  - panel con la lista de canciones;
+  - vinilo con los colores de la portada (D-R9-03);
+  - vistas preestablecidas en la inspección.
+- **Corregido durante la fase:** la prueba con mando superaba el límite de 6000 iteraciones y Godot cerraba antes de terminarla (D-R9-04).
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (MusicTests, ShelfTests) 55/55, con la regresión con mando sin ventana completa, incluida la prueba de latencia. Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R9/`): mueble, tornamesa clásica, DJ, retro, vista «disco».
+- **Portable:** `build/portable-cfa37d60/ProjectLauncher.exe`.

@@ -98,6 +98,12 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R9 (2026-12-10)
+
+- P-R9-01 · Los tres modelos de tornamesa son geométricos y sus proporciones son aproximadas; el usuario los valida con las capturas.
+- P-R9-02 · Ningún álbum de prueba tiene imagen del disco: el vinilo con sus colores originales solo se comprobó en el código, no en una captura.
+- P-R9-03 · En la vista de la tornamesa el panel tapa en parte la funda que está de pie junto a ella.
+
 ## R8 (2026-12-10)
 
 - P-R8-01 · `YouTubeLive.ps1`: todas las comprobaciones de música pasan, pero la del tráiler dentro de la XMB falla («the XMB streams the trailer inside its layout»: el marco mide 331×215 y el escenario del vídeo, 23×28). Es ajena a R8 (vídeo de la XMB, R6). Revisar en la fase de vídeos o al revisar R6.

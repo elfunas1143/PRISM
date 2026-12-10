@@ -384,6 +384,22 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - Límites: agente de usuario genérico y honesto, sin cookies ni credenciales, sin disfrazarse ni reintentar; si Bing bloquea o pide verificación, el proveedor lo dice y se detiene 30 minutos. Solo imágenes HTTPS de servidores públicos.
 - Debe reevaluarse antes de cualquier distribución.
 
+### D-R9-01 · Tres tornamesas integradas, elegidas en el mueble (Claude Code, 2026-12-10)
+
+- `TurntableStyle { Classic, Dj, Retro }` en `MusicPreferences.Turntable` (ajustes JSON de música, sin migración; valor por defecto, clásica). Los tres comparten la disposición del plato y del brazo, así que el disco, la cámara y la animación son iguales en todos. Un paquete con tornamesa propia sigue teniendo prioridad.
+
+### D-R9-02 · La música no espera a la animación (Claude Code, 2026-12-10)
+
+- `ShelfRecords.Play` llama a `LauncherMusic.Play` antes de animar. El disco y el brazo siguen al reproductor (`Follow`): solo un cambio de álbum anima; un cambio de canción no. La aguja baja al asentarse el disco, nunca antes.
+
+### D-R9-03 · Vinilo generado con la paleta de la portada (Claude Code, 2026-12-10)
+
+- Con imagen del disco (`MusicArt.Vinyl`), esta cubre toda la cara del disco. Sin ella, el disco toma un tono oscuro de la paleta de la portada (`CoverPalette`, la misma del reproductor de R8), con surcos generados y una etiqueta con sus colores. Alto contraste: negro y blanco.
+
+### D-R9-04 · Límite de iteraciones de la prueba con mando (Claude Code, 2026-12-10)
+
+- Las esperas de las animaciones de R9 hicieron que la prueba con mando superara las 6000 iteraciones de `--quit-after`: Godot cerraba antes del final con 0xC0000409. El límite pasa a 12000 en `Test.ps1` y `Package.ps1`; el tiempo máximo en minutos no cambia.
+
 ### D-R8-01 · La música tiene su propio estilo (Claude Code, 2026-12-10)
 
 - `StyleScope.Music`: fondo `#121214`, texto `#f5f5f7`, acento `#ff5a6e`, paneles `#1d1d20`. `BeginInterface` acepta un estilo opcional; la biblioteca musical lo usa y deja de heredar el de la Cuadrícula (pendiente de R1).

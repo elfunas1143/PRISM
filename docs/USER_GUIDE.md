@@ -93,7 +93,11 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - crea colecciones;
   - personaliza la habitación (materiales, colores, texturas e iluminación con ciclo de día y noche);
   - decora la base con pósteres, stickers y widgets.
-- **Mueble de vinilos y tornamesa:** al final de los estantes están el mueble de vinilos y la tornamesa, que reproduce la música.
+- **Mueble de vinilos y tornamesa:** al final de los estantes está el mueble de vinilos, con las bandas sonoras arriba y los álbumes abajo.
+  - El vinilo elegido sale de su compartimento y flota delante del mueble.
+  - **Confirmar** lo reproduce: la música empieza enseguida, la vista sube a la tornamesa y el disco se coloca en el plato. Al lado aparece la lista de canciones. Abajo vuelve al mueble.
+  - **Inspeccionar** muestra la funda y el disco: gíralos libremente o usa los hombros (Q / E) para ver la portada, el reverso, el lomo o el disco.
+  - En **Opciones › Mueble de vinilos…** eliges el material del mueble y la tornamesa: clásica de madera, DJ metálica o retro de maleta.
 - **Televisor:** reproduce los vídeos del juego.
 
 ### XMB
