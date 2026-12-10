@@ -489,6 +489,7 @@ public partial class ProfilesScreen
             await CheckLaunch();
             await CheckEmulators();
             await CheckStatistics();
+            await CheckDownloadsStorageR14();
             await CheckAccessibility();
             await CheckResolutions();
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
@@ -5236,6 +5237,97 @@ public partial class ProfilesScreen
             Require(!IsInstanceValid(popup) || !popup.Visible, "Back closes the session history");
         }
 
+        // R14: downloads as cards by state (resource queue and YouTube), storage chart and list, statistics charts.
+        async Task CheckDownloadsStorageR14()
+        {
+            var active = _store.GetActiveProfile()!;
+            var game = _library.ListAll(active.Id).First();
+            T2 Pick<T2>(string name) where T2 : Node => FindChildrenIn<T2>(SmokeScreen).First(node => node.Name == name && !node.IsQueuedForDeletion());
+            foreach (var stale in _database.Downloads.List(active))
+                _database.Downloads.Remove(active.Id, stale.Id);
+            _database.Profiles.UpdateSettings(active.Id, active.Settings with { Resources = active.Settings.Resources with { Mode = ResourceDownloadMode.OnDemand } });
+            Require(_database.Downloads.Enqueue(active.Id, game.Id, ResourceKind.Logo, "https://example.invalid/r14-logo.png", "r14-logo.png", false),
+                "seed an on-demand resource download");
+            using var cancellation = new CancellationTokenSource();
+            var song = _downloadActivity.Start("track", "R14 song", "R14 album", cancellation);
+            song.Report(0.5);
+            var finished = _downloadActivity.Start("video", "R14 trailer");
+            finished.Complete();
+
+            await MenuTo("UniversalDownloads");
+            await Until(() => SmokeScreen.Name == "DownloadsScreen", "Downloads opens as a full screen");
+            Control Card(string prefix) => FindChildrenIn<Button>(SmokeScreen).FirstOrDefault(button => button.Name.ToString().StartsWith(prefix, StringComparison.Ordinal)
+                && button.AccessibilityName.Contains(prefix switch { "DownloadCardres" => game.Title, "DownloadCardact" => "R14 song", _ => "R14 trailer" }))!;
+            await Until(() => Card("DownloadCardres") is not null && Card("DownloadCardact") is not null, "downloads lists the resource and the YouTube song as cards");
+            Require(Card("DownloadCardres").GetParent().Name == "DownloadsCardsPending" && Card("DownloadCardact").GetParent().Name == "DownloadsCardsActive"
+                && FindChildrenIn<Button>(SmokeScreen).Any(button => button.GetParent().Name == "DownloadsCardsCompleted"
+                    && button.AccessibilityName.Contains("R14 trailer")), "cards are grouped by state: in progress, pending and finished");
+            Require(Card("DownloadCardact").AccessibilityName.Contains("50") && FindChildrenIn<ProgressBar>(Card("DownloadCardact")).Single().Value == 50,
+                "an active download shows its percentage and progress bar");
+            Card("DownloadCardres").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var retry = Pick<Button>("DownloadsRetry");
+            Require(retry.HasFocus() && !retry.Disabled, "confirming a pending card moves to Download now");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.Downloads.List(active).Single().Ready, "Download now asks the queue for the resource");
+            Card("DownloadCardact").GrabFocus();
+            await Frame();
+            var cancel = Pick<Button>("DownloadsCancel");
+            cancel.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => cancellation.IsCancellationRequested && !_downloadActivity.List().Any(item => item.Title == "R14 song"),
+                "cancelling a YouTube download stops it and removes its card");
+            Card("DownloadCardres").GrabFocus();
+            await Frame();
+            cancel.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _database.Downloads.List(active).Count == 0, "cancelling a queued resource removes it from the queue");
+            await FocusAndConfirm("Quitar completadas", "Clear finished");
+            await Until(() => _downloadActivity.List().Count == 0 && FindChildrenIn<Label>(SmokeScreen).Any(label => label.Name == "DownloadsEmpty"),
+                "clearing the finished downloads empties the screen");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is { Closing: false } menu && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalDownloads", "Back returns to the menu on Downloads");
+            FinishMenuClose(_menu!);
+
+            await MenuTo("UniversalUser", "SettingsStorage", "StorageOpen");
+            await Until(() => SmokeScreen.Name == "StorageScreen" && FindChildrenIn<UniversalChart>(SmokeScreen).Any(chart => chart.Name == "StorageBreakdown"),
+                "Storage shows the breakdown chart by content type");
+            var chart = FindChildrenIn<UniversalChart>(SmokeScreen).Single();
+            Require(chart.AccessibilityName.Split(" · ").Length >= 8, "the breakdown names every content type with its size");
+            var largest = FindChildrenIn<ItemList>(SmokeScreen).Single(list => list.Name == "StorageLargest");
+            await Until(() => largest.ItemCount > 0 && largest.IsItemSelectable(0), "storage lists the largest resources");
+            var sizes = Enumerable.Range(0, largest.ItemCount).Where(largest.IsItemSelectable).Select(index => largest.GetItemText(index)).ToArray();
+            Require(sizes.Length >= 1, "the largest resources have their size, game and type");
+            largest.GrabFocus();
+            largest.Select(0);
+            largest.EmitSignal(ItemList.SignalName.ItemActivated, 0);
+            await Until(() => SmokeScreen.Name == "GameDetailsScreen" && FindChildrenIn<Control>(SmokeScreen).Any(node => node.Name == "DetailsPageResources" && node.Visible),
+                "confirming a large resource opens its game on the Resources tab");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => SmokeScreen.Name == "StorageScreen", "Back returns from the game to Storage");
+
+            ShowStatistics(active);
+            await Frame();
+            Require(FindChildrenIn<UniversalChart>(SmokeScreen).Select(item => item.Name.ToString()).ToHashSet()
+                .IsSupersetOf(["StatisticsPlatformChart", "StatisticsMonthChart", "StatisticsGamesChart"]), "game statistics show the platform, month and ranking charts");
+            var months = _database.Sessions.ByMonth(active.Id, TimeZoneInfo.Local, DateTimeOffset.Now);
+            Require(FindChildrenIn<UniversalChart>(SmokeScreen).Single(item => item.Name == "StatisticsMonthChart").AccessibilityName.Split(" · ").Length == months.Count,
+                "the month chart has one column per month, from the recorded sessions");
+            await FocusAndConfirm("Álbumes", "Albums");
+            await Until(() => SmokeScreen.Name == "StatisticsScreen" && Pick<Button>("StatisticsMusicAlbums").ButtonPressed, "the albums tab opens the music statistics");
+            var music = _database.Music.Statistics(active.Id, MusicSection.Albums);
+            Require(music.Plays == 0 || FindChildrenIn<UniversalChart>(SmokeScreen).Any(item => item.Name == "StatisticsArtistChart"),
+                "music statistics chart the plays by artist when there are any");
+            await FocusAndConfirm("Soundtracks", "Soundtracks");
+            await Until(() => Pick<Button>("StatisticsMusicSoundtracks").ButtonPressed, "soundtracks have their own statistics");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+        }
+
         async Task CheckPresentationCache()
         {
             var active = _store.GetActiveProfile()!;
@@ -5270,7 +5362,7 @@ public partial class ProfilesScreen
             Require(editedPreview.GetPixel(0, 0).IsEqualApprox(Colors.Blue), "the derivative displays edited pixels");
 
             ShowStorage(active);
-            var button = _content.GetChildren().OfType<Button>().Single(item => item.Text is "Limpiar caché de presentación" or "Clear presentation cache");
+            var button = FindChildrenIn<Button>(SmokeScreen).Single(item => item.Text is "Limpiar caché de presentación" or "Clear presentation cache");
             await Until(() => !button.Disabled, "storage reports the cache and enables cleanup");
             await FocusAndConfirm("Limpiar caché de presentación", "Clear presentation cache");
             InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();

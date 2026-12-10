@@ -179,6 +179,10 @@ public partial class ProfilesScreen
             return;
         }
         _youtubeTask = track?.Title ?? album.Title;
+        // R14: the download is listed (and can be cancelled) in Downloads too.
+        using var cancellation = new CancellationTokenSource();
+        var activity = _downloadActivity.Start(track is null ? "album" : "track", track?.Title ?? album.Title,
+            track is null ? album.Artist : album.Title, cancellation);
         void Report(string text)
         {
             if (IsInstanceValid(status))
@@ -190,24 +194,34 @@ public partial class ProfilesScreen
             {
                 Report(T($"Descargando «{track.Title}»…", $"Downloading \"{track.Title}\"…"));
                 await YouTube.DownloadTrackAsync(track.Id, new Progress<double>(value =>
-                    Report(T($"Descargando «{track.Title}»: {value:P0}", $"Downloading \"{track.Title}\": {value:P0}"))));
+                {
+                    activity.Report(value);
+                    Report(T($"Descargando «{track.Title}»: {value:P0}", $"Downloading \"{track.Title}\": {value:P0}"));
+                }), cancellation.Token);
                 Report(T($"«{track.Title}» se guardó y ya suena sin conexión.", $"\"{track.Title}\" was saved and now plays offline."));
             }
             else
             {
                 Report(T($"Descargando «{album.Title}»…", $"Downloading \"{album.Title}\"…"));
                 int saved = await YouTube.DownloadAlbumAsync(album.Id, new Progress<(int Done, int Total, double Current)>(value =>
+                {
+                    activity.Report(value.Total == 0 ? 0 : (value.Done + value.Current) / value.Total,
+                        T($"canción {Math.Min(value.Done + 1, value.Total)} de {value.Total}", $"song {Math.Min(value.Done + 1, value.Total)} of {value.Total}"));
                     Report(T($"Descargando «{album.Title}»: canción {Math.Min(value.Done + 1, value.Total)} de {value.Total} · {value.Current:P0}",
-                        $"Downloading \"{album.Title}\": song {Math.Min(value.Done + 1, value.Total)} of {value.Total} · {value.Current:P0}"))));
+                        $"Downloading \"{album.Title}\": song {Math.Min(value.Done + 1, value.Total)} of {value.Total} · {value.Current:P0}"));
+                }), cancellation.Token);
                 Report(T($"«{album.Title}»: {saved} canción(es) guardadas; ya suenan sin conexión.", $"\"{album.Title}\": {saved} song(s) saved; they now play offline."));
             }
+            activity.Complete();
             GD.Print($"YouTube download finished: {_youtubeTask}");
         }
         catch (Exception error) when (error is YouTubeException or IOException or UnauthorizedAccessException or InvalidOperationException
             or System.ComponentModel.Win32Exception or OperationCanceledException or Microsoft.Data.Sqlite.SqliteException)
         {
             GD.Print($"YouTube download failed: {error.Message}");
-            Report(T($"La descarga falló: {error.Message}", $"The download failed: {error.Message}"));
+            bool cancelled = error is OperationCanceledException;
+            activity.Fail(error.Message, cancelled);
+            Report(cancelled ? T("Descarga cancelada.", "Download cancelled.") : T($"La descarga falló: {error.Message}", $"The download failed: {error.Message}"));
         }
         finally
         {

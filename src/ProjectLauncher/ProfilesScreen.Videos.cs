@@ -251,6 +251,8 @@ public partial class ProfilesScreen
             var preferences = _database.GetVideoPreferences(active.Id);
             int height = preferences.Quality > 0 ? preferences.Quality : 1080;
             string folder = Path.Combine(_dataDirectory, "video-downloads");
+            // R14: also listed (and cancellable) in Downloads.
+            var activity = _downloadActivity.Start("video", video.Title, "", downloading);
             void Report(string text)
             {
                 if (IsInstanceValid(status))
@@ -265,7 +267,10 @@ public partial class ProfilesScreen
                     new Progress<double>(value =>
                     {
                         if (downloading?.Token == token)
+                        {
+                            activity.Report(value);
                             Report(T($"Descargando «{video.Title}»: {value:P0}", $"Downloading \"{video.Title}\": {value:P0}"));
+                        }
                     }), token);
                 // A file outside the downloads folder is never recorded (yt-dlp output is not trusted blindly).
                 string root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
@@ -273,6 +278,7 @@ public partial class ProfilesScreen
                     || (files.Audio is { } audio && !Path.GetFullPath(audio).StartsWith(root, StringComparison.OrdinalIgnoreCase)))
                     throw new YouTubeException("The download was saved outside the launcher's folder.");
                 _database.Videos.SetDownload(video.Source, files.Video, files.Audio);
+                activity.Complete();
                 GD.Print($"Video download finished: {video.Title}");
                 // A discreet notice, wherever the user is by then.
                 ShowToast("VideoDownloadToast", VideoThumbnail(video.Thumbnail), T("Descarga completada", "Download finished"), video.Title);
@@ -281,12 +287,14 @@ public partial class ProfilesScreen
             }
             catch (OperationCanceledException)
             {
+                activity.Fail("", cancelled: true);
                 Report(T("Descarga cancelada.", "Download cancelled."));
             }
             catch (Exception error) when (error is YouTubeException or IOException or UnauthorizedAccessException or InvalidOperationException
                 or System.ComponentModel.Win32Exception or Microsoft.Data.Sqlite.SqliteException)
             {
                 GD.Print($"Video download failed: {error.Message}");
+                activity.Fail(error.Message);
                 Report(T($"La descarga falló: {error.Message}", $"The download failed: {error.Message}"));
             }
             finally

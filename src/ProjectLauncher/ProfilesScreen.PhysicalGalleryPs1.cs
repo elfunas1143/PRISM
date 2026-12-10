@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -598,6 +598,86 @@ public partial class ProfilesScreen
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
                     _music.Stop();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R14: downloads as cards, storage with its chart and list, game and music statistics ----
+                if (set == "downloads")
+                {
+                    prefix = "r14";
+                    // Recorded play: sessions on several games over the last year (test data, labelled as such by the titles).
+                    var now = DateTimeOffset.Now;
+                    var played = new[] { ("ps2-01", 11, 3.5), ("ps2-02", 9, 2.0), ("switch-01", 8, 4.2), ("switch-01", 6, 1.5), ("ps5-01", 5, 6.0),
+                        ("ps5-01", 4, 2.5), ("n64-01", 3, 1.2), ("gamecube-01", 2, 2.8), ("pc-bigbox-01", 1, 5.5), ("pc-bigbox-01", 0, 1.8), ("ps1-01", 0, 0.9) };
+                    foreach (var (key, monthsAgo, hours) in played)
+                    {
+                        var at = now.AddMonths(-monthsAgo).AddDays(-2);
+                        long session = _database.Sessions.Begin(profile.Id, Game(key).Id, at);
+                        _database.Sessions.Observe(session, new SessionObservation(at, at.AddHours(hours)));
+                        _database.Sessions.Close(session);
+                    }
+                    _database.Sessions.Close(_database.Sessions.Begin(profile.Id, Game("ps2-03").Id, now.AddMonths(-7)));
+                    // Recorded listening in albums and soundtracks.
+                    string musicFolder = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-r14")).FullName;
+                    var albums = new (string Title, string Artist, MusicKind Kind, string[] Songs, int[] Plays)[]
+                    {
+                        ("Ecos · prueba", "Artista de prueba", MusicKind.Album, ["Amanecer", "Marea", "Faro"], [14, 9, 4]),
+                        ("Norte · prueba", "Banda de prueba", MusicKind.Album, ["Brújula", "Escarcha"], [7, 5]),
+                        ("Luces · prueba", "Orquesta de prueba", MusicKind.Album, ["Preludio"], [3]),
+                        ("Hades · banda sonora de prueba", "Compositor de prueba", MusicKind.Game, ["Tema del inframundo", "Huida", "Coro"], [12, 8, 6]),
+                        ("Viaje · banda sonora de prueba", "Compositora de prueba", MusicKind.Game, ["Despegue", "Órbita"], [5, 2])
+                    };
+                    for (int index = 0; index < albums.Length; index++)
+                    {
+                        var item = albums[index];
+                        string albumFolder = Directory.CreateDirectory(Path.Combine(musicFolder, $"album-{index}")).FullName;
+                        var songs = item.Songs.Select((song, number) =>
+                        {
+                            string file = Path.Combine(albumFolder, $"{number + 1:00} {song}.wav");
+                            File.WriteAllBytes(file, [0]);
+                            return new MusicTrackProposal(file, song, item.Artist, 1, number + 1, 200_000);
+                        }).ToArray();
+                        long album = _database.Music.Import(new MusicAlbumProposal(albumFolder, item.Title, item.Artist, "2020", "", item.Kind, songs, null, null, null, null), item.Kind);
+                        var tracks = _database.Music.Tracks(album);
+                        for (int number = 0; number < tracks.Count; number++)
+                            for (int play = 0; play < item.Plays[number]; play++)
+                                _database.Music.RecordListening(profile.Id, tracks[number].Id, 180, true);
+                    }
+                    // Downloads: two YouTube downloads in progress, a finished one, a failed one and queued resources.
+                    _database.Profiles.UpdateSettings(profile.Id, profile.Settings with { Resources = profile.Settings.Resources with { Mode = ResourceDownloadMode.OnDemand } });
+                    _database.Downloads.Enqueue(profile.Id, Game("ps2-04").Id, ResourceKind.Logo, "https://example.invalid/r14/logo.png", "logo.png", false);
+                    _database.Downloads.Enqueue(profile.Id, Game("switch-02").Id, ResourceKind.Background, "https://example.invalid/r14/fondo.jpg", "fondo.jpg", false);
+                    _database.Downloads.Enqueue(profile.Id, Game("gamecube-02").Id, ResourceKind.Disc, "https://example.invalid/r14/disco.png", "disco.png", false);
+                    var album1 = _downloadActivity.Start("album", "Hades · banda sonora de prueba", "Compositor de prueba", new CancellationTokenSource());
+                    var trailer = _downloadActivity.Start("video", "Hades · tráiler de prueba", "", new CancellationTokenSource());
+                    _downloadActivity.Start("track", "Faro · prueba").Complete();
+                    _downloadActivity.Start("video", "Norte · vídeo de prueba").Fail("HTTP 403");
+                    album1.Report(0.31, "canción 2 de 3");
+                    trailer.Report(0.12);
+                    CloseAllWindows();
+                    ShowGrid(profile, -1, Game("ps2-01").Id);
+                    await Wait(1.0);
+                    album1.Report(0.38, "canción 2 de 3");
+                    trailer.Report(0.2);
+                    await Wait(1.0);
+                    album1.Report(0.46, "canción 2 de 3");
+                    trailer.Report(0.27);
+                    // 1. Downloads: cards with picture and progress, grouped by state.
+                    ShowDownloads(profile);
+                    await Shot("downloads", 1.4);
+                    // 2. Storage: the breakdown by content type and the largest resources.
+                    ShowStorage(profile);
+                    await Shot("storage", 2.5);
+                    // 3. Game statistics: time by platform, by month and the most played.
+                    ShowStatistics(profile);
+                    await Shot("statistics-games", 1.2);
+                    // 4. Music statistics, albums.
+                    ShowStatistics(profile, true, MusicSection.Albums);
+                    await Shot("statistics-albums", 1.2);
+                    // 5. Music statistics, soundtracks: kept apart.
+                    ShowStatistics(profile, true, MusicSection.Soundtracks);
+                    await Shot("statistics-soundtracks", 1.2);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

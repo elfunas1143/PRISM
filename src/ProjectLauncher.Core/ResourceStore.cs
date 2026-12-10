@@ -15,6 +15,12 @@ public sealed record GameResource(ResourceKind Kind, int Slot, string Name, long
     public bool CanEdit { get; init; }
     public string? CommonsPage { get; init; }
 }
+/// <summary>R14: stored bytes of one resource type.</summary>
+public sealed record ResourceKindUsage(ResourceKind Kind, long Bytes, int Files);
+
+/// <summary>R14: one large stored file; <paramref name="Games"/> counts the games that share it.</summary>
+public sealed record LargeResource(long GameId, string Game, string Platform, ResourceKind Kind, long Bytes, int Games);
+
 public sealed record ResourceUsage(long Bytes, int UniqueFiles, int MissingFiles)
 {
     public long CompressionSavings { get; init; }
@@ -568,6 +574,58 @@ public sealed class ResourceStore
                 missing++;
         }
         return new ResourceUsage(total, seen.Count - missing, missing) { CompressionSavings = savings };
+    }
+
+    /// <summary>
+    /// R14: stored bytes per resource type. A file shared by several types or games counts once, in the first type
+    /// (by type order) that uses it, so the parts add up to <see cref="Usage"/> without filters.
+    /// </summary>
+    public IReadOnlyList<ResourceKindUsage> UsageByKind()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            WITH resource_refs AS (SELECT kind,hash FROM game_media UNION ALL SELECT kind,hash FROM game_media_edits)
+            SELECT o.hash, o.bytes, min(m.kind) FROM resource_refs m JOIN media_objects o ON o.hash=m.hash GROUP BY o.hash;
+            """, connection);
+        using var reader = command.ExecuteReader();
+        var totals = new Dictionary<ResourceKind, (long Bytes, int Files)>();
+        while (reader.Read())
+        {
+            string hash = reader.GetString(0);
+            long bytes = reader.GetInt64(1);
+            if (FindObject(hash, bytes) is null)
+                continue;
+            var kind = (ResourceKind)reader.GetInt32(2);
+            var (sum, files) = totals.GetValueOrDefault(kind);
+            totals[kind] = (sum + bytes, files + 1);
+        }
+        return totals.Select(pair => new ResourceKindUsage(pair.Key, pair.Value.Bytes, pair.Value.Files))
+            .OrderByDescending(item => item.Bytes).ThenBy(item => item.Kind).ToArray();
+    }
+
+    /// <summary>R14: the largest stored resources, each file once (with the first game and type that use it).</summary>
+    public IReadOnlyList<LargeResource> Largest(int limit = 20)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            WITH resource_refs AS (SELECT game_id,kind,hash FROM game_media UNION ALL SELECT game_id,kind,hash FROM game_media_edits)
+            SELECT o.hash, o.bytes, m.game_id, g.title, g.platform, m.kind, count(DISTINCT m.game_id)
+            FROM resource_refs m JOIN media_objects o ON o.hash=m.hash JOIN games g ON g.id=m.game_id
+            GROUP BY o.hash ORDER BY o.bytes DESC, g.title COLLATE NOCASE;
+            """, connection);
+        using var reader = command.ExecuteReader();
+        var found = new List<LargeResource>();
+        while (reader.Read() && found.Count < limit)
+        {
+            string hash = reader.GetString(0);
+            long bytes = reader.GetInt64(1);
+            if (FindObject(hash, bytes) is null)
+                continue;
+            found.Add(new LargeResource(reader.GetInt64(2), reader.GetString(3), reader.GetString(4), (ResourceKind)reader.GetInt32(5), bytes,
+                reader.GetInt32(6)));
+        }
+        return found;
     }
 
     public void Remove(long gameId, ResourceKind kind, int slot)

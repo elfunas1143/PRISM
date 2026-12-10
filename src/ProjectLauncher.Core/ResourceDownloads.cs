@@ -6,7 +6,20 @@ using Microsoft.Data.Sqlite;
 namespace ProjectLauncher.Core;
 
 public sealed record ResourceDownloadItem(string Id, ResourceKind Kind, string Game, string Name, string Host,
-    bool Ready, bool Failed, bool Allowed, int Attempts, long ReceivedBytes, long? TotalBytes);
+    bool Ready, bool Failed, bool Allowed, int Attempts, long ReceivedBytes, long? TotalBytes)
+{
+    /// <summary>R14: the game the resource belongs to (for its picture on the downloads screen).</summary>
+    public long GameId { get; init; }
+    /// <summary>R14: the queue is transferring it right now.</summary>
+    public bool Active { get; init; }
+    /// <summary>R14: measured speed while it transfers; null until measured.</summary>
+    public double? BytesPerSecond { get; init; }
+    /// <summary>R14: time left at the measured speed; null without a known size or a measured speed.</summary>
+    public TimeSpan? Remaining { get; init; }
+}
+
+/// <summary>R14: a resource download that finished during this session.</summary>
+public sealed record CompletedResourceDownload(string Id, long GameId, string Game, ResourceKind Kind, string Name, long Bytes, DateTimeOffset At);
 
 public sealed class ResourceDownloads
 {
@@ -16,6 +29,9 @@ public sealed class ResourceDownloads
     private readonly LauncherDatabase _database;
     private readonly string _cache;
     private readonly string _partials;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TransferMeter> _meters = new(StringComparer.Ordinal);
+    private readonly List<(long Profile, CompletedResourceDownload Item)> _completed = [];
+    public const int CompletedLimit = 40;
 
     internal ResourceDownloads(LauncherDatabase database)
     {
@@ -71,9 +87,33 @@ public sealed class ResourceDownloads
 
     public IReadOnlyList<ResourceDownloadItem> List(LauncherProfile profile)
     {
-        return Read(profile.Id).Select(job => new ResourceDownloadItem(job.Id, job.Kind, job.Title, job.Name,
-            new Uri(job.Uri).IdnHost, job.Ready, job.Failed, Allows(profile, job.Kind), job.Attempts,
-            PartialLength(job.Id), job.TotalBytes)).ToArray();
+        return Read(profile.Id).Select(job =>
+        {
+            // While it transfers, the bytes written so far may still be in the file buffer: the meter counts them.
+            _meters.TryGetValue(job.Id, out var meter);
+            long received = Math.Max(PartialLength(job.Id), (long)(meter?.Latest ?? 0));
+            return new ResourceDownloadItem(job.Id, job.Kind, job.Title, job.Name,
+                new Uri(job.Uri).IdnHost, job.Ready, job.Failed, Allows(profile, job.Kind), job.Attempts,
+                received, job.TotalBytes)
+            {
+                GameId = job.Game, Active = meter is not null, BytesPerSecond = meter?.PerSecond,
+                Remaining = meter is not null && job.TotalBytes is long total ? meter.Remaining(total) : null
+            };
+        }).ToArray();
+    }
+
+    /// <summary>R14: the resource downloads of this profile finished during the session, newest first.</summary>
+    public IReadOnlyList<CompletedResourceDownload> Completed(long profile)
+    {
+        lock (_completed)
+            return _completed.Where(entry => entry.Profile == profile).Select(entry => entry.Item).Reverse().ToArray();
+    }
+
+    /// <summary>R14: forgets the finished downloads of this profile (only the list: the resources stay).</summary>
+    public void ClearCompleted(long profile)
+    {
+        lock (_completed)
+            _completed.RemoveAll(entry => entry.Profile == profile);
     }
 
     public void RequestNow(long profile, string id) =>
@@ -111,13 +151,23 @@ public sealed class ResourceDownloads
     private async Task ProcessAsync(HttpClient client, Job job, TimeProvider clock, CancellationToken cancellation)
     {
         string part = PartialPath(job.Id);
+        var meter = _meters[job.Id] = new TransferMeter();
         try
         {
-            if (!await DownloadAsync(client, job, part, clock, cancellation).ConfigureAwait(false))
+            if (!await DownloadAsync(client, job, part, clock, cancellation, meter).ConfigureAwait(false))
                 return;
             cancellation.ThrowIfCancellationRequested();
+            long bytes = new FileInfo(part).Length;
             if (Finish(job, part))
+            {
                 File.Delete(part);
+                lock (_completed)
+                {
+                    _completed.Add((job.Profile, new CompletedResourceDownload(job.Id, job.Game, job.Title, job.Kind, job.Name, bytes, clock.GetUtcNow())));
+                    if (_completed.Count > CompletedLimit)
+                        _completed.RemoveAt(0);
+                }
+            }
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
         {
@@ -141,9 +191,14 @@ public sealed class ResourceDownloads
         {
             Fail(job);
         }
+        finally
+        {
+            _meters.TryRemove(job.Id, out _);
+        }
     }
 
-    private async Task<bool> DownloadAsync(HttpClient client, Job job, string part, TimeProvider clock, CancellationToken cancellation)
+    private async Task<bool> DownloadAsync(HttpClient client, Job job, string part, TimeProvider clock, CancellationToken cancellation,
+        TransferMeter meter)
     {
         long offset = PartialLength(job.Id);
         bool canResume = offset > 0 && EntityTagHeaderValue.TryParse(job.Etag, out var resumeTag) && !resumeTag.IsWeak;
@@ -201,6 +256,7 @@ public sealed class ResourceDownloads
         using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         var buffer = new byte[65536];
         long received = 0;
+        meter.Add(clock.GetUtcNow(), output.Length);
         while (true)
         {
             idle.CancelAfter(TimeSpan.FromSeconds(20));
@@ -213,6 +269,7 @@ public sealed class ResourceDownloads
             if (job.CommonsSha1 is not null && output.Length + length > ResourceStore.MaxPresentationImageBytes)
                 throw new InvalidDataException("Commons artwork exceeds the supported size.");
             await output.WriteAsync(buffer.AsMemory(0, length), cancellation).ConfigureAwait(false);
+            meter.Add(clock.GetUtcNow(), output.Length);
         }
         if (expected is long exact && received != exact)
             throw new IOException("Incomplete resource response.");

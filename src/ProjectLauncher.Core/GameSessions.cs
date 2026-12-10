@@ -12,6 +12,9 @@ public sealed record SessionRecord(long GameId, string Title, string Platform, D
 
 public sealed record PlatformPlayStats(string Platform, int Games, int Launches, int UnmeasuredLaunches, TimeSpan Observed);
 
+/// <summary>R14: one calendar month of play.</summary>
+public sealed record MonthlyPlay(int Year, int Month, TimeSpan Observed, int Launches, int UnmeasuredLaunches);
+
 public sealed record GameRanking(long GameId, string Title, string Platform, int Launches, TimeSpan Observed, DateTimeOffset LastLaunched);
 
 public sealed record SessionObservation(DateTimeOffset From, DateTimeOffset Until)
@@ -108,6 +111,38 @@ public sealed class GameSessions
             records.Add(new SessionRecord(reader.GetInt64(0), reader.GetString(1), reader.GetString(2),
                 DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(3)), reader.IsDBNull(4) ? null : TimeSpan.FromSeconds(reader.GetInt64(4))));
         return records;
+    }
+
+    /// <summary>
+    /// R14: observed time and sessions per calendar month (in <paramref name="zone"/>) for the last <paramref name="months"/>
+    /// months up to <paramref name="now"/>, oldest first. A month without sessions is zero; nothing is estimated.
+    /// </summary>
+    public IReadOnlyList<MonthlyPlay> ByMonth(long profileId, TimeZoneInfo zone, DateTimeOffset now, int months = 12)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(months, 1);
+        var current = TimeZoneInfo.ConvertTime(now, zone);
+        var first = new DateTime(current.Year, current.Month, 1).AddMonths(1 - months);
+        var buckets = Enumerable.Range(0, months).Select(index => first.AddMonths(index))
+            .ToDictionary(month => (month.Year, month.Month), _ => (Seconds: 0L, Launches: 0, Unmeasured: 0));
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT launched_at, observed_until - observed_from FROM game_sessions WHERE profile_id=$profile AND launched_at >= $from;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        // A day of margin on each side of the zone offset; the exact month is decided below.
+        command.Parameters.AddWithValue("$from", new DateTimeOffset(first, TimeSpan.Zero).AddDays(-1).ToUnixTimeSeconds());
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            var local = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(reader.GetInt64(0)), zone);
+            if (!buckets.TryGetValue((local.Year, local.Month), out var bucket))
+                continue;
+            buckets[(local.Year, local.Month)] = reader.IsDBNull(1)
+                ? (bucket.Seconds, bucket.Launches + 1, bucket.Unmeasured + 1)
+                : (bucket.Seconds + Math.Max(0, reader.GetInt64(1)), bucket.Launches + 1, bucket.Unmeasured);
+        }
+        return buckets.Select(pair => new MonthlyPlay(pair.Key.Year, pair.Key.Month, TimeSpan.FromSeconds(pair.Value.Seconds),
+            pair.Value.Launches, pair.Value.Unmeasured)).ToArray();
     }
 
     /// <summary>Totals per platform for one profile. Platforms group case-insensitively like the library.</summary>
