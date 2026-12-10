@@ -57,3 +57,15 @@ public sealed record ProfileSettings(LauncherLanguage Language, LauncherInterfac
 }
 
 public sealed record LauncherProfile(long Id, string Name, ProfileSettings Settings);
+
+/// <summary>R15: a profile's avatar: one of the launcher's own (by key), a PNG picture of the user's, or neither.</summary>
+public sealed record ProfileAvatar(string? Preset, byte[]? Image)
+{
+    public static ProfileAvatar Initial { get; } = new(null, null);
+
+    public static bool IsPresetKey(string key) =>
+        key.Length is >= 1 and <= 32 && key.All(letter => letter is >= 'a' and <= 'z' or >= '0' and <= '9' or '-');
+
+    public static bool IsPng(byte[] image) => image.Length is >= 8 and <= ProfileStore.MaxAvatarBytes
+        && image.AsSpan(0, 8).SequenceEqual(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+}

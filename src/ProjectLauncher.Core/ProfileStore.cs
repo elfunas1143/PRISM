@@ -82,6 +82,39 @@ public sealed class ProfileStore
         SetActive(connection, id, null);
     }
 
+    /// <summary>R15: largest picture accepted as a profile's own avatar.</summary>
+    public const int MaxAvatarBytes = 512 * 1024;
+
+    /// <summary>R15: a profile's avatar. Both empty means the default (its initial on a colour).</summary>
+    public ProfileAvatar GetAvatar(long profileId)
+    {
+        using var connection = _database.Open();
+        using var command = Command(connection, "SELECT avatar_preset, avatar_image FROM profiles WHERE id=$id;", null);
+        command.Parameters.AddWithValue("$id", profileId);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+            throw new KeyNotFoundException("Unknown profile.");
+        return new ProfileAvatar(reader.IsDBNull(0) ? null : reader.GetString(0), reader.IsDBNull(1) ? null : (byte[])reader.GetValue(1));
+    }
+
+    /// <summary>R15: sets a default avatar by key, the user's own PNG picture, or neither (the initial).</summary>
+    public void SetAvatar(long profileId, ProfileAvatar avatar)
+    {
+        if (avatar.Preset is not null && avatar.Image is not null)
+            throw new ArgumentException("An avatar is either a default one or a picture.", nameof(avatar));
+        if (avatar.Preset is { } key && !ProfileAvatar.IsPresetKey(key))
+            throw new ArgumentException("Invalid avatar key.", nameof(avatar));
+        if (avatar.Image is { } image && !ProfileAvatar.IsPng(image))
+            throw new ArgumentException("The avatar picture must be a PNG of at most 512 KiB.", nameof(avatar));
+        using var connection = _database.Open();
+        using var command = Command(connection, "UPDATE profiles SET avatar_preset=$preset, avatar_image=$image WHERE id=$id;", null);
+        command.Parameters.AddWithValue("$id", profileId);
+        command.Parameters.AddWithValue("$preset", (object?)avatar.Preset ?? DBNull.Value);
+        command.Parameters.Add("$image", SqliteType.Blob).Value = (object?)avatar.Image ?? DBNull.Value;
+        if (command.ExecuteNonQuery() != 1)
+            throw new KeyNotFoundException("Unknown profile.");
+    }
+
     public bool HasCompletedTutorial(long profileId, LauncherInterface launcherInterface)
     {
         using var connection = _database.Open();

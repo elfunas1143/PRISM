@@ -43,14 +43,17 @@ public partial class ProfilesScreen
         try
         {
             await Frame();
-            var language = _content.GetChildren().OfType<OptionButton>().First();
+            // R15: the setup assistant is a full screen of steps with a progress bar, the first one the profile.
+            Require(_interfaceBrowser?.Name == "SetupWizard" && FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "WizardStep").Text
+                is "Paso 1 de 4 · Perfil" or "Step 1 of 4 · Profile", "the first start opens the setup assistant at its first step");
+            var language = FindChildrenIn<OptionButton>(SmokeScreen).First();
             Require(language.HasFocus() && !language.GetPopup().Visible, "initial focus");
             await Tap(JoyButton.A);
             Require(language.GetPopup().Visible, "A opens the language menu");
             await Tap(JoyButton.B);
             Require(!language.GetPopup().Visible, "B closes the language menu");
 
-            var name = _content.GetChildren().OfType<LineEdit>().Single();
+            var name = FindChildrenIn<LineEdit>(SmokeScreen).Single();
             Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.LeftY, AxisValue = 1 });
             Input.FlushBufferedEvents();
             await Frame();
@@ -129,17 +132,16 @@ public partial class ProfilesScreen
             Require(name.Text == "a" && (!IsInstanceValid(shelfPreview) || !shelfPreview.Visible), "closing Shelf preserves the setup draft");
             GD.Print("Controller smoke: Shelf preview and return OK.");
 
-            var shelf = _content.GetChildren().OfType<CheckBox>().ElementAt(1);
+            var shelf = Reveal(FindChildrenIn<CheckBox>(SmokeScreen).ElementAt(1));
             shelf.GrabFocus();
             await Tap(JoyButton.A);
             Require(shelf.ButtonPressed, "A toggles the check box");
+            await CheckWizardR15();
             await FocusAndConfirm("Guardar perfil", "Save profile");
             LauncherProfile profile = _store.GetActiveProfile() ?? throw new InvalidOperationException("no saved profile");
             Require(profile.Name == "a" && profile.Settings.Interfaces.HasFlag(LauncherInterface.Shelf), "A saves profile choices");
-            await Until(() => AllPopups().Any(panel => panel.Name == "GridTutorial" && panel.Visible), "the default interface opens its first-use tutorial");
-            Require(_interfaceBrowser is not null && !_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "the first tutorial is pending on entry");
-            await Tap(JoyButton.A);
-            Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Grid), "confirming the tutorial saves completion");
+            Require(_store.GetAvatar(profile.Id).Preset == "controller", "the avatar chosen in the assistant is saved with the profile");
+            await FinishTutorial(profile, LauncherInterface.Grid, keyboardFirst: true);
             await CheckUniversalMenuR2(profile);
 
             await MenuTo("UniversalLibrary", "LibraryManage");
@@ -1410,9 +1412,11 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadDown);
             Require(choices[2].HasFocus() && choices[2].Name == "UniversalInterfaceXmb", "the controller can select XMB after Shelf");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => AllPopups().Any(panel => panel.Name == "XmbTutorial" && panel.Visible), "XMB displays its first-use tutorial");
-            await Tap((JoyButton)_controls.Confirm);
-            Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Xmb), "XMB stores its own tutorial completion");
+            await Until(() => _tutorial is { Type: LauncherInterface.Xmb } run && run.Overlay.Visible, "XMB displays its first-use tutorial");
+            Require(!_store.HasCompletedTutorial(profile.Id, LauncherInterface.Xmb), "the XMB tutorial is pending on entry");
+            await Tap((JoyButton)_controls.Back);
+            Require(_tutorial is null && _store.HasCompletedTutorial(profile.Id, LauncherInterface.Xmb) && _interfaceBrowser?.Name == "XmbBrowser",
+                "Back skips the XMB tutorial, stores it as completed and stays in the XMB");
             var window = GetWindow();
             window.Mode = Window.ModeEnum.Windowed;
             await Frame();
@@ -3670,9 +3674,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadDown);
             Require(MenuRows().Single(row => row.Name == "UniversalInterfaceShelf").HasFocus(), "the menu lets the controller choose Shelf");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => AllPopups().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible), "Shelf shows its tutorial on first use");
-            await Tap((JoyButton)_controls.Confirm);
-            Require(_store.HasCompletedTutorial(profile.Id, LauncherInterface.Shelf), "Shelf completion is saved separately");
+            await FinishTutorial(profile, LauncherInterface.Shelf, keyboardFirst: false);
 
             var browser = _interfaceBrowser!;
             var surface = FindChildrenIn<SubViewportContainer>(browser).Single();
@@ -3784,9 +3786,15 @@ public partial class ProfilesScreen
 
             await CheckShelfOptions(profile);
             await CheckShelfRecords(profile);
+            // R15: a completed tutorial is offered again from Settings › Interfaces, over the interface itself.
+            await MenuTo("UniversalUser", "SettingsInterfaces", "SettingsTutorialShelf");
+            await Until(() => _tutorial is { Type: LauncherInterface.Shelf } replay && replay.Overlay.Visible && replay.Index == 0 && _interfaceBrowser?.Name == "ShelfBrowser",
+                "Settings replays the Shelf tutorial over the Shelf");
+            await Tap((JoyButton)_controls.Back);
+            Require(_tutorial is null && _store.HasCompletedTutorial(profile.Id, LauncherInterface.Shelf), "skipping a replayed tutorial keeps it completed");
             _store.UpdateSettings(profile.Id, profile.Settings with { StartupInterface = LauncherInterface.Shelf });
             ShowStartupInterface(_store.GetActiveProfile()!);
-            Require(_interfaceBrowser?.Name == "ShelfBrowser" && !AllPopups().Any(panel => panel.Name == "ShelfTutorial" && panel.Visible),
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && _tutorial is null,
                 "Librero can be the startup view without repeating its completed tutorial");
         }
 
@@ -5424,6 +5432,108 @@ public partial class ProfilesScreen
             await Frame();
         }
 
+        // R15: an interactive tutorial, done for real: moving, each shortcut (its window opens and is closed again) and
+        // confirming at the end, which finishes it without starting a game. The prompts follow the device in use.
+        async Task FinishTutorial(LauncherProfile owner, LauncherInterface type, bool keyboardFirst)
+        {
+            await Until(() => _tutorial is { } started && started.Type == type && started.Overlay.Visible, $"{type} shows its interactive tutorial on first use");
+            var run = _tutorial!;
+            Require(!_store.HasCompletedTutorial(owner.Id, type) && run.Overlay.Name == $"{type}Tutorial" && run.Index == 0,
+                $"the {type} tutorial starts pending at its first step");
+            if (keyboardFirst)
+            {
+                await PressKey(Key.Right);
+                await Frame();
+                Require(run.Key.Text is "Flechas" or "Arrows", $"with the keyboard the tutorial names the arrow keys ({run.Key.Text})");
+                await PressKey(Key.Left);
+                await Frame();
+                Require(run.Index == 1 && run.Key.Text == LauncherInput.KeyName(LauncherInput.KeyOf(ShortcutAction.Inspect)),
+                    $"two moves pass the first step and the next prompt shows the key ({run.Key.Text})");
+                await Tap(JoyButton.DpadLeft);
+                await Frame();
+                Require(run.Key.Text == LauncherInput.ButtonName(LauncherInput.Button(ShortcutAction.Inspect), CurrentSymbols()),
+                    $"the prompt changes to the controller button as soon as the controller is used ({run.Key.Text})");
+            }
+            bool Covered() => _windowLayer.Count > 0 || _menu is not null || _inspection is not null;
+            var seen = new HashSet<ShortcutAction>();
+            for (int guard = 0; guard < 400 && _tutorial == run; guard++)
+            {
+                if (Covered())
+                {
+                    if (_menu is { Closing: true })
+                        await Frame();
+                    else
+                        await Tap((JoyButton)_controls.Back);
+                    continue;
+                }
+                if (!run.Overlay.Visible)
+                {
+                    await Frame();
+                    continue;
+                }
+                switch (run.Step.Kind)
+                {
+                    case TutorialStepKind.Navigate:
+                        // Right and back left: the interface keeps its selection for the checks that follow.
+                        await Tap(run.Moves == 0 ? JoyButton.DpadRight : JoyButton.DpadLeft);
+                        break;
+                    case TutorialStepKind.Action:
+                        seen.Add(run.Step.Action);
+                        await Tap(LauncherInput.Button(run.Step.Action));
+                        await Frame();
+                        break;
+                    default:
+                        Require(_interfaceBrowser is not null && _windowLayer.Count == 0, "the last step waits over the interface");
+                        await Tap((JoyButton)_controls.Confirm);
+                        break;
+                }
+            }
+            Require(_tutorial is null && _store.HasCompletedTutorial(owner.Id, type) && seen.Count == 4 && _windowLayer.Count == 0 && _menu is null,
+                $"the {type} tutorial goes through inspect, options, search and the universal menu and is completed without starting a game");
+            Require(_interface?.Type == type && FrontInterface() is not null, $"the {type} interface stays in front after its tutorial");
+        }
+
+        // R15: the assistant's steps, the avatar picker and the interface cards.
+        async Task CheckWizardR15()
+        {
+            var step = FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "WizardStep");
+            var bar = FindChildrenIn<ProgressBar>(SmokeScreen).Single(progress => progress.Name == "WizardProgress");
+            Require(step.Text.StartsWith("Paso 2 de 4", StringComparison.Ordinal) || step.Text.StartsWith("Step 2 of 4", StringComparison.Ordinal),
+                $"the interfaces are the second step ({step.Text})");
+            Require(bar.Value == 2 && FindChildrenIn<InterfaceSketch>(SmokeScreen).Count(sketch => sketch.IsVisibleInTree()) == 3
+                && FindChildrenIn<PanelContainer>(SmokeScreen).Count(card => card.Name.ToString().StartsWith("WizardCard", StringComparison.Ordinal)) == 3,
+                "the interfaces step shows the three large cards with their drawing");
+            await Tap((JoyButton)_controls.Back);
+            Require(step.Text.StartsWith("Paso 1", StringComparison.Ordinal) || step.Text.StartsWith("Step 1", StringComparison.Ordinal),
+                "Back returns to the previous step of the assistant without losing the draft");
+            Require(FindChildrenIn<LineEdit>(SmokeScreen).Single().Text == "a" && FindChildrenIn<CheckBox>(SmokeScreen).ElementAt(1).ButtonPressed,
+                "the draft survives moving between steps");
+            await FocusAndConfirm("Elegir avatar", "Choose avatar");
+            var picker = Dialog("AvatarPicker");
+            var options = FindChildrenIn<Button>(picker).Where(button => button.Name.ToString().StartsWith("Avatar", StringComparison.Ordinal)
+                && button.Name != "AvatarLoad").ToList();
+            Require(options.Count == 13 && options[0].HasFocus() && options[0].Name == "AvatarInitial",
+                "the avatar picker offers the initial and twelve default avatars, with the current one selected");
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.A);
+            Require(options[1].ButtonPressed && !options[0].ButtonPressed, "the controller picks a default avatar");
+            var path = FindChildrenIn<LineEdit>(picker).Single(field => field.Name == "AvatarPath");
+            path.Text = Path.Combine(Path.GetTempPath(), "missing-avatar.png");
+            InWindow<Button>(picker, "AvatarLoad").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(FindChildrenIn<Label>(picker).Single(label => label.Name == "AvatarStatus").Text.Length > 0 && options[1].ButtonPressed,
+                "a missing picture is explained and keeps the chosen avatar");
+            InWindow<Button>(picker, "Apply").GrabFocus();
+            await Tap(JoyButton.A);
+            Require((!IsInstanceValid(picker) || !picker.Visible) && FindChildrenIn<TextureRect>(SmokeScreen).Single(preview => preview.Name == "WizardAvatarPreview").Texture is not null,
+                "Apply closes the picker and the assistant shows the avatar");
+            await FocusAndConfirm("Siguiente", "Next");
+            await FocusAndConfirm("Siguiente", "Next");
+            await FocusAndConfirm("Siguiente", "Next");
+            string summary = FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "WizardSummary").Text;
+            Require(bar.Value == 4 && (summary.Contains("Librero", StringComparison.Ordinal) || summary.Contains("Shelf", StringComparison.Ordinal)),
+                "the last step sums up the choices");
+        }
+
         async Task PressKey(Godot.Key key)
         {
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
@@ -5904,7 +6014,12 @@ public partial class ProfilesScreen
         if (control.IsVisibleInTree())
             return control;
         for (Node? node = control; node is not null; node = node.GetParent())
-            if (node.Name.ToString().StartsWith("DetailsPage", StringComparison.Ordinal))
+            if (node.Name.ToString().StartsWith("WizardPage", StringComparison.Ordinal))
+            {
+                _wizardShowPage?.Invoke(int.Parse(node.Name.ToString()["WizardPage".Length..], System.Globalization.CultureInfo.InvariantCulture));
+                break;
+            }
+            else if (node.Name.ToString().StartsWith("DetailsPage", StringComparison.Ordinal))
             {
                 _detailsSelectTab?.Invoke(node.Name.ToString()["DetailsPage".Length..]);
                 break;

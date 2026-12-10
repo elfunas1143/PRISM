@@ -124,6 +124,11 @@ public partial class ProfilesScreen
     public override void _Input(InputEvent input)
     {
         TrackInput(input);
+        if (_shortcutCapture is null && TutorialInput(input))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         CaptureShortcut(input);
     }
 
@@ -146,6 +151,7 @@ public partial class ProfilesScreen
     public override void _Process(double delta)
     {
         PollHints(delta);
+        UpdateTutorial();
         // An exclusive popup can discard mouse events outside its bounds.
         if (_lastInput == InputKind.Controller && DisplayServer.GetName() != "headless"
             && DisplayServer.WindowIsFocused() && DisplayServer.MouseGetPosition() != _mousePositionWhenHidden)

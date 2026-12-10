@@ -27,37 +27,6 @@ public partial class ProfilesScreen
     private LauncherProfile FreshProfile(LauncherProfile profile) =>
         _store.GetActiveProfile() is { } active && active.Id == profile.Id ? active : profile;
 
-    private void ScheduleInterfaceTutorial(LauncherProfile active, LauncherInterface type, Control browser, Control opener, string name, string instructions)
-    {
-        if (_store.HasCompletedTutorial(active.Id, type))
-            return;
-        Callable.From(() =>
-        {
-            if (_interfaceBrowser == browser)
-                ShowInterfaceTutorial(active, type, opener, name, instructions);
-        }).CallDeferred();
-    }
-
-    private void ShowInterfaceTutorial(LauncherProfile active, LauncherInterface type, Control opener, string name, string instructions)
-    {
-        var (dialog, body, finish, later) = CreatePreferencesDialog(name,
-            T($"Primer uso de {InterfaceName(type)}", $"Getting started with {InterfaceName(type)}"), opener);
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = instructions
-        });
-        later.Text = T("Más tarde", "Later");
-        finish.Text = T("Entendido", "Got it");
-        finish.Pressed += () =>
-        {
-            _store.CompleteTutorial(active.Id, type);
-            dialog.Hide();
-        };
-        SetPreferencesFocus(finish, later);
-        OpenPreferencesDialog(dialog, new Vector2I(500, 270), finish);
-    }
-
     private void ShowInterfacePreview(LauncherInterface type, LauncherProfile? profile, DisplayPreferences display, Button opener)
     {
         var (dialog, body, close, cancel) = CreatePreferencesDialog(type + "Preview",

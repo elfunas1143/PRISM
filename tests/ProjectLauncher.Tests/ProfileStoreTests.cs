@@ -84,5 +84,38 @@ public sealed class ProfileStoreTests : IDisposable
     public void UsesSpanishForSpanishCulturesAndEnglishOtherwise(string name, LauncherLanguage expected) =>
         Assert.Equal(expected, ProfileSettings.DetectLanguage(CultureInfo.GetCultureInfo(name)));
 
+    [Fact]
+    public void AvatarsAreADefaultOrAPictureAndTravelWithBackups()
+    {
+        var database = new LauncherDatabase(Database);
+        var settings = new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.All, LauncherInterface.Grid);
+        long ana = database.Profiles.CreateAndActivate("Ana", settings);
+        long lee = database.Profiles.CreateAndActivate("Lee", settings);
+        Assert.Equal(ProfileAvatar.Initial, database.Profiles.GetAvatar(ana));
+
+        database.Profiles.SetAvatar(ana, new ProfileAvatar("planet", null));
+        byte[] picture = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
+        database.Profiles.SetAvatar(lee, new ProfileAvatar(null, picture));
+        Assert.Equal("planet", database.Profiles.GetAvatar(ana).Preset);
+        Assert.Equal(picture, database.Profiles.GetAvatar(lee).Image);
+
+        Assert.Throws<ArgumentException>(() => database.Profiles.SetAvatar(ana, new ProfileAvatar("planet", picture)));
+        Assert.Throws<ArgumentException>(() => database.Profiles.SetAvatar(ana, new ProfileAvatar("Bad Key", null)));
+        Assert.Throws<ArgumentException>(() => database.Profiles.SetAvatar(ana, new ProfileAvatar(null, [1, 2, 3, 4, 5, 6, 7, 8, 9])));
+        Assert.Throws<ArgumentException>(() => database.Profiles.SetAvatar(ana, new ProfileAvatar(null,
+            [.. picture[..8], .. new byte[ProfileStore.MaxAvatarBytes]])));
+        Assert.Throws<KeyNotFoundException>(() => database.Profiles.SetAvatar(999, ProfileAvatar.Initial));
+
+        string backup = Path.Combine(_directory.FullName, "avatars.plbackup");
+        database.Backups.Export(backup);
+        database.Backups.Reset();
+        database.Backups.Restore(backup);
+        Assert.Equal("planet", database.Profiles.GetAvatar(ana).Preset);
+        Assert.Equal(picture, database.Profiles.GetAvatar(lee).Image);
+        database.Profiles.SetAvatar(lee, ProfileAvatar.Initial);
+        Assert.Equal(ProfileAvatar.Initial with { }, database.Profiles.GetAvatar(lee) with { });
+        SqliteConnection.ClearAllPools();
+    }
+
     public void Dispose() => _directory.Delete(recursive: true);
 }

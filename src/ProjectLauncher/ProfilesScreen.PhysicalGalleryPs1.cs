@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -598,6 +598,52 @@ public partial class ProfilesScreen
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
                     _music.Stop();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R15: the profile selector, the avatar picker, the setup assistant and an interactive tutorial ----
+                if (set == "profiles")
+                {
+                    prefix = "r15";
+                    var settings = profile.Settings;
+                    _database.Profiles.SetAvatar(profile.Id, new ProfileAvatar("controller", null));
+                    foreach (var (other, avatar) in new[] { ("Ana · prueba", "star"), ("Leo · prueba", "music"), ("Sam · prueba", "") })
+                    {
+                        long id = _database.Profiles.CreateAndActivate(other, settings);
+                        if (avatar.Length > 0)
+                            _database.Profiles.SetAvatar(id, new ProfileAvatar(avatar, null));
+                    }
+                    _database.Profiles.Activate(profile.Id);
+                    CloseAllWindows();
+                    // 1. The selector: large round avatars in a row, the selected one bigger with its name bright.
+                    ShowProfileSelector();
+                    await Shot("selector", 1.2);
+                    var active = _store.GetActiveProfile()!;
+                    // 2. The avatar picker over the first step of the assistant.
+                    ShowEditor(editing: active, previous: active, repeat: true);
+                    await Wait(0.4);
+                    FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "WizardAvatar").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot("avatar", 1.0);
+                    CloseAllWindows();
+                    // 3. The interfaces step: large cards with a drawing, the enabled switch and the real preview.
+                    _wizardShowPage?.Invoke(1);
+                    await Shot("wizard-interfaces", 1.0);
+                    // 4. The last step: the progress bar full and the summary.
+                    _wizardShowPage?.Invoke(3);
+                    await Shot("wizard-summary", 1.0);
+                    // 5. The Grid tutorial over the real interface, with the controller's button.
+                    _wizardShowPage = null;
+                    _tutorialRequest = LauncherInterface.Grid;
+                    ShowGrid(active, -1, Game("ps2-01").Id);
+                    await Wait(1.0);
+                    SetInputKind(InputKind.Controller);
+                    if (_tutorial is { } run)
+                    {
+                        run.Index = 1;
+                        RefreshTutorial(run);
+                    }
+                    await Shot("tutorial", 1.2);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

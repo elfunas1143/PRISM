@@ -153,6 +153,8 @@ public sealed class SettingsAndBackupTests : IDisposable
         {
             old.Open();
             using var command = new SqliteCommand("""
+                ALTER TABLE profiles DROP COLUMN avatar_image;
+                ALTER TABLE profiles DROP COLUMN avatar_preset;
                 DROP TABLE interface_tutorials;
                 DROP TABLE game_display_platforms;
                 DROP TABLE game_artwork_locks;

@@ -105,6 +105,16 @@ public partial class GridSurface : Control
     public bool FolderExpanded => _bandFolder >= 0;
     public int? FocusedBand => _bandFolder >= 0 && HasFocus() ? _bandSelected : null;
     public int? FocusedSlot => HasFocus() && _bandFolder < 0 ? SelectedSlot : null;
+    /// <summary>R15: where the selected tile is on screen (the tutorials highlight it), or null without a selection.</summary>
+    public Rect2? SelectedScreenRect()
+    {
+        if (_item < 0 || _item >= _plan.Count)
+            return null;
+        var rect = CellRect(_plan.Rects[_item]);
+        var transform = _content.GetGlobalTransformWithCanvas();
+        return new Rect2(transform * rect.Position, rect.Size * transform.Scale);
+    }
+
     public int? SelectedSlot => _item >= 0 ? _plan.Slots[_item] : _cell >= 0 ? _cell : null;
     public bool ContainsFocus => HasFocus();
     public IEnumerable<GridTile> VisibleTiles => _active.Values;

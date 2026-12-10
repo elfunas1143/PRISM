@@ -656,6 +656,12 @@ public sealed class LauncherDatabase
         ALTER TABLE music_playlists ADD COLUMN image TEXT;
         ALTER TABLE music_tracks ADD COLUMN source TEXT CHECK(source IS NULL OR length(source) <= 64);
         UPDATE music_tracks SET source = substr(path, 9) WHERE path LIKE 'youtube:%';
+        """,
+        // R15: each profile's avatar, a default one by key or the user's own picture (a small PNG kept in the database,
+        // so it travels with backups).
+        """
+        ALTER TABLE profiles ADD COLUMN avatar_preset TEXT CHECK(avatar_preset IS NULL OR length(avatar_preset) BETWEEN 1 AND 32);
+        ALTER TABLE profiles ADD COLUMN avatar_image BLOB CHECK(avatar_image IS NULL OR length(avatar_image) BETWEEN 8 AND 524288);
         """
     ];
 

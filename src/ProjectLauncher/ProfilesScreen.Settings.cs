@@ -383,6 +383,19 @@ public partial class ProfilesScreen
                             string.Join(" · ", enabled.Select(InterfaceName)), T("En los ajustes del perfil", "In the profile settings"), SettingsStep.Screen,
                             _ => ShowEditor(editing: Profile(), previous: Profile()))
                     };
+                    // R15: each interface's interactive tutorial, again, over the interface itself.
+                    foreach (var tutorial in enabled)
+                        list.Add(new($"SettingsTutorial{tutorial}", "wizard", T($"Tutorial de {InterfaceName(tutorial)}", $"{InterfaceName(tutorial)} tutorial"),
+                            _store.HasCompletedTutorial(profile.Id, tutorial) ? T("Completado", "Completed") : T("Pendiente", "Pending"),
+                            T("Te guía paso a paso sobre la interfaz real", "Guides you step by step over the real interface"), SettingsStep.Screen, _ =>
+                            {
+                                _settingsExit = null;
+                                _settingsReturn = null;
+                                _settingsView = null;
+                                _tutorialRequest = tutorial;
+                                EndTutorial(completed: false);
+                                ShowInterface(Profile(), tutorial);
+                            }));
                     if (MenuInterface() is { } type)
                         list.Add(new("SettingsInterfaceOptions", "options", T($"Opciones de {InterfaceName(type)}", $"{InterfaceName(type)} options"), null,
                             T("Distribución, organización y personalización; se abren sobre la interfaz", "Layout, organisation and customisation; they open over the interface"),

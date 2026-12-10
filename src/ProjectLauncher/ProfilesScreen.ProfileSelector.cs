@@ -2,9 +2,10 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The profile selector of every start after the first (R2): the profiles with an avatar and a name, and a new profile.
-/// It has no administrative options (they are in the universal menu, under User and settings). Provisional look in
-/// the universal style; its final design, inspired by the PlayStation, comes in R15.
+/// The profile selector of every start after the first, even with one profile (R2, P-PLAN-06). R15: its final look,
+/// inspired by the PlayStation: a dark gradient, the greeting, and the profiles as large round avatars in a row; the
+/// selected one grows and shows its name. It has no administrative options (they are in the universal menu, under User
+/// and settings, where the avatar is changed too).
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -16,39 +17,60 @@ public partial class ProfilesScreen
             ShowEditor();
             return;
         }
+        EndTutorial(completed: false);
         var active = _store.GetActiveProfile() ?? profiles[0];
         _language = active.Settings.Language;
         ApplyAppearance(active.Settings.Display);
         ClearScreen();
         _back = null;
         _form.Hide();
-        RenderingServer.SetDefaultClearColor(LauncherStyles.For(StyleScope.Universal, _display.HighContrast).Background);
-        var screen = new VBoxContainer { Name = "ProfileSelector", Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast) };
         var style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
-        screen.Draw += () => screen.DrawRect(new Rect2(Vector2.Zero, screen.Size), style.Background);
+        RenderingServer.SetDefaultClearColor(style.Background);
+        var screen = new VBoxContainer { Name = "ProfileSelector", Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast) };
+        // A calm vertical gradient, darker at the bottom, as on the console's user screen.
+        var top = _display.HighContrast ? Colors.Black : new Color("#16233f");
+        var bottom = _display.HighContrast ? Colors.Black : new Color("#05070c");
+        screen.Draw += () =>
+        {
+            int bands = 48;
+            for (int band = 0; band < bands; band++)
+                screen.DrawRect(new Rect2(0, screen.Size.Y * band / bands, screen.Size.X, screen.Size.Y / bands + 1), top.Lerp(bottom, band / (float)(bands - 1)));
+        };
         _interfaceBrowser = screen;
         AddChild(screen);
-        var center = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        screen.AddChild(center);
-        var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        column.AddThemeConstantOverride("separation", 36);
-        center.AddChild(column);
-        column.AddChild(new Label
+        int font = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
+        float unit = font / 16f;
+        int Px(float value) => (int)Math.Round(value * unit);
+
+        var margin = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        foreach (var (edge, value) in new[] { ("left", 72), ("right", 72), ("top", 48), ("bottom", 64) })
+            margin.AddThemeConstantOverride($"margin_{edge}", Px(value));
+        screen.AddChild(margin);
+        var column = new VBoxContainer();
+        margin.AddChild(column);
+        var header = new HBoxContainer();
+        column.AddChild(header);
+        var title = new Label
         {
             Name = "ProfileSelectorTitle", Text = T("¿Quién va a jugar?", "Who's playing?"), ThemeTypeVariation = "UniversalHeader",
-            HorizontalAlignment = HorizontalAlignment.Center
-        });
-        int font = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
-        var cards = new HFlowContainer { Name = "ProfileCards", Alignment = FlowContainer.AlignmentMode.Center };
-        cards.AddThemeConstantOverride("h_separation", 28);
-        cards.AddThemeConstantOverride("v_separation", 28);
-        cards.CustomMinimumSize = new Vector2(Math.Min(GetViewportRect().Size.X - 64, font * 60), 0);
-        column.AddChild(cards);
+            SizeFlagsHorizontal = SizeFlags.ExpandFill
+        };
+        title.AddThemeFontSizeOverride("font_size", Px(34));
+        header.AddChild(title);
+        var clock = new Label { Name = "ProfileSelectorClock", ThemeTypeVariation = "UniversalCaption", Text = DateTime.Now.ToString("t", PlayCulture()) };
+        clock.AddThemeFontSizeOverride("font_size", Px(22));
+        header.AddChild(clock);
+
+        var center = new CenterContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        column.AddChild(center);
+        var row = new HBoxContainer { Name = "ProfileCards", Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", Px(36));
+        center.AddChild(row);
         var buttons = new List<Button>();
         Button? selected = null;
         foreach (var profile in profiles)
         {
-            var card = ProfileCard($"ProfileCard{profile.Id}", profile.Name, Initial(profile.Name), null, font);
+            var card = ProfileCard($"ProfileCard{profile.Id}", profile.Name, Initial(profile.Name), null, font, ProfileAvatarTexture(profile.Id, Px(176)));
             card.Pressed += () =>
             {
                 if (profile.Id != (_store.GetActiveProfile()?.Id ?? 0))
@@ -58,15 +80,15 @@ public partial class ProfilesScreen
                 }
                 ShowStartupInterface(_store.GetActiveProfile() ?? profile);
             };
-            cards.AddChild(card);
+            row.AddChild(card);
             buttons.Add(card);
             if (profile.Id == active.Id)
                 selected = card;
         }
-        var add = ProfileCard("ProfileSelectorNew", T("Nuevo perfil", "New profile"), null, "user-add", font);
+        var add = ProfileCard("ProfileSelectorNew", T("Nuevo perfil", "New profile"), null, "user-add", font, null);
         // A new profile asks only for its own data; the general setup of the launcher is kept.
         add.Pressed += () => ShowEditor(back: ShowProfileSelector);
-        cards.AddChild(add);
+        row.AddChild(add);
         buttons.Add(add);
         var exit = new UniversalRow("ProfileSelectorExit", "exit", T("Salir", "Exit")) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
         exit.Pressed += () => ShowConfirm("ProfileSelectorExitConfirm", T("¿Cerrar Project Launcher?", "Close Project Launcher?"),
@@ -87,37 +109,86 @@ public partial class ProfilesScreen
 
     private static string Initial(string name) => string.IsNullOrWhiteSpace(name) ? "?" : name.Trim()[..1].ToUpperInvariant();
 
-    /// <summary>A profile as a round avatar with its initial (or an icon) above its name.</summary>
-    private static Button ProfileCard(string name, string text, string? initial, string? icon, int font)
+    /// <summary>
+    /// A profile as a large round avatar (its picture, its initial on a colour, or an icon) with its name below. The
+    /// selected card grows and its name brightens; the others stay smaller and quieter.
+    /// </summary>
+    private Button ProfileCard(string name, string text, string? initial, string? icon, int font, Texture2D? picture)
     {
-        int avatar = font * 7;
-        var card = new Button { Name = name, CustomMinimumSize = new Vector2(avatar + font * 2, avatar + font * 4), AccessibilityName = text };
+        int avatar = font * 9;
+        var card = new Button { Name = name, Flat = true, CustomMinimumSize = new Vector2(avatar + font * 3, avatar + font * 5), AccessibilityName = text };
+        card.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         var content = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        content.AddThemeConstantOverride("separation", 10);
+        content.AddThemeConstantOverride("separation", font);
         card.AddChild(content);
         content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        var circle = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(avatar, avatar), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        var round = new StyleBoxFlat { BgColor = initial is null ? new Color(1, 1, 1, 0.08f) : AvatarColor(text) };
+        var circle = new Panel { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(avatar, avatar), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        var round = new StyleBoxFlat { BgColor = initial is null || picture is not null ? new Color(1, 1, 1, 0.08f) : AvatarColor(text), AntiAliasing = true };
         round.SetCornerRadiusAll(avatar / 2);
-        round.AntiAliasing = true;
         circle.AddThemeStyleboxOverride("panel", round);
-        if (initial is not null)
+        var ring = new StyleBoxFlat { DrawCenter = false, BorderColor = Colors.White, AntiAliasing = true };
+        ring.SetBorderWidthAll(Math.Max(3, font / 5));
+        ring.SetCornerRadiusAll(avatar / 2 + font / 3);
+        ring.SetExpandMarginAll(font / 3);
+        var highlight = new Panel { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        highlight.AddThemeStyleboxOverride("panel", ring);
+        circle.AddChild(highlight);
+        highlight.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        if (picture is not null)
+        {
+            var image = new TextureRect
+            {
+                Name = "Avatar", Texture = picture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = MouseFilterEnum.Ignore
+            };
+            circle.AddChild(image);
+            image.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
+        else if (initial is not null)
         {
             var letter = new Label { Text = initial, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
             letter.AddThemeFontSizeOverride("font_size", avatar / 2);
             circle.AddChild(letter);
+            letter.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         }
         else
-            circle.AddChild(new TextureRect
+        {
+            var glyph = new TextureRect
             {
                 Texture = UniversalIcons.Get(icon ?? "user", avatar / 2), StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Ignore
-            });
+            };
+            circle.AddChild(glyph);
+            glyph.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        }
         content.AddChild(circle);
-        content.AddChild(new Label
+        var label = new Label
         {
-            Text = text, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, CustomMinimumSize = new Vector2(avatar + font, 0)
-        });
+            Name = "ProfileName", Text = text, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, CustomMinimumSize = new Vector2(avatar + font * 2, 0),
+            Modulate = new Color(1, 1, 1, 0.6f)
+        };
+        label.AddThemeFontSizeOverride("font_size", font * 5 / 4);
+        content.AddChild(label);
+        circle.PivotOffset = new Vector2(avatar, avatar) / 2;
+        circle.Scale = new Vector2(0.82f, 0.82f);
+        void Select(bool on)
+        {
+            highlight.Visible = on;
+            float scale = on ? 1f : 0.82f;
+            var color = new Color(1, 1, 1, on ? 1 : 0.6f);
+            if (_display.ReduceMotion || !card.IsInsideTree())
+            {
+                circle.Scale = new Vector2(scale, scale);
+                label.Modulate = color;
+                return;
+            }
+            var tween = card.CreateTween().SetParallel().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            tween.TweenProperty(circle, "scale", new Vector2(scale, scale), 0.18);
+            tween.TweenProperty(label, "modulate", color, 0.18);
+        }
+        card.FocusEntered += () => Select(true);
+        card.FocusExited += () => Select(false);
+        card.MouseEntered += () => card.GrabFocus();
         return card;
     }
 
