@@ -45,7 +45,11 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Código: `ProfilesScreen.ShelfTurntables.cs` (tres modelos), `ProfilesScreen.ShelfRecords.cs` (funda flotante, colocación y retirada, brazo y aguja), `ProfilesScreen.Vinyl.cs` (colores de la portada, vistas de la inspección), panel de canciones en `ProfilesScreen.Shelf.cs`. Preferencia `MusicPreferences.Turntable`.
   - Pruebas: `CheckShelfRecords` (incluye la latencia), MusicTests. Capturas: `scripts/PhysicalGallery.ps1 -Set records`. La prueba con mando usa `--quit-after 12000` (D-R9-04).
   - Pendientes P-R9-01 a P-R9-03. Portable `build/portable-cfa37d60/ProjectLauncher.exe`.
-- **Siguiente tarea exacta:** esperar la revisión de R5 a R9 por el usuario y aplicar sus correcciones. Con «Continúa con la siguiente fase», empezar R10 según [R10.md](redesign/R10.md). **No empezar R10 sin su autorización.** Máximo cinco capturas por fase; solo las pruebas de la fase (D-PLAN-03).
+- **Última fase implementada: R10** · música y visualizadores de la XMB ([R10.md](redesign/R10.md), sección 12).
+  - Código: `ProfilesScreen.Xmb.cs` (categoría «Música» con carpetas y niveles, reproductor de PS3 `XmbMusicPlayer`), `ProfilesScreen.XmbMusic.cs` (claves de carpeta y shader con ocho visualizadores). `MusicVisualizer` suma `Swirl` y `Magnetosphere`.
+  - Pruebas: `CheckXmbMusic` en la regresión, MusicTests. Capturas: `scripts/PhysicalGallery.ps1 -Set xmbmusic`. `Test.ps1` no tiene `-NoDotnet`: para la prueba con mando sola, `-Filter` con una clase pequeña.
+  - Pendientes P-R10-01 a P-R10-03. Portable `build/portable-5afb20bc/ProjectLauncher.exe`.
+- **Siguiente tarea exacta:** esperar la revisión de R5 a R10 por el usuario y aplicar sus correcciones. Con «Continúa con la siguiente fase», empezar R11 según [R11.md](redesign/R11.md). **No empezar R11 sin su autorización.** Máximo cinco capturas por fase; solo las pruebas de la fase (D-PLAN-03).
 - **Recuperación tras interrupciones:** los commits no tienen identidad global de Git; usar `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`. En PowerShell 5.1 no redirigir la salida de error de los scripts (`2>&1`, `*>`) cuando se quiera su código de salida: los avisos de Godot por stderr los convierten en error.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).

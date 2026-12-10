@@ -112,6 +112,11 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Sonidos de la XMB…:** activa o desactiva los sonidos y ajusta su volumen. Para usar tus copias de los sonidos originales de PS3, impórtalas desde una carpeta (por ejemplo, `snd_cursor.wav` o `snd_decide.wav`). Si no hay ninguna, se usan sonidos propios.
 - **Jugar:** el icono crece y la pantalla se oscurece mientras el juego se inicia. Al volver, sigue seleccionado el mismo juego.
 - **Icono de descarga:** marca los juegos de tienda que no están instalados.
+- **Música:** una categoría con tres carpetas: Bandas sonoras, Álbumes y Playlists (primero «Canciones favoritas» y «Descargadas»). Confirmar entra en una carpeta, en un álbum o en una playlist; Atrás sube un nivel. Tras unos segundos en un álbum aparecen su funda y su vinilo en 3D.
+- **Reproductor:** al elegir una canción, el menú se aparta y queda el reproductor sobre el visualizador. También se abre desde Opciones › **Reproductor de música** o tras 10 segundos sin tocar nada.
+  - Confirmar pausa o reanuda; izquierda y derecha cambian de canción; LB / RB (o Q / E) cambian de visualizador.
+  - Atrás, arriba o abajo devuelven el menú, y la música sigue sonando. Con el ratón, usa los botones del reproductor.
+- **Visualizadores:** ocho, solo en la XMB: Ondas, Espectro, Túnel, Partículas, Geometría, Espacio, Remolino y Magnetosfera. En Opciones › **Preferencias de música…** eliges el predeterminado y si cambian solos cada 30 segundos.
 
 ## 5. La ficha, la inspección y el manual
 

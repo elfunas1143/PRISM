@@ -112,6 +112,11 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **XMB sounds…:** turns the sounds on or off and sets their volume. To use your own copies of the original PS3 sounds, import them from a folder (for example `snd_cursor.wav` or `snd_decide.wav`). Without them, the XMB uses its own sounds.
 - **Play:** the icon grows and the screen darkens while the game starts. When you come back, the same game is still selected.
 - **Download icon:** marks store games that are not installed.
+- **Music:** one category with three folders: Soundtracks, Albums and Playlists ("Favourite songs" and "Downloaded" first). Confirm opens a folder, an album or a playlist; Back goes up a level. After a few seconds on an album, its sleeve and record appear in 3D.
+- **Player:** when you choose a song, the menu steps aside and the player stays over the visualizer. It also opens from Options › **Music player**, or after 10 seconds without input.
+  - Confirm pauses or resumes; left and right change the song; LB / RB (or Q / E) change the visualizer.
+  - Back, up or down bring the menu back, and the music keeps playing. With the mouse, use the player's buttons.
+- **Visualizers:** eight, only in the XMB: Waves, Spectrum, Tunnel, Particles, Geometry, Space, Swirl and Magnetosphere. In Options › **Music preferences…** you pick the default and whether they change by themselves every 30 seconds.
 
 ## 5. Details, inspection and manual
 
