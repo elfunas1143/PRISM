@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -598,6 +598,42 @@ public partial class ProfilesScreen
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
                     _music.Stop();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R13: the global search, the keyboard, the library as a list and as a grid, the game details ----
+                if (set == "library")
+                {
+                    prefix = "r13";
+                    var game = Game("ps1-multi-01");
+                    string windowsFolder = System.Environment.GetFolderPath(System.Environment.SpecialFolder.Windows);
+                    _database.Apps.Add("Hades · herramientas", Path.Combine(windowsFolder, "explorer.exe"), "");
+                    _database.Apps.Add("Hades · notas", Path.Combine(windowsFolder, "System32", "notepad.exe"), "");
+                    CloseAllWindows();
+                    ShowGrid(profile, -1, game.Id);
+                    await Wait(1.0);
+                    // 1. The search over Grid: games and applications, each with its picture.
+                    ShowGlobalSearch(profile, null, LauncherInterface.Grid, "hades");
+                    await Shot("search", 1.2);
+                    // 2. The PlayStation 5 style keyboard over the search.
+                    var searchField = FindChildrenIn<LineEdit>(AllPopups().First(panel => panel.Name == "GlobalSearch" && panel.Visible)).First(field => field.Name == "GlobalSearchField");
+                    searchField.Text = "Had";
+                    OpenKeyboard(searchField, searchField);
+                    await Shot("keyboard", 0.8);
+                    CloseAllWindows();
+                    // 3. The library as a list, filtered by platform.
+                    _libraryGrid = false;
+                    ShowLibraryScreen(profile, new LibraryState("", 0, null, null, 0, "PlayStation 2", 0, LibraryInstallFilter.All));
+                    await Shot("library-list", 1.2);
+                    // 4. The library as a grid of covers.
+                    _libraryGrid = true;
+                    ShowLibraryScreen(profile, new LibraryState("", 0, null, null, 0, null, 0, LibraryInstallFilter.All));
+                    await Shot("library-grid", 1.5);
+                    _libraryGrid = false;
+                    // 5. The game details: the 3D box beside the information, in tabs.
+                    ShowMetadata(profile, game, () => ShowGrid(profile));
+                    await Shot("details", 1.8);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

@@ -23,7 +23,7 @@ public partial class ProfilesScreen
         return status;
     }
 
-    private Button AddPlayButton(LauncherProfile active, GameEntry game, Label status, Label stats)
+    private Button AddPlayButton(LauncherProfile active, GameEntry game, Label status, Label stats, Container? parent = null)
     {
         var plan = PlanLaunch(game);
         var play = new Button
@@ -36,7 +36,7 @@ public partial class ProfilesScreen
                 _ => T("Jugar", "Play")
             }
         };
-        _content.AddChild(play);
+        (parent ?? _content).AddChild(play);
         stats.Text = PlayStatsSummary(_database.Sessions.Get(active.Id, game.Id));
         play.Pressed += () => PlayGame(active, game, play, status, () => stats.Text = PlayStatsSummary(_database.Sessions.Get(active.Id, game.Id)));
         return play;

@@ -492,8 +492,8 @@ public partial class ProfilesScreen
             Sub("UniversalMusic", "music", T("Música", "Music"), "music",
                 _music.Track is { } track ? (_music.Playing ? T("Sonando: ", "Playing: ") : T("En pausa: ", "Paused: ")) + track.Title
                     : T("Álbumes, bandas sonoras y listas", "Albums, soundtracks and playlists")),
-            new("UniversalSearch", "search", T("Buscar", "Search"), MenuStep.Screen,
-                _ => ShowLibrary(profile, returnTo: ReturnFromMenu(profile), focusSearch: true), T("Busca en toda la biblioteca", "Search the whole library"))
+            new("UniversalSearch", "search", T("Buscar", "Search"), MenuStep.Close,
+                _ => OpenSearchFromMenu(profile), T("Juegos, música y aplicaciones", "Games, music and applications"))
         };
         if (type is { } current)
             entries.Add(Sub("UniversalInterfaceOptions", "options", T($"Opciones de {InterfaceName(current)}", $"{InterfaceName(current)} options"), "options",

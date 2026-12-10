@@ -410,6 +410,8 @@ public partial class ProfilesScreen
             if (initialShelf is not null)
                 row = Math.Max(0, rows.ToList().FindIndex(item => item.Key == initialShelf
                     || string.Equals(item.Name, initialShelf, StringComparison.CurrentCultureIgnoreCase)));
+            else if (initialGame != 0 && rows.ToList().FindIndex(item => item.Games.Any(game => game.Id == initialGame)) is int holding and >= 0)
+                row = holding;
             else if (rows.Count > 0)
             {
                 // Without a previous selection the Shelf opens in its central zone, on a shelf that has games.

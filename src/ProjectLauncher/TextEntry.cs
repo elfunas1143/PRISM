@@ -1,19 +1,33 @@
 using Godot;
 
+/// <summary>
+/// The on-screen keyboard of every text field (R13-02). The screen sets <see cref="Host"/> with its universal keyboard
+/// window; a field gets it from its «On-screen keyboard» button, from Confirm on the controller, and, for the fields
+/// marked with <see cref="OpenOnFocus"/> (the searches), as soon as the controller reaches them.
+/// </summary>
 internal static class TextEntry
 {
+    /// <summary>Opens the keyboard for a field; the focus returns to the given control when it closes.</summary>
+    public static Action<LineEdit, Control>? Host;
+
+    /// <summary>Whether the controller is the device in use now.</summary>
+    public static Func<bool>? ControllerActive;
+
+    private const string SkipMeta = "keyboard_skip_focus";
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LineEdit, Func<IEnumerable<string>>> Suggestions = new();
+
     public static Button KeyboardButton(LineEdit field, Func<bool> spanish)
     {
         var opener = new Button();
         UpdateLabel(opener, spanish());
-        opener.Pressed += () => Open(field, opener, spanish());
+        opener.Pressed += () => Host?.Invoke(field, opener);
         // A on the field itself also works, without going through the extra button.
         field.GuiInput += input =>
         {
             if (input is not InputEventJoypadButton || !input.IsActionPressed("ui_accept"))
                 return;
             field.AcceptEvent();
-            opener.EmitSignal(BaseButton.SignalName.Pressed);
+            Host?.Invoke(field, field);
         };
         return opener;
     }
@@ -21,91 +35,37 @@ internal static class TextEntry
     public static void UpdateLabel(Button button, bool spanish) =>
         button.Text = spanish ? "Teclado en pantalla" : "On-screen keyboard";
 
-    private static void Open(LineEdit field, Button opener, bool spanish)
+    /// <summary>With the controller, the keyboard appears as soon as the field is reached (R13 §5).</summary>
+    public static void OpenOnFocus(LineEdit field) => field.FocusEntered += () =>
     {
-        var popup = new PopupPanel { Name = "OnScreenKeyboard", Exclusive = true, Transient = true };
-        var margin = new MarginContainer();
-        margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        foreach (string edge in new[] { "left", "right", "top", "bottom" })
-            margin.AddThemeConstantOverride($"margin_{edge}", 12);
-        var content = new VBoxContainer();
-        var draft = new LineEdit { Text = field.Text, MaxLength = field.MaxLength, FocusMode = Control.FocusModeEnum.None, Editable = false,
-            AccessibilityName = spanish ? "Texto escrito" : "Typed text" };
-        content.AddChild(draft);
-        var grid = new GridContainer { Columns = 10 };
-        content.AddChild(grid);
-        var commands = new HBoxContainer();
-        content.AddChild(commands);
-        margin.AddChild(content);
-        popup.AddChild(margin);
-        field.AddChild(popup);
-
-        void Append(string characters)
+        if (field.HasMeta(SkipMeta))
         {
-            if (field.MaxLength == 0 || draft.Text.Length + characters.Length <= field.MaxLength)
-                SetDraft(draft.Text + characters);
+            field.RemoveMeta(SkipMeta);
+            return;
         }
+        if (ControllerActive?.Invoke() != true)
+            return;
+        Callable.From(() =>
+        {
+            if (GodotObject.IsInstanceValid(field) && field.HasFocus())
+                Host?.Invoke(field, field);
+        }).CallDeferred();
+    };
 
-        void SetDraft(string value)
-        {
-            draft.Text = value;
-            draft.CaretColumn = value.Length;
-        }
-
-        Button? first = null;
-        foreach (char character in "abcdefghijklmnopqrstuvwxyzñáéíóúü0123456789:/\\._-?&=%#@+~()!$,[];")
-        {
-            var key = new Button { Text = character.ToString(), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                AccessibilityName = SpokenName(character, spanish) };
-            key.Pressed += () => Append(key.Text);
-            grid.AddChild(key);
-            first ??= key;
-        }
-
-        bool uppercase = false;
-        Key(commands, spanish ? "Mayús." : "Shift", () =>
-        {
-            uppercase = !uppercase;
-            foreach (Button key in grid.GetChildren().OfType<Button>())
-            {
-                key.Text = uppercase ? key.Text.ToUpperInvariant() : key.Text.ToLowerInvariant();
-                key.AccessibilityName = SpokenName(key.Text[0], spanish);
-            }
-        });
-        Key(commands, spanish ? "Espacio" : "Space", () => Append(" "));
-        Key(commands, spanish ? "Borrar" : "Backspace", () =>
-        {
-            if (draft.Text.Length > 0)
-            {
-                int last = System.Globalization.StringInfo.ParseCombiningCharacters(draft.Text)[^1];
-                SetDraft(draft.Text[..last]);
-            }
-        });
-        Key(commands, spanish ? "Aceptar" : "Apply", () =>
-        {
-            field.Text = draft.Text;
-            field.EmitSignal(LineEdit.SignalName.TextChanged, field.Text);
-            popup.Hide();
-        });
-        Key(commands, spanish ? "Cancelar" : "Cancel", () => popup.Hide());
-        popup.PopupHide += () =>
-        {
-            popup.QueueFree();
-            opener.GrabFocus();
-        };
-        popup.WindowInput += input =>
-        {
-            if (!input.IsActionPressed("ui_cancel"))
-                return;
-            popup.SetInputAsHandled();
-            popup.Hide();
-        };
-        popup.PopupCentered(new Vector2I(500, 410));
-        first?.GrabFocus();
+    /// <summary>The focus coming back from the keyboard does not open it again.</summary>
+    public static void SkipNextFocus(LineEdit field)
+    {
+        if (GodotObject.IsInstanceValid(field))
+            field.SetMeta(SkipMeta, true);
     }
 
+    /// <summary>The words the keyboard's suggestion row offers for this field, instead of the library's titles.</summary>
+    public static void SetSuggestions(LineEdit field, Func<IEnumerable<string>> source) => Suggestions.AddOrUpdate(field, source);
+
+    public static Func<IEnumerable<string>>? SuggestionsFor(LineEdit field) => Suggestions.TryGetValue(field, out var source) ? source : null;
+
     /// <summary>What a screen reader says for a key: the letter or digit itself, or the name of a symbol.</summary>
-    private static string SpokenName(char character, bool spanish) => character switch
+    public static string SpokenName(char character, bool spanish) => character switch
     {
         ':' => spanish ? "dos puntos" : "colon",
         '/' => spanish ? "barra" : "slash",
@@ -113,31 +73,34 @@ internal static class TextEntry
         '.' => spanish ? "punto" : "period",
         '_' => spanish ? "guion bajo" : "underscore",
         '-' => spanish ? "guion" : "hyphen",
-        '?' => spanish ? "interrogación" : "question mark",
+        '?' => spanish ? "cerrar interrogación" : "question mark",
+        '¿' => spanish ? "abrir interrogación" : "inverted question mark",
+        '!' => spanish ? "cerrar exclamación" : "exclamation mark",
+        '¡' => spanish ? "abrir exclamación" : "inverted exclamation mark",
         '&' => spanish ? "et" : "ampersand",
         '=' => spanish ? "igual" : "equals",
         '%' => spanish ? "por ciento" : "percent",
         '#' => spanish ? "almohadilla" : "number sign",
         '@' => spanish ? "arroba" : "at sign",
         '+' => spanish ? "más" : "plus",
+        '*' => spanish ? "asterisco" : "asterisk",
         '~' => spanish ? "virgulilla" : "tilde",
         '(' => spanish ? "abrir paréntesis" : "left parenthesis",
         ')' => spanish ? "cerrar paréntesis" : "right parenthesis",
-        '!' => spanish ? "exclamación" : "exclamation mark",
-        '$' => spanish ? "dólar" : "dollar",
-        ',' => spanish ? "coma" : "comma",
         '[' => spanish ? "abrir corchete" : "left bracket",
         ']' => spanish ? "cerrar corchete" : "right bracket",
+        '{' => spanish ? "abrir llave" : "left brace",
+        '}' => spanish ? "cerrar llave" : "right brace",
+        '<' => spanish ? "menor que" : "less than",
+        '>' => spanish ? "mayor que" : "greater than",
+        '|' => spanish ? "barra vertical" : "vertical bar",
+        '^' => spanish ? "circunflejo" : "caret",
+        '"' => spanish ? "comillas" : "quotation mark",
+        '\'' => spanish ? "apóstrofo" : "apostrophe",
+        '$' => spanish ? "dólar" : "dollar",
+        ',' => spanish ? "coma" : "comma",
         ';' => spanish ? "punto y coma" : "semicolon",
         _ when char.IsUpper(character) => (spanish ? "mayúscula " : "capital ") + character,
         _ => character.ToString()
     };
-
-    private static Button Key(Container parent, string text, Action activate)
-    {
-        var key = new Button { Text = text, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        key.Pressed += activate;
-        parent.AddChild(key);
-        return key;
-    }
 }

@@ -77,67 +77,188 @@ public partial class ProfilesScreen
             SetPreferencesFocus(apply, cancel, mode, local, remote, priority);
         }
     }
+    /// <summary>Shows a tab of the game details; the regression uses it to reach a control on a hidden tab.</summary>
+    private Action<string>? _detailsSelectTab;
+
+    /// <summary>
+    /// The game details (R13-05): a full screen with the game's 3D box turning slowly on the left (the same model as the
+    /// inspection, R4) and its information on the right, in tabs: General (play, inspect, history, my details, title),
+    /// Metadata (search, matches and the field form), Resources (the resources screen and the manager of R7), Emulation,
+    /// Videos and Soundtracks. Every function of the former details screen is kept, with the same names.
+    /// </summary>
     private void ShowMetadata(LauncherProfile active, GameEntry game, Action returnTo)
     {
-        ClearScreen();
-        _interfaceShortcut = true;
+        active = FreshProfile(active);
+        game = _library.ListAll(active.Id).FirstOrDefault(item => item.Id == game.Id) ?? game;
+        var browser = BeginInterface(active, "GameDetailsScreen", null, StyleScope.Universal);
+        browser.Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast);
         _back = returnTo;
-        AddHeading(T("Ficha y metadatos", "Game details and metadata"));
-        _content.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
+        float unit = font / 16f;
+        int Px(float value) => (int)Math.Round(value * unit);
+        Action reopen = () => ShowMetadata(active, game, returnTo);
+        var gameDetails = _database.Metadata.GetDetails(game.Id);
+
+        var layout = new HBoxContainer { Name = "DetailsLayout", SizeFlagsVertical = SizeFlags.ExpandFill };
+        layout.AddThemeConstantOverride("separation", 0);
+        browser.AddChild(layout);
+
+        // ---- The 3D box ----
+        var stage = new PanelContainer { Name = "DetailsStage", CustomMinimumSize = new Vector2(Px(440), 0) };
+        stage.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = _display.HighContrast ? Colors.Black : new Color(1, 1, 1, 0.035f), BorderColor = new Color(1, 1, 1, _display.HighContrast ? 1 : 0.08f),
+            BorderWidthRight = _display.HighContrast ? 2 : 1
+        });
+        layout.AddChild(stage);
+        BuildDetailsModel(stage, active, game, gameDetails);
+
+        // ---- Information ----
+        var main = new MarginContainer { Name = "DetailsMain", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        foreach (var (edge, value) in new[] { ("left", 48), ("right", 56), ("top", 36), ("bottom", 60) })
+            main.AddThemeConstantOverride($"margin_{edge}", Px(value));
+        layout.AddChild(main);
+        var column = new VBoxContainer();
+        column.AddThemeConstantOverride("separation", Px(8));
+        main.AddChild(column);
+        column.AddChild(new Label { Name = "DetailsKicker", Text = T("Ficha y metadatos", "Game details and metadata"), ThemeTypeVariation = "UniversalCaption" });
+        var heading = new Label { Name = "DetailsTitle", Text = game.Title, ThemeTypeVariation = "UniversalHeader", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        heading.AddThemeFontSizeOverride("font_size", Px(34));
+        column.AddChild(heading);
+        string year = gameDetails.ReleaseYear.Length > 0 ? gameDetails.ReleaseYear : gameDetails.ReleaseDate.Length >= 4 ? gameDetails.ReleaseDate[..4] : "";
+        column.AddChild(new Label
+        {
+            Name = "DetailsCaption", ThemeTypeVariation = "UniversalCaption",
+            Text = string.Join(" · ", new[] { game.Platform, game.Edition, year, LibraryAvailability(game) }.Where(part => part.Length > 0))
+        });
+        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(6)) });
+
+        var tabs = new HBoxContainer { Name = "DetailsTabs" };
+        tabs.AddThemeConstantOverride("separation", Px(6));
+        column.AddChild(tabs);
+        var scroll = new ScrollContainer
+        {
+            Name = "DetailsScroll", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true
+        };
+        column.AddChild(scroll);
+        var pages = new VBoxContainer { Name = "DetailsPages", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        scroll.AddChild(pages);
+        var group = new ButtonGroup { AllowUnpress = false };
+        var pageByKey = new Dictionary<string, VBoxContainer>();
+        var tabByKey = new Dictionary<string, Button>();
+        VBoxContainer Page(string key, string icon, string title)
+        {
+            var page = new VBoxContainer { Name = "DetailsPage" + key, SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = pageByKey.Count == 0 };
+            page.AddThemeConstantOverride("separation", Px(8));
+            pages.AddChild(page);
+            var tab = new Button
+            {
+                Name = "DetailsTab" + key, Text = title, Icon = UniversalIcons.Get(icon, Px(20)), ToggleMode = true, ButtonGroup = group,
+                ButtonPressed = pageByKey.Count == 0
+            };
+            tab.Pressed += () => ShowTab(key);
+            // As in the settings, reaching a tab shows its page at once.
+            tab.FocusEntered += () => ShowTab(key);
+            tabs.AddChild(tab);
+            pageByKey[key] = page;
+            tabByKey[key] = tab;
+            return page;
+        }
+        void ShowTab(string key)
+        {
+            foreach (var (name, page) in pageByKey)
+                page.Visible = name == key;
+            tabByKey[key].SetPressedNoSignal(true);
+            scroll.ScrollVertical = 0;
+        }
+        _detailsSelectTab = ShowTab;
+
+        Label Note(VBoxContainer parent, string name, string text = "")
+        {
+            var label = new Label { Name = name, Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            parent.AddChild(label);
+            return label;
+        }
+        Button PageButton(VBoxContainer parent, string name, string icon, string text)
+        {
+            var button = new Button { Name = name, Text = text, Icon = UniversalIcons.Get(icon, Px(20)), Alignment = HorizontalAlignment.Left };
+            parent.AddChild(button);
+            return button;
+        }
+
+        // General
+        var general = Page("General", "info", T("General", "General"));
         var launchStatus = new Label { Name = "LaunchStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         var playStats = new Label { Name = "PlayStats", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        var play = AddPlayButton(active, game, launchStatus, playStats);
-        _content.AddChild(launchStatus);
-        _content.AddChild(playStats);
-        var inspect = new Button { Name = "InspectGame", Text = T("Inspeccionar en 3D", "Inspect in 3D") };
-        _content.AddChild(inspect);
+        var play = AddPlayButton(active, game, launchStatus, playStats, general);
+        play.Icon = UniversalIcons.Get("play", Px(20));
+        play.Alignment = HorizontalAlignment.Left;
+        general.AddChild(launchStatus);
+        general.AddChild(playStats);
+        var inspect = PageButton(general, "InspectGame", "inspect", T("Inspeccionar en 3D", "Inspect in 3D"));
         inspect.Pressed += () => ShowInspection(active, game, inspect);
-        var history = new Button { Text = T("Historial de partidas", "Session history") };
-        _content.AddChild(history);
+        var history = PageButton(general, "SessionHistory", "clock", T("Historial de partidas", "Session history"));
         history.Pressed += () => ShowSessionHistory(active, game, history);
-        var soundtracks = new Button { Name = "GameSoundtracks", Text = T("Bandas sonoras…", "Soundtracks…") };
-        _content.AddChild(soundtracks);
-        soundtracks.Pressed += () => ShowGameSoundtracks(active, game, () => ShowMetadata(active, game, returnTo));
-        var videos = new Button { Name = "GameVideos", Text = T("Vídeos…", "Videos…") };
-        _content.AddChild(videos);
-        videos.Pressed += () => ShowGameVideos(active, game, () => ShowMetadata(active, game, returnTo));
-        if (game.Source == GameSource.Rom)
-        {
-            var emulatorSummary = new Label { Name = "GameEmulatorSummary", Text = GameEmulatorSummary(game), AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _content.AddChild(emulatorSummary);
-            var emulatorButton = new Button { Text = T("Emulador del juego", "Game emulator") };
-            _content.AddChild(emulatorButton);
-            emulatorButton.Pressed += () => ShowGameEmulator(game, emulatorButton, emulatorSummary);
-        }
-        var personalSummary = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        var personalEdit = new Button { Text = T("Mis datos del juego", "My game details") };
-        _content.AddChild(personalSummary);
-        _content.AddChild(personalEdit);
+        var personalSummary = Note(general, "PersonalSummary");
+        var personalEdit = PageButton(general, "PersonalDetails", "star", T("Mis datos del juego", "My game details"));
         personalSummary.Text = PersonalGameSummary(_library.GetPersonalDetails(active.Id, game.Id));
         personalEdit.Pressed += () => ShowPersonalGameDetails(active, game, personalEdit,
             details => personalSummary.Text = PersonalGameSummary(details));
-        var saved = new Label
-        {
-            Text = Summary(_database.Metadata.GetDetails(game.Id)),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        _content.AddChild(saved);
+        var titleEdit = PageButton(general, "EditTitle", "edit", T("Editar título", "Edit title"));
+        titleEdit.Pressed += () => ShowTitleEditor(game, reopen);
 
-        var title = AddTextField(T("Título de búsqueda", "Search title"), game.Title, 160);
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(status);
-        var matches = new OptionButton { Visible = false };
-        _content.AddChild(matches);
-        var description = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(description);
+        // Metadata
+        var metadataPage = Page("Metadata", "document", T("Metadatos", "Metadata"));
+        var saved = Note(metadataPage, "MetadataSummary", Summary(gameDetails));
+        var title = AddTextField(T("Título de búsqueda", "Search title"), game.Title, 160, metadataPage);
+        var status = Note(metadataPage, "MetadataStatus");
+        var matches = new OptionButton { Name = "MetadataMatches", Visible = false };
+        metadataPage.AddChild(matches);
+        var description = Note(metadataPage, "MetadataCandidate");
         var apply = new Button { Text = T("Confirmar coincidencia", "Confirm match"), Visible = false };
         var dismiss = new Button { Text = T("Descartar sugerencias", "Dismiss suggestions"), Visible = false };
-        _content.AddChild(apply);
-        _content.AddChild(dismiss);
+        metadataPage.AddChild(apply);
+        metadataPage.AddChild(dismiss);
+
+        // Resources (R7)
+        var resourcesPage = Page("Resources", "image", T("Recursos", "Resources"));
+        int resourceCount = _database.Resources.List(game.Id).Count(resource => resource.Present);
+        Note(resourcesPage, "ResourcesSummary", T($"{resourceCount} recursos guardados: carátulas, logotipos, fondos, discos, manuales y modelo 3D.",
+            $"{resourceCount} saved resources: covers, logos, backgrounds, discs, manuals and the 3D model."));
+        var resources = PageButton(resourcesPage, "GameResources", "image", T("Recursos del juego", "Game resources"));
+        resources.Pressed += () => ShowResources(active, game, reopen);
+
+        // Emulation
+        var emulationPage = Page("Emulation", "chip", T("Emulación", "Emulation"));
+        if (game.Source == GameSource.Rom)
+        {
+            var emulatorSummary = Note(emulationPage, "GameEmulatorSummary", GameEmulatorSummary(game));
+            var emulatorButton = PageButton(emulationPage, "GameEmulator", "chip", T("Emulador del juego", "Game emulator"));
+            emulatorButton.Pressed += () => ShowGameEmulator(game, emulatorButton, emulatorSummary);
+        }
+        else
+            Note(emulationPage, "GameEmulatorSummary", T("Este juego no se abre con un emulador.", "This game does not open with an emulator."));
+
+        // Videos and soundtracks
+        var videosPage = Page("Videos", "video", T("Vídeos", "Videos"));
+        Note(videosPage, "VideosSummary", T($"{_database.Videos.List(game.Id).Count} vídeos guardados.", $"{_database.Videos.List(game.Id).Count} saved videos."));
+        var videos = PageButton(videosPage, "GameVideos", "video", T("Vídeos…", "Videos…"));
+        videos.Pressed += () => ShowGameVideos(active, game, reopen);
+        var soundtrackPage = Page("Soundtracks", "music", T("Soundtracks", "Soundtracks"));
+        Note(soundtrackPage, "SoundtracksSummary", T($"{_database.Music.GameAlbums(game.Id).Count} bandas sonoras vinculadas.",
+            $"{_database.Music.GameAlbums(game.Id).Count} linked soundtracks."));
+        var soundtracks = PageButton(soundtrackPage, "GameSoundtracks", "music", T("Bandas sonoras…", "Soundtracks…"));
+        soundtracks.Pressed += () => ShowGameSoundtracks(active, game, reopen);
+
+        var footer = new HBoxContainer { Name = "DetailsFooter" };
+        column.AddChild(footer);
+        var back = new Button { Name = "DetailsBack", Text = T("Volver", "Back"), Icon = UniversalIcons.Get("back", Px(20)) };
+        back.Pressed += returnTo;
+        footer.AddChild(back);
 
         MetadataReview? current = null;
         var lookup = new Button { Text = T("Buscar coincidencias", "Find matches") };
-        _content.AddChild(lookup);
+        metadataPage.AddChild(lookup);
         lookup.Pressed += () =>
         {
             try
@@ -154,9 +275,8 @@ public partial class ProfilesScreen
             }
         };
         var edit = new Button { Text = T("Editar campos", "Edit fields") };
-        _content.AddChild(edit);
+        metadataPage.AddChild(edit);
         edit.Pressed += () => ShowMetadataEditor(game, edit, () => saved.Text = Summary(_database.Metadata.GetDetails(game.Id)));
-        AddButton(T("Volver", "Back"), returnTo);
 
         matches.ItemSelected += _ => ShowCandidate();
         apply.Pressed += () =>
@@ -196,7 +316,7 @@ public partial class ProfilesScreen
         status.AddChild(timer);
         timer.Timeout += Refresh;
         Render(_database.Metadata.Review(game.Id));
-        (matches.Visible ? (Control)matches : play).GrabFocus();
+        play.GrabFocus();
 
         void Refresh()
         {

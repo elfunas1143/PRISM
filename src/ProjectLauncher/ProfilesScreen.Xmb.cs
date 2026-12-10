@@ -354,6 +354,12 @@ public partial class ProfilesScreen
                 || string.Equals(categories[index].Name, initialCategory, StringComparison.CurrentCultureIgnoreCase), -1);
             category = Math.Max(0, found);
         }
+        else if (initialGame != 0)
+        {
+            // R13: the search returns with a game selected; its category is the first that holds it.
+            int holding = Enumerable.Range(0, categories.Count).FirstOrDefault(index => categories[index].Games.Any(game => game.Id == initialGame), -1);
+            category = Math.Max(0, holding);
+        }
         int current = 0;
         // Where the bar and the column are drawn, easing towards the selection; the selection itself never moves.
         float categoryScroll = category, itemScroll = 0, columnFade = 1, launchZoom = 1;

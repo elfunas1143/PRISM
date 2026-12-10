@@ -118,6 +118,9 @@ public partial class ProfilesScreen : CenterContainer
 
         AddChild(_form);
         _form.AddChild(_content);
+        // R13: every text field opens the universal on-screen keyboard of this screen.
+        TextEntry.Host = OpenKeyboard;
+        TextEntry.ControllerActive = () => _lastInput == InputKind.Controller;
         _content.MinimumSizeChanged += RefreshFormSize;
         Resized += RefreshFormSize;
         RefreshFormSize();
@@ -209,7 +212,7 @@ public partial class ProfilesScreen : CenterContainer
             if (physical >= 0 && physical + 2 < userArguments.Length && active is null
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
                 && Path.GetFileName(directory).StartsWith("physical-gallery-", StringComparison.Ordinal))
-                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "tv" or "settings"
+                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "tv" or "settings" or "library"
                     ? RunPs1Gallery(userArguments[physical + 1], userArguments[physical + 2], userArguments[physical + 3])
                     : RunPhysicalGallery(userArguments[physical + 1], userArguments[physical + 2]);
 

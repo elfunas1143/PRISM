@@ -237,9 +237,12 @@ public partial class ProfilesScreen
         });
         var list = new ItemList { AccessibilityName = T("Aplicaciones externas", "External apps"), Name = "ExternalAppList", CustomMinimumSize = new Vector2(0, 180), SizeFlagsVertical = SizeFlags.ExpandFill };
         var apps = _database.Apps.List();
+        // R13-06: each application with its original icon, as Windows shows it.
+        int iconSide = Math.Max(32, (Theme?.DefaultFontSize ?? 16) * 2);
+        list.FixedIconSize = new Vector2I(iconSide, iconSide);
         foreach (var app in apps)
         {
-            list.AddItem(app.Name);
+            list.AddItem(app.Name, AppIconTexture(app) ?? UniversalIcons.Get("apps", iconSide));
             list.SetItemTooltip(list.ItemCount - 1, app.Path);
         }
         body.AddChild(list);

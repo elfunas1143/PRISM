@@ -140,9 +140,9 @@ public partial class ProfilesScreen
         return false;
     }
 
-    /// <summary>The search shortcut opens the library search and comes back to the same interface and selection.</summary>
+    /// <summary>The search shortcut opens the global search over the interface (R13); Back leaves the interface as it was.</summary>
     private void OpenSearch(InterfaceContext context) =>
-        ShowLibrary(context.Profile, returnTo: context.ReturnToSelection(), focusSearch: true);
+        ShowGlobalSearch(context.Profile, GetViewport().GuiGetFocusOwner() ?? context.Surface, context.Type);
 
     /// <summary>The first-use tutorial of an interface, with the shortcuts in effect.</summary>
     private string InterfaceTutorialText(LauncherInterface type)
