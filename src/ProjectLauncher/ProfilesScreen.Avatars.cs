@@ -191,7 +191,17 @@ public partial class ProfilesScreen
         var keyboard = TextEntry.KeyboardButton(path, () => Spanish);
         row.AddChild(keyboard);
         var load = new Button { Name = "AvatarLoad", Text = T("Usar imagen", "Use picture") };
+        // R18: the picture is chosen with the launcher's own file browser, usable with the controller.
+        var browse = new Button { Name = "AvatarBrowse", Text = T("Buscar…", "Browse…") };
+        row.AddChild(browse);
         row.AddChild(load);
+        browse.Pressed += () => ShowFileBrowser("AvatarBrowser", T("Elegir una imagen", "Choose a picture"), browse, FileBrowserMode.OpenFile,
+            [".png", ".jpg", ".jpeg", ".webp"], File.Exists(path.Text.Trim().Trim('"')) ? Path.GetDirectoryName(path.Text.Trim().Trim('"'))
+                : System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures), null, chosenPath =>
+            {
+                path.Text = chosenPath;
+                load.EmitSignal(BaseButton.SignalName.Pressed);
+            });
         var status = new Label { Name = "AvatarStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
         load.Pressed += () =>
@@ -222,7 +232,7 @@ public partial class ProfilesScreen
             choose(chosen);
             dialog.Hide();
         };
-        SetPreferencesFocus(apply, cancel, [.. buttons, keyboard, load]);
+        SetPreferencesFocus(apply, cancel, [.. buttons, browse, keyboard, load]);
         OpenPreferencesDialog(dialog, new Vector2I(760, 520), buttons.FirstOrDefault(button => button.ButtonPressed) ?? buttons[0]);
     }
 }

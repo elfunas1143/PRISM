@@ -418,28 +418,18 @@ public partial class ProfilesScreen
         return field;
     }
 
+    /// <summary>R18: the launcher's own file browser, in place of Godot's file dialog (P-R12-01).</summary>
     private void SelectPath(LineEdit location, GameSource source, bool folder, string? filter = null, string? filterName = null)
     {
-        var dialog = new FileDialog
-        {
-            Access = FileDialog.AccessEnum.Filesystem,
-            FileMode = folder ? FileDialog.FileModeEnum.OpenDir : FileDialog.FileModeEnum.OpenFile,
-            UseNativeDialog = false
-        };
-        if (source == GameSource.Windows)
-            dialog.AddFilter("*.exe,*.lnk", T("Ejecutables y accesos directos", "Executables and shortcuts"));
-        if (filter is not null)
-            dialog.AddFilter(filter, filterName ?? "");
-        dialog.FileSelected += path => location.Text = path;
-        dialog.DirSelected += path => location.Text = path;
-        dialog.VisibilityChanged += () =>
-        {
-            if (dialog.Visible)
-                return;
-            dialog.QueueFree();
-            location.GrabFocus();
-        };
-        location.AddChild(dialog);
-        dialog.PopupCenteredRatio(0.75f);
+        var extensions = new List<string>(FileBrowsing.FromFilter(filter));
+        if (source == GameSource.Windows && filter is null)
+            extensions.AddRange([".exe", ".lnk"]);
+        string typed = location.Text.Trim().Trim('"');
+        string? start = Directory.Exists(typed) ? typed : typed.Length > 0 && Path.GetDirectoryName(typed) is { } parent && Directory.Exists(parent) ? parent : null;
+        string title = folder ? T("Elegir una carpeta", "Choose a folder")
+            : filterName is { Length: > 0 } ? T($"Elegir: {filterName}", $"Choose: {filterName}")
+            : source == GameSource.Windows ? T("Elegir un ejecutable o acceso directo", "Choose an executable or shortcut") : T("Elegir un archivo", "Choose a file");
+        ShowFileBrowser("PathBrowser", title, location, folder ? FileBrowserMode.OpenFolder : FileBrowserMode.OpenFile, extensions, start, null,
+            path => location.Text = path);
     }
 }

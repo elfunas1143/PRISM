@@ -110,30 +110,14 @@ public partial class ProfilesScreen
         }
     }
 
+    /// <summary>R18: the launcher's own file browser, in place of Godot's file dialog (P-R12-01).</summary>
     private void BrowseBackup(LineEdit field, bool export)
     {
-        var dialog = new FileDialog
-        {
-            Access = FileDialog.AccessEnum.Filesystem,
-            FileMode = export ? FileDialog.FileModeEnum.SaveFile : FileDialog.FileModeEnum.OpenFile,
-            UseNativeDialog = false
-        };
-        dialog.AddFilter($"*{LauncherBackups.Extension}", T("Respaldo Project Launcher", "Project Launcher backup"));
-        if (Directory.Exists(_backupDirectory))
-            dialog.CurrentDir = _backupDirectory;
-        if (export)
-            dialog.CurrentFile = Path.GetFileName(field.Text);
-        dialog.FileSelected += path => field.Text = path;
-        dialog.VisibilityChanged += () =>
-        {
-            if (!dialog.Visible)
-            {
-                dialog.QueueFree();
-                field.GrabFocus();
-            }
-        };
-        field.AddChild(dialog);
-        dialog.PopupCenteredRatio(0.75f);
+        string? folder = field.Text.Length > 0 && Path.GetDirectoryName(field.Text) is { } typed && Directory.Exists(typed) ? typed
+            : Directory.Exists(_backupDirectory) ? _backupDirectory : null;
+        ShowFileBrowser("BackupBrowser", export ? T("Guardar el respaldo", "Save the backup") : T("Elegir un respaldo", "Choose a backup"), field,
+            export ? FileBrowserMode.SaveFile : FileBrowserMode.OpenFile, [LauncherBackups.Extension], folder,
+            export ? Path.GetFileName(field.Text) : null, path => field.Text = path);
     }
 
     private void ConfirmReset(LauncherProfile active)

@@ -147,6 +147,7 @@ public partial class ProfilesScreen
             await CheckUniversalMenuR2(profile);
             await CheckAudioR16(profile);
             await CheckGraphicsR17(profile);
+            await CheckFileBrowserR18();
 
             await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Añadir juego", "Add game");
@@ -5516,8 +5517,9 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Elegir avatar", "Choose avatar");
             var picker = Dialog("AvatarPicker");
             var options = FindChildrenIn<Button>(picker).Where(button => button.Name.ToString().StartsWith("Avatar", StringComparison.Ordinal)
-                && button.Name != "AvatarLoad").ToList();
-            Require(options.Count == 13 && options[0].HasFocus() && options[0].Name == "AvatarInitial",
+                && button.Name != "AvatarLoad" && button.Name != "AvatarBrowse").ToList();
+            Require(options.Count == 13 && options[0].HasFocus() && options[0].Name == "AvatarInitial"
+                && FindChildrenIn<Button>(picker).Any(button => button.Name == "AvatarBrowse"),
                 "the avatar picker offers the initial and twelve default avatars, with the current one selected");
             await Tap(JoyButton.DpadRight);
             await Tap(JoyButton.A);
@@ -5539,8 +5541,46 @@ public partial class ProfilesScreen
                 "the last step sums up the choices");
         }
 
-        // R16: the ambient music, the volume per category, the sounds of the active interface in the universal menu, the
-        // discreet error, the notifications (stacked, none during a game) and the fast navigation.
+        // R18: the launcher's own file browser, with the controller: folders, a file, Back up one level, and a save
+        // that asks before replacing.
+        async Task CheckFileBrowserR18()
+        {
+            string root = Path.Combine(_dataDirectory, "r18-files");
+            Directory.CreateDirectory(Path.Combine(root, "Juegos"));
+            File.WriteAllBytes(Path.Combine(root, "Juegos", "juego.exe"), [1]);
+            File.WriteAllBytes(Path.Combine(root, "notas.txt"), [1]);
+            string? picked = null;
+            ShowFileBrowser("SmokeBrowser", "Smoke", null, FileBrowserMode.OpenFile, [".exe"], root, null, path => picked = path);
+            var browser = Dialog("SmokeBrowser");
+            await Until(() => browser.Visible && browser.GuiGetFocusOwner() is UniversalRow { Name: var focused } && focused == "FileBrowserFolder",
+                "the file browser opens on its first folder");
+            Require(InWindow<Label>(browser, "FileBrowserPath").Text == root && !FindChildrenIn<UniversalRow>(browser).Any(row => row.Title == "notas.txt"),
+                "the browser shows where it is and only the wanted files");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => InWindow<Label>(browser, "FileBrowserPath").Text == Path.Combine(root, "Juegos")
+                && browser.GuiGetFocusOwner() is UniversalRow { Title: "juego.exe" }, "Confirm enters the folder and selects its file");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => InWindow<Label>(browser, "FileBrowserPath").Text == root && browser.GuiGetFocusOwner() is UniversalRow { Title: "Juegos" },
+                "Back goes up one level and selects the folder left");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => browser.GuiGetFocusOwner() is UniversalRow { Title: "juego.exe" }, "into the folder again");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => picked == Path.Combine(root, "Juegos", "juego.exe") && (!IsInstanceValid(browser) || !browser.Visible), "Confirm on a file chooses it and closes the browser");
+
+            picked = null;
+            File.WriteAllBytes(Path.Combine(root, "copia.plbackup"), [1]);
+            ShowFileBrowser("SmokeSave", "Smoke", null, FileBrowserMode.SaveFile, [".plbackup"], root, "copia", path => picked = path);
+            var save = Dialog("SmokeSave");
+            await Until(() => save.Visible, "the save browser opens");
+            var choose = InWindow<Button>(save, "FileBrowserChoose");
+            choose.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(picked is null && InWindow<Label>(save, "FileBrowserStatus").Visible, "saving over an existing file asks first");
+            choose.EmitSignal(BaseButton.SignalName.Pressed);
+            await Until(() => picked == Path.Combine(root, "copia.plbackup"), "a second press replaces it, with the extension added");
+            await Until(() => !IsInstanceValid(save) || !save.Visible, "the save browser closes");
+            Require(!FindChildrenIn<FileDialog>(GetTree().Root).Any(), "no Godot file dialog is used");
+        }
+
         // R17: the graphics profiles apply at once to the open scenes, «high» is the default, the Shelf's art arrives
         // without blocking, and no scene uses bloom, upscaling, temporal smoothing or HDR.
         async Task CheckGraphicsR17(LauncherProfile owner)
@@ -5600,6 +5640,8 @@ public partial class ProfilesScreen
             await Until(() => _interface?.Type == LauncherInterface.Grid, "back to the Grid after the graphics check");
         }
 
+        // R16: the ambient music, the volume per category, the sounds of the active interface in the universal menu, the
+        // discreet error, the notifications (stacked, none during a game) and the fast navigation.
         async Task CheckAudioR16(LauncherProfile owner)
         {
             await Until(() => _bootLayer is null, "the start logo leaves by itself in under two seconds");
@@ -5733,7 +5775,7 @@ public partial class ProfilesScreen
                 await Frame();
                 var options = SettingsRows("options").Where(row => !row.IsQueuedForDeletion()).ToArray();
                 Require(options.Length > 0 && options.All(row => !string.IsNullOrWhiteSpace(row.Description)) && Stacked(options)
-                    && _settingsView.Title.Text == SettingsRows("categories")[index].Title, $"{expected[index]} shows its options, each with a description");
+                    && _settingsView!.Title.Text == SettingsRows("categories")[index].Title, $"{expected[index]} shows its options, each with a description");
             }
             var every = SettingsCategories(_store.GetActiveProfile()!).SelectMany(category => category.Options().Select(option => option.Name)).ToHashSet();
             foreach (string name in new[] { "UsersEdit", "UsersNew", "SettingsStartup", "StartupEnabled", "DisplayTextSize", "DisplayContrast", "DisplayMotion", "DisplayFps",

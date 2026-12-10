@@ -326,6 +326,10 @@ public sealed class MetadataTests : IDisposable
             using (var legacy = connection.CreateCommand())
             {
                 legacy.CommandText = """
+                    DROP TABLE graphics_preferences;
+                    DROP TABLE sound_preferences;
+                    ALTER TABLE profiles DROP COLUMN avatar_image;
+                    ALTER TABLE profiles DROP COLUMN avatar_preset;
                     DROP TABLE game_display_platforms;
                     DROP TABLE game_artwork_locks;
                     ALTER TABLE game_media DROP COLUMN source_provider;
