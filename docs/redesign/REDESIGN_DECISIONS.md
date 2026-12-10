@@ -384,6 +384,18 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - Límites: agente de usuario genérico y honesto, sin cookies ni credenciales, sin disfrazarse ni reintentar; si Bing bloquea o pide verificación, el proveedor lo dice y se detiene 30 minutos. Solo imágenes HTTPS de servidores públicos.
 - Debe reevaluarse antes de cualquier distribución.
 
+### D-R10-01 · Una categoría «Música» con carpetas (Claude Code, 2026-12-10)
+
+- Como en PS3, la XMB tiene una sola categoría «Música» cuyos elementos son las carpetas Bandas sonoras, Álbumes y Playlists. Playlists pone primero las automáticas («Canciones favoritas», «Descargadas»). Atrás sube un nivel: canciones → álbumes o playlists → carpetas.
+
+### D-R10-02 · Dos visualizadores nuevos inspirados en los 2000, sin copiar ninguno (Claude Code, 2026-12-10)
+
+- Remolino (un plasma que se deforma con los graves, a la manera de MilkDrop) y Magnetosfera (órbitas de chispas de luz por banda, a la manera de iTunes) se suman a los seis existentes. Son shaders propios: no reproducen ningún preajuste, nombre ni imagen de esos programas.
+
+### D-R10-03 · El reproductor de PS3 sustituye al «visualizador a pantalla completa» (Claude Code, 2026-12-10)
+
+- Al elegir una canción, a petición o tras inactividad, el menú se aparta y el reproductor (texto e iconos de la XMB, sin paneles) queda sobre el visualizador. La opción «Visualizador a pantalla completa» pasa a ser «Reproductor de música». Con el reproductor abierto, Confirmar pausa en vez de abrir, e izquierda y derecha cambian de canción.
+
 ### D-R9-01 · Tres tornamesas integradas, elegidas en el mueble (Claude Code, 2026-12-10)
 
 - `TurntableStyle { Classic, Dj, Retro }` en `MusicPreferences.Turntable` (ajustes JSON de música, sin migración; valor por defecto, clásica). Los tres comparten la disposición del plato y del brazo, así que el disco, la cámara y la animación son iguales en todos. Un paquete con tornamesa propia sigue teniendo prioridad.

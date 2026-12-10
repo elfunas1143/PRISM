@@ -288,3 +288,15 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (MusicTests, ShelfTests) 55/55, con la regresión con mando sin ventana completa, incluida la prueba de latencia. Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R9/`): mueble, tornamesa clásica, DJ, retro, vista «disco».
 - **Portable:** `build/portable-cfa37d60/ProjectLauncher.exe`.
+
+### R10 · Música y visualizadores de la XMB (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R10.md](R10.md), sección 12):
+  - una sola categoría «Música» con las carpetas Bandas sonoras, Álbumes y Playlists (D-R10-01);
+  - Playlists con «Canciones favoritas» y «Descargadas» primero;
+  - reproductor de PS3 sobre el visualizador, sin paneles, al elegir canción, a petición o tras inactividad (D-R10-03);
+  - visualizadores nuevos Remolino y Magnetosfera, ocho en total, exclusivos de la XMB (D-R10-02).
+- **Corregido durante la fase:** Atrás devolvía el menú pero dejaba el reproductor encima; el tiempo y el nombre del visualizador no se veían (etiquetas sin ancho); la Magnetosfera saturaba la pantalla de blanco.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter "FullyQualifiedName~MusicTests"` 47/47, con la regresión con mando sin ventana completa. Una ejecución con un parámetro inexistente lanzó por error la batería .NET completa (262/262, P-R10-03). Sin `-Desktop`.
+- **Capturas** (5, `screenshots/R10/`): carpetas de Música, bandas sonoras, reproductor con Ondas, Magnetosfera, Remolino.
+- **Portable:** `build/portable-5afb20bc/ProjectLauncher.exe`.

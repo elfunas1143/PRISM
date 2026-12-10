@@ -26,7 +26,7 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | R7 | Administrador de recursos gráficos y variantes físicas | Revisada tras los comentarios del usuario (pantalla completa, LaunchBox, Bing), pendiente de su validación | [R7.md](R7.md) |
 | R8 | Biblioteca musical de la Cuadrícula | Implementada, pendiente de la revisión del usuario | [R8.md](R8.md) |
 | R9 | Vinilos, mobiliario musical y tornamesa | Implementada, pendiente de la revisión del usuario | [R9.md](R9.md) |
-| R10 | Música y visualizadores de la XMB | Pendiente (planificada) | [R10.md](R10.md) |
+| R10 | Música y visualizadores de la XMB | Implementada, pendiente de la revisión del usuario | [R10.md](R10.md) |
 | R11 | Televisor y tráilers | Pendiente (planificada) | [R11.md](R11.md) |
 | R12 | Configuración y opciones | Pendiente (planificada) | [R12.md](R12.md) |
 | R13 | Buscador, teclado virtual y gestión de biblioteca | Pendiente (planificada) | [R13.md](R13.md) |

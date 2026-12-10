@@ -49,7 +49,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 
 ## Validaciones que siguen pendientes
 
-- Revisión visual del usuario: XMB, TV, vinilos y tornamesa, visualizadores (el rediseño las sustituirá en R6, R9, R10 y R11).
+- Revisión visual del usuario: XMB, TV, vinilos y tornamesa, visualizadores (el rediseño las sustituyó en R6, R9 y R10; la TV, en R11). Falta que el usuario valide R6, R9 y R10 con las capturas o el portable.
 - Windows 10 y Windows 10 1809 (PDF), otras GPU y gráficos integrados, unidad exFAT, volumen por aplicación en Windows estable, Narrador o NVDA con una persona, pregunta interactiva al desinstalar.
 - Emuladores reales instalados; instalación de un juego no instalado (URI de Epic).
 - Interfaz de bandas sonoras pulsada contra YouTube real.
@@ -97,6 +97,12 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-06 · La búsqueda en Bing depende de que Bing siga sirviendo su página a clientes que se identifican honestamente; si cambia su HTML o bloquea, el proveedor lo indica y deja de usarse (D-R7-07). Reevaluar antes de distribuir.
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
+
+## R10 (2026-12-10)
+
+- P-R10-01 · Sin capturas reales del reproductor ni de los visualizadores de PS3: la disposición y los colores son aproximados; el usuario los valida con las capturas.
+- P-R10-02 · La apertura del reproductor por inactividad (10 s) no tiene comprobación propia en la regresión; comparte el código con la apertura a petición, que sí la tiene.
+- P-R10-03 · Durante R10 se lanzó por error la batería .NET completa con un parámetro que `Test.ps1` no tiene (`-NoDotnet`). Para ejecutar solo la prueba con mando, usar `-Filter` con una clase pequeña de la fase.
 
 ## R9 (2026-12-10)
 
