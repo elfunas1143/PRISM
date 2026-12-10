@@ -49,7 +49,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 
 ## Validaciones que siguen pendientes
 
-- Revisión visual del usuario: XMB, TV, vinilos y tornamesa, visualizadores (el rediseño las sustituyó en R6, R9 y R10; la TV, en R11). Falta que el usuario valide R6, R9 y R10 con las capturas o el portable.
+- Revisión visual del usuario: XMB, TV, vinilos y tornamesa, visualizadores (el rediseño las sustituyó en R6, R9, R10 y R11). Falta que el usuario valide R6, R9, R10 y R11 con las capturas o el portable.
 - Windows 10 y Windows 10 1809 (PDF), otras GPU y gráficos integrados, unidad exFAT, volumen por aplicación en Windows estable, Narrador o NVDA con una persona, pregunta interactiva al desinstalar.
 - Emuladores reales instalados; instalación de un juego no instalado (URI de Epic).
 - Interfaz de bandas sonoras pulsada contra YouTube real.
@@ -97,6 +97,12 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-06 · La búsqueda en Bing depende de que Bing siga sirviendo su página a clientes que se identifican honestamente; si cambia su HTML o bloquea, el proveedor lo indica y deja de usarse (D-R7-07). Reevaluar antes de distribuir.
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
+
+## R11 (2026-12-10)
+
+- P-R11-01 · Los cinco televisores son geométricos y sus proporciones aproximadas, sin capturas reales de referencia; el usuario los valida con las capturas.
+- P-R11-02 · El panel junto al televisor necesita unos 140 px a la derecha; en ventanas muy estrechas vuelve a la franja inferior.
+- P-R8-01 queda **resuelto**: `YouTubeLive.ps1` pasa entero con el tráiler como fondo de la XMB.
 
 ## R10 (2026-12-10)
 

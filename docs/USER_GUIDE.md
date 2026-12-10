@@ -98,7 +98,8 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Confirmar** lo reproduce: la música empieza enseguida, la vista sube a la tornamesa y el disco se coloca en el plato. Al lado aparece la lista de canciones. Abajo vuelve al mueble.
   - **Inspeccionar** muestra la funda y el disco: gíralos libremente o usa los hombros (Q / E) para ver la portada, el reverso, el lomo o el disco.
   - En **Opciones › Mueble de vinilos…** eliges el material del mueble y la tornamesa: clásica de madera, DJ metálica o retro de maleta.
-- **Televisor:** reproduce los vídeos del juego.
+- **Televisor:** reproduce los vídeos del juego. Al elegir uno, la cámara se acerca al televisor, que se enciende, y vuelve al librero cuando lo cierras.
+  - En **Opciones › Televisor…** eliges el modelo (CRT panorámico 16:9, CRT 4:3, CRT con mueble de madera, LCD u OLED), el mueble (color, material y textura), la relación de aspecto y los efectos: curvatura, líneas de barrido, máscara de fósforo y esquinas oscuras en los de tubo; nitidez y reflejo en los modernos.
 
 ### XMB
 
@@ -161,7 +162,13 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 
 - **Añadir:** desde archivos, enlaces de YouTube o una búsqueda.
 - **Descargar:** los vídeos de YouTube se pueden descargar para verlos sin conexión.
-- **Dónde se ven:** a pantalla completa en Cuadrícula y XMB, y en el televisor de la habitación en el Librero.
+- **Cómo se abren:** desde las opciones del juego (Y / O) › **Vídeos**, con la miniatura, el título y la duración de cada uno. Nunca se reproducen solos.
+- **Dónde se ven:**
+  - Cuadrícula: en la presentación de arriba, en una ventana o a pantalla completa.
+  - Librero: en el televisor, con los controles en un panel a su lado.
+  - XMB: como fondo, detrás del menú, o a pantalla completa.
+- **Durante el vídeo:** la música se pausa. Sobre el televisor, la XMB o la pantalla completa, los controles se ocultan a los 3 segundos y vuelven al tocar cualquier botón.
+- **Al terminar:** el reproductor se queda en el último fotograma y la música sigue. Confirmar lo vuelve a ver; Atrás lo cierra.
 
 ## 8. Windows
 

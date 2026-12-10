@@ -384,6 +384,22 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - Límites: agente de usuario genérico y honesto, sin cookies ni credenciales, sin disfrazarse ni reintentar; si Bing bloquea o pide verificación, el proveedor lo dice y se detiene 30 minutos. Solo imágenes HTTPS de servidores públicos.
 - Debe reevaluarse antes de cualquier distribución.
 
+### D-R11-01 · El CRT panorámico es el televisor predeterminado (Claude Code, 2026-12-10)
+
+- Cinco modelos (`TelevisionStyles.Ordered`): CRT panorámico 16:9, CRT 4:3, CRT con mueble de madera, LCD y OLED. Los números guardados no cambian; el nuevo modelo es el 4. Los de tubo se encienden desde una línea y se apagan en un punto; los modernos funden. Los efectos se aplican solo al tipo que les corresponde.
+
+### D-R11-02 · Al terminar, el reproductor se queda (Claude Code, 2026-12-10)
+
+- Siguiendo el punto 14 de la especificación, el vídeo terminado deja el reproductor abierto en su último fotograma y la música se reanuda; Confirmar lo vuelve a ver y Atrás lo cierra. Afecta a las tres interfaces.
+
+### D-R11-03 · En la XMB el tráiler es el fondo (Claude Code, 2026-12-10)
+
+- El modo encajado en la zona de presentación de la XMB se sustituye por el vídeo como fondo detrás del menú (`VideoSurface.Background`), con los controles sin panel; la pantalla completa sigue disponible y recordada.
+
+### D-R11-04 · Controles que se ocultan (Claude Code, 2026-12-10)
+
+- Sobre el televisor, el fondo de la XMB y la pantalla completa, los controles desaparecen tras 3 s sin ninguna pulsación ni movimiento (`_lastInputMs`) y vuelven con cualquier entrada. En la ventana flotante se quedan siempre.
+
 ### D-R10-01 · Una categoría «Música» con carpetas (Claude Code, 2026-12-10)
 
 - Como en PS3, la XMB tiene una sola categoría «Música» cuyos elementos son las carpetas Bandas sonoras, Álbumes y Playlists. Playlists pone primero las automáticas («Canciones favoritas», «Descargadas»). Atrás sube un nivel: canciones → álbumes o playlists → carpetas.

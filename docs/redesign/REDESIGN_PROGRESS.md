@@ -300,3 +300,17 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter "FullyQualifiedName~MusicTests"` 47/47, con la regresión con mando sin ventana completa. Una ejecución con un parámetro inexistente lanzó por error la batería .NET completa (262/262, P-R10-03). Sin `-Desktop`.
 - **Capturas** (5, `screenshots/R10/`): carpetas de Música, bandas sonoras, reproductor con Ondas, Magnetosfera, Remolino.
 - **Portable:** `build/portable-5afb20bc/ProjectLauncher.exe`.
+
+### R11 · Televisor y tráilers (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R11.md](R11.md), sección 12):
+  - cinco televisores, el CRT panorámico por defecto (D-R11-01), sobre un mueble bajo de madera personalizable;
+  - encendido y apagado según el tipo y efectos configurables;
+  - cámara lenta al televisor y panel a su lado, con controles que se ocultan (D-R11-04);
+  - tráiler como fondo de la XMB (D-R11-03);
+  - al terminar se queda en el reproductor (D-R11-02);
+  - selector con miniaturas y aviso de descarga.
+- **Corregido durante la fase:** P-R8-01 (`YouTubeLive.ps1` falla en el tráiler de la XMB); el panel junto al televisor no cabía en ventanas pequeñas (los controles ahora pasan a dos líneas).
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (VideoTests, ShelfTests) 44/44, con la regresión con mando sin ventana completa; `YouTubeLive.ps1` con el tráiler real de *Sintel* (CC BY), todo correcto. Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R11/`): CRT panorámico, encendido, OLED, Cuadrícula, XMB.
+- **Portable:** `build/portable-e13dcfac/ProjectLauncher.exe`.

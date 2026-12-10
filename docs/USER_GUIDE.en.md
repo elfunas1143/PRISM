@@ -98,7 +98,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Confirm** plays it: the music starts right away, the view rises to the turntable and the record goes onto the platter. The song list appears beside it. Down goes back to the cabinet.
   - **Inspect** shows the sleeve and the record: turn them freely or use the shoulders (Q / E) to see the cover, the back, the spine or the record.
   - In **Options › Record cabinet…** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.
-- **Television:** it plays the game's videos.
+- **Television:** it plays the game's videos. When you choose one, the camera moves up to the television, which switches on, and goes back to the shelf when you close it.
+  - In **Options › Television…** you pick the model (widescreen 16:9 CRT, 4:3 CRT, CRT in a wooden cabinet, LCD or OLED), its unit (colour, material and texture), the aspect ratio and the effects: curvature, scanlines, phosphor mask and darker corners on tube sets; sharpness and reflection on modern ones.
 
 ### XMB
 
@@ -161,7 +162,13 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 - **Adding:** from files, YouTube links or a search.
 - **Downloading:** YouTube videos can be downloaded to watch offline.
-- **Where they play:** full screen in Grid and XMB, and on the room's television in Shelf.
+- **Opening them:** from the game's options (Y / O) › **Videos**, with each one's thumbnail, title and duration. They never play by themselves.
+- **Where they play:**
+  - Grid: in the presentation on top, in a window or full screen.
+  - Shelf: on the television, with the controls in a panel beside it.
+  - XMB: as the background, behind the menu, or full screen.
+- **While a video plays:** the music pauses. Over the television, the XMB or full screen, the controls hide after 3 seconds and come back when you press anything.
+- **At the end:** the player stays on the last frame and the music continues. Confirm watches it again; Back closes it.
 
 ## 8. Windows
 
