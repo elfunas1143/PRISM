@@ -1691,7 +1691,7 @@ public partial class ProfilesScreen
                     var options = Dialog("GameOptions");
                     var resources = InWindow<Button>(options, "GameOptionsResources");
                     resources.GrabFocus();
-                    // The Grid goes through the controller; the Shelf and the XMB click the row (P-R7-05).
+                    // The Grid goes through the controller; the Shelf and the XMB click the row (P-R7-04).
                     if (type == LauncherInterface.Grid)
                         await Tap((JoyButton)_controls.Confirm);
                     else
