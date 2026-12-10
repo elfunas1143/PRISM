@@ -16,6 +16,9 @@ public enum MusicArt { Cover, Back, Vinyl, Cd }
 
 public enum MusicRepeat { Off, All, One }
 
+/// <summary>The turntable on the Shelf's record cabinet (R9): a wooden hi-fi deck, a metal DJ deck or a suitcase player.</summary>
+public enum TurntableStyle { Classic, Dj, Retro }
+
 public enum MusicVisualizer { Waves, Spectrum, Tunnel, Particles, Geometry, Space }
 
 public static class MusicKinds
@@ -101,13 +104,15 @@ public sealed record MusicPreferences
     public bool PauseForGames { get; init; } = true;
     /// <summary>The vinyl cabinet next to the Shelf.</summary>
     public ShelfSurface Cabinet { get; init; } = new("2f2a26", ShelfMaterial.Wood);
+    /// <summary>The turntable model on the cabinet (R9).</summary>
+    public TurntableStyle Turntable { get; init; } = TurntableStyle.Classic;
 
     public static MusicPreferences Default { get; } = new();
 
     public MusicPreferences Validated()
     {
         string color = Cabinet?.Color?.Trim().TrimStart('#').ToLowerInvariant() ?? "";
-        if (Volume is < 0 or > 100 || !Enum.IsDefined(Repeat) || !Enum.IsDefined(Visualizer) || Cabinet is null
+        if (Volume is < 0 or > 100 || !Enum.IsDefined(Repeat) || !Enum.IsDefined(Visualizer) || !Enum.IsDefined(Turntable) || Cabinet is null
             || color.Length != 6 || !int.TryParse(color, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)
             || !Enum.IsDefined(Cabinet.Material) || Cabinet.Texture is { Length: 0 or > 200 })
             throw new ArgumentException("Invalid music preferences.");

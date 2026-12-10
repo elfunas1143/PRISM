@@ -174,6 +174,11 @@ public partial class ProfilesScreen
         info.AddChild(title);
         info.AddChild(platformLabel);
         info.AddChild(facts);
+        // R9: beside the turntable the card also lists the album's songs, the current one marked.
+        var trackList = new Label { Name = "ShelfRecordTracks", Visible = false, CustomMinimumSize = new Vector2(300, 0),
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        trackList.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 3));
+        info.AddChild(trackList);
         var actions = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         info.AddChild(actions);
         var playButton = new Button { Name = "ShelfPlay", Text = T("Jugar", "Play"), FocusMode = FocusModeEnum.None };
@@ -461,7 +466,8 @@ public partial class ProfilesScreen
             }
             else
                 records.Build(room, new Vector3(width + 5f, 4.5f, back + 2.2f),
-                    ShelfSurfaceMaterial(_database.Music.GetPreferences(profileId).Cabinet, display.HighContrast, "a4a4a4", 2.5f));
+                    ShelfSurfaceMaterial(_database.Music.GetPreferences(profileId).Cabinet, display.HighContrast, "a4a4a4", 2.5f),
+                    _database.Music.GetPreferences(profileId).Turntable);
             BuildShelfProps(room, frame, look, display.HighContrast);
             // A brass plaque with the shelf's name and logo is screwed to each board's front edge, repeated along long
             // shelves so one is always in view. They are built once with the room; the renderer culls those out of view.
@@ -939,11 +945,22 @@ public partial class ProfilesScreen
         {
             hint.Visible = true;
             hint.Text = records.Row == ShelfRecords.Turntable
-                ? T($"Tornamesa · Confirmar: pausa o reproducir · Izquierda y derecha: canción anterior o siguiente · {InspectShortcut()}: inspeccionar la funda actual",
-                    $"Turntable · Confirm: pause or play · Left and right: previous or next song · {InspectShortcut()}: inspect the current sleeve")
+                ? T($"Tornamesa · Confirmar: pausa o reproducir · Izquierda y derecha: canción anterior o siguiente · {InspectShortcut()}: inspeccionar la funda actual · Abajo: volver al mueble",
+                    $"Turntable · Confirm: pause or play · Left and right: previous or next song · {InspectShortcut()}: inspect the current sleeve · Down: back to the cabinet")
                 : T($"Confirmar: reproducir el álbum · {InspectShortcut()}: inspeccionar vinilo · Arriba: tornamesa · Izquierda desde el primero: juegos",
                     $"Confirm: play the album · {InspectShortcut()}: inspect record · Up: turntable · Left from the first one: games");
             var album = records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected;
+            trackList.Visible = records.Row == ShelfRecords.Turntable && album is not null;
+            if (trackList.Visible)
+            {
+                // At most nine songs, around the current one.
+                var songs = _database.Music.Tracks(album!.Id);
+                int current = Math.Max(0, songs.ToList().FindIndex(song => song.Id == _music.Track?.Id));
+                int first = Math.Clamp(current - 4, 0, Math.Max(0, songs.Count - 9));
+                trackList.Text = string.Join("\n", songs.Skip(first).Take(9).Select((song, index) =>
+                    $"{(first + index == current && _music.Track?.Id == song.Id ? "▶" : "  ")} {song.Number:00}  {song.Title}  {MusicTime(song.DurationMs)}"))
+                    + (songs.Count > first + 9 ? "\n   …" : "");
+            }
             if (records.Row == ShelfRecords.Turntable)
             {
                 title.Text = album?.Title ?? T("Tornamesa", "Turntable");
@@ -1485,13 +1502,17 @@ public partial class ProfilesScreen
             var fields = new List<BaseButton>();
             var music = _database.Music.GetPreferences(profileId);
             var read = SurfaceEditor(body, "Cabinet", T("Mueble de vinilos", "Record cabinet"), music.Cabinet, fields);
+            // R9: three turntable models.
+            var model = ShelfChoice(body, "ShelfTurntableModel", T("Tornamesa", "Turntable"), (int)music.Turntable,
+                [.. Enum.GetValues<TurntableStyle>().Select(style => TurntableName(style, T))]);
+            fields.Add(model);
             var status = new Label { Name = "ShelfCabinetStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             body.AddChild(status);
             apply.Pressed += () =>
             {
                 try
                 {
-                    _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with { Cabinet = read() });
+                    _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with { Cabinet = read(), Turntable = (TurntableStyle)model.Selected });
                     dialog.Hide();
                     Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
                 }

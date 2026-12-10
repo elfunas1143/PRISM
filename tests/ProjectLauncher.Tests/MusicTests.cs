@@ -306,6 +306,19 @@ public sealed class MusicTests : IDisposable
     }
 
     [Fact]
+    public void TheTurntableModelIsSavedAndValidated()
+    {
+        var (database, profile) = Library();
+        var music = database.Music;
+        Assert.Equal(TurntableStyle.Classic, music.GetPreferences(profile).Turntable);
+        Assert.Equal(3, Enum.GetValues<TurntableStyle>().Length);
+        music.SavePreferences(profile, MusicPreferences.Default with { Turntable = TurntableStyle.Retro });
+        Assert.Equal(TurntableStyle.Retro, music.GetPreferences(profile).Turntable);
+        Assert.Throws<ArgumentException>(() => music.SavePreferences(profile, MusicPreferences.Default with { Turntable = (TurntableStyle)7 }));
+        Assert.Equal(TurntableStyle.Retro, music.GetPreferences(profile).Turntable);
+    }
+
+    [Fact]
     public void ThePlayerColoursComeFromTheCover()
     {
         // A cover half deep red, half black: a dark red background and a light red accent that reads on it.

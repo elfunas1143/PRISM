@@ -402,9 +402,9 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- R8: the music library with test albums made from the gallery art and generated tones, five captures ----
-                if (set == "music")
+                if (set is "music" or "records")
                 {
-                    prefix = "r8";
+                    prefix = set == "music" ? "r8" : "r9";
                     string library = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-gallery")).FullName;
                     static void Tone(string path, double seconds, double pitch)
                     {
@@ -482,6 +482,62 @@ public partial class ProfilesScreen
                         _database.Music.SetFavoriteTrack(profile.Id, track.Id, true);
                     _database.Music.SetFavoriteAlbum(profile.Id, imported[0], true);
                     CloseAllWindows();
+
+                    // ---- R9: the record cabinet and the three turntables of the Shelf, five captures ----
+                    if (set == "records")
+                    {
+                        async Task Act(string action)
+                        {
+                            Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = true });
+                            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                            Input.ParseInputEvent(new InputEventAction { Action = action, Pressed = false });
+                            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        }
+                        Button ShelfButton(string name) => FindChildrenIn<Button>(_interfaceBrowser!).First(button => button.Name == name);
+                        // Right along the first shelf until the cabinet, as a user would walk to it.
+                        async Task ToCabinet()
+                        {
+                            ShowShelf(profile);
+                            await Wait(1.2);
+                            for (int step = 0; step < 120 && ShelfButton("ShelfInspect").Text != "Inspeccionar vinilo"; step++)
+                                await Act("ui_right");
+                        }
+                        async Task ToTurntable(TurntableStyle style)
+                        {
+                            _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { Turntable = style });
+                            await ToCabinet();
+                            await Act("ui_up");
+                            await Act("ui_up");
+                        }
+                        _music.SetRepeat(MusicRepeat.All);
+                        await ToCabinet();
+                        // The second soundtrack floats out of the cabinet.
+                        await Act("ui_right");
+                        await Shot("cabinet", 2.0);
+                        // Confirm: the music starts and the record goes onto the classic turntable, seen from above.
+                        await Act("ui_accept");
+                        await Wait(5.5);
+                        _music.Seek(48_000);
+                        await Shot("turntable-classic", 1.2);
+                        await ToTurntable(TurntableStyle.Dj);
+                        await Shot("turntable-dj", 2.2);
+                        await ToTurntable(TurntableStyle.Retro);
+                        await Shot("turntable-retro", 2.2);
+                        // The record of an album without record art, in its cover's colours, in the inspection's record view.
+                        _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { Turntable = TurntableStyle.Classic });
+                        await ToCabinet();
+                        await Act("ui_down");
+                        ShelfButton("ShelfInspect").EmitSignal(BaseButton.SignalName.Pressed);
+                        await Wait(0.6);
+                        var preset = FindChildrenIn<Button>(this).First(button => button.Name == "VinylViewPreset");
+                        for (int view = 0; view < 3; view++)
+                            preset.EmitSignal(BaseButton.SignalName.Pressed);
+                        await Shot("record-view", 1.6);
+                        _music.Stop();
+                        GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                        GetTree().Quit();
+                        return;
+                    }
 
                     T Find<T>(string name) where T : Node => FindChildrenIn<T>(_interfaceBrowser!).First(node => node.Name == name && !node.IsQueuedForDeletion());
                     void Click(string name) => Find<Button>(name).EmitSignal(BaseButton.SignalName.Pressed);

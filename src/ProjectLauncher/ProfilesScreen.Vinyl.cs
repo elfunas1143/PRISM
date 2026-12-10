@@ -2,9 +2,11 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The 12-inch record of an album: a 314 mm sleeve with its cover and back, and one black record per album with a
-/// label. The label uses the album's record art, or a design made from the cover's colours; the CD's disc art is
-/// never used for the record. Shared by the music section, the Shelf and the XMB; 1 unit = 100 mm.
+/// The 12-inch record of an album: a 314 mm sleeve with its cover and back, and its 300 mm record. With the album's
+/// record art the record shows it over its whole face, in its original colours; without it (R9) the record is pressed
+/// in a dark tone of the cover's colours, with grooves and a label designed from the same palette. The CD's disc art is
+/// never used for the record, and the record is never replaced by a CD. Shared by the music section, the Shelf and the
+/// XMB; 1 unit = 100 mm.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -21,8 +23,8 @@ public partial class ProfilesScreen
         // A missing cover or back takes the CD's art; the record label never does.
         var coverTexture = LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0];
         var backTexture = LoadGridMedia(album.Back ?? album.Cd, reduceMotion: true)?.Frames[0];
-        var (main, accent) = CoverColors(coverTexture);
-        var card = PhysicalMaterial(contrast ? Colors.White : main.Darkened(0.25f), contrast, 0.85f);
+        var palette = coverTexture is null ? CoverPalette.Neutral : PaletteOf(coverTexture);
+        var card = PhysicalMaterial(contrast ? Colors.White : ToColor(palette.Background, 1).Lightened(0.12f), contrast, 0.85f);
         Box(sleeve, "SleeveBody", new Vector3(SleeveSize, SleeveSize, SleeveDepth), Vector3.Zero, card);
         // Surfaces without artwork stay plain, as a sleeve without its print would.
         if (coverTexture is not null)
@@ -45,12 +47,27 @@ public partial class ProfilesScreen
 
         var record = new Node3D { Name = "VinylRecord" };
         root.AddChild(record);
+        var recordArt = LoadGridMedia(album.Vinyl, reduceMotion: true)?.Frames[0];
+        // Without record art, the vinyl takes a deep tone of the cover; black in high contrast.
+        var pressing = contrast ? Colors.Black : recordArt is not null ? new Color("0d0d0f") : ToColor(palette.Deep, 1).Lerp(ToColor(palette.Accent, 1), 0.18f).Darkened(0.35f);
+        record.SetMeta("pressing", pressing);
         using (var disc = new CylinderMesh { TopRadius = RecordRadius, BottomRadius = RecordRadius, Height = 0.02f, RadialSegments = 96 })
-        using (var black = new StandardMaterial3D { AlbedoColor = contrast ? Colors.Black : new Color("0d0d0f"), Roughness = 0.28f, Metallic = 0.2f })
-            record.AddChild(new MeshInstance3D { Name = "RecordDisc", Mesh = disc, MaterialOverride = black, RotationDegrees = new Vector3(90, 0, 0) });
-        var label = LoadGridMedia(album.Vinyl, reduceMotion: true)?.Frames[0] is { } art ? CircularLabel(art) : GeneratedLabel(main, accent);
-        if (label is not null)
+        using (var vinyl = new StandardMaterial3D { AlbedoColor = pressing, Roughness = 0.28f, Metallic = 0.2f })
+            record.AddChild(new MeshInstance3D { Name = "RecordDisc", Mesh = disc, MaterialOverride = vinyl, RotationDegrees = new Vector3(90, 0, 0) });
+        if (recordArt is not null && CircularLabel(recordArt) is { } face)
         {
+            // The record art shows the whole record, label included, in its original colours.
+            Quad(record, "RecordArtFront", face, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, 0.011f), Vector3.Zero, true);
+            Quad(record, "RecordArtBack", face, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, -0.011f), new Vector3(0, 180, 0), true);
+        }
+        else
+        {
+            if (!contrast)
+            {
+                Quad(record, "RecordGrooves", Grooves, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, 0.0105f), Vector3.Zero, true);
+                Quad(record, "RecordGroovesBack", Grooves, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, -0.0105f), new Vector3(0, 180, 0), true);
+            }
+            var label = GeneratedLabel(contrast ? Colors.White : ToColor(palette.Accent, 1), contrast ? Colors.Black : ToColor(palette.Background, 1));
             Quad(record, "RecordLabelFront", label, new Vector2(LabelRadius * 2, LabelRadius * 2), new Vector3(0, 0, 0.011f), Vector3.Zero, true);
             Quad(record, "RecordLabelBack", label, new Vector2(LabelRadius * 2, LabelRadius * 2), new Vector3(0, 0, -0.011f), new Vector3(0, 180, 0), true);
         }
@@ -58,28 +75,44 @@ public partial class ProfilesScreen
         {
             Name = "RecordLabelTitle", Text = album.Title, PixelSize = 0.0012f, FontSize = 32, OutlineSize = 4, Modulate = Colors.White,
             OutlineModulate = new Color(0, 0, 0, 0.6f), Position = new Vector3(0, -LabelRadius * 0.55f, 0.013f), Shaded = false, DoubleSided = false,
-            Width = LabelRadius * 1.4f / 0.0012f, AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = album.Vinyl is null
+            Width = LabelRadius * 1.4f / 0.0012f, AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = recordArt is null
         });
         // The record waits inside the sleeve and slides out of its open side.
         return new VinylModel(root, sleeve, record, new Vector3(SleeveSize * 0.78f, 0, 0));
     }
 
-    /// <summary>The cover's average colour and a contrasting accent, for sleeves and generated labels.</summary>
-    private static (Color Main, Color Accent) CoverColors(Texture2D? cover)
+    private static ImageTexture? _grooves;
+
+    /// <summary>
+    /// Fine concentric grooves with a soft sheen, drawn over the record's colour (shared by every record): a run-out
+    /// area near the label and a smooth lead-in at the edge, as on a pressed record.
+    /// </summary>
+    private static ImageTexture Grooves
     {
-        if (cover?.GetImage() is not { } image || image.IsEmpty())
-            return (new Color("3d4a5c"), new Color("d8c27a"));
-        using var copy = (Image)image.Duplicate();
-        if (copy.IsCompressed())
-            copy.Decompress();
-        copy.Convert(Image.Format.Rgba8);
-        copy.Resize(2, 2, Image.Interpolation.Bilinear);
-        var colors = new[] { copy.GetPixel(0, 0), copy.GetPixel(1, 0), copy.GetPixel(0, 1), copy.GetPixel(1, 1) };
-        var main = new Color(colors.Average(c => c.R), colors.Average(c => c.G), colors.Average(c => c.B));
-        var accent = colors.MaxBy(color => Math.Abs(color.Luminance - main.Luminance))!;
-        if (Math.Abs(accent.Luminance - main.Luminance) < 0.25f)
-            accent = main.Luminance > 0.5f ? main.Darkened(0.55f) : main.Lightened(0.55f);
-        return (main, accent);
+        get
+        {
+            if (_grooves is not null)
+                return _grooves;
+            const int size = 512;
+            using var image = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
+            float radius = size / 2f;
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    var offset = new Vector2(x + 0.5f - radius, y + 0.5f - radius);
+                    float ring = offset.Length() / radius;
+                    if (ring > 1 || ring < LabelRadius / RecordRadius)
+                        continue;
+                    bool lead = ring > 0.975f, runout = ring < 0.39f;
+                    // Alternating fine rings, and a band of light across the record like a lamp's reflection.
+                    float groove = lead || runout ? 0.04f : 0.10f + 0.08f * MathF.Sin(ring * 900);
+                    float sheen = MathF.Pow(MathF.Abs(MathF.Cos(MathF.Atan2(offset.Y, offset.X) * 2 + 0.6f)), 18) * 0.22f;
+                    image.SetPixel(x, y, new Color(1, 1, 1, Math.Clamp(groove * 0.5f + sheen, 0, 0.4f)));
+                }
+            }
+            return _grooves = ImageTexture.CreateFromImage(image);
+        }
     }
 
     /// <summary>A label designed from two colours: rings around a centre hole, for albums without record art.</summary>
@@ -156,8 +189,8 @@ public partial class ProfilesScreen
         columns.AddChild(new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Cruceta: girar · Gatillos o rueda: acercar · Confirmar: sacar o guardar el vinilo · Atrás: guardar y volver",
-                "D-pad: turn · Triggers or wheel: zoom · Confirm: take out or put away the record · Back: put away and return")
+            Text = T("Cruceta o arrastrar: girar libremente · Hombros: vistas (portada, reverso, lomo, disco) · Gatillos o rueda: acercar · Confirmar: sacar o guardar el vinilo · Atrás: guardar y volver",
+                "D-pad or drag: turn freely · Shoulders: views (cover, back, spine, record) · Triggers or wheel: zoom · Confirm: take out or put away the record · Back: put away and return")
         });
         var bar = new HFlowContainer { Name = "VinylActions" };
         columns.AddChild(bar);
@@ -165,6 +198,9 @@ public partial class ProfilesScreen
         float yaw = 0, pitch = 0, zoom = 1;
         Tween? motion = null;
         Button extract = null!;
+        // R9-03.4: preset views, as in the universal inspection (R4.2).
+        int view = 0;
+        Button viewButton = null!;
         Button Action(string name, string text, Action pressed)
         {
             var button = new Button { Name = name, Text = text };
@@ -173,6 +209,7 @@ public partial class ProfilesScreen
             return button;
         }
         extract = Action("VinylExtract", "", Toggle);
+        viewButton = Action("VinylViewPreset", "", () => SetView((view + 1) % 4));
         Action("VinylPlay", T("Reproducir álbum", "Play album"), () =>
         {
             var tracks = _database.Music.Tracks(album.Id).Select(track => track.Id).ToArray();
@@ -204,6 +241,10 @@ public partial class ProfilesScreen
                 Turn(0, 15);
             else if (input.IsActionPressed("ui_accept", exactMatch: true))
                 Toggle();
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } or InputEventKey { Pressed: true, Keycode: Key.E })
+                SetView((view + 1) % 4);
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Pressed: true, Keycode: Key.Q })
+                SetView((view + 3) % 4);
             else if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerRight, AxisValue: > 0.5f }
                      or InputEventKey { Pressed: true, Keycode: Key.Equal or Key.KpAdd }
                      or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp })
@@ -245,7 +286,45 @@ public partial class ProfilesScreen
             Refresh();
         }
 
-        void Refresh() => extract.Text = outside ? T("Guardar vinilo", "Put record away") : T("Sacar vinilo", "Take record out");
+        void Refresh()
+        {
+            extract.Text = outside ? T("Guardar vinilo", "Put record away") : T("Sacar vinilo", "Take record out");
+            viewButton.Text = T($"Vista: {ViewName(view)}", $"View: {ViewName(view)}");
+        }
+
+        string ViewName(int index) => index switch
+        {
+            1 => T("reverso", "back"),
+            2 => T("lomo", "spine"),
+            3 => T("disco", "record"),
+            _ => T("portada", "cover")
+        };
+
+        // Cover, back and spine turn the sleeve; the record view takes the record out and looks at it from above.
+        void SetView(int target)
+        {
+            view = target;
+            (pitch, yaw) = target switch
+            {
+                1 => (0f, 180f),
+                2 => (0f, -90f),
+                3 => (-62f, -20f),
+                _ => (0f, 0f)
+            };
+            if ((target == 3) != outside)
+                Toggle();
+            zoom = target == 3 ? 0.85f : 1;
+            camera.Position = new Vector3(0, 0, 13 * zoom);
+            var goal = new Vector3(pitch, yaw, 0);
+            if (reduceMotion)
+                turntable.RotationDegrees = goal;
+            else
+            {
+                var turn = overlay.CreateTween();
+                turn.TweenProperty(turntable, "rotation_degrees", goal, 0.35).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            }
+            Refresh();
+        }
 
         void StepBack()
         {
