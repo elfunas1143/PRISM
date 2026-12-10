@@ -384,6 +384,22 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - Límites: agente de usuario genérico y honesto, sin cookies ni credenciales, sin disfrazarse ni reintentar; si Bing bloquea o pide verificación, el proveedor lo dice y se detiene 30 minutos. Solo imágenes HTTPS de servidores públicos.
 - Debe reevaluarse antes de cualquier distribución.
 
+### D-R12-01 · Ajustes es una pantalla completa (Claude Code, 2026-12-10)
+
+- «Usuario y configuración» y F1 abren la pantalla de Ajustes (categorías a la izquierda, opciones con valor y descripción a la derecha). Las páginas del menú que contenían los ajustes (Usuarios, Interfaces, Recursos gráficos, Sistema) se retiran del menú. Las pantallas y ventanas que se abren desde Ajustes vuelven a su opción; Atrás sale al menú donde estaba o, desde F1, a la interfaz.
+
+### D-R12-02 · Valores simples en el sitio (Claude Code, 2026-12-10)
+
+- Tamaño del texto, alto contraste, reducir movimiento, límite de fotogramas, preajuste, idioma e interfaz de inicio cambian con Confirmar al siguiente valor y se guardan al momento, sin ventana; los ajustes compuestos conservan su ventana o pantalla.
+
+### D-R12-03 · Opciones de interfaz en el menú (Claude Code, 2026-12-10)
+
+- Las opciones de la Cuadrícula, el Librero y la XMB siguen en el menú universal, sobre la interfaz a la que afectan; Ajustes › Interfaces las abre allí.
+
+### D-R12-04 · Ajustes rápidos ampliados (Claude Code, 2026-12-10)
+
+- Se añaden Rendimiento gráfico (fotogramas, movimiento, bajo consumo; los perfiles gráficos llegarán en R17) y Energía. La monitorización de rendimiento sigue suspendida (D-R0-02).
+
 ### D-R11-01 · El CRT panorámico es el televisor predeterminado (Claude Code, 2026-12-10)
 
 - Cinco modelos (`TelevisionStyles.Ordered`): CRT panorámico 16:9, CRT 4:3, CRT con mueble de madera, LCD y OLED. Los números guardados no cambian; el nuevo modelo es el 4. Los de tubo se encienden desde una línea y se apagan en un punto; los modernos funden. Los efectos se aplican solo al tipo que les corresponde.

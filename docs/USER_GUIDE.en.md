@@ -42,7 +42,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Game options | Y | O |
 | Search | View | F3 |
 | Universal menu | Menu (Start); also the Xbox / PS / Home button | F6 |
-| Universal menu at User and settings (alternative) | Paddle 1 | F1 |
+| Settings (alternative) | Paddle 1 | F1 |
 | Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
 | Music quick menu | R3 | F5 |
 
@@ -181,12 +181,18 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     3. Music: pause, next, previous, now playing, full player, albums, soundtracks, playlists, favourites and search.
     4. Search.
     5. Interface options: those of the active interface.
-    6. User and settings: users and profiles, interfaces, display and accessibility, controls, emulators, metadata, artwork, storage and system (backup, run setup again, about).
+    6. User and settings: opens **Settings** full screen (see below).
     7. Applications.
-    8. Quick settings: audio, monitor and Windows settings.
+    8. Quick settings: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor, Windows settings and power.
     9. Downloads.
     10. Go to the desktop.
     11. Exit and power (always confirmed).
+- **Settings** (User and settings, or F1):
+  - **Layout:** a full screen with the categories on the left and, on the right, the options of the chosen one, each with its current value and a description.
+  - **Categories:** Users and profiles (including the language), Interfaces (startup interface, enabled interfaces and the interface's options), Display and accessibility, Sound, music and video, Controls, Emulators, Library and metadata, Artwork, Storage and downloads, Windows and power, and System (backup, run setup again, about).
+  - **Navigation:** up and down go through the categories; → or Confirm enters their options; ← or Back returns to the category, and Back again leaves for the menu (or the interface if you came in with F1).
+  - **Simple values** (text size, contrast, motion, frame rate, language, startup interface): Confirm moves to the next value and saves it at once.
+  - **Everything else** opens its usual window or screen; closing it takes you back to the same option of Settings.
 - **Game options (Y / O):** show the game (image, platform, store, state) and its actions: play, inspect, details, images and 3D model, trailers, soundtrack, favourites, organise, game settings and remove from library. **Remove from library** asks first and does not uninstall the game or touch its files.
 - **Console mode** (in the settings, or with the console-mode shortcut):
   - opens the launcher full screen and hides the taskbar;
@@ -203,7 +209,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ## 10. Accessibility and appearance
 
-- **Appearance:**
+- **Appearance** (in **Settings › Display and accessibility**, or in the profile settings):
   - **Text size** (100 to 145 %);
   - **High contrast**;
   - **Reduce motion**: the camera and models stop animating;

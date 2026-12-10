@@ -42,7 +42,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Opciones del juego | Y | O |
 | Buscar | Vista (View) | F3 |
 | Menú universal | Menú (Start); también el botón Xbox / PS / Home | F6 |
-| Menú universal en Usuario y configuración (alternativo) | Paleta 1 | F1 |
+| Ajustes (alternativo) | Paleta 1 | F1 |
 | Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
 | Menú rápido de música | R3 | F5 |
 
@@ -181,12 +181,18 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     3. Música: pausar, siguiente, anterior, reproducción actual, reproductor completo, álbumes, bandas sonoras, listas, favoritos y buscar.
     4. Buscar.
     5. Opciones de interfaz: las de la interfaz activa.
-    6. Usuario y configuración: usuarios y perfiles, interfaces, pantalla y accesibilidad, controles, emuladores, metadatos, recursos gráficos, almacenamiento y sistema (respaldo, repetir asistente, acerca de).
+    6. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
     7. Aplicaciones.
-    8. Ajustes rápidos: audio, monitor y ajustes de Windows.
+    8. Ajustes rápidos: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor, ajustes de Windows y energía.
     9. Descargas.
     10. Ir al escritorio.
     11. Salir y energía (siempre con confirmación).
+- **Ajustes** (Usuario y configuración, o F1):
+  - **Forma:** una pantalla completa con las categorías a la izquierda y, a la derecha, las opciones de la elegida, cada una con su valor actual y una descripción.
+  - **Categorías:** Usuarios y perfiles (incluido el idioma), Interfaces (interfaz de inicio, interfaces activas y opciones de la interfaz), Pantalla y accesibilidad, Sonido, música y vídeo, Controles, Emuladores, Biblioteca y metadatos, Recursos gráficos, Almacenamiento y descargas, Windows y energía, y Sistema (respaldo, repetir asistente, acerca de).
+  - **Navegación:** arriba y abajo recorren las categorías; → o Confirmar entra en sus opciones; ← o Atrás vuelve a la categoría, y Atrás otra vez sale al menú (o a la interfaz si entraste con F1).
+  - **Valores simples** (tamaño del texto, contraste, movimiento, fotogramas, idioma, interfaz de inicio): Confirmar pasa al siguiente valor y se guarda al momento.
+  - **El resto** abre su ventana o su pantalla de siempre; al cerrarla vuelves a la misma opción de Ajustes.
 - **Opciones del juego (Y / O):** muestran el juego (imagen, plataforma, tienda, estado) y sus acciones: jugar, inspeccionar, ficha, imágenes y modelo 3D, tráilers, banda sonora, favoritos, organizar, ajustes del juego y eliminar de la biblioteca. **Eliminar de la biblioteca** pide confirmación y no desinstala el juego ni toca sus archivos.
 - **Modo consola** (en los ajustes o con el acceso «modo consola»):
   - abre el launcher a pantalla completa y oculta la barra de tareas;
@@ -203,7 +209,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 
 ## 10. Accesibilidad y apariencia
 
-- **Apariencia:**
+- **Apariencia** (en **Ajustes › Pantalla y accesibilidad**, o en los ajustes del perfil):
   - **Tamaño del texto** (100 a 145 %);
   - **Alto contraste**;
   - **Reducir movimiento**: la cámara y los modelos dejan de animarse;

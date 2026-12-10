@@ -23,7 +23,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R1-03 | Sin prueba con un mando físico de las asignaciones nuevas, ni con monitores reales de 1440p, 4K o ultrapanorámicos | La regresión inyecta eventos y simula esos tamaños con ventanas mayores que el monitor de 1920×1080 | Pendiente de comprobación del usuario |
 | P-R1-04 | El escalado solo afecta al texto; las piezas con tamaño fijo en píxeles (casillas de la Cuadrícula, tarjeta del Librero, filas de la XMB) no crecen en 4K | Estirado de Godot desactivado; `UiScaleFor` escala el tema. **Cuadrícula resuelta en R3**: iconos, píldoras y presentación escalan con la altura de la ventana. | R5, R6 y R17 |
 | P-R1-05 | Encuadre de la cámara del Librero en 16:9 a pantalla completa: el mueble queda desplazado a la derecha | Captura `screenshots/R1/r1-shelf.png` | R5 |
-| P-R2-02 | El aviso de apariencia y el de recursos desactivados siguen siendo diálogos de Godot (`ConfirmationDialog`), aunque ya se abren sobre la ventana activa | `ProfilesScreen.Appearance.cs`, `ProfilesScreen.Resources.cs` | R12 |
+| ~~P-R2-02~~ | ~~El aviso de apariencia y el de recursos desactivados siguen siendo diálogos de Godot~~ | Resuelto en R12: ventanas universales pequeñas y centradas | — |
 | P-R2-03 | El selector de perfiles y el asistente son provisionales; el selector solo muestra la inicial del nombre como avatar | Especificación de R2, secciones 8 y 23 | R15 |
 | P-R2-04 | Las pantallas completas abiertas desde el menú (biblioteca, emuladores, controles, almacenamiento, música…) conservan su contenido interno anterior; solo su regreso se integró | Especificación de R2, sección 11 | R8, R12, R13, R14 |
 | P-R2-05 | El menú universal y las ventanas no se probaron con un mando físico ni en monitores reales mayores de 1080p | La regresión simula las pulsaciones y redimensiona la ventana | Comprobación del usuario |
@@ -36,7 +36,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R3-02 | La Cuadrícula no se ha probado con un mando físico, en un televisor ni en monitores reales mayores de 1080p | La regresión inyecta eventos y simula tamaños; las capturas son de una ventana de 1920×1080 | Comprobación del usuario |
 | P-R3-03 | Con pocos juegos, el desplazamiento horizontal en la cuadrícula completa deja columnas vacías a la derecha (los elementos van por columnas, D-R3-05) | Captura `r3-02` | Abierto, se puede ajustar tras la revisión del usuario |
 | P-R3-04 | Meter un juego en una carpeta dentro del diseño libre deja su celda vacía (no se compacta, según §9) | Visto al preparar las capturas | Comportamiento esperado; revisar con el usuario si prefiere cerrar el hueco |
-| P-R3-05 | Las ventanas internas de la Cuadrícula (Personalizar Cuadrícula, icono por juego, editor de carpetas y de widgets) usan los formularios universales de R2, no un diseño propio | Especificación §15: no rediseñar pantallas internas | R12 |
+| P-R3-05 | Las ventanas internas de la Cuadrícula (Personalizar Cuadrícula, icono por juego, editor de carpetas y de widgets) usan los formularios universales de R2, no un diseño propio | Especificación §15: no rediseñar pantallas internas. R12 no las rediseñó: se priorizó la pantalla de Ajustes | R18 |
 | ~~P-R3-06~~ | ~~Transición de ejecución, sonidos y tráilers de la Cuadrícula sin prueba específica~~ | Resuelto al cerrar R3: la regresión los comprueba (modos presentación, ventana y pantalla completa; cortina; sonidos y su interruptor) | — |
 | P-R3-07 | Detalles menores de la Cuadrícula para el pulido final (R18): columnas vacías en horizontal con pocos juegos (P-R3-03), hueco al archivar en carpeta (P-R3-04), recorte del título en «Imagen completa» sin icono cuadrado, reproductor embebido algo más alto que la presentación en ventanas muy pequeñas, ventanas internas con formularios universales (P-R3-05) | Anotados al aprobar R3 | R18 (y R12 para las ventanas) |
 | P-R1-06 | El botón guía puede quedar reservado por Windows (Game Bar) | Comportamiento del sistema; Menu y F6 son el acceso principal | Informativo |
@@ -97,6 +97,12 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-06 · La búsqueda en Bing depende de que Bing siga sirviendo su página a clientes que se identifican honestamente; si cambia su HTML o bloquea, el proveedor lo indica y deja de usarse (D-R7-07). Reevaluar antes de distribuir.
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
+
+## R12 (2026-12-10)
+
+- P-R12-01 · Quedan dos selectores de archivos de Godot (`FileDialog`): exportar o importar un respaldo y elegir un archivo en la biblioteca. Sustituirlos exige un explorador de archivos propio con mando; se propone para R13 (gestión de biblioteca).
+- P-R12-02 · El contenido de las pantallas de Controles, Emuladores, Almacenamiento, Respaldo y Acerca de sigue siendo el formulario anterior (P-R2-04); ya se abren y vuelven desde Ajustes. Su rediseño: R13 y R14.
+- P-R12-03 · La galería de capturas de R2 (`r2-06-settings`) mostraba la página de ajustes del menú, que ya no existe; no se regeneró.
 
 ## R11 (2026-12-10)
 

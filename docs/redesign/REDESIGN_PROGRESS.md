@@ -314,3 +314,17 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (VideoTests, ShelfTests) 44/44, con la regresión con mando sin ventana completa; `YouTubeLive.ps1` con el tráiler real de *Sintel* (CC BY), todo correcto. Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R11/`): CRT panorámico, encendido, OLED, Cuadrícula, XMB.
 - **Portable:** `build/portable-e13dcfac/ProjectLauncher.exe`.
+
+### R12 · Configuración y opciones (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle e inventario en [R12.md](R12.md), sección 12):
+  - pantalla de Ajustes a pantalla completa con once categorías, valores y descripciones (D-R12-01);
+  - valores simples que cambian en el sitio (D-R12-02);
+  - pantallas y ventanas que vuelven a su opción; F1 abre Ajustes;
+  - ajustes rápidos con rendimiento gráfico y energía (D-R12-04);
+  - Apariencia y Recursos desactivados como ventanas universales (P-R2-02 resuelto);
+  - nada comunitario en Ajustes.
+- **Sin hacer en la fase:** ventanas internas de la Cuadrícula (P-R3-05, pasa a R18), dos selectores de archivos de Godot (P-R12-01), contenido interno de las pantallas de controles, emuladores, almacenamiento, respaldo y acerca de (P-R12-02).
+- **Corregido durante la fase:** el nombre «Almacenamiento y descargas» se cortaba en la columna de categorías; la ventana de rendimiento gráfico no mostraba la selección.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (ProfileStoreTests, SettingsAndBackupTests) 14/14, con la regresión con mando sin ventana completa, incluida la nueva `CheckSettingsR12`. Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R12/`). **Portable:** `build/portable-aa60d340/ProjectLauncher.exe`.
