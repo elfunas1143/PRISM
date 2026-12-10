@@ -516,3 +516,19 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 
 - El tutorial deja pasar movimientos y atajos a la interfaz (sus ventanas se abren de verdad) y se oculta mientras hay una ventana, el menú o la inspección; Confirmar lo consume siempre, para no iniciar un juego durante el tutorial. Atrás lo omite y lo marca como visto. El ratón, que no tiene esos botones, usa «Siguiente» y «Omitir tutorial» (sin foco de mando).
 
+### D-R16-01 · Una fuente de audio a la vez (Claude Code, 2026-12-10)
+
+- `AudioPriority`: juego en curso > tráiler > música (álbumes y bandas sonoras) > música ambiental. La ambiental solo suena sobre una interfaz en primer plano y con nada más sonando; los sonidos de la interfaz son cortos y nunca esperan. Las notificaciones nunca suenan.
+
+### D-R16-02 · Volumen por categoría con buses propios (Claude Code, 2026-12-10)
+
+- Buses `Interface` y `Ambient` (además de `Music` y `Video`). Los volúmenes nuevos viven en `sound_preferences` por perfil; los de música y tráilers siguen en sus preferencias de siempre. La música de los juegos se aplica como ganancia extra sobre el volumen de la música cuando suena una banda sonora.
+
+### D-R16-03 · Sonidos de la interfaz activa en el menú y las ventanas (Claude Code, 2026-12-10)
+
+- Sobre la Cuadrícula y la XMB suena su propio código (sin cambios); sobre el Librero, su juego discreto; con el menú o una ventana abiertos, el juego de la interfaz activa; sin interfaz, uno neutro. Los juegos «Suave» y «Personalizado» se aplican a todos; los originales de PS3 importados mandan en la XMB.
+
+### D-R16-04 · Arranque sin esperas y notificaciones sin historial (Claude Code, 2026-12-10)
+
+- El logotipo es una animación de ≈1,5 s encima de la primera pantalla, que se construye a la vez; nunca se espera a la carga. Las notificaciones son de la sesión: hasta tres, 5 s, y las que llegan durante un juego se descartan.
+

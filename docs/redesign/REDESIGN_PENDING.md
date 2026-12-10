@@ -98,6 +98,12 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R16 (2026-12-10)
+
+- P-R16-01 · El sonido real, la música ambiental y los fundidos no se han comprobado en una ventana real (`-Desktop` no se ejecutó en la fase); validar al escuchar el portable.
+- P-R16-02 · En el Librero vacío la cámara queda cerca del mueble vacío; ajustar el encuadre del caso vacío.
+- P-R16-03 · La música ambiental y los sonidos son aproximaciones propias a las referencias (PS3, PSP, DS); validar con la revisión del usuario.
+
 ## R15 (2026-12-10)
 
 - P-R15-01 · La imagen propia del avatar se elige escribiendo su ruta: falta el explorador de archivos propio (P-R13-01).

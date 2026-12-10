@@ -365,3 +365,14 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (ProfileStoreTests, SettingsAndBackupTests) 15/15 con la regresión con mando sin ventana completa (asistente, avatar, tutoriales con teclado y mando, omisión, repetición desde Ajustes, restauración de respaldo). Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R15/`). **Portable:** `build/portable-d87d62f5/ProjectLauncher.exe`.
 
+### R16 · Animaciones, sonidos y notificaciones (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R16.md](R16.md), sección 12):
+  - arranque con el logotipo sobre negro sin esperas, cierre con fundido a negro, fundido cruzado entre juegos y música y animaciones aceleradas en la navegación rápida;
+  - sonidos por interfaz (el menú y las ventanas con los de la interfaz activa), error discreto, juegos de sonidos diseñado, suave y personalizado;
+  - música ambiental propia por interfaz con prioridad entre fuentes (D-R16-01) y volumen por categoría (D-R16-02);
+  - notificaciones en tarjetas de 5 s, hasta tres, sin historial y ninguna durante el juego (D-R16-04); estados vacíos por interfaz.
+- **Sin hacer en la fase:** comprobación en ventana real del sonido y los fundidos (P-R16-01), encuadre del Librero vacío (P-R16-02).
+- **Corregido durante la fase:** el menú universal recordaba la fila tocada por la comprobación nueva (se reordenó la regresión); dos opciones nuevas de Ajustes no tenían descripción.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (AudioAndNotificationTests, SettingsAndBackupTests) 11/11 con la regresión con mando sin ventana completa y la nueva `CheckAudioR16`. Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R16/`). **Portable:** `build/portable-183d913d/ProjectLauncher.exe`.
