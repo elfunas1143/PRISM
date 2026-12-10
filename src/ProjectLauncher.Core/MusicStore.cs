@@ -19,7 +19,11 @@ public enum MusicRepeat { Off, All, One }
 /// <summary>The turntable on the Shelf's record cabinet (R9): a wooden hi-fi deck, a metal DJ deck or a suitcase player.</summary>
 public enum TurntableStyle { Classic, Dj, Retro }
 
-public enum MusicVisualizer { Waves, Spectrum, Tunnel, Particles, Geometry, Space }
+/// <summary>
+/// The XMB visualizers (exclusive to the XMB). The first six follow the PS3's own; Swirl and Magnetosphere (R10) are
+/// inspired by the 2000s players (a MilkDrop-style warping plasma and an iTunes-style field of orbiting light).
+/// </summary>
+public enum MusicVisualizer { Waves, Spectrum, Tunnel, Particles, Geometry, Space, Swirl, Magnetosphere }
 
 public static class MusicKinds
 {

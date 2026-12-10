@@ -402,9 +402,9 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- R8: the music library with test albums made from the gallery art and generated tones, five captures ----
-                if (set is "music" or "records")
+                if (set is "music" or "records" or "xmbmusic")
                 {
-                    prefix = set == "music" ? "r8" : "r9";
+                    prefix = set == "music" ? "r8" : set == "records" ? "r9" : "r10";
                     string library = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-gallery")).FullName;
                     static void Tone(string path, double seconds, double pitch)
                     {
@@ -482,6 +482,44 @@ public partial class ProfilesScreen
                         _database.Music.SetFavoriteTrack(profile.Id, track.Id, true);
                     _database.Music.SetFavoriteAlbum(profile.Id, imported[0], true);
                     CloseAllWindows();
+
+                    // ---- R10: the Music category of the XMB, its PS3 player and the visualizers, five captures ----
+                    if (set == "xmbmusic")
+                    {
+                        async Task SendInput(InputEvent pressed, InputEvent released)
+                        {
+                            Input.ParseInputEvent(pressed);
+                            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                            Input.ParseInputEvent(released);
+                            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        }
+                        Task Act(string action) => SendInput(new InputEventAction { Action = action, Pressed = true }, new InputEventAction { Action = action, Pressed = false });
+                        Task PressKey(Godot.Key key) => SendInput(new InputEventKey { Keycode = key, Pressed = true }, new InputEventKey { Keycode = key, Pressed = false });
+                        _music.SetRepeat(MusicRepeat.All);
+                        _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { Visualizer = MusicVisualizer.Waves, AutoVisualizer = false });
+                        // The folders of the Music category, as on the PS3.
+                        ShowXmb(profile, XmbMusicKey);
+                        await Shot("music-folders", 1.6);
+                        // The soundtracks: after three seconds the album presents its sleeve and record.
+                        ShowXmb(profile, XmbSoundtracksKey);
+                        await Shot("soundtracks", 4.2);
+                        // A song: the PS3 player over the waves visualizer.
+                        await Act("ui_accept");
+                        await Act("ui_down");
+                        await Act("ui_accept");
+                        await Wait(1.0);
+                        _music.Seek(2_500);
+                        await Shot("player-waves", 1.4);
+                        // Q and E (or the shoulders) change the visualizer: the 2000s-style Magnetosphere and Swirl.
+                        await PressKey(Godot.Key.Q);
+                        await Shot("visualizer-magnetosphere", 1.6);
+                        await PressKey(Godot.Key.Q);
+                        await Shot("visualizer-swirl", 1.6);
+                        _music.Stop();
+                        GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                        GetTree().Quit();
+                        return;
+                    }
 
                     // ---- R9: the record cabinet and the three turntables of the Shelf, five captures ----
                     if (set == "records")

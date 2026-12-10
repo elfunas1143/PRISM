@@ -1397,12 +1397,12 @@ public partial class ProfilesScreen
             Require(Dialog("GameOptions").Visible && XmbSideMenu() is null, "the options menu opens the universal game options");
             await Tap((JoyButton)_controls.Back);
             await Until(() => surface.HasFocus() && _windowLayer.Count == 0, "closing the game options returns the focus to the XMB");
-            // The music categories follow the games, so left from the first platform reaches them first.
+            // The Music category follows the games, so left from the first platform reaches it; its items are the PS3's folders.
             var subtitleLabel = FindChildrenIn<Label>(browser).Single(label => label.Name == "XmbSelectedPlatform");
             await Tap(JoyButton.DpadLeft);
-            Require(subtitleLabel.Text == T("Álbumes", "Albums") && title.Text.StartsWith(T("Sin música", "No music")), "left wraps to the albums category, empty before an import");
-            await Tap(JoyButton.DpadLeft);
-            Require(subtitleLabel.Text == T("Bandas sonoras", "Soundtracks"), "the soundtracks category comes before albums");
+            Require(FindChildrenIn<Label>(browser).Single(label => label.Name == "XmbCategoryName").Text == T("Música", "Music")
+                && title.Text == T("Bandas sonoras", "Soundtracks") && subtitleLabel.Text == T("Música · 0 álbum(es)", "Music · 0 album(s)"),
+                "left wraps to one Music category that starts on its soundtracks folder, empty before an import");
             ulong started = Time.GetTicksMsec();
             await Tap(JoyButton.DpadLeft);
             Require(title.Text == windows.Title && timer.WaitTime == 3 && timer.TimeLeft > 2.5 && background.Texture is null,
@@ -2307,8 +2307,14 @@ public partial class ProfilesScreen
             Require(_music.Playing && _music.Track?.Title == "Field" && _music.Album?.Id == quest.Id, "Confirm on a song plays the album from it");
             await Frame();
             var visualizer = (ColorRect)Named("XmbVisualizer");
+            var inset = (Control)visualizer.GetParent().GetChildren().OfType<MarginContainer>().Single(node => node.Name != "XmbMusicPlayer");
+            var player = Named("XmbMusicPlayer");
             Require(visualizer.Visible && Named("XmbNowPlaying").Visible && Text("XmbNowPlayingTitle").Text.Contains("Field"),
-                "the visualizer and the PS3-style player show while the music plays");
+                "the visualizer and the player line show while the music plays");
+            // R10: the PS3 player: the menu steps aside and the song's details float over the visualizer, without a panel.
+            Require(player.Visible && inset.Modulate.A < 0.5f && Text("XmbPlayerTitle").Text == "Field" && Text("XmbPlayerAlbum").Text == quest.Title
+                && !FindChildrenIn<PanelContainer>(player).Any() && Text("XmbPlayerVisualizer").Text.Contains(VisualizerName(_database.Music.GetPreferences(profile.Id).Visualizer)),
+                "choosing a song opens the PS3 player over the visualizer, with the song, its album and the visualizer's name");
             // The visualizers follow the music bus: the 440 Hz fixture tone rises above the other bands.
             float[] heard = [];
             for (int wait = 0; wait < 40 && (heard.Length == 0 || heard.Max() < 0.2f); wait++)
@@ -2320,8 +2326,12 @@ public partial class ProfilesScreen
             GD.Print($"Music spectrum peak band {tone}: {heard[tone]:0.00}, quietest {heard.Min():0.00}");
             Require(heard.Max() >= 0.2f && heard.Max() - heard.Min() > 0.15f, "the spectrum of the playing music reaches the visualizers");
             var start = _database.Music.GetPreferences(profile.Id).Visualizer;
+            int modes = Enum.GetValues<MusicVisualizer>().Length;
+            Require(modes >= 8, "the XMB has its PS3 visualizers and the 2000s-style ones");
             await Tap(JoyButton.RightShoulder);
-            Require(_database.Music.GetPreferences(profile.Id).Visualizer == (MusicVisualizer)(((int)start + 1) % 6), "RB changes the visualizer and saves it");
+            var next = (MusicVisualizer)(((int)start + 1) % modes);
+            Require(_database.Music.GetPreferences(profile.Id).Visualizer == next && Text("XmbPlayerVisualizer").Text.Contains(VisualizerName(next)),
+                "RB changes the visualizer from the player, saves it and names it");
             foreach (var mode in Enum.GetValues<MusicVisualizer>())
             {
                 // Every visualizer draws; the capture lets a desktop run review them.
@@ -2332,13 +2342,30 @@ public partial class ProfilesScreen
             await Tap(JoyButton.LeftShoulder);
             Require(_database.Music.GetPreferences(profile.Id).Visualizer == start, "LB changes the visualizer back");
 
-            // The menu can step aside for the visualizer; the first press brings it back without acting.
-            await XmbOption("Visualizador a pantalla completa", "Full-screen visualizer");
-            var inset = (Control)visualizer.GetParent().GetChildren().OfType<MarginContainer>().Single();
-            Require(inset.Modulate.A < 0.5f, "the visualizer can fill the screen");
-            string playing = _music.Track!.Title;
+            // The player's controls: Confirm pauses and resumes, left and right change the song; the visualizer stays.
             await Tap((JoyButton)_controls.Confirm);
-            Require(inset.Modulate.A > 0.5f && _music.Track?.Title == playing && _music.Playing, "the first press only brings the menu back");
+            Require(!_music.Playing && player.Visible && visualizer.Visible && Text("XmbPlayerTime").Text.StartsWith("❚❚"),
+                "Confirm pauses the song and the player stays over the visualizer");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_music.Playing, "Confirm resumes the song");
+            await Tap(JoyButton.DpadRight);
+            await Until(() => _music.Track?.Title == "Opening" && Text("XmbPlayerTitle").Text == "Opening", "right plays the next song (repeat all) in the player");
+            await Tap(JoyButton.DpadLeft);
+            await Until(() => _music.Track?.Title == "Field", "left goes back to the previous song");
+            // The mouse uses the same controls.
+            FindChildrenIn<Button>(player).Single(button => button.Name == "XmbPlayerToggle").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(!_music.Playing, "the player's pause button pauses with the mouse");
+            FindChildrenIn<Button>(player).Single(button => button.Name == "XmbPlayerToggle").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_music.Playing && surface.HasFocus(), "and resumes, leaving the focus on the XMB");
+            // Back closes the player and brings the menu back; the music goes on.
+            await Tap((JoyButton)_controls.Back);
+            Require(!player.Visible && inset.Modulate.A > 0.5f && _music.Playing && Text("XmbSelectedTitle").Text == "Field",
+                $"Back closes the player, the menu returns and the music goes on ({player.Visible} {inset.Modulate.A} {_music.Playing} {Text("XmbSelectedTitle").Text})");
+            // The player can also be asked for; Up or Down closes it as well.
+            await XmbOption("Reproductor de música", "Music player");
+            Require(player.Visible && inset.Modulate.A < 0.5f, "the music player opens on request");
+            await Tap(JoyButton.DpadDown);
+            Require(!player.Visible && inset.Modulate.A > 0.5f, "Down closes the player");
 
             // Back leaves the album first; the record can be inspected from the album list.
             await Tap((JoyButton)_controls.Back);
@@ -2353,8 +2380,30 @@ public partial class ProfilesScreen
             Require(_database.Music.GetPreferences(profile.Id).AutoVisualizer, "the automatic visualizer change is saved");
             _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { AutoVisualizer = false });
             surface.GrabFocus();
-            await Tap(JoyButton.DpadRight);
-            Require(Text("XmbSelectedPlatform").Text.StartsWith(T("Álbumes", "Albums")), "albums are a category of their own");
+            // Back again leaves the soundtracks for the folders; Playlists has the automatic ones first.
+            await Tap((JoyButton)_controls.Back);
+            Require(Text("XmbSelectedTitle").Text == T("Bandas sonoras", "Soundtracks") && Text("XmbSelectedPlatform").Text == T("Música · 1 álbum(es)", "Music · 1 album(s)"),
+                "Back returns to the Music folders");
+            await Tap(JoyButton.DpadDown);
+            Require(Text("XmbSelectedTitle").Text == T("Álbumes", "Albums"), "albums are a folder of the Music category");
+            await Tap(JoyButton.DpadDown);
+            Require(Text("XmbSelectedTitle").Text == "Playlists", "playlists are a folder of the Music category");
+            var field = _database.Music.Tracks(quest.Id).Single(track => track.Title == "Field");
+            _database.Music.SetFavoriteTrack(profile.Id, field.Id, true);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(Text("XmbSelectedTitle").Text == T("Canciones favoritas", "Favourite songs") && Text("XmbSelectedPlatform").Text == T("Playlist · 1 canción(es)", "Playlist · 1 song(s)"),
+                "the playlists start on the favourite songs");
+            await Tap(JoyButton.DpadDown);
+            Require(Text("XmbSelectedTitle").Text == T("Descargadas", "Downloaded"), "the downloaded songs follow");
+            await Tap(JoyButton.DpadUp);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(Text("XmbSelectedTitle").Text == "Field" && Text("XmbSelectedPlatform").Text == T("Canciones favoritas · 1/1", "Favourite songs · 1/1")
+                && ((TextureRect)Named("XmbArt")).Visible == (quest.Cover is not null || quest.Cd is not null),
+                "a playlist opens on its songs, each with its album's cover");
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Back);
+            Require(Text("XmbSelectedTitle").Text == "Playlists", "Back walks up the folders");
+            _database.Music.SetFavoriteTrack(profile.Id, field.Id, false);
             _music.Stop();
             await Frame();
             Require(!Named("XmbNowPlaying").Visible && !visualizer.Visible, "the player line and the visualizer leave when the music stops");

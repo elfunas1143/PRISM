@@ -2,12 +2,16 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The music side of the XMB: the visualizers drawn behind the menu while music plays, and the music preferences
-/// dialog shared with the music section. The visualizers react to the spectrum of the music bus.
+/// The music side of the XMB: one Music category with the PS3's folders (soundtracks, albums, playlists), the
+/// visualizers drawn behind the menu while music plays, and the music preferences dialog shared with the music
+/// section. The visualizers react to the spectrum of the music bus and are exclusive to the XMB (R10).
 /// </summary>
 public partial class ProfilesScreen
 {
-    public const string XmbSoundtracksKey = "music:soundtracks", XmbAlbumsKey = "music:albums";
+    /// <summary>The Music category; the other keys open it straight on one of its folders.</summary>
+    public const string XmbMusicKey = "music", XmbSoundtracksKey = "music:soundtracks", XmbAlbumsKey = "music:albums", XmbPlaylistsKey = "music:playlists";
+    /// <summary>The folders of the Music category, and the automatic playlists inside Playlists.</summary>
+    private const long XmbFolderSoundtracks = -1, XmbFolderAlbums = -2, XmbFolderPlaylists = -3, XmbFavoriteSongs = -10, XmbDownloadedSongs = -11;
     private const int VisualizerBands = 32;
     private const double VisualizerAutoSeconds = 30, VisualizerIdleSeconds = 10;
 
@@ -18,6 +22,8 @@ public partial class ProfilesScreen
         MusicVisualizer.Tunnel => T("Túnel", "Tunnel"),
         MusicVisualizer.Particles => T("Partículas", "Particles"),
         MusicVisualizer.Geometry => T("Geometría", "Geometry"),
+        MusicVisualizer.Swirl => T("Remolino", "Swirl"),
+        MusicVisualizer.Magnetosphere => T("Magnetosfera", "Magnetosphere"),
         _ => T("Espacio", "Space")
     };
 
@@ -78,6 +84,34 @@ public partial class ProfilesScreen
                     lines += smoothstep(0.005, 0.0, abs(max(q.x, q.y) - scale));
                 }
                 col += tint.rgb * lines;
+            } else if (mode == 6) {
+                // A warping plasma, as the 2000s players drew: the picture folds on itself and the bass pushes it.
+                vec2 p = (uv - 0.5) * vec2(aspect, 1.0) * 2.2;
+                float r = length(p);
+                float a = atan(p.y, p.x) + t * 0.25 + bass * 1.5 / (r + 0.35);
+                vec2 q = vec2(cos(a), sin(a)) * r;
+                float v = sin(q.x * 3.0 + t) + sin(q.y * 4.0 - t * 1.3) + sin((q.x + q.y) * 2.5 + t * 0.7) + sin(r * 6.0 - t * 2.0);
+                vec3 hue = 0.5 + 0.5 * cos(vec3(0.0, 2.1, 4.2) + v * 1.2 + t * 0.3);
+                col = mix(col, hue * mix(vec3(1.0), tint.rgb, 0.45), 0.55 + bass * 0.35) * smoothstep(1.9, 0.2, r);
+            } else if (mode == 7) {
+                // Orbits of light around the centre: faint rings, each band a few sparks that the music swells.
+                vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+                vec3 light = vec3(0.0);
+                for (int k = 0; k < 16; k++) {
+                    float f = float(k) / 16.0;
+                    float radius = 0.08 + f * 0.36 + level(f) * 0.06;
+                    vec2 e = p * vec2(1.0, 1.0 / 0.62);
+                    light += tint.rgb * 0.18 * exp(-pow((length(e) - radius) / 0.004, 2.0));
+                    float angle = t * (0.25 + f * 0.6) * (mod(float(k), 2.0) * 2.0 - 1.0) + f * 17.0;
+                    float size = 0.006 + level(f) * 0.012;
+                    for (int s = 0; s < 3; s++) {
+                        float b = angle + float(s) * 2.094;
+                        vec2 spark = vec2(cos(b), sin(b) * 0.62) * radius;
+                        light += mix(tint.rgb, vec3(1.0, 0.9, 0.7), f) * 1.4 * exp(-dot(p - spark, p - spark) / (size * size));
+                    }
+                }
+                light += tint.rgb * 0.35 * exp(-dot(p, p) / (0.012 + bass * 0.02));
+                col = col * 0.55 + light;
             } else {
                 vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
                 for (int k = 0; k < 3; k++) {
