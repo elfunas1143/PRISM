@@ -146,6 +146,7 @@ public partial class ProfilesScreen
             await FinishTutorial(profile, LauncherInterface.Grid, keyboardFirst: true);
             await CheckUniversalMenuR2(profile);
             await CheckAudioR16(profile);
+            await CheckGraphicsR17(profile);
 
             await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Añadir juego", "Add game");
@@ -5540,6 +5541,65 @@ public partial class ProfilesScreen
 
         // R16: the ambient music, the volume per category, the sounds of the active interface in the universal menu, the
         // discreet error, the notifications (stacked, none during a game) and the fast navigation.
+        // R17: the graphics profiles apply at once to the open scenes, «high» is the default, the Shelf's art arrives
+        // without blocking, and no scene uses bloom, upscaling, temporal smoothing or HDR.
+        async Task CheckGraphicsR17(LauncherProfile owner)
+        {
+            Require(CurrentGraphics == GraphicsPreferences.Default && CurrentGraphics.Preset == GraphicsPreset.High, "the first start uses the «high» graphics profile");
+            string folder = Path.Combine(_dataDirectory, "r17-smoke");
+            Directory.CreateDirectory(folder);
+            string rom = Path.Combine(folder, "r17.bin");
+            File.WriteAllBytes(rom, [1]);
+            string art = Path.Combine(folder, "r17-spine.png");
+            using (var image = Image.CreateEmpty(120, 1500, false, Image.Format.Rgba8))
+            {
+                image.Fill(Colors.OrangeRed);
+                image.SavePng(art);
+            }
+            _database.Library.ImportMany([new GameImport(GameSource.Rom, rom, "PlayStation", Title: "R17 graphics")]);
+            var game = _database.Library.ListAll(owner.Id).Single(entry => entry.Title == "R17 graphics");
+            _database.Resources.Import(game.Id, ResourceKind.Spine, art);
+            ShowShelf(FreshProfile(owner), ShelfStore.PlatformKey("PlayStation"), game.Id);
+            await Until(() => _interface?.Type == LauncherInterface.Shelf, "the Shelf opens for the graphics check");
+            SubViewport View() => FindChildrenIn<SubViewport>(this).Single(viewport => viewport.Name == "ShelfViewport");
+            DirectionalLight3D Lamp() => FindChildrenIn<DirectionalLight3D>(this).Single(light => light.Name == "ShelfLamp");
+            WorldEnvironment World() => FindChildrenIn<WorldEnvironment>(this).Single(world => world.Name == "ShelfEnvironment");
+            // The spine is decoded away from the main thread, reduced to the spine size and with mipmaps for the angle.
+            await Until(() => FindChildrenIn<MeshInstance3D>(this).Any(mesh => mesh.Name == "ShelfSpine"
+                && mesh.MaterialOverride is StandardMaterial3D { AlbedoTexture: { } texture, Transparency: BaseMaterial3D.TransparencyEnum.Disabled }
+                && texture.GetHeight() == CurrentGraphics.SpineMax && texture.GetImage().HasMipmaps()), "the Shelf's spine arrives from the background loader at the spine size: "
+                + string.Join("; ", FindChildrenIn<MeshInstance3D>(this).Where(mesh => mesh.Name.ToString().StartsWith("ShelfSpine") || mesh.Name.ToString().StartsWith("ShelfCover"))
+                    .Select(mesh => mesh.MaterialOverride is StandardMaterial3D m ? $"{mesh.Name} {m.Transparency} {m.AlbedoTexture?.GetHeight()} {m.AlbedoTexture?.GetImage()?.HasMipmaps()}" : mesh.Name.ToString()))
+                + $" boxes {FindChildrenIn<MeshInstance3D>(this).Count(mesh => mesh.Name.ToString().StartsWith("ShelfBox"))}");
+            Require(View().Msaa3D == Viewport.Msaa.Msaa4X && Lamp().ShadowEnabled && World().Environment.SsaoEnabled
+                && View().AnisotropicFilteringLevel == Viewport.AnisotropicFiltering.Anisotropy8X, "«high» smooths, shadows and darkens the Shelf");
+            SaveGraphics(GraphicsPreferences.For(GraphicsPreset.Low));
+            Require(View().Msaa3D == Viewport.Msaa.Disabled && View().ScreenSpaceAA == Viewport.ScreenSpaceAAEnum.Fxaa && !Lamp().ShadowEnabled
+                && !World().Environment.SsaoEnabled, "«low» applies at once to the open Shelf: FXAA, no shadows and no ambient occlusion");
+            SaveGraphics(GraphicsPreferences.For(GraphicsPreset.Ultra));
+            Require(View().Msaa3D == Viewport.Msaa.Msaa8X && Lamp().ShadowEnabled && View().AnisotropicFilteringLevel == Viewport.AnisotropicFiltering.Anisotropy16X,
+                "«ultra» applies at once too");
+            SaveGraphics((CurrentGraphics with { Reflections = false }).Recomputed());
+            Require(_database.GetGraphicsPreferences().Preset == GraphicsPreset.Custom, "an individual option makes the profile custom");
+            // The Shelf's own shadow switch still rules over the profile.
+            SaveGraphics(GraphicsPreferences.Default);
+            Require(View().Msaa3D == Viewport.Msaa.Msaa4X && Lamp().ShadowEnabled, "back to «high»");
+            foreach (var viewport in FindChildrenIn<SubViewport>(this).Append<Viewport>(GetViewport()))
+                Require(Mathf.IsEqualApprox(viewport.Scaling3DScale, 1) && viewport.Scaling3DMode == Viewport.Scaling3DModeEnum.Bilinear && !viewport.UseTaa && !viewport.UseHdr2D,
+                    $"{viewport.Name} renders at native resolution, without FSR, temporal smoothing or HDR");
+            foreach (var world in FindChildrenIn<WorldEnvironment>(this))
+                Require(world.Environment?.GlowEnabled != true, $"{world.Name} has no bloom");
+            // Settings shows the profile and its options; the quick window offers the profile.
+            var options = SettingsCategories(FreshProfile(owner)).Single(category => category.Name == "SettingsDisplay").Options().Select(option => option.Name).ToList();
+            foreach (string name in new[] { "GraphicsPreset", "GraphicsShadows", "GraphicsAntialiasing", "GraphicsReflections", "GraphicsOcclusion", "GraphicsAnisotropy", "GraphicsTextures" })
+                Require(options.Contains(name), $"Settings offers {name}");
+            Require(SettingsCategories(FreshProfile(owner)).Single(category => category.Name == "SettingsStorage").Options().Any(option => option.Name == "StorageCacheLimit"),
+                "Settings offers the cache limit");
+            _database.Library.Remove(game.Id);
+            ShowGrid(FreshProfile(owner));
+            await Until(() => _interface?.Type == LauncherInterface.Grid, "back to the Grid after the graphics check");
+        }
+
         async Task CheckAudioR16(LauncherProfile owner)
         {
             await Until(() => _bootLayer is null, "the start logo leaves by itself in under two seconds");
@@ -5764,6 +5824,10 @@ public partial class ProfilesScreen
             int savedFps = _store.GetActiveProfile()!.Settings.Display.Fps;
             await PressMenuRow("UniversalGraphics");
             var graphics = Dialog("GraphicsQuick");
+            // R17: the graphics profile comes first.
+            Require(InWindow<UniversalRow>(graphics, "GraphicsQuality").HasFocus() && InWindow<UniversalRow>(graphics, "GraphicsQuality").Value == GraphicsPresetName(CurrentGraphics.Preset),
+                "the graphics window starts on the graphics profile");
+            await Tap(JoyButton.DpadDown);
             Require(InWindow<UniversalRow>(graphics, "GraphicsFps").HasFocus() && InWindow<UniversalRow>(graphics, "GraphicsFps").Value == FrameRateName(savedFps),
                 "the graphics window shows the frame rate limit");
             await Tap((JoyButton)_controls.Confirm);

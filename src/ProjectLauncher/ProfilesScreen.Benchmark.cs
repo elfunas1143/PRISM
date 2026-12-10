@@ -14,7 +14,7 @@ public partial class ProfilesScreen
 {
     private sealed record BenchmarkPhase(string Interface, string Phase, int Frames, double AverageMs, double P95Ms, double WorstMs, double Fps);
 
-    private sealed record BenchmarkInterface(string Interface, double OpenMs, long WorkingSetMb, long ManagedMb, long VideoMemoryMb,
+    private sealed record BenchmarkInterface(string Interface, double OpenMs, long WorkingSetMb, long ManagedMb, long VideoMemoryMb, long TextureMemoryMb, long BufferMemoryMb,
         double CpuPercent, int DrawCalls, int Objects, IReadOnlyList<BenchmarkPhase> Phases);
 
     private async Task RunBenchmark(string reportPath, int games)
@@ -32,6 +32,12 @@ public partial class ProfilesScreen
             foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
                 _store.CompleteTutorial(profile.Id, type);
             profile = _store.GetActiveProfile()!;
+            // R17: the graphics profile measured (--quality low|medium|high|ultra; «high» by default).
+            var arguments = OS.GetCmdlineUserArgs();
+            int qualityAt = Array.IndexOf(arguments, "--quality");
+            var preset = qualityAt >= 0 && qualityAt + 1 < arguments.Length && Enum.TryParse<GraphicsPreset>(arguments[qualityAt + 1], true, out var parsed)
+                ? parsed : GraphicsPreset.High;
+            SaveGraphics(GraphicsPreferences.For(preset));
             ApplyAppearance(profile.Settings.Display);
             DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
 
@@ -104,10 +110,60 @@ public partial class ProfilesScreen
                 double cpu = (process.TotalProcessorTime - cpuBefore).TotalMilliseconds / wall.Elapsed.TotalMilliseconds / System.Environment.ProcessorCount * 100;
                 results.Add(new BenchmarkInterface(name, Math.Round(openMs, 1), process.WorkingSet64 / (1024 * 1024),
                     GC.GetTotalMemory(false) / (1024 * 1024), (long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024 * 1024),
+                    (long)Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed) / (1024 * 1024), (long)Performance.GetMonitor(Performance.Monitor.RenderBufferMemUsed) / (1024 * 1024),
                     Math.Round(cpu, 1), (int)Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame),
                     (int)Performance.GetMonitor(Performance.Monitor.ObjectCount), phases));
                 GD.Print($"Benchmark: {name} measured.");
             }
+
+            // R17: fifty changes of interface. Memory after a first round (everything loaded once) and after the fifty:
+            // what keeps growing between the two is a leak.
+            var cycle = new Action[] { () => ShowGrid(profile), () => ShowShelf(profile, first.Platform, first.Id), () => ShowXmb(profile, null, first.Id) };
+            async Task<(long Objects, long Nodes, long StaticMb, long VideoMb, long WorkingSetMb, long ManagedMb)> Settled()
+            {
+                await BenchmarkFrames(60);
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                await BenchmarkFrames(10);
+                var current = Process.GetCurrentProcess();
+                return ((long)Performance.GetMonitor(Performance.Monitor.ObjectCount), (long)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount),
+                    (long)Performance.GetMonitor(Performance.Monitor.MemoryStatic) / (1024 * 1024), (long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / (1024 * 1024),
+                    current.WorkingSet64 / (1024 * 1024), GC.GetTotalMemory(true) / (1024 * 1024));
+            }
+            for (int change = 0; change < cycle.Length; change++)
+            {
+                cycle[change]();
+                await BenchmarkFrames(5);
+            }
+            var before = await Settled();
+            var switching = Stopwatch.StartNew();
+            // Fifty changes, then fifty more: bounded caches fill up during the first fifty; a leak keeps growing after.
+            async Task Fifty()
+            {
+                for (int change = 0; change < 50; change++)
+                {
+                    cycle[change % cycle.Length]();
+                    await BenchmarkFrames(5);
+                }
+                // The fiftieth change ends on the Shelf; the XMB again leaves the same interface as at the start.
+                cycle[2]();
+                await BenchmarkFrames(5);
+            }
+            await Fifty();
+            double perChange = switching.Elapsed.TotalMilliseconds / 51;
+            var middle = await Settled();
+            await Fifty();
+            var after = await Settled();
+            var switches = new
+            {
+                Changes = 100,
+                AverageChangeMs = Math.Round(perChange, 1),
+                Before = new { before.Objects, before.Nodes, before.StaticMb, before.VideoMb, before.WorkingSetMb, before.ManagedMb },
+                After50 = new { middle.Objects, middle.Nodes, middle.StaticMb, middle.VideoMb, middle.WorkingSetMb, middle.ManagedMb },
+                After = new { after.Objects, after.Nodes, after.StaticMb, after.VideoMb, after.WorkingSetMb, after.ManagedMb }
+            };
+            GD.Print("Benchmark: 100 interface changes measured.");
 
             var window = DisplayServer.WindowGetSize();
             var report = new
@@ -121,6 +177,8 @@ public partial class ProfilesScreen
                 Cores = System.Environment.ProcessorCount,
                 Os = OS.GetName() + " " + OS.GetVersion(),
                 Headless = DisplayServer.GetName() == "headless",
+                Quality = CurrentGraphics.Preset.ToString(),
+                Switches = switches,
                 Setup = setup.ToDictionary(pair => pair.Key, pair => Math.Round(pair.Value, 1)),
                 Interfaces = results
             };

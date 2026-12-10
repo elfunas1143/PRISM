@@ -62,6 +62,8 @@ public partial class ProfilesScreen
             Input.JoyConnectionChanged -= ControllerConnectionChanged;
             GetTree().NodeAdded -= TrackSubwindow;
         }
+        if (_graphicsConnected)
+            GetTree().NodeAdded -= GraphicsNodeAdded;
         // Closing the launcher always gives the desktop back.
         LeaveConsole();
     }

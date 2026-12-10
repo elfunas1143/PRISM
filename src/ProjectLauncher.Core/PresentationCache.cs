@@ -80,6 +80,44 @@ public sealed class PresentationCache
     public ResourceCleanup Clear() => Scan(DateTime.MaxValue);
     public ResourceCleanup RemoveExpired() => Scan(DateTime.UtcNow - Retention);
 
+    /// <summary>
+    /// R17: keeps the cache under <paramref name="maxBytes"/>, removing the copies used least recently first (each read
+    /// refreshes its date at most once a day). Returns what was removed.
+    /// </summary>
+    public ResourceCleanup Trim(long maxBytes)
+    {
+        lock (_sync)
+        {
+            VerifyDirectory();
+            if (!Directory.Exists(_directory))
+                return new ResourceCleanup(0, 0);
+            var entries = new DirectoryInfo(_directory).EnumerateFiles("*.png").Where(file => !IsLink(file))
+                .OrderByDescending(file => file.LastWriteTimeUtc).ToList();
+            long kept = 0, removed = 0;
+            int count = 0;
+            foreach (var file in entries)
+            {
+                long length;
+                try { length = file.Length; }
+                catch (FileNotFoundException) { continue; }
+                if (kept + length <= maxBytes)
+                {
+                    kept += length;
+                    continue;
+                }
+                try
+                {
+                    file.Delete();
+                    removed += length;
+                    count++;
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            return new ResourceCleanup(count, removed);
+        }
+    }
+
     private ResourceCleanup Scan(DateTime? before)
     {
         lock (_sync)

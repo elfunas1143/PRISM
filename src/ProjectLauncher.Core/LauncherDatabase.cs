@@ -669,6 +669,13 @@ public sealed class LauncherDatabase
             profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
             settings TEXT NOT NULL
         );
+        """,
+        // R17: the graphics profile and options of this computer, and the image cache limit (one row).
+        """
+        CREATE TABLE graphics_preferences (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            settings TEXT NOT NULL
+        );
         """
     ];
 

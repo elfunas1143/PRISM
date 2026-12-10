@@ -173,6 +173,7 @@ public partial class ProfilesScreen : CenterContainer
             InstallOfficialPackages();
             InitializeControls();
             InitializeAudio();
+            InitializeGraphics();
             var startArguments = OS.GetCmdlineUserArgs();
             // R16: the logo over black at every start (not in the captures and measurements, which need the screen).
             if (!startArguments.Any(argument => argument.Contains("gallery", StringComparison.Ordinal) || argument == "--benchmark"))
@@ -218,7 +219,7 @@ public partial class ProfilesScreen : CenterContainer
             if (physical >= 0 && physical + 2 < userArguments.Length && active is null
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
                 && Path.GetFileName(directory).StartsWith("physical-gallery-", StringComparison.Ordinal))
-                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds"
+                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics"
                     ? RunPs1Gallery(userArguments[physical + 1], userArguments[physical + 2], userArguments[physical + 3])
                     : RunPhysicalGallery(userArguments[physical + 1], userArguments[physical + 2]);
 

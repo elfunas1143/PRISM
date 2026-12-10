@@ -51,7 +51,7 @@ public partial class ProfilesScreen
     /// <param name="slot">The disc whose label is wanted (R7); a disc without its own uses disc 1's.</param>
     private ImageTexture? LoadPresentationArt(long game, ResourceKind kind, int slot = 0)
     {
-        using var image = LoadPresentationImage(game, kind, kind == ResourceKind.Icon ? 192 : 1920, slot);
+        using var image = LoadPresentationImage(game, kind, kind == ResourceKind.Icon ? 192 : CurrentGraphics.TextureMax, slot);
         return image is null ? null : ImageTexture.CreateFromImage(image);
     }
 

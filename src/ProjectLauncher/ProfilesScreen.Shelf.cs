@@ -64,6 +64,10 @@ public partial class ProfilesScreen
         // Art and its material per game face, bounded; evicted entries release their textures and materials at once
         // instead of waiting for the garbage collector, so browsing a large library does not pile up video memory.
         var spines = new Dictionary<long, StandardMaterial3D?>();
+        // R17: art being decoded away from the main thread, at most two at a time.
+        var pendingArt = new System.Collections.Concurrent.ConcurrentDictionary<long, byte>();
+        var artSlots = new SemaphoreSlim(2);
+        int artGeneration = 0;
         var artUse = new Dictionary<long, int>();
         int renderCount = 0;
         var boxMaterials = new Dictionary<(PhysicalLook, bool), StandardMaterial3D>();
@@ -1037,11 +1041,71 @@ public partial class ProfilesScreen
             artUse[key] = renderCount;
             if (spines.TryGetValue(key, out var cached))
                 return cached;
-            var loaded = LoadPresentationArt(game.Id, kind);
-            var material = loaded is null ? null : new StandardMaterial3D { AlbedoTexture = loaded, Roughness = 0.6f };
-            loaded?.Dispose();
-            spines[key] = material;
-            return material;
+            // R17: the art is decoded away from the main thread and the box shows no face until it arrives, so
+            // browsing never waits for a picture. When it arrives the view is drawn again (once per frame at most) with an
+            // ordinary opaque material: no transparent stand-in, whose extra shader variant stalled the first opening.
+            if (pendingArt.ContainsKey(key))
+                return null;
+            pendingArt[key] = 0;
+            int limit = kind == ResourceKind.Spine ? CurrentGraphics.SpineMax : CurrentGraphics.TextureMax;
+            long gameId = game.Id;
+            int generation = artGeneration;
+            _ = Task.Run(async () =>
+            {
+                await artSlots.WaitAsync();
+                Image? image = null;
+                try
+                {
+                    // Boxes that left the view before their turn are not decoded.
+                    if (pendingArt.ContainsKey(key))
+                    {
+                        image = LoadPresentationImage(gameId, kind, limit);
+                        image?.GenerateMipmaps();
+                    }
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+                finally { artSlots.Release(); }
+                var decoded = image;
+                Callable.From(() =>
+                {
+                    using (decoded)
+                    {
+                        if (generation != artGeneration || !pendingArt.TryRemove(key, out _) || !IsInstanceValid(surface) || !surface.IsInsideTree())
+                            return;
+                        // The texture's own reference is released at once: the material keeps it alive, and an
+                        // undisposed wrapper would hold its video memory until the garbage collector ran.
+                        using var texture = decoded is null ? null : ImageTexture.CreateFromImage(decoded);
+                        spines[key] = texture is null ? null : new StandardMaterial3D
+                        {
+                            AlbedoTexture = texture, Roughness = 0.6f, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+                        };
+                        artUse[key] = renderCount;
+                        if (spines[key] is { } arrived)
+                            AttachArt(key, arrived);
+                    }
+                }).CallDeferred();
+            });
+            return null;
+        }
+
+        // R17: the face of a box whose art has just arrived is added to that box alone, without drawing the view again.
+        void AttachArt(long key, StandardMaterial3D material)
+        {
+            bool cover = key < 0;
+            foreach (var node in rack.GetChildren())
+            {
+                if (node is not MeshInstance3D { Mesh: BoxMesh mesh } box || !box.HasMeta("game") || (long)box.GetMeta("game") != Math.Abs(key)
+                    || box.IsQueuedForDeletion() || ((string)box.GetMeta("art")).Split(':') is not [var faceOut, _, var dim] || bool.Parse(faceOut) != cover
+                    || box.GetNodeOrNull(cover ? "ShelfCover" : "ShelfSpine") is not null)
+                    continue;
+                using var quad = new QuadMesh { Size = new Vector2(mesh.Size.X, mesh.Size.Y) };
+                box.AddChild(new MeshInstance3D
+                {
+                    Name = cover ? "ShelfCover" : "ShelfSpine", Mesh = quad, Position = new Vector3(0, 0, mesh.Size.Z / 2 + 0.002f),
+                    MaterialOverride = material, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+                });
+                box.SetMeta("art", $"{faceOut}:{material.GetInstanceId()}:{dim}");
+            }
         }
 
         // After each render the art least recently in view goes, never the art of the current view: with thousands of
@@ -1056,6 +1120,7 @@ public partial class ProfilesScreen
                 if (spines.Remove(stale, out var material))
                     material?.Dispose();
                 artUse.Remove(stale);
+                pendingArt.TryRemove(stale, out _);
             }
         }
 
@@ -1065,6 +1130,8 @@ public partial class ProfilesScreen
                 material?.Dispose();
             spines.Clear();
             artUse.Clear();
+            pendingArt.Clear();
+            artGeneration++;
         }
 
         void Horizontal(int step)
@@ -1984,6 +2051,7 @@ public partial class ProfilesScreen
         private readonly Godot.Environment _environment;
 
         private readonly SpotLight3D _window;
+        private readonly WorldEnvironment _world;
         public Aabb Room { get; set; }
 
         /// <summary>From 0 at night to 1 at full day.</summary>
@@ -2012,7 +2080,8 @@ public partial class ProfilesScreen
                 AmbientLightSource = Godot.Environment.AmbientSource.Color, TonemapMode = Godot.Environment.ToneMapper.Filmic,
                 TonemapExposure = 1.05f, SsaoRadius = 1.2f, SsaoIntensity = 2.2f, SsaoPower = 1.6f
             };
-            scene.AddChild(new WorldEnvironment { Name = "ShelfEnvironment", Environment = _environment });
+            _world = new WorldEnvironment { Name = "ShelfEnvironment", Environment = _environment };
+            scene.AddChild(_world);
         }
 
         public void Apply(ShelfPreferences preferences, bool contrast)
@@ -2029,11 +2098,11 @@ public partial class ProfilesScreen
             float intensity = preferences.LightIntensity;
             _lamp.LightColor = warm;
             _lamp.LightEnergy = intensity * (1.05f + 0.35f * day);
-            _lamp.ShadowEnabled = preferences.Shadows;
+            WantShadow(_lamp, preferences.Shadows);
             _sun.Visible = day > 0.05f;
             _sun.LightColor = new Color("fff1dc").Lerp(new Color("ffd9a8"), 1 - day);
             _sun.LightEnergy = 0.8f * day;
-            _sun.ShadowEnabled = preferences.Shadows;
+            WantShadow(_sun, preferences.Shadows);
             // The window's light falls from the right onto the wall and the shelf, longer and warmer in the afternoon.
             _window.Visible = day > 0.05f && !contrast;
             _window.LightColor = _sun.LightColor;
@@ -2049,7 +2118,7 @@ public partial class ProfilesScreen
             _ceiling.Position = Room.GetCenter() with { Y = Room.End.Y - 0.5f, Z = Room.Position.Z + 6f };
             _environment.AmbientLightColor = warm.Lerp(new Color("dfe9ff"), 0.45f * day);
             _environment.AmbientLightEnergy = contrast ? 1 : intensity * (0.55f + 0.07f * day);
-            _environment.SsaoEnabled = preferences.Shadows && !contrast;
+            WantOcclusion(_world, preferences.Shadows && !contrast);
         }
 
         /// <summary>Night until 6:00, dawn until 8:00, day until 18:00, dusk until 20:00.</summary>

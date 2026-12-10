@@ -333,6 +333,13 @@ public partial class ProfilesScreen
             SaveProfileSettings(id, settings => settings with { Display = change(settings.Display) });
             SettingsChanged(view, option);
         }
+        void Graphics(string option, Func<GraphicsPreferences, GraphicsPreferences> change)
+        {
+            var view = View();
+            SaveGraphics(change(CurrentGraphics));
+            SettingsChanged(view, option);
+        }
+        void GraphicsOption(string option, Func<GraphicsPreferences, GraphicsPreferences> change) => Graphics(option, current => change(current).Recomputed());
         SoundPreferences Sound() => _database.GetSoundPreferences(id);
         void SoundChange(string option, Func<SoundPreferences, SoundPreferences> change)
         {
@@ -442,6 +449,29 @@ public partial class ProfilesScreen
                         new("DisplayFps", "stats", T("Límite de fotogramas", "Frame rate limit"), FrameRateName(display.Fps),
                             T("Menos fotogramas gastan menos energía", "Fewer frames use less power"), SettingsStep.Inline,
                             _ => Display("DisplayFps", current => current with { Fps = NextOf(FrameRates, current.Fps) })),
+                        // R17: the graphics profile of this computer and its individual options, applied at once.
+                        new("GraphicsPreset", "stats", T("Calidad gráfica", "Graphics quality"), GraphicsPresetName(CurrentGraphics.Preset),
+                            T("Bajo, medio, alto o ultra: equilibra calidad y rendimiento en este equipo", "Low, medium, high or ultra: balances quality and performance on this computer"),
+                            SettingsStep.Inline, _ => Graphics("GraphicsPreset", NextGraphicsPreset)),
+                        new("GraphicsShadows", "monitor", T("Sombras", "Shadows"), ShadowQualityName(CurrentGraphics.Shadows),
+                            T("Las del Librero y de la inspección de las cajas", "Those of the Shelf and of the box inspection"), SettingsStep.Inline,
+                            _ => GraphicsOption("GraphicsShadows", current => current with { Shadows = NextOf(Enum.GetValues<ShadowQuality>(), current.Shadows) })),
+                        new("GraphicsAntialiasing", "monitor", T("Suavizado de bordes", "Edge smoothing"), AntiAliasingName(CurrentGraphics.AntiAliasing),
+                            T("MSAA es más nítido; FXAA cuesta menos", "MSAA is sharper; FXAA costs less"), SettingsStep.Inline,
+                            _ => GraphicsOption("GraphicsAntialiasing", current => current with { AntiAliasing = NextOf(Enum.GetValues<AntiAliasing>(), current.AntiAliasing) })),
+                        new("GraphicsReflections", "monitor", T("Reflejos", "Reflections"), OnOff(CurrentGraphics.Reflections),
+                            T("El brillo de las cajas al inspeccionarlas", "The shine of the boxes when inspected"), SettingsStep.Inline,
+                            _ => GraphicsOption("GraphicsReflections", current => current with { Reflections = !current.Reflections })),
+                        new("GraphicsOcclusion", "monitor", T("Oclusión ambiental", "Ambient occlusion"), OnOff(CurrentGraphics.AmbientOcclusion),
+                            T("Oscurece rincones y el interior de los estantes", "Darkens corners and the inside of the shelves"), SettingsStep.Inline,
+                            _ => GraphicsOption("GraphicsOcclusion", current => current with { AmbientOcclusion = !current.AmbientOcclusion })),
+                        new("GraphicsAnisotropy", "monitor", T("Filtrado anisotrópico", "Anisotropic filtering"),
+                            CurrentGraphics.Anisotropy == 1 ? T("Desactivado", "Off") : $"{CurrentGraphics.Anisotropy}×",
+                            T("Nitidez de las carátulas vistas en ángulo", "Sharpness of the artwork seen at an angle"), SettingsStep.Inline,
+                            _ => GraphicsOption("GraphicsAnisotropy", current => current with { Anisotropy = NextOf(GraphicsPreferences.Anisotropies, current.Anisotropy) })),
+                        new("GraphicsTextures", "monitor", T("Resolución de las texturas", "Texture resolution"), TextureSizeName(CurrentGraphics.TextureMax),
+                            T("Tamaño máximo de las carátulas en las cajas 3D; menos usa menos memoria de vídeo", "Largest size of the artwork on the 3D boxes; less uses less video memory"),
+                            SettingsStep.Inline, _ => GraphicsOption("GraphicsTextures", current => current with { TextureMax = NextOf(GraphicsPreferences.TextureSizes, current.TextureMax) })),
                         new("UniversalMonitor", "monitor", T("Monitor", "Monitor"), null, T("Pantalla en la que se muestra el launcher", "Screen that shows the launcher"),
                             SettingsStep.Window, row => ShowMonitorChoice(row))
                     ];
@@ -536,7 +566,11 @@ public partial class ProfilesScreen
                     new("StorageOpen", "storage", T("Almacenamiento", "Storage"), null, T("Espacio de recursos, caché y limpieza", "Resource space, cache and cleanup"),
                         SettingsStep.Screen, _ => ShowStorage(Profile())),
                     new("StorageDownloads", "download", T("Descargas", "Downloads"), null, T("Recursos gráficos y otras descargas", "Artwork and other downloads"),
-                        SettingsStep.Screen, _ => ShowDownloads(Profile()))
+                        SettingsStep.Screen, _ => ShowDownloads(Profile())),
+                    // R17: the image cache keeps under this size; the copies used least recently go first.
+                    new("StorageCacheLimit", "storage", T("Tamaño máximo de la caché", "Largest cache size"), $"{CurrentGraphics.CacheMb} MB",
+                        T("Copias reducidas de las imágenes; se vuelven a crear cuando hacen falta", "Reduced copies of the images; they are made again when needed"),
+                        SettingsStep.Inline, _ => Graphics("StorageCacheLimit", current => current with { CacheMb = NextOf(GraphicsPreferences.CacheSizes, current.CacheMb) }))
                 ]),
             new("SettingsWindows", "windows", T("Windows y energía", "Windows and power"),
                 T("Modo consola, inicio con Windows y opciones de energía.", "Console mode, start with Windows and power options."), () =>
@@ -584,10 +618,11 @@ public partial class ProfilesScreen
         indicator.Scope = window.Body;
         long id = profile.Id;
         DisplayPreferences Current() => (_store.ListProfiles().FirstOrDefault(item => item.Id == id) ?? profile).Settings.Display;
+        var quality = new UniversalRow("GraphicsQuality", "stats", T("Calidad gráfica", "Graphics quality"), T("Bajo, medio, alto o ultra", "Low, medium, high or ultra"));
         var fps = new UniversalRow("GraphicsFps", "stats", T("Límite de fotogramas", "Frame rate limit"), T("Menos fotogramas gastan menos energía", "Fewer frames use less power"));
         var motion = new UniversalRow("GraphicsMotion", "resize", T("Reducir movimiento", "Reduce motion"), T("Sin animaciones ni desplazamientos de cámara", "No animations or camera moves"));
         var saver = new UniversalRow("GraphicsLowPower", "sleep", T("Bajo consumo", "Low power"), T("30 FPS y sin animaciones", "30 FPS and no animations"));
-        foreach (var row in new[] { fps, motion, saver })
+        foreach (var row in new[] { quality, fps, motion, saver })
         {
             row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             window.Body.AddChild(row);
@@ -595,6 +630,7 @@ public partial class ProfilesScreen
         void Show()
         {
             var display = Current();
+            quality.Value = GraphicsPresetName(CurrentGraphics.Preset);
             fps.Value = FrameRateName(display.Fps);
             motion.Value = OnOff(display.ReduceMotion);
             saver.Value = display.Fps == 30 && display.ReduceMotion ? OnOff(true) : OnOff(false);
@@ -604,13 +640,18 @@ public partial class ProfilesScreen
             SaveProfileSettings(id, settings => settings with { Display = change(settings.Display) });
             Show();
         }
+        quality.Pressed += () =>
+        {
+            SaveGraphics(NextGraphicsPreset(CurrentGraphics));
+            Show();
+        };
         fps.Pressed += () => Change(display => display with { Fps = NextOf(FrameRates, display.Fps) });
         motion.Pressed += () => Change(display => display with { ReduceMotion = !display.ReduceMotion });
         saver.Pressed += () => Change(display => display.Fps == 30 && display.ReduceMotion
             ? display with { Fps = DisplayPreferences.Default.Fps, ReduceMotion = DisplayPreferences.Default.ReduceMotion }
             : display with { Fps = 30, ReduceMotion = true });
         Show();
-        SetFocusCycle([fps, motion, saver, window.Cancel]);
-        OpenPreferencesDialog(window.Dialog, new Vector2I(560, 400), fps);
+        SetFocusCycle([quality, fps, motion, saver, window.Cancel]);
+        OpenPreferencesDialog(window.Dialog, new Vector2I(560, 470), quality);
     }
 }
