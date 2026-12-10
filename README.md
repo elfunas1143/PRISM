@@ -1,43 +1,63 @@
 # Project Launcher
 
-Launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y ofrece tres interfaces sobre una biblioteca compartida (**Cuadrícula**, **Librero 3D** y **XMB**), con música, vídeos, inspección 3D de cajas, integración con Windows (modo consola, menú universal). El contenido comunitario está suspendido desde el rediseño (ver [docs/redesign/](docs/redesign/)). Está en español e inglés.
+Launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11, pensado para usarse con mando desde el sofá y también con teclado y ratón. Reúne los juegos de tus tiendas, emuladores y aplicaciones en una biblioteca compartida por tres interfaces. Está en español e inglés.
 
-*A game and media launcher for Windows 10/11 with three interfaces over one library. User guide in English: [docs/USER_GUIDE.en.md](docs/USER_GUIDE.en.md).*
+*A controller-first game and media launcher for Windows 10/11 with three interfaces over one library. User guide in English: [docs/USER_GUIDE.en.md](docs/USER_GUIDE.en.md).*
 
-## Usarlo
+## Funcionalidades
 
-- **Instalador:** `ProjectLauncher-Setup-<versión>.exe` instala para tu usuario, sin administrador. Actualizar conserva tus datos y desinstalar pregunta si quieres borrarlos.
-- **Portable:** descomprime la carpeta y abre `ProjectLauncher.exe`.
-- **Datos:** la versión portable guarda sus datos en `data`, junto al ejecutable; la instalada, en `%LOCALAPPDATA%\Project Launcher` (desde R2, ver [docs/redesign/R2.md](docs/redesign/R2.md)). Las compilaciones de desarrollo (`build/`) usan la carpeta persistente `user-data/` de la raíz del repositorio, fuera de Git (ver [docs/redesign/R1.md](docs/redesign/R1.md)).
-- **Guía de usuario:** [docs/USER_GUIDE.md](docs/USER_GUIDE.md). Se incluye también junto al ejecutable como `GUIA_DE_USUARIO.md`.
-- **Licencias:** los avisos de terceros están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y en `licenses/`. También se ven en *Menú universal › Usuario y configuración › Sistema › Acerca de*.
-- **Licencia propia:** la licencia del código de Project Launcher y su publicación están pendientes de decisión (ver [TECHNICAL_PENDING](docs/TECHNICAL_PENDING.md)).
+- **Tres interfaces a pantalla completa:**
+  - **Cuadrícula**, inspirada en iiSU y Cocoon;
+  - **Librero 3D**, una colección física en una habitación con vinilos, tornamesa y televisor;
+  - **XMB**, fiel a la de PlayStation 3.
+- **Biblioteca:**
+  - importa juegos de Steam y Epic, juegos y aplicaciones propios y emuladores;
+  - colecciones, carpetas, favoritos y metadatos;
+  - estadísticas de juego.
+- **Cajas, discos, cartuchos y manuales en 3D:** inspección y lectura de manuales PDF.
+- **Administrador de recursos gráficos:** portadas, logotipos, fondos y etiquetas obtenidos de varios proveedores.
+- **Música:**
+  - biblioteca local y de YouTube;
+  - bandas sonoras por juego, playlists;
+  - reproductor y visualizadores.
+- **Vídeo:** tráilers en el televisor del Librero, en la Cuadrícula y en la XMB.
+- **Menú universal:**
+  - incluye buscador, teclado virtual, descargas, almacenamiento, perfiles con avatar, asistente inicial y tutoriales;
+  - integración con Windows: modo consola, audio, monitores y energía;
+  - respaldos.
 
-## Desarrollo en Windows x64
+## Requisitos
 
-Los scripts usan PowerShell y guardan herramientas y dependencias en `.tools/`; no usan un `dotnet` ni un Godot del sistema.
+- Windows 10 1809 o posterior, o Windows 11, de 64 bits.
+- GPU compatible con Vulkan o Direct3D 12. Si no la tiene, se puede usar OpenGL.
+
+## Instalación y ejecución
+
+- **Portable:** abre `ProjectLauncher.exe`. Los datos se guardan en la carpeta `data`, junto al ejecutable.
+- **Instalador:** `ProjectLauncher-Setup-<versión>.exe` instala el programa para tu usuario, sin permisos de administrador. Los datos van a `%LOCALAPPDATA%\Project Launcher`. Al actualizar se conservan, y al desinstalar se pregunta si se borran.
+- **Guía de usuario:** [docs/USER_GUIDE.md](docs/USER_GUIDE.md). También se incluye junto al ejecutable.
+
+## Compilación (Windows x64)
+
+Los scripts descargan y fijan sus herramientas en `.tools/`, así que no necesitan un `dotnet` ni un Godot instalados en el sistema. Ejecútalos con `powershell -NoProfile -ExecutionPolicy Bypass -File …`:
 
 | Script | Función |
 | --- | --- |
-| `scripts/Setup.ps1` | Descarga y verifica el SDK de .NET y Godot .NET (`-ExportTemplates`: plantillas; `-Installer`: Inno Setup) |
-| `scripts/Build.ps1 -Restore` | Restaura las dependencias fijadas y compila |
-| `scripts/Test.ps1 -Desktop` | Pruebas .NET y regresión con mando sin ventana y con ventana, y comprobación de Windows |
-| `scripts/Package.ps1` | Exporta y prueba la versión portable en `build/portable-*` (con avisos, licencias, guías y paquete oficial) |
-| `scripts/Installer.ps1` | Compila el instalador por usuario a partir del portable más reciente |
-| `scripts/InstallerTest.ps1` | Prueba real del instalador: instalar, arrancar, actualizar y desinstalar |
-| `scripts/Benchmark.ps1` | Mide el rendimiento con bibliotecas sintéticas (por defecto, 500 y 5000 juegos) |
-| `scripts/GridGallery.ps1` | Genera las capturas de la Cuadrícula en `docs/redesign/screenshots/R3` con una biblioteca de prueba aislada |
-| `scripts/ConsoleLive.ps1 -Portable <exe>` | Prueba real del modo consola con la barra de tareas |
-| `scripts/YouTubeLive.ps1` | Prueba real de YouTube (música y vídeo) |
-| `scripts/Run.ps1` | Abre el proyecto (`-Compatibility`: OpenGL; `-Diagnostic`: escena 3D de diagnóstico) |
-| `scripts/Diagnose.ps1` | Muestra las versiones detectadas y la arquitectura |
+| `scripts/Setup.ps1` | Descarga y verifica el SDK de .NET y Godot .NET. Con `-ExportTemplates`, las plantillas de exportación; con `-Installer`, Inno Setup. |
+| `scripts/Build.ps1 -Restore` | Restaura las dependencias y compila. |
+| `scripts/Run.ps1` | Abre el proyecto. Con `-Compatibility` usa OpenGL. |
+| `scripts/Test.ps1` | Pruebas automáticas (ver [docs/TESTING.md](docs/TESTING.md)). |
+| `scripts/Package.ps1` | Crea y comprueba el portable en `build/portable-*`. |
+| `scripts/Installer.ps1` | Compila el instalador a partir del último portable. |
 
-## Documentación
+Las compilaciones de desarrollo guardan los datos en `user-data/`, en la raíz del repositorio y fuera de Git.
 
-- **Alcance y reglas:** PROJECT, REQUIREMENTS y DECISIONS.
-- **Interfaces:** INTERFACE_GRID, INTERFACE_SHELF e INTERFACE_XMB.
-- **Contenido:** LIBRARY, MODELS_3D, MULTIMEDIA, MUSIC_LIBRARY y VIDEO_PLAYER.
-- **Integración y diseño técnico:** WINDOWS, ARCHITECTURE, COMMUNITY_CONTENT y DEPENDENCIES.
-- **Ejecución y seguimiento:** ROADMAP, PHASE_0 a PHASE_12, TESTING, PROGRESS y TECHNICAL_PENDING.
+## Tecnologías
 
-Todos están en `docs/`. [AGENTS.md](AGENTS.md) rige el trabajo de los agentes (Codex y Claude Code), y [HANDOFF](docs/HANDOFF.md) indica dónde retomarlo.
+Godot 4.6.3 .NET (C# sobre .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. yt-dlp y Deno se descargan cuando hacen falta.
+
+## Licencias y documentación
+
+- **Licencias de terceros:** [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y la carpeta `licenses/`. En el programa, en *Ajustes › Sistema › Acerca de*.
+- **Licencia propia y publicación:** todavía sin decidir ([docs/LICENSING.md](docs/LICENSING.md)).
+- **Documentación técnica:** [AGENTS.md](AGENTS.md) explica cómo se trabaja en el proyecto y enlaza el resto de documentos de `docs/`.

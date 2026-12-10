@@ -3,7 +3,7 @@ using ProjectLauncher.Core;
 
 /// <summary>
 /// Shared 3D inspection: one viewer for the details screen and the three interfaces. The model is built
-/// procedurally from the physical format contract (docs/MODELS_3D.md): one unit is 100 mm, the origin is the centre
+/// procedurally from the physical format contract (docs/ARCHITECTURE.md): one unit is 100 mm, the origin is the centre
 /// of the closed model, the front faces +Z and the spine is on -X.
 /// </summary>
 public partial class ProfilesScreen
@@ -1126,7 +1126,7 @@ public partial class ProfilesScreen
     ];
 
     /// <summary>
-    /// Loads the GLB/glTF model of a format when one exists and meets the contract in docs/PHASE_5.md: the pivot of its
+    /// Loads the GLB/glTF model of a format when one exists and meets the contract in docs/ARCHITECTURE.md: the pivot of its
     /// template, a node per medium the format holds, and closed outer dimensions within 15% of the real ones. Any
     /// other file is ignored and the procedural model is used.
     /// </summary>

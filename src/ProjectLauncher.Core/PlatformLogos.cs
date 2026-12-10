@@ -13,7 +13,7 @@ public sealed record PlatformLogo(string File, string License, string[] Aliases)
 /// The original platform logos the XMB uses as category icons (R6-03). The user authorised them for their personal
 /// installation (P-PLAN-03): they are downloaded on request from Wikimedia Commons into the user's data and never ship
 /// with the program. Commons marks most of them as public domain (too simple for copyright), but they remain
-/// trademarks of their owners; see docs/redesign/LICENSING.md before any public distribution.
+/// trademarks of their owners; see docs/LICENSING.md before any public distribution.
 /// </summary>
 public static class PlatformLogos
 {

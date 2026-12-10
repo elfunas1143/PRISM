@@ -25,7 +25,7 @@
 # desechable build/physical-gallery-*, y el modo --physical-gallery se niega a ejecutarse con otra carpeta de datos.
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
-if (!$Output) { $Output = Join-Path $ProjectRoot $(if ($Set -eq 'ps1') { 'docs/redesign/screenshots/R4.2-PS1' } elseif ($Set -eq 'formats') { 'docs/redesign/screenshots/R4.2-formats' } elseif ($Set -eq 'shelf') { 'docs/redesign/screenshots/R5' } elseif ($Set -eq 'xmb') { 'docs/redesign/screenshots/R6' } elseif ($Set -eq 'resources') { 'docs/redesign/screenshots/R7' } elseif ($Set -eq 'music') { 'docs/redesign/screenshots/R8' } elseif ($Set -eq 'records') { 'docs/redesign/screenshots/R9' } elseif ($Set -eq 'xmbmusic') { 'docs/redesign/screenshots/R10' } elseif ($Set -eq 'tv') { 'docs/redesign/screenshots/R11' } elseif ($Set -eq 'settings') { 'docs/redesign/screenshots/R12' } elseif ($Set -eq 'library') { 'docs/redesign/screenshots/R13' } elseif ($Set -eq 'downloads') { 'docs/redesign/screenshots/R14' } elseif ($Set -eq 'profiles') { 'docs/redesign/screenshots/R15' } elseif ($Set -eq 'sounds') { 'docs/redesign/screenshots/R16' } elseif ($Set -eq 'graphics') { 'docs/redesign/screenshots/R17' } elseif ($Set -eq 'final') { 'docs/redesign/screenshots/R18' } else { 'docs/redesign/screenshots/R4.1' }) }
+if (!$Output) { $Output = Join-Path $ProjectRoot "build/screenshots/$(if ($Set) { $Set } else { 'physical' })" }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $art = Join-Path $BuildRoot 'grid-gallery-art'
 if (!(Test-Path -LiteralPath (Join-Path $art '1145360/capsule.jpg'))) {

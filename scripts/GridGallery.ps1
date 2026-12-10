@@ -9,7 +9,7 @@ param(
 # desechable build/grid-gallery-*, y el modo --grid-gallery se niega a ejecutarse con otra carpeta de datos.
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
-if (!$Output) { $Output = Join-Path $ProjectRoot 'docs/redesign/screenshots/R3' }
+if (!$Output) { $Output = Join-Path $ProjectRoot 'build/screenshots/grid' }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $art = Join-Path $BuildRoot 'grid-gallery-art'
 New-Item -ItemType Directory -Force $art | Out-Null

@@ -26,7 +26,7 @@ function Test-Controller([switch]$Windowed) {
         }
         if ($code -eq -1073740791) {
             # 0xC0000409 después de completar toda la prueba: el controlador gráfico AMD (amdxx64.dll) falla al cerrar
-            # el proceso desde el 2026-12-07, también en el commit 9fa358a sin cambios. Ver docs/TECHNICAL_PENDING.md.
+            # el proceso desde el 2026-12-07, también en el commit 9fa358a sin cambios. Ver P-R0-05 en docs/PENDING.md.
             Write-Warning "La prueba de mando terminó correctamente, pero Godot se cerró con 0xC0000409 al salir (fallo conocido del controlador gráfico)."
         } elseif ($code -ne 0) {
             throw "Godot terminó con código $code."

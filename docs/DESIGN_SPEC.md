@@ -1,0 +1,161 @@
+# Especificación de diseño vigente
+
+Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organizadas por sistema. Es la referencia para que una corrección no contradiga lo ya decidido. **No describe el estado de implementación** (ver [PROJECT_STATUS.md](PROJECT_STATUS.md) y [PENDING.md](PENDING.md)).
+
+- Las marcas **(U)** son decisiones del usuario; **(T)**, decisiones técnicas tomadas dentro de la especificación, que el usuario puede cambiar. Entre paréntesis va el identificador original (D-…, R<n>-…) para buscar el detalle en el [archivo histórico](archive/INDEX.md).
+- **Prevalencia:** una instrucción nueva del usuario sustituye a lo escrito aquí. Al aplicarla, actualiza este documento (cambia la regla y anota la fecha) en lugar de añadir una excepción.
+
+## Principios generales (U)
+
+- Las tres interfaces (Cuadrícula, Librero 3D, XMB) ocupan toda la ventana, sin recuadros grises, márgenes genéricos ni barra superior de navegación (D-R1-03). Cada una tiene su propia identidad visual, navegación, animaciones y sonidos.
+- Comparten datos y sistemas: biblioteca, metadatos, proveedores, ejecución, emuladores, música, tráilers, descargas, almacenamiento, estadísticas, configuración y recursos.
+- Componentes universales, iguales en las tres: menú universal, configuración, opciones del juego, buscador, teclado virtual, administrador de recursos, descargas, confirmaciones, estadísticas y perfiles.
+- Todo se usa con mando, teclado y ratón. Indicaciones de controles permanentes, discretas, contextuales (solo del contexto activo) y con el estilo de cada interfaz.
+- No se eliminan funcionalidades para simplificar. Español e inglés en todo texto visible. Windows 10 (1809+) y 11. El usuario nunca reconstruye su biblioteca ni reconfigura por un cambio.
+- Resoluciones de 720p a 4K, ultrapanorámicas, ventana redimensionable, pantalla completa y sin bordes, con escalado automático.
+- Confirmar lanza el juego directamente en las tres interfaces; la ficha se abre con su propio botón.
+- Un juego no instalado se atenúa y muestra icono de descarga.
+- Cambio de interfaz desde el menú universal, instantáneo, sin reiniciar y conservando música, descargas y ajustes; vuelve al inicio de la nueva interfaz (R16). Al volver de un juego se conservan interfaz y selección.
+- **Suspendidos (U, D-R0-01, D-R0-02):** contenido comunitario (accesos, opciones y procesos ocultos; el código se conserva) y monitorización de rendimiento para el usuario. La importación manual de recursos propios sí se mantiene. No reactivar sin decisión expresa.
+
+## Controles (U, D-R1-02, D-R2-07)
+
+| Acción | Xbox | PlayStation | Teclado |
+| --- | --- | --- | --- |
+| Ejecutar | A | Cruz | Enter |
+| Inspeccionar | X | Cuadrado | I |
+| Opciones del juego | Y | Triángulo | O |
+| Buscador | View | Share / Create | F3 |
+| Menú universal | Menu | Options | F6 (F1 y F2 como alternativos) |
+| Regresar o cancelar | B | Círculo | Esc |
+
+- Símbolos según el dispositivo; asignaciones personalizables; no actúan mientras se escribe ni provocan doble acción bajo una ventana; las no aplicables se desactivan.
+- Regresar en el nivel principal de una interfaz no hace nada; en los demás contextos regresa un nivel (D-R2-04).
+- En la XMB, Triángulo abre el menú lateral de PS3 (D-R6-05).
+
+## Menú universal y ventanas (U, R2, D-R2-10)
+
+- Identidad inspirada en PS5, idéntica sobre las tres interfaces: oscura, transparencias moderadas, bordes redondeados, iconos con texto, selección clara; sin aspecto de Godot ni emojis como iconos.
+- Panel lateral derecho del 35 % del ancho a toda la altura; se desliza desde la derecha. Fondo **poco** desenfocado y oscurecido, para que la interfaz siga reconocible. Textos e iconos algo mayores pensando en un televisor. Engranaje para la configuración.
+- Once secciones en orden: Cambiar de interfaz, Biblioteca de juegos, Música, Buscar, Opciones de interfaz, Usuario y configuración, Aplicaciones, Ajustes rápidos (audio, monitor, rendimiento, Windows), Descargas, Ir al escritorio, Salir y energía. Submenús en el mismo panel con pila y selección restaurada. La música y las animaciones siguen; la entrada va solo al menú. No existe «Perfiles locales» y no debe volver (D-R2-03).
+- Ventanas: comunes, ajustadas al contenido, anidables, centradas; solo la activa se ve activa (las de debajo se atenúan y conservan su estado). Acciones destructivas con Cancelar por defecto y protección frente a pulsaciones residuales. Los avisos muestran detalles técnicos solo a petición. Confirmaciones y avisos nuevos con `ShowConfirm` / `ShowNotice`.
+- Animaciones: menú 250 ms al abrir y 200 al cerrar; submenú 150; ventanas 180/150 con fundido; selección 100; interrumpibles y con movimiento reducido.
+- Opciones del juego: ventana centrada con encabezado (imagen, nombre, plataforma, tienda, estado) y solo acciones del juego (D-R2-06); «Organizar videojuego» para todos los compatibles.
+- Explorador de archivos propio con mando para respaldos, biblioteca y avatar; Atrás sube un nivel; no se usan los selectores de Godot (D-R18-01).
+
+## Configuración (R12)
+
+- Pantalla completa inspirada en PS5: categorías a la izquierda, opciones con valor y descripción breve a la derecha (U). «Usuario y configuración» y F1 la abren (T, D-R12-01). Valores simples se cambian en el sitio (T).
+- Opciones específicas del juego en ventanas centradas; confirmaciones pequeñas y centradas; opciones de energía en el menú; ajustes rápidos de audio, rendimiento y monitor (U).
+- Las opciones de cada interfaz se abren en el menú universal sobre la interfaz a la que afectan (T, D-R12-03).
+- Opciones del contenido comunitario completamente ocultas (U). No eliminar configuraciones funcionales.
+
+## Cuadrícula (iiSU y Cocoon Frontend; R3)
+
+- Referencia principal iiSU, complementaria Cocoon. Distribución A: presentación superior de altura ajustable (imagen panorámica, logotipo, nombre, metadatos) + cuadrícula; B: cuadrícula completa con el nombre discreto del seleccionado.
+- Iconos cuadrados redondeados (imagen completa o logotipo sobre color, degradado o imagen), configurables por juego, sin deformar, sin nombres permanentes; marcador cuidado si falta arte. Cinco tamaños; widgets de varias celdas.
+- Navegación horizontal, vertical o por páginas; selección siempre visible con contorno luminoso animado; repetición al mantener. En horizontal se ordena por columnas (T, D-R3-05).
+- Fondo: color, degradado, imagen propia o del juego; por defecto degradado claro «Nube» con trama de puntos (T, D-R3-02).
+- Organización: juegos mezclados, ordenación, orden manual, colecciones, carpetas (miniaturas, imagen o aspecto de consola; apertura expandida, en ventana o a pantalla completa), favoritos, filtros y huecos deliberados persistentes. Modo de edición visualmente distinto.
+- Indicadores de favorito, instalación y progreso. Tráilers en la presentación, en ventana o a pantalla completa; nunca automáticos. Transición de ejecución con logotipo. Sonidos inspirados en consolas portátiles.
+
+## Librero 3D (R5)
+
+- Habitación prediseñada (cuatro presets; por defecto «estudio del coleccionista», nogal oscuro y pared verde botella, T), personalizable en materiales, colores y texturas; pósteres y pegatinas; luz natural simulada **sin ventanas visibles y sin ciclo día/noche** (U). No debe parecer un escenario vacío ni una demo técnica.
+- Un librero grande de madera oscura; una fila por consola o colección; se extiende en horizontal. Cajas juntas **mostrando solo los lomos**; huecos vacíos. Cada estante con **placa metálica con nombre y logotipo**. Juegos, colecciones y estantes se pueden mover. Tarjetas sin lomo físico se muestran de frente.
+- Cámara frontal recta centrada en el juego, desplazamientos suaves, tres zooms; sin exploración libre: se pasa de un mueble a otro con desplazamientos de cámara. Perspectiva con FOV estrecho de 26° (T).
+- La caja seleccionada sale **completamente** del estante y flota delante, con panel flotante (nombre, plataforma, año, valoración, estado). Ejecutar con fundido a negro.
+- Espacios para el mueble musical y el televisor. Sonido de selección discreto; sin ambiente sonoro.
+
+## XMB (fiel a PS3; R6, R10)
+
+- Fondo de ondas animado de color personalizable; el color cambia según el mes y se oscurece de noche (T, D-R6-01); temas prediseñados y personalizados. Sin botones rectangulares, tarjetas ni paneles innecesarios.
+- Categorías horizontales por plataforma o colección con **logotipos originales** de las consolas (U, autorizados para uso personal; no sustituirlos por texto). Solo se ven los iconos de las categorías no seleccionadas. Selección fija mientras se desplazan los elementos.
+- Reloj y fecha arriba a la derecha; controles abajo. Sonidos clásicos de PS3 (U, D-PLAN-02; el usuario los importa, mientras tanto tonos propios).
+- Tras 3 s sobre un juego: fondo, logotipo, caja 3D girando a la derecha, datos y música asociada. Animación de lanzamiento inspirada en PS3 y selección conservada al volver.
+- Música: una categoría «Música» con carpetas Bandas sonoras, Álbumes y Playlists (T, D-R10-01). Reproductor musical de PS3 sobre el visualizador (T, D-R10-03). Visualizadores inspirados en PS3 y reproductores de los 2000, elegibles o alternos, **exclusivos de la XMB** (U).
+- Tráilers como fondo de la interfaz, con pantalla completa.
+
+## Cajas, discos, cartuchos y manuales (R4)
+
+- Objetos realistas estilizados, proporciones y materiales convincentes; reutilización y rendimiento antes que detalle milimétrico. Mismo modelo cuando la diferencia física es pequeña; color, transparencia o arte por materiales (U). Mismos modelos en las tres interfaces.
+- PlayStation 1: solo jewel NTSC estándar, jewel multidisco y long box (cartón con la jewel dentro); sin modelo PAL (U, D-R4.2-01). Se retiró la caja europea de DS; se conserva la japonesa de GameCube.
+- Disco universal de 120 mm (CD, DVD, Blu-ray; PS1 con reverso negro); dos manuales universales (cuadrado y rectangular); sin manuales ficticios (U).
+- **Extracción universal (U, D-R4.2-02):** el objeto sale, la caja se desliza a la izquierda hasta desaparecer, el objeto queda en el centro y se inspecciona libremente; al guardar, la caja vuelve. Sin intersecciones visibles.
+- La portada de la caja es independiente del manual; el manual es otro objeto con su propio recurso (U, D-R4.2-06). Arte recortado al centro, nunca estirado. Portada provisional con nombre y consola si falta arte. Recursos independientes por disco en multidisco (U).
+- Inspección a pantalla completa sobre la interfaz desenfocada, suelo con reflejo discreto, luz de estudio fija, panel de información plegable, lector de manual a doble página con paso animado.
+- Medidas físicas clasificadas como verificadas, aproximadas o personalizadas, con su fuente; nunca marcar como verificada una aproximada.
+
+## Biblioteca musical (R8)
+
+- Álbumes y bandas sonoras separados; portadas cuadradas con álbum y artista debajo; álbum abierto con portada grande y lista. Barra inferior y reproductor a pantalla completa con colores de la portada.
+- Favoritos y playlists con imagen propia o generada; playlists automáticas «Canciones favoritas» y «Descargadas» (U, 2026-12-10). Indicadores offline. **Sin letras.**
+- La música continúa al volver a los juegos; aviso temporal al cambiar de canción; controles básicos en el menú universal.
+- Al buscar la banda sonora de un juego, el usuario elige entre varios resultados.
+
+## Vinilos y tornamesa (R9)
+
+- Mueble combinado para vinilos y tornamesa, personalizable; álbumes y bandas sonoras separados; se ven los lomos. El vinilo elegido sale y flota; inspección con rotación libre y posiciones fijas.
+- Colores originales del vinilo si hay recurso; si no, generado con la paleta de la portada (T, D-R9-03). Nunca se sustituye por CD.
+- Varias tornamesas (clásica, DJ, retro; T). Colocación animada, brazo y aguja, disco girando. Cámara superior inclinada y panel con álbum y canciones. Cambiar de canción es inmediato; cambiar de álbum anima el cambio de vinilo. La animación nunca retrasa la música. La música sigue al salir.
+
+## Televisor y tráilers (R11)
+
+- Librero: CRT panorámico 16:9 por defecto sobre mueble bajo de madera; otros modelos (CRT 4:3, CRT con mueble, LCD, OLED). Apagado sin uso; encendido y apagado realistas según el tipo; **sin sonidos artificiales**. Cámara se acerca al TV; opción de ampliar a toda la ventana. Efectos CRT y modernos configurables y relación de aspecto configurable; la luz de la habitación no cambia; audio sin distorsión. Panel junto al TV; controles que se ocultan tras unos segundos.
+- Comunes: tráilers desde las opciones del juego, **nunca automáticos al seleccionar**; miniaturas, título y duración; varios por juego; la música se pausa y se reanuda al terminar; al terminar se queda en el reproductor; indicadores discretos de carga y descarga.
+
+## Administrador de recursos gráficos (R7)
+
+- Diseño moderno inspirado en PS5; resultados en cuadrículas con ampliación y vista previa; pestañas por tipo de recurso adaptadas al modelo físico; comparación actual/nuevo con confirmación antes de reemplazar; importación local.
+- Formato físico por juego, variantes regionales y ediciones especiales, modelos personalizados. Un juego puede presentarse en el estante de otra plataforma sin cambiar su plataforma real ni su ejecución (T, D-R7-05). Portada y manual separados.
+- Proveedores con prioridad, credenciales configurables (sin pedirlas al usuario) y búsqueda manual. No se fingen integraciones que requieren credenciales no disponibles. The Cover Project descartado (U). Bing Imágenes por excepción de uso personal (U, D-R7-07).
+
+## Buscador y teclado virtual (R13)
+
+- Buscador en ventana centrada sobre la interfaz, resultados en cuadrículas de imágenes separados en juegos, música y aplicaciones; acceso desde el menú y con su botón. Elegir un juego lo selecciona en la interfaz (T, D-R13-01).
+- Teclado inspirado en PS5, QWERTY, ventana centrada, completo con mando y compatible con teclado físico y ratón; uno solo para todo el programa.
+
+## Biblioteca y gestión (R13)
+
+- Acceso desde el menú universal; vistas de lista y cuadrícula; edición masiva en pantalla propia; caja 3D junto a la información en la ficha; edición de metadatos con pestañas; integración del administrador de recursos. Iconos originales de las aplicaciones externas (iconos del shell de Windows).
+
+## Descargas, almacenamiento y estadísticas (R14)
+
+- Descargas en tarjetas con imagen, barra, porcentaje, velocidad y tiempo restante **medidos** (nunca estimados sin datos); cancelar y reintentar; activas, pendientes, completadas y fallidas diferenciadas. Un solo administrador.
+- Almacenamiento con gráficas por tipo y listas detalladas; resalta lo que ocupa mucho; conserva caché, limpieza y deduplicación.
+- Estadísticas de juegos y música separadas, solo con lo registrado.
+
+## Perfiles, asistente y tutoriales (R15)
+
+- Selector inspirado en PlayStation **mostrado siempre al iniciar**, también con un solo perfil (U); nombre y avatar; avatares predeterminados y propios. Biblioteca compartida, ajustes individuales.
+- Asistente: pantallas completas minimalistas con barra de progreso; tarjetas grandes con vista previa para elegir interfaces habilitadas; restaurar respaldo y repetirlo desde Ajustes.
+- Tutoriales interactivos por interfaz, adaptados al dispositivo, que esperan la acción real y nunca inician un juego.
+
+## Animaciones (R16)
+
+- Arranque: logotipo sobre negro de 1–2 s sin esperas artificiales ni sonido; entrada con fundido desde negro. Cierre del launcher con fundido a negro. Regreso instantáneo tras cerrar un juego.
+- Velocidad moderada; menú desde la derecha; ventanas y confirmaciones con fundido; buscador y teclado centrados; fundido cruzado entre juegos y música; indicadores discretos de carga y huecos mientras cargan recursos; altas y bajas al instante. Animaciones interrumpibles, aceleradas en navegación rápida, con movimiento reducido.
+
+## Sonidos (R16)
+
+- Cuadrícula: inspirados en portátiles; Librero: selección discreta; XMB: PS3; menú y ventanas: los de la interfaz activa. Errores discretos. **Sin sonido en notificaciones ni ambiente en la habitación.**
+- Música ambiental distinta por interfaz; una fuente a la vez: juego > tráiler > música > ambiental (T, D-R16-01). Volumen independiente por categoría; paquetes de sonidos prediseñados y personalizados.
+
+## Notificaciones (R16)
+
+- Tarjetas pequeñas arriba a la derecha con icono y texto, 5 s, sin historial; ninguna mientras se juega. Errores importantes en ventanas sencillas con explicación clara. Pantallas vacías adaptadas a cada interfaz.
+
+## Gráficos y rendimiento (R17)
+
+- Resolución nativa hasta 4K, 60 FPS por defecto; perfiles bajo, medio, alto y ultra por equipo, aplicados al momento (T, D-R17-01). **Sin HDR, FSR, resolución dinámica, bloom ni monitor de rendimiento** (U).
+- Recursos bajo demanda, caché limitada, sin fugas; suspensión del renderizado mientras se juega. Solo se presentan mediciones reales.
+
+## Personalización
+
+- Temas y fondos de cada interfaz (Cuadrícula: color, degradado, imagen; XMB: temas y color de ondas; Librero: presets, materiales, pósteres, logotipos de estante); iconos y arte por juego; modelos GLB propios (contrato en [ARCHITECTURE.md](ARCHITECTURE.md)); avatares; paquetes de sonidos; reasignación de controles.
+
+## Excepciones de uso personal (U)
+
+- **YouTube (2026-12-07):** streaming sin reproductor visible y descargas con yt-dlp para uso personal; sin credenciales, cookies ni vías para eludir restricciones. Reevaluar antes de distribuir.
+- **Bing Imágenes (2026-12-10):** lectura de resultados con agente honesto, sin cookies ni reintentos; si pide verificación, se detiene. No autoriza eludir otras protecciones.
+- **Logotipos y sonidos originales de PlayStation y consolas:** autorizados para la instalación personal; revisar en [LICENSING.md](LICENSING.md) antes de publicar.

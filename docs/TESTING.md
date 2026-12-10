@@ -1,15 +1,65 @@
-# Criterios de aceptación
-Matrices por fase: [Fase 0](PHASE_0.md), [Fase 1](PHASE_1.md), [Fase 2](PHASE_2.md), [Fase 3](PHASE_3.md).
-Cada requisito debe vincularse a una tarea y prueba o evidencia manual. Codex debe ampliar matriz trazable con IDs estables antes de implementar cada fase. Ejecutar build y pruebas relevantes, registrar comando, resultado y limitaciones. No inventar pruebas visuales/hardware.
-- Biblioteca: importar versiones separadas, confirmar coincidencias, preservar edición manual, conservar registros ausentes, instalación/tienda, filtros y estadísticas; probar offline y fallos de API.
-- Datos: deduplicar, no borrar recursos referenciados, restaurar respaldo, migrar sin pérdida, mover carpeta, reanudar cola, separar perfiles.
-- Controles: completar asistente, editar, navegar, inspeccionar y lanzar solo con mando; teclado/ratón, desconexión, símbolos, accesibilidad, cambio de monitor.
-- Grid: huecos libres, carpetas popup/fullscreen, tres modos de scroll, widgets e imágenes/GIF, división ajustable.
-- Librero: filas de longitudes físicas distintas, ancho común, extremos visibles, base decorativa, cámara limitada, selección sobresaliente, lanzamiento por contenido, formatos diferentes con dimensiones correctas.
-- XMB: navegación circular, temporizador 3 s con cancelación, fondo/música correctos, rotación detenida en inspección, lanzamiento directo.
-- 3D: modelos equivalentes reutilizados, formatos distintos separados, abrir/extraer, todos los discos, manuales, superficies vacías, folleto con metadatos y código decorativo.
-- Música: categorías y estadísticas separadas incluso playlist mixta, reclasificación, arte fallback sin CD en vinilo, un vinilo multidisco, animación, inspección simultánea, prioridad de audio, visualizadores.
-- Video: excluir gameplays, varios por juego, no autoplay, pausa/reanudación música, retorno selección, TV/fullscreen, fuentes locales y autorizadas.
-- Windows: restauración escritorio normal y ante fallo, permisos mínimos, audio, salida segura, suspensión render y retorno al juego, actualizaciones verificadas.
-- Seguridad: paquetes maliciosos, traversal, límites de descompresión, secretos no logueados, actualizaciones manipuladas, operaciones destructivas confirmadas.
-- Rendimiento: bibliotecas sintéticas grandes, medir FPS/RAM/CPU/GPU, latencia y carga; probar resolución y hardware representativos. No afirmar objetivos alcanzados sin medición.
+# Pruebas
+
+Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<Script>.ps1` (la política del sistema bloquea los scripts). Redirige la salida desde fuera de PowerShell (`> log 2>&1` en bash), no dentro: una redirección interna convierte los avisos de Godot en errores.
+
+## Reglas
+
+- **Corrección pequeña:** `Build.ps1` + `Test.ps1 -Filter "FullyQualifiedName~<Clase>|…"` (incluye la regresión con mando sin ventana; añade `-NoController` si el cambio no toca la interfaz). Añade una prueba de regresión cuando sea razonable.
+- **Cambio en sistemas compartidos** (`ProfilesScreen.cs`, `WindowLayer`, estilos, `LauncherDatabase`, migraciones, entrada): amplía a las clases relacionadas y, si hay riesgo real, a la batería .NET completa (`Test.ps1` sin filtro).
+- `Test.ps1 -Desktop` (ventana real, Windows y WebView2), la batería completa, `InstallerTest.ps1`, `YouTubeLive.ps1`, `ProvidersLive.ps1` y `Benchmark.ps1` **solo si el usuario lo pide** o si la corrección afecta directamente a lo que comprueban (D-PLAN-03).
+- Portable (`Package.ps1`) una vez al final de un conjunto de correcciones, no por cada cambio.
+- Capturas solo para cambios visuales: 1–2 normalmente, máximo 5 por conjunto.
+- **Nunca** presentes una prueba simulada (sin ventana, proveedor falso, mando simulado) como prueba real. El informe dice qué se ejecutó y qué no.
+- Las pruebas exigen `PROJECT_LAUNCHER_DATA` apuntando a una carpeta temporal (los scripts la crean en `build/`); se niegan a abrir `user-data`. No ejecutes dos instancias sobre `user-data`.
+
+## Órdenes
+
+| Orden | Qué hace |
+| --- | --- |
+| `Build.ps1 [-Restore]` | Compila la solución (con `-Restore`, restaura los paquetes fijados). |
+| `Test.ps1 -Filter "FullyQualifiedName~ShelfTests\|FullyQualifiedName~XmbTests"` | Pruebas .NET que cumplen la expresión de filtro de `dotnet test` (se le añade `Category!=Live`) y la regresión con mando sin ventana. |
+| `Test.ps1 -NoController` | Solo las pruebas .NET. |
+| `Test.ps1` | Batería .NET completa (excepto `Category=Live`) y regresión sin ventana. |
+| `Test.ps1 -Desktop` | Además, regresión en ventana real y comprobación de Windows y WebView2 (`tools/WindowsProbe`). `-ControllerTimeoutMinutes` (30 por defecto) corta un bloqueo. |
+| `Package.ps1` | Exporta el portable a `build/portable-<hash>` y lo comprueba: arranque, motor y regresión con mando sobre el propio ejecutable. |
+| `Installer.ps1` / `InstallerTest.ps1` | Compila el instalador y lo instala, actualiza y desinstala **de verdad** para el usuario. |
+| `YouTubeLive.ps1` | Música y vídeo contra YouTube real (contenido CC BY). |
+| `ProvidersLive.ps1 [-Filter X]` | Pruebas `Category=Live` contra Commons, MusicBrainz/CAA, LaunchBox (descarga ~110 MB), Bing y respuestas sin clave de SteamGridDB, Discogs y ScreenScraper. |
+| `ConsoleLive.ps1 -Portable <exe>` | Modo consola real (oculta la barra de tareas). |
+| `Benchmark.ps1` | Rendimiento con bibliotecas sintéticas de 500 y 5000 juegos; informe en `build/benchmark-*.json` (referencia en `build/r17-baseline`). |
+| `GridGallery.ps1` / `PhysicalGallery.ps1 -Set <conjunto>` | Capturas con biblioteca aislada en `build/screenshots/<conjunto>`. Requieren el arte de `build/grid-gallery-art` (lo descarga `GridGallery.ps1`). Conjuntos: `ps1`, `formats`, `shelf`, `xmb`, `resources`, `music`, `records`, `xmbmusic`, `tv`, `settings`, `library`, `downloads`, `profiles`, `sounds`, `graphics`, `final`. |
+
+## Pruebas por sistema
+
+| Sistema | Clases .NET (`-Filter`) | Comprobación en la regresión con mando (`ProfilesScreen.Smoke.cs`) |
+| --- | --- | --- |
+| Datos, perfiles, respaldos | `DataLocationTests`, `ProfileStoreTests`, `SettingsAndBackupTests` | selector de perfiles, asistente, respaldos |
+| Biblioteca y metadatos | `LibraryStoreTests`, `LibraryBrowsingTests`, `MetadataTests`, `CollectionTests` | biblioteca, ficha, edición |
+| Tiendas y ejecución | `SteamTests`, `EpicTests`, `LaunchTests`, `EmulatorTests` | lanzamiento y regreso |
+| Cuadrícula | `GridRedesignTests` | Cuadrícula, carpetas, widgets |
+| Librero | `ShelfTests` | Librero, caja flotante, habitación |
+| XMB | `XmbTests` | XMB, menú lateral, música de la XMB |
+| Formatos físicos e inspección | `PhysicalFormatTests` | inspección y lector de manuales |
+| Recursos gráficos | `ResourceStoreTests`, `ResourceManagerTests`, `ResourceDownloadTests`, `CommonsArtworkTests`, `GifDecoderTests` | administrador de recursos |
+| Música | `MusicTests`, `YouTubeMusicTests` | biblioteca musical, vinilos, tornamesa |
+| Vídeo | `VideoTests`, `RangedHttpStreamTests` | televisor y tráilers |
+| Descargas, almacenamiento, estadísticas | `DownloadsStorageStatisticsTests` | descargas y estadísticas |
+| Sonido y notificaciones | `AudioAndNotificationTests` | sonidos y avisos |
+| Gráficos | `GraphicsSettingsTests` | perfiles gráficos |
+| Controles | `ControlShortcutTests` | atajos y reasignación |
+| Windows | `WindowsIntegrationTests` | integración con Windows (y `-Desktop`) |
+| Explorador de archivos | `FileBrowsingTests` | explorador propio |
+| Dependencias y paquetes | `DependencyTests`, `CommunityPackageTests` (suspendido, se conserva) | — |
+
+La regresión con mando recorre las tres interfaces y todos los componentes universales en cada ejecución; una corrección de interfaz debe mantenerla verde y funcionar desde Cuadrícula, Librero y XMB.
+
+## Pruebas que necesitan intervención física (pendientes, ver [PENDING.md](PENDING.md))
+
+Mando físico (Xbox, PlayStation, Nintendo): navegación de las tres interfaces, menú universal, inspección, manuales, explorador de archivos y reasignación. Monitores 1440p, 4K, ultrapanorámico y televisor. Escuchar sonidos, música ambiental y fundidos. Windows 10. Otras GPU y equipos lentos. Narrador o NVDA. Emulador real. Instalar un juego de tienda no instalado. Unidad exFAT. Desinstalación interactiva.
+
+## Limitaciones conocidas del entorno
+
+- **0xC0000409 al cerrar** (P-R0-05): Godot y `testhost.exe` terminan a veces con este código en el controlador AMD. `Test.ps1` y `Package.ps1` lo muestran como advertencia si la prueba ya escribió `PROJECT_LAUNCHER_CONTROLLER_OK`; no es un fallo de la prueba. La causa no está confirmada.
+- Las capturas automáticas son pequeñas y sin ventana real; no sustituyen la revisión visual del usuario.
+- Solo hay juegos instalados de Steam y Epic en el equipo de pruebas.
+- `Test.ps1` no tiene `-NoDotnet`: un parámetro desconocido lanza la batería completa.

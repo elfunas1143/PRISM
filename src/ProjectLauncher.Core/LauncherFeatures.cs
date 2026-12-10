@@ -3,7 +3,7 @@ namespace ProjectLauncher.Core;
 /// <summary>
 /// Central switch for features the user has suspended (redesign phase R0, 2026-12-08). A suspended feature keeps its
 /// code, its tests and the user's data; only its entry points, screens and automatic processes are turned off.
-/// To bring one back, set its default to <c>true</c> here and follow docs/redesign/REDESIGN_DECISIONS.md.
+/// To bring one back, set its default to <c>true</c> here and follow docs/archive/redesign/REDESIGN_DECISIONS.md.
 /// </summary>
 public static class LauncherFeatures
 {

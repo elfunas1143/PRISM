@@ -1,46 +1,83 @@
-# Instrucciones permanentes para los agentes (Codex y Claude Code)
-El usuario dirige el producto, no programa. Trabaja autónomamente en Windows: prepara dependencias, implementa, ejecuta, compila, prueba, corrige y documenta. No delegues comandos ni edición al usuario si puedes realizarlos. Solicita autorización para permisos, credenciales, acciones destructivas o decisiones que cambien requisitos. No inventes resultados de pruebas ni declares completados placeholders. No elimines ni simplifiques requisitos sin aprobación. Prioriza funciones completas antes del pulido visual, conservando el diseño aprobado.
-Al iniciar cada sesión lee primero docs/HANDOFF.md y después README, docs/DECISIONS.md, PROGRESS.md, ROADMAP.md, TECHNICAL_PENDING.md y las especificaciones pertinentes. Inspecciona Git y el estado real. Trabaja en incrementos verificables, conserva cambios ajenos, ejecuta pruebas y compilación, registra resultados y crea commits coherentes cuando esté autorizado. Nunca publiques código, secretos ni recursos sin permiso. No hagas push ni releases automáticamente. Mantén documentación y progreso sincronizados. Si hay conflicto, consulta al usuario; las decisiones explícitas más recientes prevalecen sobre propuestas técnicas. Las propuestas técnicas pueden cambiar con justificación y pruebas, sin alterar la experiencia acordada.
-Automatiza setup, build, test, run, packaging y diagnóstico con scripts PowerShell; proporciona ejecutable o ruta clara para pruebas visuales. Registra logs sin secretos. No exijas conocimientos técnicos al usuario. Distingue pruebas automáticas, visuales y pendientes de hardware. No uses datos reales en pruebas destructivas. Respeta licencias y condiciones de proveedores; no eludas restricciones de YouTube. Mantén requisitos bloqueados explícitos y continúa tareas independientes. No inventes credenciales ni uses claves compartidas inseguras.
+# Instrucciones para agentes (Codex, Claude Code y otros)
 
-Scripts de verificación más allá de `Build.ps1`, `Test.ps1` y `Package.ps1`, que no forman parte de `Test.ps1` porque actúan sobre el sistema real:
-- `Installer.ps1` e `InstallerTest.ps1`: instalan y desinstalan de verdad para el usuario.
-- `ConsoleLive.ps1`: oculta la barra de tareas real.
-- `YouTubeLive.ps1`: usa YouTube real.
-- `ProvidersLive.ps1`: pruebas `Category=Live` contra los proveedores de recursos reales (Commons, MusicBrainz/CAA, la base real de LaunchBox —descarga de unos 110 MB a una carpeta temporal—, Bing Imágenes y las respuestas sin clave de SteamGridDB, Discogs y ScreenScraper). `Test.ps1` las excluye.
-- `Benchmark.ps1`: mide el rendimiento con bibliotecas sintéticas.
-- `GridGallery.ps1`: capturas de la Cuadrícula (R3) con una biblioteca aislada y arte público descargado a `build/`; nunca usa `user-data`.
-Al cerrar un incremento que los afecte, ejecútalos y registra el resultado.
+Punto de entrada único. Léelo al empezar; el resto de documentos, **solo cuando la tarea lo necesite**.
 
-## Etapa de rediseño visual (R0–R18), desde el 2026-12-08
-Las fases originales 0–12 están cerradas. El trabajo actual es el rediseño visual, de experiencia y de optimización, con fases R0 a R18 documentadas en `docs/redesign/`:
-- Lee primero `docs/HANDOFF.md` y después `docs/redesign/REDESIGN_MASTER.md` (requisitos aprobados y especificaciones), `REDESIGN_ROADMAP.md`, `REDESIGN_PROGRESS.md`, `REDESIGN_DECISIONS.md`, `REDESIGN_PENDING.md`, `REDESIGN_AUDIT.md` (auditoría e inventario de pantallas) y el documento de la fase en curso (`R<n>.md`).
-- Pruebas por fase (D-PLAN-03, usuario, 2026-12-09): durante una fase R se ejecutan **solo las pruebas relacionadas con lo que se desarrolla**, no la batería completa. Normalmente: `scripts/Build.ps1`, `scripts/Test.ps1 -Filter "<clases de prueba de la fase>"` (pruebas .NET filtradas más la regresión con mando sin ventana si la fase toca la interfaz; `-NoController` si no la toca), las pruebas reales que pida la fase y `scripts/Package.ps1` al cerrarla. `Test.ps1 -Desktop` (ventana real, Windows y WebView2) y la batería .NET completa **no** se ejecutan en las fases R aunque la ficha de la fase las liste o haya una migración (esta se cubre con las clases .NET que la tocan); solo si el usuario lo pide (recordatorio del usuario, 2026-12-10). El informe indica qué se ejecutó y qué no.
-- Cada fase empieza solo con la autorización del usuario y el agente se detiene al terminarla. Las especificaciones de R5 a R18 están completas en `docs/redesign/R5.md`–`R18.md` (tareas `R<n>-NN`). Cuando el usuario escriba «Continúa con la siguiente fase», aplica el protocolo de `REDESIGN_MASTER.md` (sección 2 ter): primera fase pendiente, su documento, implementación, pruebas, portable, como máximo cinco capturas, documentación, commits locales e informe, y detente. No adelantes fases ni inventes decisiones de diseño: si falta una, regístrala en `REDESIGN_PENDING.md` y consulta.
-- Conserva las funcionalidades existentes salvo autorización. El contenido comunitario y la monitorización de rendimiento para el usuario están **suspendidos** por decisión del usuario mediante `LauncherFeatures` (`src/ProjectLauncher.Core/LauncherFeatures.cs`): no los reactives ni los sigas desarrollando sin su autorización.
-- En esta etapa el progreso se registra en `docs/redesign/REDESIGN_PROGRESS.md` y en el `R<n>.md` de la fase; HANDOFF sigue siendo el estado vivo. PROGRESS, DECISIONS y TECHNICAL_PENDING originales se conservan y solo reciben una referencia cuando algo los afecta.
-- Punto de restauración previo al rediseño: etiqueta local `pre-redesign-r0` (commit `3818753`).
-- Datos reales del usuario (desde R1): las compilaciones de desarrollo usan `user-data/` en la raíz del repositorio, fuera de Git (`DataLocations`). Las pruebas automáticas exigen una carpeta temporal en `PROJECT_LAUNCHER_DATA` y se niegan a abrir `user-data`. Nunca borres, muevas ni sobrescribas `user-data/`, `backups/` ni el marcador `.project-launcher-dev-root`.
-- Desde R2, la versión instalada guarda sus datos en `%LOCALAPPDATA%\Project Launcher` (marcador `project-launcher-install.ini` junto al programa) y el portable de distribución, en su `data`. Las copias antiguas de `build/portable-90c015fc/data`, `build/portable-d036bd01/data` y los respaldos de `backups/` se conservan por decisión del usuario: no limpies `build/` en general.
-- Interfaz universal (desde R2):
-  - menús y ventanas comparten el estilo universal (`LauncherStyles.UniversalTheme`, `UniversalKit.cs`, `UniversalRow.cs`);
-  - las funciones generales se alcanzan desde el menú universal lateral (`ProfilesScreen.UniversalMenu.cs`);
-  - no existe la antigua pantalla «Perfiles locales», y no debe reintroducirse un menú equivalente;
-  - las confirmaciones y avisos nuevos usan `ShowConfirm` y `ShowNotice` (`ProfilesScreen.Notices.cs`).
+## Proyecto y tecnología
 
-## Continuidad entre agentes
-El desarrollo alterna entre Codex y Claude Code, y una sesión puede interrumpirse sin aviso por límites de uso. Ningún contexto debe quedar solo en la conversación.
-- docs/HANDOFF.md es el estado vivo para retomar el trabajo: fase, tarea en curso, siguiente paso, bloqueos, últimos resultados y cambios sin confirmar. Actualízalo tras cada bloque significativo de trabajo, antes de cada commit de incremento y antes de una tarea larga.
-- PROGRESS.md es el registro histórico de incrementos verificados; DECISIONS.md, las decisiones; TECHNICAL_PENDING.md, los bloqueos y validaciones. HANDOFF remite a ellos en lugar de duplicarlos.
-- Si encuentras cambios sin confirmar de otra sesión, compruébalos con build y pruebas y confírmalos en un commit propio, separado del trabajo nuevo. Si no superan las pruebas, documenta el estado en HANDOFF antes de tocarlos.
-- Los commits usan la identidad local `Project Launcher <project-launcher@local.invalid>` mediante `git -c user.name=... -c user.email=...`, sin cambiar la configuración global.
-- Las instrucciones propias de cada agente (CLAUDE.md para Claude Code) remiten a este archivo y no lo contradicen.
+Project Launcher: launcher de juegos y multimedia para Windows 10/11 con tres interfaces (Cuadrícula, Librero 3D, XMB) sobre una biblioteca compartida. Godot 4.6.3 .NET (C#, .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. Textos visibles en español e inglés.
 
-## Decisiones vigentes del usuario que afectan a todo agente
-Detalle en docs/DECISIONS.md. Resumen:
-- Confirmar lanza el juego directamente en Cuadrícula, Librero y XMB; la ficha se abre con su propio botón.
-- Medidas físicas: no bloquear el desarrollo por falta de mediciones. Clasifica cada medida como verificada, aproximada o personalizada, con su fuente, y nunca marques como verificada una aproximada. El mismo formato físico comparte modelo base; las diferencias físicas relevantes llevan modelo propio. Las medidas personalizadas del usuario están permitidas.
-- Manuales PDF: primero `Windows.Data.Pdf`, en un motor sustituible por PDFium, sin conexión, integrado y compatible con Windows 10 y 11, Godot, las pruebas y el portable. Si no es viable, usa PDFium y documenta el motivo y la licencia.
-- No pedir credenciales de servicios externos (Steam, Epic, Twitch, etc.) hasta que el usuario lo indique.
-- YouTube (2026-12-07): el usuario autorizó, para uso personal, el streaming sin reproductor visible y las descargas con yt-dlp, aunque contradigan las políticas de YouTube. No se usan credenciales, cookies del navegador ni vías para eludir restricciones de acceso sin su autorización. Las pruebas reales usan contenido autorizado (`scripts/YouTubeLive.ps1`, música CC BY). Esta excepción prevalece sobre la regla general de no eludir restricciones de YouTube, solo en lo autorizado, y debe reevaluarse antes de cualquier distribución.
-- Bing Imágenes (2026-12-10, D-R7-07): el usuario autorizó, para uso personal, leer los resultados de Bing Imágenes en el administrador de recursos aunque contradiga sus condiciones. Agente de usuario genérico y honesto, sin cookies, credenciales, disfraces de navegador ni reintentos; si Bing bloquea o pide verificación, se detiene. No autoriza eludir protecciones (Google con JavaScript, Cloudflare de The Cover Project) ni distribuir. Reevaluar antes de cualquier distribución.
+## Etapa actual
+
+Revisión y corrección. La implementación (fases 0–12 y rediseño R0–R18) está cerrada; no hay plan por fases. El usuario comunica errores y cambios y cada uno es una tarea independiente. No empieces a corregir pendientes ni a cambiar el diseño por iniciativa propia.
+
+## Reglas generales
+
+- El usuario dirige el producto y no programa. Trabaja de forma autónoma: compila, prueba, corrige y documenta tú mismo. Consulta solo ante permisos, credenciales, acciones destructivas o decisiones que cambien requisitos.
+- Comunícate en español. Informes breves: qué cambió, qué pruebas se ejecutaron y su resultado real, qué no se ejecutó y qué decide el usuario.
+- No inventes resultados ni declares terminado algo sin probarlo. Una prueba simulada no es una prueba real.
+- Conserva las funcionalidades existentes. Una instrucción nueva del usuario prevalece sobre una decisión anterior: aplícala y actualiza [DESIGN_SPEC.md](docs/DESIGN_SPEC.md).
+- **Datos del usuario:** nunca borres, muevas ni sobrescribas `user-data/`, `backups/`, `.project-launcher-dev-root`, las carpetas `build/portable-*/data` ni las copias con datos reales de `build/` (`migration-*`, `r3-isolated-*`, `qa-profiles-*`, `epic-real-test-*`, `steam-artwork-real-*`). Las pruebas exigen `PROJECT_LAUNCHER_DATA` en una carpeta temporal.
+- **Suspendidos:** el contenido comunitario y el monitor de rendimiento para el usuario (`LauncherFeatures.cs`). Su código se conserva; no lo reactives.
+- **Credenciales:** no pidas credenciales de servicios externos hasta que el usuario lo indique. Las claves de proveedores están cifradas en `credentials/providers.dat`.
+- **Excepciones de uso personal** (YouTube con yt-dlp, Bing Imágenes, logotipos y sonidos originales): sin cookies, credenciales ni vías para eludir restricciones. Reevalúalas antes de distribuir (ver DESIGN_SPEC y [LICENSING.md](docs/LICENSING.md)).
+- Usa siempre los scripts de `scripts/`: el SDK, Godot y los paquetes están en `.tools/`; nunca uses un `dotnet` o un Godot del sistema.
+- No hagas push, releases ni publicaciones.
+
+## Comandos habituales
+
+Ejecuta con `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<X>.ps1` y redirige la salida desde fuera de PowerShell.
+
+- `Build.ps1 [-Restore]`: compila.
+- `Test.ps1 -Filter "FullyQualifiedName~<Clase>"`: pruebas .NET filtradas y regresión con mando sin ventana (`-NoController` para omitirla).
+- `Package.ps1`: crea el portable en `build/portable-<hash>` y lo comprueba.
+- Resto de scripts y qué prueba corresponde a cada sistema: [TESTING.md](docs/TESTING.md).
+
+## Método de corrección
+
+1. Identifica el sistema afectado.
+2. Lee solo la documentación pertinente (ver la tabla siguiente).
+3. Localiza el código con búsquedas concretas; [ARCHITECTURE.md](docs/ARCHITECTURE.md) indica los archivos de cada sistema.
+4. Determina la causa. No presentes una hipótesis como causa confirmada.
+5. Aplica una solución localizada. No rediseñes un sistema para corregir un detalle ni cambies otros aspectos sin justificación técnica.
+6. Conserva el comportamiento existente. Cada cambio de interfaz debe funcionar desde Cuadrícula, Librero y XMB, y mantener verde la regresión con mando (`ProfilesScreen.Smoke.cs`).
+7. Ejecuta las pruebas específicas y comprueba las regresiones relacionadas (reglas en TESTING.md).
+8. Actualiza la documentación solo si cambia algo que describe: DESIGN_SPEC, PENDING o ARCHITECTURE.
+9. Haz un commit local por corrección o grupo de correcciones relacionadas.
+10. Informa brevemente.
+
+Agrupa las correcciones que comparten componentes. Genera el portable una vez al final de cada conjunto. Haz capturas solo de cambios visuales: una o dos, cinco como máximo por conjunto, en `build/screenshots/`.
+
+## Qué leer según la tarea
+
+| Tarea | Documento |
+| --- | --- |
+| Localizar código, datos y contratos de modelos GLB | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Cambio visual o de comportamiento | [docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md), solo la sección del sistema afectado |
+| Elegir pruebas | [docs/TESTING.md](docs/TESTING.md) |
+| Pendientes y problemas conocidos | [docs/PENDING.md](docs/PENDING.md) |
+| Estado general y última compilación | [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) |
+| Retomar una sesión interrumpida | [docs/HANDOFF.md](docs/HANDOFF.md) |
+| Licencias y distribución | [docs/LICENSING.md](docs/LICENSING.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
+| Textos de ayuda para el usuario | `docs/USER_GUIDE.md` y `USER_GUIDE.en.md`, que se incluyen en el portable |
+| Detalle histórico, solo si la tarea lo justifica | [docs/archive/INDEX.md](docs/archive/INDEX.md) |
+
+## Optimización del contexto
+
+- No leas toda la documentación al empezar ni explores todo el repositorio para un problema localizado.
+- Usa búsquedas concretas (`grep` o búsqueda de símbolos). Lee solo las funciones o secciones necesarias y no vuelvas a leer archivos que no han cambiado.
+- Evita investigar dos veces lo mismo: reutiliza los componentes existentes y no reescribas sistemas.
+- No uses subagentes para tareas sencillas.
+- Resume las salidas largas y no muestres registros completos de compilación o pruebas salvo que haga falta.
+- No repitas las especificaciones del usuario en las respuestas.
+- Actualiza los documentos existentes en lugar de crear uno nuevo por cada corrección. HANDOFF se reescribe, no se acumula.
+- El historial está en Git: consúltalo con `git log` o `git show` en vez de guardar copias. No consultes el archivo histórico sin motivo.
+- Antes de que se compacte el contexto, deja en HANDOFF solo lo necesario para continuar.
+- El ahorro debe salir de evitar redundancias, nunca de omitir comprobaciones necesarias.
+
+## Continuidad y commits
+
+- El trabajo puede alternar entre agentes. Ningún contexto debe quedar solo en la conversación: al terminar un bloque de trabajo, o antes de una tarea larga, actualiza HANDOFF.
+- Al empezar, revisa `git status` y `git log -5`. Si hay cambios sin confirmar de otra sesión, compruébalos con build y pruebas y confírmalos en un commit propio, separado del trabajo nuevo.
+- Commits locales y coherentes, con la identidad `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`, sin cambiar la configuración global. No reescribas el historial.
+- Punto de restauración anterior al rediseño: etiqueta `pre-redesign-r0`.
+- Las instrucciones propias de cada agente (CLAUDE.md) remiten a este archivo y no lo contradicen.

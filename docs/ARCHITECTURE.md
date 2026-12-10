@@ -1,2 +1,93 @@
-# Arquitectura propuesta
-Godot 4 .NET/C#, Forward+ principal, modo compatible cuando viable; presets y ajustes individuales, FPS 30/60/120/144/ilimitado. Fijar versiones estables tras validar dependencias. Núcleo C# desacoplado de presentación, módulos biblioteca, metadatos, recursos, ejecución, estadísticas, perfiles, entrada, música, video, widgets, descargas, Windows. SQLite con migraciones y transacciones; archivos externos referenciados, JSON para configuración/manifiestos. SHA-256 deduplicación. GLB/glTF, PBR, animaciones y shaders Godot, Blender automatizado/procedural. LibVLC candidato multimedia local, WebView2 web, PDFium PDF, CBZ ZIP, GIF decodificador compatible, procesamiento imágenes sin pérdida. HTTP/REST, DPAPI para credenciales (no exportar secretos sin protección), Git, xUnit, pruebas integración, PowerShell, Inno Setup candidato. Licencias y redistribución deben validarse. Directorios src/tests/assets/tools/scripts/docs/installer/build; separar datos runtime en carpeta escribible, excluir datos y secretos de Git. Carga asíncrona, virtualización, caché, reutilización, liberar memoria, suspender render al jugar, reducir consumo minimizado, tareas de fondo. Objetivos orientativos no medidos: 720p a 4K, 60 FPS, bibliotecas 10k+, RAM 2D <500 MB/3D <1 GB, CPU idle <2%; medir y ajustar sin prometer cifras. Pruebas de rendimiento con hardware real. No fijar tecnologías incompatibles: documentar sustitución técnica justificada.
+# Arquitectura
+
+Descripción compacta para localizar el código. Las decisiones de diseño están en [DESIGN_SPEC.md](DESIGN_SPEC.md); el estado, en [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Tecnología
+
+- **Godot 4.6.3 .NET** (Forward+, Vulkan por defecto; `--rendering-driver d3d12` y OpenGL de compatibilidad con `scripts/Run.ps1 -Compatibility`).
+- **.NET 10** (`global.json`, SDK 10.0.404 fijado), C#; proyectos `net10.0-windows10.0.17763.0`.
+- **SQLite** (`Microsoft.Data.Sqlite`), **LibVLC** (`LibVLCSharp`, `VideoLAN.LibVLC.Windows`) para audio y vídeo, **Windows.Data.Pdf** para manuales, **ValveKeyValue** para Steam, **xUnit** para pruebas, **Inno Setup** para el instalador.
+- yt-dlp y Deno no se incluyen: se descargan a petición desde sus repositorios oficiales y se verifican con SHA-256.
+- Herramientas, SDK y paquetes NuGet viven en `.tools/` (`scripts/Common.ps1`); nunca se usa un `dotnet` o Godot del sistema.
+
+## Estructura
+
+| Carpeta | Contenido |
+| --- | --- |
+| `src/ProjectLauncher/` | Proyecto Godot: escena `Main.tscn`, la pantalla `ProfilesScreen` (clase parcial repartida en `ProfilesScreen.<Sistema>.cs`) y componentes de interfaz. |
+| `src/ProjectLauncher.Core/` | Núcleo sin Godot: datos, biblioteca, recursos, música, formatos físicos, proveedores, preferencias. Probado por `tests/`. |
+| `src/ProjectLauncher.Windows/` | Windows: modo consola y barra de tareas (`ConsoleShell`), audio del sistema (`SystemAudio`), monitores, energía y procesos (`WindowsSystem`). |
+| `src/ProjectLauncher.Media.Windows/` | LibVLC: decodificadores de audio y vídeo, proxy local para streaming (`LocalStreamProxy`, `RangedHttpStream`). |
+| `src/ProjectLauncher.Pdf.Windows/` | `WindowsPdfRenderer` (implementa `IManualRenderer`, sustituible por PDFium). |
+| `tests/ProjectLauncher.Tests/` | Pruebas xUnit del núcleo (una clase por sistema, ver [TESTING.md](TESTING.md)). |
+| `tools/WindowsProbe/` | Comprobación real de Windows y WebView2 que usa `Test.ps1 -Desktop`. |
+| `scripts/` | Setup, Build, Test, Package, Installer y pruebas reales (ver [TESTING.md](TESTING.md)). |
+| `installer/` | `ProjectLauncher.iss` (Inno Setup, por usuario). |
+| `licenses/`, `THIRD_PARTY_NOTICES.md` | Licencias de terceros (se copian al portable). |
+
+`ProfilesScreen` es el nodo raíz que construye todas las pantallas por código (no hay escenas por pantalla). Cada interfaz se construye con `BeginInterface` y vuelve con `_back`; las ventanas pasan por la capa común `WindowLayer`.
+
+## Datos y persistencia
+
+- **Ubicación** (`DataLocations.cs`): desarrollo → `user-data/` en la raíz del repositorio (marcador `.project-launcher-dev-root`); portable → `data` junto al ejecutable; instalado → `%LOCALAPPDATA%\Project Launcher\data` (marcador `project-launcher-install.ini`, traslado desde instalaciones anteriores). Las pruebas exigen `PROJECT_LAUNCHER_DATA` y se niegan a abrir `user-data` (código 2).
+- **Base de datos** `launcher.sqlite` (`LauncherDatabase.cs`): migraciones en el array `Migrations` (la versión del esquema es su número); los almacenes (`LibraryStore`, `MusicStore`, `ShelfStore`, `XmbStore`, `ProfileStore`, `MetadataStore`, `ResourceStore`, `GameSessions`, `UserCollections`, `EmulatorStore`…) cuelgan de ella.
+- **Carpetas junto a la base:** `media/` (recursos importados, deduplicados por SHA-256, `ResourceStore`), `cache/` (`PresentationCache` con tamaño máximo, descargas parciales, base de LaunchBox en `cache/launchbox/`), `models/` (GLB del usuario), `credentials/providers.dat` (claves de proveedores cifradas con DPAPI, fuera de los respaldos), `packages/` (contenido comunitario, suspendido).
+- **Respaldos** (`LauncherBackups.cs`, extensión `.plbackup`): copia en línea de SQLite y medios; `CopyWhenFree` reintenta si otra conexión lee. Interfaz en `ProfilesScreen.Backups.cs`.
+- **Preferencias:** por perfil (`ProfileSettings`, preferencias de música, Librero, XMB, vídeo, sonido) y del equipo (`graphics_preferences`, `GraphicsSettings.cs`; Windows en `WindowsIntegration.cs`).
+
+## Componentes compartidos de interfaz
+
+| Sistema | Archivos |
+| --- | --- |
+| Raíz, arranque, atajos globales | `ProfilesScreen.cs` (`_UnhandledInput`, `_Ready`), `Main.cs`, `ProfilesScreen.Shell.cs` |
+| Capa de ventanas (orden, foco, entrada) | `WindowLayer.cs` |
+| Estilo universal | `LauncherStyles.cs` (`UniversalTheme`, `StyleScope`), `UniversalKit.cs` (iconos SVG, fondo desenfocado, selección), `UniversalRow.cs`, `UniversalChart.cs` |
+| Ventanas universales | `ProfilesScreen.PreferenceDialogs.cs` (`CreateUniversalWindow`, `OpenFullScreenWindow`, `_windowBack`), `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`) |
+| Menú universal | `ProfilesScreen.UniversalMenu.cs` |
+| Ajustes | `ProfilesScreen.Settings.cs`; `Appearance.cs`, `Controls.cs`, `Graphics.cs`, `Audio.cs` |
+| Opciones del juego | `ProfilesScreen.GameOptions.cs` |
+| Buscador y teclado | `ProfilesScreen.Search.cs`, `ProfilesScreen.Keyboard.cs`, `TextEntry.cs` |
+| Explorador de archivos | `ProfilesScreen.FileBrowser.cs` (`ShowFileBrowser`), núcleo `FileBrowsing.cs` |
+| Notificaciones | `ProfilesScreen.Toasts.cs` |
+| Perfiles, avatares, asistente, tutoriales | `ProfilesScreen.ProfileSelector.cs`, `Avatars.cs`, `Wizard.cs`, `Tutorial.cs`, `InterfaceSketch.cs`; núcleo `ProfileStore.cs`, `Profile.cs` |
+| Sonidos e interfaz de audio | `InterfaceAudio.cs`, `ProfilesScreen.Audio.cs`; núcleo `LauncherAudio.cs` (`AudioPriority`, buses), `XmbSounds.cs` |
+| Calidad gráfica | `ProfilesScreen.Graphics.cs` (`ApplyGraphicsTo` vía `SceneTree.NodeAdded`) |
+| Entrada y controles | `LauncherInput.cs`, `ProfilesScreen.Controls.cs`; núcleo `ControlShortcuts.cs` |
+| Funciones suspendidas | `LauncherFeatures.cs` (`CommunityContent`, `PerformanceMonitor` en falso) |
+
+## Interfaces principales
+
+| Interfaz | Archivos |
+| --- | --- |
+| Cuadrícula | `ProfilesScreen.Grid.cs`, `GridOptions.cs`, `GridArt.cs`, `Folders.cs`, `Widgets.cs`, `Collections.cs`; `GridSurface.cs` (superficie dibujada y virtualizada), `GridTile.cs`, `GridVisuals.cs`; núcleo `GridLayouts.cs`, `GridGeometry.cs`, `GridAppearance.cs`, `GridMedia.cs`, `GameCollections.cs` |
+| Librero 3D | `ProfilesScreen.Shelf.cs` (cámara, caja flotante, panel), `ShelfRoom.cs` (habitación), `ShelfRecords.cs` (vinilos), `ShelfTurntables.cs`, `ShelfTelevision.cs`; núcleo `ShelfStore.cs`, `ShelfLayout.cs`, `ShelfRoomPresets.cs` |
+| XMB | `ProfilesScreen.Xmb.cs` (navegación, presentación, reproductor), `XmbOptions.cs` (menú lateral), `XmbMusic.cs` (visualizadores), `XmbKit.cs` (tipografía, sonidos, ondas); núcleo `XmbStore.cs`, `PlatformLogos.cs` |
+
+## Sistemas funcionales
+
+| Sistema | Archivos |
+| --- | --- |
+| Biblioteca de juegos | `ProfilesScreen.Library.cs`, `Details.cs`, `Metadata.cs`, `MetadataBatch.cs`, `PersonalGames.cs`; núcleo `LibraryStore.cs`, `LibraryBrowsing.cs`, `MetadataStore.cs`, `WikidataGameProvider.cs` |
+| Importación de tiendas | `ProfilesScreen.Steam.cs`; núcleo `SteamScanner.cs`, `SteamLibrary.cs`, `EpicScanner.cs`, `EpicLibrary.cs` |
+| Ejecución y sesiones | `ProfilesScreen.Launch.cs`; núcleo `GameLauncher.cs`, `ProcessObserver.cs`, `GameSessions.cs`, `EmulatorStore.cs`; `ProfilesScreen.Emulators.cs` |
+| Recursos gráficos | `ProfilesScreen.ResourceManager.cs` (administrador a pantalla completa), `Resources.cs` (almacenamiento), `ImageEditor.cs`, `CoverSplit.cs`, `ArtworkRegion.cs`, `SteamArtwork.cs`, `CommonsArtwork.cs`; núcleo `ResourceStore.cs`, `ResourceDownloads.cs`, `ArtworkProviders.cs` (proveedores y claves), `LaunchBoxArtwork.cs`, `CommonsArtwork.cs`, `SteamArtwork.cs`, `ResourceFileCompression.cs`, `PresentationCache.cs` |
+| Descargas y estadísticas | `ProfilesScreen.Downloads.cs`, `Statistics.cs`; núcleo `DownloadProgress.cs` |
+| Modelos físicos e inspección | `ProfilesScreen.PhysicalModel.cs`, `PhysicalParts.cs`, `Inspection.cs`, `Manual.cs` (lector); núcleo `PhysicalFormats.cs` (formatos, medidas y su clasificación), `PhysicalLooks.cs` (aspecto por consola), `GameManual.cs` |
+| Música | `ProfilesScreen.MusicLibrary.cs` (biblioteca y reproductor), `Music.cs` (diálogos, cola, menú rápido), `Vinyl.cs`, `Soundtracks.cs`, `YouTube.cs`; `LauncherMusic.cs`; núcleo `MusicStore.cs`, `MusicQueue.cs`, `YouTubeMusic.cs`, `SoundtrackSearch.cs`, `CoverPalette.cs` |
+| Vídeo y tráilers | `ProfilesScreen.Videos.cs` (`VideoSurface`), `LauncherVideo.cs`, `VlcStreamPlayer.cs`; núcleo `GameVideos.cs` (`VideoPreferences`, `TelevisionStyles`) |
+| Integración con Windows | `ProfilesScreen.Windows.cs`, proyecto `ProjectLauncher.Windows`; núcleo `WindowsIntegration.cs`, `AppIcons.cs` (iconos del shell), `LauncherUpdates.cs` |
+| Acerca de y licencias | `ProfilesScreen.About.cs` |
+| Contenido comunitario (suspendido, se conserva) | `ProfilesScreen.Packages.cs`, `WidgetEditor.cs`, `OfficialPackage.cs`; núcleo `CommunityPackages.cs`, `SafeArchive.cs` |
+
+## Modos de ejecución especiales
+
+Argumentos tras `--` (ver `ProfilesScreen.cs`): `--controller-smoke` (regresión, `ProfilesScreen.Smoke.cs`), `--startup-smoke`, `--engine-smoke`, `--physical-gallery <arte> <salida> [conjunto]` (`ProfilesScreen.PhysicalGallery*.cs`), galería de la Cuadrícula (`ProfilesScreen.Gallery.cs`), `--benchmark` (`ProfilesScreen.Benchmark.cs`), `--youtube-live-check` (`ProfilesScreen.YouTubeLive.cs`), `--build-official-package`, `--write-godot-licenses`, `--console`.
+
+## Contrato de los modelos GLB/glTF
+
+Un modelo que no cumple su contrato se ignora con un aviso en el registro y se usa el procedural; sus materiales PBR se conservan.
+
+- **Caja por formato** (`data/models/<formato>.glb|.gltf` del usuario, o `models/` junto al ejecutable): unidades del modelo procedural, 1 unidad = 100 mm; origen en el centro del modelo cerrado, frente a +Z, arriba +Y, lomo en −X. Tapa en `CaseHinge` (eje Y, borde del lomo, −165° abierta) o `BoxFlap` (eje X, borde superior trasero, −115°). Soportes `Medium1…N` según la capacidad del formato. Superficies opcionales `FrontCover`, `BackCover`, `Spine`, `Interior`, `DiscLabel`, `CartridgeLabel` (UV 0–1; sin recurso quedan vacías). Medidas exteriores dentro del 15 % del formato. Animaciones opcionales `Open` y `Medium<N>Extract` (0,35 s las procedurales). *Nota: el documento de la fase 11 indicaba «metros» para la caja; la comprobación que aplica el código es la del 15 % sobre las medidas (`LoadPhysicalModel` en `ProfilesScreen.Inspection.cs`).*
+- **Televisor** (`tv-model`): cualquier escala, frente a +Z, base en su punto más bajo; malla `Screen` con UV 0–1. Se escala a 12,2 unidades de ancho.
+- **Tornamesa** (`turntable-model`): `Platter` (origen en el centro de la superficie, gira en Y) y `Tonearm` (origen en el pivote, apunta a +Z en reposo, gira −30°). Se escala a 450 mm de ancho.
+- **Modelos universales** procedurales: disco óptico (`OpticalDisc`), manuales cuadrado y rectangular (`ManualSpec`), caja de cartón (`CardboardShell`), caja exterior (`OuterBox`) y extracción universal (`InspectionHeld`).

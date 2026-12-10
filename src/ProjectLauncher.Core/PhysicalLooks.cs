@@ -39,7 +39,7 @@ public static class PhysicalLooks
     // Colours follow Wikipedia, Keep case (https://en.wikipedia.org/wiki/Keep_case), except where noted: the article
     // gives "lime green" for the original Xbox, whose retail cases were black, and "clear" for Switch, whose cases
     // are red. Tints are approximate: there is no published colour value. In tinted cases the inner tray is the same
-    // plastic, a little deeper in colour (R4.1, references in docs/redesign/R4.1.md).
+    // plastic, a little deeper in colour (R4.1, references in docs/archive/redesign/R4.1.md).
     private static readonly PhysicalLook Black = new("17181b", ShellKind.Opaque, "121316", "3a3c42");
 
     public static PhysicalLook For(PhysicalFormat format, string platform, string region)

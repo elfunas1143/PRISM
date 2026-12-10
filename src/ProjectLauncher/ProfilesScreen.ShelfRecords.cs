@@ -97,7 +97,7 @@ public partial class ProfilesScreen
         }
 
         /// <summary>
-        /// A turntable from a community package (contract in docs/PHASE_11.md): scaled to the 450 mm deck, with a
+        /// A turntable from a community package (contract in docs/ARCHITECTURE.md): scaled to the 450 mm deck, with a
         /// <c>Platter</c> that turns and carries the record and a <c>Tonearm</c> that swings over it.
         /// </summary>
         private bool BuildModelTurntable(Node3D room, Node3D model)

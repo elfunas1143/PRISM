@@ -1171,7 +1171,7 @@ public partial class ProfilesScreen
                     saved.Text = T("Guardado.", "Saved.");
             };
 
-            // Own 3D model of the format: a GLB that meets the contract of docs/PHASE_5.md, or the built-in model.
+            // Own 3D model of the format: a GLB that meets the contract of docs/ARCHITECTURE.md, or the built-in model.
             content.AddChild(new HSeparator());
             string modelFile = Path.Combine(_dataDirectory, "models", assignment.Format.Key + ".glb");
             var modelInfo = new Label { Name = "ResourceModelInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart };

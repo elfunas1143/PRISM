@@ -144,7 +144,7 @@ public partial class ProfilesScreen
             // Tube glass always catches a little light; on a panel it is the user's choice.
             _screen.SetShaderParameter("reflection", contrast ? 0f : tube ? 0.6f : preferences.Reflection ? 1f : 0f);
             _screen.SetShaderParameter("off_color", contrast ? Colors.Black : tube ? new Color("1b1f1e") : new Color("040506"));
-            // A television from a community package (contract in docs/PHASE_11.md): scaled to the stand, with a
+            // A television from a community package (contract in docs/ARCHITECTURE.md): scaled to the stand, with a
             // UV-mapped mesh named Screen that shows the picture.
             if (model is not null)
             {
