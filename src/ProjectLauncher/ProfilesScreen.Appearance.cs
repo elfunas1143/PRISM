@@ -76,24 +76,21 @@ public partial class ProfilesScreen
         return theme;
     }
 
+    /// <summary>
+    /// The appearance window of the profile editor (R12: a universal window, no longer a Godot dialog, P-R2-02). The
+    /// changes preview on the window itself; Apply saves them.
+    /// </summary>
     private void ShowAppearancePreview(DisplayPreferences initial, Action<DisplayPreferences> save, Button opener)
     {
-        var dialog = new ConfirmationDialog
-        {
-            Title = T("Apariencia", "Appearance"),
-            OkButtonText = T("Aplicar", "Apply"),
-            CancelButtonText = T("Cancelar", "Cancel"),
-            Exclusive = true,
-            Transient = true
-        };
-        var fields = new VBoxContainer();
-        dialog.AddChild(fields);
-        var presets = Picker(T("Preajuste", "Preset"),
+        var window = CreateUniversalWindow("AppearanceDialog", T("Apariencia", "Appearance"), opener);
+        var dialog = window.Dialog;
+        var fields = window.Body;
+        var presets = Picker("AppearancePreset", T("Preajuste", "Preset"),
             [T("Estándar", "Standard"), T("Lectura", "Reading"), T("Bajo consumo", "Low power"), T("Personalizado", "Custom")]);
-        var text = Picker(T("Tamaño del texto", "Text size"), TextSizes.Select(value => $"{value}%").ToArray());
-        var fps = Picker(T("Límite de FPS", "FPS limit"), FrameRates.Select(value => value == 0 ? T("Ilimitado", "Unlimited") : value.ToString()).ToArray());
-        var contrast = new CheckBox { Text = T("Alto contraste", "High contrast") };
-        var reducedMotion = new CheckBox { Text = T("Reducir movimiento", "Reduce motion") };
+        var text = Picker("AppearanceText", T("Tamaño del texto", "Text size"), TextSizes.Select(value => $"{value}%").ToArray());
+        var fps = Picker("AppearanceFps", T("Límite de FPS", "FPS limit"), FrameRates.Select(value => value == 0 ? T("Ilimitado", "Unlimited") : value.ToString()).ToArray());
+        var contrast = new CheckBox { Name = "AppearanceContrast", Text = T("Alto contraste", "High contrast") };
+        var reducedMotion = new CheckBox { Name = "AppearanceMotion", Text = T("Reducir movimiento", "Reduce motion") };
         fields.AddChild(contrast);
         fields.AddChild(reducedMotion);
 
@@ -103,7 +100,7 @@ public partial class ProfilesScreen
             var choice = Read();
             int index = System.Array.IndexOf(AppearancePresets, choice);
             presets.Select(index < 0 ? AppearancePresets.Length : index);
-            dialog.Theme = AppearanceTheme(choice, _uiScale);
+            dialog.Theme = LauncherStyles.UniversalTheme(AppearanceTheme(choice, _uiScale), choice.HighContrast);
         }
 
         void Load(DisplayPreferences choice)
@@ -126,53 +123,21 @@ public partial class ProfilesScreen
         fps.ItemSelected += _ => Preview();
         contrast.Toggled += _ => Preview();
         reducedMotion.Toggled += _ => Preview();
-        dialog.Confirmed += () => save(Read());
-        dialog.WindowInput += input =>
+        window.Apply.Pressed += () =>
         {
-            if (!input.IsActionPressed("ui_cancel")
-                || presets.GetPopup().Visible || text.GetPopup().Visible || fps.GetPopup().Visible)
-                return;
-            dialog.SetInputAsHandled();
+            var choice = Read();
             dialog.Hide();
+            save(choice);
         };
-        dialog.VisibilityChanged += () =>
-        {
-            if (!dialog.Visible)
-            {
-                dialog.QueueFree();
-                opener.GrabFocus();
-            }
-        };
-        // R2: over an open universal window (the menu) it nests as its child, like the universal windows.
-        if (_windowLayer.Active is { Visible: true } over)
-            over.AddChild(dialog);
-        else
-            AddChild(dialog);
-        Button apply = dialog.GetOkButton();
-        Button cancel = dialog.GetCancelButton();
-        Control[] focusOrder = [presets, text, fps, contrast, reducedMotion, apply, cancel];
-        for (int index = 0; index < focusOrder.Length; index++)
-        {
-            Control field = focusOrder[index];
-            Control previous = focusOrder[(index + focusOrder.Length - 1) % focusOrder.Length];
-            Control next = focusOrder[(index + 1) % focusOrder.Length];
-            field.FocusNeighborTop = field.GetPathTo(previous);
-            field.FocusNeighborBottom = field.GetPathTo(next);
-            field.FocusPrevious = field.GetPathTo(previous);
-            field.FocusNext = field.GetPathTo(next);
-        }
-        cancel.FocusNeighborTop = cancel.GetPathTo(reducedMotion);
-        apply.FocusNeighborLeft = apply.FocusNeighborRight = apply.GetPathTo(cancel);
-        cancel.FocusNeighborLeft = cancel.FocusNeighborRight = cancel.GetPathTo(apply);
+        SetPreferencesFocus(window.Apply, window.Cancel, presets, text, fps, contrast, reducedMotion);
         Load(initial);
-        dialog.PopupCentered(new Vector2I(460, 310));
-        presets.GrabFocus();
+        OpenPreferencesDialog(dialog, new Vector2I(520, 420), presets);
 
-        OptionButton Picker(string caption, IReadOnlyList<string> values)
+        OptionButton Picker(string name, string caption, IReadOnlyList<string> values)
         {
             var row = new HBoxContainer();
             row.AddChild(new Label { Text = caption, SizeFlagsHorizontal = SizeFlags.ExpandFill });
-            var picker = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var picker = new OptionButton { Name = name, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             foreach (string value in values)
                 picker.AddItem(value);
             row.AddChild(picker);

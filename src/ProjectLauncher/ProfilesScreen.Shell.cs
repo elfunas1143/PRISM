@@ -53,6 +53,13 @@ public partial class ProfilesScreen
         _language = active.Settings.Language;
         ApplyAppearance(active.Settings.Display);
         ClearScreen();
+        // R12: an interface on screen means Settings was left; the screens of Settings return through ReturnToLauncher.
+        _settingsView = null;
+        if (type is not null)
+        {
+            _settingsReturn = null;
+            _settingsExit = null;
+        }
         _style = LauncherStyles.For(scope ?? (type is { } own ? LauncherStyles.ScopeOf(own) : StyleScope.Universal), active.Settings.Display.HighContrast);
         RenderingServer.SetDefaultClearColor(_style.Background);
         // R2: Back at the top level of an interface does nothing; the interfaces wrap it for their own levels.

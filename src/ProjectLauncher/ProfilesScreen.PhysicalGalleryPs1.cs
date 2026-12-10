@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -598,6 +598,46 @@ public partial class ProfilesScreen
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
                     _music.Stop();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R12: the Settings screen, a window and a confirmation over it, and the quick settings, five captures ----
+                if (set == "settings")
+                {
+                    prefix = "r12";
+                    var game = Game("ps1-multi-01");
+                    CloseAllWindows();
+                    ShowGrid(profile, -1, game.Id);
+                    await Wait(1.0);
+                    // 1. Display and accessibility, with the values that change in place.
+                    ShowSettings(profile, "SettingsDisplay", "DisplayTextSize");
+                    await Shot("display", 0.6);
+                    // 2. Interfaces: the startup interface and the options of the active interface.
+                    ShowSettings(profile, "SettingsInterfaces", "SettingsStartup");
+                    await Shot("interfaces", 0.6);
+                    // 3. A window of Settings, centred over it.
+                    ShowSettings(profile, "SettingsResources", "ResourcesPerInterface");
+                    await Wait(0.4);
+                    FindChildrenIn<UniversalRow>(_interfaceBrowser!).First(row => row.Name == "ResourcesPerInterface").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot("window", 0.8);
+                    CloseAllWindows();
+                    // 4. A small centred confirmation, no longer a Godot dialog.
+                    ShowSettings(profile, "SettingsResources", "ResourcesRegion");
+                    await Wait(0.4);
+                    ConfirmDisabledResources(_ => { }, FindChildrenIn<UniversalRow>(_interfaceBrowser!).First(row => row.Name == "ResourcesRegion"));
+                    await Shot("confirmation", 0.8);
+                    CloseAllWindows();
+                    // 5. The quick settings of the universal menu with the graphics window.
+                    _settingsExit = null;
+                    _settingsView = null;
+                    ShowGrid(profile, -1, game.Id);
+                    await Wait(1.0);
+                    ShowUniversalMenu(profile, null, "quick");
+                    await Wait(0.8);
+                    ShowGraphicsQuick(profile, _menu!.Rows.GetChildren().OfType<UniversalRow>().First(row => row.Name == "UniversalGraphics"));
+                    await Shot("quick-graphics", 0.8);
+                    CloseAllWindows();
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

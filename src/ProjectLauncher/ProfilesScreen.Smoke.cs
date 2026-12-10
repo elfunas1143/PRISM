@@ -278,7 +278,8 @@ public partial class ProfilesScreen
 
             await MenuTo("UniversalUser", "SettingsSystem", "SystemWizard");
             await FocusAndConfirm("Apariencia", "Appearance");
-            var appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            var appearance = Dialog("AppearanceDialog");
+            Require(!FindChildrenIn<ConfirmationDialog>(this).Any(dialog => dialog.Visible), "Appearance is a universal window, not a Godot dialog");
             Require(_lastInput == InputKind.Controller && CursorIs(Input.MouseModeEnum.Hidden), "controller hides the cursor before entering the dialog");
             await MoveMouse(appearance, Vector2.Zero);
             Require(_lastInput == InputKind.Controller, "stationary mouse events do not switch device");
@@ -288,14 +289,14 @@ public partial class ProfilesScreen
             Require(_lastInput == InputKind.Controller && CursorIs(Input.MouseModeEnum.Hidden), "controller input inside Appearance hides the cursor again");
             for (int index = 0; index < 4; index++)
                 await Tap(JoyButton.DpadDown);
-            Require(appearance.GetOkButton().HasFocus(), "down reaches Apply from the appearance fields");
+            Require(InWindow<Button>(appearance, "Apply").HasFocus(), "down reaches Apply from the appearance fields");
             await Tap(JoyButton.DpadRight);
-            Require(appearance.GetCancelButton().HasFocus(), "right reaches Cancel from Apply");
+            Require(InWindow<Button>(appearance, "Cancel").HasFocus(), "right reaches Cancel from Apply");
             await Tap(JoyButton.A);
             Require(!IsInstanceValid(appearance) || !appearance.Visible, "Cancel closes Appearance");
 
             await FocusAndConfirm("Apariencia", "Appearance");
-            appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            appearance = Dialog("AppearanceDialog");
             var dropdown = FindChildrenIn<OptionButton>(appearance).First();
             await Tap(JoyButton.A);
             Require(dropdown.GetPopup().Visible, "A opens an Appearance dropdown");
@@ -305,13 +306,13 @@ public partial class ProfilesScreen
             Require(!IsInstanceValid(appearance) || !appearance.Visible, "controller back closes Appearance");
 
             await FocusAndConfirm("Apariencia", "Appearance");
-            appearance = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
+            appearance = Dialog("AppearanceDialog");
             var preset = FindChildrenIn<OptionButton>(appearance).First();
             preset.Select(1);
             preset.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
             for (int index = 0; index < 5; index++)
                 await Tap(JoyButton.DpadDown);
-            Require(appearance.GetOkButton().HasFocus(), "Apply remains reachable after preview changes");
+            Require(InWindow<Button>(appearance, "Apply").HasFocus(), "Apply remains reachable after preview changes");
             await Tap(JoyButton.A);
             await FocusAndConfirm("Guardar perfil", "Save profile");
             Require(_store.GetActiveProfile()?.Settings.Display == new DisplayPreferences(130, true, true, 60),
@@ -348,8 +349,9 @@ public partial class ProfilesScreen
             window.Mode = originalMode;
             await Frame();
             await FocusAndConfirm("Guardar perfil", "Save profile");
-            var keep = GetChildren().OfType<ConfirmationDialog>().Single(dialog => dialog.Visible);
-            Require(keep.GetOkButton().HasFocus(), "disabling a resource offers to keep it by default");
+            var keep = Dialog("DisabledResourcesConfirm");
+            Require(InWindow<Button>(keep, "Apply").HasFocus() && FindChildrenIn<Button>(keep).Any(button => button.Name == "RemoveUnshared"),
+                "disabling a resource offers to keep it by default, in a small universal window");
             await Tap(JoyButton.A);
             Require(_store.GetActiveProfile()?.Settings.Resources is { Mode: ResourceDownloadMode.Prefetch } updated
                 && !updated.Includes(ResourceKind.Booklet), "resource choices and prefetch are saved with the profile");
@@ -362,10 +364,14 @@ public partial class ProfilesScreen
             controlPickers[1].Select((int)ControllerSymbols.Nintendo);
             await FocusAndConfirm("Guardar controles", "Save controls");
             // R2: saving returns to the interface with the menu where it was; its hints already use the new convention.
-            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "settings", "saving the controls returns to the menu");
-            Require(_controls.Confirm == FaceButton.Right && _menu!.Hints.GetChildren().OfType<Control>().Any(hint => hint.TooltipText.StartsWith("A ", StringComparison.Ordinal)
-                    || FindChildrenIn<Label>(hint).Any(label => label.Text == "A")),
-                "eastern convention and Nintendo symbols update on save");
+            await Until(() => SettingsShown && GetViewport().GuiGetFocusOwner()?.Name == "ControlsOpen", "saving the controls returns to Settings, on Controls");
+            Require(_controls.Confirm == FaceButton.Right, "eastern convention and Nintendo symbols update on save");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => GetViewport().GuiGetFocusOwner()?.Name == "SettingsControls", "Back goes from the options to the categories");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "root", "Back leaves Settings for the menu where it was");
+            Require(_menu!.Dialog.GuiGetFocusOwner()?.Name == "UniversalUser" && _menu.Hints.GetChildren().OfType<Control>().Any(hint => hint.TooltipText.StartsWith("A ", StringComparison.Ordinal)
+                    || FindChildrenIn<Label>(hint).Any(label => label.Text == "A")), "the menu selects User and settings again, with the new convention");
             FinishMenuClose(_menu);
             await Frame();
             Require(HintText.StartsWith("A ", StringComparison.Ordinal), $"the interface hints follow the new convention ({HintText})");
@@ -515,9 +521,41 @@ public partial class ProfilesScreen
                 FinishMenuClose(open);
             await Frame();
             ShowUniversalMenu(_store.GetActiveProfile()!, GetViewport().GuiGetFocusOwner());
-            foreach (string row in rows)
+            // R12: User and settings opens the Settings screen; the next names are a category and one of its options.
+            int count = rows.Length > 1 && rows[0] == "UniversalUser" ? 1 : rows.Length;
+            foreach (string row in rows.Take(count))
                 await PressMenuRow(row);
             await Until(() => _menu is not { Closing: true }, "the universal menu has finished closing");
+            await Frame();
+            if (count < rows.Length)
+            {
+                string category = rows[1];
+                string? option = rows.Length > 2 ? rows[2] : category switch
+                {
+                    "SettingsControls" => "ControlsOpen",
+                    "SettingsEmulators" => "EmulatorsOpen",
+                    "SettingsMetadata" => "MetadataSources",
+                    "SettingsStorage" => "StorageOpen",
+                    _ => null
+                };
+                await PressSettingsRow(category);
+                if (option is not null)
+                    await PressSettingsRow(option);
+            }
+        }
+
+        UniversalRow[] SettingsRows(string column) => _settingsView is { } view && SettingsShown
+            ? [.. (column == "categories" ? view.Categories : view.Options).GetChildren().OfType<UniversalRow>()] : [];
+
+        // Selects a category or an option of the Settings screen and confirms it, as the controller does.
+        async Task PressSettingsRow(string name)
+        {
+            await Until(() => SettingsRows("categories").Concat(SettingsRows("options")).Any(row => row.Name == name && !row.IsQueuedForDeletion()),
+                $"Settings shows {name}");
+            var row = SettingsRows("categories").Concat(SettingsRows("options")).First(row => row.Name == name && !row.IsQueuedForDeletion());
+            row.GrabFocus();
+            await Frame();
+            await Tap((JoyButton)_controls.Confirm);
             await Frame();
         }
 
@@ -1431,9 +1469,8 @@ public partial class ProfilesScreen
             Require(_interfaceBrowser?.Name == "XmbBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Any(label => label.Name == "XmbSelectedTitle" && label.Text == windows.Title),
                 "leaving the shared library restores the game and platform in XMB");
             await OpenUniversal("UniversalUser");
-            Require(_menu is { } settingsMenu && settingsMenu.Path[^1].Key == "settings" && MenuRows().Any(row => row.Name == "SettingsUsers"),
-                "the universal menu opens User and settings from the XMB");
-            FinishMenuClose(_menu!);
+            await Until(() => SettingsShown && SettingsRows("categories").Any(row => row.Name == "SettingsUsers"),
+                "the universal menu opens the Settings screen from the XMB");
             ShowStartupInterface(profile);
             Require(_interfaceBrowser?.Name == "XmbBrowser", "the startup preference opens XMB");
         }
@@ -1817,7 +1854,8 @@ public partial class ProfilesScreen
 
                 // The providers live in the universal menu (Settings › Artwork): LaunchBox, order, switches, optional keys
                 // and the ones not integrated with their reason.
-                Require(ResourcesPage(profile).Entries.Any(entry => entry.Name == "ResourcesProviders"), "the providers are in Settings › Artwork");
+                Require(SettingsCategories(profile).Single(category => category.Name == "SettingsResources").Options().Any(option => option.Name == "ResourcesProviders"),
+                    "the providers are in Settings › Artwork");
                 Require(!FindChildrenIn<Button>(manager).Any(button => button.Name == "ResourceProvidersButton"), "the manager no longer opens the providers");
                 ShowProviderSettings(InWindow<Button>(manager, "ResourceLock"), () => { });
                 var providers = Dialog("ResourceProviders");
@@ -5279,6 +5317,89 @@ public partial class ProfilesScreen
         // F12-09: version, credits, the third-party notices and the engine's licenses.
         // R2: the universal menu as a right-hand panel with its eleven sections, submenus in the same panel with the
         // selection restored on the way back, and Back doing nothing at the top level of an interface.
+        // R12: the Settings screen. Every category with its options and descriptions, the controller route between
+        // the two columns, the values that change in place and persist, no community content, and the way back.
+        async Task CheckSettingsR12(LauncherProfile profile)
+        {
+            await PressMenuRow("UniversalUser");
+            await Until(() => SettingsShown && GetViewport().GuiGetFocusOwner()?.Name == "SettingsUsers" && _menu is null,
+                "User and settings opens the Settings screen with the first category selected");
+            string[] expected = ["SettingsUsers", "SettingsInterfaces", "SettingsDisplay", "SettingsAudio", "SettingsControls", "SettingsEmulators",
+                "SettingsMetadata", "SettingsResources", "SettingsStorage", "SettingsWindows", "SettingsSystem"];
+            Require(SettingsRows("categories").Select(row => row.Name.ToString()).SequenceEqual(expected), "Settings lists its eleven categories in order");
+            for (int index = 0; index < expected.Length; index++)
+            {
+                if (index > 0)
+                    await Tap(JoyButton.DpadDown);
+                await Until(() => GetViewport().GuiGetFocusOwner()?.Name == expected[index] && _settingsView!.Category == expected[index], $"down selects {expected[index]}");
+                await Frame();
+                var options = SettingsRows("options").Where(row => !row.IsQueuedForDeletion()).ToArray();
+                Require(options.Length > 0 && options.All(row => !string.IsNullOrWhiteSpace(row.Description)) && Stacked(options)
+                    && _settingsView.Title.Text == SettingsRows("categories")[index].Title, $"{expected[index]} shows its options, each with a description");
+            }
+            var every = SettingsCategories(_store.GetActiveProfile()!).SelectMany(category => category.Options().Select(option => option.Name)).ToHashSet();
+            foreach (string name in new[] { "UsersEdit", "UsersNew", "SettingsStartup", "StartupEnabled", "DisplayTextSize", "DisplayContrast", "DisplayMotion", "DisplayFps",
+                "UniversalMonitor", "UniversalAudio", "SettingsMusic", "SettingsVideo", "ControlsOpen", "EmulatorsOpen", "MetadataSources", "ResourcesRegion",
+                "ResourcesPerInterface", "ResourcesProviders", "StorageOpen", "StorageDownloads", "UniversalSettings", "SystemBackup", "SystemWizard", "SystemAbout" })
+                Require(every.Contains(name), $"Settings keeps {name}");
+            Require(!SettingsCategories(_store.GetActiveProfile()!).SelectMany(category => category.Options().Select(option => option.Title + option.Description).Append(category.Title + category.Description))
+                .Any(text => text.Contains("omunitari", StringComparison.OrdinalIgnoreCase) || text.Contains("ommunity", StringComparison.OrdinalIgnoreCase)
+                    || text.Contains("paquete", StringComparison.OrdinalIgnoreCase) || text.Contains("package", StringComparison.OrdinalIgnoreCase)),
+                "no category or option of Settings offers community content");
+
+            // Right enters the options, Left goes back to the category; a value changes in place and persists.
+            SettingsRows("categories").Single(row => row.Name == "SettingsDisplay").GrabFocus();
+            await Until(() => _settingsView!.Category == "SettingsDisplay", "Display is selected");
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "DisplayPreset", "right enters the options of the category");
+            await Tap(JoyButton.DpadLeft);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "SettingsDisplay", "left goes back to the category");
+            await Tap(JoyButton.DpadRight);
+            var start = _store.GetActiveProfile()!.Settings.Display;
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "DisplayContrast", "down moves through the options");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _store.GetActiveProfile()!.Settings.Display.HighContrast != start.HighContrast && GetViewport().GuiGetFocusOwner()?.Name == "DisplayContrast"
+                && SettingsRows("options").Single(row => row.Name == "DisplayContrast" && !row.IsQueuedForDeletion()).Value == OnOff(!start.HighContrast),
+                "high contrast changes in place, is saved and keeps its option selected");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _store.GetActiveProfile()!.Settings.Display.HighContrast == start.HighContrast, "pressing again restores it");
+            await Tap(JoyButton.DpadUp);
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _store.GetActiveProfile()!.Settings.Display.TextPercent == NextOf(TextSizes, start.TextPercent)
+                && Theme.DefaultFontSize > 16 * start.TextPercent / 100, "the text size is saved and applied to the whole launcher");
+            SaveProfileSettings(profile.Id, settings => settings with { Display = start });
+            Require(_display == start, "the original appearance is back");
+
+            // The startup interface cycles among the enabled interfaces.
+            var interfaces = SettingsRows("categories").Single(row => row.Name == "SettingsInterfaces");
+            interfaces.GrabFocus();
+            await Until(() => _settingsView!.Category == "SettingsInterfaces", "Interfaces is selected");
+            var startup = _store.GetActiveProfile()!.Settings.StartupInterface;
+            SettingsRows("options").Single(row => row.Name == "SettingsStartup").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _store.GetActiveProfile()!.Settings.StartupInterface != startup, "the startup interface changes in place and is saved");
+            SaveProfileSettings(profile.Id, settings => settings with { StartupInterface = startup });
+
+            // A window opened from Settings returns to its option.
+            SettingsRows("categories").Single(row => row.Name == "SettingsMetadata").GrabFocus();
+            await Until(() => _settingsView!.Category == "SettingsMetadata", "Library and metadata is selected");
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            var sources = Dialog("MetadataSourcesDialog");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => (!IsInstanceValid(sources) || !sources.Visible) && GetViewport().GuiGetFocusOwner()?.Name == "MetadataSources",
+                "closing a window of Settings returns to its option");
+
+            // Back: from the options to the category, then out of Settings to the menu where it was.
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => GetViewport().GuiGetFocusOwner()?.Name == "SettingsMetadata", "Back goes from the options to the categories");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is { Closing: false } menu && menu.Path.Count == 1 && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalUser" && !SettingsShown,
+                "Back leaves Settings for the menu, with User and settings selected");
+        }
+
         async Task CheckUniversalMenuR2(LauncherProfile profile)
         {
             var browser = _interfaceBrowser!;
@@ -5299,9 +5420,26 @@ public partial class ProfilesScreen
             Require(MenuRows()[1].HasFocus() && _interfaceBrowser == browser, "the controller moves in the menu, not in the interface below");
             await PressMenuRow("UniversalQuick");
             Require(_menu!.Path.Select(step => step.Key).SequenceEqual(["root", "quick"]) && _menu.Title.Text == T("Ajustes rápidos", "Quick settings")
-                && MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["UniversalAudio", "UniversalMonitor", "UniversalSettings"]),
-                "Quick settings replaces the panel's content with Audio, Monitor and Windows settings");
-            MenuRows()[1].GrabFocus();
+                && MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["UniversalAudio", "UniversalGraphics", "UniversalMonitor", "UniversalSettings", "UniversalPower"]),
+                "Quick settings replaces the panel's content with Audio, graphics performance, Monitor, Windows settings and power");
+            // R12: the quick graphics settings save at once.
+            int savedFps = _store.GetActiveProfile()!.Settings.Display.Fps;
+            await PressMenuRow("UniversalGraphics");
+            var graphics = Dialog("GraphicsQuick");
+            Require(InWindow<UniversalRow>(graphics, "GraphicsFps").HasFocus() && InWindow<UniversalRow>(graphics, "GraphicsFps").Value == FrameRateName(savedFps),
+                "the graphics window shows the frame rate limit");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _store.GetActiveProfile()!.Settings.Display.Fps == NextOf(FrameRates, savedFps)
+                && InWindow<UniversalRow>(graphics, "GraphicsFps").Value == FrameRateName(NextOf(FrameRates, savedFps)), "the frame rate limit is saved at once");
+            SaveProfileSettings(profile.Id, settings => settings with { Display = settings.Display with { Fps = savedFps } });
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => !IsInstanceValid(graphics) || !graphics.Visible, "Back closes the graphics window");
+            await Until(() => _menu is { Closing: false } menu && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalGraphics", "the menu selects graphics again");
+            await PressMenuRow("UniversalPower");
+            Require(_menu!.Path[^1].Key == "power" && MenuRows().Any(row => row.Name == "ExitCloseLauncher"), "the power options are in Quick settings too");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "quick", "Back returns to Quick settings");
+            MenuRows().Single(row => row.Name == "UniversalMonitor").GrabFocus();
             await Tap((JoyButton)_controls.Back);
             await Until(() => _menu is { Closing: false } menu && menu.Path.Count == 1 && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalQuick",
                 "Back returns to the root with Quick settings selected");
@@ -5309,16 +5447,10 @@ public partial class ProfilesScreen
             await Until(() => _menu!.Dialog.GuiGetFocusOwner()?.Name == "UniversalMonitor", "the menu remembers the last option of a section");
             await PressKey(Key.Escape);
             await Until(() => _menu is { } menu && menu.Path.Count == 1, "Esc goes back one level too");
-            await PressMenuRow("UniversalUser");
-            Require(MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["SettingsUsers", "SettingsInterfaces", "SettingsDisplay", "SettingsControls",
-                    "SettingsEmulators", "SettingsMetadata", "SettingsResources", "SettingsStorage", "SettingsSystem"]),
-                "User and settings reaches every general setting");
-            await PressMenuRow("SettingsSystem");
-            Require(MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["SystemBackup", "SystemWizard", "SystemAbout"]),
-                "System holds the backup, the wizard and About");
-            Require(!new[] { "root", "library", "settings", "system", "quick" }.SelectMany(page => MenuPageFor(page, profile)!.Entries.Select(entry => entry.Title))
+            Require(!new[] { "root", "library", "quick" }.SelectMany(page => MenuPageFor(page, profile)!.Entries.Select(entry => entry.Title))
                 .Any(title => title.Contains(T("comunitario", "Community"), StringComparison.Ordinal) || title == T("Rendimiento", "Performance")),
                 "no page of the menu offers the suspended community content or performance monitor");
+            await PressMenuRow("UniversalQuick");
             await Tap(LauncherInput.Button(ShortcutAction.Universal));
             await Until(() => _menu is null && _windowLayer.Count == 0, "Menu closes the whole menu from a submenu");
             Require(GetViewport().GuiGetFocusOwner() == focus && _hintBar.Visible, "closing the menu returns the focus and the hints to the interface");
@@ -5334,9 +5466,21 @@ public partial class ProfilesScreen
             Require(_windowLayer.Count == 0, "no invisible layer is left blocking the interface");
             // A new profile from the menu asks only for its own data, not for the general setup.
             await MenuTo("UniversalUser", "SettingsUsers");
-            Require(MenuRows().Any(row => row.Name == $"UsersProfile{profile.Id}" && row.Trail == RowTrail.Current) && MenuRows().Any(row => row.Name == "UsersNew"),
-                "Users and profiles marks the active profile and offers a new one");
+            await Until(() => SettingsRows("options").Any(row => row.Name == $"UsersProfile{profile.Id}" && row.Value == T("Activo", "Active"))
+                && SettingsRows("options").Any(row => row.Name == "UsersNew"), "Users and profiles marks the active profile and offers a new one");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => GetViewport().GuiGetFocusOwner()?.Name == "SettingsUsers", "Back returns from the profiles to their category");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is { Closing: false }, "Back leaves Settings for the menu");
+            await CheckSettingsR12(profile);
+            // F1 opens Settings directly; Back returns to the interface without the menu.
             FinishMenuClose(_menu!);
+            await Frame();
+            string interfaceName = _interfaceBrowser!.Name;
+            await PressKey(Key.F1);
+            await Until(() => SettingsShown && GetViewport().GuiGetFocusOwner()?.Name == "SettingsUsers", "F1 opens the Settings screen");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => !SettingsShown && _interfaceBrowser?.Name == interfaceName && _menu is null, "Back from Settings opened with F1 returns to the interface");
             await Frame();
         }
 
@@ -5425,10 +5569,10 @@ public partial class ProfilesScreen
                 && notices.Text.Contains("License texts", StringComparison.Ordinal), "About shows Godot's license and its components");
             await FocusAndConfirm("Volver", "Back");
             // R2: leaving a screen of the menu restores the interface and reopens the menu where it was.
-            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "system" && _interfaceBrowser is not null,
-                "Back from About returns to the interface with the menu at System");
-            Require(_menu!.Dialog.GuiGetFocusOwner()?.Name == "SystemAbout", "the menu selects About again");
-            FinishMenuClose(_menu);
+            // R12: a screen opened from Settings returns to Settings, on the option that opened it.
+            await Until(() => SettingsShown && GetViewport().GuiGetFocusOwner()?.Name == "SystemAbout",
+                "Back from About returns to Settings › System with About selected");
+            Require(_settingsView!.Category == "SettingsSystem", "Settings shows System again");
         }
 
         // F12-01: the global shortcuts are reassigned by capturing a button and a key, conflicts block the save and

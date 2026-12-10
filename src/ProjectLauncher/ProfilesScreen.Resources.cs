@@ -440,55 +440,41 @@ public partial class ProfilesScreen
         }
     }
 
+    /// <summary>A small centred confirmation in the universal style (R12: no longer a Godot dialog, P-R2-02).</summary>
     private void ConfirmDisabledResources(Action<bool> save, Button opener)
     {
-        var dialog = new ConfirmationDialog
+        var window = CreateUniversalWindow("DisabledResourcesConfirm", T("Recursos desactivados", "Disabled resources"), opener);
+        window.Body.AddChild(new Label
         {
-            Title = T("Recursos desactivados", "Disabled resources"),
-            DialogText = T("Puedes conservar los archivos o quitar solo las asociaciones que ningún perfil siga usando.",
+            Name = "ConfirmMessage",
+            Text = T("Puedes conservar los archivos o quitar solo las asociaciones que ningún perfil siga usando.",
                 "Keep the files or remove only the associations that no profile still uses."),
-            DialogAutowrap = true, OkButtonText = T("Conservar", "Keep"), CancelButtonText = T("Volver", "Back"),
-            Exclusive = true, Transient = true
-        };
-        var remove = dialog.AddButton(T("Quitar los no compartidos", "Remove unshared"), false, "remove");
-        dialog.Confirmed += () => save(false);
-        dialog.CustomAction += _ =>
+            AutowrapMode = TextServer.AutowrapMode.WordSmart
+        });
+        var keep = window.Apply;
+        keep.Text = T("Conservar", "Keep");
+        window.Cancel.Text = T("Volver", "Back");
+        var remove = new Button { Name = "RemoveUnshared", Text = T("Quitar los no compartidos", "Remove unshared") };
+        remove.AddThemeColorOverride("font_color", new Color("#ff8a80"));
+        window.Actions.AddChild(remove);
+        window.Actions.MoveChild(remove, 0);
+        keep.Pressed += () =>
         {
-            dialog.Hide();
+            window.Dialog.Hide();
+            save(false);
+        };
+        remove.Pressed += () =>
+        {
+            window.Dialog.Hide();
             save(true);
         };
-        dialog.WindowInput += input =>
+        SetFocusCycle([keep, remove, window.Cancel]);
+        foreach (var (button, left, right) in new[] { (remove, keep, window.Cancel), (window.Cancel, remove, keep), (keep, window.Cancel, remove) })
         {
-            if (input.IsActionPressed("ui_cancel"))
-            {
-                dialog.SetInputAsHandled();
-                dialog.Hide();
-            }
-        };
-        dialog.VisibilityChanged += () =>
-        {
-            if (!dialog.Visible)
-            {
-                dialog.QueueFree();
-                if (IsInstanceValid(opener) && opener.IsInsideTree())
-                    opener.GrabFocus();
-            }
-        };
-        // R2: over an open universal window (the menu) it nests as its child, like the universal windows.
-        if (_windowLayer.Active is { Visible: true } over)
-            over.AddChild(dialog);
-        else
-            AddChild(dialog);
-        Button keep = dialog.GetOkButton();
-        Button back = dialog.GetCancelButton();
-        keep.FocusNeighborRight = keep.GetPathTo(remove);
-        keep.FocusNeighborLeft = keep.GetPathTo(back);
-        remove.FocusNeighborRight = remove.GetPathTo(back);
-        remove.FocusNeighborLeft = remove.GetPathTo(keep);
-        back.FocusNeighborRight = back.GetPathTo(keep);
-        back.FocusNeighborLeft = back.GetPathTo(remove);
-        dialog.PopupCentered(new Vector2I(600, 180));
-        keep.GrabFocus();
+            button.FocusNeighborLeft = button.GetPathTo(left);
+            button.FocusNeighborRight = button.GetPathTo(right);
+        }
+        OpenPreferencesDialog(window.Dialog, new Vector2I(600, 220), keep);
     }
 
     private string FormatUsage(ResourceUsage usage)

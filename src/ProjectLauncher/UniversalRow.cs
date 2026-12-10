@@ -30,6 +30,9 @@ public sealed partial class UniversalRow : Button
         Name = "Description", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
         SizeFlagsHorizontal = SizeFlags.ExpandFill
     };
+    // The current value of a setting (R12), right-aligned before the trail.
+    private readonly Label _value = new() { Name = "Value", MouseFilter = MouseFilterEnum.Ignore, Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        HorizontalAlignment = HorizontalAlignment.Right };
     private string _iconName;
     private RowTrail _trailKind;
 
@@ -48,6 +51,7 @@ public sealed partial class UniversalRow : Button
         words.AddChild(_description);
         row.AddChild(_icon);
         row.AddChild(words);
+        row.AddChild(_value);
         row.AddChild(_trail);
         _margin.AddChild(row);
         AddChild(_margin, false, InternalMode.Front);
@@ -74,6 +78,18 @@ public sealed partial class UniversalRow : Button
         {
             _description.Text = value ?? "";
             _description.Visible = !string.IsNullOrWhiteSpace(value);
+            UpdateAccessibleName();
+        }
+    }
+
+    /// <summary>The current value of a setting, shown on the right (R12); null hides it.</summary>
+    public string? Value
+    {
+        get => _value.Visible ? _value.Text : null;
+        set
+        {
+            _value.Text = value ?? "";
+            _value.Visible = !string.IsNullOrWhiteSpace(value);
             UpdateAccessibleName();
         }
     }
@@ -137,7 +153,8 @@ public sealed partial class UniversalRow : Button
     }
 
     private void UpdateAccessibleName() =>
-        AccessibilityName = string.IsNullOrWhiteSpace(_description.Text) || !_description.Visible ? _title.Text : $"{_title.Text}. {_description.Text}";
+        AccessibilityName = string.Join(". ", new[] { _title.Text, _value.Visible ? _value.Text : "", _description.Visible ? _description.Text : "" }
+            .Where(part => !string.IsNullOrWhiteSpace(part)));
 
     private void RefreshLook()
     {
@@ -172,6 +189,8 @@ public sealed partial class UniversalRow : Button
         _title.AddThemeFontSizeOverride("font_size", size);
         _description.AddThemeColorOverride("font_color", dim);
         _description.AddThemeFontSizeOverride("font_size", Math.Max(11, (int)Math.Round(size * 0.78)));
+        _value.AddThemeColorOverride("font_color", Disabled ? dim : text.Lerp(dim, 0.35f));
+        _value.AddThemeFontSizeOverride("font_size", Math.Max(11, (int)Math.Round(size * 0.9)));
         _icon.Modulate = Disabled ? new Color(1, 1, 1, 0.4f) : Destructive ? new Color("#ff8a80") : Colors.White;
         _trail.Modulate = new Color(1, 1, 1, 0.7f);
         FitContent();

@@ -54,7 +54,7 @@ public partial class ProfilesScreen
 
     private bool UniversalMenuOpen => _menu is { Closing: false } menu && IsInstanceValid(menu.Dialog) && menu.Dialog.Visible;
 
-    /// <param name="page">A page to open directly (F1 opens the settings, F2 the interfaces); the root is under it.</param>
+    /// <param name="page">A page to open directly (F2 opens the interfaces; F1 opens the Settings screen, R12); the root is under it.</param>
     private void ShowUniversalMenu(LauncherProfile profile, Control? opener, string? page = null, IReadOnlyList<(string Key, string? Selected)>? path = null)
     {
         if (_menu is { } existing && IsInstanceValid(existing.Dialog))
@@ -409,6 +409,13 @@ public partial class ProfilesScreen
     /// <summary>The way back from a full screen opened from the menu, or from any screen to the last interface.</summary>
     private void ReturnToLauncher(LauncherProfile active)
     {
+        // R12: a screen opened from Settings returns to Settings, on the option that opened it.
+        if (_settingsReturn is { } settings && _store.GetActiveProfile() is { } owner)
+        {
+            _settingsReturn = null;
+            ShowSettings(owner, settings.Category, settings.Option);
+            return;
+        }
         if (_menuReturn is { } saved)
         {
             _menuReturn = null;
@@ -464,11 +471,6 @@ public partial class ProfilesScreen
         "library" => LibraryPage(profile),
         "music" => MusicPage(profile),
         "options" => InterfaceOptionsPage(profile),
-        "settings" => SettingsPage(profile),
-        "users" => UsersPage(profile),
-        "startup" => StartupPage(profile),
-        "resources" => ResourcesPage(profile),
-        "system" => SystemPage(profile),
         "apps" => AppsPage(profile),
         "quick" => QuickPage(profile),
         "power" => PowerPage(),
@@ -496,10 +498,11 @@ public partial class ProfilesScreen
         if (type is { } current)
             entries.Add(Sub("UniversalInterfaceOptions", "options", T($"Opciones de {InterfaceName(current)}", $"{InterfaceName(current)} options"), "options",
                 T("Distribución, organización y personalización", "Layout, organisation and customisation")));
-        entries.Add(Sub("UniversalUser", "settings", T("Usuario y configuración", "User and settings"), "settings",
-            T($"Perfil: {profile.Name}", $"Profile: {profile.Name}")));
+        // R12: the general settings are a full screen of their own, in the identity of the universal menu.
+        entries.Add(new("UniversalUser", "settings", T("Usuario y configuración", "User and settings"), MenuStep.Screen, _ => OpenSettingsFromMenu(profile),
+            T($"Ajustes · Perfil: {profile.Name}", $"Settings · Profile: {profile.Name}")));
         entries.Add(Sub("UniversalApps", "apps", T("Aplicaciones", "Applications"), "apps", T("Programas añadidos al launcher", "Programs added to the launcher")));
-        entries.Add(Sub("UniversalQuick", "quick", T("Ajustes rápidos", "Quick settings"), "quick", T("Audio, monitor y Windows", "Audio, monitor and Windows")));
+        entries.Add(Sub("UniversalQuick", "quick", T("Ajustes rápidos", "Quick settings"), "quick", T("Audio, rendimiento, monitor, Windows y energía", "Audio, performance, monitor, Windows and power")));
         // Suspended by the user in the redesign (R0): only with LauncherFeatures.CommunityContent on.
         if (LauncherFeatures.CommunityContent)
             entries.Add(new("UniversalPackages", "collection", T("Contenido comunitario", "Community content"), MenuStep.Window, row => ShowPackages(profile, row)));
@@ -593,75 +596,6 @@ public partial class ProfilesScreen
             T("Vuelve a la interfaz para ver sus opciones.", "Go back to the interface to see its options."));
     }
 
-    private MenuPage SettingsPage(LauncherProfile profile) => new("settings", T("Usuario y configuración", "User and settings"),
-    [
-        Sub("SettingsUsers", "user", T("Usuarios y perfiles", "Users and profiles"), "users", T($"Perfil activo: {profile.Name}", $"Active profile: {profile.Name}")),
-        Sub("SettingsInterfaces", "interfaces", T("Interfaces", "Interfaces"), "startup",
-            T($"Inicio: {InterfaceName(profile.Settings.StartupInterface)}", $"Startup: {InterfaceName(profile.Settings.StartupInterface)}")),
-        new("SettingsDisplay", "monitor", T("Pantalla y accesibilidad", "Display and accessibility"), MenuStep.Window,
-            row => ShowAppearancePreview(profile.Settings.Display, display => SaveProfileSettings(profile.Id, settings => settings with { Display = display }), (Button)row),
-            T("Tamaño del texto, contraste, movimiento y fotogramas", "Text size, contrast, motion and frame rate")),
-        new("SettingsControls", "controller", T("Controles", "Controls"), MenuStep.Screen, _ => ShowControls(profile),
-            T("Mandos, teclado y accesos directos", "Controllers, keyboard and shortcuts")),
-        new("SettingsEmulators", "chip", T("Emuladores", "Emulators"), MenuStep.Screen, _ => ShowEmulators(profile)),
-        new("SettingsMetadata", "document", T("Metadatos", "Metadata"), MenuStep.Window,
-            row => ShowMetadataPreferences(_database.Metadata.Preferences, preferences => _database.Metadata.Preferences = preferences, (Button)row),
-            T("Fuentes y modo de los metadatos", "Metadata sources and mode")),
-        Sub("SettingsResources", "image", T("Recursos gráficos", "Artwork"), "resources", T("Región del arte, recursos por interfaz y proveedores", "Artwork region, resources per interface and providers")),
-        new("SettingsStorage", "storage", T("Almacenamiento", "Storage"), MenuStep.Screen, _ => ShowStorage(profile)),
-        Sub("SettingsSystem", "settings", T("Sistema", "System"), "system", T("Respaldo, asistente y acerca de", "Backup, setup and about"))
-    ]);
-
-    private MenuPage UsersPage(LauncherProfile profile)
-    {
-        var entries = _store.ListProfiles().Select(other => new MenuEntry($"UsersProfile{other.Id}", "user", other.Name,
-            other.Id == profile.Id ? MenuStep.Stay : MenuStep.Screen, _ =>
-            {
-                if (other.Id != profile.Id)
-                    ActivateProfile(other.Id);
-            }, other.Id == profile.Id ? T("Perfil activo", "Active profile") : T("Cambiar a este perfil", "Switch to this profile"))
-        { Current = other.Id == profile.Id }).ToList();
-        entries.Add(new("UsersEdit", "settings", T("Ajustes del perfil", "Profile settings"), MenuStep.Screen,
-            _ => ShowEditor(editing: profile, previous: profile), T("Idioma, interfaces, apariencia y recursos", "Language, interfaces, appearance and resources")));
-        entries.Add(new("UsersNew", "user-add", T("Nuevo perfil", "New profile"), MenuStep.Screen, _ => ShowEditor(previous: profile),
-            T("Solo los datos del perfil; la configuración general se conserva", "Profile data only; the general setup is kept")));
-        return new MenuPage("users", T("Usuarios y perfiles", "Users and profiles"), entries);
-    }
-
-    private MenuPage StartupPage(LauncherProfile profile)
-    {
-        var entries = Interfaces.Where(type => profile.Settings.Interfaces.HasFlag(type)).Select(type =>
-            new MenuEntry($"StartupInterface{type}", "check", InterfaceName(type), MenuStep.Stay, _ =>
-            {
-                SaveProfileSettings(profile.Id, settings => settings with { StartupInterface = type });
-            }, type == profile.Settings.StartupInterface ? T("Interfaz de inicio", "Startup interface") : T("Usar al iniciar", "Use at startup"))
-            { Current = type == profile.Settings.StartupInterface }).ToList();
-        entries.Add(new("StartupEnabled", "interfaces", T("Activar o desactivar interfaces", "Enable or disable interfaces"), MenuStep.Screen,
-            _ => ShowEditor(editing: profile, previous: profile), T("En los ajustes del perfil", "In the profile settings")));
-        return new MenuPage("startup", T("Interfaces", "Interfaces"), entries, T("Interfaz de inicio guardada", "Saved startup interface"));
-    }
-
-    private MenuPage ResourcesPage(LauncherProfile profile) => new("resources", T("Recursos gráficos", "Artwork"),
-    [
-        new("ResourcesRegion", "globe", T("Región del arte", "Artwork region"), MenuStep.Window, row => ShowArtworkRegion(null, (Button)row),
-            T("Portadas de la región preferida", "Covers from the preferred region")),
-        new("ResourcesPerInterface", "image", T("Recursos por interfaz", "Resources per interface"), MenuStep.Window,
-            row => ShowResourcePreferences(profile, profile.Settings.Interfaces, profile.Settings.Resources,
-                resources => SaveProfileSettings(profile.Id, settings => settings with { Resources = resources }), (Button)row),
-            T("Qué se descarga y se muestra en cada interfaz", "What is downloaded and shown in each interface")),
-        new("ResourcesProviders", "download", T("Proveedores de imágenes", "Image providers"), MenuStep.Window,
-            row => ShowProviderSettings((Button)row, () => { }),
-            T("Base de LaunchBox, orden de búsqueda y claves opcionales", "LaunchBox database, search order and optional keys"))
-    ]);
-
-    private MenuPage SystemPage(LauncherProfile profile) => new("system", T("Sistema", "System"),
-    [
-        new("SystemBackup", "backup", T("Respaldo y restablecimiento", "Backup and reset"), MenuStep.Screen, _ => ShowDataTools(profile)),
-        new("SystemWizard", "wizard", T("Repetir asistente", "Run setup again"), MenuStep.Screen,
-            _ => ShowEditor(editing: profile, previous: profile, repeat: true), T("Vuelve a la configuración inicial", "Goes back to the initial setup")),
-        new("SystemAbout", "info", T("Acerca de", "About"), MenuStep.Screen, _ => ShowAbout(profile), T("Versión, licencias y actualizaciones", "Version, licenses and updates"))
-    ]);
-
     private MenuPage AppsPage(LauncherProfile profile)
     {
         var entries = _database.Apps.List().Select(app => new MenuEntry($"AppsLaunch{app.Id}", "apps", app.Name, MenuStep.Stay, row =>
@@ -678,9 +612,12 @@ public partial class ProfilesScreen
     private MenuPage QuickPage(LauncherProfile profile) => new("quick", T("Ajustes rápidos", "Quick settings"),
     [
         new("UniversalAudio", "audio", T("Audio", "Audio"), MenuStep.Window, row => ShowAudioPanel(profile, row), T("Volumen y salida de sonido", "Volume and sound output")),
+        new("UniversalGraphics", "stats", T("Rendimiento gráfico", "Graphics performance"), MenuStep.Window, row => ShowGraphicsQuick(profile, row),
+            T("Límite de fotogramas y movimiento", "Frame rate limit and motion")),
         new("UniversalMonitor", "monitor", T("Monitor", "Monitor"), MenuStep.Window, row => ShowMonitorChoice(row), T("Pantalla del launcher", "Launcher screen")),
         new("UniversalSettings", "windows", T("Ajustes de Windows", "Windows settings"), MenuStep.Window, row => ShowWindowsSettings(profile, row),
             T("Modo consola, inicio y páginas de Windows", "Console mode, startup and Windows pages")),
+        Sub("UniversalPower", "power", T("Energía", "Power"), "power", T("Suspender, hibernar, reiniciar o cerrar", "Sleep, hibernate, restart or close")),
         // Suspended by the user in the redesign (R0): only with LauncherFeatures.PerformanceMonitor on.
         .. LauncherFeatures.PerformanceMonitor
             ? [new MenuEntry("UniversalPerformance", "stats", T("Rendimiento", "Performance"), MenuStep.Window, row => ShowPerformance(row))]
