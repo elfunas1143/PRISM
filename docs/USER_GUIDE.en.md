@@ -16,13 +16,17 @@ Project Launcher is a game and media launcher for Windows 10 (1809 or later) and
 
 ## 2. First start
 
-**Later starts:** the wizard only appears the first time. After that the launcher always shows the **profile selector**: pick your profile (or create a new one, which only asks for its own data) and your startup interface opens. To run the wizard again: **Universal menu › User and settings › System › Run setup again**.
+**Later starts:** the wizard only appears the first time. After that the launcher always shows the **profile selector** (even with a single profile): each profile is a round avatar; pick yours (or "New profile", which only asks for its own data) and your startup interface opens. To run the wizard again: **Universal menu › User and settings › System › Run setup again**.
 
-1. The wizard creates your profile and lets you choose:
-   - the language;
-   - the interfaces you will use and which one to start with;
-   - the resource types you want (covers, spines, manuals, music…) and when to download them.
-   All three interfaces have a preview.
+1. The wizard goes step by step, with a progress bar (Back returns to the previous step):
+   - **Profile:** the language, the name and the avatar (one of the twelve included, the initial of the name or a picture of yours, cropped to the centre). You can also **restore a backup** here.
+   - **Interfaces:** a card per interface with its real preview; enable the ones you will use and choose which one starts.
+   - **Appearance and content:** text size, contrast and motion, and the resource types you want (covers, spines, manuals, music…) and when to download them.
+   - **Done:** the summary and "Save profile".
+   The avatar can be changed later in **Settings › Users and profiles › Profile settings**.
+
+**Tutorials:** the first time you open each interface its tutorial appears over the interface itself. It asks you to do each thing (move, inspect, open the options, search and open the universal menu), shows the button or key of the device you are using and waits until you do it. Back skips it. Replay it in **Settings › Interfaces › … tutorial**.
+
 2. Add your games in **Game library**: files and shortcuts, ROM folders, links, and the installed **Steam** and **Epic Games** games.
 3. To play ROMs, add your installed emulators in **Universal menu › User and settings › Emulators**.
    - `{rom}` in the arguments is the game's path.

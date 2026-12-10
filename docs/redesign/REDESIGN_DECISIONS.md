@@ -504,3 +504,15 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 
 - Juegos: sesiones con fecha (por plataforma, por mes, más jugados). Música: totales por canción, por eso sin línea temporal. Los meses sin partidas valen cero; las partidas sin duración se cuentan aparte.
 
+### D-R15-01 · Avatares propios y locales, guardados en la base (Claude Code, 2026-12-10)
+
+- Doce avatares dibujados por el programa con sus propios iconos (sin arte de terceros, licencia del proyecto) y la imagen del usuario recortada al centro a 256 px. La imagen se guarda como PNG (máx. 512 KB) en `profiles.avatar_image` para que viaje con los respaldos; la clave del predeterminado en `avatar_preset`. Nunca ambos.
+
+### D-R15-02 · Asistente por pasos que conserva el formulario (Claude Code, 2026-12-10)
+
+- Cuatro pasos fijos con las mismas opciones y textos que el formulario anterior, en una pantalla universal; Atrás retrocede un paso y solo sale en el primero. El perfil nuevo solo pide sus datos (sin Metadatos ni Restaurar), como en R2.
+
+### D-R15-03 · Tutoriales que esperan la acción real y nunca inician un juego (Claude Code, 2026-12-10)
+
+- El tutorial deja pasar movimientos y atajos a la interfaz (sus ventanas se abren de verdad) y se oculta mientras hay una ventana, el menú o la inspección; Confirmar lo consume siempre, para no iniciar un juego durante el tutorial. Atrás lo omite y lo marca como visto. El ratón, que no tiene esos botones, usa «Siguiente» y «Omitir tutorial» (sin foco de mando).
+

@@ -16,13 +16,17 @@ Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (180
 
 ## 2. Primer inicio
 
-**Arranques siguientes:** el asistente solo aparece la primera vez. Después, el launcher muestra siempre el **selector de perfiles**: elige tu perfil (o crea uno nuevo, que solo pide sus propios datos) y entrarás en tu interfaz de inicio. Para repetir el asistente: **Menú universal › Usuario y configuración › Sistema › Repetir asistente**.
+**Arranques siguientes:** el asistente solo aparece la primera vez. Después, el launcher muestra siempre el **selector de perfiles** (también con un solo perfil): cada perfil es un avatar redondo; elige el tuyo (o «Nuevo perfil», que solo pide sus propios datos) y entrarás en tu interfaz de inicio. Para repetir el asistente: **Menú universal › Usuario y configuración › Sistema › Repetir asistente**.
 
-1. El asistente crea tu perfil y te deja elegir:
-   - el idioma;
-   - las interfaces que usarás y con cuál arrancar;
-   - los tipos de recursos que quieres (carátulas, lomos, manuales, música…) y cuándo descargarlos.
-   Las tres interfaces tienen vista previa.
+1. El asistente va paso a paso, con una barra de progreso (Atrás vuelve al paso anterior):
+   - **Perfil:** el idioma, el nombre y el avatar (uno de los doce incluidos, la inicial del nombre o una imagen tuya, que se recorta al centro). Aquí también puedes **restaurar un respaldo**.
+   - **Interfaces:** una tarjeta por interfaz con su vista previa real; activa las que usarás y elige con cuál arrancar.
+   - **Apariencia y contenido:** tamaño del texto, contraste y movimiento, y los tipos de recursos que quieres (carátulas, lomos, manuales, música…) y cuándo descargarlos.
+   - **Listo:** el resumen y «Guardar perfil».
+   El avatar se cambia después en **Ajustes › Usuarios y perfiles › Ajustes del perfil**.
+
+**Tutoriales:** la primera vez que abres cada interfaz aparece su tutorial sobre la propia interfaz. Te pide hacer cada cosa (moverte, inspeccionar, abrir las opciones, buscar y abrir el menú universal), te muestra el botón o la tecla del dispositivo que usas y espera a que lo hagas. Atrás lo omite. Se repite en **Ajustes › Interfaces › Tutorial de …**.
+
 2. Añade tus juegos en **Biblioteca de juegos**: archivos y accesos directos, carpetas de ROM, enlaces, y los juegos instalados de **Steam** y **Epic Games**.
 3. Para jugar ROM, añade tus emuladores ya instalados en **Menú universal › Usuario y configuración › Emuladores**.
    - `{rom}` en los argumentos es la ruta del juego.

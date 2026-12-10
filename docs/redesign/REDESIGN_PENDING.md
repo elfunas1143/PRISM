@@ -24,7 +24,7 @@ Problemas, bloqueos, dependencias y decisiones pendientes de la etapa de redise�
 | P-R1-04 | El escalado solo afecta al texto; las piezas con tamaño fijo en píxeles (casillas de la Cuadrícula, tarjeta del Librero, filas de la XMB) no crecen en 4K | Estirado de Godot desactivado; `UiScaleFor` escala el tema. **Cuadrícula resuelta en R3**: iconos, píldoras y presentación escalan con la altura de la ventana. | R5, R6 y R17 |
 | P-R1-05 | Encuadre de la cámara del Librero en 16:9 a pantalla completa: el mueble queda desplazado a la derecha | Captura `screenshots/R1/r1-shelf.png` | R5 |
 | ~~P-R2-02~~ | ~~El aviso de apariencia y el de recursos desactivados siguen siendo diálogos de Godot~~ | Resuelto en R12: ventanas universales pequeñas y centradas | — |
-| P-R2-03 | El selector de perfiles y el asistente son provisionales; el selector solo muestra la inicial del nombre como avatar | Especificación de R2, secciones 8 y 23 | R15 |
+| P-R2-03 | El selector de perfiles y el asistente son provisionales; el selector solo muestra la inicial del nombre como avatar | Especificación de R2, secciones 8 y 23 | Resuelto en R15 |
 | P-R2-04 | Las pantallas completas abiertas desde el menú (biblioteca, emuladores, controles, almacenamiento, música…) conservan su contenido interno anterior; solo su regreso se integró | Especificación de R2, sección 11 | R8, R12, R13, R14 |
 | P-R2-05 | El menú universal y las ventanas no se probaron con un mando físico ni en monitores reales mayores de 1080p | La regresión simula las pulsaciones y redimensiona la ventana | Comprobación del usuario |
 | P-R4-01 | ~~Coste de la sonda de reflejos sin medir~~ **Cerrado en R4.1:** diferencia dentro del ruido (5,47 frente a 5,32 ms de GPU) | R4.1.md, apartado 5 | — |
@@ -98,6 +98,13 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R15 (2026-12-10)
+
+- P-R15-01 · La imagen propia del avatar se elige escribiendo su ruta: falta el explorador de archivos propio (P-R13-01).
+- P-R15-02 · En el Librero y la XMB el tutorial resalta el título del elemento seleccionado, no el objeto 3D.
+- P-R15-03 · No hay descarga de avatares desde ningún servicio (no especificada); si se quiere, es una ampliación.
+- P-R15-04 · El aspecto del selector, del asistente y del tutorial es aproximado a las referencias (PS4/PS5); validar con la revisión del usuario.
+
 ## R14 (2026-12-10)
 
 - P-R14-01 · Las descargas completadas no se guardan entre sesiones (D-R14-02).
@@ -154,5 +161,5 @@ Detectadas al desglosar la especificación. No se inventa ninguna decisión: cad
 | P-PLAN-03 | El proyecto no incluye logotipos de plataformas; el usuario autoriza los originales para uso personal | R5 crea el almacén y la importación manual; R6 los obtiene, documenta su fuente y escribe `LICENSING.md` | R5, R6 |
 | P-PLAN-04 | ~~La autorización expresa cubre los logotipos, no los sonidos originales de PS3~~ | **Resuelta (2026-12-09, D-PLAN-02):** el usuario quiere los sonidos originales de PS3, con la misma autorización y las mismas condiciones que los logotipos | R6, R16 |
 | P-PLAN-05 | R7 pide credenciales configurables; AGENTS.md prohíbe pedirlas hasta que el usuario lo indique | Se ofrece dónde introducirlas, sin solicitarlas; sin ellas el proveedor queda bloqueado y documentado | R7 |
-| P-PLAN-06 | «Mostrar siempre el selector al iniciar» cuando solo hay un perfil | Se muestra también con un solo perfil; se confirmará el comportamiento actual en R15 | R15 |
+| P-PLAN-06 | «Mostrar siempre el selector al iniciar» cuando solo hay un perfil | Se muestra también con un solo perfil (confirmado en R15) | Resuelto en R15 |
 | P-PLAN-07 | Tarjetas de código sin lomo frente a «mostrar únicamente los lomos» | Se siguen mostrando de frente: no tienen lomo físico | R5 |

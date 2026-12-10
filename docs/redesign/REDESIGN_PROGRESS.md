@@ -353,3 +353,15 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (DownloadsStorageStatisticsTests, ResourceDownloadTests, MusicTests) 60/60 con la regresión con mando sin ventana completa y la nueva `CheckDownloadsStorageR14`; descarga real con cancelación y reintento (`ProvidersLive.ps1 -Filter ResourceQueueLiveTests`) 1/1. Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R14/`). **Portable:** `build/portable-40fc6628/ProjectLauncher.exe`.
 
+### R15 · Perfiles, asistente y tutoriales (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R15.md](R15.md), sección 12):
+  - selector inspirado en PlayStation con avatares grandes circulares, mostrado en cada inicio;
+  - avatares: 12 propios, inicial o imagen del usuario recortada, guardados en la base y en los respaldos (D-R15-01);
+  - asistente a pantalla completa en cuatro pasos con barra de progreso, tarjetas grandes de interfaces, restauración de respaldos y repetible (D-R15-02);
+  - tutoriales interactivos por interfaz sobre la interfaz real, con indicaciones del dispositivo en uso, repetibles desde Ajustes (D-R15-03).
+- **Sin hacer en la fase:** explorador de archivos para la imagen del avatar (P-R15-01), resaltado del objeto 3D en Librero y XMB (P-R15-02).
+- **Corregido durante la fase:** el dibujo de la Cuadrícula en la tarjeta se salía de su recuadro; el resaltado del tutorial rodeaba toda la fila en lugar del juego seleccionado.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (ProfileStoreTests, SettingsAndBackupTests) 15/15 con la regresión con mando sin ventana completa (asistente, avatar, tutoriales con teclado y mando, omisión, repetición desde Ajustes, restauración de respaldo). Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R15/`). **Portable:** `build/portable-d87d62f5/ProjectLauncher.exe`.
+
