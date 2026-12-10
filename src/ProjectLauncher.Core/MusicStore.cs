@@ -81,7 +81,7 @@ public sealed record MusicAlbumProposal(string Folder, string Title, string Arti
     IReadOnlyList<MusicTrackProposal> Tracks, string? Cover, string? Back, string? Vinyl, string? Cd, byte[]? EmbeddedCover = null,
     string? EmbeddedExtension = null);
 
-public sealed record MusicPlaylist(long Id, string Name, int TrackCount);
+public sealed record MusicPlaylist(long Id, string Name, int TrackCount, string? Image = null);
 
 public sealed record MusicPlayCount(string Name, string Detail, int Plays, long Seconds);
 
@@ -281,8 +281,8 @@ public sealed class MusicStore
         foreach (var track in proposal.Tracks)
         {
             using var insert = new SqliteCommand("""
-                INSERT INTO music_tracks(album_id, title, artist, disc, number, duration_ms, path)
-                VALUES($album, $title, $artist, $disc, $number, $duration, $path) ON CONFLICT(path) DO NOTHING;
+                INSERT INTO music_tracks(album_id, title, artist, disc, number, duration_ms, path, source)
+                VALUES($album, $title, $artist, $disc, $number, $duration, $path, $source) ON CONFLICT(path) DO NOTHING;
                 """, connection, transaction);
             insert.Parameters.AddWithValue("$album", id);
             insert.Parameters.AddWithValue("$title", Required(track.Title, 300));
@@ -290,6 +290,7 @@ public sealed class MusicStore
             insert.Parameters.AddWithValue("$disc", Math.Clamp(track.Disc, 1, 99));
             insert.Parameters.AddWithValue("$number", Math.Clamp(track.Number, 0, 9999));
             insert.Parameters.AddWithValue("$duration", Math.Max(0, track.DurationMs));
+            insert.Parameters.AddWithValue("$source", (object?)YouTubeLinks.VideoId(track.Path) ?? DBNull.Value);
             insert.Parameters.AddWithValue("$path", YouTubeLinks.IsStream(track.Path) ? track.Path : Path.GetFullPath(track.Path));
             insert.ExecuteNonQuery();
         }
@@ -505,16 +506,83 @@ public sealed class MusicStore
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            SELECT p.id, p.name, (SELECT COUNT(*) FROM music_playlist_tracks t WHERE t.playlist_id=p.id)
+            SELECT p.id, p.name, (SELECT COUNT(*) FROM music_playlist_tracks t WHERE t.playlist_id=p.id), p.image
             FROM music_playlists p WHERE p.profile_id=$profile ORDER BY p.name COLLATE NOCASE;
             """, connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         var result = new List<MusicPlaylist>();
         while (reader.Read())
-            result.Add(new MusicPlaylist(reader.GetInt64(0), reader.GetString(1), reader.GetInt32(2)));
+            result.Add(new MusicPlaylist(reader.GetInt64(0), reader.GetString(1), reader.GetInt32(2), reader.IsDBNull(3) ? null : reader.GetString(3)));
         return result;
     }
+
+    /// <summary>A playlist's own image (a local image file), or null to go back to the generated mosaic (R8).</summary>
+    public void SetPlaylistImage(long profileId, long playlistId, string? source)
+    {
+        string? name = source is null ? null : _database.GridMedia.Import(source);
+        Execute("UPDATE music_playlists SET image=$name WHERE id=$id AND profile_id=$profile;",
+            ("$id", playlistId), ("$profile", profileId), ("$name", (object?)name ?? DBNull.Value));
+        _database.GridMedia.PruneUnused();
+    }
+
+    /// <summary>
+    /// The covers of a generated playlist image: the first <paramref name="count"/> different album covers in the order
+    /// of the songs (R8). Fewer covers make a smaller mosaic; none leaves the plain generated tile.
+    /// </summary>
+    public IReadOnlyList<string> MosaicCovers(IEnumerable<MusicTrack> tracks, int count = 4)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<long>();
+        foreach (var track in tracks)
+        {
+            if (result.Count >= count || !seen.Add(track.AlbumId))
+                continue;
+            if (Album(track.AlbumId) is { } album && (album.Cover ?? album.Cd) is { } cover && !result.Contains(cover, StringComparer.OrdinalIgnoreCase))
+                result.Add(cover);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// The automatic «Downloaded» playlist (R8, as automatic as the favourite songs): every song that came from the
+    /// internet and now has its file on this computer, by album and track order. It updates by itself when a song is
+    /// downloaded or its download removed.
+    /// </summary>
+    public IReadOnlyList<MusicTrack> DownloadedTracks()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT t.id, t.album_id, t.title, t.artist, t.disc, t.number, t.duration_ms, t.path FROM music_tracks t JOIN music_albums a ON a.id=t.album_id
+            WHERE t.path NOT LIKE 'youtube:%' AND (t.source IS NOT NULL OR a.source IS NOT NULL)
+            ORDER BY a.title COLLATE NOCASE, a.id, t.disc, t.number = 0, t.number, t.id;
+            """, connection);
+        return ReadTracks(command);
+    }
+
+    /// <summary>The YouTube video a song came from, kept after it is downloaded so the download can be removed.</summary>
+    public string? TrackSource(long trackId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT source FROM music_tracks WHERE id=$id;", connection);
+        command.Parameters.AddWithValue("$id", trackId);
+        return command.ExecuteScalar() as string;
+    }
+
+    /// <summary>How many songs of each album still stream from the internet (albums fully on the computer are absent).</summary>
+    public IReadOnlyDictionary<long, int> StreamingTracksByAlbum()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT album_id, COUNT(*) FROM music_tracks WHERE path LIKE 'youtube:%' GROUP BY album_id;", connection);
+        using var reader = command.ExecuteReader();
+        var result = new Dictionary<long, int>();
+        while (reader.Read())
+            result[reader.GetInt64(0)] = reader.GetInt32(1);
+        return result;
+    }
+
+    /// <summary>Whether a song plays without a connection: its audio is a file, not a stream.</summary>
+    public static bool IsOffline(MusicTrack track) => !YouTubeLinks.IsStream(track.Path);
 
     public long CreatePlaylist(long profileId, string name)
     {

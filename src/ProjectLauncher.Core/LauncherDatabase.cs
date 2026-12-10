@@ -651,6 +651,11 @@ public sealed class LauncherDatabase
         ALTER TABLE game_media ADD COLUMN source_provider TEXT;
         ALTER TABLE game_media ADD COLUMN source_image TEXT;
         ALTER TABLE game_media ADD COLUMN source_label TEXT;
+        """,
+        """
+        ALTER TABLE music_playlists ADD COLUMN image TEXT;
+        ALTER TABLE music_tracks ADD COLUMN source TEXT CHECK(source IS NULL OR length(source) <= 64);
+        UPDATE music_tracks SET source = substr(path, 9) WHERE path LIKE 'youtube:%';
         """
     ];
 

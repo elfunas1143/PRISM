@@ -13,7 +13,10 @@ public enum StyleScope
     Xmb,
 
     /// <summary>Universal menus and windows, inspired by the PlayStation 5, the same over every interface (final design: R2).</summary>
-    Universal
+    Universal,
+
+    /// <summary>The music library, inspired by Apple Music with an identity of its own (R8).</summary>
+    Music
 }
 
 /// <summary>
@@ -50,7 +53,10 @@ public static class LauncherStyles
         [StyleScope.Xmb] = new(StyleScope.Xmb, new Color("#0b1a3a"), new Color("#ffffff"), new Color("#c8d4ee"), new Color("#ffffff"),
             new Color("#87cefa"), new Color("#10224a"), 4, new Color(0, 0, 0, 0), new Color("#ffffff"), 22, true),
         [StyleScope.Universal] = new(StyleScope.Universal, new Color("#0d1117"), new Color("#ffffff"), new Color("#b4bcc8"), new Color("#ffffff"),
-            new Color("#2f6fed"), new Color(0.08f, 0.09f, 0.12f, 0.96f), 18, new Color(0, 0, 0, 0.35f), new Color("#ffffff"), 18, false)
+            new Color("#2f6fed"), new Color(0.08f, 0.09f, 0.12f, 0.96f), 18, new Color(0, 0, 0, 0.35f), new Color("#ffffff"), 18, false),
+        // R8: near-black with warm greys and a coral accent, soft corners; not the Grid's blue.
+        [StyleScope.Music] = new(StyleScope.Music, new Color("#121214"), new Color("#f5f5f7"), new Color("#98989f"), new Color("#ff5a6e"),
+            new Color("#ff5a6e"), new Color("#1d1d20"), 12, new Color(0, 0, 0, 0.4f), new Color("#ffffff"), 18, false)
     };
 
     /// <summary>High contrast replaces every identity with the same black, white and yellow, so it reads everywhere.</summary>

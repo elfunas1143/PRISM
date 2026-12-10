@@ -239,6 +239,27 @@ public sealed class YouTubeMusic(MusicStore store, IYouTubeBackend backend, stri
         return done;
     }
 
+    /// <summary>
+    /// Removes a downloaded song's file and makes it stream again from YouTube (R8). Only files inside the launcher's
+    /// download folder are deleted; a song without a known video keeps its file. Returns whether it was undone.
+    /// </summary>
+    public bool RemoveDownload(long trackId)
+    {
+        if (store.Track(trackId) is not { } track || YouTubeLinks.IsStream(track.Path) || store.TrackSource(trackId) is not { Length: > 0 } video)
+            return false;
+        string root = Path.GetFullPath(downloadFolder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string file = Path.GetFullPath(track.Path);
+        if (!file.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            return false;
+        store.SetTrackPath(trackId, YouTubeLinks.TrackPath(video));
+        if (File.Exists(file))
+            File.Delete(file);
+        string? folder = Path.GetDirectoryName(file);
+        if (folder is not null && Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
+            Directory.Delete(folder);
+        return true;
+    }
+
     public async Task DownloadTrackAsync(long trackId, IProgress<double>? progress = null, CancellationToken cancellation = default)
     {
         var track = store.Track(trackId) ?? throw new YouTubeException("The song no longer exists.");

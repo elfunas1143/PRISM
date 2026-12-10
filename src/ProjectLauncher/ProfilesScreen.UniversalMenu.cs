@@ -561,12 +561,15 @@ public partial class ProfilesScreen
             entries.Add(new("MusicMenuPrevious", "previous", T("Anterior", "Previous"), MenuStep.Stay, _ => _music.Previous()));
             entries.Add(new("MusicMenuQueue", "queue", T("Reproducción actual", "Now playing"), MenuStep.Window, row => ShowMusicQueue(row),
                 T("Cola de reproducción", "Playback queue")));
+            entries.Add(new("MusicMenuPlayer", "fullscreen", T("Reproductor completo", "Full player"), MenuStep.Window, row => ShowMusicPlayer(row),
+                T("A pantalla completa, con los colores de la portada", "Full screen, with the colours of the cover")));
         }
-        entries.Add(new("MusicMenuSoundtracks", "disc", T("Bandas sonoras", "Soundtracks"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Soundtracks)));
         entries.Add(new("MusicMenuAlbums", "music", T("Álbumes", "Albums"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Albums),
             T("Biblioteca musical", "Music library")));
+        entries.Add(new("MusicMenuSoundtracks", "disc", T("Bandas sonoras", "Soundtracks"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Soundtracks)));
         entries.Add(new("MusicMenuPlaylists", "queue", T("Listas de reproducción", "Playlists"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Playlists)));
         entries.Add(new("MusicMenuFavorites", "star", T("Favoritos", "Favourites"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Favorites)));
+        entries.Add(new("MusicMenuSearch", "search", T("Buscar música", "Search music"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Search)));
         return new MenuPage("music", T("Música", "Music"), entries,
             _music.Track is null ? T("No suena nada ahora", "Nothing is playing now") : _music.Playing ? T("Sonando", "Playing") : T("En pausa", "Paused"));
     }

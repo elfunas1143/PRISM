@@ -2037,7 +2037,9 @@ public partial class ProfilesScreen
                 Find<Button>(name).GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
             }
-            Require(Find<Label>("MusicTitle").Text.Contains(T("Importar", "Import")), "an empty section explains how to import music");
+            Require(Find<Label>("MusicEmpty").Text.Contains(T("Importar", "Import")), "an empty section explains how to import music");
+            // R8: the music library has its own identity, not the Grid's.
+            Require(_style.Scope == StyleScope.Music && Find<Button>("MusicSoundtracks").ButtonPressed, "the music library uses its own style and opens on the chosen section");
 
             // Import asks for the classification of every album, starting on the suggestion.
             await Press("MusicImport");
@@ -2060,17 +2062,33 @@ public partial class ProfilesScreen
             Require(_database.Music.Albums(MusicSection.Soundtracks).Single() is { Title: "Skyward Quest OST", Kind: MusicKind.Game, Cover: not null }
                 && _database.Music.Albums(MusicSection.Albums).Single() is { Title: "Northern Lights", Kind: MusicKind.Album, TrackCount: 3 },
                 "the confirmed classification and the folder cover are stored");
-            var list = Find<ItemList>("MusicList");
-            Require(list.ItemCount == 1 && Find<Label>("MusicTitle").Text == "Skyward Quest OST" && Find<ItemList>("MusicTracks").ItemCount == 2
-                && Find<TextureRect>("MusicCover").Texture is not null, "the soundtracks tab lists the soundtrack with its songs and cover");
+            // R8: square covers with the album and its artist underneath; Confirm opens the album with its large cover and songs.
+            var grid = Find<GridContainer>("MusicGrid");
+            Require(grid.GetChildCount() == 1 && FindChildrenIn<Label>(grid).Any(label => label.Name == "MusicCardTitle" && label.Text == "Skyward Quest OST")
+                && FindChildrenIn<TextureRect>(grid).Single(picture => picture.Name == "MusicCardCover").Texture is not null
+                && FindChildrenIn<TextureRect>(grid).Any(mark => mark.Name == "MusicCardOffline"),
+                "the soundtracks section shows the soundtrack's square cover, its name and that it plays offline");
+            await Press("MusicCard0");
+            Require(Find<Label>("MusicTitle").Text == "Skyward Quest OST" && Find<ItemList>("MusicTracks").ItemCount == 2
+                && Find<TextureRect>("MusicCover").Texture is not null && Find<Label>("MusicOffline").Text.Contains(T("sin conexión", "offline"))
+                && Find<Button>("MusicPlay").HasFocus(), "the album opens with its cover, its songs and its offline state, on Play");
+            // Back leaves the album first and returns to its cover.
+            await Tap((JoyButton)_controls.Back);
+            Require(_interfaceBrowser!.Name == "MusicBrowser" && !Find<Control>("MusicDetail").Visible && Find<Button>("MusicCard0").HasFocus(),
+                "Back returns from the album to its cover");
             await Press("MusicAlbums");
-            Require(_interfaceBrowser!.Name == "MusicBrowser" && Find<Label>("MusicTitle").Text == "Northern Lights", "albums are kept in their own tab");
+            await Press("MusicCard0");
+            Require(_interfaceBrowser!.Name == "MusicBrowser" && Find<Label>("MusicTitle").Text == "Northern Lights", "albums are kept in their own section");
 
             // Playback, the transport controls and the queue.
             await Press("MusicPlay");
             Require(_music.Playing && _music.Track?.Title == "Aurora" && _music.Queue.Tracks.Count == 3, "Play starts the album from its first song");
             await Press("MusicNext");
             Require(_music.Track?.Title == "Polar", "Next moves to the following song");
+            // R8: a temporary card announces the new song, without taking the focus.
+            var toast = FindChildrenIn<PanelContainer>(this).LastOrDefault(card => card.Name == "MusicToast" && !card.IsQueuedForDeletion());
+            Require(toast is not null && FindChildrenIn<Label>(toast).Single(label => label.Name == "ToastTitle").Text == "Polar"
+                && Find<Button>("MusicNext").HasFocus(), "changing song shows a temporary notice and keeps the focus");
             await Press("MusicToggle");
             Require(!_music.Playing && _music.Active, "the play button pauses");
             await Press("MusicToggle");
@@ -2105,15 +2123,31 @@ public partial class ProfilesScreen
             var playlist = _database.Music.Playlists(profile.Id).Single();
             Require(playlist is { Name: "Viaje", TrackCount: 3 }, "adding to a playlist creates the first one with the songs");
             await Press("MusicSoundtracks");
+            await Press("MusicCard0");
             await Press("MusicAddToPlaylist");
             await Apply(Dialog("MusicAddToPlaylistDialog"));
             await Press("MusicPlaylists");
+            // R8: the automatic playlists (favourite songs and downloaded songs) come first, then the user's own.
+            string[] playlistCards = [.. FindChildrenIn<Label>(Find<GridContainer>("MusicGrid")).Where(label => label.Name == "MusicCardTitle").Select(label => label.Text)];
+            Require(playlistCards.SequenceEqual([T("Canciones favoritas", "Favourite songs"), T("Descargadas", "Downloaded"), "Viaje"]),
+                $"the playlists start with the automatic ones ({string.Join(", ", playlistCards)})");
+            Require(FindChildrenIn<TextureRect>(Find<Button>("MusicCard2")).Single(picture => picture.Name == "MusicCardCover").Texture is not null,
+                "a playlist without an image of its own gets a generated one");
+            await Press("MusicCard2");
             Require(Find<ItemList>("MusicTracks").ItemCount == 5 && Find<Label>("MusicTitle").Text == "Viaje", "a playlist mixes soundtracks and albums");
+            // Its own image, chosen from a file.
+            await Press("MusicPlaylistImage");
+            var picker = Dialog("MusicPlaylistImageDialog");
+            FindChildrenIn<LineEdit>(picker).Single(field => field.Name == "MusicPlaylistImagePath").Text = Path.Combine(soundtrack, "cover.png");
+            await Apply(picker);
+            Require(_database.Music.Playlists(profile.Id).Single().Image is not null && Find<Label>("MusicTitle").Text == "Viaje",
+                "a playlist keeps an image of its own");
             Find<ItemList>("MusicTracks").Select(3);
             await Press("MusicMoveUp");
             Require(_database.Music.PlaylistTracks(playlist.Id)[2].Title == "Opening", "a song moves up in the playlist");
             await Press("MusicFavorites");
-            Require(Find<ItemList>("MusicList").ItemCount == 1 && Find<Label>("MusicTitle").Text == "Northern Lights", "favourites lists the favourite album");
+            Require(Find<GridContainer>("MusicGrid").GetChildCount() == 1 && FindChildrenIn<Label>(Find<GridContainer>("MusicGrid")).Any(label => label.Text == "Northern Lights"),
+                "favourites lists the favourite album");
             await Press("MusicStatistics");
             Require(Find<RichTextLabel>("MusicStatisticsText").Text.Contains("Northern Lights"), "statistics names the album that was heard");
 
@@ -2123,6 +2157,7 @@ public partial class ProfilesScreen
             MusicCover(Colors.DarkRed).SavePng(cdArt);
             _database.Music.SetArt(lightsId, MusicArt.Cd, cdArt);
             await Press("MusicAlbums");
+            await Press("MusicCard0");
             await Press("MusicInspect");
             var inspection = GetChildren().OfType<Control>().Single(child => child.Name == "VinylInspection");
             var record = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylRecord");
@@ -2157,6 +2192,47 @@ public partial class ProfilesScreen
             // The quick menu controls the player from anywhere.
             // Repeat ended up off, so the album finished on its own; play it again for the quick menu.
             Require(!_music.Active, "without repeat the player stops after the last song");
+            // R8: the full-screen player, with the colours of the cover; Back closes it.
+            _music.Play(_database.Music.Tracks(_database.Music.Albums(MusicSection.Soundtracks).Single().Id).Select(track => track.Id).ToArray());
+            await Press("MusicFullPlayerButton");
+            var full = Dialog("MusicFullPlayer");
+            await Until(() => full.Size == GetWindow().Size, "the full-screen player covers the window");
+            Require(FindChildrenIn<Label>(full).Single(label => label.Name == "MusicFullTitle").Text == "Opening"
+                && FindChildrenIn<TextureRect>(full).Single(picture => picture.Name == "MusicFullCover").Texture is not null
+                && FindChildrenIn<Button>(full).Single(button => button.Name == "MusicFullToggle").HasFocus(),
+                "the full-screen player shows the song and its cover, on play/pause");
+            var shade = (GradientTexture2D)FindChildrenIn<TextureRect>(full).Single(picture => picture.Name == "MusicFullGradient").Texture;
+            Require(shade.Gradient.Colors[0].B > shade.Gradient.Colors[0].R, $"the background takes the colours of the blue cover ({shade.Gradient.Colors[0]})");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!_music.Playing, "the full-screen player pauses");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => !IsInstanceValid(full) || !full.Visible, "Back closes the full-screen player");
+            _music.Stop();
+
+            // R8: downloaded songs gather in their automatic playlist; a streamed song is marked as online.
+            string fetched = Path.Combine(root, "Fetched", "01 Fetched.wav");
+            Directory.CreateDirectory(Path.GetDirectoryName(fetched)!);
+            WriteTone(fetched, 1);
+            long streamedAlbum = _database.Music.Import(new MusicAlbumProposal(Path.GetDirectoryName(fetched)!, "Streamed", "", "", "", MusicKind.Album,
+                [new MusicTrackProposal(YouTubeLinks.TrackPath("BBBBBBBBBBB"), "Fetched", "", 1, 1, 1000), new MusicTrackProposal(YouTubeLinks.TrackPath("CCCCCCCCCCC"), "Online", "", 1, 2, 1000)],
+                null, null, null, null), MusicKind.Album);
+            _database.Music.SetTrackPath(_database.Music.Tracks(streamedAlbum)[0].Id, fetched);
+            await Press("MusicPlaylists");
+            await Press("MusicCard1");
+            Require(Find<Label>("MusicTitle").Text == T("Descargadas", "Downloaded") && Find<ItemList>("MusicTracks").ItemCount == 1
+                && Find<ItemList>("MusicTracks").GetItemText(0).Contains("Fetched"), "the downloaded playlist lists the downloaded song by itself");
+            Find<ItemList>("MusicTracks").GrabFocus();
+            Find<ItemList>("MusicTracks").Select(0);
+            Find<ItemList>("MusicTracks").EmitSignal(ItemList.SignalName.ItemSelected, 0);
+            Require(Find<Button>("MusicRemoveDownload").Visible, "a downloaded song offers to remove its download");
+            await Press("MusicAlbums");
+            int streamedCard = FindChildrenIn<Label>(Find<GridContainer>("MusicGrid")).Where(label => label.Name == "MusicCardTitle").ToList().FindIndex(label => label.Text == "Streamed");
+            Require(FindChildrenIn<TextureRect>(Find<Button>($"MusicCard{streamedCard}")).Any(mark => mark.Name == "MusicCardOnline"),
+                "an album with streamed songs is marked as online");
+            await Press($"MusicCard{streamedCard}");
+            Require(Find<Label>("MusicOffline").Text.Contains("1"), "a partly downloaded album says how much plays offline");
+            _database.Music.DeleteAlbum(streamedAlbum);
+
             _music.Play(_database.Music.Tracks(lightsId).Select(track => track.Id).ToArray());
             await Tap(LauncherInput.Button(ShortcutAction.Music));
             var quick = Dialog("MusicQuickMenu");
@@ -2334,12 +2410,12 @@ public partial class ProfilesScreen
             Require(album is { Artist: "Nova Composer", TrackCount: 2, Cover: not null }
                 && _database.Music.Tracks(album.Id).All(track => YouTubeLinks.IsStream(track.Path)), "the playlist is stored as streamed songs with its cover");
 
-            var list = Find<ItemList>("MusicList");
-            int index = Enumerable.Range(0, list.ItemCount).First(item => list.GetItemText(item).StartsWith("Starfall"));
-            list.Select(index);
-            list.EmitSignal(ItemList.SignalName.ItemSelected, index);
+            int index = FindChildrenIn<Label>(Find<GridContainer>("MusicGrid")).Where(label => label.Name == "MusicCardTitle").ToList()
+                .FindIndex(label => label.Text.StartsWith("Starfall"));
+            Require(FindChildrenIn<TextureRect>(Find<Button>($"MusicCard{index}")).Any(mark => mark.Name == "MusicCardOnline"), "a streamed album is marked as online");
+            await Press($"MusicCard{index}");
             var tracks = Find<ItemList>("MusicTracks");
-            Require(tracks.GetItemText(0).EndsWith("· YouTube") && Find<Button>("MusicDownload").Visible && Find<Button>("MusicDownloadTrack").Visible,
+            Require(tracks.GetItemTooltip(0).Contains("YouTube") && Find<Button>("MusicDownload").Visible && Find<Button>("MusicDownloadTrack").Visible,
                 "streamed songs are marked and can be downloaded by album or by song");
 
             // Hidden playback: no player is shown; the song plays through the launcher and feeds the visualizers.
@@ -2363,6 +2439,17 @@ public partial class ProfilesScreen
             Require(_database.Music.Tracks(album.Id).All(track => File.Exists(track.Path)) && fake.Downloads == 2 && !Find<Button>("MusicDownload").Visible,
                 "the album download saves the remaining songs for offline listening");
             Require(Find<Label>("MusicStatus").Text.Length > 0, "the download reports its result");
+            // R8: the downloaded songs gather in the automatic playlist; removing a download takes the song out of it.
+            Require(_database.Music.DownloadedTracks().Count(track => track.AlbumId == album.Id) == 2, "both downloaded songs are in the automatic playlist");
+            string first = _database.Music.Tracks(album.Id)[0].Path;
+            tracks.GrabFocus();
+            tracks.Select(0);
+            tracks.EmitSignal(ItemList.SignalName.ItemSelected, 0);
+            await Press("MusicRemoveDownload");
+            await Apply(Dialog("MusicRemoveDownloadConfirm"));
+            Require(YouTubeLinks.IsStream(_database.Music.Tracks(album.Id)[0].Path) && !File.Exists(first)
+                && _database.Music.DownloadedTracks().Count(track => track.AlbumId == album.Id) == 1,
+                "removing a download deletes its file, streams the song again and takes it out of the downloaded playlist");
 
             _music.Stop();
             _database.Music.DeleteAlbum(album.Id);
@@ -2740,8 +2827,8 @@ public partial class ProfilesScreen
             // R2: the eleven approved sections, in their order.
             string[] universalItems = ["UniversalInterface", "UniversalLibrary", "UniversalMusic", "UniversalSearch", "UniversalInterfaceOptions",
                 "UniversalUser", "UniversalApps", "UniversalQuick", "UniversalDownloads", "UniversalDesktop", "UniversalExit"];
-            Require(Enum.GetValues<StyleScope>().Select(scope => LauncherStyles.For(scope).Background).Distinct().Count() == 4,
-                "the Grid, Shelf, XMB and universal styles are independent");
+            Require(Enum.GetValues<StyleScope>().Select(scope => LauncherStyles.For(scope).Background).Distinct().Count() == Enum.GetValues<StyleScope>().Length,
+                "the Grid, Shelf, XMB, universal and music (R8) styles are independent");
             foreach (var (type, show) in new (LauncherInterface, Action)[]
             {
                 (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile))

@@ -85,6 +85,12 @@ public static class UniversalIcons
         ["text"] = "<path d=\"M4 6V4h16v2M12 4v16M9 20h6\"/>",
         ["refresh"] = "<path d=\"M20 12a8 8 0 0 1-14.3 4.9M4 12A8 8 0 0 1 18.3 7.1\"/><path d=\"M18.5 3v4.3h-4.3M5.5 21v-4.3h4.3\"/>",
         ["keyboard"] = "<rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><path d=\"M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10\"/>",
+        ["shuffle"] = "<path d=\"M3 7h3.5c2 0 3.2 1 4.3 2.7l2.4 4.6c1.1 1.7 2.3 2.7 4.3 2.7H21\"/><path d=\"M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M14.3 8.4c.8-.9 1.8-1.4 3.2-1.4H21\"/><path d=\"M18 4l3 3-3 3M18 14l3 3-3 3\"/>",
+        ["repeat"] = "<path d=\"M4 11V9a3 3 0 0 1 3-3h13\"/><path d=\"M17 3l3 3-3 3\"/><path d=\"M20 13v2a3 3 0 0 1-3 3H4\"/><path d=\"M7 21l-3-3 3-3\"/>",
+        ["repeat-one"] = "<path d=\"M4 11V9a3 3 0 0 1 3-3h13\"/><path d=\"M17 3l3 3-3 3\"/><path d=\"M20 13v2a3 3 0 0 1-3 3H4\"/><path d=\"M7 21l-3-3 3-3\"/><path d=\"M11.5 10.5l1.5-1v5\"/>",
+        ["cloud"] = "<path d=\"M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.1 4.5 4.5 0 0 0 7 18z\"/>",
+        ["offline"] = "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v8M8.5 11.5L12 15l3.5-3.5\"/>",
+        ["fullscreen"] = "<path d=\"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5\"/>",
         ["lock"] = "<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>",
         ["sets"] = "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"1.5\"/><circle cx=\"17\" cy=\"17\" r=\"4\"/>"
     };

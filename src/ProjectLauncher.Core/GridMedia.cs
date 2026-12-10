@@ -88,7 +88,8 @@ public sealed class GridMedia
                 UNION SELECT back FROM music_albums WHERE back IS NOT NULL
                 UNION SELECT vinyl FROM music_albums WHERE vinyl IS NOT NULL
                 UNION SELECT cd FROM music_albums WHERE cd IS NOT NULL
-                UNION SELECT image FROM grid_folders WHERE image IS NOT NULL;
+                UNION SELECT image FROM grid_folders WHERE image IS NOT NULL
+                UNION SELECT image FROM music_playlists WHERE image IS NOT NULL;
                 """, connection))
             using (var reader = command.ExecuteReader())
             {

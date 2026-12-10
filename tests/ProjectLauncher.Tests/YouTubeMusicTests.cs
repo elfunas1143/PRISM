@@ -294,6 +294,45 @@ public sealed class YouTubeMusicTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDownloadedPlaylistFollowsDownloadsAndTheirRemoval()
+    {
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
+        var backend = new FakeBackend(Playlist);
+        string downloads = Path.Combine(_temp.FullName, "downloads");
+        var youtube = new YouTubeMusic(database.Music, backend, downloads);
+        long album = database.Music.Import(await youtube.ReadAsync("PLabcdefghij123"), MusicKind.Game);
+        var tracks = database.Music.Tracks(album);
+        // A local album never counts as downloaded; streamed songs neither, until their file is saved.
+        string local = Path.Combine(_temp.FullName, "local", "01 Song.mp3");
+        Directory.CreateDirectory(Path.GetDirectoryName(local)!);
+        File.WriteAllText(local, "audio");
+        database.Music.Import(new MusicAlbumProposal(Path.GetDirectoryName(local)!, "Local", "", "", "", MusicKind.Album,
+            [new MusicTrackProposal(local, "Song", "", 1, 1, 1000)], null, null, null, null), MusicKind.Album);
+        Assert.Empty(database.Music.DownloadedTracks());
+        Assert.Equal(tracks.Count, database.Music.StreamingTracksByAlbum()[album]);
+        Assert.Equal("AAAAAAAAAAA", database.Music.TrackSource(tracks[0].Id));
+
+        await youtube.DownloadTrackAsync(tracks[1].Id);
+        Assert.Equal([tracks[1].Id], database.Music.DownloadedTracks().Select(track => track.Id));
+        Assert.True(MusicStore.IsOffline(database.Music.Track(tracks[1].Id)!));
+        await youtube.DownloadAlbumAsync(album);
+        Assert.Equal(tracks.Select(track => track.Id), database.Music.DownloadedTracks().Select(track => track.Id));
+        Assert.False(database.Music.StreamingTracksByAlbum().ContainsKey(album));
+
+        // Removing a download deletes the file in the launcher's folder and the song streams again.
+        string file = database.Music.Track(tracks[0].Id)!.Path;
+        Assert.True(youtube.RemoveDownload(tracks[0].Id));
+        Assert.False(File.Exists(file));
+        Assert.Equal(YouTubeLinks.TrackPath("AAAAAAAAAAA"), database.Music.Track(tracks[0].Id)!.Path);
+        Assert.DoesNotContain(tracks[0].Id, database.Music.DownloadedTracks().Select(track => track.Id));
+        Assert.False(youtube.RemoveDownload(tracks[0].Id));
+        // A file outside the launcher's download folder is never deleted.
+        var outside = database.Music.Tracks(database.Music.Albums(MusicSection.Albums).Single().Id).Single();
+        Assert.False(youtube.RemoveDownload(outside.Id));
+        Assert.True(File.Exists(local));
+    }
+
+    [Fact]
     public void ChecksumFilesOfBothLayoutsAreRead()
     {
         Assert.Equal("CBA84B26E0DF5AE7F74FC66B86A95B866872A86292EBD84FA1E959927EDD93BF", YtDlpBackend.FirstSum(

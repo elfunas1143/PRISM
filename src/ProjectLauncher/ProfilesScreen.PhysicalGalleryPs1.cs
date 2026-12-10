@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources")
+                if (set is "shelf" or "xmb" or "resources" or "music")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -397,6 +397,113 @@ public partial class ProfilesScreen
                     _artworkSearchOverride = null;
                     _artworkFetchOverride = null;
                     _artworkSetsOverride = null;
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R8: the music library with test albums made from the gallery art and generated tones, five captures ----
+                if (set == "music")
+                {
+                    prefix = "r8";
+                    string library = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-gallery")).FullName;
+                    static void Tone(string path, double seconds, double pitch)
+                    {
+                        const int rate = 22050;
+                        int samples = (int)(rate * seconds);
+                        using var writer = new BinaryWriter(File.Create(path));
+                        writer.Write("RIFF"u8);
+                        writer.Write(36 + samples * 2);
+                        writer.Write("WAVEfmt "u8);
+                        writer.Write(16);
+                        writer.Write((short)1);
+                        writer.Write((short)1);
+                        writer.Write(rate);
+                        writer.Write(rate * 2);
+                        writer.Write((short)2);
+                        writer.Write((short)16);
+                        writer.Write("data"u8);
+                        writer.Write(samples * 2);
+                        for (int index = 0; index < samples; index++)
+                            writer.Write((short)(Math.Sin(index * pitch * 2 * Math.PI / rate) * 6000));
+                    }
+                    // Square covers cut from the Hades test art at different places, with the test stamp.
+                    string Cover(string name, Image source, float x, float y, Color tint)
+                    {
+                        int side = Math.Min(source.GetWidth(), source.GetHeight());
+                        using var square = source.GetRegion(new Rect2I((int)((source.GetWidth() - side) * x), (int)((source.GetHeight() - side) * y), side, side));
+                        square.Resize(600, 600, Image.Interpolation.Lanczos);
+                        square.Convert(Image.Format.Rgba8);
+                        for (int row = 0; row < 600; row += 1)
+                            for (int column = 0; column < 600; column += 1)
+                                square.SetPixel(column, row, square.GetPixel(column, row).Lerp(tint, 0.28f));
+                        string file = Path.Combine(generated, $"album-{name}.png");
+                        square.SavePng(file);
+                        return file;
+                    }
+                    var albums = new (string Title, string Artist, MusicKind Kind, Image Art, float X, float Y, Color Tint, string[] Songs)[]
+                    {
+                        ("Hades · prueba Original Soundtrack", "Compositor de prueba", MusicKind.Game, capsule, 0.5f, 0.15f, new Color("#c0392b"),
+                            ["No Escape", "Out of Tartarus", "The Painful Way", "Mouth of Styx", "Wretched Shades", "Good Riddance"]),
+                        ("Inframundo · prueba", "Orquesta de prueba", MusicKind.Game, hero, 0.2f, 0.5f, new Color("#2c3e94"), ["Obertura", "Asfódelo", "Elíseo"]),
+                        ("Noches de prueba", "Artista de prueba", MusicKind.Album, header, 0.1f, 0.5f, new Color("#8e44ad"), ["Aurora", "Polar", "Medianoche", "Brasas"]),
+                        ("Brasas · prueba", "Banda de prueba", MusicKind.Album, capsule, 0.5f, 0.85f, new Color("#e67e22"), ["Chispa", "Llama"]),
+                        ("Río Estigia · prueba", "Artista de prueba", MusicKind.Ep, hero, 0.85f, 0.5f, new Color("#16a085"), ["Barquero", "Óbolo", "Orilla"]),
+                        ("Olimpo · prueba", "Coro de prueba", MusicKind.Compilation, header, 0.9f, 0.5f, new Color("#f1c40f"), ["Rayo", "Tridente", "Cosecha", "Vino"]),
+                        ("Ecos · prueba", "Artista de prueba", MusicKind.Single, capsule, 0.2f, 0.45f, new Color("#2980b9"), ["Eco"])
+                    };
+                    var imported = new List<long>();
+                    for (int index = 0; index < albums.Length; index++)
+                    {
+                        var item = albums[index];
+                        string albumFolder = Directory.CreateDirectory(Path.Combine(library, $"album-{index}")).FullName;
+                        var songs = item.Songs.Select((song, number) =>
+                        {
+                            string file = Path.Combine(albumFolder, $"{number + 1:00} {song}.wav");
+                            Tone(file, 6, 220 + 40 * number + 15 * index);
+                            return new MusicTrackProposal(file, song, item.Artist, 1, number + 1, 150_000 + 23_000 * number);
+                        }).ToArray();
+                        long album = _database.Music.Import(new MusicAlbumProposal(albumFolder, item.Title, item.Artist, "2020", "", item.Kind, songs, null, null, null, null), item.Kind);
+                        _database.Music.SetArt(album, MusicArt.Cover, Cover($"{index}", item.Art, item.X, item.Y, item.Tint));
+                        imported.Add(album);
+                    }
+                    // An album imported from the internet, half downloaded: it shows the online and offline marks.
+                    string fetchedFolder = Directory.CreateDirectory(Path.Combine(library, "fetched")).FullName;
+                    string fetched = Path.Combine(fetchedFolder, "01 Descargada.wav");
+                    Tone(fetched, 6, 330);
+                    long online = _database.Music.Import(new MusicAlbumProposal(fetchedFolder, "Sesiones en línea · prueba", "Artista de prueba", "2021", "", MusicKind.Album,
+                        [new MusicTrackProposal(YouTubeLinks.TrackPath("AAAAAAAAAAA"), "Descargada", "Artista de prueba", 1, 1, 180_000),
+                         new MusicTrackProposal(YouTubeLinks.TrackPath("BBBBBBBBBBB"), "En línea", "Artista de prueba", 1, 2, 200_000)], null, null, null, null), MusicKind.Album);
+                    _database.Music.SetArt(online, MusicArt.Cover, Cover("online", hero, 0.5f, 0.5f, new Color("#34495e")));
+                    _database.Music.SetTrackPath(_database.Music.Tracks(online)[0].Id, fetched);
+                    long trip = _database.Music.CreatePlaylist(profile.Id, "Viaje · prueba");
+                    _database.Music.AddToPlaylist(trip, imported.SelectMany(album => _database.Music.Tracks(album).Take(1)).Select(track => track.Id));
+                    _database.Music.CreatePlaylist(profile.Id, "Lista vacía · prueba");
+                    foreach (var track in _database.Music.Tracks(imported[0]).Take(3).Concat(_database.Music.Tracks(imported[2]).Take(2)))
+                        _database.Music.SetFavoriteTrack(profile.Id, track.Id, true);
+                    _database.Music.SetFavoriteAlbum(profile.Id, imported[0], true);
+                    CloseAllWindows();
+
+                    T Find<T>(string name) where T : Node => FindChildrenIn<T>(_interfaceBrowser!).First(node => node.Name == name && !node.IsQueuedForDeletion());
+                    void Click(string name) => Find<Button>(name).EmitSignal(BaseButton.SignalName.Pressed);
+                    ShowMusic(profile, () => ShowGrid(profile), MusicTab.Albums);
+                    await Shot("albums", 1.4);
+                    Click("MusicSoundtracks");
+                    Click("MusicCard0");
+                    _music.Play(_database.Music.Tracks(imported[0]).Select(track => track.Id).ToArray(), 1);
+                    await Wait(1.0);
+                    _music.Seek(62_000);
+                    await Shot("album", 1.6);
+                    Click("MusicPlaylists");
+                    await Shot("playlists", 1.4);
+                    Click("MusicFullPlayerButton");
+                    await Shot("player", 1.8);
+                    CloseAllWindows();
+                    // Back to the games: the music keeps playing and the next song is announced over the Grid.
+                    ShowGrid(profile);
+                    await Wait(1.2);
+                    _music.Next();
+                    await Shot("toast-over-grid", 0.9);
+                    _music.Stop();
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

@@ -134,7 +134,7 @@ public partial class ProfilesScreen
                 $"the XMB shows the player line and the visualizer: {string.Join(" ", FindChildrenIn<Label>(now).Select(label => label.Text).Prepend((now as Label)?.Text ?? ""))}");
             ShowMusicQuickMenu(profile);
             await Wait(0.3);
-            var quick = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == "MusicQuickMenu");
+            var quick = AllPopups().Single(panel => panel.Name == "MusicQuickMenu" && panel.Visible);
             var toggle = FindChildrenIn<Button>(quick).Single(button => button.Name == "MusicToggle");
             toggle.EmitSignal(BaseButton.SignalName.Pressed);
             Need(!_music.Playing, "the quick menu pauses the stream");

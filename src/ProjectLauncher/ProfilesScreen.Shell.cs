@@ -48,12 +48,12 @@ public partial class ProfilesScreen
     private LauncherStyle _style = LauncherStyles.For(StyleScope.Universal);
 
     /// <param name="type">The interface, for its own style; null for a full-window section with the universal style (music).</param>
-    private VBoxContainer BeginInterface(LauncherProfile active, string name, LauncherInterface? type)
+    private VBoxContainer BeginInterface(LauncherProfile active, string name, LauncherInterface? type, StyleScope? scope = null)
     {
         _language = active.Settings.Language;
         ApplyAppearance(active.Settings.Display);
         ClearScreen();
-        _style = LauncherStyles.For(type is { } own ? LauncherStyles.ScopeOf(own) : StyleScope.Universal, active.Settings.Display.HighContrast);
+        _style = LauncherStyles.For(scope ?? (type is { } own ? LauncherStyles.ScopeOf(own) : StyleScope.Universal), active.Settings.Display.HighContrast);
         RenderingServer.SetDefaultClearColor(_style.Background);
         // R2: Back at the top level of an interface does nothing; the interfaces wrap it for their own levels.
         _back = () => { };

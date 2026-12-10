@@ -277,6 +277,56 @@ public sealed class MusicTests : IDisposable
             writer.Write((short)(Math.Sin(2 * Math.PI * 440 * index / rate) * 5000));
     }
 
+    [Fact]
+    public void PlaylistsHaveTheirOwnImageOrAMosaicOfTheirCovers()
+    {
+        var (database, profile) = Library();
+        var music = database.Music;
+        var albums = Enumerable.Range(0, 5).Select(index => Import(database, $"Album {index}", "Artist", MusicKind.Album, "One", "Two")).ToArray();
+        string image = Path.Combine(_temp.FullName, "cover.png");
+        File.WriteAllBytes(image, Png());
+        foreach (long album in albums[..4])
+            music.SetArt(album, MusicArt.Cover, image);
+        long playlist = music.CreatePlaylist(profile, "Mix");
+        // Two songs of the first album, then one of each other: the mosaic takes each album once, in order, up to four.
+        music.AddToPlaylist(playlist, music.Tracks(albums[0]).Select(track => track.Id));
+        music.AddToPlaylist(playlist, albums[1..].Select(album => music.Tracks(album)[0].Id));
+        var covers = music.MosaicCovers(music.PlaylistTracks(playlist));
+        // The same image imported four times is one stored file, so the mosaic has it once.
+        Assert.Single(covers);
+        Assert.Empty(music.MosaicCovers([]));
+
+        Assert.Null(music.Playlists(profile).Single().Image);
+        music.SetPlaylistImage(profile, playlist, image);
+        string own = music.Playlists(profile).Single().Image!;
+        Assert.NotNull(database.GridMedia.PathOf(own));
+        Assert.Equal(0, database.GridMedia.PruneUnused());
+        music.SetPlaylistImage(profile, playlist, null);
+        Assert.Null(music.Playlists(profile).Single().Image);
+    }
+
+    [Fact]
+    public void ThePlayerColoursComeFromTheCover()
+    {
+        // A cover half deep red, half black: a dark red background and a light red accent that reads on it.
+        const int side = 40;
+        var pixels = new byte[side * side * 4];
+        for (int index = 0; index < side * side; index++)
+        {
+            bool red = index % side < side / 2;
+            pixels[index * 4] = (byte)(red ? 200 : 5);
+            pixels[index * 4 + 1] = (byte)(red ? 20 : 5);
+            pixels[index * 4 + 2] = (byte)(red ? 30 : 5);
+            pixels[index * 4 + 3] = 255;
+        }
+        var palette = CoverPalette.From(pixels, side, side);
+        Assert.True(palette.Accent.R > palette.Accent.G + 0.2f && palette.Accent.Luminance >= 0.3f);
+        Assert.True(palette.Background.Luminance <= 0.23f && palette.Background.R > palette.Background.B);
+        Assert.True(palette.Deep.Luminance < palette.Background.Luminance);
+        Assert.Equal(CoverPalette.Neutral, CoverPalette.From(new byte[16], 2, 2));
+        Assert.Equal(CoverPalette.Neutral, CoverPalette.From([], 0, 0));
+    }
+
     private long Import(LauncherDatabase database, string title, string artist, MusicKind kind, params string[] songs)
     {
         string folder = Folder(Path.Combine("lib", title));
