@@ -70,7 +70,7 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 
 ## R4.2 · PlayStation 1
 
-- P-R4.2-01 · Etiqueta distinta por disco en los multidisco: el catálogo de recursos solo guarda una imagen `Disc` por juego (R7).
+- ~~P-R4.2-01 · Etiqueta distinta por disco en los multidisco~~ · resuelta en R7 (D-R7-02).
 - P-R4.2-02 · Apertura real de la long box sin fuente documental; confirmar con fotografías o con el usuario.
 - P-R4.2-03 · Un `ps1-pal.glb` del usuario no se migra automáticamente (renombrar a `cd-jewel.glb`).
 - P-R4.2-04 · Igual que P-R4.2-03 con un `ds-eu.glb` del usuario (renombrar a `ds-case.glb`).
@@ -86,6 +86,14 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R6-03 · R6-12.1: la navegación y la presentación siguen en el cierre de `BuildXmb`. Ya se extrajeron los diálogos, el menú lateral, el kit, los temas, los logotipos y los sonidos.
 - P-R6-04 · El icono de descarga de los juegos no instalados solo se comprueba con su función auxiliar: la regresión no tiene ningún juego de tienda sin instalar en la XMB.
 - P-R6-05 · Antes de publicar, revisar `LICENSING.md`: los logotipos son marcas registradas, Xbox Series usa CC BY-SA, y los sonidos originales no pueden distribuirse.
+
+## R7 (2026-12-10)
+
+- P-R7-01 · SteamGridDB y Discogs están integrados, pero solo se probó su respuesta sin clave. La búsqueda real con clave queda pendiente de que el usuario introduzca una (Proveedores… en el administrador). No se piden claves (P-PLAN-05).
+- P-R7-02 · ScreenScraper queda bloqueado: necesita credenciales de desarrollador del programa, que concede ScreenScraper.
+- P-R7-03 · LaunchBox Games Database (sin API de búsqueda) y The Cover Project (sin API, desafío de navegador) no se integran.
+- P-R7-04 · En la regresión, las opciones del juego se abren directamente para el juego de prueba. En la Cuadrícula la fila «Imágenes y modelo 3D» se pulsa con el mando; en el Librero y la XMB, con un clic simulado, porque ahí la pulsación del mando en ese momento no llegaba a la fila y no se investigó la causa. Revisarlo en R12 (ventanas de opciones).
+- P-R7-05 · El aspecto de la ventana (estilo PS5) lo valida el usuario con las capturas.
 
 ## Planificación R5–R18 (2026-12-09): aclaraciones y contradicciones
 

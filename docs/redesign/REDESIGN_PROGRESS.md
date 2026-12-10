@@ -202,3 +202,37 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
   Hizo falta repetir la galería: la primera pasada generó por error el conjunto antiguo de R4.1, que se borró, y la segunda tenía los logotipos vacíos. Las capturas que quedan son las cinco definitivas.
 - **Portable:** `build/portable-1bd26a3d/ProjectLauncher.exe` (motor, arranque y prueba de mando correctos).
 
+## R7 · Administrador de recursos gráficos y variantes físicas (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho:** detalle por tarea y evaluación de proveedores en [R7.md](R7.md), sección 12. Decisiones D-R7-01 a D-R7-05; pendientes P-R7-01 a P-R7-05.
+  - Administrador de recursos (`ProfilesScreen.ResourceManager.cs`) desde «Imágenes y modelo 3D» en las opciones del juego, en las tres interfaces: pestañas según el formato físico, cuadrícula de resultados, vista ampliada con comparación, confirmación, archivos locales, banda sonora y «Formato y estante».
+  - Proveedores con interfaz común (`ArtworkProviders.cs`): Commons, MusicBrainz/Cover Art Archive, SteamGridDB y Discogs; orden, activación y claves opcionales cifradas (DPAPI).
+  - Etiqueta propia por disco, visible en el modelo 3D (cierra P-R4.2-01).
+  - Estante de presentación: un juego de PC puede vivir en el estante de otra consola y seguir ejecutándose como juego de PC.
+  - Modelo GLB propio por formato desde el administrador.
+- **Datos:** migración 39 (`artwork_providers`, `game_display_platforms`). Las etiquetas de disco existentes pasan a ser la del disco 1 sin migrar datos. Las claves viven en `credentials/providers.dat`, fuera de la base de datos y de las copias.
+- **Corregido durante la fase:**
+  - Al elegir una pestaña sin señal, el grupo de botones no soltaba las demás y se veían varias activas.
+  - Al reconstruir las pestañas, Godot renombraba las nuevas porque las viejas seguían en el árbol.
+  - Importar en el disco 2 la misma imagen del disco 1 borraba la del disco 1.
+- **Pruebas (Windows 11, D-PLAN-03: solo las de la fase):**
+  - `Test.ps1 -Filter` (ResourceManagerTests, PhysicalFormatTests, Shelf, XmbTests): 29/29, con la regresión con mando sin ventana completa. `CheckResourceManagerR7` comprueba:
+    - que se abre desde Cuadrícula, Librero y XMB;
+    - las pestañas de un jewel multidisco y su paso con LB/RB y AvPág;
+    - la proporción de la portada;
+    - la búsqueda, la vista ampliada con comparación y el uso de un resultado en el disco 2;
+    - el archivo local y la confirmación antes de sustituir (con Cancelar seleccionado);
+    - que portada y manual siguen separados;
+    - el orden de los proveedores y sus claves ocultas;
+    - el cambio de estante sin cambiar la plataforma;
+    - la etiqueta propia de cada disco en el modelo 3D.
+  - Batería .NET completa una vez sin mando, por la migración 39: 255/255.
+  - `scripts/ProvidersLive.ps1` contra los servicios reales: 5/5 (MusicBrainz/CAA busca y descarga, Commons busca, SteamGridDB y Discogs responden 401 sin clave, ScreenScraper 403).
+  - No se ejecutó `-Desktop`: la fase no toca la ventana, Windows ni WebView2.
+- **Capturas** (5, en `screenshots/R7/`, con `scripts/PhysicalGallery.ps1 -Set resources`; las búsquedas responden con el arte de prueba, sin red):
+  1. Resultados de búsqueda.
+  2. Vista ampliada con comparación.
+  3. Pestaña «Disco 2».
+  4. Formato y estante.
+  5. Proveedores.
+- **Portable:** `build/portable-eb92a541/ProjectLauncher.exe`.

@@ -66,3 +66,11 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 ## 3. Tipografía
 
 M PLUS 1p (SIL Open Font License 1.1) sí se incluye en el programa. Licencia en `licenses/OFL-1.1-MPLUS1p.txt`; registrada en `THIRD_PARTY_NOTICES.md` y `docs/DEPENDENCIES.md`. La OFL permite incluirla y redistribuirla con el programa; no permite venderla por separado.
+
+## Imágenes de los proveedores de recursos (R7, 2026-12-10)
+
+- El programa no incluye ninguna imagen de proveedores: el usuario las busca y descarga para su instalación personal desde el administrador de recursos.
+- **Wikimedia Commons:** solo se ofrecen imágenes CC0, con su página de origen.
+- **Cover Art Archive (MusicBrainz):** las portadas pertenecen a sus titulares; el archivo las sirve para identificar publicaciones. Los datos de MusicBrainz son CC0.
+- **SteamGridDB y Discogs:** imágenes subidas por sus comunidades, con los derechos de sus titulares; se usan con la clave personal del usuario y según las condiciones de cada API.
+- Antes de distribuir una biblioteca o unas capturas con estas imágenes, hay que revisar sus derechos. Las capturas de R7 usan solo el arte de prueba de la galería.

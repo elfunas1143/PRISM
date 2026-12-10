@@ -117,6 +117,12 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - zoom with the triggers or the wheel;
   - Confirm opens the box, takes out the disc or cartridge, and plays.
 - **Physical format:** the format and its size can be changed per game.
+- **Images and 3D model** (game options, in the three interfaces): opens the resource manager.
+  - The tabs follow the game's physical format: front, back, spine, inside, one tab per disc, cartridge label, manual, booklet, music…; switch tabs with LB/RB or Page Up/Page Down.
+  - **Search** asks the providers in your order; choose a result to see it enlarged next to the current one and press **Use**. If there was already an image, it asks first.
+  - You can also use a file from your computer or remove the image. A disc without its own label uses disc 1's.
+  - **Providers…**: turn on, turn off and order Wikimedia Commons, MusicBrainz/Cover Art Archive, SteamGridDB and Discogs. The last two only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
+  - **Format and shelf**: format, region, edition, number of discs and which shelf shows the game (for example, a PC game among the PlayStation 2 ones). The game still runs the same way. Here you can also set your own GLB model for the format.
 - **Read manual:** opens the game's PDF, CBZ or image and remembers the page per profile.
 
 ## 6. Music

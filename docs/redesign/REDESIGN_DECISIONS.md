@@ -339,3 +339,33 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - `Test.ps1` acepta `-Filter` (filtro de `dotnet test`) y `-NoController`. La regresión con mando sin ventana se mantiene cuando la fase toca la interfaz (CLAUDE.md).
 - `-Desktop` y la batería completa quedan para las fases que toquen esas áreas o infraestructura compartida, o cuando el usuario lo pida. Regla en AGENTS.md, CLAUDE.md y REDESIGN_MASTER (2 ter, punto 7).
 
+### D-R7-01 · Sin tipos de recurso nuevos (Claude Code, 2026-12-10)
+
+- La etiqueta de cartucho es el tipo `Disc`, con el nombre que corresponde al formato («Etiqueta del cartucho», «Cartucho n», «UMD»).
+- El modelo 3D es el GLB propio por formato (`data/models/<formato>.glb`), que comparten todos los juegos con ese formato.
+- Los recursos musicales son el audio `Music` del juego y las portadas de sus bandas sonoras (`MusicStore`).
+- Así no cambian la restricción de tipos 1..14 de `game_media` ni la máscara de recursos.
+
+### D-R7-02 · Una ranura por disco, con el disco 1 como respaldo (Claude Code, 2026-12-10)
+
+- El disco N usa la ranura N-1 del tipo `Disc` (hasta 9). Un disco sin etiqueta propia muestra la del disco 1.
+- La etiqueta única anterior ya ocupaba la ranura 0, así que pasa a ser la del disco 1 sin migrar datos.
+
+### D-R7-03 · El administrador descarga al momento (Claude Code, 2026-12-10)
+
+- Elegir un resultado y pulsar «Usar» lo descarga y lo aplica al instante, para que el cambio se vea de inmediato.
+- La cola `ResourceDownloads` sigue usándose para los enlaces HTTPS manuales de las herramientas anteriores.
+- Solo se aceptan imágenes reales, por HTTPS y de los servidores del propio proveedor, de 16 MB como máximo.
+
+### D-R7-04 · Claves de proveedores cifradas y fuera de las copias (Claude Code, 2026-12-10)
+
+- Las claves son opcionales y las introduce el usuario si quiere; el programa no las pide (P-PLAN-05).
+- Se cifran con DPAPI para el usuario de Windows en `credentials/providers.dat`, fuera de la base de datos, por lo que no entran en las copias de seguridad.
+- Un proveedor que necesita clave y no la tiene no se consulta.
+
+### D-R7-05 · Estante de presentación independiente de la plataforma (Claude Code, 2026-12-10)
+
+- Cada juego puede tener un estante de presentación (`game_display_platforms`).
+- Decide el estante del Librero, la categoría de la XMB, la propuesta de formato y el aspecto de la caja.
+- Nunca cambia la plataforma real ni cómo se lanza el juego.
+- «Variante regional» es la región del arte y los metadatos sobre el mismo modelo (aclaración 1 de R7).

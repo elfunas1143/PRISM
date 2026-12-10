@@ -117,6 +117,12 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - acerca con los gatillos o la rueda;
   - Confirmar abre la caja, saca el disco o el cartucho y juega.
 - **Formato físico:** el formato y sus medidas se pueden cambiar por juego.
+- **Imágenes y modelo 3D** (opciones del juego, en las tres interfaces): abre el administrador de recursos.
+  - Las pestañas siguen el formato físico del juego: portada, contraportada, lomo, interior, un disco por pestaña, etiqueta del cartucho, manual, folleto, música…; cambia de pestaña con LB/RB o RePág/AvPág.
+  - **Buscar** consulta los proveedores en tu orden; elige un resultado para verlo ampliado junto al actual y pulsa **Usar**. Si ya había una imagen, se pide confirmación.
+  - También puedes usar un archivo de tu equipo o quitar la imagen. Un disco sin etiqueta propia usa la del disco 1.
+  - **Proveedores…**: activa, desactiva y ordena Wikimedia Commons, MusicBrainz/Cover Art Archive, SteamGridDB y Discogs. Los dos últimos solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
+  - **Formato y estante**: formato, región, edición, número de discos y en qué estante se muestra el juego (por ejemplo, un juego de PC entre los de PlayStation 2). El juego se sigue ejecutando igual. Aquí también puedes poner un modelo GLB propio para el formato.
 - **Leer manual:** abre el PDF, CBZ o imagen del juego y recuerda la página por perfil.
 
 ## 6. Música

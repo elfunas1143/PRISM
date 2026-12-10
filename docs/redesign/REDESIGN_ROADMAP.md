@@ -23,7 +23,7 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | R4 | Cajas, discos, cartuchos y manuales | Cerrada y aprobada por el usuario (2026-12-09), con R4.1 y R4.2 | [R4.md](R4.md), [R4.1.md](R4.1.md), [R4.2-PS1.md](R4.2-PS1.md), [R4.2-formats.md](R4.2-formats.md) |
 | R5 | Librero 3D y habitación | Implementada, pendiente de la revisión del usuario | [R5.md](R5.md) |
 | R6 | Interfaz XMB de PlayStation 3 | Implementada, pendiente de la revisión del usuario | [R6.md](R6.md) |
-| R7 | Administrador de recursos gráficos y variantes físicas | Pendiente (planificada) | [R7.md](R7.md) |
+| R7 | Administrador de recursos gráficos y variantes físicas | Implementada, pendiente de la revisión del usuario | [R7.md](R7.md) |
 | R8 | Biblioteca musical de la Cuadrícula | Pendiente (planificada) | [R8.md](R8.md) |
 | R9 | Vinilos, mobiliario musical y tornamesa | Pendiente (planificada) | [R9.md](R9.md) |
 | R10 | Música y visualizadores de la XMB | Pendiente (planificada) | [R10.md](R10.md) |
@@ -46,7 +46,7 @@ Son trabajos técnicos que la auditoría ([REDESIGN_AUDIT.md](REDESIGN_AUDIT.md)
 | R2 | Componentes universales con el tema de los menús: ventana flotante, confirmación, lista y teclado. |
 | R3, R5, R6 | Extraer cada interfaz a su propio nodo o clase con su estado, sobre los servicios compartidos del núcleo. |
 | R4 | Modelos de caja, disco, cartucho y manual; contrato GLB vigente (PHASE_11). |
-| R7 | Pendientes de recursos: prioridad regional fuera de Steam, proveedores con clave cuando el usuario los autorice. |
+| R7 | Pendientes de recursos: prioridad regional fuera de Steam; prueba real de SteamGridDB y Discogs cuando el usuario introduzca sus claves (P-R7-01). |
 | R13 | Buscador global accesible desde las tres interfaces. |
 | R16 | Sistema común de notificaciones y sonidos por interfaz. |
 | R17 | Mejoras medidas: carga asíncrona de carátulas del Librero, apertura con 5000 juegos y cambio de página de la Cuadrícula, con `scripts/Benchmark.ps1`. |

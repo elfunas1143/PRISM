@@ -7,6 +7,7 @@ Scripts de verificación más allá de `Build.ps1`, `Test.ps1` y `Package.ps1`, 
 - `Installer.ps1` e `InstallerTest.ps1`: instalan y desinstalan de verdad para el usuario.
 - `ConsoleLive.ps1`: oculta la barra de tareas real.
 - `YouTubeLive.ps1`: usa YouTube real.
+- `ProvidersLive.ps1`: pruebas `Category=Live` contra los proveedores de recursos reales (Commons, MusicBrainz/CAA y las respuestas sin clave de SteamGridDB, Discogs y ScreenScraper). `Test.ps1` las excluye.
 - `Benchmark.ps1`: mide el rendimiento con bibliotecas sintéticas.
 - `GridGallery.ps1`: capturas de la Cuadrícula (R3) con una biblioteca aislada y arte público descargado a `build/`; nunca usa `user-data`.
 Al cerrar un incremento que los afecte, ejecútalos y registra el resultado.
