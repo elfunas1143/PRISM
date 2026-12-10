@@ -98,6 +98,13 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R13 (2026-12-10)
+
+- P-R13-01 · Los dos selectores de archivos de Godot (P-R12-01) siguen: no se hizo el explorador de archivos propio con mando. Se propone para R14 (almacenamiento).
+- P-R13-02 · La edición y la revisión de metadatos en lote conservan su pantalla anterior, sin el estilo universal; también las pantallas de importación y de edición del título.
+- P-R13-03 · La caja 3D de la ficha se ve algo pequeña en su panel; ajustar el encuadre con la revisión del usuario.
+- P-R13-04 · La vista de lista o cuadrícula de la biblioteca no se guarda entre sesiones.
+
 ## R12 (2026-12-10)
 
 - P-R12-01 · Quedan dos selectores de archivos de Godot (`FileDialog`): exportar o importar un respaldo y elegir un archivo en la biblioteca. Sustituirlos exige un explorador de archivos propio con mando; se propone para R13 (gestión de biblioteca).

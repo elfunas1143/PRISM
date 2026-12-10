@@ -60,7 +60,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 
 ## 4. The three interfaces
 
-In all three interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / F3) opens the library search; leaving it takes you back to the same interface and game.
+In all three interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / F3) opens the search over the interface: games, music and applications with their pictures. Choosing a game returns to the interface with that game selected; Back leaves it as it was.
 
 ### Grid
 
@@ -141,6 +141,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Format and shelf**: format, region, edition, number of discs and which shelf shows the game (for example, a PC game among the PlayStation 2 ones). The game still runs the same way. Here you can also set your own GLB model for the format.
 - **Read manual:** opens the game's PDF, CBZ or image and remembers the page per profile.
 
+**Game library** (universal menu › Game library › Manage library) fills the screen: search by title and filter by source, platform, collection, favourites and status, and installation; **Show as grid / list** changes the view. Confirming a game opens its details: the 3D box on the left and the General, Metadata, Resources, Emulation, Videos and Soundtracks tabs.
+
 ## 6. Music
 
 - **Opening it:** the universal menu (**Music**) or the quick menu (R3 / F5) opens the **Music** library, with a dark look of its own. On the left are the sections Albums, Soundtracks, Playlists, Favourites, Search and Statistics.
@@ -216,7 +218,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **FPS limit**;
   - the **Standard**, **Reading** and **Low power** presets.
 - **Screen readers:** every control has an accessible name. Shelf and XMB announce the selected game.
-- **On-screen keyboard:** any text can be typed with the controller using the **On-screen keyboard**.
+- **On-screen keyboard:** any text can be typed with the controller on the PS5-style keyboard (QWERTY with ñ, symbols and accents, suggestions). □ deletes, △ adds a space, L1/R1 move the cursor, L2 shifts, R2 or Start confirm and ○ cancels; the physical keyboard and the mouse work too. In the searches it appears as soon as the controller reaches the field.
 
 ## 11. Data, backups and storage
 

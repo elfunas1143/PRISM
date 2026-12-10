@@ -60,7 +60,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 
 ## 4. Las tres interfaces
 
-En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / F3) abre la búsqueda de la biblioteca; al salir vuelves a la misma interfaz y al mismo juego.
+En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / F3) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
 
 ### Cuadrícula
 
@@ -141,6 +141,8 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Formato y estante**: formato, región, edición, número de discos y en qué estante se muestra el juego (por ejemplo, un juego de PC entre los de PlayStation 2). El juego se sigue ejecutando igual. Aquí también puedes poner un modelo GLB propio para el formato.
 - **Leer manual:** abre el PDF, CBZ o imagen del juego y recuerda la página por perfil.
 
+**Biblioteca de juegos** (menú universal › Biblioteca de juegos › Administrar biblioteca) ocupa la pantalla: busca por título y filtra por origen, plataforma, colección, favoritos y estado, e instalación; **Ver como cuadrícula / lista** cambia la vista. Confirmar un juego abre su ficha: la caja 3D a la izquierda y las pestañas General, Metadatos, Recursos, Emulación, Vídeos y Soundtracks.
+
 ## 6. Música
 
 - **Abrir:** el menú universal (**Música**) o el menú rápido (R3 / F5) abre la biblioteca **Música**, con su propio aspecto oscuro. A la izquierda están las secciones Álbumes, Bandas sonoras, Playlists, Favoritos, Buscar y Estadísticas.
@@ -216,7 +218,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
   - **Límite de FPS**;
   - preajustes **Estándar**, **Lectura** y **Bajo consumo**.
 - **Lectores de pantalla:** todos los controles tienen un nombre accesible. El Librero y la XMB anuncian el juego seleccionado.
-- **Teclado en pantalla:** todos los textos se pueden escribir con el mando con el **Teclado en pantalla**.
+- **Teclado en pantalla:** todos los textos se pueden escribir con el mando con el teclado de estilo PS5 (QWERTY con ñ, símbolos y acentos, sugerencias). □ borra, △ pone un espacio, L1/R1 mueven el cursor, L2 pone mayúscula, R2 o Start confirman y ○ cancela; también acepta el teclado físico y el ratón. En los buscadores aparece solo al llegar con el mando.
 
 ## 11. Datos, respaldos y almacenamiento
 

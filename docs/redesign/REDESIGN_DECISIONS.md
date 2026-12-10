@@ -471,3 +471,20 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - Migración 40: `game_artwork_locks` y columnas `source_provider`, `source_image`, `source_label` en `game_media`.
 - Un juego bloqueado no cambia por la cola de descargas ni por la importación de Steam; las elecciones del usuario en el administrador sí lo cambian.
 - La procedencia permite marcar la versión «En uso · tu elección» y explicar de dónde viene la imagen actual.
+
+### D-R13-01 · Buscador global en ventana sobre la interfaz (Claude Code, 2026-12-10)
+
+- El atajo de búsqueda y «Buscar» del menú abren una ventana universal sobre la interfaz, ya no la biblioteca. Busca juegos, álbumes, canciones y aplicaciones sin mayúsculas ni acentos. Elegir un juego reconstruye la interfaz con ese juego seleccionado: la XMB y el Librero buscan la categoría o el estante que lo contiene.
+
+### D-R13-02 · Un solo teclado universal (Claude Code, 2026-12-10)
+
+- `TextEntry` delega en la ventana del teclado de la pantalla (`TextEntry.Host`), así todos los campos usan el mismo teclado PS5. Confirmar copia el texto y emite `TextChanged`; cancelar no toca el campo. Las sugerencias son los títulos, plataformas, álbumes y artistas, salvo que el campo dé las suyas.
+
+### D-R13-03 · Biblioteca y ficha a pantalla completa (Claude Code, 2026-12-10)
+
+- La biblioteca y la ficha del juego pasan a pantallas completas (`BeginInterface`) con el estilo universal. Las acciones de cada juego (recursos, título, metadatos) se mueven de la biblioteca a la ficha. Los nombres de los controles de la ficha se conservan para la regresión.
+
+### D-R13-04 · Iconos del shell de Windows (Claude Code, 2026-12-10)
+
+- El icono de una aplicación externa es el que muestra el Explorador (`SHGetFileInfo` + lista de imágenes del shell), válido para .exe, .lnk, .bat y .url, en un hilo STA propio; se guarda como PNG en la caché con la ruta y la fecha del programa como clave.
+

@@ -29,7 +29,7 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | R10 | Música y visualizadores de la XMB | Implementada, pendiente de la revisión del usuario | [R10.md](R10.md) |
 | R11 | Televisor y tráilers | Implementada, pendiente de la revisión del usuario | [R11.md](R11.md) |
 | R12 | Configuración y opciones | Implementada, pendiente de la revisión del usuario | [R12.md](R12.md) |
-| R13 | Buscador, teclado virtual y gestión de biblioteca | Pendiente (planificada) | [R13.md](R13.md) |
+| R13 | Buscador, teclado virtual y gestión de biblioteca | Implementada, pendiente de la revisión del usuario | [R13.md](R13.md) |
 | R14 | Descargas, almacenamiento y estadísticas | Pendiente (planificada) | [R14.md](R14.md) |
 | R15 | Perfiles, asistente y tutoriales | Pendiente (planificada) | [R15.md](R15.md) |
 | R16 | Animaciones, sonidos y notificaciones | Pendiente (planificada) | [R16.md](R16.md) |

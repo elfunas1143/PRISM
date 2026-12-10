@@ -328,3 +328,17 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Corregido durante la fase:** el nombre «Almacenamiento y descargas» se cortaba en la columna de categorías; la ventana de rendimiento gráfico no mostraba la selección.
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (ProfileStoreTests, SettingsAndBackupTests) 14/14, con la regresión con mando sin ventana completa, incluida la nueva `CheckSettingsR12`. Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R12/`). **Portable:** `build/portable-aa60d340/ProjectLauncher.exe`.
+
+### R13 · Buscador, teclado virtual y gestión de biblioteca (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R13.md](R13.md), sección 12):
+  - buscador global en ventana sobre la interfaz con secciones de juegos, música y aplicaciones (D-R13-01);
+  - teclado estilo PS5 para todos los campos, con mando, teclado físico y ratón (D-R13-02);
+  - biblioteca a pantalla completa en lista o cuadrícula con filtros de origen, plataforma, colección, favoritos y estado, e instalación;
+  - ficha a pantalla completa con la caja 3D y pestañas (D-R13-03);
+  - iconos originales de las aplicaciones externas (D-R13-04).
+- **Sin hacer en la fase:** explorador de archivos propio (P-R13-01), estilo de las pantallas de lote, importación y título (P-R13-02).
+- **Corregido durante la fase:** la XMB y el Librero no abrían la categoría del juego pedido sin categoría; la ventana del teclado quedaba con un píxel de alto al desactivar su desplazamiento; la caja 3D de la ficha salía cortada en el panel estrecho.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (LibraryBrowsingTests, LibraryStoreTests, WindowsIntegrationTests) 33/33, con la regresión con mando sin ventana completa y la nueva `CheckGlobalSearchR13`. Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R13/`). **Portable:** `build/portable-1469c04b/ProjectLauncher.exe`.
+
