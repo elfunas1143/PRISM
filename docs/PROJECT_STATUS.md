@@ -24,7 +24,7 @@ Todas las interfaces de R5 a R18 (P-REV-01) y las decisiones abiertas de diseño
 
 ## Última compilación conocida
 
-- **Portable:** `build/portable-391b7270/ProjectLauncher.exe` (R18, 2026-12-10). Se generó y comprobó con `Package.ps1`; la regresión con mando sobre el portable pasó con el aviso conocido de 0xC0000409 al salir.
+- **Portable:** `build/portable-21a11a3c/ProjectLauncher.exe` (tras la limpieza del 2026-12-10; mismo comportamiento que R18). Exportado por `Package.ps1`; el arranque pasó y la regresión con mando sobre el portable escribió `PROJECT_LAUNCHER_CONTROLLER_OK` (cierre con 0xC0000409), pero tarda ~115 s y `Package.ps1` la cortó a los 120 s (P-CLN-01); se repitió a mano hasta el final. Se conserva también `build/portable-391b7270` (R18), que tarda lo mismo.
 - Las carpetas `data` de los portables anteriores se conservan en `build/portable-*/data` (copias de datos del usuario; D-R2-09).
 - Para reproducirla: `Setup.ps1 -ExportTemplates` y `Package.ps1` (SDK y Godot fijados en `.tools/`).
 
