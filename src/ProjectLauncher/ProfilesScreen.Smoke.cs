@@ -3132,6 +3132,15 @@ public partial class ProfilesScreen
                 InPlayer<Button>(name).GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
             }
+            // R11: the picker lists each video with its thumbnail, title and duration; the first is chosen.
+            async Task PickVideo()
+            {
+                var picker = Dialog("VideoPicker");
+                var first = FindChildrenIn<UniversalRow>(picker).First(row => row.Name == "VideoPickerItem0");
+                Require(first.Picture is not null && first.Description is { } line && line.Contains(':'), "the video picker shows the thumbnail, title and duration");
+                first.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
             async Task Pick(PopupPanel dialog, string text)
             {
                 // R2: lists of actions are rows; choosing one runs it.
@@ -3269,10 +3278,20 @@ public partial class ProfilesScreen
             await Frame();
             Require(frame.Size.X < viewport.X * 0.9f, "and another returns to the window");
             await PlayerPress("VideoForward10");
-            await Until(() => Player() is null, 160);
-            Require(Player() is null && !_video.Active && Find<Button>("VideoPlay").HasFocus(), "at the end the player closes and returns where it was opened");
+            // R11: at the end the player stays on its last picture and the music that paused for it continues.
+            await Until(() => InPlayer<Button>("VideoToggle").Text == "↻", 160);
+            Require(Player() is not null && InPlayer<Button>("VideoToggle").Text == "↻" && InPlayer<Button>("VideoToggle").HasFocus()
+                && InPlayer<Label>("VideoStatus").Text.StartsWith(T("Terminado", "Finished"), StringComparison.Ordinal),
+                "at the end the player stays, ready to watch the video again");
             await Until(() => album is null || _music.Playing);
             Require(album is null || _music.Playing, "the music continues when the video ends");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _video.Playing);
+            Require(_video.Playing && InPlayer<Button>("VideoToggle").Text == "⏸" && (album is null || !_music.Playing), "Confirm watches it again and the music pauses again");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(Player() is null && !_video.Active && Find<Button>("VideoPlay").HasFocus(), "Back closes the player and returns where it was opened");
+            await Until(() => album is null || _music.Playing);
             _music.Pause();
 
             // Offline copy: picture and sound kept apart, then played without a connection.
@@ -3348,7 +3367,7 @@ public partial class ProfilesScreen
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await PickVideo();
             await Until(() => _video.FramesShown >= 2);
             Require(Player() is not null && _interfaceBrowser is not null && _interfaceBrowser.IsInsideTree(), "the Grid plays a game's video over the interface");
             await Tap((JoyButton)_controls.Back);
@@ -3366,7 +3385,7 @@ public partial class ProfilesScreen
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await PickVideo();
             await Until(() => _video.FramesShown >= 2);
             var hero = FindChildrenIn<Control>(_interfaceBrowser!).First(control => control.Name == "GridPresentation").GetGlobalRect();
             var embedded = InPlayer<PanelContainer>("VideoFrame").GetGlobalRect();
@@ -3380,7 +3399,7 @@ public partial class ProfilesScreen
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await PickVideo();
             await Until(() => _video.FramesShown >= 2);
             Require(InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the trailer can open full screen");
             await Tap((JoyButton)_controls.Back);
@@ -3417,7 +3436,7 @@ public partial class ProfilesScreen
             await SetGridView(choice => FindChildrenIn<CheckBox>(choice).Single(check => check.Name == "GridSoundsEnabled").ButtonPressed = true);
             Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds, "and on again");
 
-            // XMB: a videos category; the video plays inside the stage.
+            // XMB: a videos category; R11: the video becomes the XMB's background, behind its menu.
             ShowXmb(profile, XmbVideosKey, _database.Videos.List(game.Id)[0].Id);
             await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
             var xmbTitle = FindChildrenIn<Label>(_interfaceBrowser!).First(label => label.Text == _database.Videos.List(game.Id)[0].Title);
@@ -3426,12 +3445,20 @@ public partial class ProfilesScreen
             FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbNavigation").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => _video.FramesShown >= 2);
-            var stage = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbStage").GetGlobalRect();
+            await Frame();
             frame = InPlayer<PanelContainer>("VideoFrame");
-            var games = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbGames").GetGlobalRect();
-            Require(Math.Abs(frame.GetGlobalRect().Position.X - stage.Position.X) < 2 && Math.Abs(frame.GetGlobalRect().Position.Y - games.Position.Y) < 2
-                && frame.Size.Y > 80 && frame.Size.X < viewport.X * 0.8f && !InPlayer<ColorRect>("VideoBackdrop").Visible,
-                $"the XMB plays the video inside its layout (frame {frame.GetGlobalRect()}, stage {stage})");
+            var xmbBackground = FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbBackground");
+            Require(xmbBackground.Texture == _video.Texture && xmbBackground.Modulate.A > 0.9f && !InPlayer<TextureRect>("VideoPicture").Visible
+                && !InPlayer<ColorRect>("VideoBackdrop").Visible && frame.GetThemeStylebox("panel") is StyleBoxEmpty
+                && FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbLayer").IsVisibleInTree(),
+                "the XMB plays the trailer as its background, behind the menu, with its controls in the XMB's style");
+            // The controls fade after a few seconds without input and come back with any input.
+            _lastInputMs = 0;
+            await Frame();
+            Require(InPlayer<HFlowContainer>("VideoControls").Modulate.A < 0.1f, "the XMB trailer's controls hide after a while without input");
+            _lastInputMs = Time.GetTicksMsec();
+            await Frame();
+            Require(InPlayer<HFlowContainer>("VideoControls").Modulate.A > 0.9f, "and return with any input");
             await PlayerPress("VideoFullScreen");
             Require(frame.Size.X >= viewport.X - 1, "the XMB video goes full screen");
             await Tap((JoyButton)_controls.Back);
@@ -3440,6 +3467,8 @@ public partial class ProfilesScreen
             await Until(() => _video.FramesShown >= 2);
             Require(InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the next XMB video opens full screen");
             await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(xmbBackground.Texture != _video.Texture || !_video.Active, "closing the trailer gives the XMB its background back");
             _database.SaveVideoPreferences(profile.Id, _database.GetVideoPreferences(profile.Id) with { XmbFullScreen = false });
 
             // Shelf: the panel's Videos plays on the television, with the camera facing it, and returns to the game.
@@ -3450,33 +3479,72 @@ public partial class ProfilesScreen
             var camera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
             float gameX = CameraGoal(camera).X;
             videosButton.EmitSignal(BaseButton.SignalName.Pressed);
-            await Pick(Dialog("VideoPicker"), T("Ver: ", "Watch: "));
+            await PickVideo();
             await Until(() => _video.FramesShown >= 2);
             await Frame();
             var screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
-            Require(((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("has_picture").AsBool() && !InPlayer<TextureRect>("VideoPicture").Visible,
+            var screenLook = (ShaderMaterial)screen.MaterialOverride;
+            Require(screenLook.GetShaderParameter("has_picture").AsBool() && !InPlayer<TextureRect>("VideoPicture").Visible,
                 "the video plays on the Shelf television");
+            // R11: the default is the widescreen CRT on its low wooden unit, with a curved screen; it switched on from a line.
+            var tvSet = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevision");
+            Require(tvSet.GetMeta("style").AsInt32() == (int)TelevisionStyle.CrtWide && screenLook.GetShaderParameter("tube").AsBool()
+                && !screenLook.GetShaderParameter("closing").AsBool() && screenLook.GetShaderParameter("bulge").AsSingle() > 0.1f
+                && FindChildrenIn<Node3D>(_interfaceBrowser!).Any(node => node.Name == "ShelfTelevisionStandTop")
+                && FindChildrenIn<Node3D>(_interfaceBrowser!).Any(node => node.Name == "ShelfTelevisionTube"),
+                "the Shelf's television is a widescreen CRT with a curved screen on a low wooden unit, switched on from a line");
+            await Until(() => screenLook.GetShaderParameter("power").AsSingle() >= 0.999f, 40);
+            Require(screenLook.GetShaderParameter("power").AsSingle() >= 0.999f, "the CRT finishes switching on");
+            // The controls float beside the television, never over it, and hide after a while without input.
+            var tvFrame = InPlayer<PanelContainer>("VideoFrame").GetGlobalRect();
+            var shelfStage = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "ShelfStage").GetGlobalRect();
+            Require(tvFrame.Position.X > shelfStage.Position.X + shelfStage.Size.X * 0.5f && tvFrame.Size.X < shelfStage.Size.X * 0.3f,
+                $"the player's panel floats beside the television ({tvFrame} in {shelfStage})");
+            _lastInputMs = 0;
+            await Frame();
+            Require(InPlayer<HFlowContainer>("VideoControls").Modulate.A < 0.1f && InPlayer<PanelContainer>("VideoFrame").SelfModulate.A < 0.1f,
+                "the television's controls hide after a few seconds without input");
+            _lastInputMs = Time.GetTicksMsec();
+            await Frame();
             Require(CameraGoal(camera).X < gameX && CameraGoal(camera).X < 0 && !FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
                 $"the camera faces the television while the video plays (camera {CameraGoal(camera)}, game {gameX}, panel {FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible})");
             await PlayerPress("VideoFullScreen");
             Require(InPlayer<TextureRect>("VideoPicture").Visible && InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the television video goes full screen");
             await PlayerPress("VideoFullScreen");
-            await Until(() => Player() is null, 160);
+            // At the end the television stays on, in the player; Back switches it off into a dot and the camera returns.
+            await PlayerPress("VideoForward10");
+            await Until(() => InPlayer<Button>("VideoToggle").Text == "↻", 160);
+            Require(Player() is not null && screenLook.GetShaderParameter("has_picture").AsBool() && CameraGoal(camera).X < 0,
+                "at the end of the video the television stays on, in the player");
+            await Tap((JoyButton)_controls.Back);
             await Frame();
+            Require(screenLook.GetShaderParameter("closing").AsBool(), "Back switches the CRT off, collapsing the picture into a dot");
             Require(Player() is null && Math.Abs(CameraGoal(camera).X - gameX) < 0.01f && FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single().HasFocus(),
-                "at the end the camera returns to the selected game");
+                "and the camera returns to the selected game");
 
             // The television's style and effects.
             await ShelfOption("Televisor…", "Television…");
             var look = Dialog("ShelfTelevisionLook");
-            FindChildrenIn<OptionButton>(look).Single(option => option.Name == "ShelfTelevisionStyle").Select((int)TelevisionStyle.Crt);
+            var styleChoice = FindChildrenIn<OptionButton>(look).Single(option => option.Name == "ShelfTelevisionStyle");
+            Require(styleChoice.ItemCount == 5 && styleChoice.Selected == 0, "the television dialog offers five models, the widescreen CRT first");
+            styleChoice.Select(TelevisionStyles.Ordered.ToList().IndexOf(TelevisionStyle.Crt));
             FindChildrenIn<CheckBox>(look).Single(box => box.Name == "ShelfTelevisionScanlines").ButtonPressed = true;
+            FindChildrenIn<ColorPickerButton>(look).Single(button => button.Name == "ShelfTelevisionStandColor").Color = new Color("#8a5a33");
             await Apply(look);
             await Frame();
             var set = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevision");
             screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
-            Require(((BoxMesh)set.Mesh).Size.Z > 5 && ((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("scanlines").AsSingle() > 0
-                && _database.GetVideoPreferences(profile.Id).Television == TelevisionStyle.Crt, "the television's style and effects can be changed");
+            Require(set.GetMeta("style").AsInt32() == (int)TelevisionStyle.Crt && ((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("scanlines").AsSingle() > 0
+                && _database.GetVideoPreferences(profile.Id).Television == TelevisionStyle.Crt && _database.GetVideoPreferences(profile.Id).Stand.Color == "8a5a33",
+                "the television's model, effects and unit can be changed");
+            // A modern panel fades instead of drawing a line, and takes the panel effects.
+            _database.SaveVideoPreferences(profile.Id, _database.GetVideoPreferences(profile.Id) with { Television = TelevisionStyle.Modern, Sharpness = true });
+            ShowShelf(profile, game.Platform, game.Id);
+            await Frame();
+            screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
+            Require(!((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("tube").AsBool()
+                && ((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("sharpness").AsSingle() > 0
+                && ((ShaderMaterial)screen.MaterialOverride).GetShaderParameter("scanlines").AsSingle() == 0, "an OLED fades on and off and takes the panel effects only");
             _database.SaveVideoPreferences(profile.Id, VideoPreferences.Default);
 
             foreach (var video in _database.Videos.List(game.Id))

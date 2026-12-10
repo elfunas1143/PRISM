@@ -98,6 +98,18 @@ public sealed partial class UniversalRow : Button
         }
     }
 
+    /// <summary>A picture in place of the icon, in 16:9 (R11: a video's thumbnail); null shows the icon.</summary>
+    public Texture2D? Picture
+    {
+        get => _picture;
+        set
+        {
+            _picture = value;
+            RefreshLook();
+        }
+    }
+    private Texture2D? _picture;
+
     /// <summary>Destructive options (delete, remove) read in a warm red, so they are never mistaken for safe ones.</summary>
     public bool Destructive { get; set; }
 
@@ -140,8 +152,8 @@ public sealed partial class UniversalRow : Button
         foreach (string side in new[] { "top", "bottom" })
             _margin.AddThemeConstantOverride($"margin_{side}", pad);
         int iconSize = (int)Math.Round(size * 1.45);
-        _icon.Texture = UniversalIcons.Get(_iconName, iconSize);
-        _icon.CustomMinimumSize = new Vector2(iconSize, iconSize);
+        _icon.Texture = _picture ?? UniversalIcons.Get(_iconName, iconSize);
+        _icon.CustomMinimumSize = _picture is null ? new Vector2(iconSize, iconSize) : new Vector2(iconSize * 3.2f, iconSize * 1.8f);
         int trailSize = (int)Math.Round(size * 1.1);
         _trail.Texture = _trailKind switch
         {

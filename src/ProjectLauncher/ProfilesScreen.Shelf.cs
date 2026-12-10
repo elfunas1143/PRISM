@@ -7,6 +7,8 @@ public partial class ProfilesScreen
     private const float ShelfMm = 0.01f;
     private const float ShelfBoard = 0.22f;
     private const float ShelfSide = 0.25f;
+    /// <summary>Seconds the camera takes to go to the television and back (R11).</summary>
+    private const double ShelfTelevisionGlide = 0.9;
     private const float ShelfBaseHeight = 3.4f;
     private const float ShelfOutset = 0.45f;
     /// <summary>R5: the camera's field of view and the tangent of its half, to turn a framing height into a distance.</summary>
@@ -80,7 +82,7 @@ public partial class ProfilesScreen
         bool inRecords = false;
         // The television at the left of the room plays the game's videos; the camera faces it while one plays.
         ShelfTelevision? television = null;
-        bool watching = false;
+        bool watching = false, cameraWatching = false;
 
         var stage = new Control { Name = "ShelfStage", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 100), ClipContents = true };
         browser.AddChild(stage);
@@ -456,8 +458,9 @@ public partial class ProfilesScreen
             // The TV stands at its place on the left and the music cabinet beside the shelf; they gain their media in
             // later phases (R9, R11).
             var dark = PhysicalMaterial(new Color("111216"), display.HighContrast, 0.35f);
-            television = new ShelfTelevision(room, preview ? VideoPreferences.Default : _database.GetVideoPreferences(profileId), display.HighContrast,
-                display.ReduceMotion, furniture, back, preview ? null : LoadPackageModel("tv"));
+            var videoLook = preview ? VideoPreferences.Default : _database.GetVideoPreferences(profileId);
+            television = new ShelfTelevision(room, videoLook, display.HighContrast, display.ReduceMotion,
+                ShelfSurfaceMaterial(videoLook.Stand, display.HighContrast, "a4a4a4", 2.5f), back, preview ? null : LoadPackageModel("tv"));
             if (preview)
             {
                 var cabinet = ShelfBox(room, "ShelfMusicCabinet", new Vector3(8f, 9f, 4f), new Vector3(width + 5f, 4.5f, back + 2.2f), furniture);
@@ -574,8 +577,9 @@ public partial class ProfilesScreen
                 rack.RemoveChild(node);
                 node.QueueFree();
             }
-            float size = watching && television is not null ? television.Body.Y * 1.45f : ShelfZoomSizes[(int)preferences.Zoom];
             float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
+            // R11: close to the television, leaving room on its right for the player's panel.
+            float size = watching && television is not null ? Math.Max(television.Body.Y * 1.45f, television.Body.X * 1.8f / aspect) : ShelfZoomSizes[(int)preferences.Zoom];
             // R5: the camera stands squarely in front of the shelf at the distance where "size" is the framed height of
             // its front. The room is closed on every side, so a perspective view never shows past a wall.
             float distance = size / (2 * ShelfTan), front = Depth() / 2;
@@ -608,10 +612,15 @@ public partial class ProfilesScreen
             // Boxes are culled by the view at their back, a little wider than the view at their front.
             float reach = (distance + Depth() / 2) / distance;
             float spanWidth = Math.Max(halfWidth, fromHalfHeight * aspect) * reach, spanHeight = Math.Max(halfHeight, fromHalfHeight) * reach;
+            // R11: going to the television and back is a slow, smooth move; ordinary moves stay quick.
+            bool toTelevision = watching != cameraWatching;
+            cameraWatching = watching;
             if (glide)
             {
-                cameraMove = camera.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-                cameraMove.TweenProperty(camera, "transform", goal, 0.32);
+                cameraMove = toTelevision
+                    ? camera.CreateTween().SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.InOut)
+                    : camera.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+                cameraMove.TweenProperty(camera, "transform", goal, toTelevision ? ShelfTelevisionGlide : 0.32);
             }
             else
                 camera.Transform = goal;
@@ -825,7 +834,7 @@ public partial class ProfilesScreen
         Vector2 Focus()
         {
             if (watching && television is not null)
-                return new Vector2(television.Center.X, television.Center.Y);
+                return new Vector2(television.Center.X + television.Body.X * 0.35f, television.Center.Y);
             if (inRecords)
                 return records.Focus();
             if (mode == ShelfMode.Decorate)
@@ -930,7 +939,19 @@ public partial class ProfilesScreen
         {
             watching = true;
             Render();
-            PlayVideo(profile!, video, VideoSurface.Television, surface, television: texture => television?.Show(texture), closed: () =>
+            // R11: the controls float in a panel beside the television, centred on its screen.
+            Rect2 Beside()
+            {
+                if (television is null || !IsInstanceValid(stage))
+                    return default;
+                var area = stage.GetGlobalRect();
+                var edge = Project(television.Center + new Vector3(television.Body.X / 2 + 0.4f, 0, 0));
+                float width = Math.Min(area.Size.X * 0.28f, area.Size.X - edge.X - 16);
+                float height = Math.Max(120, area.Size.Y * 0.17f);
+                return width < 140 ? default
+                    : new Rect2(area.Position + new Vector2(edge.X, Clamp(edge.Y - height / 2, 8, area.Size.Y - height - 8)), new Vector2(width, height));
+            }
+            PlayVideo(profile!, video, VideoSurface.Television, surface, region: Beside, television: texture => television?.Show(texture), closed: () =>
             {
                 // At the end the camera returns to the selected game.
                 watching = false;

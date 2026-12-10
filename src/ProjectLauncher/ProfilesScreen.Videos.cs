@@ -20,9 +20,16 @@ public partial class ProfilesScreen
         FullScreen,
         /// <summary>Inside a region of the interface (the XMB stage).</summary>
         Embedded,
-        /// <summary>On the Shelf television; only the controls float over the room.</summary>
-        Television
+        /// <summary>On the Shelf television; only the controls float over the room, beside it.</summary>
+        Television,
+        /// <summary>As the XMB's background, behind its menu (R11); only the controls show, in the XMB's style.</summary>
+        Background
     }
+
+    /// <summary>Seconds without input before the player's controls fade away over the television, the XMB or full screen.</summary>
+    private const double VideoControlsHideSeconds = 3;
+    /// <summary>When the user last pressed or moved anything, for the player's controls.</summary>
+    private ulong _lastInputMs;
 
     private void InitializeVideos()
     {
@@ -57,15 +64,45 @@ public partial class ProfilesScreen
         return string.Join(" · ", parts);
     }
 
-    /// <summary>A short list of the game's videos to play at once, plus their management; used by every interface.</summary>
+    /// <summary>
+    /// The game's videos to play at once, plus their management; used by every interface (R11: each with its thumbnail,
+    /// title, kind, duration and where it plays from). Nothing plays until the user chooses.
+    /// </summary>
     private void ShowVideoPicker(LauncherProfile active, GameEntry game, Control opener, Action<GameVideo> play, Action manage)
     {
         var videos = _database.Videos.List(game.Id);
-        var actions = new List<(string Text, Action Run)>();
-        foreach (var video in videos)
-            actions.Add((T("Ver: ", "Watch: ") + VideoLine(video), () => play(video)));
-        actions.Add((videos.Count == 0 ? T("Buscar y añadir vídeos…", "Find and add videos…") : T("Gestionar vídeos…", "Manage videos…"), manage));
-        ShowShelfActionList(opener, actions, "VideoPicker", T($"Vídeos · {game.Title}", $"Videos · {game.Title}"));
+        var window = CreateUniversalWindow("VideoPicker", T($"Vídeos · {game.Title}", $"Videos · {game.Title}"), opener);
+        window.Apply.Hide();
+        window.Cancel.Text = T("Cerrar", "Close");
+        var indicator = AddSelection(window);
+        var rows = new List<Control>();
+        void Add(UniversalRow row, Action run)
+        {
+            row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.Pressed += () =>
+            {
+                window.Dialog.Hide();
+                run();
+            };
+            window.Body.AddChild(row);
+            rows.Add(row);
+        }
+        for (int index = 0; index < videos.Count; index++)
+        {
+            var video = videos[index];
+            var details = new List<string> { VideoKindName(video.Kind) };
+            if (video.DurationMs > 0)
+                details.Add(MusicTime(video.DurationMs));
+            details.Add(VideoWhere(video));
+            Add(new UniversalRow($"VideoPickerItem{index}", "video", video.Title, string.Join(" · ", details)) { Picture = VideoThumbnail(video.Thumbnail) },
+                () => play(video));
+        }
+        Add(new UniversalRow("VideoPickerManage", videos.Count == 0 ? "search" : "edit",
+            videos.Count == 0 ? T("Buscar y añadir vídeos…", "Find and add videos…") : T("Gestionar vídeos…", "Manage videos…"), null, RowTrail.Submenu), manage);
+        indicator.Scope = window.Scroll;
+        rows.Add(window.Cancel);
+        SetFocusCycle(rows);
+        OpenPreferencesDialog(window.Dialog, new Vector2I(620, 560), rows[0]);
     }
 
     // ---- Management ----------------------------------------------------------------------------------------------
@@ -237,6 +274,8 @@ public partial class ProfilesScreen
                     throw new YouTubeException("The download was saved outside the launcher's folder.");
                 _database.Videos.SetDownload(video.Source, files.Video, files.Audio);
                 GD.Print($"Video download finished: {video.Title}");
+                // A discreet notice, wherever the user is by then.
+                ShowToast("VideoDownloadToast", VideoThumbnail(video.Thumbnail), T("Descarga completada", "Download finished"), video.Title);
                 Report(T($"«{video.Title}» se guardó ({VideoQuality.Describe(files.Height)}) y ya se ve sin conexión.",
                     $"\"{video.Title}\" was saved ({VideoQuality.Describe(files.Height)}) and now plays offline."));
             }
@@ -701,12 +740,10 @@ public partial class ProfilesScreen
         var backdrop = new ColorRect { Name = "VideoBackdrop", Color = new Color(0, 0, 0, 0.78f) };
         root.AddChild(backdrop);
         var frame = new PanelContainer { Name = "VideoFrame" };
-        using (var style = new StyleBoxFlat { BgColor = new Color(0.03f, 0.03f, 0.04f, 0.92f), ContentMarginLeft = 10, ContentMarginRight = 10,
-            ContentMarginTop = 8, ContentMarginBottom = 8 })
-        {
-            style.SetCornerRadiusAll(8);
-            frame.AddThemeStyleboxOverride("panel", style);
-        }
+        var frameStyle = new StyleBoxFlat { BgColor = new Color(0.03f, 0.03f, 0.04f, 0.92f), ContentMarginLeft = 10, ContentMarginRight = 10,
+            ContentMarginTop = 8, ContentMarginBottom = 8 };
+        frameStyle.SetCornerRadiusAll(8);
+        frame.AddThemeStyleboxOverride("panel", frameStyle);
         root.AddChild(frame);
         var column = new VBoxContainer();
         frame.AddChild(column);
@@ -723,7 +760,8 @@ public partial class ProfilesScreen
         var progress = new HSlider { Name = "VideoProgress", MinValue = 0, MaxValue = 1, Step = 0.001, FocusMode = FocusModeEnum.None,
             AccessibilityName = T("Posición", "Position") };
         column.AddChild(progress);
-        var controls = new HBoxContainer { Name = "VideoControls" };
+        // The controls wrap onto a second line in a narrow panel, such as the one beside the Shelf's television.
+        var controls = new HFlowContainer { Name = "VideoControls" };
         column.AddChild(controls);
         Button Control(string name, string text, string tip, Action pressed)
         {
@@ -734,8 +772,10 @@ public partial class ProfilesScreen
         }
         Button full = null!;
         Label time = null!;
-        bool dragging = false;
-        var toggle = Control("VideoToggle", "⏸", T("Pausa o reproducir", "Pause or play"), () => _video.Toggle());
+        bool dragging = false, ended = false;
+        float chrome = 1;
+        Button toggle = null!;
+        toggle = Control("VideoToggle", "⏸", T("Pausa o reproducir", "Pause or play"), TogglePlay);
         Control("VideoBack10", "⏪ 10 s", T("Atrás 10 segundos", "Back 10 seconds"), () => _video.SeekBy(-10_000));
         Control("VideoForward10", "10 s ⏩", T("Adelante 10 segundos", "Forward 10 seconds"), () => _video.SeekBy(10_000));
         full = Control("VideoFullScreen", "⛶", T("Pantalla completa", "Full screen"), () => SetSurface(surface == VideoSurface.FullScreen ? original : VideoSurface.FullScreen));
@@ -756,7 +796,7 @@ public partial class ProfilesScreen
                 if (click.DoubleClick)
                     full.EmitSignal(BaseButton.SignalName.Pressed);
                 else
-                    _video.Toggle();
+                    TogglePlay();
                 picture.AcceptEvent();
             }
         };
@@ -776,6 +816,30 @@ public partial class ProfilesScreen
         GD.Print($"Video player opened: {surface}");
         return;
 
+        // R11: at the end the player stays; Confirm plays the video again.
+        void TogglePlay()
+        {
+            if (!ended)
+            {
+                _video.Toggle();
+                return;
+            }
+            ended = false;
+            _video.Play(video, preferences.Height);
+            Changed();
+        }
+
+        // The controls fade away after a while without input, except in the window, where the picture is framed anyway.
+        void Chrome(float alpha)
+        {
+            if (Math.Abs(chrome - alpha) < 0.001f)
+                return;
+            chrome = alpha;
+            foreach (var part in new CanvasItem[] { heading, status, progress, controls })
+                part.Modulate = part.Modulate with { A = alpha };
+            frame.SelfModulate = frame.SelfModulate with { A = picture.Visible ? 1 : alpha };
+        }
+
         void SetSurface(VideoSurface next)
         {
             surface = next;
@@ -784,9 +848,14 @@ public partial class ProfilesScreen
             backdrop.Visible = surface is VideoSurface.Window or VideoSurface.FullScreen;
             backdrop.Color = surface == VideoSurface.FullScreen ? Colors.Black : new Color(0, 0, 0, 0.78f);
             backdrop.MouseFilter = backdrop.Visible ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
-            picture.Visible = surface != VideoSurface.Television;
+            bool outside = surface is VideoSurface.Television or VideoSurface.Background;
+            picture.Visible = !outside;
             heading.Visible = surface != VideoSurface.FullScreen;
-            television?.Invoke(surface == VideoSurface.Television ? _video.Texture : null);
+            // Over the XMB the controls keep its look: white text on the waves, without a panel.
+            frame.AddThemeStyleboxOverride("panel", surface == VideoSurface.Background ? new StyleBoxEmpty() : frameStyle);
+            television?.Invoke(outside ? _video.Texture : null);
+            chrome = -1;
+            Chrome(1);
             Layout();
         }
 
@@ -801,7 +870,10 @@ public partial class ProfilesScreen
             {
                 VideoSurface.FullScreen => new Rect2(Vector2.Zero, size),
                 VideoSurface.Embedded when region?.Invoke() is { } stage && stage.Size.X > 100 && stage.Size.Y > 80 => stage,
+                // Beside the television when the Shelf says where; otherwise along the bottom.
+                VideoSurface.Television when region?.Invoke() is { } beside && beside.Size.X > 100 => beside,
                 VideoSurface.Television => new Rect2(new Vector2(size.X * 0.2f, size.Y - 120), new Vector2(size.X * 0.6f, 110)),
+                VideoSurface.Background => new Rect2(new Vector2(size.X * 0.52f, size.Y - 200), new Vector2(size.X * 0.44f, 120)),
                 _ => new Rect2(size * 0.12f, size * 0.76f)
             };
             frame.Position = area.Position;
@@ -814,9 +886,10 @@ public partial class ProfilesScreen
             if (!IsInstanceValid(root))
                 return;
             picture.Texture = _video.Texture;
-            if (surface == VideoSurface.Television)
+            if (surface is VideoSurface.Television or VideoSurface.Background)
                 television?.Invoke(_video.Texture);
-            toggle.Text = _video.Playing || _video.Loading ? "⏸" : "▶";
+            toggle.Text = ended ? "↻" : _video.Playing || _video.Loading ? "⏸" : "▶";
+            toggle.TooltipText = ended ? T("Ver de nuevo", "Watch again") : T("Pausa o reproducir", "Pause or play");
             status.Text = _video.Error is { } error
                 ? error switch
                 {
@@ -824,6 +897,7 @@ public partial class ProfilesScreen
                     "unavailable" or "decoder" => T("No se pudo reproducir el vídeo.", "The video could not be played."),
                     _ => T($"No se pudo reproducir el vídeo: {error}", $"The video could not be played: {error}")
                 }
+                : ended ? T("Terminado · Confirmar para verlo de nuevo", "Finished · Confirm to watch it again")
                 : _video.Loading ? T("Cargando…", "Loading…")
                 : _video.Local ? VideoKindName(video.Kind)
                 : $"{VideoKindName(video.Kind)} · YouTube · {VideoQuality.Describe(_video.Height)}";
@@ -837,12 +911,21 @@ public partial class ProfilesScreen
             if (!dragging)
                 progress.Value = length > 0 ? Math.Clamp(_video.PositionMs / (double)length, 0, 1) : 0;
             time.Text = $"{MusicTime(_video.PositionMs)} / {MusicTime(length)}";
+            bool hides = surface is VideoSurface.Television or VideoSurface.Background or VideoSurface.FullScreen;
+            bool idle = Time.GetTicksMsec() - _lastInputMs > VideoControlsHideSeconds * 1000;
+            Chrome(hides && idle && _video.Playing ? 0 : 1);
         }
 
         void Ended()
         {
-            GD.Print("Video finished; returning to the game.");
-            Callable.From(Close).CallDeferred();
+            // R11: the player stays on its last picture; the music that paused for the video continues.
+            GD.Print("Video finished; the player stays.");
+            ended = true;
+            _music.ResumeAfterVideo();
+            Changed();
+            Chrome(1);
+            if (IsInstanceValid(toggle) && toggle.IsInsideTree())
+                toggle.GrabFocus();
         }
 
         void Close()
@@ -863,7 +946,7 @@ public partial class ProfilesScreen
             // The full-screen choice is remembered per interface.
             if (rememberGrid)
                 saved = saved with { GridFullScreen = surface == VideoSurface.FullScreen };
-            if (original == VideoSurface.Embedded)
+            if (original is VideoSurface.Embedded or VideoSurface.Background)
                 saved = saved with { XmbFullScreen = surface == VideoSurface.FullScreen };
             _database.SaveVideoPreferences(active.Id, saved);
             layer.QueueFree();

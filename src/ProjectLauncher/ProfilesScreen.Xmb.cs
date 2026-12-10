@@ -638,14 +638,15 @@ public partial class ProfilesScreen
             music.Stop();
             vlcMusic.Close();
             bool fullScreen = _database.GetVideoPreferences(profileId).XmbFullScreen;
-            // The presentation side of the layout, from the top of the column to its foot.
-            Rect2 Region()
+            // R11: the trailer becomes the XMB's background, behind its menu, like a game's PIC1; full screen on request.
+            void AsBackground(Texture2D? texture)
             {
-                var side = stage.GetGlobalRect();
-                var list = column.GetGlobalRect();
-                return new Rect2(side.Position.X, list.Position.Y, side.Size.X, list.Size.Y);
+                if (!IsInstanceValid(background))
+                    return;
+                background.Texture = texture;
+                background.Modulate = texture is null ? new Color(0.55f, 0.55f, 0.55f, 0) : new Color(0.8f, 0.8f, 0.8f, 1);
             }
-            PlayVideo(profile!, video, fullScreen ? VideoSurface.FullScreen : VideoSurface.Embedded, surface, region: Region,
+            PlayVideo(profile!, video, fullScreen ? VideoSurface.FullScreen : VideoSurface.Background, surface, television: AsBackground,
                 closed: () =>
                 {
                     if (IsInstanceValid(surface) && surface.IsInsideTree())

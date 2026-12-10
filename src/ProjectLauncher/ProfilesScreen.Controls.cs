@@ -154,6 +154,9 @@ public partial class ProfilesScreen
 
     private void TrackInput(InputEvent input)
     {
+        if (input is InputEventKey { Pressed: true } or InputEventJoypadButton { Pressed: true } or InputEventMouseButton { Pressed: true }
+            or InputEventMouseMotion or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f })
+            _lastInputMs = Time.GetTicksMsec();
         switch (input)
         {
             case InputEventJoypadButton { Pressed: true } button:

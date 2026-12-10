@@ -191,6 +191,29 @@ public sealed class VideoTests : IDisposable
     }
 
     [Fact]
+    public void TheTelevisionDefaultsToAWidescreenCrtAndItsUnitIsValidated()
+    {
+        var (database, profile) = Library();
+        var defaults = database.GetVideoPreferences(profile);
+        // R11: the widescreen CRT on a wooden unit, with its curved glass and darker corners.
+        Assert.Equal(TelevisionStyle.CrtWide, defaults.Television);
+        Assert.True(defaults.Television.IsTube() && defaults.Curvature && defaults.Vignette);
+        Assert.Equal(ShelfMaterial.Wood, defaults.Stand.Material);
+        Assert.Equal(TelevisionStyle.CrtWide, TelevisionStyles.Ordered[0]);
+        Assert.Equal(Enum.GetValues<TelevisionStyle>().Length, TelevisionStyles.Ordered.Distinct().Count());
+        Assert.False(TelevisionStyle.Modern.IsTube() || TelevisionStyle.Lcd.IsTube());
+        database.SaveVideoPreferences(profile, defaults with { Television = TelevisionStyle.Modern, Sharpness = true, Stand = new("#8A5A33", ShelfMaterial.Lacquer) });
+        var saved = database.GetVideoPreferences(profile);
+        Assert.Equal(TelevisionStyle.Modern, saved.Television);
+        Assert.True(saved.Sharpness);
+        Assert.Equal(new ShelfSurface("8a5a33", ShelfMaterial.Lacquer), saved.Stand);
+        database.SaveVideoPreferences(profile, saved with { Television = (TelevisionStyle)42, Stand = new("not a colour", (ShelfMaterial)99) });
+        var repaired = database.GetVideoPreferences(profile);
+        Assert.Equal(TelevisionStyle.CrtWide, repaired.Television);
+        Assert.Equal(VideoPreferences.Default.Stand, repaired.Stand);
+    }
+
+    [Fact]
     public async Task DownloadedVideosKeepPictureAndSoundApartWithoutReencoding()
     {
         var backend = new Backend();

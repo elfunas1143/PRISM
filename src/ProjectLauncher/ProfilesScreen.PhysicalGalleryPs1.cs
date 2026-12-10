@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -598,6 +598,77 @@ public partial class ProfilesScreen
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
                     _music.Stop();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R11: the television and the trailers in the three interfaces, five captures ----
+                // The "trailer" is generated here: a slow pan over the Hades test art, without network or outside files.
+                if (set == "tv")
+                {
+                    prefix = "r11";
+                    var game = Game("ps1-multi-01");
+                    using var strip = (Image)hero.Duplicate();
+                    const int videoWidth = 480, videoHeight = 270, fps = 12, frames = 96;
+                    strip.Resize(Math.Max(videoWidth + 64, strip.GetWidth() * videoHeight / Math.Max(1, strip.GetHeight())), videoHeight, Image.Interpolation.Lanczos);
+                    strip.Convert(Image.Format.Rgb8);
+                    byte[] pixels = strip.GetData();
+                    int stripWidth = strip.GetWidth();
+                    string trailer = Path.Combine(generated, "Hades prueba trailer.avi");
+                    SyntheticVideo.WriteAvi(trailer, videoWidth, videoHeight, fps, frames / (double)fps, audio: true, paint: (frame, x, y) =>
+                    {
+                        int at = (y * stripWidth + x + frame * (stripWidth - videoWidth) / frames) * 3;
+                        return pixels[at] << 16 | pixels[at + 1] << 8 | pixels[at + 2];
+                    });
+                    long videoId = _database.Videos.AddLocal(game.Id, trailer, VideoKind.Trailer);
+                    var videoPreferences = _database.GetVideoPreferences(profile.Id);
+                    CloseAllWindows();
+                    async Task Watch(Action open, double wait)
+                    {
+                        open();
+                        await Wait(0.6);
+                        if (AllPopups().FirstOrDefault(panel => panel.Name == "VideoPicker" && panel.Visible) is { } picker)
+                            FindChildrenIn<UniversalRow>(picker).First(row => row.Name == "VideoPickerItem0").EmitSignal(BaseButton.SignalName.Pressed);
+                        await Wait(wait);
+                        _lastInputMs = Time.GetTicksMsec();
+                    }
+                    void Shelf() => FindChildrenIn<Button>(_interfaceBrowser!).First(button => button.Name == "ShelfVideos").EmitSignal(BaseButton.SignalName.Pressed);
+                    // 1. The widescreen CRT on its wooden unit, close up, with the player's panel beside it.
+                    ShowShelf(profile, game.Platform, game.Id);
+                    await Wait(1.2);
+                    await Watch(Shelf, 2.2);
+                    await Shot("crt-widescreen", 0.4);
+                    // 2. Switching on: the bright line opening into the picture.
+                    var screen = (ShaderMaterial)FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).First(node => node.Name == "ShelfTelevisionScreen").MaterialOverride;
+                    screen.SetShaderParameter("closing", false);
+                    screen.SetShaderParameter("power", 0.18f);
+                    await Shot("crt-power-on", 0.05);
+                    _back?.Invoke();
+                    await Wait(1.4);
+                    // 3. The OLED panel with its reflection.
+                    _database.SaveVideoPreferences(profile.Id, videoPreferences with { Television = TelevisionStyle.Modern });
+                    ShowShelf(profile, game.Platform, game.Id);
+                    await Wait(1.2);
+                    await Watch(Shelf, 2.4);
+                    await Shot("oled", 0.4);
+                    _back?.Invoke();
+                    await Wait(1.2);
+                    _database.SaveVideoPreferences(profile.Id, videoPreferences);
+                    // 4. The Grid: the trailer takes the presentation's place on top.
+                    ShowGrid(profile, -1, game.Id);
+                    await Wait(1.2);
+                    await Watch(() => _interface!.Videos!(_interface.Surface), 2.0);
+                    await Shot("grid-presentation", 0.4);
+                    _back?.Invoke();
+                    await Wait(0.6);
+                    // 5. The XMB: the trailer as its background, behind the menu.
+                    ShowXmb(profile, XmbVideosKey, videoId);
+                    await Wait(1.2);
+                    _interface?.Play?.Invoke();
+                    await Wait(2.0);
+                    _lastInputMs = Time.GetTicksMsec();
+                    await Shot("xmb-background", 0.4);
+                    _back?.Invoke();
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

@@ -210,7 +210,7 @@ public partial class ProfilesScreen
         // The tutorials of first use are covered by the controller regression; here they would sit over the player.
         foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
             _store.CompleteTutorial(profile.Id, type);
-        foreach (var popup in GetChildren().OfType<PopupPanel>().Where(panel => panel.Visible))
+        foreach (var popup in AllPopups().Where(panel => panel.Visible).ToArray())
             popup.Hide();
         static void Ok(string text) => GD.Print($"LIVE OK: {text}");
         static void Need(bool passed, string text)
@@ -230,9 +230,9 @@ public partial class ProfilesScreen
             AudioServer.GetBusPeakVolumeRightDb(AudioServer.GetBusIndex(LauncherVideo.Bus), 0));
         async Task Choose(string dialogName)
         {
-            var dialog = GetChildren().OfType<PopupPanel>().Single(panel => panel.Name == dialogName && panel.Visible);
-            FindChildrenIn<OptionButton>(dialog).Single().Select(0);
-            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+            // R11: the picker's rows show each video; the first one is chosen.
+            var dialog = AllPopups().Single(panel => panel.Name == dialogName && panel.Visible);
+            FindChildrenIn<UniversalRow>(dialog).First(row => row.Name == "VideoPickerItem0").EmitSignal(BaseButton.SignalName.Pressed);
             await Wait(0.2);
         }
 
@@ -281,20 +281,24 @@ public partial class ProfilesScreen
         _video.Seek(40_000);
         await Until(() => _video.PositionMs > 41_000, 15);
         Need(_video.PositionMs is > 40_000 and < 50_000, $"seeking jumps within the stream ({_video.PositionMs / 1000.0:0.0} s)");
-        await Until(() => Player() is null, 30);
-        Need(Player() is null && !_video.Active, "at its end the player closes by itself");
+        // R11: at its end the player stays, ready to play it again, and the music continues.
+        await Until(() => Player() is { } stays && FindChildrenIn<Button>(stays).Single(button => button.Name == "VideoToggle").Text == "↻", 30);
+        Need(Player() is not null && !_video.Playing, "at its end the player stays on the trailer");
         await Until(() => _music.Playing, 10);
         Need(_music.Playing, "the music continues after the video");
+        _back!();
+        await Wait(0.3);
+        Need(Player() is null && !_video.Active, "Back closes the player");
         double measured = _database.GetVideoPreferences(profile.Id).MeasuredBitsPerSecond;
         Need(measured > 0, $"the connection speed is kept for the automatic quality: {measured / 1e6:0.0} Mbit/s → {VideoQuality.Describe(_database.GetVideoPreferences(profile.Id).Height)}");
         _music.Pause();
 
-        // XMB: inside the layout.
+        // XMB: R11: the trailer is the XMB's background, behind its menu.
         ShowXmb(profile, XmbVideosKey, videoId);
         await Wait(0.5);
         // A fresh profile sees the XMB tutorial first; close it like the user would before choosing a video.
         await Wait(0.6);
-        foreach (var popup in GetChildren().OfType<PopupPanel>().Where(panel => panel.Visible))
+        foreach (var popup in AllPopups().Where(panel => panel.Visible).ToArray())
             popup.Hide();
         await Wait(0.2);
         FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbNavigation").GrabFocus();
@@ -304,18 +308,17 @@ public partial class ProfilesScreen
         Input.ParseInputEvent(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
         await Until(() => _video.FramesShown > 30, 30);
         Need(Player() is not null, "Confirm on a video of the XMB category opens the player");
-        var frame = FindChildrenIn<PanelContainer>(Player()!).Single(panel => panel.Name == "VideoFrame");
-        var stage = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbStage").GetGlobalRect();
+        var xmbBackground = FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbBackground");
         var backdrop = FindChildrenIn<ColorRect>(Player()!).Single(rect => rect.Name == "VideoBackdrop");
-        Need(_video.FramesShown > 30 && Math.Abs(frame.GetGlobalRect().Position.X - stage.Position.X) < 2 && !backdrop.Visible,
-            $"the XMB streams the trailer inside its layout (frame {frame.GetGlobalRect()}, stage {stage}, {_video.FramesShown} frames)");
+        Need(_video.FramesShown > 30 && xmbBackground.Texture == _video.Texture && xmbBackground.Modulate.A > 0.9f && !backdrop.Visible,
+            $"the XMB streams the trailer as its background, behind the menu ({_video.FramesShown} frames)");
         _back!();
         await Wait(0.3);
 
         // Shelf: on the television.
         ShowShelf(profile, film.Platform, film.Id);
         await Wait(0.6);
-        foreach (var popup in GetChildren().OfType<PopupPanel>().Where(panel => panel.Visible))
+        foreach (var popup in AllPopups().Where(panel => panel.Visible).ToArray())
             popup.Hide();
         await Wait(0.2);
         FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfVideos").EmitSignal(BaseButton.SignalName.Pressed);

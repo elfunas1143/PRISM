@@ -10,7 +10,10 @@ public static class SyntheticVideo
 {
     public const int SampleRate = 44100;
 
-    public static void WriteAvi(string path, int width = 64, int height = 48, int fps = 10, double seconds = 2, double toneHz = 440, bool audio = true)
+    /// <param name="paint">Optional picture: the colour (0xRRGGBB) of each pixel of each frame, given (frame, x, y) with y
+    /// counted from the top; without it, the coloured picture with the moving bar.</param>
+    public static void WriteAvi(string path, int width = 64, int height = 48, int fps = 10, double seconds = 2, double toneHz = 440, bool audio = true,
+        Func<int, int, int, int>? paint = null)
     {
         if (width < 2 || height < 2 || fps < 1 || seconds <= 0)
             throw new ArgumentOutOfRangeException(nameof(width));
@@ -33,6 +36,14 @@ public static class SyntheticVideo
                 for (int x = 0; x < width; x++)
                 {
                     int at = y * stride + x * 3;
+                    if (paint is not null)
+                    {
+                        int rgb = paint(frame, x, height - 1 - y);
+                        picture[at] = (byte)(rgb & 0xff);
+                        picture[at + 1] = (byte)((rgb >> 8) & 0xff);
+                        picture[at + 2] = (byte)((rgb >> 16) & 0xff);
+                        continue;
+                    }
                     bool inBar = Math.Abs(x - bar) < Math.Max(2, width / 16);
                     // BGR, bottom-up rows: blue to red from left to right, greener towards the top, with a white bar.
                     picture[at] = inBar ? (byte)255 : (byte)(255 - x * 255 / width);

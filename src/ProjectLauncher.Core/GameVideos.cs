@@ -385,13 +385,27 @@ public static class VideoQuality
     public static string Describe(int height) => height.ToString(CultureInfo.InvariantCulture) + "p";
 }
 
-/// <summary>The Shelf television's look. Proposal awaiting validation: four styles with optional effects.</summary>
+/// <summary>
+/// The Shelf television's model (R11). The widescreen CRT is the default; Modern is a thin OLED panel. The numbers are
+/// stored, so they never change.
+/// </summary>
 public enum TelevisionStyle
 {
     Modern = 0,
     Lcd = 1,
     Crt = 2,
-    Wood = 3
+    Wood = 3,
+    CrtWide = 4
+}
+
+public static class TelevisionStyles
+{
+    /// <summary>The models in the order the user sees them, the default first.</summary>
+    public static IReadOnlyList<TelevisionStyle> Ordered { get; } =
+        [TelevisionStyle.CrtWide, TelevisionStyle.Crt, TelevisionStyle.Wood, TelevisionStyle.Lcd, TelevisionStyle.Modern];
+
+    /// <summary>A tube television: it switches on from a line and off into a dot, and takes the CRT effects.</summary>
+    public static bool IsTube(this TelevisionStyle style) => style is TelevisionStyle.CrtWide or TelevisionStyle.Crt or TelevisionStyle.Wood;
 }
 
 /// <summary>How the picture fills the television: as recorded, stretched to 16:9 or boxed in 4:3.</summary>
@@ -414,10 +428,17 @@ public sealed record VideoPreferences
     public bool GridFullScreen { get; init; }
     /// <summary>The XMB plays videos inside its layout, or full screen.</summary>
     public bool XmbFullScreen { get; init; }
-    public TelevisionStyle Television { get; init; } = TelevisionStyle.Modern;
-    public bool Curvature { get; init; }
+    public TelevisionStyle Television { get; init; } = TelevisionStyle.CrtWide;
+    /// <summary>CRT effects (R11): the curved glass, the scanlines, the phosphor mask and the darker corners.</summary>
+    public bool Curvature { get; init; } = true;
     public bool Scanlines { get; init; }
     public bool Phosphor { get; init; }
+    public bool Vignette { get; init; } = true;
+    /// <summary>Effects of the modern panels (R11): a sharper picture and the reflection on the glass.</summary>
+    public bool Sharpness { get; init; }
+    public bool Reflection { get; init; } = true;
+    /// <summary>The low wooden unit under the television (R11), with its colour, material and own texture.</summary>
+    public ShelfSurface Stand { get; init; } = new("5c3d24", ShelfMaterial.Wood);
     public TelevisionAspect Aspect { get; init; } = TelevisionAspect.Fit;
     /// <summary>The television switches on and off with a short animation.</summary>
     public bool PowerAnimation { get; init; } = true;
@@ -429,9 +450,18 @@ public sealed record VideoPreferences
         Quality = VideoQuality.Heights.Contains(Quality) ? Quality : 0,
         MeasuredBitsPerSecond = double.IsFinite(MeasuredBitsPerSecond) ? Math.Clamp(MeasuredBitsPerSecond, 0, 10_000_000_000) : 0,
         Volume = Math.Clamp(Volume, 0, 100),
-        Television = Enum.IsDefined(Television) ? Television : TelevisionStyle.Modern,
-        Aspect = Enum.IsDefined(Aspect) ? Aspect : TelevisionAspect.Fit
+        Television = Enum.IsDefined(Television) ? Television : TelevisionStyle.CrtWide,
+        Aspect = Enum.IsDefined(Aspect) ? Aspect : TelevisionAspect.Fit,
+        Stand = ValidStand(Stand)
     };
+
+    private static ShelfSurface ValidStand(ShelfSurface? stand)
+    {
+        string color = stand?.Color?.Trim().TrimStart('#').ToLowerInvariant() ?? "";
+        if (stand is null || color.Length != 6 || !color.All(Uri.IsHexDigit) || !Enum.IsDefined(stand.Material) || stand.Texture is { Length: 0 or > 200 })
+            return Default.Stand;
+        return stand with { Color = color };
+    }
 
     /// <summary>The height to ask YouTube for.</summary>
     public int Height => VideoQuality.Choose(Quality, MeasuredBitsPerSecond);

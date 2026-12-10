@@ -8,6 +8,7 @@
     # music: la biblioteca musical (R8, cinco capturas; álbumes de prueba con el arte de Hades y tonos generados, sin red).
     # records: el mueble de vinilos y las tres tornamesas del Librero (R9, cinco capturas; los mismos álbumes de prueba).
     # xmbmusic: la categoría Música de la XMB, su reproductor y los visualizadores (R10, cinco capturas; los mismos álbumes).
+    # tv: el televisor del Librero y los tráilers en las tres interfaces (R11, cinco capturas; un tráiler generado con el arte de prueba).
     # Todos con el arte de prueba de Hades.
     [string]$Set = ''
 )
@@ -17,7 +18,7 @@
 # desechable build/physical-gallery-*, y el modo --physical-gallery se niega a ejecutarse con otra carpeta de datos.
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
-if (!$Output) { $Output = Join-Path $ProjectRoot $(if ($Set -eq 'ps1') { 'docs/redesign/screenshots/R4.2-PS1' } elseif ($Set -eq 'formats') { 'docs/redesign/screenshots/R4.2-formats' } elseif ($Set -eq 'shelf') { 'docs/redesign/screenshots/R5' } elseif ($Set -eq 'xmb') { 'docs/redesign/screenshots/R6' } elseif ($Set -eq 'resources') { 'docs/redesign/screenshots/R7' } elseif ($Set -eq 'music') { 'docs/redesign/screenshots/R8' } elseif ($Set -eq 'records') { 'docs/redesign/screenshots/R9' } elseif ($Set -eq 'xmbmusic') { 'docs/redesign/screenshots/R10' } else { 'docs/redesign/screenshots/R4.1' }) }
+if (!$Output) { $Output = Join-Path $ProjectRoot $(if ($Set -eq 'ps1') { 'docs/redesign/screenshots/R4.2-PS1' } elseif ($Set -eq 'formats') { 'docs/redesign/screenshots/R4.2-formats' } elseif ($Set -eq 'shelf') { 'docs/redesign/screenshots/R5' } elseif ($Set -eq 'xmb') { 'docs/redesign/screenshots/R6' } elseif ($Set -eq 'resources') { 'docs/redesign/screenshots/R7' } elseif ($Set -eq 'music') { 'docs/redesign/screenshots/R8' } elseif ($Set -eq 'records') { 'docs/redesign/screenshots/R9' } elseif ($Set -eq 'xmbmusic') { 'docs/redesign/screenshots/R10' } elseif ($Set -eq 'tv') { 'docs/redesign/screenshots/R11' } else { 'docs/redesign/screenshots/R4.1' }) }
 New-Item -ItemType Directory -Force $Output | Out-Null
 $art = Join-Path $BuildRoot 'grid-gallery-art'
 if (!(Test-Path -LiteralPath (Join-Path $art '1145360/capsule.jpg'))) {
