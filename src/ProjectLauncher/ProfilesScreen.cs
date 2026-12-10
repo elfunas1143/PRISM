@@ -155,7 +155,6 @@ public partial class ProfilesScreen : CenterContainer
                 GD.Print($"Installed data moved to the local application data: {moved.Files} file(s), schema {moved.SchemaVersion}.");
             }
             string directory = location.DataDirectory;
-            _dataLocation = location;
             _backupDirectory = location.BackupDirectory;
             _dataDirectory = Path.GetFullPath(directory);
             GD.Print($"Data folder: {location.Kind}.");
@@ -251,8 +250,6 @@ public partial class ProfilesScreen : CenterContainer
             AddExit();
         }
     }
-
-    private DataLocation? _dataLocation;
 
     /// <summary>
     /// <c>--migrate-user-data &lt;data folder&gt;</c> (scripts/MigrateUserData.ps1): copies a portable build's data into the

@@ -10,7 +10,6 @@ public partial class ProfilesScreen
     /// <summary>Seconds the camera takes to go to the television and back (R11).</summary>
     private const double ShelfTelevisionGlide = 0.9;
     private const float ShelfBaseHeight = 3.4f;
-    private const float ShelfOutset = 0.45f;
     /// <summary>R5: the camera's field of view and the tangent of its half, to turn a framing height into a distance.</summary>
     private const float ShelfFov = 26f;
     private static readonly float ShelfTan = MathF.Tan(ShelfFov / 2 * MathF.PI / 180);

@@ -12,7 +12,6 @@ public partial class ProfilesScreen
         ScrollContainer Scroll, VBoxContainer Body, HBoxContainer Actions, Button Apply, Button Cancel);
 
     private const string WindowMaximumMeta = "universal_maximum";
-    private const string WindowFrameMeta = "universal_window";
 
     /// <param name="over">
     /// A window that stays open under this one (a secondary window, R1). Without it, a window opened while another is
