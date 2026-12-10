@@ -84,6 +84,59 @@ public sealed class ResourceStore
         PruneAfterWrite();
     }
 
+    /// <summary>The most discs a game can keep a label for (R7): disc 1 is slot 0, disc 9 is slot 8.</summary>
+    public const int MaxDiscs = 9;
+
+    /// <summary>
+    /// Stores a resource in a given slot, replacing what was there (R7): a disc label by its number, or the single
+    /// resource of any other kind (slot 0). The image of one disc can be another's too: the same content is kept once.
+    /// </summary>
+    public void ImportAt(long gameId, ResourceKind kind, int slot, string name, Stream input, string? commonsPage = null)
+    {
+        if (!AcceptsFileName(kind, name))
+            throw new ArgumentException("Unsupported resource file.", nameof(name));
+        if (slot != 0 && !(kind == ResourceKind.Disc && slot is >= 0 and < MaxDiscs))
+            throw new ArgumentOutOfRangeException(nameof(slot));
+        if (input.Length == 0)
+            throw new InvalidDataException("Empty resource.");
+        using (var connection = _database.Open())
+        using (var transaction = connection.BeginTransaction(deferred: false))
+        {
+            string hash = StoreObject(connection, transaction, input);
+            using var command = new SqliteCommand("""
+                DELETE FROM game_media WHERE game_id=$game AND kind=$kind AND slot=$slot;
+                SELECT slot FROM game_media WHERE game_id=$game AND kind=$kind AND hash=$hash;
+                """, connection, transaction);
+            BindSlot(command, gameId, kind, slot);
+            command.Parameters.AddWithValue("$hash", hash);
+            command.Parameters.AddWithValue("$name", name);
+            command.Parameters.AddWithValue("$commons", (object?)commonsPage ?? DBNull.Value);
+            object? other = command.ExecuteScalar();
+            // A game keeps each image once. A disc given disc 1's image simply shows disc 1's label (the fallback);
+            // the same image given to another disc moves there.
+            if (other is null)
+                command.CommandText = "INSERT INTO game_media(game_id, kind, slot, hash, original_name, commons_page) VALUES($game, $kind, $slot, $hash, $name, $commons);";
+            else if (slot > 0 && other is 0L)
+                command.CommandText = "";
+            else
+                command.CommandText = "UPDATE game_media SET slot=$slot WHERE game_id=$game AND kind=$kind AND hash=$hash;";
+            if (command.CommandText.Length > 0)
+                command.ExecuteNonQuery();
+            transaction.Commit();
+        }
+        Interlocked.Increment(ref _version);
+        PruneAfterWrite();
+    }
+
+    /// <summary>A local file stored in a given slot (see <see cref="ImportAt(long, ResourceKind, int, string, Stream, string?)"/>).</summary>
+    public void ImportAt(long gameId, ResourceKind kind, int slot, string source)
+    {
+        if (!Path.IsPathFullyQualified(source))
+            throw new ArgumentException("Unsupported resource file.", nameof(source));
+        using var input = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        ImportAt(gameId, kind, slot, Path.GetFileName(source), input);
+    }
+
     internal bool LinkFile(SqliteConnection connection, SqliteTransaction transaction, long gameId, ResourceKind kind,
         string name, Stream input, bool replaceOccupied = true, string? commonsPage = null)
     {
@@ -195,10 +248,17 @@ public sealed class ResourceStore
 
     public PresentationImage? ReadPresentationImage(long gameId, ResourceKind kind, int slot = 0) => ReadImageForEdit(gameId, kind, slot)?.Image;
 
-    public PresentationSource? FindPresentationSource(long gameId, ResourceKind kind)
+    /// <summary>
+    /// The image shown for a resource. A disc without its own label (R7) uses the label of disc 1, as every disc did
+    /// before each one could have its own.
+    /// </summary>
+    public PresentationSource? FindPresentationSource(long gameId, ResourceKind kind, int slot = 0)
     {
         using var connection = _database.Open();
-        if (ReadImageLinks(connection, null, gameId, kind, 0) is not { } links || ImageExtension(links.Name) is not { } extension)
+        var found = ReadImageLinks(connection, null, gameId, kind, slot);
+        if (found is null && slot > 0 && kind == ResourceKind.Disc)
+            found = ReadImageLinks(connection, null, gameId, kind, 0);
+        if (found is not { } links || ImageExtension(links.Name) is not { } extension)
             return null;
         VerifyDirectory(_mediaRoot);
         VerifyDirectory(_objects);

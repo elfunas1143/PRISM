@@ -106,6 +106,8 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM xmb_preferences;
             DELETE FROM shelf_decorations;
             DELETE FROM shelf_logos;
+            DELETE FROM artwork_providers;
+            DELETE FROM game_display_platforms;
             DELETE FROM shelf_game_positions;
             DELETE FROM shelf_rows;
             DELETE FROM user_collection_games;

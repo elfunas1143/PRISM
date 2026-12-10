@@ -38,7 +38,8 @@ Push-Location $ProjectRoot
 try {
     # -Filter (D-PLAN-03): only the .NET tests of the phase being developed, e.g. -Filter "FullyQualifiedName~Resource".
     $testArguments = @('test', 'tests/ProjectLauncher.Tests/ProjectLauncher.Tests.csproj', '--no-build', '--results-directory', $BuildRoot, '--logger', 'trx;LogFilePrefix=tests')
-    if ($Filter) { $testArguments += @('--filter', $Filter) }
+    # Tests against real services (Category=Live) need a connection and run apart: scripts/ProvidersLive.ps1.
+    $testArguments += @('--filter', $(if ($Filter) { "($Filter)&Category!=Live" } else { 'Category!=Live' }))
     Invoke-Checked $Dotnet $testArguments
     $log = Join-Path $BuildRoot 'engine-test.log'
     $arguments = @('--headless', '--path', $LauncherRoot, '--quit-after', '120', '--log-file', $log, '--', '--engine-smoke')

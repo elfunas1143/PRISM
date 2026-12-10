@@ -166,8 +166,12 @@ public sealed class ShelfStore
     internal IReadOnlyList<ShelfRow> Rows(long profileId, ShelfPreferences preferences)
     {
         var library = _database.Library.ListAll(profileId);
-        var rows = library.GroupBy(game => PlatformKey(game.Platform))
-            .Select(group => new ShelfRow(group.Key, group.First().Platform.Trim(), null, group.ToArray()))
+        // R7: a game shows on the shelf of its display platform when it has one (a PC game among PS2 games); it still
+        // runs on its real platform.
+        var display = DisplayPlatforms();
+        string Shown(GameEntry game) => display.TryGetValue(game.Id, out var platform) ? platform : game.Platform;
+        var rows = library.GroupBy(game => PlatformKey(Shown(game)))
+            .Select(group => new ShelfRow(group.Key, Shown(group.First()).Trim(), null, group.ToArray()))
             .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)
             .Concat(_database.UserCollections.List(profileId)
                 .Select(collection => new ShelfRow(CollectionKey(collection.Id), collection.Name, collection,
@@ -385,6 +389,48 @@ public sealed class ShelfStore
     }
 
     private static float MinX(ShelfDecorationPlace place) => place == ShelfDecorationPlace.Wall ? MinWallX : 0;
+
+    /// <summary>
+    /// The platforms whose shelves show games apart from where they run (R7), by game. Only presentation: the platform,
+    /// store and launch of the game never change.
+    /// </summary>
+    public IReadOnlyDictionary<long, string> DisplayPlatforms()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT game_id, platform FROM game_display_platforms;", connection);
+        using var reader = command.ExecuteReader();
+        var platforms = new Dictionary<long, string>();
+        while (reader.Read())
+            platforms[reader.GetInt64(0)] = reader.GetString(1);
+        return platforms;
+    }
+
+    public string? DisplayPlatform(long gameId) => DisplayPlatforms().GetValueOrDefault(gameId);
+
+    /// <summary>Shows a game on another platform's shelf, or back on its own with null (or its own platform).</summary>
+    public void SetDisplayPlatform(long gameId, string? platform)
+    {
+        platform = platform?.Trim();
+        if (platform is { Length: > 120 })
+            throw new ArgumentException("Platform name too long.", nameof(platform));
+        using var connection = _database.Open();
+        using (var game = new SqliteCommand("SELECT platform FROM games WHERE id=$game;", connection))
+        {
+            game.Parameters.AddWithValue("$game", gameId);
+            if (game.ExecuteScalar() is not string own)
+                throw new ArgumentException("Unknown game.", nameof(gameId));
+            if (platform is { Length: 0 } || (platform is not null && LibraryStore.Fold(platform) == LibraryStore.Fold(own)))
+                platform = null;
+        }
+        using var command = new SqliteCommand(platform is null
+            ? "DELETE FROM game_display_platforms WHERE game_id=$game;"
+            : "INSERT INTO game_display_platforms(game_id, platform) VALUES($game, $platform) ON CONFLICT(game_id) DO UPDATE SET platform=excluded.platform;",
+            connection);
+        command.Parameters.AddWithValue("$game", gameId);
+        if (platform is not null)
+            command.Parameters.AddWithValue("$platform", platform);
+        command.ExecuteNonQuery();
+    }
 
     /// <summary>The logo shown on a shelf's plaque (R5): a managed image per shelf key, shared by every profile.</summary>
     public string? Logo(string shelfKey)

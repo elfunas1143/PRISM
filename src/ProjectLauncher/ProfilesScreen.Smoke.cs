@@ -443,6 +443,7 @@ public partial class ProfilesScreen
             await CheckYouTubeMusic();
             await CheckShelf();
             await CheckGameSoundtracks();
+            await CheckResourceManagerR7();
             await CheckVideos();
             await CheckWindowsIntegration();
             await CheckCommunityPackages();
@@ -1641,6 +1642,199 @@ public partial class ProfilesScreen
 
         // R6: the PS3 layout (clock, fixed selection in the bar and the column), sounds, themes, logos, the download
         // mark and the launch animation that gives the XMB back with the same selection.
+        // R7: the resource manager from the game options of the three interfaces: tabs from the physical format, LB/RB
+        // and Page Down between tabs, a grid of results, the enlarged preview comparing current and new, the confirmation
+        // before replacing, local files, a label per disc (visible on the 3D model), the format and the shelf of the game
+        // apart from where it runs, and the provider settings. The network is replaced: no real provider is contacted.
+        async Task CheckResourceManagerR7()
+        {
+            var profile = _store.GetActiveProfile()!;
+            string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
+            string rom = Path.Combine(directory, "r7-discs.cue");
+            File.WriteAllText(rom, "Synthetic file; never execute.");
+            _library.Import(new GameImport(GameSource.Rom, rom, "PlayStation", Title: "R7 discs"));
+            var game = _library.ListAll(profile.Id).Single(entry => entry.Title == "R7 discs");
+            _database.Metadata.SaveDetails(game.Id, new GameDetails(DiscCount: "2"));
+            string Art(string name, Color color)
+            {
+                string file = Path.Combine(directory, name);
+                using var picture = Image.CreateEmpty(48, 48, false, Image.Format.Rgba8);
+                picture.Fill(color);
+                Require(picture.SavePng(file) == Error.Ok, "create the R7 artwork");
+                return file;
+            }
+            string red = Art("r7-red.png", Colors.Red), blue = Art("r7-blue.png", Colors.Blue), green = Art("r7-green.png", Colors.Green);
+            _database.Resources.ImportAt(game.Id, ResourceKind.Disc, 0, red);
+            _artworkSearchOverride = (query, request) => new ArtworkSearchResult(
+            [
+                new("commons", "Fixture A", new Uri("https://upload.wikimedia.org/wikipedia/commons/a/aa/A.png"),
+                    new Uri("https://upload.wikimedia.org/wikipedia/commons/a/aa/A.png"), 48, 48, CommonsArtwork.License,
+                    new Uri("https://commons.wikimedia.org/wiki/File:A.png")),
+                new("commons", "Fixture B", new Uri("https://upload.wikimedia.org/wikipedia/commons/b/bb/B.png"),
+                    new Uri("https://upload.wikimedia.org/wikipedia/commons/b/bb/B.png"), 48, 48, CommonsArtwork.License, null)
+            ], [new ProviderOutcome("commons", ProviderOutcomeKind.Found, 2), new ProviderOutcome("steamgriddb", ProviderOutcomeKind.NeedsCredential, 0)]);
+            _artworkFetchOverride = (candidate, thumbnail) => (File.ReadAllBytes(blue), ".png");
+            try
+            {
+                // Opened from the game options of each interface.
+                async Task<PopupPanel> Open(LauncherInterface type)
+                {
+                    if (type == LauncherInterface.Grid)
+                        ShowGrid(profile, -1, game.Id);
+                    else if (type == LauncherInterface.Shelf)
+                        ShowShelf(profile, ShelfStore.PlatformKey("PlayStation"), game.Id);
+                    else
+                        ShowXmb(profile, "PlayStation", game.Id);
+                    await Until(() => _interface is { } shown && shown.Type == type, $"the {type} is ready for its options ({_interface?.Type}, {_windowLayer.Count})");
+                    // The game options of this interface, for the test game whatever the interface selected.
+                    ShowGameOptions(_interface!, game, null);
+                    var options = Dialog("GameOptions");
+                    var resources = InWindow<Button>(options, "GameOptionsResources");
+                    resources.GrabFocus();
+                    // The Grid goes through the controller; the Shelf and the XMB click the row (P-R7-05).
+                    if (type == LauncherInterface.Grid)
+                        await Tap((JoyButton)_controls.Confirm);
+                    else
+                        resources.EmitSignal(BaseButton.SignalName.Pressed);
+                    await Until(() => AllPopups().Any(panel => panel.Name == "ResourceManager" && panel.Visible), $"the resource manager opens from the {type}");
+                    return Dialog("ResourceManager");
+                }
+                Button[] Tabs(PopupPanel window) => [.. FindChildrenIn<Button>(window).Where(button => button.Name.ToString().StartsWith("ResourceTab", StringComparison.Ordinal)
+                    && button.Visible && !button.IsQueuedForDeletion())];
+                Button Pressed(PopupPanel window) => Tabs(window).Single(button => button.ButtonPressed);
+                async Task Close(PopupPanel window)
+                {
+                    await Tap((JoyButton)_controls.Back);
+                    await Until(() => !IsInstanceValid(window) || !window.Visible, "Back closes the resource manager");
+                }
+
+                foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb })
+                    await Close(await Open(type));
+
+                var manager = await Open(LauncherInterface.Grid);
+                string[] names = [.. Tabs(manager).Select(button => button.Text)];
+                Require(names.Contains(T("Disco 1", "Disc 1")) && names.Contains(T("Disco 2", "Disc 2")) && names.Contains(T("Interior", "Inside"))
+                    && names.Contains(T("Formato y estante", "Format and shelf")) && !names.Contains(T("Etiqueta del cartucho", "Cartridge label")),
+                    $"the tabs follow the multi-disc jewel case ({string.Join(", ", names)})");
+                Require(Pressed(manager).Text == T("Portada", "Front cover"), "the manager opens on the front cover");
+                await Tap(JoyButton.RightShoulder);
+                Require(Pressed(manager).Text == T("Contraportada", "Back cover"), "RB moves to the next tab");
+                await PressKey(Key.Pagedown);
+                Require(Pressed(manager).Text == T("Lomo", "Spine"), "Page Down moves to the next tab");
+                await Tap(JoyButton.LeftShoulder);
+                await Tap(JoyButton.LeftShoulder);
+                Require(Pressed(manager).Text == T("Portada", "Front cover"), "LB goes back");
+                var cover = InWindow<AspectRatioContainer>(manager, "ResourceCurrent");
+                var front = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game)).Single(tab => tab.Kind == ResourceKind.FrontCover);
+                Require(Math.Abs(cover.Ratio - front.Aspect) < 0.01f && cover.Ratio > 1, $"the current cover keeps the shape of the jewel case ({cover.Ratio})");
+
+                // Disc 2: no label of its own yet, then one from the results grid.
+                var discTwo = Tabs(manager).Single(button => button.Text == T("Disco 2", "Disc 2"));
+                discTwo.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                Require(InWindow<Label>(manager, "ResourceCurrentInfo").Text.Contains(T("disco 1", "disc 1")), "disc 2 says it uses disc 1's label");
+                InWindow<Button>(manager, "ResourceSearch").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => FindChildrenIn<Button>(manager).Count(button => button.Name.ToString().StartsWith("ResourceResult", StringComparison.Ordinal)) == 2,
+                    "the search fills the grid of results");
+                Require(InWindow<Label>(manager, "ResourceStatus").Text.Contains("SteamGridDB"), "the search says which providers need a key");
+                await Until(() => FindChildrenIn<TextureRect>(manager).Any(picture => picture.GetParent()?.Name == "ResourceResultArt0" && picture.Texture is not null),
+                    "the result thumbnails load");
+                Require(InWindow<Button>(manager, "ResourceResult0").HasFocus(), "the first result takes the focus");
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => InWindow<Control>(manager, "ResourcePreview").Visible && !InWindow<Button>(manager, "ResourceUse").Disabled,
+                    "choosing a result opens its enlarged preview");
+                Require(FindChildrenIn<TextureRect>(manager).Single(picture => picture.GetParent()?.Name == "ResourceCompareNew").Texture is not null
+                    && FindChildrenIn<TextureRect>(manager).Single(picture => picture.GetParent()?.Name == "ResourceCompareCurrent").Texture is not null,
+                    "the preview compares the current image with the new one");
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => _database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.Disc && item.Slot == 1), "disc 2 gets its own label");
+                Require(!AllPopups().Any(panel => panel.Name == "ResourceReplaceConfirm" && panel.Visible), "filling an empty place asks nothing");
+
+                // The front cover from a local file, then replaced after a confirmation.
+                Tabs(manager).Single(button => button.Text == T("Portada", "Front cover")).EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                async Task UseLocal(string file)
+                {
+                    InWindow<LineEdit>(manager, "ResourceLocalPath").Text = file;
+                    InWindow<Button>(manager, "ResourceUseLocal").GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    Require(InWindow<Control>(manager, "ResourcePreview").Visible && InWindow<Button>(manager, "ResourceUse").HasFocus(), "a local file is previewed before use");
+                    await Tap((JoyButton)_controls.Confirm);
+                }
+                await UseLocal(green);
+                var firstCover = _database.Resources.FindPresentationSource(game.Id, ResourceKind.FrontCover);
+                Require(firstCover is not null, "a local file becomes the front cover");
+                await UseLocal(blue);
+                var confirm = Dialog("ResourceReplaceConfirm");
+                Require(InWindow<Button>(confirm, "Cancel").HasFocus(), "replacing asks first, with Cancel selected");
+                InWindow<Button>(confirm, "Apply").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => _database.Resources.FindPresentationSource(game.Id, ResourceKind.FrontCover)?.Hash != firstCover!.Hash, "the confirmed image replaces the cover");
+                Require(_database.Resources.FindPresentationSource(game.Id, ResourceKind.Manual) is null, "cover and manual stay separate");
+
+                // The providers: order, switches, optional keys and the ones not integrated with their reason.
+                InWindow<Button>(manager, "ResourceProvidersButton").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                var providers = Dialog("ResourceProviders");
+                Require(InWindow<LineEdit>(providers, "ProviderKeysteamgriddb").Secret && InWindow<LineEdit>(providers, "ProviderKeydiscogs").Secret
+                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedscreenscraper")
+                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedthecoverproject"),
+                    "the providers show their optional hidden keys and why the others are not integrated");
+                InWindow<Button>(providers, "ProviderDownmusicbrainz").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                InWindow<Button>(providers, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => !IsInstanceValid(providers) || !providers.Visible, "saving the providers closes their window");
+                Require(_database.Providers.Order().Select(item => item.Provider.Id).SequenceEqual(new[] { "commons", "steamgriddb", "discogs", "musicbrainz" }),
+                    "the providers keep the new order");
+                _database.Providers.Save([]);
+
+                // Format and shelf: shown with PlayStation 2 games while it runs as the PlayStation game it is.
+                Tabs(manager).Single(button => button.Name == "ResourceTabFormat").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                var shelf = InWindow<OptionButton>(manager, "ResourceShelf");
+                shelf.Select(Enumerable.Range(0, shelf.ItemCount).Single(index => shelf.GetItemText(index) == "PlayStation 2"));
+                InWindow<Button>(manager, "ResourceFormatApply").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "PlayStation 2").Games.Any(entry => entry.Id == game.Id)
+                    && _library.ListAll(profile.Id).Single(entry => entry.Id == game.Id).Platform == "PlayStation"
+                    && _database.PhysicalFormats.Assign(game).Format.Key == "dvd-case",
+                    "the game moves to the PlayStation 2 shelf with its case and still runs as a PlayStation game");
+                Require(Tabs(manager).Any(button => button.Text == T("Disco 2", "Disc 2")) && InWindow<OptionButton>(manager, "ResourceShelf").Selected > 0,
+                    "the tabs follow the new format and the shelf stays chosen");
+                await Close(manager);
+                await Until(() => _windowLayer.Count == 0, "the interface takes the changes back");
+
+                // Each disc shows its own label on the 3D model (inspection, Shelf and XMB share it).
+                _database.Shelves.SetDisplayPlatform(game.Id, null);
+                var holder = new Node3D();
+                AddChild(holder);
+                try
+                {
+                    BuildPhysicalModel(holder, "R7Model", profile, game, _database.PhysicalFormats.Assign(game), _database.Metadata.GetDetails(game.Id));
+                    Color LabelColor(int disc)
+                    {
+                        var label = holder.FindChild($"Medium{disc}", true, false)?.FindChild("DiscLabel", true, false) as MeshInstance3D;
+                        var texture = (label?.MaterialOverride as StandardMaterial3D)?.AlbedoTexture;
+                        using var image = texture?.GetImage();
+                        return image is null ? Colors.Transparent : image.GetPixel(image.GetWidth() / 2, image.GetHeight() / 5);
+                    }
+                    Color one = LabelColor(1), two = LabelColor(2);
+                    Require(one.R > 0.6f && one.B < 0.3f && two.B > 0.6f && two.R < 0.3f, $"each disc wears its own label ({one}, {two})");
+                }
+                finally { holder.QueueFree(); }
+                GD.Print("Controller smoke: resource manager R7 OK.");
+            }
+            finally
+            {
+                _artworkSearchOverride = null;
+                _artworkFetchOverride = null;
+                _database.Shelves.SetDisplayPlatform(game.Id, null);
+                _library.Remove(game.Id);
+            }
+        }
+
         async Task CheckXmbR6()
         {
             var profile = _store.GetActiveProfile()!;

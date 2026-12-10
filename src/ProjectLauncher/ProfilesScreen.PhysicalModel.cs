@@ -87,12 +87,13 @@ public partial class ProfilesScreen
         var leaves = new List<(Node3D Pivot, float Open)>();
         var exits = new Dictionary<Node3D, Vector3>();
         var leafPoses = new Dictionary<Node3D, float>();
+        var discArts = new Dictionary<int, Texture2D?>();
         OuterBox? outer = null;
         string? modelFile = null;
         var format = assignment.Format;
         var size = new Vector3(format.Width, format.Height, format.Depth) * Millimetre;
         bool contrast = profile.Settings.Display.HighContrast;
-        var look = PhysicalLooks.For(format, game.Platform, details.Region);
+        var look = PhysicalLooks.For(format, assignment.DisplayPlatform ?? game.Platform, details.Region);
         if (format.Template is PhysicalTemplate.HingedCase or PhysicalTemplate.CardboardBox && LoadPhysicalModel(format, size) is var (loaded, path))
         {
             UseModel(loaded, format, size);
@@ -437,12 +438,13 @@ public partial class ProfilesScreen
                 return player;
             }
             openAnimation = FileAnimation("Open");
-            var discArt = FindArt(ResourceKind.Disc);
             for (int index = 1; FindNode<Node3D>(loaded, $"Medium{index}") is { } medium; index++)
             {
                 medium.Visible = index <= assignment.MediaCount;
                 if (!medium.Visible)
                     continue;
+                // R7: each disc shows its own label.
+                var discArt = DiscArt(index - 1);
                 foreach (var label in new[] { "DiscLabel", "CartridgeLabel" })
                 {
                     if (FindNode<MeshInstance3D>(medium, label) is not { } surface)
@@ -588,7 +590,8 @@ public partial class ProfilesScreen
             // An upright medium stands in its slot facing the front, as it lies flat facing the lid: both are its home pose.
             var holder = new Node3D { Name = $"Medium{index + 1}", Position = rest, RotationDegrees = flipped ? new Vector3(0, 180, 0) : Vector3.Zero };
             (parent ?? model).AddChild(holder);
-            var art = FindArt(ResourceKind.Disc);
+            // R7: each disc of a multi-disc game shows its own label (disc 1's when it has none).
+            var art = DiscArt(index);
             switch (format.Media)
             {
                 case PhysicalMedia.Disc:
@@ -926,6 +929,15 @@ public partial class ProfilesScreen
         Texture2D? FindArt(ResourceKind kind) =>
             profile.Settings.Resources.Allows(LauncherInterface.Shelf, kind) || profile.Settings.Resources.Allows(LauncherInterface.Xmb, kind)
                 ? LoadPresentationArt(game.Id, kind) : null;
+
+        Texture2D? DiscArt(int disc)
+        {
+            if (!profile.Settings.Resources.Allows(LauncherInterface.Shelf, ResourceKind.Disc) && !profile.Settings.Resources.Allows(LauncherInterface.Xmb, ResourceKind.Disc))
+                return null;
+            if (!discArts.TryGetValue(disc, out var texture))
+                discArts[disc] = texture = LoadPresentationArt(game.Id, ResourceKind.Disc, disc);
+            return texture;
+        }
 
         // Surfaces without artwork stay empty, as the physical object would without its insert.
         bool Face(Node3D parent, string name, ResourceKind kind, Vector2 faceSize, Vector3 position, Vector3 rotation)

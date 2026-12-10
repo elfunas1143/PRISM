@@ -630,6 +630,19 @@ public sealed class LauncherDatabase
             shelf_key TEXT PRIMARY KEY,
             media TEXT NOT NULL
         );
+        """,
+        // R7: the order and switch of each artwork provider (credentials never live here, see ProviderCredentials),
+        // and the platform whose shelf shows a game, apart from the platform it runs on.
+        """
+        CREATE TABLE artwork_providers (
+            provider TEXT PRIMARY KEY CHECK(length(provider) BETWEEN 1 AND 40),
+            position INTEGER NOT NULL,
+            enabled INTEGER NOT NULL CHECK(enabled IN (0, 1))
+        );
+        CREATE TABLE game_display_platforms (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            platform TEXT NOT NULL CHECK(length(trim(platform)) BETWEEN 1 AND 120)
+        );
         """
     ];
 
@@ -670,6 +683,8 @@ public sealed class LauncherDatabase
         UserCollections = new UserCollections(this);
         Shelves = new ShelfStore(this);
         Xmb = new XmbStore(this);
+        Providers = new ArtworkProviderSettings(this);
+        Credentials = new ProviderCredentials(Path.GetDirectoryName(FilePath)!);
         Music = new MusicStore(this);
         Videos = new GameVideoStore(this);
         Apps = new ExternalAppStore(this);
@@ -696,6 +711,10 @@ public sealed class LauncherDatabase
     public PhysicalFormats PhysicalFormats { get; }
     public UserCollections UserCollections { get; }
     public ShelfStore Shelves { get; }
+    /// <summary>The order and switch of the artwork providers (R7).</summary>
+    public ArtworkProviderSettings Providers { get; }
+    /// <summary>The user's provider keys, encrypted with DPAPI outside the database (R7).</summary>
+    public ProviderCredentials Credentials { get; }
     public XmbStore Xmb { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }

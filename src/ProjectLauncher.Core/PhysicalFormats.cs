@@ -43,7 +43,11 @@ public sealed record PhysicalFormat(string Key, string Spanish, string English, 
 
 /// <summary>The format shown for a game, how many media it holds and whether the user chose it.</summary>
 /// <param name="Region">The game's region from its metadata, which decides regional colours (a PAL PS2 case is blue).</param>
-public sealed record PhysicalAssignment(PhysicalFormat Format, int MediaCount, bool Manual, PhysicalFormat Proposed, string Region = "");
+public sealed record PhysicalAssignment(PhysicalFormat Format, int MediaCount, bool Manual, PhysicalFormat Proposed, string Region = "")
+{
+    /// <summary>The platform whose shelf shows the game when it is not its own (R7): its case takes that console's look.</summary>
+    public string? DisplayPlatform { get; init; }
+}
 
 public sealed class PhysicalFormats
 {
@@ -230,10 +234,13 @@ public sealed class PhysicalFormats
         var details = games.Count == 1 ? new Dictionary<long, GameDetails> { [games.First().Id] = _database.Metadata.GetDetails(games.First().Id) }
             : _database.Collections.ReadDetails();
         var result = new Dictionary<long, PhysicalAssignment>();
+        var display = _database.Shelves.DisplayPlatforms();
         foreach (var game in games)
         {
             var info = details.GetValueOrDefault(game.Id) ?? new GameDetails();
-            var proposed = Propose(game, info);
+            // R7: a game on another platform's shelf takes that platform's format, as a disc of that console would.
+            var proposed = display.TryGetValue(game.Id, out var shown) ? Propose(game with { Platform = shown, Source = GameSource.Rom }, info)
+                : Propose(game, info);
             var (key, dimensions) = chosen.GetValueOrDefault(game.Id);
             var manual = key is null ? null : Find(Current(key, DiscCount(info)));
             var format = manual ?? proposed;
@@ -241,7 +248,10 @@ public sealed class PhysicalFormats
                 format = format with { Width = dimensions.Width, Height = dimensions.Height, Depth = dimensions.Depth,
                     DimensionSource = DimensionSource.Custom, SourceSpanish = "Usuario", SourceEnglish = "User" };
             int media = format.Media == PhysicalMedia.None ? 0 : Math.Clamp(DiscCount(info), 1, format.Capacity);
-            result[game.Id] = new PhysicalAssignment(format, media, manual is not null, proposed, info.Region);
+            result[game.Id] = new PhysicalAssignment(format, media, manual is not null, proposed, info.Region)
+            {
+                DisplayPlatform = display.GetValueOrDefault(game.Id)
+            };
         }
         return result;
     }

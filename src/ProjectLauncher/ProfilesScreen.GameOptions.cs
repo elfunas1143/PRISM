@@ -52,7 +52,7 @@ public partial class ProfilesScreen
             Item("GameOptionsDetails", "info", T("Ficha del videojuego", "Game details"), _ => details(),
                 T("Descripción, historial y metadatos", "Description, history and metadata"));
         Item("GameOptionsResources", "image", T("Imágenes y modelo 3D", "Images and 3D model"),
-            _ => ShowResources(profile, game, context.ReturnToSelection()), T("Portadas, fondos, logotipos y modelos propios", "Covers, backgrounds, logos and own models"));
+            _ => ShowResourceManager(context, profile, game, opener), T("Portadas, discos, formato físico, estante y modelos propios", "Covers, discs, physical format, shelf and own models"));
         Item("GameOptionsVideos", "video", T("Tráilers", "Trailers"), row =>
         {
             if (context.Videos is { } videos)

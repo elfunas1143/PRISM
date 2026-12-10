@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb")
+                if (set is "shelf" or "xmb" or "resources")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -333,6 +333,66 @@ public partial class ProfilesScreen
                     "Nintendo 3DS" => "3DS", "Nintendo Switch" => "NSW", "Xbox" => "XB", "Xbox 360" => "360", "Xbox One" => "XB1",
                     "Wii" => "Wii", "Wii U" => "WiiU", "Windows" => "PC", _ => platform[..Math.Min(3, platform.Length)].ToUpperInvariant()
                 };
+                // ---- R7: the resource manager with the same test games, at most five captures ----
+                // The searches answer with the gallery's own test art: no provider is contacted for the captures.
+                if (set == "resources")
+                {
+                    prefix = "r7";
+                    string Candidate(string name, Image source, Vector2I size)
+                    {
+                        string file = Path.Combine(generated, $"candidate-{name}.png");
+                        using var copy = (Image)source.Duplicate();
+                        copy.Resize(size.X, size.Y, Image.Interpolation.Lanczos);
+                        copy.SavePng(file);
+                        return file;
+                    }
+                    var candidates = new (string Name, Image Source, Vector2I Size)[]
+                    {
+                        ("capsule", capsule, new Vector2I(600, 900)), ("header", header, new Vector2I(920, 430)), ("hero", hero, new Vector2I(960, 310)),
+                        ("square", capsule, new Vector2I(800, 800)), ("wide", hero, new Vector2I(1280, 720)), ("tall", header, new Vector2I(600, 900))
+                    }.Select(item => (item.Name, File: Candidate(item.Name, item.Source, item.Size), item.Size)).ToArray();
+                    _artworkSearchOverride = (query, request) => new ArtworkSearchResult(
+                        [.. candidates.Select((item, index) => new ArtworkCandidate(index % 2 == 0 ? "commons" : "musicbrainz", $"RECURSO DE PRUEBA · {item.Name}",
+                            new Uri($"https://upload.wikimedia.org/test/{item.Name}.png"), new Uri($"https://upload.wikimedia.org/test/{item.Name}.png"),
+                            item.Size.X, item.Size.Y, "Prueba", null))],
+                        [new ProviderOutcome("commons", ProviderOutcomeKind.Found, 3), new ProviderOutcome("musicbrainz", ProviderOutcomeKind.Found, 3),
+                            new ProviderOutcome("steamgriddb", ProviderOutcomeKind.NeedsCredential, 0)]);
+                    _artworkFetchOverride = (candidate, thumbnail) =>
+                        (File.ReadAllBytes(candidates.Single(item => candidate.Title.EndsWith(item.Name, StringComparison.Ordinal)).File), ".png");
+                    var game = Game("ps1-multi-01");
+                    _database.Resources.ImportAt(game.Id, ResourceKind.Disc, 1, Candidate("disc-two", hero, new Vector2I(800, 800)));
+                    CloseAllWindows();
+                    ShowGrid(profile, -1, game.Id);
+                    await Wait(1.0);
+                    ShowResourceManager(_interface!, profile, game, null);
+                    await Wait(0.6);
+                    var manager = AllPopups().Single(panel => panel.Name == "ResourceManager" && panel.Visible);
+                    T Find<T>(string name) where T : Node => FindChildrenIn<T>(manager).First(node => node.Name == name && !node.IsQueuedForDeletion());
+                    void Click(string name) => Find<Button>(name).EmitSignal(BaseButton.SignalName.Pressed);
+                    Button TabNamed(string text) => FindChildrenIn<Button>(manager).First(button => button.Text == text && !button.IsQueuedForDeletion());
+                    Click("ResourceSearch");
+                    await Shot("search-results", 2.0);
+                    Click("ResourceResult0");
+                    await Shot("preview-compare", 1.6);
+                    Click("ResourcePreviewBack");
+                    TabNamed("Disco 2").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot("disc-two", 1.2);
+                    Click("ResourceTabFormat");
+                    await Wait(0.4);
+                    var shelf = Find<OptionButton>("ResourceShelf");
+                    shelf.Select(Enumerable.Range(0, shelf.ItemCount).First(index => shelf.GetItemText(index) == "PlayStation 2"));
+                    await Shot("format-and-shelf", 1.0);
+                    shelf.Select(0);
+                    TabNamed("Portada").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Wait(0.3);
+                    Click("ResourceProvidersButton");
+                    await Shot("providers", 1.2);
+                    _artworkSearchOverride = null;
+                    _artworkFetchOverride = null;
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
                 // ---- R6: the XMB with the same test games, at most five captures ----
                 if (set == "xmb")
                 {

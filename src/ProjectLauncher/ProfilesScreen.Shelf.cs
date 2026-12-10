@@ -67,7 +67,7 @@ public partial class ProfilesScreen
         var boxMaterials = new Dictionary<(PhysicalLook, bool), StandardMaterial3D>();
         StandardMaterial3D BoxMaterial(PhysicalAssignment assignment, GameEntry game, bool contrast)
         {
-            var look = PhysicalLooks.For(assignment.Format, game.Platform, assignment.Region);
+            var look = PhysicalLooks.For(assignment.Format, assignment.DisplayPlatform ?? game.Platform, assignment.Region);
             if (!boxMaterials.TryGetValue((look, contrast), out var material))
                 boxMaterials[(look, contrast)] = material = ShelfBoxMaterial(look, contrast);
             return material;

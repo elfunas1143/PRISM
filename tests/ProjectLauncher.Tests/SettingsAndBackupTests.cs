@@ -154,6 +154,8 @@ public sealed class SettingsAndBackupTests : IDisposable
             old.Open();
             using var command = new SqliteCommand("""
                 DROP TABLE interface_tutorials;
+                DROP TABLE game_display_platforms;
+                DROP TABLE artwork_providers;
                 DROP TABLE control_shortcuts;
                 DROP TABLE package_choices;
                 DROP TABLE community_packages;

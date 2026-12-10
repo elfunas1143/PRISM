@@ -48,11 +48,11 @@ public partial class ProfilesScreen
     /// Decodes stored artwork at most <paramref name="limit"/> pixels on its longest side. Safe off the main thread: it
     /// only reads the database and files and builds an <see cref="Image"/>.
     /// </summary>
-    private Image? LoadPresentationImage(long game, ResourceKind kind, int limit)
+    private Image? LoadPresentationImage(long game, ResourceKind kind, int limit, int slot = 0)
     {
         try
         {
-            if (_database.Resources.FindPresentationSource(game, kind) is not { } source)
+            if (_database.Resources.FindPresentationSource(game, kind, slot) is not { } source)
                 return null;
             var cache = _database.Presentation;
             int generation = cache.Generation;
