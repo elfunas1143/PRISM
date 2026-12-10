@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -598,6 +598,52 @@ public partial class ProfilesScreen
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
                     _music.Stop();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R18: the launcher's own file browser (open and save), the empty Shelf framed whole, and the
+                // three interfaces in their final state ----
+                if (set == "final")
+                {
+                    prefix = "r18";
+                    var active = _store.GetActiveProfile()!;
+                    CloseAllWindows();
+                    // A test folder with subfolders, games and other files (only the wanted ones are listed).
+                    string files = Path.Combine(_dataDirectory, "Juegos de prueba");
+                    foreach (string sub in new[] { "Emuladores", "PlayStation 2", "Nintendo Switch" })
+                        Directory.CreateDirectory(Path.Combine(files, sub));
+                    foreach (string file in new[] { "Hades · prueba.exe", "Lanzador de prueba.lnk", "notas.txt" })
+                        File.WriteAllBytes(Path.Combine(files, file), new byte[2048]);
+                    ShowGrid(active, -1, Game("ps2-01").Id);
+                    await Wait(0.8);
+                    // 1. Choosing a game's program with the controller (Library › Add game › Browse…).
+                    ShowFileBrowser("GalleryBrowser", T("Elegir un ejecutable o acceso directo", "Choose an executable or shortcut"), null,
+                        FileBrowserMode.OpenFile, [".exe", ".lnk"], files, null, _ => { });
+                    await Shot("file-browser", 1.0);
+                    CloseAllWindows();
+                    // 2. Saving a backup: the name with the virtual keyboard button and the replace warning.
+                    File.WriteAllBytes(Path.Combine(files, "Respaldo de prueba" + LauncherBackups.Extension), new byte[4096]);
+                    ShowFileBrowser("GallerySave", T("Guardar el respaldo", "Save the backup"), null, FileBrowserMode.SaveFile,
+                        [LauncherBackups.Extension], files, "Respaldo de prueba", _ => { });
+                    await Wait(0.6);
+                    if (FindChildrenIn<Button>(GetTree().Root).FirstOrDefault(button => button.Name == "FileBrowserChoose") is { } save)
+                    {
+                        save.EmitSignal(BaseButton.SignalName.Pressed);
+                        save.GrabFocus();
+                    }
+                    await Shot("file-browser-save", 0.6);
+                    CloseAllWindows();
+                    // 3 and 4. The XMB and the Grid with the test library.
+                    ShowXmb(active);
+                    await Shot("xmb", 1.5);
+                    ShowGrid(active, -1, Game("switch-01").Id);
+                    await Shot("grid", 1.5);
+                    // 5. The empty Shelf, now framing the whole piece of furniture (P-R16-02).
+                    foreach (var game in _database.Library.ListAll(active.Id))
+                        _database.Library.Remove(game.Id);
+                    ShowShelf(active);
+                    await Shot("empty-shelf", 2.0);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

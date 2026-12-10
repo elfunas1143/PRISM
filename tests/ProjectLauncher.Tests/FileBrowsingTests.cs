@@ -47,6 +47,18 @@ public sealed class FileBrowsingTests : IDisposable
         Assert.Empty(FileBrowsing.FromFilter(null));
     }
 
+    [Fact]
+    public void LongPathsAreShortenedFromTheStartKeepingTheFolderShown()
+    {
+        Assert.Equal(@"C:\Juegos", FileBrowsing.ShortPath(@"C:\Juegos", 40));
+        string shortened = FileBrowsing.ShortPath(@"C:\Users\Someone\Desktop\Projects\Launcher\build\gallery\Juegos de prueba", 40);
+        Assert.True(shortened.Length <= 40, shortened);
+        Assert.StartsWith(@"C:\…\", shortened);
+        Assert.EndsWith(@"\gallery\Juegos de prueba", shortened);
+        // A last folder longer than the limit is still shown whole.
+        Assert.Equal(@"C:\…\" + new string('a', 50), FileBrowsing.ShortPath(@"C:\x\" + new string('a', 50), 20));
+    }
+
     public void Dispose()
     {
         foreach (var folder in _directory.EnumerateDirectories("*", new EnumerationOptions { AttributesToSkip = 0, RecurseSubdirectories = true }))

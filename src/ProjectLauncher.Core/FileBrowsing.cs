@@ -62,6 +62,27 @@ public static class FileBrowsing
         return entries;
     }
 
+    /// <summary>
+    /// A long path shortened from the start, so the folder being shown stays readable: the drive, an ellipsis and the
+    /// last folders that fit in <paramref name="maximum"/> characters.
+    /// </summary>
+    public static string ShortPath(string path, int maximum)
+    {
+        if (path.Length <= maximum)
+            return path;
+        string root = Path.GetPathRoot(path) ?? "";
+        var parts = path[root.Length..].Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+        string tail = parts[^1];
+        for (int index = parts.Length - 2; index >= 0; index--)
+        {
+            string longer = parts[index] + Path.DirectorySeparatorChar + tail;
+            if (root.Length + 2 + longer.Length > maximum)
+                break;
+            tail = longer;
+        }
+        return root + "…" + Path.DirectorySeparatorChar + tail;
+    }
+
     public static bool Matches(string name, IReadOnlyCollection<string> extensions) =>
         extensions.Count == 0 || extensions.Any(extension => name.EndsWith(extension, StringComparison.OrdinalIgnoreCase));
 

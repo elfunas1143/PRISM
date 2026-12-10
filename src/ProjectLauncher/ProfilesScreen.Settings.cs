@@ -248,7 +248,7 @@ public partial class ProfilesScreen
             back.FocusNeighborRight = back.GetPathTo(rows[0]);
         view.OptionsScroll.ScrollVertical = 0;
         if (focus && rows.Count > 0)
-            (rows.FirstOrDefault(row => row.Name == select) ?? rows[0]).GrabFocus();
+            (rows.FirstOrDefault(row => select is not null && row.Name == select) ?? rows[0]).GrabFocus();
     }
 
     private void RunSettingsOption(SettingsView view, SettingsOption option, UniversalRow row)

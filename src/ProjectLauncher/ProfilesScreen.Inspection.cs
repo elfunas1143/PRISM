@@ -244,7 +244,6 @@ public partial class ProfilesScreen
         bool open = false;
         // The medium out of the case (0 … media.Count − 1), the manual (media.Count) or nothing (−1).
         int extracted = -1;
-        Node3D? manualParent = null;
         Transform3D manualHome = Transform3D.Identity;
         float heldYaw = 0, heldPitch = 0;
         Tween? heldMotion = null, cameraMotion = null;

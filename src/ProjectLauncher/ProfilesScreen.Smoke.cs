@@ -5554,13 +5554,13 @@ public partial class ProfilesScreen
             var browser = Dialog("SmokeBrowser");
             await Until(() => browser.Visible && browser.GuiGetFocusOwner() is UniversalRow { Name: var focused } && focused == "FileBrowserFolder",
                 "the file browser opens on its first folder");
-            Require(InWindow<Label>(browser, "FileBrowserPath").Text == root && !FindChildrenIn<UniversalRow>(browser).Any(row => row.Title == "notas.txt"),
+            Require(InWindow<Label>(browser, "FileBrowserPath").TooltipText == root && !FindChildrenIn<UniversalRow>(browser).Any(row => row.Title == "notas.txt"),
                 "the browser shows where it is and only the wanted files");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => InWindow<Label>(browser, "FileBrowserPath").Text == Path.Combine(root, "Juegos")
+            await Until(() => InWindow<Label>(browser, "FileBrowserPath").TooltipText == Path.Combine(root, "Juegos")
                 && browser.GuiGetFocusOwner() is UniversalRow { Title: "juego.exe" }, "Confirm enters the folder and selects its file");
             await Tap((JoyButton)_controls.Back);
-            await Until(() => InWindow<Label>(browser, "FileBrowserPath").Text == root && browser.GuiGetFocusOwner() is UniversalRow { Title: "Juegos" },
+            await Until(() => InWindow<Label>(browser, "FileBrowserPath").TooltipText == root && browser.GuiGetFocusOwner() is UniversalRow { Title: "Juegos" },
                 "Back goes up one level and selects the folder left");
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => browser.GuiGetFocusOwner() is UniversalRow { Title: "juego.exe" }, "into the folder again");

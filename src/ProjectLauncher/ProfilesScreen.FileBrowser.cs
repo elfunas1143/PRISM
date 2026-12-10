@@ -73,7 +73,9 @@ public partial class ProfilesScreen
                 window.Body.RemoveChild(old);
                 old.QueueFree();
             }
-            where.Text = folder ?? T("Unidades y carpetas habituales", "Drives and usual folders");
+            // The end of a long path is what matters: the folder shown stays visible.
+            where.Text = folder is null ? T("Unidades y carpetas habituales", "Drives and usual folders") : FileBrowsing.ShortPath(folder, 72);
+            where.TooltipText = folder ?? "";
             window.Apply.Disabled = mode == FileBrowserMode.OpenFolder && folder is null;
             var rows = new List<UniversalRow>();
             if (folder is null)

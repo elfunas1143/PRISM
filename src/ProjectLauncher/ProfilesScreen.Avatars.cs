@@ -192,7 +192,7 @@ public partial class ProfilesScreen
         row.AddChild(keyboard);
         var load = new Button { Name = "AvatarLoad", Text = T("Usar imagen", "Use picture") };
         // R18: the picture is chosen with the launcher's own file browser, usable with the controller.
-        var browse = new Button { Name = "AvatarBrowse", Text = T("Buscar…", "Browse…") };
+        var browse = new Button { Name = "AvatarBrowse", Text = T("Explorar…", "Browse…") };
         row.AddChild(browse);
         row.AddChild(load);
         browse.Pressed += () => ShowFileBrowser("AvatarBrowser", T("Elegir una imagen", "Choose a picture"), browse, FileBrowserMode.OpenFile,

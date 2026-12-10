@@ -92,7 +92,7 @@ public partial class ProfilesScreen
         panel.SetCornerRadiusAll(Px(18));
         panel.SetContentMarginAll(Px(20));
         card.AddThemeStyleboxOverride("panel", panel);
-        card.Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast);
+        card.Theme = LauncherStyles.UniversalTheme(Theme!, _display.HighContrast);
         card.AnchorLeft = 0.5f;
         card.AnchorRight = 0.5f;
         card.AnchorTop = 1;

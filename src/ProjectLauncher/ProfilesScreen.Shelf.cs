@@ -586,6 +586,9 @@ public partial class ProfilesScreen
             float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
             // R11: close to the television, leaving room on its right for the player's panel.
             float size = watching && television is not null ? Math.Max(television.Body.Y * 1.45f, television.Body.X * 1.8f / aspect) : ShelfZoomSizes[(int)preferences.Zoom];
+            // R18 (P-R16-02): the empty room frames the whole piece of furniture with its message, not a close-up of a board.
+            if (rows.Count == 0 && !watching && !inRecords && mode != ShelfMode.Decorate)
+                size = Math.Max(size, Math.Max(Top() * 1.5f, (Walls().Right - Walls().Left) * 0.8f / aspect));
             // R5: the camera stands squarely in front of the shelf at the distance where "size" is the framed height of
             // its front. The room is closed on every side, so a perspective view never shows past a wall.
             float distance = size / (2 * ShelfTan), front = Depth() / 2;
@@ -850,7 +853,7 @@ public partial class ProfilesScreen
                 return new Vector2(Width() / 2, ShelfBaseHeight / 2 + 0.6f);
             }
             if (rows.Count == 0)
-                return new Vector2(Width() / 2, ShelfBaseHeight + Pitch() / 2);
+                return new Vector2((Walls().Left + Walls().Right) / 2, Top() / 2);
             float rowMiddle = Rest(row) + Units(layout.RowHeight) / 2;
             return Selected() is { } slot ? new Vector2(Units(slot.Center), rowMiddle) : new Vector2(Units(ShelfLayout.Margin) + 2f, rowMiddle);
         }
