@@ -516,6 +516,18 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 
 - El tutorial deja pasar movimientos y atajos a la interfaz (sus ventanas se abren de verdad) y se oculta mientras hay una ventana, el menú o la inspección; Confirmar lo consume siempre, para no iniciar un juego durante el tutorial. Atrás lo omite y lo marca como visto. El ratón, que no tiene esos botones, usa «Siguiente» y «Omitir tutorial» (sin foco de mando).
 
+### D-R17-01 · Ajustes gráficos del equipo, aplicados al vuelo (Claude Code, 2026-12-10)
+
+- Los perfiles y opciones gráficas se guardan una vez por equipo (`graphics_preferences`), no por perfil de usuario. Se aplican al momento a toda vista y escena 3D, también a las que se crean después, recordando lo que cada escena quería (una luz con sombra, el interruptor de sombras del Librero) para que el perfil solo pueda quitar, nunca añadir efectos que la escena no tenía.
+
+### D-R17-02 · Carátulas del Librero en segundo plano, sin sustituto transparente (Claude Code, 2026-12-10)
+
+- La caja se dibuja sin cara hasta que llega su carátula y entonces recibe un material opaco normal, sin redibujar la vista. Un sustituto transparente provocó al medir un bloqueo de 1,4 s la primera vez (una variante de shader nueva), y redibujar la vista en cada llegada empeoraba la navegación con 5000 juegos.
+
+### D-R17-03 · No forzar los valores del motor que ya son «alto» (Claude Code, 2026-12-10)
+
+- El atlas de sombras direccionales (4096) y el filtro suave bajo son los valores de Godot y se usan para «alto»; solo se cambian para otro perfil, porque fijarlos reserva memoria de vídeo incluso donde nada proyecta sombra (medido: 40–70 MB en la Cuadrícula y la XMB). El atlas de sombras de posición conserva el valor de cada vista: ninguna escena tiene luces de posición con sombra.
+
 ### D-R16-01 · Una fuente de audio a la vez (Claude Code, 2026-12-10)
 
 - `AudioPriority`: juego en curso > tráiler > música (álbumes y bandas sonoras) > música ambiental. La ambiental solo suena sobre una interfaz en primer plano y con nada más sonando; los sonidos de la interfaz son cortos y nunca esperan. Las notificaciones nunca suenan.

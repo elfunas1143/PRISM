@@ -98,6 +98,13 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R17 (2026-12-10)
+
+- P-R17-01 · El Librero con 5000 juegos tiene un fotograma aislado de unos 270 ms al bajar de estante y un p95 de 25 ms navegando (igual que antes de R17); falta localizarlo (probablemente la reconstrucción del estante o la caja flotante).
+- P-R17-02 · Tras los primeros 50 cambios de interfaz siguen apareciendo unos 34 objetos de Godot cada 50 cambios (la memoria de vídeo y la estática se mantienen); investigar su origen.
+- P-R17-03 · Sin medición de la reproducción multimedia (música y vídeo) ni a 1920 × 1080 exactos o en pantalla completa; solo en el equipo de referencia (otras GPU y gráficos integrados sin validar).
+- P-R17-04 · Validar con la revisión del usuario el aspecto de «alto» (ahora con MSAA en el Librero) frente a las capturas aprobadas.
+
 ## R16 (2026-12-10)
 
 - P-R16-01 · El sonido real, la música ambiental y los fundidos no se han comprobado en una ventana real (`-Desktop` no se ejecutó en la fase); validar al escuchar el portable.

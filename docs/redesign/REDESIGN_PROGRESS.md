@@ -376,3 +376,15 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Corregido durante la fase:** el menú universal recordaba la fila tocada por la comprobación nueva (se reordenó la regresión); dos opciones nuevas de Ajustes no tenían descripción.
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (AudioAndNotificationTests, SettingsAndBackupTests) 11/11 con la regresión con mando sin ventana completa y la nueva `CheckAudioR16`. Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R16/`). **Portable:** `build/portable-183d913d/ProjectLauncher.exe`.
+
+### R17 · Calidad gráfica y optimización (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle y mediciones en [R17.md](R17.md), sección 12):
+  - perfiles gráficos bajo, medio, alto y ultra con opciones individuales, del equipo y aplicados al momento (D-R17-01); «alto» por defecto; sin HDR, FSR, TAA, resolución dinámica ni bloom;
+  - carátulas del Librero en segundo plano con mipmaps y lomos a su tamaño visible (D-R17-02); caché de imágenes con tamaño máximo configurable;
+  - `Benchmark.ps1 -Quality` y 100 cambios de interfaz para detectar fugas.
+- **Medido (5000 juegos, «alto»):** el Librero abre en 631–806 ms (antes 1047–1066) y navega a 96–97 FPS (antes 93–94); la memoria de vídeo y la estática quedan estables tras 100 cambios de interfaz.
+- **Corregido durante la fase:** una variante de shader transparente bloqueaba 1,4 s la primera apertura; las texturas nuevas retenían memoria de vídeo hasta pasar el recolector de basura (hasta 994 MB en el Librero); fijar los atlas de sombras reservaba 40–70 MB sin usarse (D-R17-03).
+- **Sin hacer en la fase:** P-R17-01 a P-R17-04.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (GraphicsSettingsTests, SettingsAndBackupTests) 11/11 con la regresión con mando sin ventana completa y la nueva `CheckGraphicsR17`; `Benchmark.ps1` real. Sin batería completa ni `-Desktop`.
+- **Capturas** (5, `screenshots/R17/`). **Portable:** `build/portable-4efb3dac/ProjectLauncher.exe`.
