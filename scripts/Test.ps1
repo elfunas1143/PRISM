@@ -1,4 +1,4 @@
-﻿param([switch]$Desktop, [int]$ControllerTimeoutMinutes = 30)
+﻿param([switch]$Desktop, [int]$ControllerTimeoutMinutes = 30, [string]$Filter = '', [switch]$NoController)
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
 New-Item -ItemType Directory -Force $BuildRoot | Out-Null
@@ -36,14 +36,18 @@ function Test-Controller([switch]$Windowed) {
 }
 Push-Location $ProjectRoot
 try {
-    Invoke-Checked $Dotnet @('test', 'tests/ProjectLauncher.Tests/ProjectLauncher.Tests.csproj', '--no-build', '--results-directory', $BuildRoot, '--logger', 'trx;LogFilePrefix=tests')
+    # -Filter (D-PLAN-03): only the .NET tests of the phase being developed, e.g. -Filter "FullyQualifiedName~Resource".
+    $testArguments = @('test', 'tests/ProjectLauncher.Tests/ProjectLauncher.Tests.csproj', '--no-build', '--results-directory', $BuildRoot, '--logger', 'trx;LogFilePrefix=tests')
+    if ($Filter) { $testArguments += @('--filter', $Filter) }
+    Invoke-Checked $Dotnet $testArguments
     $log = Join-Path $BuildRoot 'engine-test.log'
     $arguments = @('--headless', '--path', $LauncherRoot, '--quit-after', '120', '--log-file', $log, '--', '--engine-smoke')
     Invoke-Checked $Godot $arguments
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_ENGINE_OK' -Quiet)) {
         throw 'Godot no ejecutó la comprobación C#.'
     }
-    Test-Controller
+    # -NoController: for a phase that does not touch the interface (D-PLAN-03).
+    if (!$NoController) { Test-Controller }
     if ($Desktop) {
         & "$PSScriptRoot/Run.ps1" -Smoke
         Test-Controller -Windowed

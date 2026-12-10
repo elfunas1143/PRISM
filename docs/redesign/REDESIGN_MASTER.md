@@ -75,7 +75,7 @@ Se aplican a todas las fases restantes. Completan, sin anular, los de la secció
    1. identifica la primera fase de [REDESIGN_ROADMAP.md](REDESIGN_ROADMAP.md) que no esté cerrada ni aprobada (y comprueba en HANDOFF que la anterior fue aprobada);
    2. lee su `R<n>.md` y solo los documentos y el código que sus tareas citan;
    3. revisa el estado real del repositorio (`git status`, `git log`);
-   4. implementa sus tareas `R<n>-NN`, compila, ejecuta las pruebas, corrige regresiones y hace las comprobaciones visuales;
+   4. implementa sus tareas `R<n>-NN`, compila, ejecuta **las pruebas relacionadas con la fase** (punto 7), corrige regresiones y hace las comprobaciones visuales;
    5. genera como máximo cinco capturas y un portable funcional;
    6. actualiza la documentación (fase, progreso, decisiones, pendientes, HANDOFF) y hace los commits locales, sin push;
    7. entrega un informe y **se detiene** hasta la autorización del usuario.
@@ -83,7 +83,8 @@ Se aplican a todas las fases restantes. Completan, sin anular, los de la secció
 3. **Capturas.** Desde R5, como máximo **cinco capturas por fase**, incluidas las de depuración. Se eligen las más representativas, sin galerías extensas, sin capturar cada estado o variante y sin repetir capturas de fases anteriores salvo necesidad técnica. Se guardan en `docs/redesign/screenshots/R<n>/`. Las capturas no sustituyen a las pruebas funcionales.
 4. **Estados honestos.** Una tarea no se marca como hecha con una implementación parcial, una simulación o una prueba insuficiente. Lo que requiera credenciales, permisos, hardware o intervención del usuario se documenta como bloqueado y se sigue con lo independiente.
 5. **Documentos al día:** AGENTS.md, CLAUDE.md, HANDOFF.md, PROGRESS.md, DECISIONS.md, TECHNICAL_PENDING.md (con referencias, según la regla de la etapa) y los de `docs/redesign/`.
-6. **Economía de tokens sin pérdida de calidad:** documentación del repositorio como memoria, lecturas y búsquedas específicas, salidas de compilación resumidas, reutilización de scripts y componentes. Nunca se omiten pruebas ni requisitos para ahorrar.
+6. **Economía de tokens sin pérdida de calidad:** documentación del repositorio como memoria, lecturas y búsquedas específicas, salidas de compilación resumidas, reutilización de scripts y componentes. Nunca se omiten requisitos ni las pruebas de lo que se desarrolla.
+7. **Pruebas por fase (D-PLAN-03, usuario, 2026-12-09).** No se ejecuta la batería completa en cada fase, solo lo relacionado: build, `Test.ps1 -Filter "<clases de la fase>"` (incluye la regresión con mando sin ventana; `-NoController` si la fase no toca la interfaz), las pruebas reales que pida la fase y el portable con su comprobación al cerrar. `Test.ps1 -Desktop` y la batería .NET completa, solo si la fase toca ventana real, Windows, WebView2, migraciones o infraestructura compartida, o si el usuario lo pide. El informe y PROGRESS indican qué se ejecutó.
 
 ## 3. Especificaciones por fase
 

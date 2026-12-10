@@ -333,3 +333,9 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - El icono crece y la pantalla se oscurece mientras el juego ya se está lanzando; la animación no lo retrasa (como en D-R5-06).
 - Al volver, se conserva la misma selección. Con movimiento reducido no hay animación.
 
+### D-PLAN-03 · Solo las pruebas relacionadas con la fase (usuario, 2026-12-09)
+
+- El usuario pide que no se ejecuten todas las pruebas en cada fase, sino solo las relacionadas con lo que se desarrolla.
+- `Test.ps1` acepta `-Filter` (filtro de `dotnet test`) y `-NoController`. La regresión con mando sin ventana se mantiene cuando la fase toca la interfaz (CLAUDE.md).
+- `-Desktop` y la batería completa quedan para las fases que toquen esas áreas o infraestructura compartida, o cuando el usuario lo pida. Regla en AGENTS.md, CLAUDE.md y REDESIGN_MASTER (2 ter, punto 7).
+
