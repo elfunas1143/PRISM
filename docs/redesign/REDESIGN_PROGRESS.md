@@ -236,3 +236,25 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
   4. Formato y estante.
   5. Proveedores.
 - **Portable:** `build/portable-eb92a541/ProjectLauncher.exe`.
+
+### R7 · Revisión del usuario (2026-12-10, Claude Code) · implementada, pendiente de su validación
+
+- **Pedido:** aspecto de su imagen de referencia, pantalla completa, LaunchBox y The Cover Project, búsqueda web automática, claves fuera del administrador.
+- **Hecho** (detalle en [R7.md](R7.md), «Revisión del usuario»):
+  - administrador a pantalla completa con migas, pestañas con miniatura, bloqueo, «En tu estante» con procedencia y vecinos, versiones con insignias, región, tipo, proveedor y calidad, filtros y búsqueda automática;
+  - pestaña Conjuntos (edición completa de LaunchBox);
+  - LaunchBox con su base descargada e indexada en el equipo (`LaunchBoxArtwork.cs`, D-R7-06);
+  - Bing Imágenes como búsqueda web por excepción del usuario (D-R7-07); Google bloqueado; The Cover Project descartado por el usuario;
+  - migración 40: bloqueo por juego y procedencia (D-R7-08);
+  - proveedores y claves en Menú universal › Ajustes › Recursos gráficos › Proveedores de imágenes, con la descarga de LaunchBox.
+- **Corregido durante la revisión:**
+  - Godot cerraba la ventana con Atrás antes de que saliera de la vista ampliada: la ventana a pantalla completa deja de ser «popup» para Godot y la cierra el Atrás universal.
+  - La lectura del XML de LaunchBox se saltaba el elemento siguiente tras uno desconocido.
+  - Maquetación: la página entera se desplazaba, el contador se partía letra a letra, la insignia se deformaba dentro del marco y las imágenes desbordaban sus tarjetas.
+- **Pruebas (D-PLAN-03):**
+  - `Test.ps1 -Filter` (ResourceManagerTests, PhysicalFormatTests, Shelf, XmbTests): 32/32, con la regresión con mando sin ventana completa.
+  - Batería .NET completa una vez sin mando (migración 40): 258/258.
+  - `ProvidersLive.ps1`: 7/7 (LaunchBox real: descarga, índice y búsqueda; Bing real). En un intento anterior MusicBrainz falló una vez de forma transitoria (límite de consultas mientras se hacían otras pruebas) y pasó al repetirlo.
+  - No se ejecutó `-Desktop`.
+- **Capturas** (5, `screenshots/R7/`, arte de prueba, sin red): versiones de la portada, vista ampliada, conjuntos, disco 2, proveedores.
+- **Portable:** `build/portable-e2105f01/ProjectLauncher.exe`.

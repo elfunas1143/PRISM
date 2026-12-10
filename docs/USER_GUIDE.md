@@ -117,11 +117,17 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - acerca con los gatillos o la rueda;
   - Confirmar abre la caja, saca el disco o el cartucho y juega.
 - **Formato físico:** el formato y sus medidas se pueden cambiar por juego.
-- **Imágenes y modelo 3D** (opciones del juego, en las tres interfaces): abre el administrador de recursos.
-  - Las pestañas siguen el formato físico del juego: portada, contraportada, lomo, interior, un disco por pestaña, etiqueta del cartucho, manual, folleto, música…; cambia de pestaña con LB/RB o RePág/AvPág.
-  - **Buscar** consulta los proveedores en tu orden; elige un resultado para verlo ampliado junto al actual y pulsa **Usar**. Si ya había una imagen, se pide confirmación.
+- **Imágenes y modelo 3D** (opciones del juego, en las tres interfaces): abre el administrador de recursos a pantalla completa.
+  - Las pestañas muestran la imagen actual de cada recurso y siguen el formato físico del juego: conjuntos, portada, contraportada, lomo, interior, un disco por pestaña, etiqueta del cartucho, manual, folleto, música…; cambia de pestaña con LB/RB o RePág/AvPág.
+  - A la izquierda, **En tu estante**: la imagen que usa ahora el juego, de dónde viene y los lomos de sus vecinos.
+  - A la derecha, las versiones encontradas (la búsqueda empieza sola), la mejor coincidencia primero, con región, tipo, proveedor y calidad. Filtra por región, tipo o proveedor (F lleva a los filtros). Elige una versión para verla ampliada junto a la actual y pulsa **Usar esta**; Atrás vuelve a las versiones. Si ya había una imagen, se pide confirmación.
+  - **Conjuntos**: aplica de una vez la portada, contraportada, lomo y discos de una misma edición de LaunchBox.
+  - **Bloquear este juego**: las descargas en cola y las importaciones de Steam no cambian sus imágenes; tus elecciones aquí, sí.
   - También puedes usar un archivo de tu equipo o quitar la imagen. Un disco sin etiqueta propia usa la del disco 1.
-  - **Proveedores…**: activa, desactiva y ordena Wikimedia Commons, MusicBrainz/Cover Art Archive, SteamGridDB y Discogs. Los dos últimos solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
+- **Proveedores de imágenes** (menú universal › Ajustes › Recursos gráficos):
+  - **LaunchBox**: pulsa «Descargar la base» (unos 110 MB) para buscar sus portadas, lomos, discos y conjuntos en tu equipo.
+  - Activa, desactiva y ordena LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs y Bing Imágenes (búsqueda web con el título y la parte buscada).
+  - SteamGridDB y Discogs solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
   - **Formato y estante**: formato, región, edición, número de discos y en qué estante se muestra el juego (por ejemplo, un juego de PC entre los de PlayStation 2). El juego se sigue ejecutando igual. Aquí también puedes poner un modelo GLB propio para el formato.
 - **Leer manual:** abre el PDF, CBZ o imagen del juego y recuerda la página por perfil.
 

@@ -369,3 +369,23 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - Decide el estante del Librero, la categoría de la XMB, la propuesta de formato y el aspecto de la caja.
 - Nunca cambia la plataforma real ni cómo se lanza el juego.
 - «Variante regional» es la región del arte y los metadatos sobre el mismo modelo (aclaración 1 de R7).
+
+### D-R7-06 · LaunchBox se consulta desde su base descargada (Claude Code, 2026-12-10)
+
+- LaunchBox Games Database no tiene API de búsqueda. Publica su base completa (`https://gamesdb.launchbox-app.com/Metadata.zip`), que otros programas descargan para cargar sus imágenes.
+- El usuario la descarga desde Ajustes › Recursos gráficos › Proveedores de imágenes; se indexa en `cache/launchbox/launchbox.db` (juegos, nombres alternativos e imágenes de los tipos útiles) y se reemplaza entera al actualizar. No entra en las copias.
+- Las imágenes se descargan de `images.launchbox-app.com` solo cuando el usuario elige una versión o un conjunto.
+- El XML se lee sin DTD; solo se guardan nombres de archivo seguros.
+
+### D-R7-07 · Búsqueda web en Bing por excepción personal del usuario (Claude Code, 2026-12-10)
+
+- El usuario pidió búsqueda web automática en Google. Google cerró su API a clientes nuevos y su web solo responde a navegadores con JavaScript: leerla exigiría disfrazar un navegador, y eso no se hace.
+- El usuario eligió Bing Imágenes con resultados en la cuadrícula, sabiendo que leer Bing va contra sus condiciones. Es una excepción personal, como la de YouTube en AGENTS.md.
+- Límites: agente de usuario genérico y honesto, sin cookies ni credenciales, sin disfrazarse ni reintentar; si Bing bloquea o pide verificación, el proveedor lo dice y se detiene 30 minutos. Solo imágenes HTTPS de servidores públicos.
+- Debe reevaluarse antes de cualquier distribución.
+
+### D-R7-08 · Bloqueo por juego y procedencia de cada imagen (Claude Code, 2026-12-10)
+
+- Migración 40: `game_artwork_locks` y columnas `source_provider`, `source_image`, `source_label` en `game_media`.
+- Un juego bloqueado no cambia por la cola de descargas ni por la importación de Steam; las elecciones del usuario en el administrador sí lo cambian.
+- La procedencia permite marcar la versión «En uso · tu elección» y explicar de dónde viene la imagen actual.

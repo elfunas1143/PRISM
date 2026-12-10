@@ -117,11 +117,17 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - zoom with the triggers or the wheel;
   - Confirm opens the box, takes out the disc or cartridge, and plays.
 - **Physical format:** the format and its size can be changed per game.
-- **Images and 3D model** (game options, in the three interfaces): opens the resource manager.
-  - The tabs follow the game's physical format: front, back, spine, inside, one tab per disc, cartridge label, manual, booklet, music…; switch tabs with LB/RB or Page Up/Page Down.
-  - **Search** asks the providers in your order; choose a result to see it enlarged next to the current one and press **Use**. If there was already an image, it asks first.
+- **Images and 3D model** (game options, in the three interfaces): opens the full-screen resource manager.
+  - The tabs show each resource's current image and follow the game's physical format: sets, front, back, spine, inside, one tab per disc, cartridge label, manual, booklet, music…; switch tabs with LB/RB or Page Up/Page Down.
+  - On the left, **On your shelf**: the image the game uses now, where it came from and its neighbours' spines.
+  - On the right, the versions found (the search starts by itself), best match first, with region, type, provider and quality. Filter by region, type or provider (F goes to the filters). Choose a version to see it enlarged next to the current one and press **Use this one**; Back returns to the versions. If there was already an image, it asks first.
+  - **Sets**: applies the front, back, spine and discs of one LaunchBox edition at once.
+  - **Lock this game**: queued downloads and Steam imports leave its images alone; your choices here still change them.
   - You can also use a file from your computer or remove the image. A disc without its own label uses disc 1's.
-  - **Providers…**: turn on, turn off and order Wikimedia Commons, MusicBrainz/Cover Art Archive, SteamGridDB and Discogs. The last two only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
+- **Image providers** (universal menu › Settings › Artwork):
+  - **LaunchBox**: press "Download the database" (about 110 MB) to search its fronts, spines, discs and sets on your computer.
+  - Turn on, turn off and order LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs and Bing Images (web search with the title and the part being looked for).
+  - SteamGridDB and Discogs only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
   - **Format and shelf**: format, region, edition, number of discs and which shelf shows the game (for example, a PC game among the PlayStation 2 ones). The game still runs the same way. Here you can also set your own GLB model for the format.
 - **Read manual:** opens the game's PDF, CBZ or image and remembers the page per profile.
 

@@ -89,11 +89,14 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 
 ## R7 (2026-12-10)
 
-- P-R7-01 · SteamGridDB y Discogs están integrados, pero solo se probó su respuesta sin clave. La búsqueda real con clave queda pendiente de que el usuario introduzca una (Proveedores… en el administrador). No se piden claves (P-PLAN-05).
+- P-R7-01 · SteamGridDB y Discogs están integrados, pero solo se probó su respuesta sin clave. La búsqueda real con clave queda pendiente de que el usuario introduzca una (Menú universal › Ajustes › Recursos gráficos › Proveedores de imágenes). No se piden claves (P-PLAN-05).
 - P-R7-02 · ScreenScraper queda bloqueado: necesita credenciales de desarrollador del programa, que concede ScreenScraper.
-- P-R7-03 · LaunchBox Games Database (sin API de búsqueda) y The Cover Project (sin API, desafío de navegador) no se integran.
+- P-R7-03 · ~~LaunchBox y The Cover Project no se integran~~ Revisión 2026-12-10: LaunchBox integrado con su base descargada (D-R7-06); The Cover Project descartado por el usuario.
 - P-R7-04 · En la regresión, las opciones del juego se abren directamente para el juego de prueba. En la Cuadrícula la fila «Imágenes y modelo 3D» se pulsa con el mando; en el Librero y la XMB, con un clic simulado, porque ahí la pulsación del mando en ese momento no llegaba a la fila y no se investigó la causa. Revisarlo en R12 (ventanas de opciones).
-- P-R7-05 · El aspecto de la ventana (estilo PS5) lo valida el usuario con las capturas.
+- P-R7-05 · El aspecto de la vista a pantalla completa (según la imagen de referencia del usuario) lo valida el usuario con las capturas.
+- P-R7-06 · La búsqueda en Bing depende de que Bing siga sirviendo su página a clientes que se identifican honestamente; si cambia su HTML o bloquea, el proveedor lo indica y deja de usarse (D-R7-07). Reevaluar antes de distribuir.
+- P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
+- P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
 ## Planificación R5–R18 (2026-12-09): aclaraciones y contradicciones
 

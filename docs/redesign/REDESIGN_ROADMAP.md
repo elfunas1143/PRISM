@@ -23,7 +23,7 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | R4 | Cajas, discos, cartuchos y manuales | Cerrada y aprobada por el usuario (2026-12-09), con R4.1 y R4.2 | [R4.md](R4.md), [R4.1.md](R4.1.md), [R4.2-PS1.md](R4.2-PS1.md), [R4.2-formats.md](R4.2-formats.md) |
 | R5 | Librero 3D y habitación | Implementada, pendiente de la revisión del usuario | [R5.md](R5.md) |
 | R6 | Interfaz XMB de PlayStation 3 | Implementada, pendiente de la revisión del usuario | [R6.md](R6.md) |
-| R7 | Administrador de recursos gráficos y variantes físicas | Implementada, pendiente de la revisión del usuario | [R7.md](R7.md) |
+| R7 | Administrador de recursos gráficos y variantes físicas | Revisada tras los comentarios del usuario (pantalla completa, LaunchBox, Bing), pendiente de su validación | [R7.md](R7.md) |
 | R8 | Biblioteca musical de la Cuadrícula | Pendiente (planificada) | [R8.md](R8.md) |
 | R9 | Vinilos, mobiliario musical y tornamesa | Pendiente (planificada) | [R9.md](R9.md) |
 | R10 | Música y visualizadores de la XMB | Pendiente (planificada) | [R10.md](R10.md) |

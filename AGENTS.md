@@ -7,7 +7,7 @@ Scripts de verificación más allá de `Build.ps1`, `Test.ps1` y `Package.ps1`, 
 - `Installer.ps1` e `InstallerTest.ps1`: instalan y desinstalan de verdad para el usuario.
 - `ConsoleLive.ps1`: oculta la barra de tareas real.
 - `YouTubeLive.ps1`: usa YouTube real.
-- `ProvidersLive.ps1`: pruebas `Category=Live` contra los proveedores de recursos reales (Commons, MusicBrainz/CAA y las respuestas sin clave de SteamGridDB, Discogs y ScreenScraper). `Test.ps1` las excluye.
+- `ProvidersLive.ps1`: pruebas `Category=Live` contra los proveedores de recursos reales (Commons, MusicBrainz/CAA, la base real de LaunchBox —descarga de unos 110 MB a una carpeta temporal—, Bing Imágenes y las respuestas sin clave de SteamGridDB, Discogs y ScreenScraper). `Test.ps1` las excluye.
 - `Benchmark.ps1`: mide el rendimiento con bibliotecas sintéticas.
 - `GridGallery.ps1`: capturas de la Cuadrícula (R3) con una biblioteca aislada y arte público descargado a `build/`; nunca usa `user-data`.
 Al cerrar un incremento que los afecte, ejecútalos y registra el resultado.
@@ -43,3 +43,4 @@ Detalle en docs/DECISIONS.md. Resumen:
 - Manuales PDF: primero `Windows.Data.Pdf`, en un motor sustituible por PDFium, sin conexión, integrado y compatible con Windows 10 y 11, Godot, las pruebas y el portable. Si no es viable, usa PDFium y documenta el motivo y la licencia.
 - No pedir credenciales de servicios externos (Steam, Epic, Twitch, etc.) hasta que el usuario lo indique.
 - YouTube (2026-12-07): el usuario autorizó, para uso personal, el streaming sin reproductor visible y las descargas con yt-dlp, aunque contradigan las políticas de YouTube. No se usan credenciales, cookies del navegador ni vías para eludir restricciones de acceso sin su autorización. Las pruebas reales usan contenido autorizado (`scripts/YouTubeLive.ps1`, música CC BY). Esta excepción prevalece sobre la regla general de no eludir restricciones de YouTube, solo en lo autorizado, y debe reevaluarse antes de cualquier distribución.
+- Bing Imágenes (2026-12-10, D-R7-07): el usuario autorizó, para uso personal, leer los resultados de Bing Imágenes en el administrador de recursos aunque contradiga sus condiciones. Agente de usuario genérico y honesto, sin cookies, credenciales, disfraces de navegador ni reintentos; si Bing bloquea o pide verificación, se detiene. No autoriza eludir protecciones (Google con JavaScript, Cloudflare de The Cover Project) ni distribuir. Reevaluar antes de cualquier distribución.

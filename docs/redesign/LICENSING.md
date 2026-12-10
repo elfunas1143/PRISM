@@ -73,4 +73,6 @@ M PLUS 1p (SIL Open Font License 1.1) sí se incluye en el programa. Licencia en
 - **Wikimedia Commons:** solo se ofrecen imágenes CC0, con su página de origen.
 - **Cover Art Archive (MusicBrainz):** las portadas pertenecen a sus titulares; el archivo las sirve para identificar publicaciones. Los datos de MusicBrainz son CC0.
 - **SteamGridDB y Discogs:** imágenes subidas por sus comunidades, con los derechos de sus titulares; se usan con la clave personal del usuario y según las condiciones de cada API.
-- Antes de distribuir una biblioteca o unas capturas con estas imágenes, hay que revisar sus derechos. Las capturas de R7 usan solo el arte de prueba de la galería.
+- **LaunchBox Games Database:** la base (`Metadata.zip`) y las imágenes de `images.launchbox-app.com` pertenecen a LaunchBox y a quienes las subieron. El programa no incluye la base: el usuario la descarga a su caché (`cache/launchbox/`, fuera de las copias).
+- **Bing Imágenes:** los resultados son imágenes de terceros con sus propios derechos. Leer Bing va contra sus condiciones: es una excepción personal del usuario (D-R7-07) que no autoriza a distribuir.
+- Antes de distribuir una biblioteca o unas capturas con estas imágenes, hay que revisar sus derechos. Las capturas de R7 usan solo el arte de prueba de la galería (las etiquetas «LaunchBox» y «Bing» de las capturas son simuladas).
