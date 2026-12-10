@@ -37,8 +37,22 @@ public partial class ProfilesScreen
         return material;
     }
 
+    /// <summary>The way back from the music to the games, with its cross-fade (kept so it is not wrapped twice).</summary>
+    private Action? _musicReturn;
+
     private void ShowMusic(LauncherProfile profile, Action returnTo, MusicTab tab = MusicTab.Albums, long selectedAlbum = 0)
     {
+        // R16: from the games to the music, and back, with a cross-fade (not between the music's own sections).
+        if (_interfaceBrowser?.Name != "MusicBrowser" && returnTo != _musicReturn)
+        {
+            CrossFade();
+            var leaveMusic = returnTo;
+            returnTo = _musicReturn = () =>
+            {
+                CrossFade();
+                leaveMusic();
+            };
+        }
         var browser = BeginInterface(profile, "MusicBrowser", null, StyleScope.Music);
         var style = _style;
         long profileId = profile.Id;

@@ -314,6 +314,8 @@ public partial class ProfilesScreen
         _ => T("Personalizado", "Custom")
     };
 
+    private static readonly int[] Volumes = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+
     private static T2 NextOf<T2>(IReadOnlyList<T2> values, T2 current)
     {
         int index = values.ToList().IndexOf(current);
@@ -331,6 +333,19 @@ public partial class ProfilesScreen
             SaveProfileSettings(id, settings => settings with { Display = change(settings.Display) });
             SettingsChanged(view, option);
         }
+        SoundPreferences Sound() => _database.GetSoundPreferences(id);
+        void SoundChange(string option, Func<SoundPreferences, SoundPreferences> change)
+        {
+            var view = View();
+            SaveSoundPreferences(id, change);
+            SettingsChanged(view, option);
+        }
+        string PackName(SoundPack pack) => pack switch
+        {
+            SoundPack.Soft => T("Suave", "Soft"),
+            SoundPack.Custom => T("Personalizado", "Custom"),
+            _ => T("Diseñado", "Designed")
+        };
 
         return
         [
@@ -439,7 +454,48 @@ public partial class ProfilesScreen
                     new("SettingsMusic", "music", T("Música", "Music"), null, T("Reproducción, visualizadores y portadas", "Playback, visualisers and covers"),
                         SettingsStep.Window, row => ShowMusicPreferences(id, row)),
                     new("SettingsVideo", "video", T("Vídeos", "Videos"), null, T("Calidad, volumen y descargas de los vídeos", "Quality, volume and downloads of the videos"),
-                        SettingsStep.Window, row => ShowVideoPreferences(Profile(), row, () => { }))
+                        SettingsStep.Window, row => ShowVideoPreferences(Profile(), row, () => { })),
+                    // R16: the volume of each category, the ambient music and the interface sound pack.
+                    new("SoundInterfaceVolume", "audio", T("Sonidos de la interfaz", "Interface sounds"), $"{Sound().InterfaceVolume} %",
+                        T("Navegación, confirmación y errores de cada interfaz", "Moving, confirming and errors of each interface"), SettingsStep.Inline,
+                        _ => SoundChange("SoundInterfaceVolume", sound => sound with { InterfaceVolume = NextOf(Volumes, sound.InterfaceVolume) })),
+                    new("SoundPack", "audio", T("Juego de sonidos", "Sound set"), PackName(Sound().Pack),
+                        T("Diseñado, suave o tus propios archivos", "Designed, soft or your own files"), SettingsStep.Inline,
+                        _ => SoundChange("SoundPack", sound => sound with { Pack = NextOf(Enum.GetValues<SoundPack>(), sound.Pack) })),
+                    new("SoundCustomFolder", "folder", T("Carpeta de sonidos personalizados", "Custom sounds folder"), null,
+                        T("move, confirm, back, error, open y launch (.wav, .ogg o .mp3); subcarpetas grid, shelf o xmb para una interfaz",
+                            "move, confirm, back, error, open and launch (.wav, .ogg or .mp3); grid, shelf or xmb subfolders for one interface"),
+                        SettingsStep.Inline, _ =>
+                        {
+                            string folder = Directory.CreateDirectory(Path.Combine(_dataDirectory, "sounds")).FullName;
+                            if (DisplayServer.GetName() != "headless")
+                                OS.ShellOpen(folder);
+                        }),
+                    new("SoundAmbient", "music", T("Música ambiental", "Ambient music"), OnOff(Sound().Ambient),
+                        T("Una distinta en cada interfaz; calla cuando suena otra música, un tráiler o un juego", "A different one in each interface; quiet while other music, a trailer or a game plays"),
+                        SettingsStep.Inline, _ => SoundChange("SoundAmbient", sound => sound with { Ambient = !sound.Ambient })),
+                    new("SoundAmbientVolume", "music", T("Volumen de la música ambiental", "Ambient music volume"), $"{Sound().AmbientVolume} %",
+                        T("Su volumen propio, aparte de la música", "Its own volume, apart from the music"), SettingsStep.Inline,
+                        _ => SoundChange("SoundAmbientVolume", sound => sound with { AmbientVolume = NextOf(Volumes, sound.AmbientVolume) })),
+                    new("SoundMusicVolume", "music", T("Volumen de la música", "Music volume"), $"{_music.Volume} %", T("Álbumes y playlists", "Albums and playlists"),
+                        SettingsStep.Inline, _ =>
+                        {
+                            var view = View();
+                            _music.SetVolume(NextOf(Volumes, _music.Volume / 10 * 10));
+                            SettingsChanged(view, "SoundMusicVolume");
+                        }),
+                    new("SoundGameMusicVolume", "disc", T("Volumen de la música de los juegos", "Game music volume"), $"{Sound().GameMusicVolume} %",
+                        T("Las bandas sonoras, sobre el volumen de la música", "Soundtracks, on top of the music volume"), SettingsStep.Inline,
+                        _ => SoundChange("SoundGameMusicVolume", sound => sound with { GameMusicVolume = NextOf(Volumes, sound.GameMusicVolume) })),
+                    new("SoundTrailerVolume", "video", T("Volumen de los tráilers", "Trailer volume"), $"{_database.GetVideoPreferences(id).Volume} %",
+                        T("Los tráilers y vídeos de los juegos; la música se pausa mientras suenan", "Game trailers and videos; the music pauses while they play"),
+                        SettingsStep.Inline, _ =>
+                        {
+                            var view = View();
+                            var video = _database.GetVideoPreferences(id);
+                            _database.SaveVideoPreferences(id, video with { Volume = NextOf(Volumes, video.Volume / 10 * 10) });
+                            SettingsChanged(view, "SoundTrailerVolume");
+                        })
                 ]),
             new("SettingsControls", "controller", T("Controles", "Controls"),
                 T("Mandos, convención de botones, símbolos, teclado y atajos.", "Controllers, button convention, symbols, keyboard and shortcuts."), () =>

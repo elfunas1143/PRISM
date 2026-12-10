@@ -7,8 +7,24 @@ using Godot;
 public static class UniversalMotion
 {
     public const double MenuOpen = 0.25, MenuClose = 0.20, PageChange = 0.15, WindowOpen = 0.18, WindowClose = 0.15, Selection = 0.10;
+    // R16: the start (the logo fades in, stays and the launcher appears from black: about 1.5 s, never waiting for the
+    // loading), the fade to black on closing and the cross-fade between the games and the music.
+    public const double BootIn = 0.3, BootHold = 0.85, BootOut = 0.35, ExitFade = 0.3, CrossFade = 0.3;
+    /// <summary>Directional inputs closer than this are fast navigation (a held direction or quick presses).</summary>
+    public const double RapidGap = 0.18;
 
-    public static double Scaled(double seconds, bool reduceMotion) => reduceMotion ? 0 : seconds;
+    /// <summary>True during fast navigation: the animations run at half their duration (R16).</summary>
+    public static bool Rapid { get; private set; }
+    private static ulong _lastMove;
+
+    public static double Scaled(double seconds, bool reduceMotion) => reduceMotion ? 0 : Rapid ? seconds * 0.5 : seconds;
+
+    /// <summary>Notes a directional input: two of them close together switch on the fast navigation until a pause.</summary>
+    public static void Navigated(ulong now)
+    {
+        Rapid = _lastMove > 0 && now - _lastMove < RapidGap * 1000;
+        _lastMove = now;
+    }
 }
 
 /// <summary>

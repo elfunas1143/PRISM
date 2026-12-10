@@ -35,7 +35,7 @@ public partial class ProfilesScreen
         _noticePanel.OffsetTop = 16;
         _noticePanel.AddChild(_controllerNotice);
 
-        _noticeTimer = new Godot.Timer { OneShot = true, WaitTime = 7 };
+        _noticeTimer = new Godot.Timer { OneShot = true, WaitTime = NotificationQueue.Seconds };
         _noticeTimer.Timeout += () =>
         {
             _connectionNotice = ConnectionNotice.None;
@@ -152,6 +152,7 @@ public partial class ProfilesScreen
     {
         PollHints(delta);
         UpdateTutorial();
+        UpdateAudio();
         // An exclusive popup can discard mouse events outside its bounds.
         if (_lastInput == InputKind.Controller && DisplayServer.GetName() != "headless"
             && DisplayServer.WindowIsFocused() && DisplayServer.MouseGetPosition() != _mousePositionWhenHidden)
@@ -180,13 +181,11 @@ public partial class ProfilesScreen
                 break;
         }
 
-        // The XMB plays its own confirm and back sounds (R6-09).
-        bool xmbSounds = _xmbSounds is { Enabled: true } own && IsInstanceValid(own) && own.IsInsideTree();
-        if (_controls.Sounds && !xmbSounds && (input.IsActionPressed("ui_accept") || input.IsActionPressed("ui_cancel")))
-        {
-            _inputSound.Stream ??= _clickSound ??= CreateClickSound();
-            _inputSound.Play();
-        }
+        // R16: fast navigation shortens the animations; each input sounds with the set of the active interface.
+        if (input.IsActionPressed("ui_up", true) || input.IsActionPressed("ui_down", true) || input.IsActionPressed("ui_left", true)
+            || input.IsActionPressed("ui_right", true))
+            UniversalMotion.Navigated(Time.GetTicksMsec());
+        RouteInterfaceSound(input);
     }
 
     private void SetInputKind(InputKind kind, int controller = -1)
@@ -215,6 +214,9 @@ public partial class ProfilesScreen
         _connectionNotice = connected ? ConnectionNotice.Connected : ConnectionNotice.Disconnected;
         RefreshConnectionNotice();
         _noticeTimer.Start();
+        // R16: a notification card like every other one.
+        ShowToast("ControllerToast", null, _controllerNotice.Text, connected ? T($"Mandos detectados: {_connectedControllers.Count}", $"Controllers detected: {_connectedControllers.Count}")
+            : T("Se usa el teclado", "The keyboard is used"), "controller");
         if (!connected && _lastInput == InputKind.Controller && _lastController == id)
             SetInputKind(InputKind.Keyboard);
         GD.Print($"Controller connection: {(connected ? "connected" : "disconnected")}; detected: {_connectedControllers.Count}.");
@@ -228,7 +230,8 @@ public partial class ProfilesScreen
             ConnectionNotice.Disconnected => T("Mando desconectado", "Controller disconnected"),
             _ => ""
         };
-        _noticePanel.Visible = _connectionNotice != ConnectionNotice.None;
+        // R16: the connection is announced by a notification card; this panel stays as the state for the accessibility name.
+        _noticePanel.Visible = false;
         if (_connectedControllersLabel is not null)
             _connectedControllersLabel.Text = T($"Mandos detectados: {_connectedControllers.Count}", $"Controllers detected: {_connectedControllers.Count}");
     }

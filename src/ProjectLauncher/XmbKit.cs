@@ -210,11 +210,12 @@ public partial class XmbSounds : Node
     public bool Enabled { get; set; } = true;
     public bool Original { get; private set; }
     public XmbSoundCue? LastCue { get; private set; }
+    private readonly float _db;
 
     public XmbSounds(string folder, int volume)
     {
         Name = "XmbSounds";
-        float db = volume <= 0 ? -80 : Mathf.LinearToDb(volume / 100f) - 12;
+        float db = _db = volume <= 0 ? -80 : Mathf.LinearToDb(volume / 100f) - 12;
         for (int index = 0; index < _players.Length; index++)
         {
             _players[index] = new AudioStreamPlayer { Name = $"XmbSoundPlayer{index}", VolumeDb = db };
@@ -252,7 +253,10 @@ public partial class XmbSounds : Node
         }
         var player = _players[_next];
         _next = (_next + 1) % _players.Length;
-        player.Stream = _streams[cue];
+        // R16: the Interface bus and the sound pack; the user's original PS3 sounds always go first.
+        SoundPacks.Prepare(player, _db);
+        string name = cue switch { XmbSoundCue.Cursor or XmbSoundCue.Category => "move", XmbSoundCue.Options => "open", _ => cue.ToString().ToLowerInvariant() };
+        player.Stream = Original ? _streams[cue] : SoundPacks.Custom("xmb", name) ?? _streams[cue];
         player.Play();
         LastCue = cue;
     }

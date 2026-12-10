@@ -282,7 +282,7 @@ public partial class ProfilesScreen
                     ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -598,6 +598,37 @@ public partial class ProfilesScreen
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
                     _music.Stop();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- R16: the start logo, the notifications, the volumes per category and the empty states ----
+                if (set == "sounds")
+                {
+                    prefix = "r16";
+                    var active = _store.GetActiveProfile()!;
+                    // 1. The start: the logo over black (shown again for the capture; the gallery skips it at start).
+                    CloseAllWindows();
+                    ShowGrid(active, -1, Game("ps2-01").Id);
+                    ShowBootLogo();
+                    await Shot("boot", 0.6);
+                    await Wait(1.6);
+                    // 2. Notifications over the Grid: three stacked cards with an icon or a picture.
+                    ShowToast("R16Controller", null, T("Mando conectado", "Controller connected"), T("Mandos detectados: 1", "Controllers detected: 1"), "controller");
+                    ShowToast("R16Download", null, T("Descarga completada", "Download finished"), "Hades · prueba ps2-01 · carátula", "download");
+                    ShowToast("R16Music", null, "Tema del inframundo · prueba", "Compositor de prueba · Hades · banda sonora de prueba", "music");
+                    await Shot("notifications", 0.8);
+                    // 3. Settings › Sound, music and video: the volume of each category, the sound set and the ambient music.
+                    ClearToasts();
+                    ShowSettings(active, "SettingsAudio", "SoundInterfaceVolume");
+                    await Shot("volumes", 1.2);
+                    // 4 and 5. The empty states of the Shelf and the XMB (the test library is emptied).
+                    foreach (var game in _database.Library.ListAll(active.Id))
+                        _database.Library.Remove(game.Id);
+                    ShowShelf(active);
+                    await Shot("empty-shelf", 2.0);
+                    ShowXmb(active, XmbEmptyGamesKey);
+                    await Shot("empty-xmb", 1.5);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

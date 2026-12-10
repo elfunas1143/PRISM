@@ -206,7 +206,7 @@ public partial class ProfilesScreen
         backButton.Visible = previous is not null || back is not null;
         var exit = FooterButton("WizardExit", "exit");
         exit.Visible = previous is null && back is null;
-        exit.Pressed += () => GetTree().Quit();
+        exit.Pressed += QuitWithFade;
         var previousPage = FooterButton("WizardPrevious", "back");
         footer.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         var next = FooterButton("WizardNext", "chevron");

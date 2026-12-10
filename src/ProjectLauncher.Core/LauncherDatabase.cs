@@ -662,6 +662,13 @@ public sealed class LauncherDatabase
         """
         ALTER TABLE profiles ADD COLUMN avatar_preset TEXT CHECK(avatar_preset IS NULL OR length(avatar_preset) BETWEEN 1 AND 32);
         ALTER TABLE profiles ADD COLUMN avatar_image BLOB CHECK(avatar_image IS NULL OR length(avatar_image) BETWEEN 8 AND 524288);
+        """,
+        // R16: each profile's sound settings: interface and ambient volumes, game music volume and the sound pack.
+        """
+        CREATE TABLE sound_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL
+        );
         """
     ];
 

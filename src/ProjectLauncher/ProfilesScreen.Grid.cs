@@ -555,7 +555,13 @@ public partial class ProfilesScreen
             }
         }
         else
+        {
             title.Text = openFolder is not null ? openFolder.Name : filtered ? T("Colección vacía", "Empty collection") : T("Biblioteca vacía", "Library is empty");
+            // R16: the empty state in the Grid's own pills, saying where games come from.
+            if (openFolder is null)
+                AddChip(filtered ? T("Ningún juego en esta vista", "No games in this view")
+                    : T("Añade juegos en Menú › Biblioteca de juegos", "Add games in Menu › Game library"));
+        }
         Callable.From(Arrange).CallDeferred();
 
         if (!preview)

@@ -1,18 +1,22 @@
 using Godot;
+using ProjectLauncher.Core;
 
 /// <summary>
-/// Temporary notifications (R8, minimal version of the common system that R16 completes): a card at the top right for
-/// five seconds, over every interface, that never takes the focus or the input. R8 uses it for the song change.
+/// Notifications (R8 started them, R16 completes them): small cards at the top right with an icon or a picture and a
+/// text, five seconds each, up to three stacked, never taking the focus or the input, without sound and without a
+/// history. None appear while a game runs (<see cref="NotificationQueue"/>): they are dropped, not kept for later.
 /// </summary>
 public partial class ProfilesScreen
 {
-    public const double ToastSeconds = 5;
+    public const double ToastSeconds = NotificationQueue.Seconds;
     private CanvasLayer? _toastLayer;
     private long _toastTrack;
 
-    /// <summary>Shows a notification card; a newer card with the same name replaces the older one.</summary>
-    private PanelContainer ShowToast(string name, Texture2D? art, string title, string text)
+    /// <summary>Shows a notification card; a newer card with the same name replaces the older one. Null when dropped.</summary>
+    private PanelContainer? ShowToast(string name, Texture2D? art, string title, string text, string icon = "music")
     {
+        if (!_notifications.Post(new LauncherNotification(name, icon, title, text), DateTimeOffset.Now))
+            return null;
         if (_toastLayer is null || !IsInstanceValid(_toastLayer))
         {
             _toastLayer = new CanvasLayer { Name = "ToastLayer", Layer = 90 };
@@ -21,12 +25,21 @@ public partial class ProfilesScreen
         foreach (var old in _toastLayer.GetChildren().OfType<Control>().Where(child => child.Name == name))
         {
             old.Name = name + "Old";
+            _toastLayer.RemoveChild(old);
             old.QueueFree();
+        }
+        // The oldest card leaves when a fourth arrives.
+        var shown = Toasts();
+        while (shown.Count >= NotificationQueue.MaxVisible)
+        {
+            _toastLayer.RemoveChild(shown[0]);
+            shown[0].QueueFree();
+            shown.RemoveAt(0);
         }
         int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
         var card = new PanelContainer { Name = name, MouseFilter = Control.MouseFilterEnum.Ignore, FocusMode = FocusModeEnum.None };
         var box = new StyleBoxFlat { BgColor = new Color(0.1f, 0.1f, 0.12f, 0.94f), BorderColor = new Color(1, 1, 1, 0.1f),
-            ContentMarginLeft = 12, ContentMarginRight = 18, ContentMarginTop = 12, ContentMarginBottom = 12 };
+            ContentMarginLeft = 12, ContentMarginRight = 18, ContentMarginTop = 12, ContentMarginBottom = 12, ShadowColor = new Color(0, 0, 0, 0.35f), ShadowSize = 10 };
         box.SetBorderWidthAll(1);
         box.SetCornerRadiusAll(16);
         card.AddThemeStyleboxOverride("panel", box);
@@ -34,11 +47,17 @@ public partial class ProfilesScreen
         row.AddThemeConstantOverride("separation", 12);
         card.AddChild(row);
         int side = font * 3;
-        row.AddChild(new TextureRect
-        {
-            Name = "ToastArt", Texture = art ?? UniversalIcons.Get("music", side), CustomMinimumSize = new Vector2(side, side), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = Control.MouseFilterEnum.Ignore, Material = RoundedCorners(0.12f)
-        });
+        row.AddChild(art is not null
+            ? new TextureRect
+            {
+                Name = "ToastArt", Texture = art, CustomMinimumSize = new Vector2(side, side), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = Control.MouseFilterEnum.Ignore, Material = RoundedCorners(0.12f)
+            }
+            : new TextureRect
+            {
+                Name = "ToastArt", Texture = UniversalIcons.Get(icon, side * 6 / 10), CustomMinimumSize = new Vector2(side, side),
+                StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = Control.MouseFilterEnum.Ignore
+            });
         var texts = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(font * 16, 0), Alignment = BoxContainer.AlignmentMode.Center };
         texts.AddThemeConstantOverride("separation", 0);
         row.AddChild(texts);
@@ -46,16 +65,11 @@ public partial class ProfilesScreen
             MouseFilter = Control.MouseFilterEnum.Ignore };
         texts.AddChild(caption);
         var detail = new Label { Name = "ToastText", Text = text, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true,
-            Modulate = new Color(1, 1, 1, 0.65f), MouseFilter = Control.MouseFilterEnum.Ignore };
+            Modulate = new Color(1, 1, 1, 0.65f), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = text.Length > 0 };
         texts.AddChild(detail);
         _toastLayer.AddChild(card);
-        void Place()
-        {
-            if (IsInstanceValid(card))
-                card.Position = new Vector2(GetViewportRect().Size.X - card.Size.X - font * 1.5f, font * 1.5f);
-        }
-        card.Resized += Place;
-        Callable.From(Place).CallDeferred();
+        card.Resized += PlaceToasts;
+        Callable.From(PlaceToasts).CallDeferred();
         bool reduce = _display.ReduceMotion;
         card.Modulate = new Color(1, 1, 1, reduce ? 1 : 0);
         var motion = card.CreateTween();
@@ -64,8 +78,37 @@ public partial class ProfilesScreen
         motion.TweenInterval(ToastSeconds);
         if (!reduce)
             motion.TweenProperty(card, "modulate:a", 0.0, 0.3);
-        motion.TweenCallback(Callable.From(card.QueueFree));
+        motion.TweenCallback(Callable.From(() =>
+        {
+            card.QueueFree();
+            Callable.From(PlaceToasts).CallDeferred();
+        }));
         return card;
+    }
+
+    private List<PanelContainer> Toasts() => _toastLayer is { } layer && IsInstanceValid(layer)
+        ? layer.GetChildren().OfType<PanelContainer>().Where(card => !card.IsQueuedForDeletion()).ToList() : [];
+
+    /// <summary>Stacks the cards at the top right, the newest at the top.</summary>
+    private void PlaceToasts()
+    {
+        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
+        float y = font * 1.5f;
+        var cards = Toasts();
+        for (int index = cards.Count - 1; index >= 0; index--)
+        {
+            var card = cards[index];
+            card.Position = new Vector2(GetViewportRect().Size.X - card.Size.X - font * 1.5f, y);
+            y += card.Size.Y + font * 0.6f;
+        }
+    }
+
+    /// <summary>Removes every card at once (a game started: nothing stays over it).</summary>
+    private void ClearToasts()
+    {
+        _notifications.Clear();
+        foreach (var card in Toasts())
+            card.QueueFree();
     }
 
     /// <summary>Announces each new song (R8), except while the full-screen player already shows it.</summary>

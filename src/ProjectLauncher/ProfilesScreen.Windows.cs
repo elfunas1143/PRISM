@@ -219,7 +219,7 @@ public partial class ProfilesScreen
             }
         }
         if (_windows is WindowsSystem)
-            GetTree().Quit();
+            QuitWithFade();
     }
 
     // --- External applications ----------------------------------------------------------------------------------

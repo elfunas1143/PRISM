@@ -18,6 +18,9 @@ public partial class ProfilesScreen
 
     private enum XmbIconKind { Disc, Cartridge, Handheld, Computer, Collection, AutomaticCollection, Music, Soundtrack, Video, Download, Playlist }
 
+    /// <summary>The games category shown while the library is empty (R16).</summary>
+    private const string XmbEmptyGamesKey = "xmb:empty-games";
+
     private void ShowXmb(LauncherProfile active, string? category = null, long selected = 0)
     {
         active = FreshProfile(active);
@@ -47,6 +50,9 @@ public partial class ProfilesScreen
         bool reduceMotion = display.ReduceMotion;
         var musicAlbums = new Dictionary<long, MusicAlbum>();
         var xmbVideos = new Dictionary<long, (GameVideo Video, GameEntry Game)>();
+        // R16: an empty library still has its games category, with the XMB's own empty message.
+        if (!preview && profile is not null && categories.Count == 0)
+            categories = [new ShelfRow(XmbEmptyGamesKey, T("Juegos", "Games"), null, [])];
         if (!preview && profile is not null)
             categories = [.. categories, .. XmbExtraCategories(profileId, musicAlbums, xmbVideos)];
         var logos = preview ? new Dictionary<string, string>() : _database.Shelves.Logos();
@@ -492,7 +498,7 @@ public partial class ProfilesScreen
         else
         {
             title.Text = T("Biblioteca vacía", "Library is empty");
-            subtitle.Text = T("Importa juegos desde Biblioteca.", "Import games from Library.");
+            subtitle.Text = T("Añade juegos en Menú › Biblioteca de juegos.", "Add games in Menu › Game library.");
         }
         if (!preview && profile is not null)
         {
@@ -836,9 +842,11 @@ public partial class ProfilesScreen
                 art.Visible = art.Texture is not null;
                 return;
             }
-            title.Text = game?.Title ?? T("Sin juegos en esta categoría", "No games in this category");
+            title.Text = game?.Title ?? (categories[category].Key == XmbEmptyGamesKey ? T("Biblioteca vacía", "Library is empty")
+                : T("Sin juegos en esta categoría", "No games in this category"));
             var shown = categories[category];
             subtitle.Text = samples ? T("Juegos de ejemplo", "Sample games")
+                : shown.Key == XmbEmptyGamesKey ? T("Añade juegos en Menú › Biblioteca de juegos.", "Add games in Menu › Game library.")
                 : shown.Collection is null ? shown.Name
                 : shown.Collection.Automatic ? T($"Colección automática · {shown.Name}", $"Automatic collection · {shown.Name}")
                 : T($"Colección · {shown.Name}", $"Collection · {shown.Name}");

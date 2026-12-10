@@ -868,6 +868,7 @@ public partial class ProfilesScreen
             var slot = Selected();
             if (inRecords)
             {
+                actions.Visible = true;
                 RenderRecordsPanel();
                 return;
             }
@@ -875,8 +876,9 @@ public partial class ProfilesScreen
             inspectButton.Text = T("Inspeccionar caja", "Inspect box");
             if (rows.Count == 0)
             {
-                title.Text = T("Biblioteca vacía · Importa juegos desde Biblioteca.", "Library is empty · Import games from Library.");
-                platformLabel.Text = facts.Text = "";
+                title.Text = T("Los estantes están vacíos", "The shelves are empty");
+                platformLabel.Text = T("Añade juegos en Menú › Biblioteca de juegos", "Add games in Menu › Game library");
+                facts.Text = "";
             }
             else if (slot is null)
             {
@@ -917,6 +919,8 @@ public partial class ProfilesScreen
                 facts.Text = string.Join("\n", parts);
             }
             playButton.Disabled = inspectButton.Disabled = videosButton.Disabled = slot is null || samples;
+            // R16: the empty room shows only its message, without actions that do nothing.
+            actions.Visible = rows.Count > 0;
             videosButton.Text = slot is not null && !samples && _database.Videos.List(slot.Game.Id).Count is int count and > 0
                 ? T($"Vídeos ({count})", $"Videos ({count})") : T("Vídeos", "Videos");
             panel.ResetSize();

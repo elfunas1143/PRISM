@@ -281,7 +281,7 @@ public partial class ProfilesScreen
                 activity.Complete();
                 GD.Print($"Video download finished: {video.Title}");
                 // A discreet notice, wherever the user is by then.
-                ShowToast("VideoDownloadToast", VideoThumbnail(video.Thumbnail), T("Descarga completada", "Download finished"), video.Title);
+                ShowToast("VideoDownloadToast", VideoThumbnail(video.Thumbnail), T("Descarga completada", "Download finished"), video.Title, "download");
                 Report(T($"«{video.Title}» se guardó ({VideoQuality.Describe(files.Height)}) y ya se ve sin conexión.",
                     $"\"{video.Title}\" was saved ({VideoQuality.Describe(files.Height)}) and now plays offline."));
             }

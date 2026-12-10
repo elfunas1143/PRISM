@@ -46,9 +46,27 @@ public sealed partial class LauncherMusic : Node
         set
         {
             _volume = Math.Clamp(value, 0, 100);
-            _output.VolumeDb = _volume == 0 ? -80 : Mathf.LinearToDb(_volume / 100f);
+            ApplyVolume();
         }
     }
+
+    private float _categoryGainDb;
+
+    /// <summary>R16: the extra gain of the playing music's category (the game music volume for soundtracks).</summary>
+    public float CategoryGainDb
+    {
+        get => _categoryGainDb;
+        set
+        {
+            if (Mathf.IsEqualApprox(_categoryGainDb, value))
+                return;
+            _categoryGainDb = value;
+            ApplyVolume();
+        }
+    }
+
+    private void ApplyVolume() =>
+        _output.VolumeDb = _volume == 0 || _categoryGainDb <= -79 ? -80 : Mathf.LinearToDb(_volume / 100f) + _categoryGainDb;
 
     public void Initialize(LauncherDatabase database, Func<long?> profile)
     {

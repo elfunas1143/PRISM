@@ -244,7 +244,10 @@ public partial class GridSounds : Node
         // A few players in turn, so a quick sequence of sounds does not cut itself off.
         var player = _players[_next];
         _next = (_next + 1) % _players.Length;
-        player.Stream = _streams[cue];
+        // R16: the Interface bus and the profile's sound pack (soft, or the user's own files).
+        SoundPacks.Prepare(player, -17);
+        string name = cue switch { Cue.Page => "move", Cue.Edge => "error", _ => cue.ToString().ToLowerInvariant() };
+        player.Stream = (AudioStream?)SoundPacks.Custom("grid", name) ?? _streams[cue];
         player.Play();
         LastCue = cue;
     }

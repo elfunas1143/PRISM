@@ -48,6 +48,9 @@ public partial class ProfilesScreen
     private void ShowNotice(string name, NoticeKind kind, string title, string message, string? details, Control? opener)
     {
         var window = CreateUniversalWindow(name, title, opener);
+        // R16: an important error comes in this window with a discreet sound of the active interface.
+        if (kind == NoticeKind.Error)
+            PlayInterfaceCue(InterfaceCue.Error);
         window.Header.AddChild(new TextureRect
         {
             Texture = UniversalIcons.Get(kind switch { NoticeKind.Error => "error", NoticeKind.Warning => "warning", _ => "info" },

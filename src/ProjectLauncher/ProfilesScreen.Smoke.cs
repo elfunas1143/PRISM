@@ -43,6 +43,8 @@ public partial class ProfilesScreen
         try
         {
             await Frame();
+            // R16: the start shows the logo over black while the start screen is built under it, without waiting.
+            Require(_bootLayer is not null && BootReadyMs < 1500, $"the logo covers the start while the first screen is built ({BootReadyMs} ms)");
             // R15: the setup assistant is a full screen of steps with a progress bar, the first one the profile.
             Require(_interfaceBrowser?.Name == "SetupWizard" && FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "WizardStep").Text
                 is "Paso 1 de 4 · Perfil" or "Step 1 of 4 · Profile", "the first start opens the setup assistant at its first step");
@@ -143,6 +145,7 @@ public partial class ProfilesScreen
             Require(_store.GetAvatar(profile.Id).Preset == "controller", "the avatar chosen in the assistant is saved with the profile");
             await FinishTutorial(profile, LauncherInterface.Grid, keyboardFirst: true);
             await CheckUniversalMenuR2(profile);
+            await CheckAudioR16(profile);
 
             await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Añadir juego", "Add game");
@@ -637,14 +640,15 @@ public partial class ProfilesScreen
             var input = Engine.GetSingleton("Input");
             input.EmitSignal(Input.SignalName.JoyConnectionChanged, device, true);
             await Frame();
-            Require(_noticePanel.Visible && !_noticeTimer.IsStopped() && _controllerNotice.Text == T("Mando conectado", "Controller connected"),
-                "a connection signal displays a timed notice");
+            Require(Toasts().Any(card => card.Name == "ControllerToast") && !_noticeTimer.IsStopped() && _controllerNotice.Text == T("Mando conectado", "Controller connected"),
+                "a connection signal displays a notification card (R16)");
             Require(_connectedControllersLabel?.Text.EndsWith($": {previousCount + 1}") == true, "Controls updates the detected count");
             if (DisplayServer.GetName() != "headless")
             {
                 var screen = new Rect2(Vector2.Zero, GetWindow().Size);
-                Require(screen.Encloses(_noticePanel.GetGlobalRect()) && screen.Encloses(_hintBar.GetGlobalRect()),
-                    $"both input overlays fit in the window (notice {_noticePanel.GetGlobalRect()}, hints {_hintBar.GetGlobalRect()}, screen {screen})");
+                var card = Toasts().Single(toast => toast.Name == "ControllerToast");
+                Require(screen.Encloses(card.GetGlobalRect()) && screen.Encloses(_hintBar.GetGlobalRect()),
+                    $"the notification and the hints fit in the window (notice {card.GetGlobalRect()}, hints {_hintBar.GetGlobalRect()}, screen {screen})");
             }
             input.EmitSignal(Input.SignalName.JoyConnectionChanged, device, false);
             Require(_controllerNotice.Text == T("Mando desconectado", "Controller disconnected") && _lastInput == InputKind.Keyboard
@@ -5532,6 +5536,54 @@ public partial class ProfilesScreen
             string summary = FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "WizardSummary").Text;
             Require(bar.Value == 4 && (summary.Contains("Librero", StringComparison.Ordinal) || summary.Contains("Shelf", StringComparison.Ordinal)),
                 "the last step sums up the choices");
+        }
+
+        // R16: the ambient music, the volume per category, the sounds of the active interface in the universal menu, the
+        // discreet error, the notifications (stacked, none during a game) and the fast navigation.
+        async Task CheckAudioR16(LauncherProfile owner)
+        {
+            await Until(() => _bootLayer is null, "the start logo leaves by itself in under two seconds");
+            await Until(() => _ambient!.Current == LauncherInterface.Grid, "the Grid's ambient music plays while nothing else sounds");
+            SaveSoundPreferences(owner.Id, sound => sound with { InterfaceVolume = 30, AmbientVolume = 0 });
+            Require(Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex(SoundPacks.Bus)), AudioPriority.Decibels(30))
+                && AudioServer.GetBusVolumeDb(AudioServer.GetBusIndex(AmbientMusic.Bus)) <= -79, "each category has its own volume");
+            SaveSoundPreferences(owner.Id, _ => SoundPreferences.Default);
+            // The sounds are off by default (Controls); switched on for this check and restored after it.
+            var controls = _controls;
+            ApplyControls(controls with { Sounds = true });
+            _gridSounds!.Enabled = true;
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => _menu is { Closing: false }, "the universal shortcut opens the menu");
+            var before = _gridSounds!.LastCue;
+            await Tap(JoyButton.DpadDown);
+            Require(_gridSounds.LastCue == GridSounds.Cue.Move, $"the universal menu sounds with the active interface's set (was {before}, now {_gridSounds.LastCue})");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is null, "Back closes the universal menu");
+            ShowNotice("R16ErrorNotice", NoticeKind.Error, "Error", "Test", null, null);
+            Require(_gridSounds.LastCue == GridSounds.Cue.Edge, "an important error comes in a window with a discreet sound");
+            Dialog("R16ErrorNotice").Hide();
+            ApplyControls(controls);
+            _gridSounds.Enabled = false;
+            await Frame();
+            foreach (var name in new[] { "R16A", "R16B", "R16C", "R16D" })
+                ShowToast(name, null, name, "", "info");
+            await Frame();
+            await Frame();
+            var cards = Toasts();
+            Require(cards.Count == 3 && cards[^1].Name == "R16D" && cards[^1].Position.Y < cards[0].Position.Y && cards.All(card => card.FocusMode == FocusModeEnum.None),
+                "at most three cards, the newest at the top, never taking the focus");
+            _gameRunning = true;
+            UpdateAudio();
+            Require(Toasts().Count == 0 && ShowToast("R16Game", null, "Game", "", "info") is null && _ambient!.Current is null,
+                "a running game clears the cards, drops new ones and silences the ambient music");
+            _gameRunning = false;
+            UpdateAudio();
+            Require(_ambient!.Current == LauncherInterface.Grid && Toasts().Count == 0, "after the game the ambient music returns and no dropped card appears");
+            UniversalMotion.Navigated(1_000);
+            UniversalMotion.Navigated(1_100);
+            Require(UniversalMotion.Rapid && UniversalMotion.Scaled(0.2, false) == 0.1 && UniversalMotion.Scaled(0.2, true) == 0, "fast navigation halves the animations");
+            UniversalMotion.Navigated(2_000);
+            Require(!UniversalMotion.Rapid, "a pause restores the normal speed");
         }
 
         async Task PressKey(Godot.Key key)
