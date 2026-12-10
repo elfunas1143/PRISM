@@ -258,3 +258,18 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
   - No se ejecutó `-Desktop`.
 - **Capturas** (5, `screenshots/R7/`, arte de prueba, sin red): versiones de la portada, vista ampliada, conjuntos, disco 2, proveedores.
 - **Portable:** `build/portable-e2105f01/ProjectLauncher.exe`.
+
+### R8 · Biblioteca musical de la Cuadrícula (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R8.md](R8.md), sección 12):
+  - biblioteca con estilo propio (D-R8-01): Álbumes, Bandas sonoras, Playlists, Favoritos, Buscar y Estadísticas, con portadas cuadradas y vista de álbum;
+  - barra inferior y reproductor a pantalla completa con los colores de la portada (D-R8-05);
+  - playlists automáticas «Canciones favoritas» y «Descargadas»; imagen propia o mosaico generado;
+  - marcas sin conexión por canción y por álbum; quitar descarga (D-R8-03);
+  - aviso de cambio de canción, versión mínima (D-R8-04);
+  - menú universal: reproductor completo y buscar música;
+  - migración 41 (D-R8-02).
+- **Corregido durante la fase:** la pista de las barras de progreso y volumen no se veía sobre el fondo oscuro, y las indicaciones de botones tapaban el volumen y el tiempo de la barra inferior; la verificación real de YouTube buscaba el menú rápido fuera de la capa de ventanas.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (Music, YouTubeMusic, Metadata, SettingsAndBackup) correctas, con la regresión con mando sin ventana completa; `YouTubeLive.ps1`: música correcta, falla una comprobación de vídeo de la XMB ajena a R8 (P-R8-01). Sin batería completa ni `-Desktop`, por indicación del usuario.
+- **Capturas** (5, `screenshots/R8/`): álbumes, vista de álbum, playlists, reproductor completo, aviso sobre la Cuadrícula.
+- **Portable:** `build/portable-63bda531/ProjectLauncher.exe`.

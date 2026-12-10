@@ -133,7 +133,11 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 ## 6. Música
 
-- **Abrir:** el menú universal (**Música**) o el menú rápido (R3 / F5) abre la sección **Música**. Tiene bandas sonoras, álbumes, listas, favoritos y estadísticas.
+- **Abrir:** el menú universal (**Música**) o el menú rápido (R3 / F5) abre la biblioteca **Música**, con su propio aspecto oscuro. A la izquierda están las secciones Álbumes, Bandas sonoras, Playlists, Favoritos, Buscar y Estadísticas.
+- **Álbumes:** cada álbum se ve como una portada cuadrada con su nombre y artista. Al confirmar se abre con la portada grande y sus canciones; B / Esc vuelve a las portadas.
+- **Reproducir:** la barra de abajo muestra la canción, los controles, el progreso y el volumen. El botón de pantalla completa (o **Reproductor completo** en el menú universal) abre el reproductor grande, con los colores de la portada. La música sigue sonando al volver a los juegos, y cada canción nueva se anuncia unos segundos arriba a la derecha.
+- **Playlists:** «Canciones favoritas» y «Descargadas» se crean y se actualizan solas. Tus playlists pueden llevar una imagen propia; si no, se genera un mosaico con sus portadas.
+- **Sin conexión:** ✓ indica que una canción está en tu equipo y la nube que se escucha en línea. **Quitar descarga** borra el archivo descargado y la canción vuelve a escucharse en línea.
 - **Importar:**
   - desde carpetas locales;
   - desde YouTube y YouTube Music, con enlace de vídeo, lista o álbum. Necesita yt-dlp, que el propio programa descarga y verifica.
@@ -158,7 +162,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
   - **Secciones, por orden:**
     1. Cambiar de interfaz.
     2. Biblioteca de juegos: administrar, importar, metadatos en lote, estadísticas y organización.
-    3. Música: pausar, siguiente, anterior, reproducción actual, bandas sonoras, álbumes, listas y favoritos.
+    3. Música: pausar, siguiente, anterior, reproducción actual, reproductor completo, álbumes, bandas sonoras, listas, favoritos y buscar.
     4. Buscar.
     5. Opciones de interfaz: las de la interfaz activa.
     6. Usuario y configuración: usuarios y perfiles, interfaces, pantalla y accesibilidad, controles, emuladores, metadatos, recursos gráficos, almacenamiento y sistema (respaldo, repetir asistente, acerca de).

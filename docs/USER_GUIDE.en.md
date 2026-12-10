@@ -133,7 +133,11 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ## 6. Music
 
-- **Opening it:** the universal menu (**Music**) or the quick menu (R3 / F5) opens **Music**. It has soundtracks, albums, playlists, favourites and statistics.
+- **Opening it:** the universal menu (**Music**) or the quick menu (R3 / F5) opens the **Music** library, with a dark look of its own. On the left are the sections Albums, Soundtracks, Playlists, Favourites, Search and Statistics.
+- **Albums:** each album is a square cover with its name and artist. Confirm opens it with a large cover and its songs; B / Esc goes back to the covers.
+- **Playing:** the bar at the bottom shows the song, the controls, the progress and the volume. The full-screen button (or **Full player** in the universal menu) opens the large player, in the colours of the cover. The music keeps playing when you go back to the games, and each new song is announced for a few seconds at the top right.
+- **Playlists:** «Favourite songs» and «Downloaded» are created and kept up to date by themselves. Your playlists can have an image of their own; otherwise a mosaic of their covers is made.
+- **Offline:** ✓ means a song is on your computer and the cloud that it plays online. **Remove download** deletes the downloaded file, and the song plays online again.
 - **Importing:**
   - from local folders;
   - from YouTube and YouTube Music, with a video, playlist or album link. This needs yt-dlp, which the program downloads and verifies itself.
@@ -158,7 +162,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Sections, in order:**
     1. Switch interface.
     2. Game library: manage, import, batch metadata, statistics and organisation.
-    3. Music: pause, next, previous, now playing, soundtracks, albums, playlists and favourites.
+    3. Music: pause, next, previous, now playing, full player, albums, soundtracks, playlists, favourites and search.
     4. Search.
     5. Interface options: those of the active interface.
     6. User and settings: users and profiles, interfaces, display and accessibility, controls, emulators, metadata, artwork, storage and system (backup, run setup again, about).

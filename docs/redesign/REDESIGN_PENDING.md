@@ -98,6 +98,13 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R8 (2026-12-10)
+
+- P-R8-01 · `YouTubeLive.ps1`: todas las comprobaciones de música pasan, pero la del tráiler dentro de la XMB falla («the XMB streams the trailer inside its layout»: el marco mide 331×215 y el escenario del vídeo, 23×28). Es ajena a R8 (vídeo de la XMB, R6). Revisar en la fase de vídeos o al revisar R6.
+- P-R8-02 · No se ejecutó `-Desktop` en R8 (instrucción del usuario, D-PLAN-03); la reproducción real se comprobó con `YouTubeLive.ps1`.
+- P-R8-03 · El aviso de canción es la versión mínima; R16 lo completa (cola de avisos, otros tipos).
+- P-R8-04 · El aspecto de la biblioteca (inspirado en Apple Music) lo valida el usuario con las capturas.
+
 ## Planificación R5–R18 (2026-12-09): aclaraciones y contradicciones
 
 Detectadas al desglosar la especificación. No se inventa ninguna decisión: cada una indica cómo se procede mientras el usuario no diga otra cosa.

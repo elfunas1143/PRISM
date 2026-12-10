@@ -384,6 +384,28 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - Límites: agente de usuario genérico y honesto, sin cookies ni credenciales, sin disfrazarse ni reintentar; si Bing bloquea o pide verificación, el proveedor lo dice y se detiene 30 minutos. Solo imágenes HTTPS de servidores públicos.
 - Debe reevaluarse antes de cualquier distribución.
 
+### D-R8-01 · La música tiene su propio estilo (Claude Code, 2026-12-10)
+
+- `StyleScope.Music`: fondo `#121214`, texto `#f5f5f7`, acento `#ff5a6e`, paneles `#1d1d20`. `BeginInterface` acepta un estilo opcional; la biblioteca musical lo usa y deja de heredar el de la Cuadrícula (pendiente de R1).
+
+### D-R8-02 · Migración 41: imagen de playlist y origen de cada canción (Claude Code, 2026-12-10)
+
+- `music_playlists.image` guarda la imagen propia (en el almacén de medios; la limpieza la respeta).
+- `music_tracks.source` guarda el identificador del vídeo de YouTube; se rellena para las canciones en streaming ya importadas.
+- «Descargada» = archivo local con origen conocido (de la canción o del álbum). Las canciones de carpetas locales no cuentan.
+
+### D-R8-03 · Quitar una descarga solo borra archivos propios (Claude Code, 2026-12-10)
+
+- Solo se borra un archivo que esté dentro de la carpeta de descargas del programa y cuyo origen se conozca; la canción vuelve a `youtube:<id>`. Nunca se borra un archivo del usuario fuera de esa carpeta.
+
+### D-R8-04 · Aviso mínimo de cambio de canción (Claude Code, 2026-12-10)
+
+- `ProfilesScreen.Toasts.cs`: tarjeta arriba a la derecha, 5 s, sin foco ni ratón, con fundido (sin él si se reduce el movimiento). No aparece si el reproductor completo está abierto. R16 completará el sistema común de avisos.
+
+### D-R8-05 · Colores del reproductor desde la portada (Claude Code, 2026-12-10)
+
+- `CoverPalette.From`: el fondo sale del color dominante oscurecido; el acento, del color vivo más distinto del dominante, aclarado para leerse. Una portada vacía o transparente da la paleta neutra.
+
 ### D-R7-08 · Bloqueo por juego y procedencia de cada imagen (Claude Code, 2026-12-10)
 
 - Migración 40: `game_artwork_locks` y columnas `source_provider`, `source_image`, `source_label` en `game_media`.
