@@ -102,7 +102,12 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - izquierda y derecha cambian de categoría (plataformas, colecciones y música);
   - arriba y abajo recorren sus elementos.
 - **Presentación:** tras unos segundos en un juego aparece su presentación 3D, con su música si la tiene.
-- **Apariencia:** las ondas, el color y la imagen de fondo se cambian en **Apariencia**.
+- **Menú de opciones (Triángulo / Y):** abre una banda a la derecha. Su primera entrada, **Opciones del juego…**, abre las opciones del juego. Atrás la cierra.
+- **Tema y apariencia…:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas, el fondo, el brillo y una imagen propia.
+- **Logotipos de las categorías…:** descarga los logotipos originales de las plataformas desde Wikimedia Commons (solo para tu instalación), o elige una imagen propia para cada categoría. También aparecen en las placas del Librero.
+- **Sonidos de la XMB…:** activa o desactiva los sonidos y ajusta su volumen. Para usar tus copias de los sonidos originales de PS3, impórtalas desde una carpeta (por ejemplo, `snd_cursor.wav` o `snd_decide.wav`). Si no hay ninguna, se usan sonidos propios.
+- **Jugar:** el icono crece y la pantalla se oscurece mientras el juego se inicia. Al volver, sigue seleccionado el mismo juego.
+- **Icono de descarga:** marca los juegos de tienda que no están instalados.
 
 ## 5. La ficha, la inspección y el manual
 

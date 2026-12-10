@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-09 · Claude Code. **Etapa de rediseño visual: R4 cerrada y aprobada; R5 a R18 planificadas (un `R<n>.md` por fase); R5 (Librero 3D y habitación) implementada y pendiente de la revisión del usuario.** Con «Continúa con la siguiente fase» se avanza por la planificación según el protocolo de [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), sección 2 ter. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-09 · Claude Code. **Etapa de rediseño visual: R4 cerrada y aprobada; R5 a R18 planificadas (un `R<n>.md` por fase); R5 (Librero 3D y habitación) y R6 (XMB de PS3) implementadas y pendientes de la revisión del usuario.** Con «Continúa con la siguiente fase» se avanza por la planificación según el protocolo de [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), sección 2 ter. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
@@ -23,7 +23,14 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Migración 38: pósteres y `shelf_logos`.
   - Capturas: `scripts/PhysicalGallery.ps1 -Set shelf`.
   - Pendientes P-R5-01 a P-R5-04. Portable `build/portable-59af8024/ProjectLauncher.exe`.
-- **Siguiente tarea exacta:** esperar la revisión de R5 por el usuario y aplicar sus correcciones. Con «Continúa con la siguiente fase», empezar R6 (XMB) según [R6.md](redesign/R6.md). **No empezar R6 sin su autorización** («Continúa con la siguiente fase»). Máximo cinco capturas por fase.
+- **Última fase implementada: R6** · XMB de PlayStation 3 ([R6.md](redesign/R6.md), sección 12; resultados en REDESIGN_PROGRESS; licencias en [LICENSING.md](redesign/LICENSING.md)).
+  - Navegación, presentación y lanzamiento: `ProfilesScreen.Xmb.cs`.
+  - Menú lateral (Triángulo) y diálogos: `ProfilesScreen.XmbOptions.cs`.
+  - Tipografía, sonidos, shader de ondas y logotipos en blanco: `XmbKit.cs`.
+  - Núcleo: `PlatformLogos.cs`, `XmbSounds.cs` y temas en `XmbStore.cs`.
+  - Capturas: `scripts/PhysicalGallery.ps1 -Set xmb`.
+  - Pendientes P-R6-01 a P-R6-05. El usuario debe aportar los sonidos originales (P-R6-01). Portable `build/portable-1bd26a3d/ProjectLauncher.exe`.
+- **Siguiente tarea exacta:** esperar la revisión de R5 y R6 por el usuario y aplicar sus correcciones. Con «Continúa con la siguiente fase», empezar R7 según [R7.md](redesign/R7.md). **No empezar R7 sin su autorización.** Máximo cinco capturas por fase.
 - **Recuperación tras interrupciones:** los commits no tienen identidad global de Git; usar `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`. En PowerShell 5.1 no redirigir la salida de error de los scripts (`2>&1`, `*>`) cuando se quiera su código de salida: los avisos de Godot por stderr los convierten en error.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).

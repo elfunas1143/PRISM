@@ -102,7 +102,12 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - left and right change category (platforms, collections and music);
   - up and down browse its items.
 - **Presentation:** after a few seconds on a game, its 3D presentation appears, with its music if it has any.
-- **Appearance:** the waves, colour and background image are set in **Appearance**.
+- **Options menu (Triangle / Y):** opens a band on the right. Its first entry, **Game options…**, opens the game's options. Back closes it.
+- **Theme and appearance…:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave colour, background, brightness and your own image.
+- **Category logos…:** downloads the original platform logos from Wikimedia Commons (for your own installation only), or lets you pick your own image for each category. They also appear on the Shelf's plaques.
+- **XMB sounds…:** turns the sounds on or off and sets their volume. To use your own copies of the original PS3 sounds, import them from a folder (for example `snd_cursor.wav` or `snd_decide.wav`). Without them, the XMB uses its own sounds.
+- **Play:** the icon grows and the screen darkens while the game starts. When you come back, the same game is still selected.
+- **Download icon:** marks store games that are not installed.
 
 ## 5. Details, inspection and manual
 

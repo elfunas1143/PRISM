@@ -20,3 +20,19 @@ La fase 7 ([PHASE_7.md](PHASE_7.md)) completó el resto:
 - Movimiento reducido.
 
 Las categorías de música llegaron con la fase 8. La fase 9 ([PHASE_9.md](PHASE_9.md)) añade la categoría Vídeos: los vídeos de cada juego, con su miniatura, que se reproducen integrados en la zona de presentación o a pantalla completa. Opciones › Vídeos… reproduce los de un juego desde su categoría.
+
+## Rediseño R6 (2026-12-09)
+
+[R6](redesign/R6.md) rehace la XMB para que se parezca a la de PS3:
+
+- **Barra y columna:** la selección queda fija y los elementos se deslizan.
+- **Logotipos:** los originales de las plataformas, mostrados en blanco.
+- **Ondas:** de seda, con el color del mes.
+- **Tipografía:** M PLUS 1p.
+- **Pantalla:** reloj arriba a la derecha, menú lateral con Triángulo e icono de descarga en los juegos no instalados.
+- **Presentación:** a los tres segundos, con el logotipo, la caja girando y los datos del juego.
+- **Sonidos:** los originales que importe el usuario o, sin ellos, sonidos propios.
+- **Lanzamiento:** con animación.
+
+Licencias de los recursos de terceros: [redesign/LICENSING.md](redesign/LICENSING.md).
+

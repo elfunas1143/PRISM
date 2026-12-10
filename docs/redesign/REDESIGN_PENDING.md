@@ -81,6 +81,11 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R5-02 · R5-09: la cámara, la selección y los diálogos siguen en `BuildShelf`. Ya se extrajo la habitación (`ProfilesScreen.ShelfRoom.cs`).
 - P-R5-03 · La luz de ventana proyectada es sutil y solo se aprecia en algunas zonas. El aspecto lo valida el usuario.
 - P-R5-04 · Los logotipos de plataforma no vienen incluidos. Las placas los muestran solo si el usuario los importa («Logotipo del estante…»). Los rellena R6.
+- P-R6-01 · **Usuario:** aportar los sonidos originales de PS3 (archivos `snd_*.wav` u `.ogg`) e importarlos desde Triángulo → «Sonidos de la XMB…». Hasta entonces suenan los tonos propios.
+- P-R6-02 · R6-01: las proporciones, tiempos y colores de los meses son aproximados. Ajustarlos cuando el usuario revise la fase o aporte capturas de PS3.
+- P-R6-03 · R6-12.1: la navegación y la presentación siguen en el cierre de `BuildXmb`. Ya se extrajeron los diálogos, el menú lateral, el kit, los temas, los logotipos y los sonidos.
+- P-R6-04 · El icono de descarga de los juegos no instalados solo se comprueba con su función auxiliar: la regresión no tiene ningún juego de tienda sin instalar en la XMB.
+- P-R6-05 · Antes de publicar, revisar `LICENSING.md`: los logotipos son marcas registradas, Xbox Series usa CC BY-SA, y los sonidos originales no pueden distribuirse.
 
 ## Planificación R5–R18 (2026-12-09): aclaraciones y contradicciones
 

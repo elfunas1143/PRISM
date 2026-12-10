@@ -294,3 +294,42 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 - No se versionan en Git ni se distribuyen. Su origen y las consideraciones de licencia se documentan en `LICENSING.md` (R6), para revisarlas antes de cualquier publicación.
 - El paquete de sonidos del usuario y la reasignación de sonidos se conservan.
 
+### D-R6-01 · Color del mes como tema predeterminado de la XMB (Claude Code, 2026-12-09)
+
+- La XMB cambia de color según el mes, como PS3, y oscurece el fondo de noche. Los doce colores son aproximados.
+- Hay otros tres temas: «Clásico azul», «Oscuro» y «Personalizado». Si un perfil ya tenía colores propios, pasa a «Personalizado» y no los pierde.
+- El brillo de las ondas va de 50 a 150 %.
+
+### D-R6-02 · Logotipos originales en blanco, descargados de Commons a petición (Claude Code, 2026-12-09)
+
+- La barra muestra los logotipos originales en blanco, como los iconos de PS3, sin cambiar su forma:
+  - en un emblema oscuro (Steam) solo se conserva la marca clara;
+  - en un logotipo sobre papel, solo la parte oscura;
+  - un logotipo relleno (Windows) se muestra entero.
+- El programa no incluye ningún logotipo. Se descargan de Wikimedia Commons cuando el usuario lo pide, con su licencia registrada en `PlatformLogos.cs` y `LICENSING.md`.
+- Se guardan en el almacén de logotipos de R5 (`shelf_logos`), así que el Librero también los muestra en sus placas.
+- Commons sirve ahora las miniaturas desde `thumb.wikimedia.org`, que se acepta junto a `upload.wikimedia.org`.
+
+### D-R6-03 · Sonidos originales importados por el usuario (Claude Code, 2026-12-09)
+
+- D-PLAN-02 autoriza los sonidos originales, pero no hay una fuente legítima de la que descargarlos.
+- El usuario los importa desde una carpeta y se reconocen por el nombre que tienen en el firmware (`snd_cursor`, `snd_decide`, etc.).
+- Si falta algún sonido, se usa uno parecido de los importados. Si no hay ninguno, suenan tonos propios sintetizados.
+- Los sonidos de la XMB sustituyen al clic general de la interfaz mientras la XMB está abierta.
+
+### D-R6-04 · Tipografía M PLUS 1p (Claude Code, 2026-12-09)
+
+- Es la fuente libre (OFL 1.1) más parecida a la Rodin de PS3. Se usa en todos los textos de la XMB.
+- Va incrustada en el ensamblado, así que no depende del importador de Godot.
+
+### D-R6-05 · Triángulo abre el menú lateral de PS3 (Claude Code, 2026-12-09)
+
+- En la XMB, Triángulo (y Opciones de la vista) abre una banda a la derecha en lugar de un diálogo.
+- La primera entrada es «Opciones del juego…», que abre la ventana universal de R2. Después vienen tema, sonidos, presentación, logotipos y colecciones.
+- Atrás cierra primero el menú lateral. La regresión recorre este camino.
+
+### D-R6-06 · Lanzamiento inmediato con animación (Claude Code, 2026-12-09)
+
+- El icono crece y la pantalla se oscurece mientras el juego ya se está lanzando; la animación no lo retrasa (como en D-R5-06).
+- Al volver, se conserva la misma selección. Con movimiento reducido no hay animación.
+

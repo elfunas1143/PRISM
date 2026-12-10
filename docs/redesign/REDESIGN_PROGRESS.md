@@ -161,3 +161,44 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
   5. Sala nocturna.
 - **Portable:** `build/portable-59af8024/ProjectLauncher.exe` (su prueba de mando es correcta).
 
+## R6 · Interfaz XMB de PlayStation 3 (2026-12-09, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho:** detalle por tarea en [R6.md](R6.md), sección 12. Decisiones D-R6-01 a D-R6-06; pendientes P-R6-01 a P-R6-05. Licencias en [LICENSING.md](LICENSING.md).
+  - Barra y columna con la selección fija, deslizamiento suave y halo; sin botones ni paneles visibles.
+  - Logotipos originales de 35 plataformas, descargados de Wikimedia Commons a petición y mostrados en blanco (`PlatformLogos.cs`, `XmbKit.WhiteLogo`). Se comparten con las placas del Librero.
+  - Ondas de seda con el color del mes (`XmbKit.WavesShader`, `XmbThemes`) y cuatro temas con brillo.
+  - Tipografía M PLUS 1p (OFL) incrustada.
+  - Reloj arriba a la derecha, icono de descarga y presentación a los 3 s (fondo, logotipo, caja girando, datos y música).
+  - Menú lateral de PS3 con Triángulo (`ProfilesScreen.XmbOptions.cs`).
+  - Sonidos de la XMB: los originales que importe el usuario o tonos propios (`XmbSounds`, `XmbSoundFiles`).
+  - Animación de lanzamiento que no retrasa el juego.
+- **Datos:** sin migración. `xmb_preferences` guarda los campos nuevos (tema, brillo, sonidos y volumen) en su JSON. Si un perfil tenía colores propios, pasa a «Personalizado».
+- **Corregido durante la fase:**
+  - La galería no reconocía el modo `xmb`.
+  - Commons sirve ahora las miniaturas desde `thumb.wikimedia.org` y se acepta ese servidor (prueba nueva).
+  - Los destellos de las ondas se veían como cuadrados.
+  - El logotipo relleno de Windows salía vacío (comprobación nueva en la regresión).
+- **Pruebas (Windows 11, RX 6600):**
+  - `Test.ps1 -Desktop`: 248/248 .NET, con tres pruebas nuevas de la XMB: temas, logotipos y sonidos.
+  - Regresión con mando correcta sin ventana y en ventana real. `CheckXmbR6` comprueba:
+    - el reloj;
+    - que no haya paneles;
+    - la selección fija;
+    - los sonidos;
+    - el icono de descarga;
+    - el lanzamiento;
+    - los temas;
+    - la importación de sonidos;
+    - los logotipos;
+    - el menú lateral.
+  - Windows y WebView2 correctos. Godot sigue cerrándose con 0xC0000409 tras terminar la prueba (fallo conocido).
+- **Capturas** (5, en `screenshots/R6/`, con `scripts/PhysicalGallery.ps1 -Set xmb`; logotipos reales descargados de Commons, 7 de 7):
+  1. Barra y columna (tema del mes).
+  2. Presentación.
+  3. Menú lateral.
+  4. Tema oscuro.
+  5. Lanzamiento (tema clásico).
+
+  Hizo falta repetir la galería: la primera pasada generó por error el conjunto antiguo de R4.1, que se borró, y la segunda tenía los logotipos vacíos. Las capturas que quedan son las cinco definitivas.
+- **Portable:** `build/portable-1bd26a3d/ProjectLauncher.exe` (motor, arranque y prueba de mando correctos).
+
