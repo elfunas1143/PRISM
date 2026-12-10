@@ -388,3 +388,14 @@ R4 cerrada y aprobada por el usuario (D-R4-CIERRE). Las especificaciones de R5 a
 - **Sin hacer en la fase:** P-R17-01 a P-R17-04.
 - **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (GraphicsSettingsTests, SettingsAndBackupTests) 11/11 con la regresión con mando sin ventana completa y la nueva `CheckGraphicsR17`; `Benchmark.ps1` real. Sin batería completa ni `-Desktop`.
 - **Capturas** (5, `screenshots/R17/`). **Portable:** `build/portable-4efb3dac/ProjectLauncher.exe`.
+
+### R18 · Pruebas finales y correcciones visuales (2026-12-10, Claude Code) · implementada, pendiente de la revisión del usuario
+
+- **Hecho** (detalle en [R18.md](R18.md), sección 12):
+  - explorador de archivos propio con mando, teclado y ratón en lugar de los selectores de Godot (respaldos, biblioteca, avatar); Atrás sube un nivel; guardar confirma antes de reemplazar (D-R18-01);
+  - Librero vacío con la habitación entera; ruta larga legible; cero avisos del compilador;
+  - revisión visual por elemento, tabla de la auditoría R0 fila por fila (47 filas, ninguna perdida), clasificación de pruebas con la lista de comprobación física del usuario y relación final de pendientes (P-R18-01 a P-R18-07);
+  - investigación de 0xC0000409: el mismo fallo de `amdxx64.dll` aparece en el proceso de pruebas .NET sin Godot; arranques reales limpios con Vulkan y D3D12; LibVLC descartado por experimento.
+- **Corregido durante la fase:** Atrás cerraba el explorador en lugar de subir de carpeta; la regresión de R15 contaba el botón nuevo como avatar.
+- **Pruebas (D-PLAN-03):** `Test.ps1 -Filter` (FileBrowsingTests, MetadataTests, SettingsAndBackupTests, ProfileStoreTests) 33/33 con la regresión con mando sin ventana completa y `CheckFileBrowserR18`; VideoTests 36/36, ResourceStoreTests 13/13 y MusicTests 47/47 sin mando; 6 arranques reales con ventana. **Sin** `-Desktop`, batería completa, `InstallerTest.ps1`, `YouTubeLive.ps1` ni `Benchmark.ps1` (P-R18-02).
+- **Capturas** (5, `screenshots/R18/`). **Portable:** `build/portable-391b7270/ProjectLauncher.exe`.

@@ -98,6 +98,18 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 - P-R7-07 · La dirección de la página de cada juego en LaunchBox (`/games/dbid/<id>`) no está verificada contra la web; solo se usa para «Ver origen».
 - P-R7-08 · La regresión comprueba los conjuntos con un conjunto simulado; con la base real solo lo comprueba `ProvidersLive.ps1` (búsqueda de piezas), no la aplicación de un conjunto real.
 
+## R18 (2026-12-10) · relación final de pendientes no resueltos
+
+Resueltos en R18: P-R12-01, P-R13-01, P-R14-03 y P-R15-01 (explorador de archivos propio) y P-R16-02 (Librero vacío).
+
+- P-R18-01 · **0xC0000409 (P-R0-05) sigue abierto, externo.** Mismo desplazamiento de `amdxx64.dll` también en `testhost.exe` (sin Godot); arranques y cierres reales limpios con Vulkan y D3D12. Detalle en [R18.md](R18.md), «0xC0000409». Validar con otro controlador AMD u otra GPU.
+- P-R18-02 · No se ejecutaron `Test.ps1 -Desktop`, la batería .NET completa, `InstallerTest.ps1`, `YouTubeLive.ps1` ni `Benchmark.ps1` (D-PLAN-03: solo si el usuario lo pide, aunque R18 §11 las liste). Son la verificación final antes de dar el rediseño por cerrado.
+- P-R18-03 · Decisiones de diseño que esperan al usuario (no se cambiaron por no estar especificadas): columnas vacías en horizontal con pocos juegos y hueco al archivar en carpeta (P-R3-03, P-R3-04), ventanas internas de la Cuadrícula con formularios universales (P-R3-05), vista de lista o cuadrícula de la biblioteca solo durante la sesión (P-R13-04), historial de descargas (P-R14-01), fecha de cada escucha (P-R14-02).
+- P-R18-04 · Pulido pendiente de su revisión visual: proporciones y aspecto de R5 a R17 (P-R6-02, P-R7-05, P-R8-04, P-R9-01, P-R9-03, P-R10-01, P-R11-01, P-R13-03, P-R14-04, P-R15-04, P-R16-03, P-R17-04), resaltado 3D del tutorial (P-R15-02), pantallas internas con el formulario anterior (P-R12-02, P-R13-02).
+- P-R18-05 · Técnicos abiertos: fotograma aislado del Librero con 5000 juegos (P-R17-01), objetos de Godot residuales (P-R17-02), bloqueo único en ventana real (P-R2-06), escalado de piezas fijas (P-R1-04).
+- P-R18-06 · Hardware y entorno (lista de comprobación del usuario en R18.md): mando físico, monitores mayores y televisor, Windows 10, otras GPU, Narrador o NVDA, emulador real, juego de tienda no instalado, unidad exFAT.
+- P-R18-07 · Bloqueados por credenciales o publicación (sin cambios): tiendas y catálogos, metadatos con clave, SteamGridDB y Discogs (P-R7-01), ScreenScraper (P-R7-02), actualizaciones, licencias antes de distribuir (P-R6-05, YouTube y Bing).
+
 ## R17 (2026-12-10)
 
 - P-R17-01 · El Librero con 5000 juegos tiene un fotograma aislado de unos 270 ms al bajar de estante y un p95 de 25 ms navegando (igual que antes de R17); falta localizarlo (probablemente la reconstrucción del estante o la caja flotante).
@@ -108,12 +120,12 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 ## R16 (2026-12-10)
 
 - P-R16-01 · El sonido real, la música ambiental y los fundidos no se han comprobado en una ventana real (`-Desktop` no se ejecutó en la fase); validar al escuchar el portable.
-- P-R16-02 · En el Librero vacío la cámara queda cerca del mueble vacío; ajustar el encuadre del caso vacío.
+- ~~P-R16-02 · Encuadre del Librero vacío~~ · resuelta en R18: muestra la habitación entera (captura r18-05).
 - P-R16-03 · La música ambiental y los sonidos son aproximaciones propias a las referencias (PS3, PSP, DS); validar con la revisión del usuario.
 
 ## R15 (2026-12-10)
 
-- P-R15-01 · La imagen propia del avatar se elige escribiendo su ruta: falta el explorador de archivos propio (P-R13-01).
+- ~~P-R15-01 · La imagen propia del avatar se elige escribiendo su ruta~~ · resuelta en R18: botón «Explorar…» con el explorador propio.
 - P-R15-02 · En el Librero y la XMB el tutorial resalta el título del elemento seleccionado, no el objeto 3D.
 - P-R15-03 · No hay descarga de avatares desde ningún servicio (no especificada); si se quiere, es una ampliación.
 - P-R15-04 · El aspecto del selector, del asistente y del tutorial es aproximado a las referencias (PS4/PS5); validar con la revisión del usuario.
@@ -122,19 +134,19 @@ Detalle en [REDESIGN_AUDIT.md](REDESIGN_AUDIT.md), «Refactorización necesaria 
 
 - P-R14-01 · Las descargas completadas no se guardan entre sesiones (D-R14-02).
 - P-R14-02 · La música no guarda la fecha de cada escucha; una gráfica mensual de música exigiría registrarla desde ahora (decisión del usuario).
-- P-R14-03 · P-R13-01 sigue: los dos selectores de archivos de Godot (respaldo y archivo de la biblioteca) no se sustituyeron en esta fase.
+- ~~P-R14-03~~ · resuelta en R18 (explorador propio). Era: P-R13-01 sigue: los dos selectores de archivos de Godot (respaldo y archivo de la biblioteca) no se sustituyeron en esta fase.
 - P-R14-04 · Las gráficas son aproximadas a las referencias (PS5, Windows, resúmenes anuales); validar el aspecto con la revisión del usuario.
 
 ## R13 (2026-12-10)
 
-- P-R13-01 · Los dos selectores de archivos de Godot (P-R12-01) siguen: no se hizo el explorador de archivos propio con mando. Se propone para R14 (almacenamiento).
+- ~~P-R13-01~~ · resuelta en R18 (explorador propio). Era: los dos selectores de archivos de Godot (P-R12-01) siguen: no se hizo el explorador de archivos propio con mando. Se propone para R14 (almacenamiento).
 - P-R13-02 · La edición y la revisión de metadatos en lote conservan su pantalla anterior, sin el estilo universal; también las pantallas de importación y de edición del título.
 - P-R13-03 · La caja 3D de la ficha se ve algo pequeña en su panel; ajustar el encuadre con la revisión del usuario.
 - P-R13-04 · La vista de lista o cuadrícula de la biblioteca no se guarda entre sesiones.
 
 ## R12 (2026-12-10)
 
-- P-R12-01 · Quedan dos selectores de archivos de Godot (`FileDialog`): exportar o importar un respaldo y elegir un archivo en la biblioteca. Sustituirlos exige un explorador de archivos propio con mando; se propone para R13 (gestión de biblioteca).
+- ~~P-R12-01~~ · resuelta en R18 (explorador propio `ShowFileBrowser`). Era: quedan dos selectores de archivos de Godot (`FileDialog`): exportar o importar un respaldo y elegir un archivo en la biblioteca. Sustituirlos exige un explorador de archivos propio con mando; se propone para R13 (gestión de biblioteca).
 - P-R12-02 · El contenido de las pantallas de Controles, Emuladores, Almacenamiento, Respaldo y Acerca de sigue siendo el formulario anterior (P-R2-04); ya se abren y vuelven desde Ajustes. Su rediseño: R13 y R14.
 - P-R12-03 · La galería de capturas de R2 (`r2-06-settings`) mostraba la página de ajustes del menú, que ya no existe; no se regeneró.
 

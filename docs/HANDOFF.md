@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo sin el historial de la conversación. Actualizar tras cada bloque significativo. El detalle histórico está en [PROGRESS](PROGRESS.md), las decisiones en [DECISIONS](DECISIONS.md) y los bloqueos en [TECHNICAL_PENDING](TECHNICAL_PENDING.md).
 
-Última actualización: 2026-12-10 · Claude Code. **Etapa de rediseño visual: R4 cerrada y aprobada; R5 a R18 planificadas (un `R<n>.md` por fase); R5 (Librero 3D y habitación), R6 (XMB de PS3), R7 (administrador de recursos), R8 (biblioteca musical) y R9 (vinilos y tornamesa) implementadas y pendientes de la revisión del usuario.** Con «Continúa con la siguiente fase» se avanza por la planificación según el protocolo de [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), sección 2 ter. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
+Última actualización: 2026-12-10 · Claude Code. **Etapa de rediseño visual: R0–R4 cerradas y aprobadas; R5 a R18 implementadas y pendientes de la revisión del usuario (R18, pruebas finales, terminada el 2026-12-10).** Con «Continúa con la siguiente fase» se avanza según el protocolo de [REDESIGN_MASTER](redesign/REDESIGN_MASTER.md), sección 2 ter; ya no quedan fases por implementar. Las fases originales 0–12 están cerradas (ver más abajo su estado final).
 
 ## Situación (rediseño)
 
@@ -73,7 +73,11 @@ Estado vivo para retomar el trabajo sin el historial de la conversación. Actual
   - Código: `ProfilesScreen.Graphics.cs` (`InitializeGraphics`, `ApplyGraphics`, `ApplyGraphicsTo` vía `SceneTree.NodeAdded`, `WantShadow`/`WantOcclusion` para el Librero, `CurrentGraphics` estático), Librero `Art`/`AttachArt` asíncronos, filas `Graphics*` y `StorageCacheLimit` en Ajustes, `GraphicsQuality` en los ajustes rápidos. Núcleo: `GraphicsSettings.cs` (`GraphicsPreferences`, tabla `graphics_preferences`), `PresentationCache.Trim`.
   - Pruebas: `GraphicsSettingsTests`; en la regresión, `CheckGraphicsR17`. Medición: `scripts/Benchmark.ps1 -Quality High|Low|…` (informes `build/benchmark-<juegos>-<calidad>.json`; línea base en `build/r17-baseline/`). Capturas: `scripts/PhysicalGallery.ps1 -Set graphics`.
   - Pendientes P-R17-01 a P-R17-04. Portable `build/portable-4efb3dac/ProjectLauncher.exe`.
-- **Siguiente tarea exacta:** esperar la revisión de R5 a R17 por el usuario y aplicar sus correcciones. Con «Continúa con la siguiente fase», empezar R18 según [R18.md](redesign/R18.md) (pruebas finales: ahí sí corresponden la batería completa y `-Desktop`). **No empezar R18 sin su autorización.** Máximo cinco capturas por fase; solo las pruebas de la fase (D-PLAN-03).
+- **Última fase implementada: R18** · pruebas finales y correcciones visuales ([R18.md](redesign/R18.md), sección 12: revisión visual, tabla de la auditoría R0, 0xC0000409, clasificación de pruebas y lista de comprobación física).
+  - Código: `ProfilesScreen.FileBrowser.cs` (`ShowFileBrowser`, explorador propio no emergente, D-R18-01) y `FileBrowsing.cs` (núcleo); lo usan `BrowseBackup`, `SelectPath` y el selector de avatar. Librero vacío encuadrado en `ProfilesScreen.Shelf.cs`.
+  - Pruebas: `FileBrowsingTests`; en la regresión, `CheckFileBrowserR18`. Capturas: `scripts/PhysicalGallery.ps1 -Set final`.
+  - Pendientes finales P-R18-01 a P-R18-07. Portable `build/portable-391b7270/ProjectLauncher.exe`.
+- **Siguiente tarea exacta:** esperar la revisión del usuario de R5 a R18 y aplicar sus correcciones. Si lo pide, ejecutar la verificación final que no se hizo (P-R18-02): `Test.ps1 -Desktop`, la batería .NET completa, `InstallerTest.ps1`, `YouTubeLive.ps1` y `Benchmark.ps1`. Máximo cinco capturas por fase; solo las pruebas de lo tocado (D-PLAN-03).
 - **Recuperación tras interrupciones:** los commits no tienen identidad global de Git; usar `git -c user.name="Project Launcher" -c user.email="project-launcher@local.invalid" commit …`. En PowerShell 5.1 no redirigir la salida de error de los scripts (`2>&1`, `*>`) cuando se quiera su código de salida: los avisos de Godot por stderr los convierten en error.
 - **Datos reales del usuario:**
   - Viven en **`user-data/`**, en la raíz del repositorio y fuera de Git. Todas las compilaciones de `build/` la usan (`DataLocations`, marcador `.project-launcher-dev-root`).

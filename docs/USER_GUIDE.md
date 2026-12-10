@@ -232,6 +232,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 - **Dónde están tus datos:** el instalador y el portable guardan los datos en la carpeta `data`, junto al ejecutable. Las compilaciones de desarrollo del repositorio usan la carpeta común `user-data` de su raíz.
 
 - **Respaldo y restablecimiento:** exporta e importa una copia de tus datos, que incluye los perfiles, la biblioteca, la música, los paquetes y los ajustes.
+- **Elegir archivos y carpetas:** el botón «Explorar…» de los respaldos, de la biblioteca (ejecutables, ROM y carpetas) y de la imagen del avatar abre el explorador del launcher, que se usa igual con mando, teclado y ratón. Confirmar entra en una carpeta o elige el archivo; Atrás sube un nivel y, desde las unidades, cierra. Solo se muestran los archivos del tipo pedido. Al guardar un respaldo escribes el nombre (también con el teclado en pantalla) y, si ya existe, se pide pulsar otra vez para reemplazarlo.
 - **Almacenamiento:** una barra muestra lo que ocupa cada tipo de contenido (carátulas, discos y manuales, imágenes, música, vídeos y cachés) y una lista los recursos que más ocupan; Confirmar abre ese juego en su pestaña Recursos. También vacía la caché y comprime los recursos.
 - **Descargas:** tarjetas agrupadas en En curso, Pendientes, Con error y Completadas, con progreso, velocidad y tiempo restante. Desde ahí se descarga ahora, se reintenta, se cancela (también la música y los vídeos de YouTube) y se quitan las completadas.
 

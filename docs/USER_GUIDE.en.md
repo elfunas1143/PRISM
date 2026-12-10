@@ -232,6 +232,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Where your data lives:** the installer and the portable keep data in the `data` folder next to the program. Development builds from the repository use the shared `user-data` folder at its root.
 
 - **Backup and reset:** exports and imports a copy of your data, including profiles, library, music, packages and settings.
+- **Choosing files and folders:** the «Browse…» button of backups, of the library (programs, ROMs and folders) and of the avatar picture opens the launcher's file browser, used the same way with a controller, keyboard and mouse. Confirm enters a folder or chooses the file; Back goes up one level and, from the drives, closes. Only files of the requested type are listed. When saving a backup you type the name (also with the on-screen keyboard) and, if it already exists, you press again to replace it.
 - **Storage:** a bar shows what each content type takes (covers, discs and manuals, images, music, videos and caches) and a list shows the largest resources; Confirm opens that game on its Resources tab. It also clears the cache and compresses resources.
 - **Downloads:** cards grouped as In progress, Pending, Failed and Finished, with progress, speed and time left. Download now, retry, cancel (YouTube music and videos too) and clear the finished ones there.
 

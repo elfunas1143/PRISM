@@ -34,7 +34,7 @@ Etapa iniciada el 2026-12-08, independiente de las fases originales 0–12 ([ROA
 | R15 | Perfiles, asistente y tutoriales | Implementada, pendiente de la revisión del usuario | [R15.md](R15.md) |
 | R16 | Animaciones, sonidos y notificaciones | Implementada, pendiente de la revisión del usuario | [R16.md](R16.md) |
 | R17 | Calidad gráfica y optimización | Implementada, pendiente de la revisión del usuario | [R17.md](R17.md) |
-| R18 | Pruebas finales y correcciones visuales | Pendiente (planificada) | [R18.md](R18.md) |
+| R18 | Pruebas finales y correcciones visuales | Implementada, pendiente de la revisión del usuario | [R18.md](R18.md) |
 
 ## Preparación técnica asociada a cada fase (propuesta de R0)
 

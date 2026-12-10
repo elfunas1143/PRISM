@@ -544,3 +544,14 @@ El usuario aprobó los resultados de R4.2 (PlayStation 1 y el resto de consolas)
 
 - El logotipo es una animación de ≈1,5 s encima de la primera pantalla, que se construye a la vez; nunca se espera a la carga. Las notificaciones son de la sesión: hasta tres, 5 s, y las que llegan durante un juego se descartan.
 
+### D-R18-01 · Explorador de archivos propio, no emergente (Claude Code, 2026-12-10)
+
+- Sustituye a todos los `FileDialog` de Godot. Es una ventana universal, pero no emergente (`PopupWindow = false`, como las ventanas a pantalla completa), porque una ventana emergente de Godot se cierra sola con Atrás antes de que la ventana reciba la pulsación, y Atrás debe subir un nivel. Guardar sobre un archivo existente pide una segunda pulsación; la ruta se acorta por el principio para que se lea la carpeta actual.
+
+### D-R18-02 · Pruebas de R18 según D-PLAN-03 (Claude Code, 2026-12-10)
+
+- R18 §11 lista `-Desktop`, la batería completa y los scripts reales, pero AGENTS.md (recordatorio del usuario del 2026-12-10) manda que en las fases R solo se ejecuten si el usuario lo pide. Se ejecutaron las pruebas de lo tocado y las comprobaciones del portable; las demás quedan como P-R18-02, a la espera de su indicación.
+
+### D-R18-03 · Los cambios de diseño no especificados se dejan al usuario (Claude Code, 2026-12-10)
+
+- Las correcciones de R18 se limitan a fallos claros (explorador, Librero vacío, avisos). Los pendientes que cambian un comportamiento acordado o necesitan datos nuevos (P-R3-03, P-R3-04, P-R3-05, P-R13-04, P-R14-01, P-R14-02) se presentan al usuario en P-R18-03, sin cambiarlos.
