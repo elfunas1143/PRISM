@@ -350,6 +350,154 @@ public sealed class YouTubeMusicTests : IDisposable
         public void Report(T value) => report(value);
     }
 
+    // ---- Soundtracks by game and console, music search, game suggestions -----------------------------------------
+
+    [Fact]
+    public async Task TheConsoleIsSearchedTooAndListsNamingItRankHigher()
+    {
+        Assert.Equal("PlayStation 2", SoundtrackPlatforms.QueryName("PlayStation 2"));
+        Assert.Equal("", SoundtrackPlatforms.QueryName("PC"));
+        Assert.Equal("", SoundtrackPlatforms.QueryName("Microsoft Windows"));
+        Assert.Equal("", SoundtrackPlatforms.QueryName(""));
+        Assert.True(SoundtrackPlatforms.Matches("Persona 5 OST (PS3)", "PlayStation 3"));
+        Assert.True(SoundtrackPlatforms.Matches("Persona 5 PlayStation 3 Soundtrack", "PS3"));
+        Assert.False(SoundtrackPlatforms.Matches("Castlevania Game Boy Advance soundtrack", "PlayStation 2"));
+        Assert.Null(SoundtrackPlatforms.Matches("Persona 5 Original Soundtrack", "PlayStation 3"));
+        // Words that are also consoles' nicknames are not read as consoles.
+        Assert.Null(SoundtrackPlatforms.Matches("Switch on the lights OST", "PlayStation 3"));
+
+        var backend = SearchBackend();
+        var found = await new SoundtrackSearch([new YouTubeSoundtrackProvider(backend)]).SearchAsync("Chrono Trigger original soundtrack", "Chrono Trigger", platform: "SNES");
+        Assert.Contains(backend.Lists, url => url.Contains("Chrono%20Trigger%20SNES%20OST", StringComparison.Ordinal));
+        Assert.Equal(3, found.Count);
+        Assert.Equal(found.Count, found.Select(candidate => candidate.Url).Distinct().Count());
+        // Both searches list the same two albums; each is read only once.
+        Assert.Equal(2, backend.Reads);
+
+        var plain = new SoundtrackCandidate("https://www.youtube.com/playlist?list=PLplain00001", "Chrono Trigger OST", "", SoundtrackSource.YouTubePlaylist, null);
+        var same = plain with { Url = "https://www.youtube.com/playlist?list=PLsnes000001", Title = "Chrono Trigger OST (SNES)" };
+        var other = plain with { Url = "https://www.youtube.com/playlist?list=PLds00000001", Title = "Chrono Trigger OST (Nintendo DS)" };
+        Assert.True(SoundtrackSearch.Score(same, "Chrono Trigger", "SNES") > SoundtrackSearch.Score(plain, "Chrono Trigger", "SNES"));
+        Assert.True(SoundtrackSearch.Score(plain, "Chrono Trigger", "SNES") > SoundtrackSearch.Score(other, "Chrono Trigger", "SNES"));
+        Assert.Equal(SoundtrackSearch.Score(same, "Chrono Trigger"), SoundtrackSearch.Score(other, "Chrono Trigger"));
+    }
+
+    [Fact]
+    public async Task MusicIsSearchedBySongAlbumOrArtistWithAlbumsFirst()
+    {
+        var backend = SearchBackend();
+        var found = await new SoundtrackSearch([new YouTubeSoundtrackProvider(backend)]).SearchMusicAsync("Yasunori Mitsuda");
+        Assert.Equal(3, found.Count);
+        Assert.Equal((SoundtrackSource.YouTubeMusicAlbum, true), (found[0].Source, found[0].Official));
+        Assert.Single(backend.Lists, url => url.StartsWith("https://music.youtube.com/search?q=Yasunori%20Mitsuda", StringComparison.Ordinal));
+        await Assert.ThrowsAsync<ArgumentException>(() => new SoundtrackSearch([new YouTubeSoundtrackProvider(SearchBackend())]).SearchMusicAsync(" "));
+    }
+
+    private const string WikidataSearch = """
+        {"search": [
+          {"id": "Q15225985", "label": "Persona 5", "description": "videojuego de 2016"},
+          {"id": "Q119857452", "label": "Persona 5", "description": "video game series"},
+          {"id": "Q48569833", "label": "Persona 5: The Animation", "description": "Serie de anime."},
+          {"id": "Q63385672", "label": "Persona 5 Royal", "description": "videojuego de 2020, versión mejorada de Persona 5"},
+          {"id": "Q15225985", "label": "Persona 5 (again)"},
+          {"id": "P31", "label": "not an item"}]}
+        """;
+    private const string WikidataPlatformStatements = """
+        {"P400": [
+          {"rank": "normal", "property": {"id": "P400"}, "value": {"type": "value", "content": "Q5014725"}},
+          {"rank": "deprecated", "property": {"id": "P400"}, "value": {"type": "value", "content": "Q8079"}},
+          {"rank": "normal", "property": {"id": "P400"}, "value": {"type": "somevalue"}},
+          {"rank": "normal", "property": {"id": "P400"}, "value": {"type": "value", "content": "Q1406"}},
+          {"rank": "preferred", "property": {"id": "P400"}, "value": {"type": "value", "content": "Q5014725"}}]}
+        """;
+    private const string WikidataLabels = """
+        {"entities": {
+          "Q5014725": {"labels": {"es": {"value": "PlayStation 4"}, "mul": {"value": "PlayStation 4"}}},
+          "Q1406": {"labels": {"mul": {"value": "Microsoft Windows"}}},
+          "Q10683": {"labels": {"en": {"value": "PlayStation 3"}}},
+          "Q14116": {"labels": {"es": {"value": "macOS"}}},
+          "Q999": {"labels": {}}}}
+        """;
+
+    [Fact]
+    public void GameSuggestionsComeOncePerConsoleInTheSearchOrder()
+    {
+        var items = WikidataGameReleases.ParseSearch(WikidataSearch);
+        Assert.Equal(["Q15225985", "Q119857452", "Q48569833", "Q63385672"], items.Select(item => item.Id).ToArray());
+        // Series, franchises and anime are not games; results without a description are checked by their platforms.
+        Assert.Equal(["Q15225985", "Q63385672"], items.Where(item => WikidataGameReleases.MayBeGame(item.Description)).Select(item => item.Id).ToArray());
+        Assert.True(WikidataGameReleases.MayBeGame(""));
+        Assert.Equal(["Q5014725", "Q1406"], WikidataGameReleases.ParsePlatformIds(WikidataPlatformStatements).ToArray());
+        Assert.Empty(WikidataGameReleases.ParsePlatformIds("{}"));
+        var names = WikidataGameReleases.ParseLabels(WikidataLabels, "es");
+        Assert.Equal(("PlayStation 4", "Microsoft Windows", "PlayStation 3"), (names["Q5014725"], names["Q1406"], names["Q10683"]));
+        Assert.False(names.ContainsKey("Q999"));
+        Assert.Equal(("2016", "2020", ""), (WikidataGameReleases.YearOf("videojuego de 2016"), WikidataGameReleases.YearOf("2020 video game, remake of a 1996 one"),
+            WikidataGameReleases.YearOf("game")));
+
+        var games = items.Where(item => WikidataGameReleases.MayBeGame(item.Description)).ToArray();
+        var platforms = new Dictionary<string, IReadOnlyList<string>>
+        {
+            ["Q15225985"] = ["Q10683", "Q5014725"],
+            ["Q63385672"] = ["Q5014725", "Q1406", "Q14116", "Q999"]
+        };
+        var releases = WikidataGameReleases.Releases(games, platforms, names);
+        // The unnamed platform is dropped and the PC's systems become one «PC».
+        Assert.Equal(["Persona 5 · PlayStation 3 · 2016", "Persona 5 · PlayStation 4 · 2016", "Persona 5 Royal · PlayStation 4 · 2020", "Persona 5 Royal · PC · 2020"],
+            releases.Select(release => $"{release.Title} · {release.Platform} · {release.Year}").ToArray());
+        Assert.Empty(WikidataGameReleases.Releases(games, new Dictionary<string, IReadOnlyList<string>>(), names));
+        Assert.Empty(WikidataGameReleases.ParseSearch("""{"error": "x"}"""));
+    }
+
+    [Fact]
+    public void SoundtracksRememberTheirGameAndConsole()
+    {
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "games.sqlite"));
+        MusicAlbumProposal Proposal(string list, string title, string? game, string? platform) => new($"https://www.youtube.com/playlist?list={list}", title, "Composer", "", "",
+            MusicKind.Game, [new MusicTrackProposal($"youtube:{list[..11]}", "Theme", "", 1, 1, 1000)], null, null, null, null, GameTitle: game, GamePlatform: platform);
+        long ps2 = database.Music.Import(Proposal("PLps2versionaa", "Game OST (PS2)", "Shadow Hearts", "PlayStation 2"), MusicKind.Game);
+        long gb = database.Music.Import(Proposal("PLgbversionbbb", "Game OST (GB)", "SHADOW HEARTS", "Game Boy"), MusicKind.Game);
+        long plain = database.Music.Import(Proposal("PLnogamecccccc", "Some OST", null, "Ignored"), MusicKind.Game);
+        Assert.Equal(("Shadow Hearts", "PlayStation 2"), (database.Music.Album(ps2)!.GameTitle, database.Music.Album(ps2)!.GamePlatform));
+        Assert.Equal(database.Music.Album(ps2)!.GameKey, database.Music.Album(gb)!.GameKey);
+        Assert.Equal((null, null), (database.Music.Album(plain)!.GameTitle, database.Music.Album(plain)!.GamePlatform));
+
+        // Importing the same list again without a game keeps the game it had; the editor can change or clear it.
+        Assert.Equal(ps2, database.Music.Import(Proposal("PLps2versionaa", "Game OST (PS2)", null, null), MusicKind.Game));
+        Assert.Equal("Shadow Hearts", database.Music.Album(ps2)!.GameTitle);
+        database.Music.SetGame(gb, "  ", "Game Boy");
+        Assert.Equal((null, null), (database.Music.Album(gb)!.GameTitle, database.Music.Album(gb)!.GamePlatform));
+        database.Music.SetGame(gb, "Shadow Hearts", " ");
+        Assert.Equal(("Shadow Hearts", null), (database.Music.Album(gb)!.GameTitle, database.Music.Album(gb)!.GamePlatform));
+        Assert.Null(MusicStore.GameKey("  "));
+    }
+
+    [Fact]
+    public void SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform()
+    {
+        string path = Path.Combine(_temp.FullName, "older.sqlite");
+        {
+            using var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=True");
+            connection.Open();
+            using (var transaction = connection.BeginTransaction(deferred: false))
+            {
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 1);
+                transaction.Commit();
+            }
+            using var rows = new Microsoft.Data.Sqlite.SqliteCommand("""
+                INSERT INTO games(id, source, location, location_key, title, title_key, platform, platform_key, edition, edition_key)
+                    VALUES(7, 2, 'C:/sh.iso', 'c:/sh.iso', 'Shadow Hearts', 'shadow hearts', 'PlayStation 2', 'playstation2', '', '');
+                INSERT INTO music_albums(id, title, kind, added) VALUES(1, 'Linked OST', 0, 1), (2, 'Lonely OST', 0, 1), (3, 'Linked album', 5, 1);
+                INSERT INTO game_soundtracks(game_id, album_id, added) VALUES(7, 1, 1), (7, 3, 1);
+                """, connection);
+            rows.ExecuteNonQuery();
+        }
+        var database = new LauncherDatabase(path);
+        Assert.Equal(("Shadow Hearts", "PlayStation 2"), (database.Music.Album(1)!.GameTitle, database.Music.Album(1)!.GamePlatform));
+        Assert.Null(database.Music.Album(2)!.GameTitle);
+        Assert.Null(database.Music.Album(3)!.GameTitle);
+    }
+
     private sealed class FakeBackend(string json) : IYouTubeBackend
     {
         public int Resolved, Downloads;
@@ -368,9 +516,12 @@ public sealed class YouTubeMusicTests : IDisposable
             return Task.FromResult(Pages.TryGetValue(url, out string? page) ? page : json);
         }
 
+        public List<string> Lists { get; } = [];
+
         public Task<string> ListAsync(string url, int limit, CancellationToken cancellation)
         {
             cancellation.ThrowIfCancellationRequested();
+            Lists.Add(url);
             if (Offline)
                 throw new YouTubeException("ERROR: Unable to download API page: [Errno 11001] getaddrinfo failed");
             foreach (var (prefix, page) in Pages)

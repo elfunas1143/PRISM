@@ -483,6 +483,7 @@ public partial class ProfilesScreen
             await CheckYouTubeMusic();
             await CheckShelf();
             await CheckGameSoundtracks();
+            await CheckYouTubeImportChoices();
             await CheckResourceManagerR7();
             await CheckVideos();
             await CheckWindowsIntegration();
@@ -2506,13 +2507,19 @@ public partial class ProfilesScreen
             var fromYouTube = FindChildrenIn<Button>(import).Single(button => button.Name == "MusicImportYouTube");
             fromYouTube.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            var dialog = Dialog("MusicYouTubeDialog");
+            var choice = Dialog("MusicYouTubeDialog");
+            var soundtracksChoice = FindChildrenIn<Button>(choice).Single(button => button.Name == "MusicYouTubeSoundtracks");
+            Require(soundtracksChoice.HasFocus() && FindChildrenIn<Button>(choice).Any(button => button.Name == "MusicYouTubeMusic")
+                && !FindChildrenIn<Button>(choice).Single(button => button.Name == "MusicYouTubeInstall").Visible,
+                "the YouTube import offers soundtracks or music first");
+            FindChildrenIn<Button>(choice).Single(button => button.Name == "MusicYouTubeLinkOpen").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var dialog = Dialog("MusicYouTubeLinkDialog");
             var link = FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "MusicYouTubeLink");
-            Require(link.HasFocus() && !FindChildrenIn<Button>(dialog).Single(button => button.Name == "MusicYouTubeInstall").Visible,
-                "the YouTube import opens on the link field");
+            Require(link.HasFocus(), "a link can still be pasted");
             link.Text = "https://example.com/not-youtube";
             await Apply(dialog);
-            Require(FindChildrenIn<Label>(dialog).Single(label => label.Name == "MusicYouTubeStatus").Text.Length > 0 && dialog.Visible,
+            Require(FindChildrenIn<Label>(dialog).Single(label => label.Name == "MusicYouTubeLinkStatus").Text.Length > 0 && dialog.Visible,
                 "a link that is not from YouTube is explained and the dialog stays");
             link.Text = "https://music.youtube.com/playlist?list=OLAK5uy_smokeplaylist01";
             await Apply(dialog);
@@ -2708,6 +2715,151 @@ public partial class ProfilesScreen
                 _database.Music.DeleteAlbum(album.Id);
             YouTubeBackendOverride = null;
             SoundtrackSearchOverride = null;
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        // Import from YouTube: a library game's soundtrack, another game's soundtrack once per console (both versions
+        // share a card and the album moves between them), and music for Albums. No network: fakes answer like yt-dlp and Wikidata.
+        async Task CheckYouTubeImportChoices()
+        {
+            var profile = _store.GetActiveProfile()!;
+            string tone = Path.Combine(_dataDirectory, "MusicFixture", "youtube-tone.wav");
+            var fake = new SmokeYouTube(tone, MusicCover(Colors.Orange).SavePngToBuffer());
+            YouTubeBackendOverride = fake;
+            SoundtrackSearchOverride = new SoundtrackSearch([new YouTubeSoundtrackProvider(fake)]);
+            GameReleaseFinderOverride = new SmokeGameReleases();
+            var before = _database.Music.Albums().Select(album => album.Id).ToHashSet();
+            MusicAlbum[] Added() => [.. _database.Music.Albums().Where(album => !before.Contains(album.Id)).OrderBy(album => album.Id)];
+            async Task Until(Func<bool> condition)
+            {
+                for (int wait = 0; wait < 200 && !condition(); wait++)
+                    await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            }
+            T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(SmokeScreen).Single(node => node.Name == name && !node.IsQueuedForDeletion());
+            bool Has<T2>(string name) where T2 : Node => FindChildrenIn<T2>(SmokeScreen).Any(node => node.Name == name && !node.IsQueuedForDeletion());
+            async Task Press(string name)
+            {
+                Reveal(Find<Button>(name)).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            async Task Choose(string dialog, string button)
+            {
+                FindChildrenIn<Button>(Dialog(dialog)).Single(item => item.Name == button).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+            }
+            async Task OpenYouTube(string option)
+            {
+                ShowMusic(profile, () => ShowXmb(profile), MusicTab.Albums);
+                await Frame();
+                await Press("MusicImport");
+                await Choose("MusicImportDialog", "MusicImportYouTube");
+                await Choose("MusicYouTubeDialog", option);
+            }
+            async Task Type(LineEdit field, string text)
+            {
+                field.Text = text;
+                field.EmitSignal(LineEdit.SignalName.TextChanged, text);
+                await Frame();
+            }
+            // Imports the selected result once its songs are shown, confirming and classifying it.
+            async Task ImportResult(int index, int kinds, int kind)
+            {
+                var results = Find<ItemList>("SoundtrackResults");
+                await Until(() => results.ItemCount >= 2);
+                results.Select(index);
+                results.EmitSignal(ItemList.SignalName.ItemSelected, index);
+                var tracks = Find<ItemList>("SoundtrackTracks");
+                await Until(() => tracks.ItemCount == 2 && !tracks.GetItemText(0).Contains('…'));
+                Require(tracks.ItemCount == 2 && Find<Button>("SoundtrackImport").Text == T("Importar…", "Import…") && !Find<Button>("SoundtrackImport").Disabled,
+                    "the selected result shows its songs and is imported without choosing it first");
+                await Press("SoundtrackImport");
+                await Apply(Dialog("SoundtrackImportConfirm"));
+                await Until(() => AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
+                var classify = Dialog("MusicClassify");
+                var option = FindChildrenIn<OptionButton>(classify).Single();
+                Require(option.ItemCount == kinds && option.Selected == kind, $"only the destination section's kinds are offered ({option.ItemCount}, {option.Selected})");
+                await Apply(classify);
+                await Until(() => _interfaceBrowser?.Name == "MusicBrowser" && Has<Control>("MusicDetail") && Find<Control>("MusicDetail").Visible);
+            }
+
+            // A game of the library: the search starts at once with its name and console.
+            await OpenYouTube("MusicYouTubeSoundtracks");
+            await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeFromLibrary");
+            await Until(() => Has<ItemList>("SoundtrackGames"));
+            var all = _library.ListAll(profile.Id);
+            var game = all.FirstOrDefault(entry => SoundtrackPlatforms.QueryName(entry.Platform).Length > 0) ?? all.First();
+            await Type(Find<LineEdit>("SoundtrackGameQuery"), game.Title);
+            var list = Find<ItemList>("SoundtrackGames");
+            string wanted = game.Title + (game.Platform.Trim().Length > 0 ? " · " + game.Platform.Trim() : "");
+            int row = Enumerable.Range(0, list.ItemCount).FirstOrDefault(index => list.GetItemText(index) == wanted, -1);
+            Require(row >= 0 && list.ItemCount < all.Count || all.Count == 1, "the library games are listed and filtered while typing");
+            list.Select(row);
+            list.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Has<ItemList>("SoundtrackResults") && Find<ItemList>("SoundtrackResults").ItemCount >= 2);
+            Require(Find<CheckBox>("SoundtrackUsePlatform").Visible == SoundtrackPlatforms.QueryName(game.Platform).Length > 0,
+                "the game's console is part of the search when soundtracks are named after it");
+            await ImportResult(0, 5, (int)MusicKind.Game);
+            var fromLibrary = Added().Single();
+            Require(fromLibrary.GameTitle == game.Title && fromLibrary.GamePlatform == (game.Platform.Trim().Length > 0 ? game.Platform.Trim() : null)
+                && _database.Music.GameAlbums(game.Id).Any(album => album.Id == fromLibrary.Id) && Find<Label>("MusicTitle").Text == fromLibrary.Title
+                && Find<Label>("MusicSectionTitle").Text == T("Bandas sonoras", "Soundtracks"),
+                "a library game's soundtrack is associated with it, remembers its console and opens in Soundtracks");
+            _database.Music.DeleteAlbum(fromLibrary.Id);
+
+            // A game not in the library: suggestions once per console; each version's soundtrack joins one card.
+            foreach (var (release, result) in new[] { (0, 0), (1, 1) })
+            {
+                await OpenYouTube("MusicYouTubeSoundtracks");
+                await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeOtherGame");
+                await Until(() => Has<LineEdit>("SoundtrackGameQuery"));
+                await Type(Find<LineEdit>("SoundtrackGameQuery"), "smoke");
+                var suggestions = Find<ItemList>("SoundtrackGames");
+                await Until(() => suggestions.ItemCount == 2);
+                Require(suggestions.ItemCount == 2 && suggestions.GetItemText(0) == "Smoke Quest · PlayStation 2 · 2004" && suggestions.GetItemText(1) == "Smoke Quest · Game Boy · 2005",
+                    "a game is suggested while typing, once per console");
+                suggestions.Select(release);
+                suggestions.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => Has<ItemList>("SoundtrackResults") && Find<ItemList>("SoundtrackResults").ItemCount >= 2);
+                await ImportResult(result, 5, (int)MusicKind.Game);
+            }
+            var versions = Added();
+            Require(versions.Length == 2 && versions.All(album => album.GameTitle == "Smoke Quest")
+                && versions.Select(album => album.GamePlatform).SequenceEqual(["PlayStation 2", "Game Boy"]), "each version remembers the game and its console");
+            Require(Find<Control>("MusicVersions").Visible && Find<Label>("MusicTitle").Text == versions[1].Title
+                && FindChildrenIn<Button>(Find<Control>("MusicVersions")).Count() == 2, "the album shows the game's other version");
+            await Press("MusicVersion0");
+            Require(Find<Label>("MusicTitle").Text == versions[0].Title && Find<Label>("MusicKind").Text.Contains("PlayStation 2") && Find<Button>("MusicVersion0").HasFocus(),
+                "the album moves to the other console's version");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => !Find<Control>("MusicDetail").Visible);
+            var titles = FindChildrenIn<Label>(Find<GridContainer>("MusicGrid")).Where(label => label.Name == "MusicCardTitle").Select(label => label.Text).ToList();
+            var subtitles = FindChildrenIn<Label>(Find<GridContainer>("MusicGrid")).Where(label => label.Name == "MusicCardArtist").Select(label => label.Text).ToList();
+            int card = titles.IndexOf("Smoke Quest");
+            Require(titles.Count(title => title == "Smoke Quest") == 1 && card >= 0 && subtitles[card].Contains("PlayStation 2, Game Boy"),
+                "both versions share one card in Soundtracks");
+            foreach (var album in versions)
+                _database.Music.DeleteAlbum(album.Id);
+
+            // Music: a search box for songs, albums or artists; what is imported goes to Albums.
+            await OpenYouTube("MusicYouTubeMusic");
+            await Until(() => Has<LineEdit>("SoundtrackQuery"));
+            var query = Find<LineEdit>("SoundtrackQuery");
+            Require(query.Text.Length == 0 && query.HasFocus() && Find<ItemList>("SoundtrackResults").ItemCount == 0 && !Find<CheckBox>("SoundtrackUsePlatform").Visible,
+                "the music search waits for what to look for");
+            query.Text = "Smoke Composer";
+            await Press("SoundtrackSearchButton");
+            await ImportResult(0, 5, 0);
+            var music = Added().Single();
+            Require(music.Section == MusicSection.Albums && music.GameTitle is null && Find<Label>("MusicSectionTitle").Text == T("Álbumes", "Albums"),
+                "music found by name is imported into Albums");
+            _database.Music.DeleteAlbum(music.Id);
+
+            YouTubeBackendOverride = null;
+            SoundtrackSearchOverride = null;
+            GameReleaseFinderOverride = null;
             ShowXmb(profile);
             await Frame();
         }
@@ -6207,6 +6359,15 @@ public partial class ProfilesScreen
     }
 
     /// <summary>Answers like yt-dlp for the controller regression, without the network.</summary>
+    /// <summary>The game suggestions of the regression: one game on two consoles.</summary>
+    private sealed class SmokeGameReleases : IGameReleaseFinder
+    {
+        public Task<IReadOnlyList<GameRelease>> SuggestAsync(string text, LauncherLanguage language, CancellationToken cancellation) =>
+            Task.FromResult<IReadOnlyList<GameRelease>>(text.Contains("smoke", StringComparison.OrdinalIgnoreCase)
+                ? [new("Q1", "Smoke Quest", "PlayStation 2", "2004"), new("Q1", "Smoke Quest", "Game Boy", "2005")]
+                : []);
+    }
+
     private sealed class SmokeYouTube(string tone, byte[] cover) : IYouTubeBackend
     {
         public int Resolved, Downloads;

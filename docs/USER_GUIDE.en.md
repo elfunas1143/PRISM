@@ -156,7 +156,11 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Offline:** ✓ means a song is on your computer and the cloud that it plays online. **Remove download** deletes the downloaded file, and the song plays online again.
 - **Importing:**
   - from local folders;
-  - from YouTube and YouTube Music, with a video, playlist or album link. This needs yt-dlp, which the program downloads and verifies itself.
+  - **from YouTube**, with two options (this needs yt-dlp, which the program downloads and verifies itself):
+    - **Soundtracks:** choose a game in your library or type the name of another game; suggestions appear as you type, one per console, because each console sometimes has its own soundtrack. The search takes the name and the console into account and shows official and unofficial lists; pick one, check its songs and import it. It goes to Soundtracks.
+    - **Music:** search by song, album or artist and import the albums or playlists you want. It goes to Albums.
+    - You can also **paste a link** to a video, playlist or album.
+- **Several versions of a game:** if you import a game's soundtrack on two consoles (for example PlayStation 2 and Game Boy), they share one card in Soundtracks; inside, the version buttons move between them.
 - **YouTube:**
   - songs play by streaming, or download in the best quality available to play offline;
   - YouTube streaming and downloading are for personal use; review its terms.

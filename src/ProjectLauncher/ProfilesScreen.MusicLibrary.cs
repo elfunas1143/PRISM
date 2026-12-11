@@ -12,7 +12,12 @@ public partial class ProfilesScreen
 {
     private enum MusicEntryKind { Album, Playlist, FavoriteSongs, Downloaded, Songs }
 
-    private sealed record MusicEntry(MusicEntryKind Kind, string Key, string Title, string Subtitle, MusicAlbum? Album = null, MusicPlaylist? Playlist = null);
+    /// <summary>
+    /// A card of the library. The soundtracks of one game's versions (another console, another release) share one card:
+    /// <see cref="Versions"/> lists them and <see cref="Album"/> is the one shown.
+    /// </summary>
+    private sealed record MusicEntry(MusicEntryKind Kind, string Key, string Title, string Subtitle, MusicAlbum? Album = null, MusicPlaylist? Playlist = null,
+        IReadOnlyList<MusicAlbum>? Versions = null);
 
     private readonly Dictionary<string, Texture2D> _musicArt = new(StringComparer.Ordinal);
 
@@ -207,6 +212,11 @@ public partial class ProfilesScreen
         offline.AddThemeColorOverride("font_color", style.TextDim);
         offline.AddThemeFontSizeOverride("font_size", Px(15));
         info.AddChild(offline);
+        // One game's soundtracks on several consoles: a button per version to move between them.
+        var versions = new HFlowContainer { Name = "MusicVersions", Visible = false };
+        versions.AddThemeConstantOverride("h_separation", Px(8));
+        versions.AddThemeConstantOverride("v_separation", Px(6));
+        info.AddChild(versions);
         info.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(6)) });
         var actions = new HFlowContainer { Name = "MusicActions" };
         actions.AddThemeConstantOverride("h_separation", Px(10));
@@ -368,7 +378,7 @@ public partial class ProfilesScreen
             var section = key;
             button.Pressed += () => ShowSection(section);
         }
-        import.Pressed += () => ShowMusicImport(profile, import, () => ShowMusic(profile, returnTo, tab));
+        import.Pressed += () => ShowMusicImport(profile, import, () => ShowMusic(profile, returnTo, tab), (section, album) => ShowMusic(profile, returnTo, section, album));
         newPlaylist.Pressed += () => ShowPlaylistName(profileId, newPlaylist, null, id => { RefreshGrid(); OpenKey($"playlist:{id}"); });
         search.TextChanged += _ => RefreshGrid();
         search.TextSubmitted += _ =>
@@ -399,8 +409,9 @@ public partial class ProfilesScreen
         _interfaceShortcut = false;
 
         ShowSection(tab, focus: false);
-        if (selectedAlbum != 0 && entries.FirstOrDefault(entry => entry.Album?.Id == selectedAlbum) is { } wanted)
-            OpenEntry(wanted);
+        if (selectedAlbum != 0 && entries.FirstOrDefault(entry => entry.Album?.Id == selectedAlbum
+            || entry.Versions?.Any(version => version.Id == selectedAlbum) == true) is { } wanted)
+            OpenEntry(wanted.Versions?.FirstOrDefault(version => version.Id == selectedAlbum) is { } version ? wanted with { Album = version, Title = version.Title } : wanted);
         else if (selectedAlbum != 0 && _database.Music.Album(selectedAlbum) is { } other)
             OpenEntry(new MusicEntry(MusicEntryKind.Album, $"album:{other.Id}", other.Title, other.Artist, other));
         else
@@ -464,11 +475,33 @@ public partial class ProfilesScreen
                 T($"{playlist.TrackCount} canción(es)", $"{playlist.TrackCount} song(s)"), Playlist: playlist);
             MusicEntry Favorites() => new(MusicEntryKind.FavoriteSongs, "favorites", T("Canciones favoritas", "Favourite songs"),
                 T($"Automática · {favoriteTracks.Count} canción(es)", $"Automatic · {favoriteTracks.Count} song(s)"));
+            // The soundtracks of one game share a card where the first of them stands.
+            IEnumerable<MusicEntry> SoundtrackEntries(IReadOnlyList<MusicAlbum> albums)
+            {
+                var groups = albums.Where(album => album.GameKey is not null).GroupBy(album => album.GameKey!)
+                    .Where(group => group.Count() > 1).ToDictionary(group => group.Key, group => group.OrderBy(album => album.Id).ToArray());
+                var done = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var album in albums)
+                {
+                    if (album.GameKey is not { } key || !groups.TryGetValue(key, out var group))
+                    {
+                        yield return AlbumEntry(album);
+                        continue;
+                    }
+                    if (!done.Add(key))
+                        continue;
+                    string platforms = string.Join(", ", group.Select(version => version.GamePlatform).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase));
+                    yield return new MusicEntry(MusicEntryKind.Album, $"game:{key}", group[0].GameTitle!,
+                        T($"{group.Length} versiones", $"{group.Length} versions") + (platforms.Length > 0 ? " · " + platforms : ""), group[0], Versions: group);
+                }
+            }
             switch (tab)
             {
                 case MusicTab.Albums:
+                    entries.AddRange(_database.Music.Albums(MusicSection.Albums).Select(AlbumEntry));
+                    break;
                 case MusicTab.Soundtracks:
-                    entries.AddRange(_database.Music.Albums(tab == MusicTab.Soundtracks ? MusicSection.Soundtracks : MusicSection.Albums).Select(AlbumEntry));
+                    entries.AddRange(SoundtrackEntries(_database.Music.Albums(MusicSection.Soundtracks)));
                     break;
                 case MusicTab.Playlists:
                     // The automatic playlists come first and are always there, like the user's own.
@@ -530,6 +563,7 @@ public partial class ProfilesScreen
             // An album or playlist may have changed (renamed, new image, songs): read it again.
             if (entry.Album is { } stale && _database.Music.Album(stale.Id) is { } fresh)
                 entry = entry with { Album = fresh, Title = fresh.Title };
+            FillVersions(entry);
             if (entry.Playlist is { } old && _database.Music.Playlists(profileId).FirstOrDefault(item => item.Id == old.Id) is { } current)
                 entry = entry with { Playlist = current, Title = current.Name };
             open = entry;
@@ -541,7 +575,7 @@ public partial class ProfilesScreen
             switch (entry.Kind)
             {
                 case MusicEntryKind.Album when entry.Album is { } album:
-                    kindLabel.Text = MusicKindName(album.Kind);
+                    kindLabel.Text = MusicKindName(album.Kind) + (album.GamePlatform is { Length: > 0 } platform ? " · " + platform : "");
                     shown = _database.Music.Tracks(album.Id);
                     facts.Text = string.Join(" · ", new[] { album.Artist, album.Year, album.Genre,
                         T($"{album.TrackCount} canción(es)", $"{album.TrackCount} song(s)"), MusicTime(album.DurationMs) }.Where(value => value.Length > 0));
@@ -575,6 +609,36 @@ public partial class ProfilesScreen
             FillTracks(track);
             UpdateActions();
             play.GrabFocus();
+        }
+
+        void FillVersions(MusicEntry entry)
+        {
+            foreach (var child in versions.GetChildren())
+            {
+                versions.RemoveChild(child);
+                child.QueueFree();
+            }
+            var list = entry.Versions;
+            versions.Visible = list is { Count: > 1 };
+            if (list is not { Count: > 1 })
+                return;
+            versions.AddChild(new Label { Text = T("Versiones:", "Versions:"), VerticalAlignment = VerticalAlignment.Center });
+            for (int index = 0; index < list.Count; index++)
+            {
+                var version = list[index];
+                bool shared = list.Count(other => string.Equals(other.GamePlatform, version.GamePlatform, StringComparison.OrdinalIgnoreCase)) > 1;
+                string caption = version.GamePlatform is { Length: > 0 } platform && !shared ? platform
+                    : version.GamePlatform is { Length: > 0 } same ? $"{same} · {version.Title}" : version.Title;
+                var button = PillButton($"MusicVersion{index}", version.Id == entry.Album?.Id ? "check" : "disc", caption, version.Id == entry.Album?.Id);
+                button.TooltipText = version.Title;
+                button.Pressed += () =>
+                {
+                    OpenEntry(entry with { Album = version, Title = version.Title });
+                    if (versions.GetChildren().OfType<Button>().FirstOrDefault(other => other.Name == button.Name) is { } again)
+                        again.GrabFocus();
+                };
+                versions.AddChild(button);
+            }
         }
 
         string TracksFacts(string note)
@@ -612,6 +676,9 @@ public partial class ProfilesScreen
                 bool listFocused = tracks.HasFocus();
                 RefreshGrid();
                 var again = entries.FirstOrDefault(item => item.Key == entry.Key) ?? entry;
+                // A game's card keeps showing the version that was open.
+                if (again.Versions?.FirstOrDefault(version => version.Id == entry.Album?.Id) is { } version)
+                    again = again with { Album = version, Title = version.Title };
                 OpenEntry(again, track);
                 if (listFocused)
                     tracks.GrabFocus();

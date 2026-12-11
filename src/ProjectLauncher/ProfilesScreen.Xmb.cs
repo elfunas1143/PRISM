@@ -591,8 +591,12 @@ public partial class ProfilesScreen
         {
             XmbFolderSoundtracks or XmbFolderAlbums => [.. musicAlbums.Values
                 .Where(album => album.Kind.Section() == (folder == XmbFolderSoundtracks ? MusicSection.Soundtracks : MusicSection.Albums))
-                .OrderBy(album => album.Title, StringComparer.CurrentCultureIgnoreCase)
-                .Select(album => new GameEntry(album.Id, GameSource.Rom, "", album.Title, album.Artist, ""))],
+                // One game's soundtracks on several consoles stay together, each with its console.
+                .OrderBy(album => album.GameTitle ?? album.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(album => album.GamePlatform ?? "", StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(album => album.Title, StringComparer.CurrentCultureIgnoreCase)
+                .Select(album => new GameEntry(album.Id, GameSource.Rom, "", album.Title,
+                    album.GamePlatform is { Length: > 0 } console ? (album.Artist.Length > 0 ? $"{console} · {album.Artist}" : console) : album.Artist, ""))],
             // The automatic playlists first, as in the music section (R8).
             _ => [new GameEntry(XmbFavoriteSongs, GameSource.Rom, "", PlaylistName(XmbFavoriteSongs), "", ""),
                   new GameEntry(XmbDownloadedSongs, GameSource.Rom, "", PlaylistName(XmbDownloadedSongs), "", ""),

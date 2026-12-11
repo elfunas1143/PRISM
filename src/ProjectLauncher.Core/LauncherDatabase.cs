@@ -676,6 +676,16 @@ public sealed class LauncherDatabase
             id INTEGER PRIMARY KEY CHECK (id = 1),
             settings TEXT NOT NULL
         );
+        """,
+        // The game (and its platform) a soundtrack was imported for: one game's versions are shown together. Soundtracks
+        // already associated with a library game take that game's title and platform.
+        """
+        ALTER TABLE music_albums ADD COLUMN game_title TEXT CHECK(game_title IS NULL OR length(game_title) BETWEEN 1 AND 300);
+        ALTER TABLE music_albums ADD COLUMN game_platform TEXT CHECK(game_platform IS NULL OR length(game_platform) BETWEEN 1 AND 120);
+        UPDATE music_albums SET
+            game_title = (SELECT NULLIF(substr(trim(g.title), 1, 300), '') FROM game_soundtracks s JOIN games g ON g.id = s.game_id WHERE s.album_id = music_albums.id ORDER BY s.added, s.game_id LIMIT 1),
+            game_platform = (SELECT NULLIF(substr(trim(g.platform), 1, 120), '') FROM game_soundtracks s JOIN games g ON g.id = s.game_id WHERE s.album_id = music_albums.id ORDER BY s.added, s.game_id LIMIT 1)
+        WHERE kind = 0 AND EXISTS(SELECT 1 FROM game_soundtracks s WHERE s.album_id = music_albums.id);
         """
     ];
 

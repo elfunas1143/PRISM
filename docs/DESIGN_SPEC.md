@@ -92,6 +92,10 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 - Favoritos y playlists con imagen propia o generada; playlists automáticas «Canciones favoritas» y «Descargadas» (U, 2026-12-10). Indicadores offline. **Sin letras.**
 - La música continúa al volver a los juegos; aviso temporal al cambiar de canción; controles básicos en el menú universal.
 - Al buscar la banda sonora de un juego, el usuario elige entre varios resultados.
+- **Importar desde YouTube (U, 2026-12-11):** dos opciones, **Bandas sonoras** y **Música** (y, aparte, pegar un enlace).
+  - Bandas sonoras → juego de la biblioteca (lista filtrable; la búsqueda empieza sola) o juego que no está en la biblioteca (sugerencias de Wikidata mientras se escribe, una por consola: «Persona 5 · PlayStation 3», «Persona 5 Royal · PlayStation 4»…). La búsqueda usa nombre y consola (casilla «Tener en cuenta la consola»; las consolas de PC no se nombran), muestra álbumes oficiales de YouTube Music y listas no oficiales; el resultado seleccionado muestra su lista de canciones y se importa tras confirmar. Va a Bandas sonoras.
+  - Música → buscador por canción, álbum o artista; lo importado va a Álbumes (solo se ofrecen tipos de álbum).
+  - Cada banda sonora guarda juego y consola. Las de un mismo juego en varias consolas comparten una tarjeta en Bandas sonoras («2 versiones · PlayStation 2, Game Boy»); dentro, botones de versión para pasar de una a otra. En la XMB quedan juntas y con su consola. Juego y consola se editan en «Editar…».
 
 ## Vinilos y tornamesa (R9)
 

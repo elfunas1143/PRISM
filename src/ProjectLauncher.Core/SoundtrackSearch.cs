@@ -110,43 +110,150 @@ public static class SoundtrackQueries
     private static bool HasCjk(string text) => text.Any(character => character is >= '぀' and <= 'ヿ' or >= '一' and <= '鿿' or >= '가' and <= '힯');
 }
 
+/// <summary>
+/// The platform of a soundtrack search: games sometimes have a different soundtrack on each console, so the console is
+/// added to one of the searches and lists naming it rank higher, while lists naming another console rank lower.
+/// </summary>
+public static class SoundtrackPlatforms
+{
+    /// <summary>Platforms whose soundtrack lists never name them: a PC game's music is just the game's.</summary>
+    private static readonly string[] Unnamed = ["windows", "pc", "microsoftwindows", "windowspc", "steam", "epic", "epicgames", "epicgamesstore",
+        "macos", "linux", "steamos", "dos", "msdos", "cloud", "web", "browser"];
+    /// <summary>Aliases too common as ordinary words to be read as a console in a title.</summary>
+    private static readonly string[] Ambiguous = ["switch", "genesis", "saturn", "steam", "epic", "windows", "pc", "vita", "ds", "gb", "gc", "md", "dc",
+        "gg", "sms", "vcs", "2600", "playstation", "xbox", "wii"];
+
+    /// <summary>The words to add to a search for this platform, or "" when soundtracks are not named after it.</summary>
+    public static string QueryName(string platform)
+    {
+        string key = PhysicalFormats.Fold(platform);
+        if (key.Length == 0 || Unnamed.Contains(key) || key.Contains("windows", StringComparison.Ordinal))
+            return "";
+        return string.Join(' ', platform.Replace('|', ' ').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    /// <summary>The folded names a list title may use for the platform: its own name and the known aliases.</summary>
+    public static IReadOnlyList<string> Aliases(string platform)
+    {
+        string key = PhysicalFormats.Fold(platform);
+        if (key.Length == 0)
+            return [];
+        var aliases = new HashSet<string>(StringComparer.Ordinal) { key };
+        if (PlatformLogos.For(platform) is { } logo)
+            aliases.UnionWith(logo.Aliases);
+        aliases.ExceptWith(Ambiguous.Where(word => word != key));
+        return [.. aliases];
+    }
+
+    /// <summary>The platforms a list title names, as the folded keys of the known platforms.</summary>
+    public static IReadOnlySet<string> Named(string title)
+    {
+        var words = SoundtrackQueries.Normalize(title).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var spans = new HashSet<string>(StringComparer.Ordinal);
+        for (int start = 0; start < words.Length; start++)
+            for (int length = 1; length <= 3 && start + length <= words.Length; length++)
+                spans.Add(string.Concat(words.Skip(start).Take(length)));
+        var named = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var logo in PlatformLogos.All)
+            if (logo.Aliases.Any(alias => !Ambiguous.Contains(alias) && spans.Contains(alias)))
+                named.Add(logo.Aliases[0]);
+        return named;
+    }
+
+    /// <summary>Whether a title names this platform (true), another one (false) or none (null).</summary>
+    public static bool? Matches(string title, string platform)
+    {
+        var named = Named(title);
+        if (named.Count == 0 || QueryName(platform).Length == 0)
+            return null;
+        var aliases = Aliases(platform);
+        string own = PlatformLogos.For(platform)?.Aliases[0] ?? PhysicalFormats.Fold(platform);
+        return named.Contains(own) || named.Any(aliases.Contains);
+    }
+}
+
 /// <summary>Runs every provider, removes repeated lists and puts the most likely complete official soundtracks first.</summary>
 public sealed class SoundtrackSearch(IReadOnlyList<ISoundtrackProvider> providers)
 {
     public IReadOnlyList<ISoundtrackProvider> Providers => providers;
 
+    /// <summary>
+    /// Searches the soundtracks of a game. With a <paramref name="platform"/> the game's name and console are searched
+    /// too, and lists naming that console rank higher.
+    /// </summary>
     public async Task<IReadOnlyList<SoundtrackCandidate>> SearchAsync(string query, string gameTitle, int limit = 8, IProgress<string>? progress = null,
+        CancellationToken cancellation = default, string? platform = null)
+    {
+        query = query.Trim();
+        if (query.Length == 0)
+            throw new ArgumentException("The search is empty.", nameof(query));
+        var queries = new List<string> { query };
+        if (platform is not null && SoundtrackPlatforms.QueryName(platform) is { Length: > 0 } console)
+        {
+            string withConsole = $"{SoundtrackQueries.WithoutEdition(gameTitle)} {console} OST";
+            if (!queries.Contains(withConsole, StringComparer.OrdinalIgnoreCase))
+                queries.Add(withConsole);
+        }
+        var found = await FindAsync(queries, limit, progress, cancellation).ConfigureAwait(false);
+        return found.Select(candidate => candidate with { Score = Score(candidate, gameTitle, platform) })
+            .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    /// <summary>
+    /// Searches ordinary music: albums and playlists for a song, album or artist. YouTube Music albums come first,
+    /// verified official releases before the rest, then the lists that share the most words with the search.
+    /// </summary>
+    public async Task<IReadOnlyList<SoundtrackCandidate>> SearchMusicAsync(string query, int limit = 8, IProgress<string>? progress = null,
         CancellationToken cancellation = default)
     {
         query = query.Trim();
         if (query.Length == 0)
             throw new ArgumentException("The search is empty.", nameof(query));
+        var found = await FindAsync([query], limit, progress, cancellation).ConfigureAwait(false);
+        var words = SoundtrackQueries.Normalize(query).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        double Words(SoundtrackCandidate candidate)
+        {
+            string text = " " + SoundtrackQueries.Normalize(candidate.Title + " " + candidate.Artist) + " ";
+            return words.Length == 0 ? 0 : 4.0 * words.Count(word => text.Contains(" " + word + " ", StringComparison.Ordinal)) / words.Length;
+        }
+        return found.Select(candidate => candidate with
+            {
+                Score = Math.Round(Words(candidate) + (candidate.Source == SoundtrackSource.YouTubeMusicAlbum ? 2 : 0) + (candidate.Official ? 2 : 0), 3)
+            })
+            .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
+    }
+
+    private async Task<IReadOnlyList<SoundtrackCandidate>> FindAsync(IReadOnlyList<string> queries, int limit, IProgress<string>? progress,
+        CancellationToken cancellation)
+    {
         var found = new List<SoundtrackCandidate>();
         var errors = new List<Exception>();
-        foreach (var provider in providers)
+        foreach (string query in queries)
         {
-            cancellation.ThrowIfCancellationRequested();
-            try { found.AddRange(await provider.SearchAsync(query, limit, progress, cancellation).ConfigureAwait(false)); }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception error) when (error is YouTubeException or IOException or InvalidOperationException or JsonException
-                or System.ComponentModel.Win32Exception or HttpRequestException)
+            foreach (var provider in providers)
             {
-                errors.Add(error);
+                cancellation.ThrowIfCancellationRequested();
+                try { found.AddRange(await provider.SearchAsync(query, limit, progress, cancellation).ConfigureAwait(false)); }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception error) when (error is YouTubeException or IOException or InvalidOperationException or JsonException
+                    or System.ComponentModel.Win32Exception or HttpRequestException)
+                {
+                    errors.Add(error);
+                }
             }
         }
         if (found.Count == 0 && errors.Count > 0)
             throw new YouTubeException(errors[0].Message);
         return found.GroupBy(candidate => YouTubeLinks.SourceOf(candidate.Url) ?? candidate.Url, StringComparer.Ordinal)
-            .Select(group => group.OrderByDescending(candidate => candidate.Album is not null).First())
-            .Select(candidate => candidate with { Score = Score(candidate, gameTitle) })
-            .OrderByDescending(candidate => candidate.Score).ThenBy(candidate => candidate.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            .Select(group => group.OrderByDescending(candidate => candidate.Album is not null).First()).ToArray();
     }
 
     /// <summary>
     /// Higher for lists that name the game and say they are its soundtrack, for YouTube Music albums and for verified
-    /// official releases. Alternative versions are kept, just after the complete soundtracks.
+    /// official releases. Alternative versions are kept, just after the complete soundtracks. Lists naming the game's
+    /// console rank higher, and lists naming another console lower.
     /// </summary>
-    public static double Score(SoundtrackCandidate candidate, string gameTitle)
+    public static double Score(SoundtrackCandidate candidate, string gameTitle, string? platform = null)
     {
         string title = " " + SoundtrackQueries.Normalize(candidate.Title) + " ";
         var words = SoundtrackQueries.Normalize(SoundtrackQueries.WithoutEdition(gameTitle)).Split(' ', StringSplitOptions.RemoveEmptyEntries)
@@ -163,6 +270,9 @@ public sealed class SoundtrackSearch(IReadOnlyList<ISoundtrackProvider> provider
         if (candidate.TrackCount is >= 8)
             score += 0.5;
         score -= 2.5 * Math.Min(2, candidate.Variants.Count);
+        // The console matters: some games have another soundtrack on each one.
+        if (platform is not null && SoundtrackPlatforms.Matches(candidate.Title, platform) is { } same)
+            score += same ? 1.5 : -2;
         return Math.Round(score, 3);
     }
 }
@@ -173,6 +283,9 @@ public sealed class SoundtrackSearch(IReadOnlyList<ISoundtrackProvider> provider
 /// </summary>
 public sealed class YouTubeSoundtrackProvider(IYouTubeBackend backend, int albumReads = 6) : ISoundtrackProvider
 {
+    /// <summary>Albums already read, so a second search of the same game does not read them again.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, SoundtrackCandidate?> _albums = new(StringComparer.Ordinal);
+
     public string Name => "YouTube";
 
     public static string AlbumSearchUrl(string query) => $"https://music.youtube.com/search?q={Uri.EscapeDataString(query)}#albums";
@@ -191,12 +304,14 @@ public sealed class YouTubeSoundtrackProvider(IYouTubeBackend backend, int album
             int read = 0;
             var albums = await Task.WhenAll(albumLinks.Select(async link =>
             {
+                if (_albums.TryGetValue(link.Url, out var known))
+                    return known;
                 await gate.WaitAsync(cancellation).ConfigureAwait(false);
                 try
                 {
                     string json = await backend.ReadAsync(link.Url, cancellation).ConfigureAwait(false);
                     progress?.Report($"album {Interlocked.Increment(ref read)}/{albumLinks.Count}");
-                    return FromAlbum(json, link.Url);
+                    return _albums[link.Url] = FromAlbum(json, link.Url);
                 }
                 catch (YouTubeException) { return null; }
                 finally { gate.Release(); }

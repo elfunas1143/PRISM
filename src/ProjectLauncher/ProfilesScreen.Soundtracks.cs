@@ -13,6 +13,21 @@ public partial class ProfilesScreen
     internal SoundtrackSearch? SoundtrackSearchOverride { get; set; }
 
     private SoundtrackSearch Soundtracks => SoundtrackSearchOverride ?? new SoundtrackSearch([new YouTubeSoundtrackProvider(YouTube.Backend)]);
+    /// <summary>Replaces Wikidata's game suggestions in the controller regression.</summary>
+    internal IGameReleaseFinder? GameReleaseFinderOverride { get; set; }
+    private IGameReleaseFinder GameReleases => GameReleaseFinderOverride ?? new WikidataGameReleases(YouTubeHttp);
+
+    /// <summary>
+    /// What a YouTube search looks for: the soundtrack of a game (from the library, with <see cref="Game"/>, or any game
+    /// typed by name) on a platform, or ordinary music for the Albums section.
+    /// </summary>
+    private sealed record SoundtrackTarget(string Title, string Platform, GameEntry? Game, IReadOnlyList<string> Queries, bool Music = false)
+    {
+        public static SoundtrackTarget ForMusic() => new("", "", null, [], Music: true);
+
+        public static SoundtrackTarget ForGame(string title, string platform) =>
+            new(title, platform, null, SoundtrackQueries.For(new GameEntry(0, GameSource.Cloud, "", title, platform, ""), new GameDetails()));
+    }
 
     private void ShowGameSoundtracks(LauncherProfile active, GameEntry game, Action returnTo)
     {
@@ -154,8 +169,19 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowSoundtrackSearch(LauncherProfile active, GameEntry game, Action returnTo)
+    private void ShowSoundtrackSearch(LauncherProfile active, GameEntry game, Action returnTo, Action<IReadOnlyList<long>>? finished = null) =>
+        ShowSoundtrackSearch(active, new SoundtrackTarget(game.Title, game.Platform, game, SoundtrackQueries.For(game, _database.Metadata.GetDetails(game.Id))),
+            returnTo, finished);
+
+    /// <summary>
+    /// Searches YouTube Music albums and YouTube playlists, official or not, shows the songs of the selected one and
+    /// imports it once confirmed. Without <paramref name="finished"/> the import returns to <paramref name="returnTo"/>.
+    /// </summary>
+    private void ShowSoundtrackSearch(LauncherProfile active, SoundtrackTarget target, Action returnTo, Action<IReadOnlyList<long>>? finished = null)
     {
+        var game = target.Game;
+        bool musicSearch = target.Music;
+        var searcher = Soundtracks;
         StopSoundtrackPreview();
         ClearScreen();
         _interfaceShortcut = true;
@@ -166,19 +192,35 @@ public partial class ProfilesScreen
             StopSoundtrackPreview();
             returnTo();
         };
-        AddHeading(T($"Buscar banda sonora · {game.Title}", $"Find soundtrack · {game.Title}"));
-        var queries = SoundtrackQueries.For(game, _database.Metadata.GetDetails(game.Id));
+        string platformCaption = target.Platform.Trim().Length > 0 ? " · " + target.Platform.Trim() : "";
+        AddHeading(musicSearch ? T("Buscar música en YouTube", "Find music on YouTube")
+            : T($"Buscar banda sonora · {target.Title}{platformCaption}", $"Find soundtrack · {target.Title}{platformCaption}"));
+        var queries = target.Queries;
+        if (musicSearch)
+            _content.AddChild(new Label
+            {
+                Name = "SoundtrackMusicHint", AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Text = T("Escribe el título de una canción o de un álbum, o el nombre de un artista. Lo que importes se guarda en Álbumes.",
+                    "Type the title of a song or an album, or an artist's name. What you import goes to Albums.")
+            });
         var row = new HBoxContainer();
         _content.AddChild(row);
-        var query = new LineEdit { Name = "SoundtrackQuery", Text = queries.FirstOrDefault() ?? game.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AccessibilityName = T("Términos de búsqueda", "Search terms") };
+        var query = new LineEdit { Name = "SoundtrackQuery", Text = musicSearch ? "" : queries.FirstOrDefault() ?? target.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            AccessibilityName = T("Términos de búsqueda", "Search terms"),
+            PlaceholderText = musicSearch ? T("Canción, álbum o artista", "Song, album or artist") : "" };
         row.AddChild(query);
+        row.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
         var suggestions = new OptionButton { Name = "SoundtrackSuggestions", AccessibilityName = T("Búsquedas sugeridas", "Suggested searches"),
             TooltipText = T("Otros nombres del juego: original, sin edición, saga…", "Other names of the game: original, without edition, franchise…") };
         foreach (string text in queries)
             suggestions.AddItem(text);
         suggestions.Visible = queries.Count > 1;
         row.AddChild(suggestions);
+        // The console is part of the search: some games have another soundtrack on each one.
+        string console = SoundtrackPlatforms.QueryName(target.Platform);
+        var usePlatform = new CheckBox { Name = "SoundtrackUsePlatform", ButtonPressed = true, Visible = !musicSearch && console.Length > 0,
+            Text = T($"Tener en cuenta la consola ({console})", $"Take the console into account ({console})") };
+        _content.AddChild(usePlatform);
         var actionsRow = new HFlowContainer();
         _content.AddChild(actionsRow);
         Button Action(string name, string text, Action pressed)
@@ -202,7 +244,7 @@ public partial class ProfilesScreen
         var chosen = new HashSet<string>(StringComparer.Ordinal);
         var loaded = new Dictionary<string, MusicAlbumProposal>(StringComparer.Ordinal);
         IReadOnlyDictionary<string, long> inLibrary = new Dictionary<string, long>();
-        var linked = _database.Music.GameAlbums(game.Id).Select(album => album.Id).ToHashSet();
+        var linked = game is null ? new HashSet<long>() : _database.Music.GameAlbums(game.Id).Select(album => album.Id).ToHashSet();
         int generation = 0;
 
         find = Action("SoundtrackSearchButton", T("Buscar", "Search"), () => Search());
@@ -241,7 +283,8 @@ public partial class ProfilesScreen
             StopSoundtrackPreview();
         };
         UpdateButtons();
-        Search();
+        if (!musicSearch)
+            Search();
         query.GrabFocus();
         return;
 
@@ -288,7 +331,7 @@ public partial class ProfilesScreen
             status.Text = T($"Buscando «{text}» en YouTube Music y YouTube…", $"Searching YouTube Music and YouTube for \"{text}\"…");
             try
             {
-                var found = await Soundtracks.SearchAsync(text, game.Title, 8, new Progress<string>(step =>
+                var progress = new Progress<string>(step =>
                 {
                     // Progress is posted later; once the search has ended it must not replace the result or the error.
                     if (IsInstanceValid(status) && search == generation && running?.Token == token)
@@ -296,7 +339,10 @@ public partial class ProfilesScreen
                             ? T($"Leyendo álbumes de YouTube Music ({step[6..]})…", $"Reading YouTube Music albums ({step[6..]})…")
                             : step == "playlists" ? T("Buscando listas de YouTube…", "Searching YouTube playlists…")
                             : T("Buscando álbumes de YouTube Music…", "Searching YouTube Music albums…");
-                }), token);
+                });
+                var found = musicSearch
+                    ? await searcher.SearchMusicAsync(text, 10, progress, token)
+                    : await searcher.SearchAsync(text, target.Title, 8, progress, token, usePlatform.Visible && usePlatform.ButtonPressed ? target.Platform : null);
                 if (!IsInstanceValid(results) || search != generation)
                     return;
                 candidates.AddRange(found);
@@ -307,9 +353,10 @@ public partial class ProfilesScreen
                     LoadThumbnail(index, search);
                 }
                 status.Text = candidates.Count == 0
-                    ? T("No se encontraron bandas sonoras. Prueba otros términos o una búsqueda sugerida.", "No soundtracks were found. Try other words or a suggested search.")
-                    : T($"{candidates.Count} resultado(s). Elige uno o varios con Confirmar o «Elegir»; nada se importa sin tu confirmación.",
-                        $"{candidates.Count} result(s). Choose one or more with Confirm or \"Choose\"; nothing is imported without your confirmation.");
+                    ? musicSearch ? T("No se encontraron álbumes ni listas. Prueba otros términos.", "No albums or playlists were found. Try other words.")
+                        : T("No se encontraron bandas sonoras. Prueba otros términos o una búsqueda sugerida.", "No soundtracks were found. Try other words or a suggested search.")
+                    : T($"{candidates.Count} resultado(s): oficiales y no oficiales. Revisa las canciones de cada uno e impórtalo; puedes elegir varios con Confirmar o «Elegir». Nada se importa sin tu confirmación.",
+                        $"{candidates.Count} result(s), official and unofficial. Check each one's songs and import it; you can choose several with Confirm or \"Choose\". Nothing is imported without your confirmation.");
                 if (candidates.Count > 0)
                 {
                     results.Select(0);
@@ -352,7 +399,7 @@ public partial class ProfilesScreen
             if (candidate.Official)
                 parts.Add(T("oficial", "official"));
             if (inLibrary.TryGetValue(candidate.Url, out long id))
-                parts.Add(linked.Contains(id) ? T("ya asociada", "already associated") : T("ya en la biblioteca", "already in the library"));
+                parts.Add(game is not null && linked.Contains(id) ? T("ya asociada", "already associated") : T("ya en la biblioteca", "already in the library"));
             return string.Join(" · ", parts);
         }
 
@@ -441,7 +488,7 @@ public partial class ProfilesScreen
             UpdateButtons();
         }
 
-        ISoundtrackProvider Provider() => Soundtracks.Providers[0];
+        ISoundtrackProvider Provider() => searcher.Providers[0];
 
         IYouTubeBackend YouTubeBackendFor() => YouTube.Backend;
 
@@ -462,8 +509,9 @@ public partial class ProfilesScreen
             choose.Text = selected && chosen.Contains(Current()!.Url) ? T("Quitar de elegidas", "Unchoose") : T("Elegir", "Choose");
             preview.Disabled = !selected || tracks.GetSelectedItems().Length == 0 || !(loaded.ContainsKey(Current()!.Url) || Current()!.Album is not null);
             stop.Disabled = _soundtrackPreview is not { Active: true };
-            import.Disabled = chosen.Count == 0;
-            import.Text = chosen.Count > 0 ? T($"Importar elegidas ({chosen.Count})…", $"Import chosen ({chosen.Count})…") : T("Importar elegidas…", "Import chosen…");
+            // With nothing chosen, the selected result is the one imported.
+            import.Disabled = chosen.Count == 0 && !selected;
+            import.Text = chosen.Count > 0 ? T($"Importar elegidas ({chosen.Count})…", $"Import chosen ({chosen.Count})…") : T("Importar…", "Import…");
         }
 
         async void Preview()
@@ -506,13 +554,23 @@ public partial class ProfilesScreen
         void ConfirmImport()
         {
             var picked = candidates.Where(candidate => chosen.Contains(candidate.Url)).ToArray();
+            if (picked.Length == 0 && Current() is { } selected)
+                picked = [selected];
             if (picked.Length == 0)
                 return;
             int known = picked.Count(candidate => inLibrary.ContainsKey(candidate.Url));
-            string names = string.Join("\n", picked.Select(candidate => "• " + candidate.Title));
+            string names = string.Join("\n", picked.Select(candidate =>
+            {
+                int? songs = loaded.TryGetValue(candidate.Url, out var read) ? read.Tracks.Count : candidate.Album?.Tracks.Count ?? candidate.TrackCount;
+                return "• " + candidate.Title + (songs is { } count ? T($" ({count} canción(es))", $" ({count} song(s))") : "");
+            }));
+            string question = game is not null
+                ? T($"¿Importar y asociar con «{game.Title}»?", $"Import and associate with \"{game.Title}\"?")
+                : musicSearch ? T("¿Importar en Álbumes?", "Import into Albums?")
+                : T($"¿Importar como banda sonora de «{target.Title}»{platformCaption}?", $"Import as the soundtrack of \"{target.Title}\"{platformCaption}?");
             ConfirmMusic(import, "SoundtrackImportConfirm",
-                T($"¿Importar y asociar con «{game.Title}»?\n{names}" + (known > 0 ? $"\n{known} ya está(n) en la biblioteca: solo se asociará(n), sin duplicarse." : ""),
-                  $"Import and associate with \"{game.Title}\"?\n{names}" + (known > 0 ? $"\n{known} already in the library: only associated, not duplicated." : "")),
+                T($"{question}\n{names}" + (known > 0 ? $"\n{known} ya está(n) en la biblioteca: no se duplicará(n)." : ""),
+                  $"{question}\n{names}" + (known > 0 ? $"\n{known} already in the library: not duplicated." : "")),
                 () => Import(picked));
         }
 
@@ -520,7 +578,7 @@ public partial class ProfilesScreen
         {
             var token = Begin();
             var proposals = new List<MusicAlbumProposal>();
-            int associated = 0;
+            var existingIds = new List<long>();
             try
             {
                 for (int index = 0; index < picked.Count; index++)
@@ -528,15 +586,22 @@ public partial class ProfilesScreen
                     var candidate = picked[index];
                     if (inLibrary.TryGetValue(candidate.Url, out long existing))
                     {
-                        _database.Music.LinkGame(game.Id, existing);
-                        associated++;
+                        if (game is not null)
+                            _database.Music.LinkGame(game.Id, existing);
+                        // An album already kept joins this game's versions unless it already belongs to a game.
+                        if (!musicSearch && _database.Music.Album(existing) is { GameTitle: null, Section: MusicSection.Soundtracks })
+                            _database.Music.SetGame(existing, target.Title, target.Platform);
+                        existingIds.Add(existing);
                         continue;
                     }
                     status.Text = T($"Leyendo «{candidate.Title}» ({index + 1} de {picked.Count})…", $"Reading \"{candidate.Title}\" ({index + 1} of {picked.Count})…");
                     var album = loaded.GetValueOrDefault(candidate.Url) ?? await Provider().ReadAsync(candidate, token);
                     album = await YouTubeMusic.WithCover(YouTubeBackendFor(), album, candidate.Covers, token);
-                    // A game's soundtrack is proposed as a game soundtrack; the user still confirms it.
-                    proposals.Add(album with { Suggested = MusicKind.Game });
+                    // A game's soundtrack is proposed as a game soundtrack, and ordinary music as an album; the user still
+                    // confirms it. A soundtrack remembers its game and console, so one game's versions are shown together.
+                    proposals.Add(musicSearch
+                        ? album with { Suggested = album.Suggested.Section() == MusicSection.Albums ? album.Suggested : MusicKind.Album }
+                        : album with { Suggested = MusicKind.Game, GameTitle = target.Title, GamePlatform = target.Platform });
                 }
             }
             catch (OperationCanceledException)
@@ -558,17 +623,191 @@ public partial class ProfilesScreen
             }
             if (!IsInstanceValid(status))
                 return;
+            IReadOnlyList<long> stored = [];
             if (proposals.Count == 0)
             {
-                returnTo();
+                Finish();
                 return;
             }
-            ShowMusicClassification(import, proposals, returnTo, ids =>
+            ShowMusicClassification(import, proposals, Finish, ids =>
             {
-                foreach (long id in ids)
-                    _database.Music.LinkGame(game.Id, id);
-                GD.Print($"Soundtracks associated: {ids.Count + associated}");
-            });
+                stored = ids;
+                if (game is not null)
+                    foreach (long id in ids)
+                        _database.Music.LinkGame(game.Id, id);
+                GD.Print($"YouTube {(musicSearch ? "albums" : "soundtracks")} imported: {ids.Count + existingIds.Count}");
+            }, musicSearch ? MusicSection.Albums : MusicSection.Soundtracks);
+
+            void Finish()
+            {
+                StopSoundtrackPreview();
+                if (finished is null)
+                    returnTo();
+                else
+                    finished([.. stored, .. existingIds]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Chooses the game whose soundtrack is searched: one of the library (filtered as the user types) or any game typed
+    /// by name, suggested while typing once per console it came out on. Choosing one searches YouTube at once.
+    /// </summary>
+    private void ShowSoundtrackGamePicker(LauncherProfile active, bool library, Action returnTo, Action<IReadOnlyList<long>> finished, string typed = "")
+    {
+        StopSoundtrackPreview();
+        ClearScreen();
+        _interfaceShortcut = true;
+        CancellationTokenSource? running = null;
+        _back = () =>
+        {
+            running?.Cancel();
+            returnTo();
+        };
+        AddHeading(library ? T("Banda sonora de un juego de tu biblioteca", "Soundtrack of a game in your library")
+            : T("Banda sonora de un juego que no está en tu biblioteca", "Soundtrack of a game not in your library"));
+        _content.AddChild(new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = library
+                ? T("Elige el juego: se buscarán en YouTube sus bandas sonoras, oficiales y no oficiales, teniendo en cuenta su consola.",
+                    "Choose the game: its soundtracks, official and unofficial, are searched on YouTube taking its console into account.")
+                : T("Escribe el nombre del juego y elige una sugerencia. Cada juego aparece una vez por consola, porque a veces cada consola tiene su propia banda sonora.",
+                    "Type the game's name and pick a suggestion. Each game appears once per console, because each console sometimes has its own soundtrack.")
+        });
+        var row = new HBoxContainer();
+        _content.AddChild(row);
+        var query = new LineEdit { Name = "SoundtrackGameQuery", Text = typed, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            PlaceholderText = library ? T("Filtrar por nombre o consola", "Filter by name or console") : T("Nombre del juego", "Game name"),
+            AccessibilityName = library ? T("Filtrar juegos", "Filter games") : T("Nombre del juego", "Game name") };
+        row.AddChild(query);
+        row.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
+        var status = new Label { Name = "SoundtrackGameStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _content.AddChild(status);
+        var list = new ItemList { Name = "SoundtrackGames", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 260),
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, AccessibilityName = T("Juegos", "Games") };
+        _content.AddChild(list);
+        var shownGames = new List<GameEntry>();
+        var releases = new List<GameRelease>();
+        Button choose = AddButton(T("Buscar su banda sonora", "Find its soundtrack"), () => Choose());
+        choose.Name = "SoundtrackGameChoose";
+        Button back = AddButton(T("Volver", "Back"), () => _back!());
+        back.Name = "SoundtrackGameBack";
+
+        var games = library
+            ? _library.ListAll(active.Id).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(game => game.Platform, StringComparer.CurrentCultureIgnoreCase).ToArray()
+            : [];
+        int generation = 0;
+        var wait = new Godot.Timer { Name = "SoundtrackGameWait", OneShot = true, WaitTime = 0.6 };
+        _content.AddChild(wait);
+        wait.Timeout += () => Suggest();
+        query.TextChanged += _ =>
+        {
+            if (library)
+                Filter();
+            else
+                wait.Start();
+        };
+        query.TextSubmitted += _ =>
+        {
+            if (list.ItemCount > 0 && (library || releases.Count > 0))
+            {
+                list.Select(0);
+                list.GrabFocus();
+            }
+            else if (!library)
+                Choose();
+        };
+        list.ItemActivated += _ => Choose();
+        list.TreeExiting += () => running?.Cancel();
+        if (library)
+            Filter();
+        else if (typed.Trim().Length >= 2)
+            Suggest();
+        else
+            status.Text = T("Escribe al menos dos letras.", "Type at least two letters.");
+        query.GrabFocus();
+        return;
+
+        void Filter()
+        {
+            string text = SoundtrackQueries.Normalize(query.Text);
+            shownGames.Clear();
+            shownGames.AddRange(text.Length == 0 ? games : games.Where(game =>
+                SoundtrackQueries.Normalize(game.Title + " " + game.Platform).Contains(text, StringComparison.Ordinal)));
+            list.Clear();
+            foreach (var game in shownGames)
+                list.AddItem(game.Title + (game.Platform.Trim().Length > 0 ? " · " + game.Platform.Trim() : ""));
+            if (list.ItemCount > 0)
+                list.Select(0);
+            status.Text = games.Length == 0 ? T("Tu biblioteca no tiene juegos todavía.", "Your library has no games yet.")
+                : shownGames.Count == 0 ? T("Ningún juego coincide.", "No game matches.")
+                : T($"{shownGames.Count} juego(s).", $"{shownGames.Count} game(s).");
+            choose.Disabled = shownGames.Count == 0;
+        }
+
+        async void Suggest()
+        {
+            string text = query.Text.Trim();
+            running?.Cancel();
+            int search = ++generation;
+            releases.Clear();
+            list.Clear();
+            if (text.Length < 2)
+            {
+                status.Text = T("Escribe al menos dos letras.", "Type at least two letters.");
+                return;
+            }
+            running = new CancellationTokenSource();
+            var token = running.Token;
+            status.Text = T("Buscando juegos…", "Looking for games…");
+            try
+            {
+                var found = await GameReleases.SuggestAsync(text, _language, token);
+                if (!IsInstanceValid(list) || search != generation)
+                    return;
+                releases.AddRange(found);
+                foreach (var release in releases)
+                    list.AddItem(string.Join(" · ", new[] { release.Title,
+                        release.Platform.Length > 0 ? release.Platform : T("consola desconocida", "unknown console"), release.Year }.Where(part => part.Length > 0)));
+                if (list.ItemCount > 0)
+                    list.Select(0);
+                status.Text = releases.Count == 0
+                    ? T("Sin sugerencias. Puedes buscar con el nombre tal como lo escribiste.", "No suggestions. You can search with the name as typed.")
+                    : T($"{releases.Count} sugerencia(s), una por consola.", $"{releases.Count} suggestion(s), one per console.");
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception error) when (error is HttpRequestException or IOException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                GD.Print($"Game suggestions failed: {error.GetType().Name}: {error.Message}");
+                if (IsInstanceValid(status) && search == generation)
+                    status.Text = error is HttpRequestException { StatusCode: System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.ServiceUnavailable }
+                        ? T("Wikidata está ocupado: espera un momento y vuelve a escribir, o busca con el nombre tal como lo escribiste.",
+                            "Wikidata is busy: wait a moment and type again, or search with the name as typed.")
+                        : T($"No se pudieron cargar sugerencias ({error.Message}). Puedes buscar con el nombre tal como lo escribiste.",
+                            $"Suggestions could not be loaded ({error.Message}). You can search with the name as typed.");
+            }
+        }
+
+        void Choose()
+        {
+            int index = list.GetSelectedItems() is { Length: > 0 } selected ? selected[0] : -1;
+            string text = query.Text;
+            Action reopen = () => ShowSoundtrackGamePicker(active, library, returnTo, finished, text);
+            running?.Cancel();
+            if (library)
+            {
+                if (index >= 0 && index < shownGames.Count)
+                    ShowSoundtrackSearch(active, shownGames[index], reopen, finished);
+                return;
+            }
+            if (index >= 0 && index < releases.Count)
+                ShowSoundtrackSearch(active, SoundtrackTarget.ForGame(releases[index].Title, releases[index].Platform), reopen, finished);
+            else if (text.Trim().Length >= 2)
+                ShowSoundtrackSearch(active, SoundtrackTarget.ForGame(text.Trim(), ""), reopen, finished);
+            else
+                status.Text = T("Escribe el nombre del juego.", "Type the game's name.");
         }
     }
 

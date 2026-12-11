@@ -156,7 +156,11 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Sin conexión:** ✓ indica que una canción está en tu equipo y la nube que se escucha en línea. **Quitar descarga** borra el archivo descargado y la canción vuelve a escucharse en línea.
 - **Importar:**
   - desde carpetas locales;
-  - desde YouTube y YouTube Music, con enlace de vídeo, lista o álbum. Necesita yt-dlp, que el propio programa descarga y verifica.
+  - **desde YouTube**, con dos opciones (necesita yt-dlp, que el propio programa descarga y verifica):
+    - **Bandas sonoras:** elige un juego de tu biblioteca o escribe el nombre de otro juego; las sugerencias aparecen mientras escribes, una por consola, porque a veces cada consola tiene su propia banda sonora. La búsqueda tiene en cuenta el nombre y la consola y muestra listas oficiales y no oficiales; elige una, revisa sus canciones e impórtala. Se guarda en Bandas sonoras.
+    - **Música:** busca por canción, álbum o artista e importa los álbumes o listas que quieras. Se guarda en Álbumes.
+    - También puedes **pegar un enlace** de vídeo, lista o álbum.
+- **Varias versiones de un juego:** si importas la banda sonora de un juego en dos consolas (por ejemplo, PlayStation 2 y Game Boy), aparecen juntas en una sola tarjeta de Bandas sonoras; al abrirla, los botones de versión pasan de una a otra.
 - **YouTube:**
   - las canciones se escuchan en streaming, o descargadas en la máxima calidad disponible para escucharlas sin conexión;
   - el streaming y la descarga de YouTube son para uso personal; revisa sus condiciones.

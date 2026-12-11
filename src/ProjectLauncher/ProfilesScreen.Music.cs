@@ -130,7 +130,11 @@ public partial class ProfilesScreen
         _ => () => ReturnToLauncher(profile)
     };
 
-    private void ShowMusicImport(LauncherProfile profile, Control opener, Action done)
+    /// <summary>
+    /// Imports music from a folder or from YouTube. <paramref name="showTab"/> opens a section of the library with an
+    /// album selected, where the YouTube searches go once something is imported.
+    /// </summary>
+    private void ShowMusicImport(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab)
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicImportDialog", T("Importar música", "Import music"), opener);
         apply.Text = T("Buscar", "Search");
@@ -153,7 +157,7 @@ public partial class ProfilesScreen
         youtube.Pressed += () =>
         {
             dialog.Hide();
-            ShowYouTubeImport(profile, opener, done);
+            ShowYouTubeImport(profile, opener, done, showTab);
         };
         body.AddChild(youtube);
         var status = new Label { Name = "MusicImportStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -191,7 +195,9 @@ public partial class ProfilesScreen
     }
 
     /// <summary>Every album needs a confirmed kind before it is stored; each starts on the suggestion.</summary>
-    private void ShowMusicClassification(Control opener, IReadOnlyList<MusicAlbumProposal> proposals, Action done, Action<IReadOnlyList<long>>? imported = null)
+    /// <summary>With a <paramref name="section"/>, only that section's kinds are offered (a music search goes to Albums).</summary>
+    private void ShowMusicClassification(Control opener, IReadOnlyList<MusicAlbumProposal> proposals, Action done, Action<IReadOnlyList<long>>? imported = null,
+        MusicSection? section = null)
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicClassify", T("Clasificar antes de importar", "Classify before importing"), opener);
         apply.Text = T("Importar", "Import");
@@ -203,7 +209,7 @@ public partial class ProfilesScreen
         });
         var fields = new List<BaseButton>();
         var choices = new List<(CheckBox Include, OptionButton Kind)>();
-        var kinds = Enum.GetValues<MusicKind>();
+        var kinds = section is { } only ? MusicKinds.In(only).ToArray() : Enum.GetValues<MusicKind>();
         for (int index = 0; index < proposals.Count; index++)
         {
             var proposal = proposals[index];
@@ -217,7 +223,7 @@ public partial class ProfilesScreen
             var kind = new OptionButton { Name = $"MusicClassifyKind{index}", AccessibilityName = T("Clasificación", "Classification") };
             foreach (var value in kinds)
                 kind.AddItem(MusicKindName(value) + (value == proposal.Suggested ? T(" (sugerencia)", " (suggested)") : ""));
-            kind.Select((int)proposal.Suggested);
+            kind.Select(Math.Max(0, Array.IndexOf(kinds, proposal.Suggested)));
             body.AddChild(kind);
             fields.Add(include);
             fields.Add(kind);
@@ -271,6 +277,9 @@ public partial class ProfilesScreen
         var artistField = Field("MusicAlbumArtist", T("Artista", "Artist"), album.Artist);
         var yearField = Field("MusicAlbumYear", T("Año", "Year"), album.Year);
         var genreField = Field("MusicAlbumGenre", T("Género", "Genre"), album.Genre);
+        // The game and console of a soundtrack: soundtracks with the same game share a card, one version per console.
+        var gameField = Field("MusicAlbumGame", T("Juego (bandas sonoras)", "Game (soundtracks)"), album.GameTitle ?? "");
+        var platformField = Field("MusicAlbumPlatform", T("Consola", "Console"), album.GamePlatform ?? "");
         var kind = ShelfChoice(body, "MusicAlbumKind", T("Clasificación", "Classification"), (int)album.Kind, [.. Enum.GetValues<MusicKind>().Select(MusicKindName)]);
         fields.Add(kind);
         body.AddChild(new Label
@@ -306,6 +315,7 @@ public partial class ProfilesScreen
             try
             {
                 _database.Music.UpdateAlbum(album.Id, titleField.Text, artistField.Text, yearField.Text, genreField.Text, (MusicKind)kind.Selected);
+                _database.Music.SetGame(album.Id, gameField.Text, platformField.Text);
                 foreach (var (art, path, clear) in arts)
                 {
                     if (path.Text.Trim().Length > 0)

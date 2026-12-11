@@ -67,6 +67,12 @@ public sealed record MusicAlbum(long Id, string Title, string Artist, string Yea
     string? Cover, string? Back, string? Vinyl, string? Cd, int TrackCount, long DurationMs)
 {
     public MusicSection Section => Kind.Section();
+    /// <summary>The game whose soundtrack this is, when it was imported for a game; its versions are shown together.</summary>
+    public string? GameTitle { get; init; }
+    /// <summary>The platform of that game's version: a game can have another soundtrack on each console.</summary>
+    public string? GamePlatform { get; init; }
+    /// <summary>The key that puts together the soundtracks of one game's versions, or null.</summary>
+    public string? GameKey => MusicStore.GameKey(GameTitle);
 }
 
 public sealed record MusicTrack(long Id, long AlbumId, string Title, string Artist, int Disc, int Number, long DurationMs, string Path);
@@ -86,7 +92,7 @@ public sealed record MusicTrackProposal(string Path, string Title, string Artist
 /// <summary>An album found while scanning, waiting for the user to confirm its classification.</summary>
 public sealed record MusicAlbumProposal(string Folder, string Title, string Artist, string Year, string Genre, MusicKind Suggested,
     IReadOnlyList<MusicTrackProposal> Tracks, string? Cover, string? Back, string? Vinyl, string? Cd, byte[]? EmbeddedCover = null,
-    string? EmbeddedExtension = null);
+    string? EmbeddedExtension = null, string? GameTitle = null, string? GamePlatform = null);
 
 public sealed record MusicPlaylist(long Id, string Name, int TrackCount, string? Image = null);
 
@@ -255,9 +261,10 @@ public sealed class MusicStore
         if (id == 0)
         {
             using var insert = new SqliteCommand("""
-                INSERT INTO music_albums(title, artist, year, genre, kind, cover, back, vinyl, cd, added, source)
-                VALUES($title, $artist, $year, $genre, $kind, $cover, $back, $vinyl, $cd, $added, $source) RETURNING id;
+                INSERT INTO music_albums(title, artist, year, genre, kind, cover, back, vinyl, cd, added, source, game_title, game_platform)
+                VALUES($title, $artist, $year, $genre, $kind, $cover, $back, $vinyl, $cd, $added, $source, $gameTitle, $gamePlatform) RETURNING id;
                 """, connection, transaction);
+            AddGame(insert);
             insert.Parameters.AddWithValue("$source", (object?)source ?? DBNull.Value);
             insert.Parameters.AddWithValue("$title", title);
             insert.Parameters.AddWithValue("$artist", artist);
@@ -276,8 +283,10 @@ public sealed class MusicStore
             // Art found now fills only what the existing album lacks.
             using var update = new SqliteCommand("""
                 UPDATE music_albums SET kind=$kind, source=COALESCE(source, $source), cover=COALESCE(cover, $cover), back=COALESCE(back, $back),
-                    vinyl=COALESCE(vinyl, $vinyl), cd=COALESCE(cd, $cd) WHERE id=$id;
+                    vinyl=COALESCE(vinyl, $vinyl), cd=COALESCE(cd, $cd), game_title=COALESCE($gameTitle, game_title),
+                    game_platform=CASE WHEN $gameTitle IS NULL THEN game_platform ELSE $gamePlatform END WHERE id=$id;
                 """, connection, transaction);
+            AddGame(update);
             update.Parameters.AddWithValue("$id", id);
             update.Parameters.AddWithValue("$source", (object?)source ?? DBNull.Value);
             update.Parameters.AddWithValue("$kind", (int)kind);
@@ -305,6 +314,26 @@ public sealed class MusicStore
         }
         transaction.Commit();
         return id;
+
+        void AddGame(SqliteCommand command)
+        {
+            string? game = proposal.GameTitle?.Trim() is { Length: > 0 } named ? Clip(named) : null;
+            command.Parameters.AddWithValue("$gameTitle", (object?)game ?? DBNull.Value);
+            command.Parameters.AddWithValue("$gamePlatform", game is not null && proposal.GamePlatform?.Trim() is { Length: > 0 } platform
+                ? (object)Clip(platform, 120) : DBNull.Value);
+        }
+    }
+
+    /// <summary>Lower-case game name without accents or symbols, so «Persona 5» and «PERSONA 5» are one game.</summary>
+    public static string? GameKey(string? gameTitle) =>
+        gameTitle is null ? null : SoundtrackQueries.Normalize(gameTitle) is { Length: > 0 } key ? key : null;
+
+    /// <summary>Records which game, and which version of it, an album is the soundtrack of; null clears it.</summary>
+    public void SetGame(long albumId, string? gameTitle, string? platform)
+    {
+        string? game = gameTitle?.Trim() is { Length: > 0 } named ? Clip(named) : null;
+        Execute("UPDATE music_albums SET game_title=$title, game_platform=$platform WHERE id=$id;", ("$id", albumId),
+            ("$title", (object?)game ?? DBNull.Value), ("$platform", game is not null && platform?.Trim() is { Length: > 0 } value ? (object)Clip(value, 120) : DBNull.Value));
     }
 
     // ---- Reading -----------------------------------------------------------------------------------------------
@@ -314,7 +343,7 @@ public sealed class MusicStore
         using var connection = _database.Open();
         using var command = new SqliteCommand($"""
             SELECT a.id, a.title, a.artist, a.year, a.genre, a.kind, a.cover, a.back, a.vinyl, a.cd,
-                (SELECT COUNT(*) FROM music_tracks t WHERE t.album_id=a.id), (SELECT COALESCE(SUM(duration_ms), 0) FROM music_tracks t WHERE t.album_id=a.id)
+                (SELECT COUNT(*) FROM music_tracks t WHERE t.album_id=a.id), (SELECT COALESCE(SUM(duration_ms), 0) FROM music_tracks t WHERE t.album_id=a.id), a.game_title, a.game_platform
             FROM music_albums a
             WHERE ($section < 0 OR (a.kind <= 4) = ($section = 0))
               AND ($search = '' OR a.title LIKE $like ESCAPE '\' OR a.artist LIKE $like ESCAPE '\' OR a.genre LIKE $like ESCAPE '\'
@@ -332,7 +361,7 @@ public sealed class MusicStore
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
             SELECT a.id, a.title, a.artist, a.year, a.genre, a.kind, a.cover, a.back, a.vinyl, a.cd,
-                (SELECT COUNT(*) FROM music_tracks t WHERE t.album_id=a.id), (SELECT COALESCE(SUM(duration_ms), 0) FROM music_tracks t WHERE t.album_id=a.id)
+                (SELECT COUNT(*) FROM music_tracks t WHERE t.album_id=a.id), (SELECT COALESCE(SUM(duration_ms), 0) FROM music_tracks t WHERE t.album_id=a.id), a.game_title, a.game_platform
             FROM music_albums a WHERE a.id=$id;
             """, connection);
         command.Parameters.AddWithValue("$id", id);
@@ -830,7 +859,10 @@ public sealed class MusicStore
         string? Text(int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
         while (reader.Read())
             albums.Add(new MusicAlbum(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
-                (MusicKind)reader.GetInt32(5), Text(6), Text(7), Text(8), Text(9), reader.GetInt32(10), reader.GetInt64(11)));
+                (MusicKind)reader.GetInt32(5), Text(6), Text(7), Text(8), Text(9), reader.GetInt32(10), reader.GetInt64(11))
+            {
+                GameTitle = Text(12), GamePlatform = Text(13)
+            });
         return albums;
     }
 
