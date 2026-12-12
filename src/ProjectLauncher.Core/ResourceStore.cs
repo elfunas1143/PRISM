@@ -160,32 +160,8 @@ public sealed class ResourceStore
         return reader.Read() ? new ResourceOrigin(reader.GetString(0), reader.IsDBNull(1) ? "" : reader.GetString(1), reader.IsDBNull(2) ? "" : reader.GetString(2)) : null;
     }
 
-    /// <summary>
-    /// A locked game (R7, «Bloquear este juego»): queued downloads and bulk imports never change its images. The user's
-    /// own choices in the resource manager still do.
-    /// </summary>
-    public bool IsLocked(long gameId)
-    {
-        using var connection = _database.Open();
-        return IsLocked(connection, null, gameId);
-    }
-
-    internal static bool IsLocked(SqliteConnection connection, SqliteTransaction? transaction, long gameId)
-    {
-        using var command = new SqliteCommand("SELECT 1 FROM game_artwork_locks WHERE game_id=$game;", connection, transaction);
-        command.Parameters.AddWithValue("$game", gameId);
-        return command.ExecuteScalar() is not null;
-    }
-
-    public void SetLocked(long gameId, bool locked)
-    {
-        using var connection = _database.Open();
-        using var command = new SqliteCommand(locked
-            ? "INSERT INTO game_artwork_locks(game_id) SELECT id FROM games WHERE id=$game ON CONFLICT DO NOTHING;"
-            : "DELETE FROM game_artwork_locks WHERE game_id=$game;", connection);
-        command.Parameters.AddWithValue("$game", gameId);
-        command.ExecuteNonQuery();
-    }
+    // The lock of a game («Lock this game», R7) was removed at the user's request (2026-12-12): its table,
+    // game_artwork_locks, stays in the schema for older databases and backups, and is no longer read.
 
     /// <summary>A local file stored in a given slot (see <see cref="ImportAt(long, ResourceKind, int, string, Stream, string?)"/>).</summary>
     public void ImportAt(long gameId, ResourceKind kind, int slot, string source)
@@ -253,9 +229,6 @@ public sealed class ResourceStore
             game.Parameters.AddWithValue("$game", gameId);
             if (!Equals(game.ExecuteScalar(), (long)appId))
                 throw new InvalidOperationException("The game does not match the Steam app ID.");
-            // A locked game keeps its images (R7).
-            if (IsLocked(connection, transaction, gameId))
-                return 0;
             var occupied = new HashSet<ResourceKind>();
             using (var links = new SqliteCommand("SELECT kind FROM game_media WHERE game_id=$game;", connection, transaction))
             {

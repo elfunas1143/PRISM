@@ -301,12 +301,6 @@ public sealed class ResourceDownloads
             remove.Parameters.AddWithValue("$prefetch", active.Settings.Resources.Mode == ResourceDownloadMode.Prefetch);
             if (remove.ExecuteNonQuery() != 1)
                 return false;
-            // A locked game keeps its images (R7): the finished download is dropped.
-            if (ResourceStore.IsLocked(connection, transaction, job.Game))
-            {
-                transaction.Commit();
-                return true;
-            }
 
             using var input = File.OpenRead(part);
             if (job.CommonsSha1 is { } expected

@@ -136,13 +136,14 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - On the left, **On your shelf**: the image the game uses now, where it came from and its neighbours' spines.
   - On the right, the versions found (the search starts by itself), best match first, with region, type, provider and quality. Filter by region, type or provider (F goes to the filters). Choose a version to see it enlarged next to the current one and press **Use this one**; Back returns to the versions. If there was already an image, it asks first. The full cover and its parts (front, spine and back) exclude each other: applying one removes the others, and it warns first. The front and back also offer the full covers found; using one cuts out its side. The digital booklet of PC games uses the front cover.
   - **Sets**: applies the front, back, spine and discs of one LaunchBox edition at once.
-  - **Lock this game**: queued downloads and Steam imports leave its images alone; your choices here still change them.
+  - **3D box** (PC games only): on, the game shows as a PC big box; off, as a digital booklet. It applies only to that game, whatever the general setting.
   - You can also use a file from your computer or remove the image. A disc without its own label uses disc 1's.
+- **PC games** (universal menu › Settings › Artwork): choose whether PC games without a format of their own show as a digital booklet (the default) or as a PC big box. When the game's data names its edition (big box, DVD, jewel case), that one is used.
 - **Image providers** (universal menu › Settings › Artwork):
   - **LaunchBox**: press "Download the database" (about 110 MB) to search its fronts, spines, discs and sets on your computer.
   - Turn on, turn off and order LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs and Bing Images (web search with the title and the part being looked for).
   - SteamGridDB and Discogs only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
-  - **Format and shelf**: format, region, edition, number of discs and which shelf shows the game (for example, a PC game among the PlayStation 2 ones). The game still runs the same way. Here you can also set your own GLB model for the format.
+  - **Format and shelf**: format, region, edition, number of discs and which shelf shows the game (for example, a PC game among the PlayStation 2 ones). The game still runs the same way.
 - **Read manual:** opens the game's PDF, CBZ or image and remembers the page per profile.
 
 **Game library** (universal menu › Game library › Manage library) fills the screen: search by title and filter by source, platform, collection, favourites and status, and installation; **Show as grid / list** changes the view. Confirming a game opens its details: the 3D box on the left and the General, Metadata, Resources, Emulation, Videos and Soundtracks tabs.

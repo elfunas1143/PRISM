@@ -136,13 +136,14 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - A la izquierda, **En tu estante**: la imagen que usa ahora el juego, de dónde viene y los lomos de sus vecinos.
   - A la derecha, las versiones encontradas (la búsqueda empieza sola), la mejor coincidencia primero, con región, tipo, proveedor y calidad. Filtra por región, tipo o proveedor (F lleva a los filtros). Elige una versión para verla ampliada junto a la actual y pulsa **Usar esta**; Atrás vuelve a las versiones. Si ya había una imagen, se pide confirmación. La carátula completa y sus piezas (portada, lomo y contraportada) se excluyen: aplicar una elimina las otras, y se avisa antes. Portada y contraportada también ofrecen las carátulas completas encontradas; al usar una se recorta su lado. El folleto digital de los juegos de PC usa la portada.
   - **Conjuntos**: aplica de una vez la portada, contraportada, lomo y discos de una misma edición de LaunchBox.
-  - **Bloquear este juego**: las descargas en cola y las importaciones de Steam no cambian sus imágenes; tus elecciones aquí, sí.
+  - **Caja 3D** (solo juegos de PC): activado, el juego se muestra como Big Box de PC; desactivado, como folleto digital. Vale solo para ese juego, sea cual sea el ajuste general.
   - También puedes usar un archivo de tu equipo o quitar la imagen. Un disco sin etiqueta propia usa la del disco 1.
+- **Juegos de PC** (menú universal › Ajustes › Recursos gráficos): elige si los juegos de PC sin formato propio se muestran como folleto digital (por defecto) o como Big Box de PC. Si los datos del juego indican su edición (big box, DVD, caja jewel), se usa esa.
 - **Proveedores de imágenes** (menú universal › Ajustes › Recursos gráficos):
   - **LaunchBox**: pulsa «Descargar la base» (unos 110 MB) para buscar sus portadas, lomos, discos y conjuntos en tu equipo.
   - Activa, desactiva y ordena LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs y Bing Imágenes (búsqueda web con el título y la parte buscada).
   - SteamGridDB y Discogs solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
-  - **Formato y estante**: formato, región, edición, número de discos y en qué estante se muestra el juego (por ejemplo, un juego de PC entre los de PlayStation 2). El juego se sigue ejecutando igual. Aquí también puedes poner un modelo GLB propio para el formato.
+  - **Formato y estante**: formato, región, edición, número de discos y en qué estante se muestra el juego (por ejemplo, un juego de PC entre los de PlayStation 2). El juego se sigue ejecutando igual.
 - **Leer manual:** abre el PDF, CBZ o imagen del juego y recuerda la página por perfil.
 
 **Biblioteca de juegos** (menú universal › Biblioteca de juegos › Administrar biblioteca) ocupa la pantalla: busca por título y filtra por origen, plataforma, colección, favoritos y estado, e instalación; **Ver como cuadrícula / lista** cambia la vista. Confirmar un juego abre su ficha: la caja 3D a la izquierda y las pestañas General, Metadatos, Recursos, Emulación, Vídeos y Soundtracks.

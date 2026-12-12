@@ -1766,17 +1766,18 @@ public partial class ProfilesScreen
             try
             {
                 // Opened from the game options of each interface.
-                async Task<PopupPanel> Open(LauncherInterface type)
+                async Task<PopupPanel> Open(LauncherInterface type, GameEntry? other = null)
                 {
+                    var target = other ?? game;
                     if (type == LauncherInterface.Grid)
-                        ShowGrid(profile, -1, game.Id);
+                        ShowGrid(profile, -1, target.Id);
                     else if (type == LauncherInterface.Shelf)
                         ShowShelf(profile, ShelfStore.PlatformKey("PlayStation"), game.Id);
                     else
                         ShowXmb(profile, "PlayStation", game.Id);
                     await Until(() => _interface is { } shown && shown.Type == type, $"the {type} is ready for its options ({_interface?.Type}, {_windowLayer.Count})");
                     // The game options of this interface, for the test game whatever the interface selected.
-                    ShowGameOptions(_interface!, game, null);
+                    ShowGameOptions(_interface!, target, null);
                     var options = Dialog("GameOptions");
                     var resources = InWindow<Button>(options, "GameOptionsResources");
                     resources.GrabFocus();
@@ -1877,13 +1878,9 @@ public partial class ProfilesScreen
                 await Until(() => _database.Resources.FindPresentationSource(game.Id, ResourceKind.FrontCover)?.Hash != firstCover!.Hash, "the confirmed image replaces the cover");
                 Require(_database.Resources.FindPresentationSource(game.Id, ResourceKind.Manual) is null, "cover and manual stay separate");
 
-                // The lock: queued downloads and bulk imports leave a locked game alone.
-                var lockToggle = InWindow<CheckButton>(manager, "ResourceLock");
-                lockToggle.GrabFocus();
-                await Tap((JoyButton)_controls.Confirm);
-                Require(_database.Resources.IsLocked(game.Id), "the lock card locks the game");
-                await Tap((JoyButton)_controls.Confirm);
-                Require(!_database.Resources.IsLocked(game.Id), "pressing it again unlocks the game");
+                // No lock any more, and the box or booklet switch is only for PC games.
+                Require(!FindChildrenIn<Control>(manager).Any(control => control.Name == "ResourceLock" || control.Name == "ResourcePcBox"),
+                    "a console game has neither the former lock nor the PC box switch");
 
                 // Sets: a whole edition of LaunchBox at once, after a confirmation.
                 var sets = Tabs(manager).Single(button => button.Name == "ResourceTabSets");
@@ -1938,7 +1935,7 @@ public partial class ProfilesScreen
                 Require(SettingsCategories(profile).Single(category => category.Name == "SettingsResources").Options().Any(option => option.Name == "ResourcesProviders"),
                     "the providers are in Settings › Artwork");
                 Require(!FindChildrenIn<Button>(manager).Any(button => button.Name == "ResourceProvidersButton"), "the manager no longer opens the providers");
-                ShowProviderSettings(InWindow<Button>(manager, "ResourceLock"), () => { });
+                ShowProviderSettings(InWindow<Button>(manager, "ResourceSearch"), () => { });
                 var providers = Dialog("ResourceProviders");
                 Require(InWindow<LineEdit>(providers, "ProviderKeysteamgriddb").Secret && InWindow<LineEdit>(providers, "ProviderKeydiscogs").Secret
                     && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderLaunchBoxUpdate")
@@ -1968,8 +1965,31 @@ public partial class ProfilesScreen
                     "the game moves to the PlayStation 2 shelf with its case and still runs as a PlayStation game");
                 Require(Tabs(manager).Any(button => button.Text == T("Disco 2", "Disc 2")) && InWindow<OptionButton>(manager, "ResourceShelf").Selected > 0,
                     "the tabs follow the new format and the shelf stays chosen");
+                Require(!InWindow<LineEdit>(manager, "ResourceModelPath").IsVisibleInTree() && !InWindow<Button>(manager, "ResourceModelRemove").IsVisibleInTree(),
+                    "the own GLB model is hidden in the format tab");
                 await Close(manager);
                 await Until(() => _windowLayer.Count == 0, "the interface takes the changes back");
+
+                // A PC game switches between the PC big box and the digital booklet, whatever the default.
+                string exe = Path.Combine(directory, "r7-pc.exe");
+                File.WriteAllText(exe, "Synthetic file; never execute.");
+                _library.Import(new GameImport(GameSource.Windows, exe, "Windows", Title: "R7 PC"));
+                var pc = _library.ListAll(profile.Id).Single(entry => entry.Title == "R7 PC");
+                Require(_database.PhysicalFormats.Assign(pc).Format.Key == PhysicalFormats.CodeCardKey, "a PC game is a digital booklet by default");
+                var pcManager = await Open(LauncherInterface.Grid, pc);
+                var pcBox = InWindow<CheckButton>(pcManager, "ResourcePcBox");
+                Require(!pcBox.ButtonPressed && !Tabs(pcManager).Any(button => button.Name == "ResourceTabSets"), "the switch starts off for a booklet");
+                pcBox.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => _database.PhysicalFormats.Assign(pc).Format.Key == "pc-bigbox" && Tabs(pcManager).Any(button => button.Name == "ResourceTabSets")
+                    && Pressed(pcManager).Text == T("Portada", "Front cover"), "turning the switch on makes the game a PC big box and its tabs follow");
+                _database.PhysicalFormats.PcDefault = PcPresentation.BigBox;
+                pcBox.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => _database.PhysicalFormats.Assign(pc).Format.Key == PhysicalFormats.CodeCardKey, "turning it off keeps the booklet even with the big box default");
+                _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
+                await Close(pcManager);
+                await Until(() => _windowLayer.Count == 0, "the PC game's manager closes");
 
                 // Each disc shows its own label on the 3D model (inspection, Shelf and XMB share it).
                 _database.Shelves.SetDisplayPlatform(game.Id, null);
@@ -1998,6 +2018,9 @@ public partial class ProfilesScreen
                 _artworkSetsOverride = null;
                 _database.Shelves.SetDisplayPlatform(game.Id, null);
                 _library.Remove(game.Id);
+                _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
+                if (_library.ListAll(profile.Id).FirstOrDefault(entry => entry.Title == "R7 PC") is { } pcGame)
+                    _library.Remove(pcGame.Id);
             }
         }
 
@@ -6041,7 +6064,7 @@ public partial class ProfilesScreen
             var every = SettingsCategories(_store.GetActiveProfile()!).SelectMany(category => category.Options().Select(option => option.Name)).ToHashSet();
             foreach (string name in new[] { "UsersEdit", "UsersNew", "SettingsStartup", "StartupEnabled", "DisplayTextSize", "DisplayContrast", "DisplayMotion", "DisplayFps",
                 "UniversalMonitor", "UniversalAudio", "SettingsMusic", "SettingsVideo", "ControlsOpen", "EmulatorsOpen", "MetadataSources", "ResourcesRegion",
-                "ResourcesPerInterface", "ResourcesProviders", "StorageOpen", "StorageDownloads", "UniversalSettings", "SystemBackup", "SystemWizard", "SystemAbout" })
+                "ResourcesPerInterface", "ResourcesPcFormat", "ResourcesProviders", "StorageOpen", "StorageDownloads", "UniversalSettings", "SystemBackup", "SystemWizard", "SystemAbout" })
                 Require(every.Contains(name), $"Settings keeps {name}");
             Require(!SettingsCategories(_store.GetActiveProfile()!).SelectMany(category => category.Options().Select(option => option.Title + option.Description).Append(category.Title + category.Description))
                 .Any(text => text.Contains("omunitari", StringComparison.OrdinalIgnoreCase) || text.Contains("ommunity", StringComparison.OrdinalIgnoreCase)

@@ -392,7 +392,7 @@ public partial class ProfilesScreen
                     await Shot("sets", 1.6);
                     TabNamed("Disco 2").EmitSignal(BaseButton.SignalName.Pressed);
                     await Shot("disc-two", 1.4);
-                    ShowProviderSettings(Find<Button>("ResourceLock"), () => { });
+                    ShowProviderSettings(Find<Button>("ResourceSearch"), () => { });
                     await Shot("providers", 1.2);
                     _artworkSearchOverride = null;
                     _artworkFetchOverride = null;

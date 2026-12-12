@@ -49,6 +49,9 @@ public sealed record PhysicalAssignment(PhysicalFormat Format, int MediaCount, b
     public string? DisplayPlatform { get; init; }
 }
 
+/// <summary>How a PC game without a format of its own is shown (user's decision, 2026-12-12).</summary>
+public enum PcPresentation { Booklet, BigBox }
+
 public sealed class PhysicalFormats
 {
     public const string CodeCardKey = "code-card";
@@ -143,6 +146,40 @@ public sealed class PhysicalFormats
 
     internal PhysicalFormats(LauncherDatabase database) => _database = database;
 
+    /// <summary>
+    /// The default presentation of PC games, chosen in Settings › Artwork. A game's own format (the «3D box» switch of
+    /// the resource manager or the format tab) always wins.
+    /// </summary>
+    public PcPresentation PcDefault
+    {
+        get
+        {
+            using var connection = _database.Open();
+            return ReadPcDefault(connection);
+        }
+        set
+        {
+            using var connection = _database.Open();
+            using var command = new SqliteCommand("""
+                INSERT INTO physical_preferences(id, pc_format) VALUES(1, $format)
+                ON CONFLICT(id) DO UPDATE SET pc_format=excluded.pc_format;
+                """, connection);
+            command.Parameters.AddWithValue("$format", value == PcPresentation.BigBox ? 1 : 0);
+            command.ExecuteNonQuery();
+        }
+    }
+
+    private static PcPresentation ReadPcDefault(SqliteConnection connection)
+    {
+        using var command = new SqliteCommand("SELECT pc_format FROM physical_preferences WHERE id=1;", connection);
+        return command.ExecuteScalar() is long value && value == 1 ? PcPresentation.BigBox : PcPresentation.Booklet;
+    }
+
+    /// <summary>A PC game: a PC platform, or an executable or a PC store game (Steam, Epic).</summary>
+    public static bool IsPc(GameEntry game) =>
+        Key(game.Platform) is "pc" or "windows" or "dos" or "msdos" or "ibmpc"
+        || game.Source is GameSource.Windows or GameSource.Steam or GameSource.Epic;
+
     public static PhysicalFormat? Find(string key) => All.FirstOrDefault(format => format.Key == key);
 
     /// <summary>
@@ -164,20 +201,21 @@ public sealed class PhysicalFormats
     public const string RetiredPalJewel = "ps1-pal";
 
     /// <summary>
-    /// The automatic proposal: digital store and executable games get the digital booklet; ROMs get the format of
-    /// their console, a multi-disc case when the metadata lists more discs than the single case holds, or the virtual
-    /// case when the console is unknown.
+    /// The automatic proposal: PC games get the edition their metadata names (big box, DVD, jewel case) or else the
+    /// default chosen in Settings (digital booklet or PC big box); other digital games get the digital booklet; ROMs get
+    /// the format of their console, a multi-disc case when the metadata lists more discs than the single case holds,
+    /// or the virtual case when the console is unknown.
     /// </summary>
-    public static PhysicalFormat Propose(GameEntry game, GameDetails details)
+    public static PhysicalFormat Propose(GameEntry game, GameDetails details, PcPresentation pcDefault = PcPresentation.Booklet)
     {
         string platform = Key(game.Platform);
         string edition = Key(game.Edition + " " + details.DistributionFormat);
-        bool pc = platform is "pc" or "windows" or "dos" or "msdos" or "ibmpc";
-        if (pc && game.Source is GameSource.Windows or GameSource.Rom)
+        if (IsPc(game))
         {
             if (edition.Contains("bigbox")) return Find("pc-bigbox")!;
             if (edition.Contains("dvd")) return Find("dvd-case")!;
             if (edition.Contains("jewel")) return Find("cd-jewel")!;
+            return Find(pcDefault == PcPresentation.BigBox ? "pc-bigbox" : CodeCardKey)!;
         }
         if (game.Source != GameSource.Rom) return Find(CodeCardKey)!;
         string region = Key(details.Region);
@@ -235,12 +273,15 @@ public sealed class PhysicalFormats
             : _database.Collections.ReadDetails();
         var result = new Dictionary<long, PhysicalAssignment>();
         var display = _database.Shelves.DisplayPlatforms();
+        PcPresentation pcDefault;
+        using (var connection = _database.Open())
+            pcDefault = ReadPcDefault(connection);
         foreach (var game in games)
         {
             var info = details.GetValueOrDefault(game.Id) ?? new GameDetails();
             // R7: a game on another platform's shelf takes that platform's format, as a disc of that console would.
-            var proposed = display.TryGetValue(game.Id, out var shown) ? Propose(game with { Platform = shown, Source = GameSource.Rom }, info)
-                : Propose(game, info);
+            var proposed = display.TryGetValue(game.Id, out var shown) ? Propose(game with { Platform = shown, Source = GameSource.Rom }, info, pcDefault)
+                : Propose(game, info, pcDefault);
             var (key, dimensions) = chosen.GetValueOrDefault(game.Id);
             var manual = key is null ? null : Find(Current(key, DiscCount(info)));
             var format = manual ?? proposed;

@@ -686,6 +686,13 @@ public sealed class LauncherDatabase
             game_title = (SELECT NULLIF(substr(trim(g.title), 1, 300), '') FROM game_soundtracks s JOIN games g ON g.id = s.game_id WHERE s.album_id = music_albums.id ORDER BY s.added, s.game_id LIMIT 1),
             game_platform = (SELECT NULLIF(substr(trim(g.platform), 1, 120), '') FROM game_soundtracks s JOIN games g ON g.id = s.game_id WHERE s.album_id = music_albums.id ORDER BY s.added, s.game_id LIMIT 1)
         WHERE kind = 0 AND EXISTS(SELECT 1 FROM game_soundtracks s WHERE s.album_id = music_albums.id);
+        """,
+        // How PC games without a format of their own are shown: 0 the digital booklet, 1 the PC big box (one row).
+        """
+        CREATE TABLE physical_preferences (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            pc_format INTEGER NOT NULL DEFAULT 0 CHECK (pc_format IN (0, 1))
+        );
         """
     ];
 

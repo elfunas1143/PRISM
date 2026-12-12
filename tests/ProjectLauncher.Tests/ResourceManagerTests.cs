@@ -331,7 +331,7 @@ public sealed class ResourceManagerTests : IDisposable
     }
 
     [Fact]
-    public void ALockedGameKeepsItsImagesAndEachImageRemembersWhereItCameFrom()
+    public void EachImageRemembersWhereItCameFrom()
     {
         var (database, _, games) = Library();
         long game = games["Alpha"];
@@ -343,13 +343,35 @@ public sealed class ResourceManagerTests : IDisposable
         // A local file has no provider.
         database.Resources.ImportAt(game, ResourceKind.BackCover, 0, Image("back.png", 12));
         Assert.Null(database.Resources.Origin(game, ResourceKind.BackCover));
+    }
 
-        Assert.False(database.Resources.IsLocked(game));
-        database.Resources.SetLocked(game, true);
-        database.Resources.SetLocked(game, true);
-        Assert.True(database.Resources.IsLocked(game));
-        database.Resources.SetLocked(game, false);
-        Assert.False(database.Resources.IsLocked(game));
+    [Fact]
+    public void PcGamesFollowTheDefaultUnlessTheyChooseTheirOwnFormat()
+    {
+        var (database, profile, games) = Library();
+        var formats = database.PhysicalFormats;
+        string Key(string title) => formats.Assign(Game(database, profile, games[title])).Format.Key;
+        GameEntry Entry(GameSource source, string platform, string edition = "") => new(1, source, "x", "Game", platform, edition);
+
+        Assert.True(PhysicalFormats.IsPc(Entry(GameSource.Steam, "")) && PhysicalFormats.IsPc(Entry(GameSource.Rom, "MS-DOS")));
+        Assert.False(PhysicalFormats.IsPc(Entry(GameSource.Rom, "PlayStation")) || PhysicalFormats.IsPc(Entry(GameSource.Cloud, "Xbox")));
+        // The digital booklet by default, as before; the big box when Settings asks for it.
+        Assert.Equal(PcPresentation.Booklet, formats.PcDefault);
+        Assert.Equal(PhysicalFormats.CodeCardKey, Key("Delta"));
+        formats.PcDefault = PcPresentation.BigBox;
+        Assert.Equal(PcPresentation.BigBox, formats.PcDefault);
+        Assert.Equal("pc-bigbox", Key("Delta"));
+        Assert.Equal("cd-jewel", Key("Alpha"));
+        // The edition in the metadata still wins, and a PC ROM follows the default instead of the virtual case.
+        Assert.Equal("dvd-case", PhysicalFormats.Propose(Entry(GameSource.Steam, "Windows", "DVD"), new GameDetails(), PcPresentation.BigBox).Key);
+        Assert.Equal(PhysicalFormats.CodeCardKey, PhysicalFormats.Propose(Entry(GameSource.Rom, "DOS"), new GameDetails()).Key);
+        Assert.Equal(PhysicalFormats.VirtualCaseKey, PhysicalFormats.Propose(Entry(GameSource.Rom, "Amiga"), new GameDetails(), PcPresentation.BigBox).Key);
+        // A game's own choice (the «3D box» switch) ignores the default.
+        formats.Choose(games["Delta"], PhysicalFormats.CodeCardKey);
+        Assert.Equal(PhysicalFormats.CodeCardKey, Key("Delta"));
+        formats.PcDefault = PcPresentation.Booklet;
+        formats.Choose(games["Delta"], "pc-bigbox");
+        Assert.Equal("pc-bigbox", Key("Delta"));
     }
 
     private sealed class SyncProgress(Action<LaunchBoxProgress> report) : IProgress<LaunchBoxProgress>

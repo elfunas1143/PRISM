@@ -181,7 +181,7 @@ public partial class ProfilesScreen
         window.Body.AddChild(crumbs);
         window.Body.AddChild(ManagerText(game.Title, 44, bold: true, name: "ResourceTitle"));
 
-        // Tabs as cards with the current image, and the lock of the game at the right.
+        // Tabs as cards with the current image and, for a PC game, its box or booklet switch at the right.
         var tabsBar = new HBoxContainer { Name = "ResourceTabsBar" };
         tabsBar.AddThemeConstantOverride("separation", 12);
         window.Body.AddChild(tabsBar);
@@ -194,20 +194,22 @@ public partial class ProfilesScreen
         var tabsRow = new HBoxContainer { Name = "ResourceTabs" };
         tabsRow.AddThemeConstantOverride("separation", 10);
         tabsScroll.AddChild(tabsRow);
-        var lockButton = new CheckButton
+        // User's decision (2026-12-12): each PC game chooses its own 3D box (PC big box) or digital booklet, whatever
+        // the default of Settings › Artwork. It replaces the former «Lock this game».
+        CheckButton? boxButton = null;
+        if (PhysicalFormats.IsPc(game))
         {
-            Name = "ResourceLock", Text = T("Bloquear este juego", "Lock this game"), ButtonPressed = _database.Resources.IsLocked(game.Id),
-            Icon = UniversalIcons.Get("lock", 22), CustomMinimumSize = new Vector2(ScaledWidth(230), ScaledWidth(58)),
-            TooltipText = T("Las descargas en cola y las importaciones en bloque no cambian sus imágenes; tus elecciones aquí, sí.",
-                "Queued downloads and bulk imports do not change its images; your choices here do.")
-        };
-        CardStyle(lockButton);
-        lockButton.Toggled += locked =>
-        {
-            _database.Resources.SetLocked(game.Id, locked);
-            GD.Print($"Resource manager: lock {(locked ? "on" : "off")}.");
-        };
-        tabsBar.AddChild(lockButton);
+            boxButton = new CheckButton
+            {
+                Name = "ResourcePcBox", Text = T("Caja 3D", "3D box"),
+                ButtonPressed = _database.PhysicalFormats.Assign(game).Format.Template != PhysicalTemplate.CodeCard,
+                Icon = UniversalIcons.Get("shelf", 22), CustomMinimumSize = new Vector2(ScaledWidth(230), ScaledWidth(58)),
+                TooltipText = T("Activado: Big Box de PC. Desactivado: folleto digital. Solo para este juego, sea cual sea el ajuste general.",
+                    "On: PC big box. Off: digital booklet. Only for this game, whatever the general setting.")
+            };
+            CardStyle(boxButton);
+            tabsBar.AddChild(boxButton);
+        }
 
         var page = new VBoxContainer { Name = "ResourcePage", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         page.AddThemeConstantOverride("separation", 10);
@@ -442,10 +444,8 @@ public partial class ProfilesScreen
                 string provider = origin is null ? "" : ArtworkProviders.Find(origin.Provider)?.Name ?? origin.Provider;
                 caption.Text = !has ? T("Sin imagen", "No image") : origin is { Label.Length: > 0 } ? origin.Label : T("Imagen propia", "Your own image");
                 string where = origin is null ? size : T($"{size} de {provider}", $"{size} from {provider}");
-                string locked = _database.Resources.IsLocked(game.Id)
-                    ? T(" Juego bloqueado: las descargas automáticas no la cambian.", " Game locked: automatic downloads leave it.") : "";
                 info.Text = target.Note ?? (has
-                    ? T($"{where}. En uso: tu elección.{locked}", $"{where}. In use: your pick.{locked}")
+                    ? T($"{where}. En uso: tu elección.", $"{where}. In use: your pick.")
                     : T("Elige una versión a la derecha o usa un archivo tuyo.", "Choose a version on the right or use your own file."));
             }
             Refresh();
@@ -617,7 +617,8 @@ public partial class ProfilesScreen
             preview.AddChild(previewActions);
             var sourcePage = new Button { Name = "ResourceSourcePage", Text = T("Ver origen", "View source") };
             var backButton = new Button { Name = "ResourcePreviewBack", Text = T("Volver a las versiones", "Back to the versions") };
-            var use = new Button { Name = "ResourceUse", Text = T("Usar esta", "Use this one") };
+            // The last action keeps Right: without the former lock at the right of the tabs, Right would climb to a tab.
+            var use = new Button { Name = "ResourceUse", Text = T("Usar esta", "Use this one"), FocusNeighborRight = new NodePath(".") };
             foreach (var button in new[] { sourcePage, backButton, use })
             {
                 CardStyle(button, 999);
@@ -1255,9 +1256,10 @@ public partial class ProfilesScreen
             };
 
             // Own 3D model of the format: a GLB that meets the contract of docs/ARCHITECTURE.md, or the built-in model.
-            content.AddChild(new HSeparator());
+            // Hidden at the user's request (2026-12-12): the code stays and a GLB already in place is still used.
+            content.AddChild(new HSeparator { Visible = false });
             string modelFile = Path.Combine(_dataDirectory, "models", assignment.Format.Key + ".glb");
-            var modelInfo = new Label { Name = "ResourceModelInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            var modelInfo = new Label { Name = "ResourceModelInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
             content.AddChild(modelInfo);
             void ModelText() => modelInfo.Text = File.Exists(modelFile)
                 ? T($"Modelo 3D propio para «{assignment.Format.Name(_language)}»: {Path.GetFileName(modelFile)}. Si no cumple el contrato, se usa el modelo integrado.",
@@ -1265,7 +1267,7 @@ public partial class ProfilesScreen
                 : T($"«{assignment.Format.Name(_language)}» usa el modelo integrado. Puedes poner un GLB propio; lo comparten todos los juegos con este formato.",
                     $"\"{assignment.Format.Name(_language)}\" uses the built-in model. You can set your own GLB; every game with this format shares it.");
             ModelText();
-            var modelRow = new HBoxContainer();
+            var modelRow = new HBoxContainer { Visible = false };
             content.AddChild(modelRow);
             var modelPath = new LineEdit { Name = "ResourceModelPath", PlaceholderText = "GLB", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             modelRow.AddChild(modelPath);
@@ -1274,7 +1276,7 @@ public partial class ProfilesScreen
             modelRow.AddChild(modelBrowse);
             var modelImport = new Button { Name = "ResourceModelImport", Text = T("Usar modelo", "Use model") };
             modelRow.AddChild(modelImport);
-            var modelRemove = new Button { Name = "ResourceModelRemove", Text = T("Quitar modelo propio", "Remove own model"), Disabled = !File.Exists(modelFile) };
+            var modelRemove = new Button { Name = "ResourceModelRemove", Text = T("Quitar modelo propio", "Remove own model"), Disabled = !File.Exists(modelFile), Visible = false };
             content.AddChild(modelRemove);
             foreach (var button in new[] { modelBrowse, modelImport, modelRemove })
                 CardStyle(button, 10);
@@ -1310,6 +1312,23 @@ public partial class ProfilesScreen
                     ModelText();
                 }, modelRemove);
             format.GrabFocus();
+        }
+
+        if (boxButton is not null)
+        {
+            boxButton.Toggled += box =>
+            {
+                _database.PhysicalFormats.Choose(game.Id, box ? "pc-bigbox" : PhysicalFormats.CodeCardKey);
+                changed = true;
+                found.Clear();
+                GD.Print($"Resource manager: PC game shown as {(box ? "a big box" : "a digital booklet")}.");
+                // The tabs follow the new format; the front cover stays selected.
+                BuildTabs(0);
+                int front = tabs.ToList().FindIndex(tab => tab.Kind == ResourceKind.FrontCover);
+                int frontButton = tabButtons.FindIndex(button => button.Name == $"ResourceTab{front}");
+                if (frontButton >= 0)
+                    Select(frontButton);
+            };
         }
 
         var initialTabs = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game));
