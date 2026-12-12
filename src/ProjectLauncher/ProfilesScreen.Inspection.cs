@@ -808,7 +808,8 @@ public partial class ProfilesScreen
             bool moves = false;
             foreach (var (pivot, open) in leaves)
             {
-                var target = hingeAxis * (pose ?? open);
+                // The folded spine of a keep case only follows the lid, never the pose of the disc leaves.
+                var target = hingeAxis * (pivot.Name == "SpineFold" ? open : pose ?? open);
                 if (pivot.RotationDegrees.IsEqualApprox(target))
                     continue;
                 moves = true;

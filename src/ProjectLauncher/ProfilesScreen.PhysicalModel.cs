@@ -142,9 +142,16 @@ public partial class ProfilesScreen
             AddPart(model, "CaseBack", RoundedSlab(new Vector3(size.X, size.Y, CaseWall), radius, CaseBevel), shell, new Vector3(0, 0, -half + CaseWall / 2));
             AddPart(model, "CaseBackRim", RoundedFrame(face, radius, CaseWall, backRim), shell, new Vector3(0, 0, -half + CaseWall + backRim / 2));
             Face(model, "BackCover", ResourceKind.BackCover, printed, new Vector3(0, 0, -half - 0.0004f), new Vector3(0, 180, 0));
-            Face(model, "Spine", ResourceKind.Spine, new Vector2(size.Z - CaseBevel * 2, size.Y - CaseBevel - 0.1f * Millimetre), new Vector3(-size.X / 2 - 0.0004f, 0, 0), new Vector3(0, -90, 0));
+            // The spine is the strip that bends when the case opens: it turns on the back edge and lies flat behind the
+            // case, as the real one does, instead of standing between the lid and the tray (user's report, 2026-12-12).
+            var spineFold = new Node3D { Name = "SpineFold", Position = new Vector3(-size.X / 2, 0, -half) };
+            model.AddChild(spineFold);
+            var spineHolder = new Node3D { Name = "SpineHolder", Position = -spineFold.Position };
+            spineFold.AddChild(spineHolder);
+            Face(spineHolder, "Spine", ResourceKind.Spine, new Vector2(size.Z - CaseBevel * 2, size.Y - CaseBevel - 0.1f * Millimetre), new Vector3(-size.X / 2 - 0.0004f, 0, 0), new Vector3(0, -90, 0));
             if (FindArt(ResourceKind.Spine) is null)
-                SpinePlaceholder(model, size, 0);
+                SpinePlaceholder(spineHolder, size, 0);
+            leaves.Add((spineFold, -90));
             if (!metal)
                 Sleeve(model, "BackSleeve", printed, new Vector3(0, 0, -half - 0.0008f), new Vector3(0, 180, 0));
             if (virtualCase && FindArt(ResourceKind.BackCover) is null)
