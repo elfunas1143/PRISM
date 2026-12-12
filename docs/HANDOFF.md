@@ -6,5 +6,5 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar:** ninguno.
 - **Bloqueos inmediatos:** ninguno.
-- **Últimas pruebas:** galería `physical` antes y después (esquinas rectas, sin huecos alrededor de la portada); `PhysicalFormatTests` 7/7 y regresión con mando superada. Último portable: `build/portable-65469404` (sin estos cambios).
+- **Últimas pruebas:** galería `physical` antes y después (esquinas rectas, sin huecos alrededor de la portada); `PhysicalFormatTests` 7/7 y regresión con mando superada. Último portable: `build/portable-287fb5ab` (con todos estos cambios; arranque y regresión con mando superados, aviso conocido 0xC0000409 al salir).
 - **Siguiente tarea:** esperar los errores o cambios que el usuario comunique.
