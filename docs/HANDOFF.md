@@ -6,5 +6,5 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar:** ninguno.
 - **Bloqueos inmediatos:** ninguno.
-- **Últimas pruebas:** `Build.ps1` correcto; `ControlShortcutTests` 3/3 y regresión con mando superada (asistente, auditoría de navegación sin incidencias, sin indicación de Tab en el primer asistente, mantener pulsado); capturas con `PhysicalGallery.ps1 -Set profiles`. Sin portable nuevo (el usuario pidió no generarlo todavía); el último es `build/portable-2d68c459`.
+- **Últimas pruebas:** `Build.ps1` correcto; `ControlShortcutTests` 3/3 y regresión con mando superada (asistente, auditoría de navegación sin incidencias, sin indicación de Tab en el primer asistente, mantener pulsado); capturas con `PhysicalGallery.ps1 -Set profiles`. Portable `build/portable-faf53ba9` generado y comprobado por `Package.ps1` (arranque y regresión con mando, con el aviso conocido de 0xC0000409 al salir).
 - **Siguiente tarea:** esperar los errores o cambios que el usuario comunique.
