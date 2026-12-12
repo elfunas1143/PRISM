@@ -324,7 +324,8 @@ public partial class ProfilesScreen
             hints.Add(new(back, T("Volver", "Back"), leave));
         if (_viewOptions is { } contextual)
             hints.Add(new(HintKey(ShortcutAction.ViewOptions), T("Opciones", "Options"), () => contextual(GetViewport().GuiGetFocusOwner())));
-        if (_back is not null)
+        // Only where the key opens it: with a profile (not in the first setup, before one exists).
+        if (_back is not null && _store.GetActiveProfile() is not null)
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () =>
             {
                 if (_store.GetActiveProfile() is { } profile)

@@ -28,17 +28,20 @@ public partial class ProfilesScreen
 
     private readonly Dictionary<(string, int), Texture2D> _avatarCache = [];
 
-    /// <summary>The avatar picture of a profile at <paramref name="size"/> pixels, or null for its initial.</summary>
-    private Texture2D? AvatarTexture(ProfileAvatar avatar, int size)
+    /// <summary>
+    /// The avatar picture of a profile at <paramref name="size"/> pixels, or null for its initial: round, or a rounded
+    /// square when <paramref name="corner"/> is under a half of the side (the tiles of the assistant).
+    /// </summary>
+    private Texture2D? AvatarTexture(ProfileAvatar avatar, int size, float corner = 0.5f)
     {
         if (avatar.Preset is { } key && AvatarPresets.FirstOrDefault(preset => preset.Key == key) is { } preset)
-            return PresetAvatar(preset, size);
+            return PresetAvatar(preset, size, corner);
         if (avatar.Image is { } bytes)
         {
             var image = new Image();
             if (image.LoadPngFromBuffer(bytes) != Error.Ok || image.IsEmpty())
                 return null;
-            return ImageTexture.CreateFromImage(Round(image, size));
+            return ImageTexture.CreateFromImage(Round(image, size, corner));
         }
         return null;
     }
@@ -52,9 +55,10 @@ public partial class ProfilesScreen
         }
     }
 
-    private Texture2D PresetAvatar(AvatarPreset preset, int size)
+    private Texture2D PresetAvatar(AvatarPreset preset, int size, float corner = 0.5f)
     {
-        if (_avatarCache.TryGetValue((preset.Key, size), out var cached))
+        string cacheKey = corner >= 0.5f ? preset.Key : $"{preset.Key}@{corner:0.00}";
+        if (_avatarCache.TryGetValue((cacheKey, size), out var cached))
             return cached;
         var canvas = Image.CreateEmpty(size, size, false, Image.Format.Rgba8);
         for (int y = 0; y < size; y++)
@@ -67,25 +71,31 @@ public partial class ProfilesScreen
         glyph.Convert(Image.Format.Rgba8);
         var offset = new Vector2I((size - glyph.GetWidth()) / 2, (size - glyph.GetHeight()) / 2);
         canvas.BlendRect(glyph, new Rect2I(Vector2I.Zero, glyph.GetSize()), offset);
-        var texture = ImageTexture.CreateFromImage(Round(canvas, size));
-        _avatarCache[(preset.Key, size)] = texture;
+        var texture = ImageTexture.CreateFromImage(Round(canvas, size, corner));
+        _avatarCache[(cacheKey, size)] = texture;
         return texture;
     }
 
-    /// <summary>A square centred crop of the picture, resized and masked to a circle with a soft edge.</summary>
-    private static Image Round(Image source, int size)
+    /// <summary>
+    /// A square centred crop of the picture, resized and masked with a soft edge: to a circle, or to a rounded square
+    /// whose corner radius is <paramref name="corner"/> of the side.
+    /// </summary>
+    private static Image Round(Image source, int size, float corner = 0.5f)
     {
         var image = (Image)source.Duplicate();
         image.Convert(Image.Format.Rgba8);
         int side = Math.Min(image.GetWidth(), image.GetHeight());
         image = image.GetRegion(new Rect2I((image.GetWidth() - side) / 2, (image.GetHeight() - side) / 2, side, side));
         image.Resize(size, size, Image.Interpolation.Lanczos);
-        float radius = size / 2f;
+        float half = size / 2f;
+        float radius = size * Math.Clamp(corner, 0, 0.5f);
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                float distance = new Vector2(x + 0.5f - radius, y + 0.5f - radius).Length();
-                float alpha = Mathf.Clamp(radius - distance, 0, 1);
+                // The distance outside a rounded square (a circle when the radius is half the side).
+                float qx = Math.Abs(x + 0.5f - half) - (half - radius), qy = Math.Abs(y + 0.5f - half) - (half - radius);
+                float distance = new Vector2(Math.Max(qx, 0), Math.Max(qy, 0)).Length() + Math.Min(Math.Max(qx, qy), 0) - radius;
+                float alpha = Mathf.Clamp(-distance, 0, 1);
                 if (alpha < 1)
                 {
                     var pixel = image.GetPixel(x, y);

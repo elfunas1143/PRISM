@@ -75,6 +75,13 @@ public static class UniversalIcons
         ["warning"] = "<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v5M12 18v.01\"/>",
         ["error"] = "<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M9 9l6 6M15 9l-6 6\"/>",
         ["check"] = "<path d=\"M5 12.5l4.5 4.5L19 7\"/>",
+        ["plus"] = "<path d=\"M12 5v14M5 12h14\"/>",
+        ["layers"] = "<path d=\"M12 3l9 4.8-9 4.8-9-4.8z\"/><path d=\"M3 12.2l9 4.8 9-4.8\"/><path d=\"M3 16.4l9 4.8 9-4.8\"/>",
+        ["home"] = "<path d=\"M3 11l9-7.5 9 7.5\"/><path d=\"M5.5 9.5V20h5v-5.5h3V20h5V9.5\"/>",
+        ["eye"] = "<path d=\"M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+        // A finish flag: the last step of the assistant.
+        ["flag"] = "<path d=\"M5 21V4\"/><path d=\"M5 4.5c2.3-1.4 4.7-1.4 7 0s4.7 1.4 7 0v9c-2.3 1.4-4.7 1.4-7 0s-4.7-1.4-7 0\"/><path fill=\"#ffffff\" stroke=\"none\" d=\"M8.5 3.6h3.5v4.6H8.5zM12 8.2h3.5v4.6H12zM15.5 3.9H19v4.3h-3.5zM5 8.2h3.5v4.6H5z\"/>",
+        ["letter"] = "<path d=\"M5 20L12 4l7 16M7.6 14.2h8.8\"/>",
         ["controller"] = "<path d=\"M7 8h10a5 5 0 0 1 5 5v1.5a2.5 2.5 0 0 1-4.5 1.5L16 14H8l-1.5 2a2.5 2.5 0 0 1-4.5-1.5V13a5 5 0 0 1 5-5z\"/><path d=\"M7 10.5v3M5.5 12h3M15.5 11.5h.01M17.5 13h.01\"/>",
         ["chip"] = "<rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"1.5\"/><path d=\"M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4\"/>",
         ["document"] = "<path d=\"M6 2h8l4 4v16H6z\"/><path d=\"M14 2v4h4M9 12h6M9 16h6\"/>",

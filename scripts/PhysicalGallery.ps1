@@ -12,7 +12,7 @@
     # settings: la pantalla de Ajustes, una ventana y una confirmación sobre ella y los ajustes rápidos (R12, cinco capturas).
     # library: el buscador global, el teclado, la biblioteca en lista y en cuadrícula y la ficha con la caja 3D (R13, cinco capturas).
     # downloads: descargas en tarjetas, almacenamiento con su gráfica y estadísticas de juegos y de música (R14, cinco capturas; datos de prueba).
-    # profiles: el selector de perfiles, el selector de avatar, el asistente y un tutorial interactivo (R15, cinco capturas; perfiles de prueba).
+    # profiles: el selector de perfiles, el selector de avatar, los cuatro pasos del asistente y un tutorial interactivo (R15, siete capturas; perfiles de prueba).
     # sounds: el logotipo de arranque, las notificaciones, los volúmenes por categoría y los estados vacíos del Librero y la XMB (R16, cinco capturas).
     # graphics: el Librero con los perfiles gráficos bajo, medio, alto y ultra, y las opciones gráficas en Ajustes (R17, cinco capturas).
     # final: el explorador de archivos propio (abrir y guardar), la XMB, la Cuadrícula y el Librero vacío (R18, cinco capturas).

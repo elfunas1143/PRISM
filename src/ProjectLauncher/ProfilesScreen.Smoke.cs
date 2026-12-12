@@ -101,7 +101,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.A);
             Require(name.Text == "a" && Keyboard() is null, "keyboard commits typed characters");
 
-            await FocusAndConfirm("Vista previa de Cuadrícula", "Preview Grid");
+            await FocusAndConfirmNamed("WizardPreviewGrid");
             var gridPreview = AllPopups().Single(panel => panel.Name == "GridPreview");
             var previewTiles = FindChildrenIn<GridSurface>(gridPreview).Single();
             var previewTitle = FindChildrenIn<Label>(gridPreview).Single(label => label.Name == "GridSelectionTitle");
@@ -115,7 +115,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.B);
             Require(name.Text == "a" && (!IsInstanceValid(gridPreview) || !gridPreview.Visible), "closing the preview preserves the setup draft");
 
-            await FocusAndConfirm("Vista previa de XMB", "Preview XMB");
+            await FocusAndConfirmNamed("WizardPreviewXmb");
             var xmbPreview = AllPopups().Single(panel => panel.Name == "XmbPreview");
             var previewXmbTitle = FindChildrenIn<Label>(xmbPreview).Single(label => label.Name == "XmbSelectedTitle");
             var originalXmbTitle = previewXmbTitle.Text;
@@ -125,7 +125,7 @@ public partial class ProfilesScreen
             Require(name.Text == "a" && (!IsInstanceValid(xmbPreview) || !xmbPreview.Visible), "closing XMB preserves the setup draft");
 
             GD.Print("Controller smoke: opening Shelf preview.");
-            await FocusAndConfirm("Vista previa de Librero", "Preview Shelf");
+            await FocusAndConfirmNamed("WizardPreviewShelf");
             var shelfPreview = AllPopups().Single(panel => panel.Name == "ShelfPreview");
             var previewShelfTitle = FindChildrenIn<Label>(shelfPreview).Single(label => label.Name == "ShelfSelectedTitle");
             var originalShelfTitle = previewShelfTitle.Text;
@@ -140,6 +140,9 @@ public partial class ProfilesScreen
             await Tap(JoyButton.A);
             Require(shelf.ButtonPressed, "A toggles the check box");
             await CheckWizardR15();
+            // Before the first profile exists Tab does not open the menu, so the assistant does not offer it.
+            Require(!HintText.Contains(" Menú", StringComparison.Ordinal) && !HintText.Contains(" Menu", StringComparison.Ordinal),
+                $"the first setup does not show the menu key ({HintText})");
             await FocusAndConfirm("Guardar perfil", "Save profile");
             LauncherProfile profile = _store.GetActiveProfile() ?? throw new InvalidOperationException("no saved profile");
             Require(profile.Name == "a" && profile.Settings.Interfaces.HasFlag(LauncherInterface.Shelf), "A saves profile choices");
@@ -600,6 +603,12 @@ public partial class ProfilesScreen
         }
 
         T2 InWindow<T2>(Window window, string name) where T2 : Node => FindChildrenIn<T2>(window).Single(node => node.Name == name);
+
+        async Task FocusAndConfirmNamed(string name)
+        {
+            Reveal(FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == name)).GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+        }
 
         async Task FocusAndConfirm(string spanish, string english)
         {
@@ -5663,10 +5672,11 @@ public partial class ProfilesScreen
         async Task CheckWizardR15()
         {
             var step = FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "WizardStep");
-            var bar = FindChildrenIn<ProgressBar>(SmokeScreen).Single(progress => progress.Name == "WizardProgress");
+            var bar = FindChildrenIn<HBoxContainer>(SmokeScreen).Single(progress => progress.Name == "WizardProgress");
+            int Step() => (int)bar.GetMeta("step");
             Require(step.Text.StartsWith("Paso 2 de 4", StringComparison.Ordinal) || step.Text.StartsWith("Step 2 of 4", StringComparison.Ordinal),
                 $"the interfaces are the second step ({step.Text})");
-            Require(bar.Value == 2 && FindChildrenIn<InterfaceSketch>(SmokeScreen).Count(sketch => sketch.IsVisibleInTree()) == 3
+            Require(Step() == 2 && FindChildrenIn<InterfaceSketch>(SmokeScreen).Count(sketch => sketch.IsVisibleInTree()) == 3
                 && FindChildrenIn<PanelContainer>(SmokeScreen).Count(card => card.Name.ToString().StartsWith("WizardCard", StringComparison.Ordinal)) == 3,
                 "the interfaces step shows the three large cards with their drawing");
             await Tap((JoyButton)_controls.Back);
@@ -5750,8 +5760,8 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Siguiente", "Next");
             await FocusAndConfirm("Siguiente", "Next");
             await FocusAndConfirm("Siguiente", "Next");
-            string summary = FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "WizardSummary").Text;
-            Require(bar.Value == 4 && (summary.Contains("Librero", StringComparison.Ordinal) || summary.Contains("Shelf", StringComparison.Ordinal)),
+            string summary = string.Join("\n", FindChildrenIn<Label>(FindChildrenIn<VBoxContainer>(SmokeScreen).Single(node => node.Name == "WizardSummary")).Select(label => label.Text));
+            Require(Step() == 4 && (summary.Contains("Librero", StringComparison.Ordinal) || summary.Contains("Shelf", StringComparison.Ordinal)),
                 "the last step sums up the choices");
         }
 

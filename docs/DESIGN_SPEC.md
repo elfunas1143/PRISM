@@ -135,7 +135,7 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 ## Perfiles, asistente y tutoriales (R15)
 
 - Selector inspirado en PlayStation **mostrado siempre al iniciar**, también con un solo perfil (U); nombre y avatar; avatares predeterminados y propios. Biblioteca compartida, ajustes individuales.
-- Asistente: pantallas completas minimalistas con barra de progreso; tarjetas grandes con vista previa para elegir interfaces habilitadas; restaurar respaldo y repetirlo desde Ajustes.
+- Asistente: pantallas completas minimalistas con la barra de progreso en cuatro segmentos; restaurar respaldo y repetirlo desde Ajustes. Aspecto según las imágenes de referencia del usuario (2026-12-12): cada paso en un panel enmarcado con cada sección precedida de su icono de línea. Perfil: avatar grande a la izquierda, idioma, nombre con «Teclado en pantalla» y una fila de avatares (la casilla «Elegir avatar» abre el selector completo; los predeterminados en mosaicos redondeados, el elegido con borde de acento y marca). Interfaces: tarjetas grandes con el dibujo, la casilla de activar en su esquina, que se iluminan con el acento al activarlas, y «Vista previa», que se llena de acento con el foco (sin «Configurar»: las opciones de cada interfaz solo existen sobre la interfaz). Listo: bandera junto al título, avatar, perfil, idioma, interfaces, inicio y texto con sus iconos, las interfaces elegidas en miniatura (la de inicio con el acento) y «Guardar perfil» lleno de acento. La indicación de Tab (menú) solo aparece donde la tecla lo abre, así que no en el primer asistente.
 - Tutoriales interactivos por interfaz, adaptados al dispositivo, que esperan la acción real y nunca inician un juego.
 
 ## Animaciones (R16)

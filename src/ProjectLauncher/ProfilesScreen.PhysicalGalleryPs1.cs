@@ -722,9 +722,13 @@ public partial class ProfilesScreen
                     FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "WizardAvatar").EmitSignal(BaseButton.SignalName.Pressed);
                     await Shot("avatar", 1.0);
                     CloseAllWindows();
+                    _wizardShowPage?.Invoke(0);
+                    await Shot("wizard-profile", 1.0);
                     // 3. The interfaces step: large cards with a drawing, the enabled switch and the real preview.
                     _wizardShowPage?.Invoke(1);
                     await Shot("wizard-interfaces", 1.0);
+                    _wizardShowPage?.Invoke(2);
+                    await Shot("wizard-content", 1.0);
                     // 4. The last step: the progress bar full and the summary.
                     _wizardShowPage?.Invoke(3);
                     await Shot("wizard-summary", 1.0);
