@@ -6,5 +6,5 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar:** ninguno.
 - **Bloqueos inmediatos:** ninguno.
-- **Últimas pruebas:** `Build.ps1` correcto; `ResourceManagerTests` y pruebas `Physical` 18/18 y regresión con mando superada (interruptor de PC, sin bloqueo, GLB oculto, opción nueva de Ajustes). Último portable: `build/portable-faf53ba9` (sin estos cambios ni los de la ventana de recursos).
+- **Últimas pruebas:** `Build.ps1` correcto; `ResourceManagerTests` y pruebas `Physical` 18/18 y regresión con mando superada (interruptor de PC, sin bloqueo, GLB oculto, opción nueva de Ajustes). Último portable: `build/portable-65469404` (con estos cambios y los de la ventana de recursos; arranque y regresión con mando superados, aviso conocido 0xC0000409 al salir).
 - **Siguiente tarea:** esperar los errores o cambios que el usuario comunique.
