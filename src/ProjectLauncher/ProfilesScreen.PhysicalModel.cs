@@ -130,20 +130,23 @@ public partial class ProfilesScreen
             var tray = ShellMaterial(new Color("#" + look.Tray), look.Kind == ShellKind.Clear ? ShellKind.Clear : ShellKind.Opaque, contrast);
             var moulding = ShellMaterial(new Color("#" + look.Tray).Darkened(0.12f), ShellKind.Opaque, contrast);
             float half = size.Z / 2;
-            float radius = Math.Min(size.X, size.Y) * 0.045f;
+            // Square corners (user's decision, 2026-12-12): the prints are rectangles and must sit flush with the shell, with
+            // only the small bevel of the moulding at the edges.
+            float radius = CaseBevel + 0.1f * Millimetre;
             float lip = Math.Min(2.5f * Millimetre, size.Z * 0.2f);
             float backRim = size.Z - CaseWall * 2 - lip;
             var face = new Vector2(size.X, size.Y);
+            var printed = face - new Vector2(1, 1) * (CaseBevel + 0.1f * Millimetre);
             bool metal = look.Kind == ShellKind.Metal;
 
             AddPart(model, "CaseBack", RoundedSlab(new Vector3(size.X, size.Y, CaseWall), radius, CaseBevel), shell, new Vector3(0, 0, -half + CaseWall / 2));
             AddPart(model, "CaseBackRim", RoundedFrame(face, radius, CaseWall, backRim), shell, new Vector3(0, 0, -half + CaseWall + backRim / 2));
-            Face(model, "BackCover", ResourceKind.BackCover, face * 0.985f, new Vector3(0, 0, -half - 0.0004f), new Vector3(0, 180, 0));
-            Face(model, "Spine", ResourceKind.Spine, new Vector2(size.Z * 0.9f, size.Y * 0.985f), new Vector3(-size.X / 2 - 0.0004f, 0, 0), new Vector3(0, -90, 0));
+            Face(model, "BackCover", ResourceKind.BackCover, printed, new Vector3(0, 0, -half - 0.0004f), new Vector3(0, 180, 0));
+            Face(model, "Spine", ResourceKind.Spine, new Vector2(size.Z - CaseBevel * 2, size.Y - CaseBevel - 0.1f * Millimetre), new Vector3(-size.X / 2 - 0.0004f, 0, 0), new Vector3(0, -90, 0));
             if (FindArt(ResourceKind.Spine) is null)
                 SpinePlaceholder(model, size, 0);
             if (!metal)
-                Sleeve(model, "BackSleeve", face * 0.985f, new Vector3(0, 0, -half - 0.0008f), new Vector3(0, 180, 0));
+                Sleeve(model, "BackSleeve", printed, new Vector3(0, 0, -half - 0.0008f), new Vector3(0, 180, 0));
             if (virtualCase && FindArt(ResourceKind.BackCover) is null)
             {
                 if (template?.Background is { } backdrop)
@@ -166,10 +169,10 @@ public partial class ProfilesScreen
             hingeOpen = -165;
             AddPart(hinge, "CaseCover", RoundedSlab(new Vector3(size.X, size.Y, CaseWall), radius, CaseBevel), shell, new Vector3(size.X / 2, 0, half - CaseWall / 2));
             AddPart(hinge, "CaseCoverRim", RoundedFrame(face, radius, CaseWall, lip), shell, new Vector3(size.X / 2, 0, half - CaseWall - lip / 2));
-            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, face * 0.985f, new Vector3(size.X / 2, 0, half + 0.0004f), Vector3.Zero))
-                FrontPlaceholder(hinge, face * 0.985f, new Vector3(size.X / 2, 0, half + 0.0004f));
+            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, printed, new Vector3(size.X / 2, 0, half + 0.0004f), Vector3.Zero))
+                FrontPlaceholder(hinge, printed, new Vector3(size.X / 2, 0, half + 0.0004f));
             if (!metal)
-                Sleeve(hinge, "FrontSleeve", face * 0.985f, new Vector3(size.X / 2, 0, half + 0.0008f), Vector3.Zero);
+                Sleeve(hinge, "FrontSleeve", printed, new Vector3(size.X / 2, 0, half + 0.0008f), Vector3.Zero);
             Face(hinge, "Interior", ResourceKind.Interior, face * 0.92f, new Vector3(size.X / 2, 0, half - CaseWall - 0.0004f), new Vector3(0, 180, 0));
             // Two clips at the outer corners of the cover hold the manual by its edge.
             float lidInner = half - CaseWall;
