@@ -164,6 +164,8 @@ public partial class ProfilesScreen
         var settings = Action("VideoSettings", T("Preferencias de vídeo…", "Video preferences…"), () => ShowVideoPreferences(active, row.GetNode<Button>("VideoSettings"), () => { }));
         var back = Action("VideoBack", T("Volver", "Back"), () => _back!());
         cancel.Disabled = true;
+        // The list, then its actions in reading order.
+        SetFocusRows(play, [list], row.GetChildren().OfType<Control>());
         list.ItemActivated += _ => play.EmitSignal(BaseButton.SignalName.Pressed);
         list.ItemSelected += _ => Update();
         list.TreeExiting += () => downloading?.Cancel();

@@ -889,7 +889,8 @@ public partial class GridSurface : Control
             if (input.IsActionPressed(action, allowEcho: true, exactMatch: true))
             {
                 AcceptEvent();
-                if (input.IsEcho())
+                // The grid repeats a held direction itself, at its own pace.
+                if (LauncherInput.IsRepeat(input))
                     return;
                 Move(SideOf(action));
                 _heldAction = action;

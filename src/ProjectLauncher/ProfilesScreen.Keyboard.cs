@@ -263,9 +263,7 @@ public partial class ProfilesScreen
                 suggestions.RemoveChild(old);
                 old.QueueFree();
             }
-            if (draft.Trim().Length == 0)
-                return;
-            foreach (string suggestion in SearchText.Rank(pool, draft, item => [item], 5)
+            foreach (string suggestion in draft.Trim().Length == 0 ? [] : SearchText.Rank(pool, draft, item => [item], 5)
                 .Where(item => !string.Equals(item, draft, StringComparison.OrdinalIgnoreCase)))
             {
                 var chip = new Button
@@ -286,6 +284,9 @@ public partial class ProfilesScreen
                 };
                 suggestions.AddChild(chip);
             }
+            // Each row of keys goes round with left and right; up and down change row, the suggestions above them.
+            SetFocusCycle([.. suggestions.GetChildren().OfType<Button>(),
+                .. keys.GetChildren().OfType<HBoxContainer>().SelectMany(row => row.GetChildren().OfType<Button>())]);
         }
 
         void Confirm()

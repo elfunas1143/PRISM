@@ -269,8 +269,8 @@ public partial class ProfilesScreen
         side.AddChild(detail);
         side.AddChild(tracks);
         cancel.Disabled = true;
-        results.FocusNeighborRight = results.GetPathTo(tracks);
-        tracks.FocusNeighborLeft = tracks.GetPathTo(results);
+        // By rows: the search, the console, the actions, then the results beside their songs.
+        SetFocusRows(find, row.GetChildren().OfType<Control>(), [usePlatform], actionsRow.GetChildren().OfType<Control>(), [results, tracks]);
 
         suggestions.ItemSelected += index => query.Text = suggestions.GetItemText((int)index);
         query.TextSubmitted += _ => Search();

@@ -268,12 +268,12 @@ public partial class ProfilesScreen
             menu.Dialog.SetInputAsHandled();
             CloseUniversalMenu();
         }
-        else if (input.IsActionPressed("ui_left") && menu.Path.Count > 1)
+        else if (input.IsActionPressed("ui_left") && !LauncherInput.IsRepeat(input) && menu.Path.Count > 1)
         {
             menu.Dialog.SetInputAsHandled();
             MenuBack();
         }
-        else if (input.IsActionPressed("ui_right") && menu.Dialog.GuiGetFocusOwner() is UniversalRow { Trail: RowTrail.Submenu, Disabled: false } row)
+        else if (input.IsActionPressed("ui_right") && !LauncherInput.IsRepeat(input) && menu.Dialog.GuiGetFocusOwner() is UniversalRow { Trail: RowTrail.Submenu, Disabled: false } row)
         {
             menu.Dialog.SetInputAsHandled();
             row.EmitSignal(BaseButton.SignalName.Pressed);

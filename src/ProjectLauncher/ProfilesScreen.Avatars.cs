@@ -238,48 +238,8 @@ public partial class ProfilesScreen
             choose(chosen);
             dialog.Hide();
         };
-        // The avatars move as the grid they form: left and right along a row, up and down between rows; below them
-        // the row of the picture buttons, then Cancel and Apply.
-        void WireFocus()
-        {
-            int columns = grid.Columns, count = buttons.Count, lastRow = (count - 1) / columns * columns;
-            Control[] pictureRow = [keyboard, browse, load];
-            static NodePath To(Control from, Control target) => from.GetPathTo(target);
-            for (int index = 0; index < count; index++)
-            {
-                var button = buttons[index];
-                int column = index % columns;
-                button.FocusNeighborLeft = To(button, buttons[Math.Max(index - 1, 0)]);
-                button.FocusNeighborRight = To(button, buttons[Math.Min(index + 1, count - 1)]);
-                button.FocusNeighborTop = To(button, buttons[index >= columns ? index - columns : index]);
-                // A column with no avatar below goes to the last one of the next row.
-                button.FocusNeighborBottom = To(button, index < lastRow ? buttons[Math.Min(index + columns, count - 1)]
-                    : pictureRow[Math.Min(column * pictureRow.Length / columns, pictureRow.Length - 1)]);
-            }
-            for (int index = 0; index < pictureRow.Length; index++)
-            {
-                var control = pictureRow[index];
-                control.FocusNeighborLeft = To(control, pictureRow[Math.Max(index - 1, 0)]);
-                control.FocusNeighborRight = To(control, pictureRow[Math.Min(index + 1, pictureRow.Length - 1)]);
-                int column = Math.Min(index * columns / pictureRow.Length, count - 1 - lastRow);
-                control.FocusNeighborTop = To(control, buttons[lastRow + column]);
-                control.FocusNeighborBottom = To(control, apply);
-            }
-            foreach (var action in new[] { cancel, apply })
-            {
-                action.FocusNeighborTop = To(action, load);
-                action.FocusNeighborBottom = To(action, action);
-            }
-            apply.FocusNeighborLeft = apply.FocusNeighborRight = To(apply, cancel);
-            cancel.FocusNeighborLeft = cancel.FocusNeighborRight = To(cancel, apply);
-            // Tab, inside a window, goes through everything in reading order.
-            Control[] reading = [.. buttons, path, .. pictureRow, cancel, apply];
-            for (int index = 0; index < reading.Length; index++)
-            {
-                reading[index].FocusNext = To(reading[index], reading[(index + 1) % reading.Length]);
-                reading[index].FocusPrevious = To(reading[index], reading[(index + reading.Length - 1) % reading.Length]);
-            }
-        }
+        // The avatars move as the grid they form; below them the picture buttons, then Cancel and Apply.
+        void WireFocus() => SetPreferencesFocus(apply, cancel, [.. buttons, keyboard, browse, load]);
         WireFocus();
         OpenPreferencesDialog(dialog, new Vector2I(760, 520), buttons.FirstOrDefault(button => button.ButtonPressed) ?? buttons[0]);
     }

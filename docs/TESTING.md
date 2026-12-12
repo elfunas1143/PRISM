@@ -46,7 +46,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | Descargas, almacenamiento, estadísticas | `DownloadsStorageStatisticsTests` | descargas y estadísticas |
 | Sonido y notificaciones | `AudioAndNotificationTests` | sonidos y avisos |
 | Gráficos | `GraphicsSettingsTests` | perfiles gráficos |
-| Controles | `ControlShortcutTests` | atajos y reasignación |
+| Controles | `ControlShortcutTests` | atajos y reasignación; repetición al mantener pulsado; auditoría de navegación de todo lo que recorre la regresión (falla si una dirección no sigue la disposición) |
 | Windows | `WindowsIntegrationTests` | integración con Windows (y `-Desktop`) |
 | Explorador de archivos | `FileBrowsingTests` | explorador propio |
 | Dependencias y paquetes | `DependencyTests`, `CommunityPackageTests` (suspendido, se conserva) | — |

@@ -139,6 +139,48 @@ public partial class ProfilesScreen
             _UnhandledInput(input);
     }
 
+    // --- Held directions ------------------------------------------------------------------------------------------
+
+    /// <summary>The pace of the Grid's own repeat, for everything else: a pause, then faster and faster.</summary>
+    private const double HeldRepeatDelay = 0.34, HeldRepeatStart = 0.085, HeldRepeatFastest = 0.045;
+
+    private static readonly StringName[] HeldDirections = ["ui_left", "ui_right", "ui_up", "ui_down"];
+    private StringName? _heldDirection;
+    private double _heldFor, _nextHeldRepeat;
+    private int _heldRepeats;
+
+    /// <summary>
+    /// A held key repeats by itself (the system sends its repeats); a controller does not. Holding a direction on the
+    /// controller (D-pad or stick) repeats it here the same way in menus, windows, lists and interfaces. The repeats
+    /// are marked, so whatever must not repeat (entering a submenu, the Grid's own repeat) leaves them out.
+    /// </summary>
+    private void RepeatHeldDirection(double delta)
+    {
+        StringName? held = HeldDirections.FirstOrDefault(action => Input.IsActionPressed(action) && !HeldOnKeyboard(action));
+        if (held != _heldDirection)
+        {
+            _heldDirection = held;
+            _heldFor = 0;
+            _nextHeldRepeat = HeldRepeatDelay;
+            _heldRepeats = 0;
+            return;
+        }
+        if (held is null)
+            return;
+        _heldFor += delta;
+        if (_heldFor < _nextHeldRepeat)
+            return;
+        _heldRepeats++;
+        _nextHeldRepeat = _heldFor + Math.Max(HeldRepeatFastest, HeldRepeatStart - _heldRepeats * 0.004);
+        var repeat = new InputEventAction { Action = held, Pressed = true };
+        repeat.SetMeta(LauncherInput.RepeatMeta, true);
+        // Straight to the windows and controls: the state of the held direction stays as the controller has it.
+        GetViewport().PushInput(repeat);
+    }
+
+    private static bool HeldOnKeyboard(StringName action) => InputMap.ActionGetEvents(action).OfType<InputEventKey>()
+        .Any(key => key.Keycode != Key.None ? Input.IsKeyPressed(key.Keycode) : Input.IsPhysicalKeyPressed(key.PhysicalKeycode));
+
     /// <summary>While a shortcut waits for its new button or key, the next press is taken for it and goes nowhere else.</summary>
     private Action<InputEvent>? _shortcutCapture;
 
@@ -159,6 +201,7 @@ public partial class ProfilesScreen
 
     public override void _Process(double delta)
     {
+        RepeatHeldDirection(delta);
         PollHints(delta);
         UpdateTutorial();
         UpdateAudio();
@@ -438,6 +481,9 @@ public partial class ProfilesScreen
         back.ItemSelected += _ => { SelectConvention(); RefreshShortcuts(); };
         symbols.ItemSelected += _ => RefreshShortcuts();
         Populate(_controls);
+        // Each shortcut row (button and key) is a row; the rest is a list.
+        SetFocusCycle(_content.FindChildren("*", "BaseButton", owned: false).OfType<BaseButton>()
+            .Where(button => button.Visible && button.FocusMode != FocusModeEnum.None).ToList());
         conventions.GrabFocus();
     }
 
@@ -462,8 +508,8 @@ public partial class ProfilesScreen
             ShortcutConflictKind.ConfirmOrBack => T($"«{name}» usa el botón de confirmar o volver.", $"“{name}” uses the confirm or back button."),
             ShortcutConflictKind.ButtonNotAllowed => T($"«{name}» usa un botón reservado para moverse o hacer zoom (cruceta, hombros o gatillos).",
                 $"“{name}” uses a button kept for moving or zooming (D-pad, shoulders or triggers)."),
-            _ => T($"«{name}» usa una tecla reservada (flechas, Enter, Esc, Tab, espacio, Retroceso, + o -, Mayús, Ctrl o Alt).",
-                $"“{name}” uses a reserved key (arrows, Enter, Esc, Tab, space, Backspace, + or -, Shift, Ctrl or Alt).")
+            _ => T($"«{name}» usa una tecla reservada (flechas, Enter, Esc, Mayús+Tab, espacio, Retroceso, + o -, o Mayús, Ctrl o Alt solas).",
+                $"“{name}” uses a reserved key (arrows, Enter, Esc, Shift+Tab, space, Backspace, + or -, or Shift, Ctrl or Alt alone).")
         };
     }
 

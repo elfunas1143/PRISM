@@ -33,6 +33,8 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 - Símbolos según el dispositivo; asignaciones personalizables; no actúan mientras se escribe ni provocan doble acción bajo una ventana; las no aplicables se desactivan.
 - Regresar en el nivel principal de una interfaz no hace nada; en los demás contextos regresa un nivel (D-R2-04).
 - En la XMB, Triángulo abre el menú lateral de PS3 (D-R6-05).
+- **Navegación lógica (instrucción del usuario):** izquierda y derecha recorren la fila en la que están los controles (una fila de botones da la vuelta; una cuadrícula sigue en orden de lectura); arriba y abajo cambian de fila conservando la columna, y de la última fila a la primera. Las ventanas entran en sus botones por Aplicar. Un campo de texto forma fila con sus botones (Teclado, Explorar…). Nada lleva a controles tapados por una inspección o ventana. `SetFocusCycle`/`SetFocusRows` (`ProfilesScreen.PreferenceDialogs.cs`) lo aplican a todas las ventanas; la regresión con mando audita cada control que recibe el foco (`ProfilesScreen.NavigationAudit.cs`).
+- **Mantener pulsado:** una dirección mantenida en el mando (cruceta o stick) se repite tras 0,34 s y cada vez más rápido, en menús, ventanas, listas e interfaces; el teclado usa la repetición del sistema. Entrar o salir de un submenú no se repite. Las ventanas emergentes siguen abiertas si la aplicación pierde el foco (otra ventana, otro monitor, Alt+Tab).
 
 ## Menú universal y ventanas (U, R2, D-R2-10)
 

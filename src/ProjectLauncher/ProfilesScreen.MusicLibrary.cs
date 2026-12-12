@@ -418,6 +418,98 @@ public partial class ProfilesScreen
             FocusMain();
         return;
 
+        // The library is gone through by zones: the side bar on the left, the section (its search or new-playlist
+        // button, then the cards) or the open album (its versions, its actions, then its songs), and the player bar.
+        // Left from the main area goes to the section's tab; the edges keep the selection instead of jumping across.
+        void WireMusicFocus() => Callable.From(() =>
+        {
+            if (!IsInstanceValid(browser) || !browser.IsInsideTree())
+                return;
+            static void Link(Control from, Godot.Side side, Control to)
+            {
+                NodePath path = from.GetPathTo(to);
+                switch (side)
+                {
+                    case Godot.Side.Left: from.FocusNeighborLeft = path; break;
+                    case Godot.Side.Right: from.FocusNeighborRight = path; break;
+                    case Godot.Side.Top: from.FocusNeighborTop = path; break;
+                    default: from.FocusNeighborBottom = path; break;
+                }
+            }
+            var sectionTab = tabs[tab];
+            var sideButtons = sideColumn.GetChildren().OfType<Button>().Where(button => button.Visible).ToList();
+            Control mainTarget = open is not null ? (play.Disabled ? tracks : play) : cards.Count > 0 ? cards[0] : stats.Visible ? stats
+                : searchRow.Visible ? search : newPlaylist.Visible ? newPlaylist : sectionTab;
+            foreach (var button in sideButtons)
+            {
+                Link(button, Godot.Side.Left, button);
+                Link(button, Godot.Side.Right, mainTarget == sectionTab ? button : mainTarget);
+            }
+            // The player bar keeps its ends.
+            var barButtons = bar.FindChildren("*", "BaseButton", owned: false).OfType<BaseButton>().Where(button => button.Visible).ToList();
+            if (barButtons.Count > 0)
+            {
+                Link(barButtons[0], Godot.Side.Left, barButtons[0]);
+                Link(barButtons[^1], Godot.Side.Right, barButtons[^1]);
+            }
+            var headRow = searchRow.Visible ? searchRow.GetChildren().OfType<Control>().Where(control => control.Visible && control.FocusMode != FocusModeEnum.None).ToList()
+                : newPlaylist.Visible ? [newPlaylist] : new List<Control>();
+            for (int index = 0; index < headRow.Count; index++)
+            {
+                Link(headRow[index], Godot.Side.Left, index == 0 ? sectionTab : headRow[index - 1]);
+                Link(headRow[index], Godot.Side.Right, index == headRow.Count - 1 ? headRow[index] : headRow[index + 1]);
+                Link(headRow[index], Godot.Side.Top, headRow[index]);
+                Link(headRow[index], Godot.Side.Bottom, cards.Count > 0 ? cards[0] : headRow[index]);
+            }
+            int columns = Math.Max(1, grid.Columns);
+            for (int index = 0; index < cards.Count; index++)
+            {
+                var card = cards[index];
+                if (index % columns == 0)
+                    Link(card, Godot.Side.Left, sectionTab);
+                if (index % columns == columns - 1 || index == cards.Count - 1)
+                    Link(card, Godot.Side.Right, card);
+                if (index < columns)
+                    Link(card, Godot.Side.Top, headRow.Count > 0 ? headRow[Math.Min(index * headRow.Count / columns, headRow.Count - 1)] : card);
+            }
+            stats.FocusNeighborLeft = stats.GetPathTo(sectionTab);
+            if (open is null)
+                return;
+            var versionButtons = versions.Visible ? versions.GetChildren().OfType<Button>().Where(button => button.Visible).ToList() : [];
+            var actionButtons = actions.GetChildren().OfType<Button>().Where(button => button.Visible && !button.Disabled).ToList();
+            float firstLine = actionButtons.Count > 0 ? actionButtons.Min(button => button.Position.Y) : 0;
+            Control belowActions = tracks.ItemCount > 0 ? tracks : actionButtons.FirstOrDefault() ?? (Control)sectionTab;
+            for (int index = 0; index < versionButtons.Count; index++)
+            {
+                Link(versionButtons[index], Godot.Side.Left, index == 0 ? sectionTab : versionButtons[index - 1]);
+                Link(versionButtons[index], Godot.Side.Right, index == versionButtons.Count - 1 ? versionButtons[index] : versionButtons[index + 1]);
+                Link(versionButtons[index], Godot.Side.Top, versionButtons[index]);
+                Link(versionButtons[index], Godot.Side.Bottom, actionButtons.FirstOrDefault() ?? belowActions);
+            }
+            for (int index = 0; index < actionButtons.Count; index++)
+            {
+                var action = actionButtons[index];
+                Link(action, Godot.Side.Left, index == 0 ? sectionTab : actionButtons[index - 1]);
+                Link(action, Godot.Side.Right, index == actionButtons.Count - 1 ? action : actionButtons[index + 1]);
+                if (action.Position.Y <= firstLine + 1)
+                    Link(action, Godot.Side.Top, versionButtons.Count > 0 ? versionButtons[0] : action);
+                // Down goes to the nearest button of the next line of actions, and from the last line to the songs.
+                var nextLine = actionButtons.Where(other => other.Position.Y > action.Position.Y + 1).ToList();
+                if (nextLine.Count == 0)
+                    Link(action, Godot.Side.Bottom, belowActions);
+                else
+                {
+                    float lineY = nextLine.Min(other => other.Position.Y);
+                    float centre = action.Position.X + action.Size.X / 2;
+                    Link(action, Godot.Side.Bottom, nextLine.Where(other => other.Position.Y <= lineY + 1)
+                        .MinBy(other => Math.Abs(other.Position.X + other.Size.X / 2 - centre))!);
+                }
+            }
+            Link(tracks, Godot.Side.Left, sectionTab);
+            Link(tracks, Godot.Side.Right, tracks);
+            Link(tracks, Godot.Side.Top, actionButtons.FirstOrDefault() ?? versionButtons.FirstOrDefault() ?? (Control)tracks);
+        }).CallDeferred();
+
         void FocusMain()
         {
             if (open is not null)
@@ -458,6 +550,7 @@ public partial class ProfilesScreen
                 stats.Text = StatisticsText();
             else
                 RefreshGrid();
+            WireMusicFocus();
             if (focus)
                 FocusMain();
         }
@@ -548,6 +641,7 @@ public partial class ProfilesScreen
                 _ => T("Aún no hay música en esta sección. Usa «Importar…».", "No music in this section yet. Use \"Import…\".")
             };
             empty.Visible = empty.Text.Length > 0;
+            WireMusicFocus();
         }
 
         void OpenKey(string key)
@@ -608,6 +702,7 @@ public partial class ProfilesScreen
                 : T($"☁ {shown.Count - online} de {shown.Count} canciones disponibles sin conexión", $"☁ {shown.Count - online} of {shown.Count} songs available offline");
             FillTracks(track);
             UpdateActions();
+            WireMusicFocus();
             play.GrabFocus();
         }
 
@@ -721,6 +816,7 @@ public partial class ProfilesScreen
             remove.Text = playlist ? T("Eliminar playlist…", "Delete playlist…") : T("Quitar de la biblioteca…", "Remove from library…");
             renamePlaylist.Visible = playlistImage.Visible = removeSong.Visible = moveUp.Visible = moveDown.Visible = playlist;
             removeSong.Disabled = moveUp.Disabled = moveDown.Disabled = !songs;
+            WireMusicFocus();
         }
 
         // The favourite button acts on the album, or on the selected song while the song list has the focus.

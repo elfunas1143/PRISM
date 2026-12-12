@@ -64,6 +64,12 @@ internal static class LauncherInput
 
     public static string KeyName(Key key) => OS.GetKeycodeString(key);
 
+    /// <summary>Marks the repeats of a held controller direction, which the controller itself never sends.</summary>
+    public static readonly StringName RepeatMeta = "launcher_repeat";
+
+    /// <summary>A repeated direction: a held key (the system repeats it) or a held controller direction.</summary>
+    public static bool IsRepeat(InputEvent input) => input.IsEcho() || input.HasMeta(RepeatMeta);
+
     /// <summary>The key event of a shortcut key: its physical code and the modifiers it needs (Ctrl+F).</summary>
     public static InputEventKey KeyEvent(long key) => new()
     {

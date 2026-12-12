@@ -229,20 +229,154 @@ public partial class ProfilesScreen
 
     private static void SetPreferencesFocus(Button apply, Button cancel, params BaseButton[] fields)
     {
-        BaseButton[] route = [.. fields.Where(field => !field.Disabled), .. new[] { apply, cancel }.Where(button => !button.Disabled)];
-        SetFocusCycle(route);
-        apply.FocusNeighborLeft = apply.FocusNeighborRight = apply.GetPathTo(cancel);
-        cancel.FocusNeighborLeft = cancel.FocusNeighborRight = cancel.GetPathTo(apply.Disabled ? cancel : apply);
+        BaseButton[] route = [.. fields.Where(field => !field.Disabled), .. new[] { cancel, apply }.Where(button => !button.Disabled)];
+        // Coming down to the window's buttons selects Apply, as before.
+        SetFocusCycle(route, apply.Disabled ? cancel : apply);
     }
 
-    private static void SetFocusCycle(IReadOnlyList<Control> route)
+    /// <summary>One visual row of a focus route: the controls of one HBox, or of one row of a grid.</summary>
+    private sealed record FocusRow(object Key, GridContainer? Grid, List<(Control Control, int Order)> Items)
     {
+        /// <summary>The control of this row that comes first in the route: where a row is entered from a lone control.</summary>
+        public Control First { get; set; } = null!;
+    }
+
+    /// <summary>
+    /// The controller's route through a window, as the controls are laid out: left and right move along a row (round
+    /// a row of buttons; in a grid, on to the next row, in reading order), up and down move to the row above or below,
+    /// to the same column in a grid and to the nearest place in other rows, round from the last row to the first.
+    /// <paramref name="entry"/>, when given, is selected when a row containing it is entered from another row (Apply
+    /// among the window's buttons). Tab goes through the route in reading order.
+    /// </summary>
+    private static void SetFocusCycle(IReadOnlyList<Control> route, Control? entry = null)
+    {
+        if (route.Count == 0)
+            return;
+        // A universal window's buttons are entered through Apply, as everywhere else.
+        entry ??= route.FirstOrDefault(control => control is Button { Disabled: false } apply && apply.Name == "Apply"
+            && apply.GetParent()?.Name == "Actions");
         for (int index = 0; index < route.Count; index++)
         {
             var element = route[index];
-            element.FocusNeighborTop = element.FocusPrevious = element.GetPathTo(route[(index + route.Count - 1) % route.Count]);
-            element.FocusNeighborBottom = element.FocusNext = element.GetPathTo(route[(index + 1) % route.Count]);
+            element.FocusPrevious = element.GetPathTo(route[(index + route.Count - 1) % route.Count]);
+            element.FocusNext = element.GetPathTo(route[(index + 1) % route.Count]);
         }
+
+        var rows = new List<FocusRow>();
+        foreach (var element in route)
+        {
+            var (key, grid, order) = FocusRowOf(element);
+            var row = rows.FirstOrDefault(candidate => Equals(candidate.Key, key));
+            if (row is null)
+                rows.Add(row = new FocusRow(key, grid, []) { First = element });
+            row.Items.Add((element, order));
+        }
+        // A field beside a route button (the path beside Browse…) is part of its row, so the row is whole.
+        foreach (var row in rows.Where(row => row.Key is HBoxContainer or HFlowContainer))
+            foreach (var sibling in ((Node)row.Key).GetChildren().OfType<Control>())
+                if (sibling.Visible && sibling.FocusMode == FocusModeEnum.All && row.Items.All(item => item.Control != sibling) && !route.Contains(sibling))
+                    row.Items.Add((sibling, sibling.GetIndex()));
+        foreach (var row in rows)
+            row.Items.Sort((first, second) => first.Order.CompareTo(second.Order));
+        WireFocusRows(rows, entry);
+    }
+
+    /// <summary>
+    /// The same route for controls whose rows the containers do not show (cards side by side, each a column): the rows
+    /// are given in order, each from left to right; hidden controls and empty rows are left out (a disabled button
+    /// keeps its place, as it may be enabled later).
+    /// </summary>
+    private static void SetFocusRows(Control? entry, params IEnumerable<Control?>[] rows)
+    {
+        var given = rows.Select(row => row.OfType<Control>().Where(control => control.Visible).ToList())
+            .Where(row => row.Count > 0).ToList();
+        var route = given.SelectMany(row => row).ToList();
+        if (route.Count == 0)
+            return;
+        for (int index = 0; index < route.Count; index++)
+        {
+            route[index].FocusPrevious = route[index].GetPathTo(route[(index + route.Count - 1) % route.Count]);
+            route[index].FocusNext = route[index].GetPathTo(route[(index + 1) % route.Count]);
+        }
+        WireFocusRows(given.Select(row => new FocusRow(new object(), null, row.Select((control, index) => (control, index)).ToList()) { First = row[0] }).ToList(),
+            entry);
+    }
+
+    private static void WireFocusRows(List<FocusRow> rows, Control? entry)
+    {
+        var gridOrder = rows.Where(row => row.Grid is not null).GroupBy(row => row.Grid!)
+            .ToDictionary(group => group.Key, group => group.SelectMany(row => row.Items.Select(item => item.Control)).ToList());
+
+        for (int r = 0; r < rows.Count; r++)
+        {
+            var row = rows[r];
+            var above = rows[(r + rows.Count - 1) % rows.Count];
+            var below = rows[(r + 1) % rows.Count];
+            for (int i = 0; i < row.Items.Count; i++)
+            {
+                var element = row.Items[i].Control;
+                Control left, right;
+                if (row.Grid is { } grid)
+                {
+                    var sequence = gridOrder[grid];
+                    int at = sequence.IndexOf(element);
+                    left = sequence[Math.Max(at - 1, 0)];
+                    right = sequence[Math.Min(at + 1, sequence.Count - 1)];
+                }
+                else
+                {
+                    left = row.Items[(i + row.Items.Count - 1) % row.Items.Count].Control;
+                    right = row.Items[(i + 1) % row.Items.Count].Control;
+                }
+                element.FocusNeighborLeft = element.GetPathTo(left);
+                element.FocusNeighborRight = element.GetPathTo(right);
+                element.FocusNeighborTop = element.GetPathTo(rows.Count == 1 ? element : RowTarget(row, i, above, entry));
+                element.FocusNeighborBottom = element.GetPathTo(rows.Count == 1 ? element : RowTarget(row, i, below, entry));
+            }
+        }
+    }
+
+    /// <summary>Where up or down from the <paramref name="index"/>th control of <paramref name="from"/> lands in <paramref name="to"/>.</summary>
+    private static Control RowTarget(FocusRow from, int index, FocusRow to, Control? entry)
+    {
+        var items = to.Items;
+        if (from.Grid is not null && from.Grid == to.Grid)
+            return items[Math.Min(index, items.Count - 1)].Control;
+        if (entry is not null && items.Any(item => item.Control == entry))
+            return entry;
+        if (items.Count == 1 || from.Items.Count == 1)
+            return to.First;
+        return items[(int)Math.Round(index * (items.Count - 1) / (double)(from.Items.Count - 1))].Control;
+    }
+
+    /// <summary>
+    /// The row a control belongs to: the HBox that holds it, or its row in a grid. A control in a vertical list (or on
+    /// its own) is a row by itself.
+    /// </summary>
+    private static (object Key, GridContainer? Grid, int Order) FocusRowOf(Control control)
+    {
+        Node child = control;
+        for (var parent = control.GetParent(); parent is not null and not Window; child = parent, parent = parent.GetParent())
+        {
+            switch (parent)
+            {
+                case GridContainer grid:
+                    int index = 0;
+                    foreach (var sibling in grid.GetChildren())
+                    {
+                        if (sibling == child)
+                            break;
+                        if (sibling is Control { Visible: true })
+                            index++;
+                    }
+                    return ((grid, index / Math.Max(grid.Columns, 1)), grid, index);
+                case HBoxContainer or HFlowContainer:
+                    return (parent, null, child.GetIndex());
+                case VBoxContainer or VFlowContainer or ScrollContainer:
+                    return (control, null, 0);
+            }
+        }
+        return (control, null, 0);
     }
 
     // --- Backdrop -------------------------------------------------------------------------------------------------

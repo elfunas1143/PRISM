@@ -233,6 +233,23 @@ public partial class ProfilesScreen
             // Back goes to the previous step; on the first one it leaves (when there is somewhere to go back to).
             _back = index > 0 ? () => ShowPage(page - 1) : leave;
             RefreshText();
+            // Each step is gone through by rows: the cards of the interfaces side by side, each a column.
+            Control?[] footerRow = [backButton, exit, previousPage, next];
+            switch (index)
+            {
+                case 0:
+                    SetFocusRows(next, [languagePicker], [name, keyboard], [avatarButton], [restore], footerRow);
+                    break;
+                case 1:
+                    SetFocusRows(next, checks, previews, [startup], footerRow);
+                    break;
+                case 2:
+                    SetFocusRows(next, [appearance], [storage], [provider], footerRow);
+                    break;
+                default:
+                    SetFocusRows(next, [save], footerRow);
+                    break;
+            }
             if (!focus)
                 return;
             Control first = index switch

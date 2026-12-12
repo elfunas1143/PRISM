@@ -190,7 +190,6 @@ public partial class ProfilesScreen
             }
         };
         SetPreferencesFocus(apply, cancel, browse, subfolders, youtube);
-        folder.FocusNeighborBottom = folder.GetPathTo(browse);
         OpenPreferencesDialog(dialog, new Vector2I(620, 380), folder);
     }
 

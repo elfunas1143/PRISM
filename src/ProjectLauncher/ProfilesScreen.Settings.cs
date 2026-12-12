@@ -171,7 +171,7 @@ public partial class ProfilesScreen
             row.Pressed += () => EnterSettingsOptions(view);
             row.GuiInput += input =>
             {
-                if (input.IsActionPressed("ui_right") && !input.IsEcho())
+                if (input.IsActionPressed("ui_right") && !LauncherInput.IsRepeat(input))
                 {
                     row.AcceptEvent();
                     EnterSettingsOptions(view);

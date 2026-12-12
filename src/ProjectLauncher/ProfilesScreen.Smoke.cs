@@ -40,6 +40,7 @@ public partial class ProfilesScreen
             };
         }
         GetTree().NodeAdded += WatchDialog;
+        GetTree().ProcessFrame += AuditFocusNavigation;
         try
         {
             await Frame();
@@ -500,6 +501,9 @@ public partial class ProfilesScreen
             await CheckDownloadsStorageR14();
             await CheckAccessibility();
             await CheckResolutions();
+            // Every control the run focused leads up, down, left and right where its layout says.
+            Require(_navigationIssues.Count == 0, "the controller navigation follows the layout everywhere the run went:"
+                + string.Concat(_navigationIssues.Select(issue => "\n  " + issue)));
             GD.Print("PROJECT_LAUNCHER_CONTROLLER_OK");
             GetTree().Quit();
         }
@@ -5695,10 +5699,33 @@ public partial class ProfilesScreen
             await Move(JoyButton.DpadRight, options[7], "right at the end of a row goes to the next row");
             await Move(JoyButton.DpadUp, options[0], "up from the second row goes to the first");
             await Move(JoyButton.DpadDown, options[7], "down from the first row goes to the second");
-            await Move(JoyButton.DpadDown, InWindow<Button>(picker, "KeyboardForAvatar"), "down from the last row goes to the picture buttons");
+            await Move(JoyButton.DpadDown, FindChildrenIn<LineEdit>(picker).Single(field => field.Name == "AvatarPath"), "down from the last row goes to the picture row, from its left");
+            await Move(JoyButton.DpadRight, InWindow<Button>(picker, "KeyboardForAvatar"), "right moves along the picture row");
             await Move(JoyButton.DpadRight, InWindow<Button>(picker, "AvatarBrowse"), "right moves along the picture buttons");
             await Move(JoyButton.DpadDown, InWindow<Button>(picker, "Apply"), "down from the picture buttons goes to Apply");
             await Move(JoyButton.DpadUp, InWindow<Button>(picker, "AvatarLoad"), "up from Apply goes back to the picture buttons");
+            // Holding a direction on the controller repeats it (after a pause), and letting go stops it.
+            options[1].GrabFocus();
+            async Task HoldFor(JoyButton button, double seconds)
+            {
+                Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = button, Pressed = true });
+                Input.FlushBufferedEvents();
+                var held = System.Diagnostics.Stopwatch.StartNew();
+                while (held.Elapsed.TotalSeconds < seconds)
+                    await Frame();
+                Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = button, Pressed = false });
+                Input.FlushBufferedEvents();
+                await Frame();
+            }
+            await HoldFor(JoyButton.DpadRight, 0.2);
+            Require(options[2].HasFocus(), "a short press moves once");
+            await HoldFor(JoyButton.DpadRight, 0.75);
+            int reached = options.FindIndex(option => option.HasFocus());
+            Require(reached >= 5, $"holding right on the controller keeps moving (reached {reached})");
+            var stopWatch = System.Diagnostics.Stopwatch.StartNew();
+            while (stopWatch.Elapsed.TotalSeconds < 0.3)
+                await Frame();
+            Require(options[reached].HasFocus(), "letting go stops the repeat");
             // Leaving the launcher (another window, another monitor, Alt+Tab) and coming back keeps the window open.
             GetTree().Root.PropagateNotification((int)NotificationApplicationFocusOut);
             await Frame();

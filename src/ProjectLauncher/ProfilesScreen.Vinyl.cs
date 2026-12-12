@@ -217,6 +217,23 @@ public partial class ProfilesScreen
                 _music.Play(tracks);
         });
         Action("VinylClose", T("Volver", "Back"), Close);
+        // The bar is gone through in reading order and up goes to the record; nothing leads behind the inspection.
+        var barButtons = bar.GetChildren().OfType<Button>().ToArray();
+        for (int index = 0; index < barButtons.Length; index++)
+        {
+            var button = barButtons[index];
+            button.FocusNeighborLeft = button.GetPathTo(barButtons[Math.Max(0, index - 1)]);
+            button.FocusNeighborRight = button.GetPathTo(barButtons[Math.Min(barButtons.Length - 1, index + 1)]);
+            button.FocusNeighborTop = button.GetPathTo(surface);
+            button.FocusNeighborBottom = button.GetPathTo(button);
+            button.FocusPrevious = button.GetPathTo(index == 0 ? surface : barButtons[index - 1]);
+            button.FocusNext = button.GetPathTo(index == barButtons.Length - 1 ? surface : barButtons[index + 1]);
+        }
+        surface.FocusNeighborBottom = surface.GetPathTo(barButtons[0]);
+        // The record turns with the other directions.
+        surface.FocusNeighborTop = surface.FocusNeighborLeft = surface.FocusNeighborRight = surface.GetPathTo(surface);
+        surface.FocusNext = surface.GetPathTo(barButtons[0]);
+        surface.FocusPrevious = surface.GetPathTo(barButtons[^1]);
         Refresh();
         _back = StepBack;
         _inspect = null;
