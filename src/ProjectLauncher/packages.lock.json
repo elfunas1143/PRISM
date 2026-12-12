@@ -4,23 +4,23 @@
     "net10.0-windows10.0.17763": {
       "Godot.SourceGenerators": {
         "type": "Direct",
-        "requested": "[4.6.3, )",
-        "resolved": "4.6.3",
-        "contentHash": "tDEpdpIxCAGEFPCqBQmRIICHmU6RyNIdgBmAK8V1ZjJqvPNMsVAp+7aJXCSyrfXVCEywsd4GMkpgXIYc8JtNUw=="
+        "requested": "[4.8.0, )",
+        "resolved": "4.8.0",
+        "contentHash": "hX8js8POkhvP47OpMciyn8PKDmO3YcQJApyVTE4/SGhmXij7viNZcGZmI+rL6U/plqj/BnF2eOmG81WHeCFUpQ=="
       },
       "GodotSharp": {
         "type": "Direct",
-        "requested": "[4.6.3, )",
-        "resolved": "4.6.3",
-        "contentHash": "2gLsonAxGdDGm9/yYDy4A1U+db8JFGvlzt6ZuzX14cqrkCa7noikZDHcqtujcVAjXLOyxm+TuMdsmihYLZq1RA=="
+        "requested": "[4.8.0, )",
+        "resolved": "4.8.0",
+        "contentHash": "Y4pvBoDyN2xMEXx0vh5XBNd3Blo+TBFcfOAoNSmkNdarCjBOeX8Gl1OSkDgBVkmUmneQW81zbZQg5pEr1B8AoA=="
       },
       "GodotSharpEditor": {
         "type": "Direct",
-        "requested": "[4.6.3, )",
-        "resolved": "4.6.3",
-        "contentHash": "ytyJqJVpB5/7ZXKO9ahKzK24wlengf1FdNFHoIopa72irgon/HpizIcuzh/9lfGytfZywKi97o/LIQF9j7eHNA==",
+        "requested": "[4.8.0, )",
+        "resolved": "4.8.0",
+        "contentHash": "yDUpaG/uifE/knLPlYpRcTKNLTyK92QfWpZ7mkATAjNQIuBCCr6ppswfCm9I/UVLeMdZkMVqHUeapFxxjWVJ5Q==",
         "dependencies": {
-          "GodotSharp": "4.6.3"
+          "GodotSharp": "4.8.0"
         }
       },
       "VideoLAN.LibVLC.Windows": {

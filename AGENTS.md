@@ -4,7 +4,7 @@ Punto de entrada único. Léelo al empezar; el resto de documentos, **solo cuand
 
 ## Proyecto y tecnología
 
-Project Launcher: launcher de juegos y multimedia para Windows 10/11 con tres interfaces (Cuadrícula, Librero 3D, XMB) sobre una biblioteca compartida. Godot 4.6.3 .NET (C#, .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. Textos visibles en español e inglés.
+Project Launcher: launcher de juegos y multimedia para Windows 10/11 con tres interfaces (Cuadrícula, Librero 3D, XMB) sobre una biblioteca compartida. Godot 4.8 .NET (C#, .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. Textos visibles en español e inglés.
 
 ## Etapa actual
 

@@ -47,7 +47,7 @@ if ($Installer) {
 
 $sdkHash = '330ddd2665b43cd2e428216a0d8ea1ac7bb19b5434fdc530e62010dc3b52823a620bf95489d628e1ed6f5122401793ee4887cca4a019122361a1231497f632ee'
 Install-Archive 'dotnet-10.0.404' 'https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-win-x64.zip' $sdkHash SHA512 (Join-Path $ToolRoot 'dotnet') $Dotnet
-$godotHash = '0015a6f2fab16e255919380864e8b5320017b1258c01121d5521b133dbe705f6'
+$godotHash = 'b541d52f0da14d4e568d1bea2a60f3d3d35fd3598d9ccf18c831ba5b276dadf6'
 Install-Archive "godot-$GodotVersion" "$godotRelease/$GodotFolder.zip" $godotHash SHA256 (Join-Path $ToolRoot 'godot') $Godot
 
 Push-Location $ProjectRoot

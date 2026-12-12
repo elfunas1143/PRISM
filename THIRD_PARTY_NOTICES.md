@@ -7,7 +7,7 @@ Project Launcher bundles or downloads the components below. The full license tex
 
 | Componente · Component | Versión · Version | Licencia · License | Texto · Text |
 | --- | --- | --- | --- |
-| Godot Engine (.NET) | 4.6.3 | MIT; sus componentes propios, con sus licencias · its own components, with their licenses | `licenses/MIT.txt`, `licenses/godot-engine.txt` |
+| Godot Engine (.NET) | 4.8 | MIT; sus componentes propios, con sus licencias · its own components, with their licenses | `licenses/MIT.txt`, `licenses/godot-engine.txt` |
 | .NET runtime | 10.0.15 | MIT y avisos de terceros · MIT and third-party notices | `licenses/dotnet-runtime-LICENSE.txt`, `licenses/dotnet-runtime-THIRD-PARTY-NOTICES.txt` |
 | Microsoft.Data.Sqlite | 10.0.12 | MIT | `licenses/MIT.txt` |
 | SQLitePCLRaw (bundle_e_sqlite3) | 2.1.12 | Apache-2.0 | `licenses/Apache-2.0.txt` |

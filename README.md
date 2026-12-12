@@ -54,7 +54,7 @@ Las compilaciones de desarrollo guardan los datos en `user-data/`, en la raíz d
 
 ## Tecnologías
 
-Godot 4.6.3 .NET (C# sobre .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. yt-dlp y Deno se descargan cuando hacen falta.
+Godot 4.8 .NET (C# sobre .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. yt-dlp y Deno se descargan cuando hacen falta.
 
 ## Licencias y documentación
 

@@ -6300,7 +6300,7 @@ public partial class ProfilesScreen
                 && notices.Text.Contains("LibVLC", StringComparison.Ordinal) && notices.Text.Contains("LGPL-2.1", StringComparison.Ordinal),
                 "About shows the version and the third-party notices");
             await FocusAndConfirm("Licencias del motor Godot", "Godot Engine licenses");
-            Require(notices.Text.StartsWith("Godot Engine 4.6", StringComparison.Ordinal) && notices.Text.Contains("FreeType", StringComparison.Ordinal)
+            Require(notices.Text.StartsWith($"Godot Engine {Engine.GetVersionInfo()["major"]}.{Engine.GetVersionInfo()["minor"]}", StringComparison.Ordinal) && notices.Text.Contains("FreeType", StringComparison.Ordinal)
                 && notices.Text.Contains("License texts", StringComparison.Ordinal), "About shows Godot's license and its components");
             await FocusAndConfirm("Volver", "Back");
             // R2: leaving a screen of the menu restores the interface and reopens the menu where it was.

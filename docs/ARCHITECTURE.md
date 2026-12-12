@@ -4,7 +4,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 
 ## Tecnología
 
-- **Godot 4.6.3 .NET** (Forward+, Vulkan por defecto; `--rendering-driver d3d12` y OpenGL de compatibilidad con `scripts/Run.ps1 -Compatibility`).
+- **Godot 4.8 .NET** (Forward+, Vulkan por defecto; `--rendering-driver d3d12` y OpenGL de compatibilidad con `scripts/Run.ps1 -Compatibility`).
 - **.NET 10** (`global.json`, SDK 10.0.404 fijado), C#; proyectos `net10.0-windows10.0.17763.0`.
 - **SQLite** (`Microsoft.Data.Sqlite`), **LibVLC** (`LibVLCSharp`, `VideoLAN.LibVLC.Windows`) para audio y vídeo, **Windows.Data.Pdf** para manuales, **ValveKeyValue** para Steam, **xUnit** para pruebas, **Inno Setup** para el instalador.
 - yt-dlp y Deno no se incluyen: se descargan a petición desde sus repositorios oficiales y se verifican con SHA-256.
