@@ -24,7 +24,7 @@ Todas las interfaces de R5 a R18 (P-REV-01) y las decisiones abiertas de diseño
 
 ## Última compilación conocida
 
-- **Portable:** `build/portable-43647688/ProjectLauncher.exe` (2026-12-11, con la importación de YouTube por Bandas sonoras o Música). `Package.ps1` lo exportó y comprobó entero: arranque y regresión con mando superados, con el aviso conocido de 0xC0000409 al salir. El límite de la regresión del portable en el script es de 10 min. Se conservan también `build/portable-f48aa345` (limpieza) y `build/portable-391b7270` (R18).
+- **Portable:** `build/portable-2d68c459/ProjectLauncher.exe` (2026-12-12, con Ctrl+F para Buscar y Tab para el menú universal). `Package.ps1` lo exportó y comprobó entero: arranque y regresión con mando superados, con el aviso conocido de 0xC0000409 al salir. El límite de la regresión del portable en el script es de 10 min. Se conservan también `build/portable-43647688` (importación de YouTube), `build/portable-f48aa345` (limpieza) y `build/portable-391b7270` (R18).
 - Las carpetas `data` de los portables anteriores se conservan en `build/portable-*/data` (copias de datos del usuario; D-R2-09).
 - Para reproducirla: `Setup.ps1 -ExportTemplates` y `Package.ps1` (SDK y Godot fijados en `.tools/`).
 
