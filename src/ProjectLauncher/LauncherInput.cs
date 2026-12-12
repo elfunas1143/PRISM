@@ -31,7 +31,7 @@ internal static class LauncherInput
             Input.ActionRelease(name);
             InputMap.ActionEraseEvents(name);
             BindButton(name, (JoyButton)input.Button);
-            InputMap.ActionAddEvent(name, new InputEventKey { PhysicalKeycode = (Key)input.Key });
+            InputMap.ActionAddEvent(name, KeyEvent(input.Key));
         }
         // Guide stays a second way to the universal menu while no shortcut takes it (Windows may keep it for itself).
         if (ControlShortcuts.GuideOpensUniversal(Shortcuts))
@@ -63,6 +63,33 @@ internal static class LauncherInput
         $"{KeyName(KeyOf(action))} / {ButtonName(Button(action), symbols)}";
 
     public static string KeyName(Key key) => OS.GetKeycodeString(key);
+
+    /// <summary>The key event of a shortcut key: its physical code and the modifiers it needs (Ctrl+F).</summary>
+    public static InputEventKey KeyEvent(long key) => new()
+    {
+        PhysicalKeycode = (Key)(key & ControlShortcuts.KeyCodeMask),
+        CtrlPressed = (key & ControlShortcuts.KeyMaskCtrl) != 0,
+        ShiftPressed = (key & ControlShortcuts.KeyMaskShift) != 0,
+        AltPressed = (key & ControlShortcuts.KeyMaskAlt) != 0,
+        MetaPressed = (key & ControlShortcuts.KeyMaskMeta) != 0
+    };
+
+    /// <summary>A pressed key as a shortcut key: its code with the modifiers held, or null for a modifier alone.</summary>
+    public static long? ShortcutKey(InputEventKey key)
+    {
+        var code = key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode;
+        if (code is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta)
+            return null;
+        return (long)code | ((long)key.GetModifiersMask() & (ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyMaskShift
+            | ControlShortcuts.KeyMaskAlt | ControlShortcuts.KeyMaskMeta));
+    }
+
+    /// <summary>
+    /// Whether a key press is exactly one of the shortcuts. Tab is also the focus key of the interface, so a shortcut
+    /// on it has to act before the focus moves.
+    /// </summary>
+    public static bool IsShortcutKey(InputEvent input) =>
+        input is InputEventKey { Pressed: true } && ControlShortcuts.Actions.Any(action => input.IsActionPressed(ActionName(action), false, true));
 
     /// <summary>A controller button's name in the symbols in use (face buttons) or its usual name.</summary>
     public static string ButtonName(JoyButton button, ControllerSymbols symbols) => button switch

@@ -66,7 +66,7 @@ Las causas que no se han confirmado se indican como hipótesis.
 | P-R5-02 / P-R6-03 | La cámara, la selección y los diálogos del Librero siguen en `BuildShelf`; la navegación de la XMB en el cierre de `BuildXmb` (deuda técnica, sin efecto visible). | Librero / XMB | Baja | Abierto |
 | P-R6-01 | El usuario puede importar los sonidos originales de PS3 (`snd_*.wav`/`.ogg`) desde Triángulo › «Sonidos de la XMB…»; mientras tanto suenan tonos propios. | XMB | Baja | Revisión usuario |
 | P-R1-02 | Copias antiguas de datos en `build/portable-90c015fc/data` y `build/portable-d036bd01/data` (y otras carpetas `data` de portables anteriores): se conservan por decisión del usuario. | Datos | — | Revisión usuario |
-| P-R1-06 | El botón guía puede quedar reservado por Windows (Game Bar); Menu y F6 son el acceso principal. | Controles | Baja | Informativo |
+| P-R1-06 | El botón guía puede quedar reservado por Windows (Game Bar); Menu y Tab son el acceso principal. | Controles | Baja | Informativo |
 
 ## Bloqueados (credenciales, terceros o publicación)
 

@@ -132,6 +132,11 @@ public partial class ProfilesScreen
             return;
         }
         CaptureShortcut(input);
+        // Tab opens the universal menu, but the interface would take it first to move the focus: with no window open,
+        // a shortcut on a focus key acts here, before the focus moves. Inside windows Tab keeps moving the focus.
+        if (_shortcutCapture is null && !GetViewport().IsInputHandled() && _windowLayer.Count == 0
+            && (input.IsActionPressed("ui_focus_next") || input.IsActionPressed("ui_focus_prev")) && LauncherInput.IsShortcutKey(input))
+            _UnhandledInput(input);
     }
 
     /// <summary>While a shortcut waits for its new button or key, the next press is taken for it and goes nowhere else.</summary>
@@ -141,7 +146,9 @@ public partial class ProfilesScreen
     {
         if (_shortcutCapture is not { } capture)
             return;
-        if (input is InputEventJoypadButton { Pressed: true } or InputEventKey { Pressed: true, Echo: false } or InputEventMouseButton { Pressed: true })
+        // A modifier alone waits for the key it goes with (Ctrl, then F).
+        if (input is InputEventJoypadButton { Pressed: true } or InputEventMouseButton { Pressed: true }
+            || input is InputEventKey { Pressed: true, Echo: false } key && (key.Keycode == Key.Escape || LauncherInput.ShortcutKey(key) is not null))
         {
             _shortcutCapture = null;
             capture(input);
@@ -329,8 +336,8 @@ public partial class ProfilesScreen
                     case InputEventJoypadButton joy:
                         custom[action] = own with { Button = (int)joy.ButtonIndex };
                         break;
-                    case InputEventKey key:
-                        custom[action] = own with { Key = (long)(key.PhysicalKeycode != Key.None ? key.PhysicalKeycode : key.Keycode) };
+                    case InputEventKey key when LauncherInput.ShortcutKey(key) is { } code:
+                        custom[action] = own with { Key = code };
                         break;
                 }
                 RefreshShortcuts();

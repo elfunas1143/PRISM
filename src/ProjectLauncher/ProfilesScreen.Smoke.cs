@@ -1441,7 +1441,7 @@ public partial class ProfilesScreen
             Require(title.Text == "Test game 00", "XMB opens on the first platform with sorted games");
             var surface = FindChildrenIn<PanelContainer>(browser).Single(node => node.Name == "XmbNavigation");
             // R1: nothing sits above the XMB: up from the first game wraps to the last one, and the universal menu
-            // (Menu, F6) is the way to switch interface, with the focus back on the same game when it closes.
+            // (Menu, Tab) is the way to switch interface, with the focus back on the same game when it closes.
             Require(surface.GetGlobalRect().Size.Y >= browser.GetGlobalRect().Size.Y - 1, "the XMB waves fill the whole interface");
             await Tap(JoyButton.DpadUp);
             Require(surface.HasFocus() && title.Text == "Test game 24", "up from the first XMB game wraps to the last game in its platform");
@@ -3151,21 +3151,25 @@ public partial class ProfilesScreen
                 var searchField = FindChildrenIn<LineEdit>(Dialog("GlobalSearch")).Single(item => item.Name == "GlobalSearchField");
                 Require(searchField.HasFocus(), $"closing the keyboard leaves the search field focused in {type}");
                 await PressKey(Key.O);
-                await PressKey(Key.F3);
-                await PressKey(Key.F6);
+                await PressKey(Key.F, ctrl: true);
                 Require(_windowLayer.Count == 1 && searchField.HasFocus() && !AllPopups().Any(popup => popup.Name == "UniversalMenu" && popup.Visible),
                     "typing in the search field triggers no shortcut");
+                // Inside a window Tab keeps moving the focus and never opens the universal menu.
+                await PressKey(Key.Tab);
+                Require(_windowLayer.Count == 1 && !AllPopups().Any(popup => popup.Name == "UniversalMenu" && popup.Visible),
+                    "Tab in the search opens no universal menu");
+                searchField.GrabFocus();
                 await Tap((JoyButton)_controls.Back);
                 Require(_interfaceBrowser == browser && _interface?.Type == type && _windowLayer.Count == 0, $"leaving the search returns to {type}");
             }
             await CheckWindowLayer(profile);
             await CheckGameOptionsR2(profile);
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.F6, Keycode = Key.F6, Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Keycode = Key.Tab, Pressed = true });
             Input.FlushBufferedEvents();
             await Frame();
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.F6, Keycode = Key.F6, Pressed = false });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Key.Tab, Keycode = Key.Tab, Pressed = false });
             await Frame();
-            Require(Dialog("UniversalMenu").Visible, "F6 opens the universal menu");
+            Require(Dialog("UniversalMenu").Visible, "Tab opens the universal menu (the interface does not take it to move the focus)");
             await Close("UniversalMenu");
             await Tap(JoyButton.Guide);
             Require(Dialog("UniversalMenu").Visible, "the guide button opens the universal menu");
@@ -5840,12 +5844,12 @@ public partial class ProfilesScreen
             Require(!UniversalMotion.Rapid, "a pause restores the normal speed");
         }
 
-        async Task PressKey(Godot.Key key)
+        async Task PressKey(Godot.Key key, bool ctrl = false)
         {
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = true });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, CtrlPressed = ctrl, Pressed = true });
             Input.FlushBufferedEvents();
             await Frame();
-            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, Pressed = false });
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = key, Keycode = key, CtrlPressed = ctrl, Pressed = false });
             Input.FlushBufferedEvents();
             await Frame();
         }
@@ -6180,12 +6184,17 @@ public partial class ProfilesScreen
                 && (long)Godot.Key.Alt == ControlShortcuts.KeyAlt && (long)Godot.Key.KpAdd == ControlShortcuts.KeyPadAdd
                 && (long)Godot.Key.KpSubtract == ControlShortcuts.KeyPadSubtract && (int)JoyButton.Touchpad == ControlShortcuts.Touchpad
                 && (int)JoyButton.Misc1 == ControlShortcuts.Misc1 && (int)JoyButton.Paddle1 == ControlShortcuts.Paddle1
-                && (int)JoyButton.Paddle2 == ControlShortcuts.Paddle2 && (long)Godot.Key.I == ControlShortcuts.KeyI && (long)Godot.Key.O == ControlShortcuts.KeyO,
+                && (int)JoyButton.Paddle2 == ControlShortcuts.Paddle2 && (long)Godot.Key.I == ControlShortcuts.KeyI && (long)Godot.Key.O == ControlShortcuts.KeyO
+                && (long)Godot.Key.F == ControlShortcuts.KeyF && (long)Godot.Key.Tab == ControlShortcuts.KeyTab
+                && (long)KeyModifierMask.CodeMask == ControlShortcuts.KeyCodeMask && (long)KeyModifierMask.MaskCtrl == ControlShortcuts.KeyMaskCtrl
+                && (long)KeyModifierMask.MaskShift == ControlShortcuts.KeyMaskShift && (long)KeyModifierMask.MaskAlt == ControlShortcuts.KeyMaskAlt
+                && (long)KeyModifierMask.MaskMeta == ControlShortcuts.KeyMaskMeta,
                 "the core's key and button codes match the engine's");
             await MenuTo("UniversalUser", "SettingsControls");
             Button Shortcut(string name) => FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == name);
             Label Status() => FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "ShortcutStatus");
-            Require(Shortcut("ShortcutPadUniversal").Text == "+" && Shortcut("ShortcutKeyUniversal").Text == "F6"
+            Require(Shortcut("ShortcutPadUniversal").Text == "+" && Shortcut("ShortcutKeyUniversal").Text == "Tab"
+                && Shortcut("ShortcutKeySearch").Text == LauncherInput.KeyName((Godot.Key)(ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyF))
                 && Shortcut("ShortcutPadMenu").Text == "P1" && Shortcut("ShortcutKeyMenu").Text == "F1" && Status().Text == "",
                 "the shortcuts show the automatic assignment in the chosen symbols");
             // Esc cancels a capture and leaves the shortcut as it was.
@@ -6198,6 +6207,16 @@ public partial class ProfilesScreen
             await PressKey(Godot.Key.F9);
             Require(Shortcut("ShortcutPadMenu").Text == "Capture" && Shortcut("ShortcutKeyMenu").Text == "F9" && Status().Text == "",
                 "a pressed button and key are captured for the menu");
+            // A key with Ctrl is captured with it, and Ctrl alone waits for the key.
+            Shortcut("ShortcutKeyMusic").EmitSignal(BaseButton.SignalName.Pressed);
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Godot.Key.Ctrl, Keycode = Godot.Key.Ctrl, CtrlPressed = true, Pressed = true });
+            Input.FlushBufferedEvents();
+            await Frame();
+            await PressKey(Godot.Key.M, ctrl: true);
+            Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Godot.Key.Ctrl, Keycode = Godot.Key.Ctrl, Pressed = false });
+            await Frame();
+            Require(Shortcut("ShortcutKeyMusic").Text == LauncherInput.KeyName((Godot.Key)(ControlShortcuts.KeyMaskCtrl | (long)Godot.Key.M))
+                && Status().Text == "", "Ctrl and a key are captured together");
             // The same button for two shortcuts, and a reserved key, are conflicts that block the save.
             Shortcut("ShortcutPadInspect").EmitSignal(BaseButton.SignalName.Pressed);
             await Tap(JoyButton.Misc1);
@@ -6226,11 +6245,13 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Guardar controles", "Save controls");
             Require(_database.Shortcuts.Get().Count == 0 && LauncherInput.Button(ShortcutAction.Menu) == JoyButton.Paddle1
                 && LauncherInput.KeyOf(ShortcutAction.Menu) == Godot.Key.F1, "the reset is saved");
-            // R1: the approved assignment: X/I inspect, Y/O game options, View/F3 search, Menu/F6 universal menu, and Guide too.
+            // R1: the approved assignment: X/I inspect, Y/O game options, View/Ctrl+F search, Menu/Tab universal menu, and Guide too.
             Require(LauncherInput.Button(ShortcutAction.Inspect) == JoyButton.X && LauncherInput.KeyOf(ShortcutAction.Inspect) == Godot.Key.I
                 && LauncherInput.Button(ShortcutAction.ViewOptions) == JoyButton.Y && LauncherInput.KeyOf(ShortcutAction.ViewOptions) == Godot.Key.O
-                && LauncherInput.Button(ShortcutAction.Search) == JoyButton.Back && LauncherInput.KeyOf(ShortcutAction.Search) == Godot.Key.F3
-                && LauncherInput.Button(ShortcutAction.Universal) == JoyButton.Start && LauncherInput.KeyOf(ShortcutAction.Universal) == Godot.Key.F6
+                && LauncherInput.Button(ShortcutAction.Search) == JoyButton.Back && (long)LauncherInput.KeyOf(ShortcutAction.Search) == (ControlShortcuts.KeyMaskCtrl | (long)Godot.Key.F)
+                && LauncherInput.Button(ShortcutAction.Universal) == JoyButton.Start && LauncherInput.KeyOf(ShortcutAction.Universal) == Godot.Key.Tab
+                && InputMap.EventIsAction(new InputEventKey { PhysicalKeycode = Godot.Key.F, CtrlPressed = true, Pressed = true }, "launcher_search", true)
+                && !InputMap.EventIsAction(new InputEventKey { PhysicalKeycode = Godot.Key.F, Pressed = true }, "launcher_search")
                 && InputMap.EventIsAction(new InputEventJoypadButton { ButtonIndex = JoyButton.Guide, Pressed = true }, "launcher_universal"),
                 "the automatic shortcuts are the approved ones");
         }

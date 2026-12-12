@@ -25,10 +25,11 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 | Ejecutar | A | Cruz | Enter |
 | Inspeccionar | X | Cuadrado | I |
 | Opciones del juego | Y | Triángulo | O |
-| Buscador | View | Share / Create | F3 |
-| Menú universal | Menu | Options | F6 (F1 y F2 como alternativos) |
+| Buscador | View | Share / Create | Ctrl+F |
+| Menú universal | Menu | Options | Tab (F1 y F2 como alternativos) |
 | Regresar o cancelar | B | Círculo | Esc |
 
+- Las teclas son las mismas en todas las interfaces, actuales y futuras (instrucción del usuario: Ctrl+F y Tab sustituyen a F3 y F6). Tab abre el menú antes de mover el foco en una interfaz; dentro de una ventana sigue moviendo el foco. Un atajo puede llevar Ctrl, Mayús o Alt.
 - Símbolos según el dispositivo; asignaciones personalizables; no actúan mientras se escribe ni provocan doble acción bajo una ventana; las no aplicables se desactivan.
 - Regresar en el nivel principal de una interfaz no hace nada; en los demás contextos regresa un nivel (D-R2-04).
 - En la XMB, Triángulo abre el menú lateral de PS3 (D-R6-05).

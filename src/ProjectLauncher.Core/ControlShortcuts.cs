@@ -35,7 +35,11 @@ public static class ControlShortcuts
         KeyBackspace = SpecialKeys | 0x04, KeyEnter = SpecialKeys | 0x05, KeyPadEnter = SpecialKeys | 0x06,
         KeyLeft = SpecialKeys | 0x0F, KeyShift = SpecialKeys | 0x15, KeyAlt = SpecialKeys | 0x18, KeyUp = SpecialKeys | 0x10, KeyRight = SpecialKeys | 0x11, KeyDown = SpecialKeys | 0x12,
         KeyF1 = SpecialKeys | 0x1C, KeyPadSubtract = SpecialKeys | 0x83, KeyPadAdd = SpecialKeys | 0x85,
-        KeySpace = 0x20, KeyPlus = 0x2B, KeyMinus = 0x2D, KeyEqual = 0x3D, KeyI = 0x49, KeyO = 0x4F;
+        KeySpace = 0x20, KeyPlus = 0x2B, KeyMinus = 0x2D, KeyEqual = 0x3D, KeyF = 0x46, KeyI = 0x49, KeyO = 0x4F;
+
+    // Engine modifier masks: a key with modifiers is its code combined with them, as in Ctrl+F.
+    public const long KeyCodeMask = (1L << 23) - 1, KeyMaskShift = 1L << 25, KeyMaskAlt = 1L << 26, KeyMaskMeta = 1L << 27,
+        KeyMaskCtrl = 1L << 28;
 
     public static IReadOnlyList<ShortcutAction> Actions { get; } = Enum.GetValues<ShortcutAction>();
 
@@ -45,14 +49,18 @@ public static class ControlShortcuts
     /// </summary>
     public static bool ButtonAllowed(int button) => button is >= ButtonA and <= RightStick or >= Misc1 and <= Touchpad;
 
-    /// <summary>Keys the launcher already uses to move, confirm, go back and zoom.</summary>
-    public static bool KeyReserved(long key) => key is KeyEscape or KeyTab or KeyBacktab or KeyBackspace or KeyEnter or KeyPadEnter
-        or KeyLeft or KeyUp or KeyRight or KeyDown or KeySpace or KeyPlus or KeyMinus or KeyEqual or KeyPadAdd or KeyPadSubtract
-        or (>= KeyShift and <= KeyAlt) or <= 0;
+    /// <summary>
+    /// Keys the launcher already uses to move, confirm, go back and zoom, with or without modifiers, and the modifiers
+    /// alone. Tab is free since it opens the universal menu; Shift+Tab still moves the focus back.
+    /// </summary>
+    public static bool KeyReserved(long key) => key == (KeyTab | KeyMaskShift) || (key & KeyCodeMask) is KeyEscape or KeyBacktab
+        or KeyBackspace or KeyEnter or KeyPadEnter or KeyLeft or KeyUp or KeyRight or KeyDown or KeySpace or KeyPlus or KeyMinus
+        or KeyEqual or KeyPadAdd or KeyPadSubtract or (>= KeyShift and <= KeyAlt) or <= 0;
 
     /// <summary>
     /// The automatic assignment approved for the redesign (R1): the left face button inspects (I), the top one opens
-    /// the game options (O), View searches (F3) and Menu opens the universal menu (F6). When the left or top button
+    /// the game options (O), View searches (Ctrl+F) and Menu opens the universal menu (Tab), in every interface; the
+    /// keyboard keys were F3 and F6 until the user changed them. When the left or top button
     /// confirms or goes back the stick presses take over, and the music menu moves to whatever press is left, or Share.
     /// R2: F1 and F2 open the universal menu at its settings and at the switch of interface; the extra paddles are
     /// optional alternatives, where a controller has them. Nothing depends on them: both sections are in the menu.
@@ -68,8 +76,8 @@ public static class ControlShortcuts
             ShortcutAction.ViewOptions => new(options, KeyO),
             ShortcutAction.Inspect => new(inspect, KeyI),
             ShortcutAction.Music => new(inspect != RightStick ? RightStick : options != LeftStick ? LeftStick : Misc1, KeyF1 + 4),
-            ShortcutAction.Universal => new(ButtonStart, KeyF1 + 5),
-            ShortcutAction.Search => new(ButtonBack, KeyF1 + 2),
+            ShortcutAction.Universal => new(ButtonStart, KeyTab),
+            ShortcutAction.Search => new(ButtonBack, KeyMaskCtrl | KeyF),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
         };
     }

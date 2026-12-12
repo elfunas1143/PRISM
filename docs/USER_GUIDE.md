@@ -44,8 +44,8 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Volver | B | Esc (en el nivel principal de una interfaz no hace nada) |
 | Inspeccionar | X | I |
 | Opciones del juego | Y | O |
-| Buscar | Vista (View) | F3 |
-| Menú universal | Menú (Start); también el botón Xbox / PS / Home | F6 |
+| Buscar | Vista (View) | Ctrl+F |
+| Menú universal | Menú (Start); también el botón Xbox / PS / Home | Tab |
 | Ajustes (alternativo) | Paleta 1 | F1 |
 | Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
 | Menú rápido de música | R3 | F5 |
@@ -64,7 +64,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 
 ## 4. Las tres interfaces
 
-En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / F3) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
+En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / Ctrl+F) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
 
 ### Cuadrícula
 
@@ -182,9 +182,9 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 
 ## 8. Windows
 
-- **Menú universal (Menú / F6, o botón Guía):**
+- **Menú universal (Menú / Tab, o botón Guía):**
   - **Forma:** un panel a la derecha de la pantalla, sobre la interfaz oscurecida. La música sigue sonando.
-  - **Navegación:** cada sección se abre en el mismo panel; B / Esc o ← vuelven a la sección anterior con la misma opción seleccionada, y Menú / F6 lo cierra.
+  - **Navegación:** cada sección se abre en el mismo panel; B / Esc o ← vuelven a la sección anterior con la misma opción seleccionada, y Menú / Tab lo cierra.
   - **Secciones, por orden:**
     1. Cambiar de interfaz.
     2. Biblioteca de juegos: administrar, importar, metadatos en lote, estadísticas y organización.
@@ -255,7 +255,7 @@ Los textos completos de las licencias están en la carpeta `licenses`, junto al 
 
 - **Un juego no arranca:** el motivo aparece en pantalla y el detalle en `data/logs/launch.log`.
 - **YouTube deja de funcionar:** actualiza yt-dlp desde **Música › Importar… › Desde YouTube…**.
-- **El mando no responde al botón Guía:** Windows puede reservarlo para la Game Bar. Usa el botón Menú (Start) o F6.
+- **El mando no responde al botón Guía:** Windows puede reservarlo para la Game Bar. Usa el botón Menú (Start) o Tab.
 
 ## 14. Más detalles
 

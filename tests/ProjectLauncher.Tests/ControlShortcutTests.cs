@@ -16,11 +16,11 @@ public sealed class ControlShortcutTests : IDisposable
     {
         var western = ControlShortcuts.Resolve(new ControlPreferences(), None);
         // The assignment approved for the redesign (R1): A plays, X inspects, Y opens the game options, View searches,
-        // Menu opens the universal menu; I, O, F3 and F6 on the keyboard.
+        // Menu opens the universal menu; I, O, Ctrl+F and Tab on the keyboard, in every interface.
         Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonX, ControlShortcuts.KeyI), western[ShortcutAction.Inspect]);
         Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonY, ControlShortcuts.KeyO), western[ShortcutAction.ViewOptions]);
-        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonBack, ControlShortcuts.KeyF1 + 2), western[ShortcutAction.Search]);
-        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonStart, ControlShortcuts.KeyF1 + 5), western[ShortcutAction.Universal]);
+        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonBack, ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyF), western[ShortcutAction.Search]);
+        Assert.Equal(new ShortcutInput(ControlShortcuts.ButtonStart, ControlShortcuts.KeyTab), western[ShortcutAction.Universal]);
         Assert.Equal(new ShortcutInput(ControlShortcuts.Paddle1, ControlShortcuts.KeyF1), western[ShortcutAction.Menu]);
         Assert.Equal(new ShortcutInput(ControlShortcuts.Paddle2, ControlShortcuts.KeyF1 + 1), western[ShortcutAction.Interfaces]);
         Assert.Equal(ControlShortcuts.RightStick, western[ShortcutAction.Music].Button);
@@ -67,6 +67,12 @@ public sealed class ControlShortcutTests : IDisposable
         Assert.Contains(new ShortcutConflict(ShortcutAction.Universal, ShortcutConflictKind.KeyReserved), conflicts);
         Assert.True(ControlShortcuts.KeyReserved(ControlShortcuts.KeyDown));
         Assert.False(ControlShortcuts.KeyReserved(ControlShortcuts.KeyF1 + 8));
+        // Tab and keys with modifiers are free; Shift+Tab, reserved keys with modifiers and modifiers alone are not.
+        Assert.False(ControlShortcuts.KeyReserved(ControlShortcuts.KeyTab));
+        Assert.False(ControlShortcuts.KeyReserved(ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyF));
+        Assert.True(ControlShortcuts.KeyReserved(ControlShortcuts.KeyMaskShift | ControlShortcuts.KeyTab));
+        Assert.True(ControlShortcuts.KeyReserved(ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyEnter));
+        Assert.True(ControlShortcuts.KeyReserved(ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyShift + 1));
         Assert.True(ControlShortcuts.ButtonAllowed(ControlShortcuts.Touchpad));
         Assert.False(ControlShortcuts.ButtonAllowed(12));
     }

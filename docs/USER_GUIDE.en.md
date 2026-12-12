@@ -44,8 +44,8 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Back | B | Esc (does nothing at the top level of an interface) |
 | Inspect | X | I |
 | Game options | Y | O |
-| Search | View | F3 |
-| Universal menu | Menu (Start); also the Xbox / PS / Home button | F6 |
+| Search | View | Ctrl+F |
+| Universal menu | Menu (Start); also the Xbox / PS / Home button | Tab |
 | Settings (alternative) | Paddle 1 | F1 |
 | Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
 | Music quick menu | R3 | F5 |
@@ -64,7 +64,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 
 ## 4. The three interfaces
 
-In all three interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / F3) opens the search over the interface: games, music and applications with their pictures. Choosing a game returns to the interface with that game selected; Back leaves it as it was.
+In all three interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / Ctrl+F) opens the search over the interface: games, music and applications with their pictures. Choosing a game returns to the interface with that game selected; Back leaves it as it was.
 
 ### Grid
 
@@ -182,9 +182,9 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ## 8. Windows
 
-- **Universal menu (Menu / F6, or the Guide button):**
+- **Universal menu (Menu / Tab, or the Guide button):**
   - **Layout:** a panel on the right of the screen, over the dimmed interface. The music keeps playing.
-  - **Navigation:** each section opens in the same panel; B / Esc or ← go back to the previous section with the same option selected, and Menu / F6 closes it.
+  - **Navigation:** each section opens in the same panel; B / Esc or ← go back to the previous section with the same option selected, and Menu / Tab closes it.
   - **Sections, in order:**
     1. Switch interface.
     2. Game library: manage, import, batch metadata, statistics and organisation.
@@ -255,7 +255,7 @@ The full license texts are in the `licenses` folder next to the executable.
 
 - **A game does not start:** the reason appears on screen, and the details in `data/logs/launch.log`.
 - **YouTube stops working:** update yt-dlp from **Music › Import… › From YouTube…**.
-- **The controller's Guide button does nothing:** Windows may keep it for the Game Bar. Use the Menu (Start) button or F6.
+- **The controller's Guide button does nothing:** Windows may keep it for the Game Bar. Use the Menu (Start) button or Tab.
 
 ## 14. More details
 
