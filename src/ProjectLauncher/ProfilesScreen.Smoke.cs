@@ -1807,7 +1807,7 @@ public partial class ProfilesScreen
                 Require(InWindow<Label>(manager, "ResourceCrumbs").Text.Contains("PLAYSTATION") && InWindow<Label>(manager, "ResourceTitle").Text == game.Title,
                     "the manager shows the breadcrumb and the game's title");
                 string[] names = [.. Tabs(manager).Select(button => button.Text)];
-                Require(names.Contains(T("Disco 1", "Disc 1")) && names.Contains(T("Disco 2", "Disc 2")) && names.Contains(T("Interior", "Inside"))
+                Require(names.Contains(T("Disco 1", "Disc 1")) && names.Contains(T("Disco 2", "Disc 2")) && !names.Contains(T("Interior", "Inside")) && !names.Contains(T("Carátula completa", "Full cover"))
                     && names.Contains(T("Formato y estante", "Format and shelf")) && names[0] == T("Conjuntos", "Sets") && !names.Contains(T("Etiqueta del cartucho", "Cartridge label")),
                     $"the tabs follow the multi-disc jewel case ({string.Join(", ", names)})");
                 Require(Pressed(manager).Text == T("Portada", "Front cover"), "the manager opens on the front cover");
@@ -1846,6 +1846,25 @@ public partial class ProfilesScreen
                 await Tap((JoyButton)_controls.Confirm);
                 await Until(() => InWindow<Control>(manager, "ResourcePreview").Visible && !InWindow<Button>(manager, "ResourceUse").Disabled,
                     "choosing a result opens its enlarged preview");
+                // The actions of the preview stay on screen in a short window too.
+                var previewWindow = GetWindow();
+                var (previewMode, previewSize) = (previewWindow.Mode, previewWindow.Size);
+                previewWindow.Mode = Window.ModeEnum.Windowed;
+                await Frame();
+                previewWindow.Size = new Vector2I(1280, 720);
+                await Until(() => previewWindow.Size == new Vector2I(1280, 720) && manager.Size == previewWindow.Size, "the manager follows the short window");
+                await Frame();
+                await Frame();
+                var shortView = manager.GetVisibleRect();
+                Require(FindChildrenIn<Button>(manager).Where(button => button.Name.ToString() is "ResourceUse" or "ResourcePreviewBack" or "ResourceSourcePage")
+                    .All(button => shortView.Encloses(button.GetGlobalRect())),
+                    $"the preview actions stay visible in a short window ({InWindow<Button>(manager, "ResourceUse").GetGlobalRect()} in {shortView}; "
+                    + string.Join(", ", FindChildrenIn<Control>(manager).Where(control => control.IsVisibleInTree() && (control.GetCombinedMinimumSize().Y > 200 || control.GetCombinedMinimumSize().X > 600))
+                        .Select(control => $"{control.Name}:{control.GetCombinedMinimumSize()}")) + ")");
+                previewWindow.Size = previewSize;
+                previewWindow.Mode = previewMode;
+                await Frame();
+                await Frame();
                 Require(FindChildrenIn<TextureRect>(manager).Single(picture => picture.GetParent()?.Name == "ResourceCompareNew").Texture is not null
                     && FindChildrenIn<TextureRect>(manager).Single(picture => picture.GetParent()?.Name == "ResourceCompareCurrent").Texture is not null,
                     "the preview compares the current image with the new one");
@@ -1897,21 +1916,9 @@ public partial class ProfilesScreen
                 Require(_database.Resources.Origin(game.Id, ResourceKind.FrontCover)?.Label.Contains(T("Norteamérica", "North America")) == true,
                     "each piece remembers its region");
 
-                // A full cover and its front, spine and back exclude each other, and applying one says what it removes.
-                Tabs(manager).Single(button => button.Text == T("Carátula completa", "Full cover")).EmitSignal(BaseButton.SignalName.Pressed);
-                await Frame();
-                InWindow<LineEdit>(manager, "ResourceLocalPath").Text = green;
-                InWindow<Button>(manager, "ResourceUseLocal").EmitSignal(BaseButton.SignalName.Pressed);
-                await Until(() => InWindow<Control>(manager, "ResourcePreview").Visible, "the full cover is previewed");
-                InWindow<Button>(manager, "ResourceUse").EmitSignal(BaseButton.SignalName.Pressed);
-                var wholeConfirm = Dialog("ResourceReplaceConfirm");
-                string wholeText = string.Join(" ", FindChildrenIn<Label>(wholeConfirm).Select(label => label.Text));
-                Require(wholeText.Contains(T("la portada, el lomo y la contraportada", "the front cover, the spine and the back cover"), StringComparison.Ordinal),
-                    $"applying a full cover says it removes the front, spine and back ({wholeText})");
-                InWindow<Button>(wholeConfirm, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
-                await Until(() => _database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.FullCover), "the full cover is saved");
-                Require(!_database.Resources.List(game.Id).Any(item => item.Kind is ResourceKind.FrontCover or ResourceKind.Spine or ResourceKind.BackCover),
-                    "the full cover removes its front, spine and back");
+                // No full cover tab: a full cover kept from before goes away when a front, spine or back is applied, after a warning.
+                Require(!Tabs(manager).Any(button => button.Text == T("Carátula completa", "Full cover")), "there is no full cover tab");
+                _database.Resources.ImportAt(game.Id, ResourceKind.FullCover, 0, green);
                 // The front cover tab offers the full covers too; using one cuts its front out and removes the full cover.
                 Tabs(manager).Single(button => button.Text == T("Portada", "Front cover")).EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();

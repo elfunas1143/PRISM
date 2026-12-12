@@ -118,11 +118,8 @@ public partial class ProfilesScreen
             }, spine: true);
 
             string jewelFront = await Front("jewel-front", new Vector2I(1024, 1024));
-            string longFront = await Front("longbox-front", new Vector2I(1000, 1428));
             string jewelBack = await Back("jewel-back", new Vector2I(1376, 1180));
-            string longBack = await Back("longbox-back", new Vector2I(1000, 1428));
             string jewelSpine = await Spine("jewel-spine", new Vector2I(1200, 80));
-            string longSpine = await Spine("longbox-spine", new Vector2I(1200, 120));
             string disc = await Compose("disc", new Vector2I(1024, 1024), root =>
             {
                 Picture(root, hero, new Rect2(0, 0, 1024, 1024));
@@ -178,9 +175,7 @@ public partial class ProfilesScreen
                 ("jewel", "Hades · prueba PS1", "", new GameDetails(Region: "USA", Developer: "Supergiant Games", ReleaseYear: "2020",
                     Description: "Juego de prueba de la galería R4.2: el arte se generó a partir del arte público de Hades."), jewelFront, jewelBack, jewelSpine),
                 ("multi", "Hades · prueba PS1 (4 discos)", "", new GameDetails(Region: "Europe", DiscCount: "4", Developer: "Supergiant Games", ReleaseYear: "2020"),
-                    jewelFront, jewelBack, jewelSpine),
-                ("longbox", "Hades · prueba PS1 (long box)", "Long Box", new GameDetails(Region: "USA", Developer: "Supergiant Games", ReleaseYear: "2020"),
-                    longFront, longBack, longSpine)
+                    jewelFront, jewelBack, jewelSpine)
             };
             string roms = Directory.CreateDirectory(Path.Combine(_dataDirectory, "ps1-gallery-games")).FullName;
             foreach (var item in cases)
@@ -285,7 +280,7 @@ public partial class ProfilesScreen
                 if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
-                        ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3), ("ps1-long", "ps1-longbox", "PlayStation", 2),
+                        ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
                         ("ps2", "dvd-case", "PlayStation 2", 38), ("ps5", "bluray-game", "PlayStation 5", 12), ("n64", "n64-box", "Nintendo 64", 14),
                         ("gamecube", "gamecube-case", "GameCube", 18), ("switch", "switch-case", "Nintendo Switch", 26),
                         ("pc-bigbox", "pc-bigbox", "Windows", 7), ("pc-dvd", "dvd-case", "Windows", 8), ("code-card", PhysicalFormats.CodeCardKey, "Windows", 4)
@@ -1163,29 +1158,6 @@ public partial class ProfilesScreen
             await Shot("multi-manual-out", 2.4);
             Press("InspectionOpen");
             await Shot("multi-closed-again", 2.6);
-
-            // ---- Long box ----
-            await Inspect("longbox", yaw: -26, pitch: 6);
-            await Shot("longbox-closed-front");
-            Turn(154, 6);
-            await Shot("longbox-closed-back", 0.6);
-            Turn(64, 4);
-            await Shot("longbox-closed-spine", 0.6);
-            Turn(-20, 14);
-            Press("InspectionOpen");
-            await Shot("longbox-open-1-flap", 0.4);
-            await Shot("longbox-open-2-case-rises", 0.5);
-            await Shot("longbox-open-3-box-slides", 0.45);
-            await Shot("longbox-open-4-jewel-open", 1.8);
-            Press("InspectionMedia");
-            await Shot("longbox-disc-out", 1.8);
-            Press("InspectionMedia");
-            await Shot("longbox-manual-out", 2.4);
-            Press("InspectionOpen");
-            await Shot("longbox-closing-1-case-returns", 2.0);
-            await Shot("longbox-closing-2-into-box", 0.6);
-            await Shot("longbox-closed-again", 2.2);
-            CloseInspection();
 
             // ---- The same model in the XMB ----
             ShowXmb(profile, "PlayStation", ids["jewel"]);

@@ -92,9 +92,13 @@ public sealed class ResourceManagerTests : IDisposable
         var multi = Names("cd-jewel-multi", 2);
         Assert.Contains("Disc 1", multi);
         Assert.Contains("Disc 2", multi);
-        Assert.Contains("Inside", multi);
+        Assert.DoesNotContain("Inside", multi);
         // No booklet tab: the digital booklet prints the front cover.
         Assert.DoesNotContain("Booklet", multi);
+        // No full cover tab either: its shape still serves to cut the front and back out of the full covers found.
+        Assert.DoesNotContain("Full cover", multi);
+        Assert.Null(ResourceCatalog.FullCoverAspect(Assignment("code-card", 0)));
+        Assert.Equal((142f * 2 + 10) / 125, ResourceCatalog.FullCoverAspect(Assignment("cd-jewel", 1))!.Value, 2);
         Assert.Equal(92 / 43f, ResourceCatalog.Tabs(Assignment("cd-jewel", 1)).Single(tab => tab.Kind == ResourceKind.Card).Aspect, 3);
         Assert.Equal([0, 1], ResourceCatalog.Tabs(Assignment("cd-jewel-multi", 2)).Where(tab => tab.Kind == ResourceKind.Disc).Select(tab => tab.Slot).ToArray());
 

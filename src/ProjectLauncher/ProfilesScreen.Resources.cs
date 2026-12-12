@@ -4,8 +4,10 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
-    // The booklet is no longer a resource of its own (the digital booklet prints the front cover); stored ones are still counted.
-    private static readonly ResourceKind[] ResourceKinds = [.. Enum.GetValues<ResourceKind>().Where(kind => kind != ResourceKind.Booklet)];
+    // The booklet, the full cover and the inside are no longer resources to choose (user's decisions, 2026-12-12): the
+    // digital booklet prints the front cover, and the front and back tabs cut their side out of the full covers found.
+    // Stored ones are still counted, shown and, for a full cover, split.
+    private static readonly ResourceKind[] ResourceKinds = [.. Enum.GetValues<ResourceKind>().Where(kind => kind is not (ResourceKind.Booklet or ResourceKind.FullCover or ResourceKind.Interior))];
 
     private void ShowResources(LauncherProfile active, GameEntry game, Action returnToLibrary, ResourceKind? select = null)
     {

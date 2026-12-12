@@ -97,7 +97,7 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal((107f, 149f, 17f), (Get("gamecube-jp").Width, Get("gamecube-jp").Height, Get("gamecube-jp").Depth));
         Assert.Equal(171.5f, Get("bluray-game").Height);
         // Estimates and contradicted sources are never presented as verified.
-        foreach (string key in new[] { "steelbook", "switch-steelbook", "pc-bigbox", "ps1-longbox", "ps3-case", "bluray-game", "gamecube-case", "cd-jewel-multi", "n64-box" })
+        foreach (string key in new[] { "steelbook", "switch-steelbook", "pc-bigbox", "ps3-case", "bluray-game", "gamecube-case", "cd-jewel-multi", "n64-box" })
             Assert.Equal(DimensionSource.Approximate, Get(key).DimensionSource);
     }
 
@@ -107,12 +107,15 @@ public sealed class PhysicalFormatTests : IDisposable
         string Format(string console, string region, string edition) => PhysicalFormats.Propose(
             new GameEntry(1, GameSource.Rom, "game", "Game", console, edition), new GameDetails(Region: region)).Key;
         Assert.Equal("cd-jewel", Format("PS1", "NTSC-U", ""));
-        Assert.Equal("ps1-longbox", Format("PS1", "NTSC-U", "Long Box"));
+        // The long box was retired (2026-12-12): a long box edition and an old choice take the jewel case.
+        Assert.Equal("cd-jewel", Format("PS1", "NTSC-U", "Long Box"));
+        Assert.Null(PhysicalFormats.Find(PhysicalFormats.RetiredLongBox));
+        Assert.Equal("cd-jewel", PhysicalFormats.Current(PhysicalFormats.RetiredLongBox, 1));
+        Assert.Equal("cd-jewel-multi", PhysicalFormats.Current(PhysicalFormats.RetiredLongBox, 2));
         // R4.2: the PlayStation jewel case is shared by every region; the region stays in the metadata.
         Assert.Equal("cd-jewel", Format("PS1", "Europa", ""));
         Assert.Equal("cd-jewel", Format("PlayStation", "Japan", ""));
         Assert.Null(PhysicalFormats.Find(PhysicalFormats.RetiredPalJewel));
-        Assert.Equal(PhysicalTemplate.CardboardBox, PhysicalFormats.Find("ps1-longbox")!.Template);
         Assert.Equal("gamecube-jp", Format("GameCube", "Japón", ""));
         Assert.Equal("ds-case", Format("DS", "Europe", ""));
         Assert.Equal("ds-case", PhysicalFormats.Current(PhysicalFormats.RetiredEuropeanDs, 1));

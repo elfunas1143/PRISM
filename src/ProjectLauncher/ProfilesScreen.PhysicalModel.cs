@@ -108,9 +108,6 @@ public partial class ProfilesScreen
                 else
                     BuildCase(format, size);
                 break;
-            case PhysicalTemplate.CardboardBox when format.Key == "ps1-longbox":
-                BuildLongBox(format, size);
-                break;
             case PhysicalTemplate.CardboardBox:
                 BuildCardboard(format, size);
                 break;
@@ -240,7 +237,6 @@ public partial class ProfilesScreen
         // ---- Jewel cases (PlayStation and PC CDs): a clear lid and base, a black tray, the booklet under the lid ----
         // References: https://commons.wikimedia.org/wiki/File:Cd_jewel_case.jpg and, for the multi-disc case,
         // https://commons.wikimedia.org/wiki/File:Multiple_CD_case_1.jpg. One model serves every region (R4.2).
-        // <paramref name="root"/> is the model itself, or the node of a jewel case that ships inside a long box.
         void BuildJewel(Node3D root, PhysicalFormat format, Vector3 size)
         {
             var clear = ShellMaterial(new Color("#" + look.Shell), ShellKind.Clear, contrast);
@@ -294,25 +290,21 @@ public partial class ProfilesScreen
             hingeOpen = -165;
             AddPart(hinge, "CaseCover", RoundedSlab(new Vector3(size.X, size.Y, CaseWall), radius, 0.3f * Millimetre), clear, new Vector3(size.X / 2, 0, half - CaseWall / 2));
             AddPart(hinge, "CaseCoverRim", RoundedFrame(face, radius, CaseWall, 3 * Millimetre), clear, new Vector3(size.X / 2, 0, half - CaseWall - 1.5f * Millimetre));
-            // The moulded ribs of the hinge strip, left of the booklet, as on every jewel case.
+            // The manual is 120.6 mm square and sits right of the hinge strip, under the clear lid.
             float strip = Math.Max(4 * Millimetre, size.X - 120.6f * Millimetre - CaseWall * 2 - 1 * Millimetre);
-            for (int rib = 0; rib < 3; rib++)
-            {
-                using var mesh = new BoxMesh { Size = new Vector3(0.6f * Millimetre, size.Y - 9 * Millimetre, 0.5f * Millimetre) };
-                AddPart(hinge, "HingeRib", mesh, clear, new Vector3(strip * (0.3f + rib * 0.22f), 0, half + 0.25f * Millimetre));
-            }
-            // The booklet is 120.6 mm square and sits right of the hinge strip, under the clear lid.
             var bookletSize = new Vector2(Math.Min(120.6f * Millimetre, size.X - strip - CaseWall * 2), Math.Min(120.6f * Millimetre, size.Y - CaseWall * 2 - 1 * Millimetre));
             float bookletX = size.X - CaseWall - 0.6f * Millimetre - bookletSize.X / 2;
             // The front insert is the case's own: a printed sheet under the clear lid, with its inner page or plain paper
-            // behind. It stays in place whether the game has a manual or not (R4.2).
+            // behind. It stays in place whether the game has a manual or not (R4.2). At the user's request (2026-12-12) it
+            // covers the whole lid, the hinge strip included, without its moulded ribs: the inside no longer shows there.
             float bookletTop = half - CaseWall - 0.0003f;
-            var sheet = new Vector3(bookletX, 0, bookletTop);
-            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, bookletSize, sheet, Vector3.Zero))
-                FrontPlaceholder(hinge, bookletSize, sheet);
-            if (!Face(hinge, "Interior", ResourceKind.Interior, bookletSize, sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
+            var coverSize = new Vector2(size.X - CaseWall * 2 - 0.6f * Millimetre, size.Y - CaseWall * 2 - 1 * Millimetre);
+            var sheet = new Vector3(size.X / 2, 0, bookletTop);
+            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, coverSize, sheet, Vector3.Zero))
+                FrontPlaceholder(hinge, coverSize, sheet);
+            if (!Face(hinge, "Interior", ResourceKind.Interior, coverSize, sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
             {
-                using var paper = new QuadMesh { Size = bookletSize };
+                using var paper = new QuadMesh { Size = coverSize };
                 AddPart(hinge, "BookletPaper", paper, ShellMaterial(new Color("f2f0ea"), ShellKind.Paper, contrast), sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0));
             }
             // The game's manual, when it has one, is a separate booklet behind the insert with its own covers from the
@@ -539,36 +531,6 @@ public partial class ProfilesScreen
             using (var fold = new BoxMesh { Size = new Vector3(size.X - wall * 3, tuck, wall * 0.8f) })
                 AddPart(flap, "BoxTuck", fold, inner, new Vector3(0, -wall - tuck / 2, size.Z - wall * 1.6f));
             return flap;
-        }
-
-        // ---- The PlayStation long box (North America, 1995–96): a tall cardboard box with a tuck flap on top, holding the
-        // standard jewel case on a folded cardboard insert (https://nostos.pages.dev/guides/ps1-long-box-games-value-guide).
-        // Opening it lifts the jewel case out and sets the box aside; the jewel case then opens as any other (R4.2).
-        void BuildLongBox(PhysicalFormat format, Vector3 size)
-        {
-            var card = ShellMaterial(new Color("#" + look.Shell), ShellKind.Cardboard, contrast);
-            var inner = ShellMaterial(new Color("d9d4c8"), ShellKind.Cardboard, contrast);
-            const float wall = 0.8f * Millimetre;
-            var shell = new Node3D { Name = "LongBoxShell" };
-            model.AddChild(shell);
-            var flap = CardboardShell(shell, size, card, inner, wall);
-            var jewelFormat = PhysicalFormats.Find("cd-jewel")!;
-            var jewelSize = new Vector3(jewelFormat.Width, jewelFormat.Height, jewelFormat.Depth) * Millimetre;
-            float bottom = -size.Y / 2 + wall;
-            float filler = size.Y - wall * 2 - jewelSize.Y - 2 * Millimetre;
-            // The insert fills the box under the case and frames it front and back, so it cannot slide.
-            using (var block = new BoxMesh { Size = new Vector3(size.X - wall * 2.4f, filler, size.Z - wall * 2.4f) })
-                AddPart(shell, "LongBoxInsert", block, inner, new Vector3(0, bottom + filler / 2, 0));
-            float cheek = (size.Z - wall * 2.4f - jewelSize.Z) / 2;
-            foreach (float sign in new[] { -1f, 1f })
-            {
-                using var guide = new BoxMesh { Size = new Vector3(size.X - wall * 2.4f, jewelSize.Y * 0.35f, cheek - 0.3f * Millimetre) };
-                AddPart(shell, "LongBoxGuide", guide, inner, new Vector3(0, bottom + filler + jewelSize.Y * 0.175f, sign * (jewelSize.Z / 2 + cheek / 2 + 0.15f * Millimetre)));
-            }
-            var jewel = new Node3D { Name = "LongBoxJewel", Position = new Vector3(0, bottom + filler + jewelSize.Y / 2 + 0.3f * Millimetre, 0) };
-            model.AddChild(jewel);
-            BuildJewel(jewel, jewelFormat, jewelSize);
-            outer = new OuterBox(shell, flap, -115, jewel, jewel.Position, new Vector3(0, size.Y / 2 + jewelSize.Y / 2 + 0.06f, 0));
         }
 
         // ---- The digital booklet: a thin printed card, cover in front, metadata and a decorative code behind ----

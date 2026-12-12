@@ -111,11 +111,6 @@ public sealed class PhysicalFormats
         new("n64-box", "Caja de cartón de N64", "N64 cardboard box", PhysicalTemplate.CardboardBox, 180, 128, 36, PhysicalMedia.Cartridge, 117, 89, 20, 1,
             DimensionSource.Approximate, "Caja estimada; cartucho 117 × 89 × 20 mm según https://www.ifixit.com/Device/Nintendo_64_Cartridges",
             "Estimated box; 117 × 89 × 20 mm cartridge per https://www.ifixit.com/Device/Nintendo_64_Cartridges"),
-        // R4.2: the North American long box is a tall cardboard box with a standard jewel case inside, held on a
-        // cardboard insert (https://nostos.pages.dev/guides/ps1-long-box-games-value-guide).
-        new("ps1-longbox", "Caja larga de PlayStation", "PlayStation long box", PhysicalTemplate.CardboardBox, 144.5f, 206.4f, 20.6f, PhysicalMedia.Disc, 120, 120, 1.2f, 1,
-            DimensionSource.Approximate, "Deducida de la vitrina para long box de https://www.cgagrading.com/playstation-ps1-video-game-long-box-sega-saturn-cd-acrylic-display-case/ (5 11/16 × 8 1/8 × 13/16 in); caja de cartón con una caja jewel dentro",
-            "Derived from the long box display case at https://www.cgagrading.com/playstation-ps1-video-game-long-box-sega-saturn-cd-acrylic-display-case/ (5 11/16 × 8 1/8 × 13/16 in); cardboard box holding a jewel case"),
         new("pc-bigbox", "Big Box de PC", "PC big box", PhysicalTemplate.CardboardBox, 180, 225, 55, PhysicalMedia.Disc, 120, 120, 1.2f, 4,
             DimensionSource.Approximate, "Estimación; el tamaño varía según el editor: usar medidas personalizadas",
             "Estimate; the size varies by publisher: use custom dimensions"),
@@ -189,13 +184,16 @@ public sealed class PhysicalFormats
     /// </summary>
     public static string Current(string key, int discs) => key switch
     {
-        RetiredPalJewel => discs > 1 ? "cd-jewel-multi" : "cd-jewel",
+        RetiredPalJewel or RetiredLongBox => discs > 1 ? "cd-jewel-multi" : "cd-jewel",
         RetiredEuropeanDs => "ds-case",
         _ => key
     };
 
     /// <summary>The European DS case, retired in R4.2: only 5 mm thicker and clear, it shares the DS case (NTSC first).</summary>
     public const string RetiredEuropeanDs = "ds-eu";
+
+    /// <summary>The PlayStation long box, retired at the user's request (2026-12-12): its games take the jewel case.</summary>
+    public const string RetiredLongBox = "ps1-longbox";
 
     /// <summary>The PAL PlayStation jewel case, retired in R4.2 in favour of the shared jewel case.</summary>
     public const string RetiredPalJewel = "ps1-pal";
@@ -226,7 +224,6 @@ public sealed class PhysicalFormats
         {
             // R4.2: one jewel model for every region; the region stays in the metadata, only the model is shared.
             if (DiscCount(details) > 1) key = "cd-jewel-multi";
-            else if (edition.Contains("longbox")) key = "ps1-longbox";
         }
         else if (key == "gamecube-case" && region is "japan" or "japon" or "jp" or "ntscj") key = "gamecube-jp";
         return Find(key)!;

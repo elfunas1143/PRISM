@@ -322,8 +322,8 @@ public partial class ProfilesScreen
             bool HasOwn() => _database.Resources.List(game.Id).Any(item => item.Kind == tab.Kind && item.Slot == tab.Slot);
             string? note = tab.Kind == ResourceKind.Disc && tab.Slot > 0 && !HasOwn()
                 ? T("Sin etiqueta propia: usa la del disco 1.", "No label of its own: it uses disc 1's.") : null;
-            // The full cover and its parts exclude each other, where the format has a full cover.
-            var whole = tabs.FirstOrDefault(other => other.Kind == ResourceKind.FullCover);
+            // A full cover kept from before and the parts exclude each other: a front, spine or back removes it.
+            float? whole = ResourceCatalog.FullCoverAspect(_database.PhysicalFormats.Assign(game));
             ResourceKind[] rivals = whole is null ? [] : CoverRivals(tab.Kind);
             IReadOnlyList<ResourceKind> Displaced()
             {
@@ -358,7 +358,7 @@ public partial class ProfilesScreen
             {
                 Displaced = rivals.Length == 0 ? null : (Func<IReadOnlyList<ResourceKind>>)Displaced,
                 // The full covers are offered on the front and back too; the part is cut out of the one used.
-                WholeShare = whole is not null && tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover ? Math.Clamp(tab.Aspect / whole.Aspect, 0.2f, 0.6f) : 0,
+                WholeShare = whole is not null && tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover ? Math.Clamp(tab.Aspect / whole.Value, 0.2f, 0.6f) : 0,
                 WholeOnRight = tab.Kind == ResourceKind.FrontCover
             };
         }
@@ -419,7 +419,11 @@ public partial class ProfilesScreen
             var card = new PanelContainer { Name = "ResourceCurrentCard", CustomMinimumSize = new Vector2(ScaledWidth(360), 0),
                 SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             card.AddThemeStyleboxOverride("panel", Rounded(new Color(1, 1, 1, 0.035f), 16, ManagerCardBorder, 1, Math.Max(18, ScaledWidth(22))));
-            into.AddChild(card);
+            // The card scrolls on its own: in a short window it never pushes the versions and their actions off screen.
+            var cardScroll = new ScrollContainer { Name = "ResourceCurrentScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+                HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+            into.AddChild(cardScroll);
+            cardScroll.AddChild(card);
             var body = new VBoxContainer { Name = "ResourceCurrentColumn" };
             body.AddThemeConstantOverride("separation", 10);
             card.AddChild(body);
@@ -570,7 +574,7 @@ public partial class ProfilesScreen
             right.AddChild(status);
 
             var resultsScroll = new ScrollContainer { Name = "ResourceResultsScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-                CustomMinimumSize = new Vector2(0, ScaledWidth(300)), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+                CustomMinimumSize = new Vector2(0, ScaledWidth(120)), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
             right.AddChild(resultsScroll);
             int cell = target.Aspect < 0.4f ? ScaledWidth(150) : target.Round || target.Aspect <= 1.2f ? ScaledWidth(250) : ScaledWidth(330);
             // The picture fits the card: as wide as the card for landscape shapes, as tall as allowed for portrait ones.
@@ -599,18 +603,27 @@ public partial class ProfilesScreen
             var compare = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             compare.AddThemeConstantOverride("separation", 36);
             preview.AddChild(compare);
-            var before = new VBoxContainer();
+            // The two images take the room left by the texts and the actions, which always stay on screen.
+            var before = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             before.AddChild(ManagerText(T("Actual", "Current"), 13, ManagerMuted, bold: true, caps: true));
             var beforeFrame = ArtFrame("ResourceCompareCurrent", target.Aspect, ScaledWidth(380));
             before.AddChild(beforeFrame.Box);
             compare.AddChild(before);
-            var after = new VBoxContainer();
+            var after = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
             after.AddChild(ManagerText(T("Nuevo", "New"), 13, ManagerMuted, bold: true, caps: true));
             var afterFrame = ArtFrame("ResourceCompareNew", target.Aspect, ScaledWidth(380));
             after.AddChild(afterFrame.Box);
             compare.AddChild(after);
+            foreach (var frame in new[] { beforeFrame.Box, afterFrame.Box })
+            {
+                frame.CustomMinimumSize = new Vector2(ScaledWidth(60), ScaledWidth(60));
+                frame.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                frame.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+            }
             var previewInfo = ManagerText("", 15, name: "ResourcePreviewInfo");
             previewInfo.HorizontalAlignment = HorizontalAlignment.Center;
+            previewInfo.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            previewInfo.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             preview.AddChild(previewInfo);
             var previewActions = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
             previewActions.AddThemeConstantOverride("separation", 10);
@@ -621,6 +634,8 @@ public partial class ProfilesScreen
             var use = new Button { Name = "ResourceUse", Text = T("Usar esta", "Use this one"), FocusNeighborRight = new NodePath(".") };
             foreach (var button in new[] { sourcePage, backButton, use })
             {
+                // Nothing to choose above them in the preview: Up stays, instead of slipping sideways to the left column.
+                button.FocusNeighborTop = new NodePath(".");
                 CardStyle(button, 999);
                 previewActions.AddChild(button);
             }
@@ -1101,8 +1116,7 @@ public partial class ProfilesScreen
         void ConfirmSet(ArtworkSet set, Label status, Action refreshLeft, Button opener)
         {
             bool replaces = set.Pieces.Any(piece => _database.Resources.List(game.Id).Any(item => item.Kind == piece.Kind && item.Slot == piece.Slot));
-            bool dropsWhole = tabs.Any(tab => tab.Kind == ResourceKind.FullCover)
-                && set.Pieces.Any(piece => piece.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine)
+            bool dropsWhole = set.Pieces.Any(piece => piece.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine)
                 && _database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.FullCover);
             async void Run()
             {
@@ -1198,7 +1212,7 @@ public partial class ProfilesScreen
 
             Caption(T("Edición", "Edition"));
             var edition = new LineEdit { Name = "ResourceEdition", Text = info.DistributionFormat, MaxLength = 120,
-                PlaceholderText = T("Estándar, SteelBook, Long box, Big box, coleccionista…", "Standard, SteelBook, long box, big box, collector's…"),
+                PlaceholderText = T("Estándar, SteelBook, Big box, coleccionista…", "Standard, SteelBook, big box, collector's…"),
                 SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             grid.AddChild(edition);
 

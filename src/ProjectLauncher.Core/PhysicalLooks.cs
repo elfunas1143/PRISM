@@ -51,7 +51,6 @@ public static class PhysicalLooks
         {
             // The jewel case serves PlayStation and PC; only PlayStation discs are black.
             "cd-jewel" or "cd-jewel-multi" => new("e4eaf0", ShellKind.Clear, "1a1b1e", "c9cdd3", PlayStation(console) ? DiscFinish.Black : DiscFinish.Silver),
-            "ps1-longbox" => new("e9e6df", ShellKind.Cardboard, "1a1b1e", "c9cdd3", DiscFinish.Black),
             "dvd-case" => console switch
             {
                 "playstation2" or "ps2" => pal ? new("1d2d63", ShellKind.Opaque, "17224b", "c9cdd3") : Black,

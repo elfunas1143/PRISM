@@ -643,6 +643,14 @@ public sealed record ResourceTab(ResourceKind Kind, int Slot, string Spanish, st
 /// <summary>The tabs of the resource manager, derived from the physical format assigned to the game (R7-03.1).</summary>
 public static class ResourceCatalog
 {
+    /// <summary>
+    /// The shape of a full cover (back, spine and front side by side) for formats with a spine, or null. It decides how
+    /// much of a full cover found on the front or back tab is that side.
+    /// </summary>
+    public static float? FullCoverAspect(PhysicalAssignment assignment) =>
+        assignment.Format.Template is PhysicalTemplate.HingedCase or PhysicalTemplate.CardboardBox or PhysicalTemplate.VirtualCase
+            ? (assignment.Format.Width * 2 + assignment.Format.Depth) / assignment.Format.Height : null;
+
     public static IReadOnlyList<ResourceTab> Tabs(PhysicalAssignment assignment)
     {
         var format = assignment.Format;
@@ -657,13 +665,11 @@ public static class ResourceCatalog
             new(ResourceKind.FrontCover, 0, "Portada", "Front cover", cover)
         };
         tabs.Add(new(ResourceKind.BackCover, 0, "Contraportada", "Back cover", cover));
+        // There is no full cover tab (user's decision, 2026-12-12): the full covers found are offered on the front and
+        // back, which cut their side out of them (see FullCoverAspect).
         if (format.Template is PhysicalTemplate.HingedCase or PhysicalTemplate.CardboardBox or PhysicalTemplate.VirtualCase)
-        {
             tabs.Add(new(ResourceKind.Spine, 0, "Lomo", "Spine", Math.Max(0.05f, format.Depth / format.Height)));
-            tabs.Add(new(ResourceKind.FullCover, 0, "Carátula completa", "Full cover", (format.Width * 2 + format.Depth) / format.Height));
-        }
-        if (format.Template == PhysicalTemplate.HingedCase)
-            tabs.Add(new(ResourceKind.Interior, 0, "Interior", "Inside", format.Width * 2 / format.Height));
+        // No inside tab either (user's decision, 2026-12-12): a case shows its plain inside unless one was stored before.
         int media = Math.Max(1, assignment.MediaCount);
         switch (format.Media)
         {
