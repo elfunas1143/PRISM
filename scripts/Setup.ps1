@@ -20,7 +20,7 @@ function Install-Archive($Name, $Url, $Hash, $Algorithm, $Destination, $Expected
 New-Item -ItemType Directory -Force $ToolRoot | Out-Null
 $godotRelease = "https://github.com/godotengine/godot-builds/releases/download/$GodotVersion"
 if ($ExportTemplates) {
-    $templatesHash = '6436f474ee085fb0a94d3d296b9821736bdd663b6e91b2228fdf77066f1d1400'
+    $templatesHash = 'f2c760514f465d963bd50a213e3f13c8eac1dd225cd2ed1985f854e80ff79cfd'
     Install-Archive "godot-templates-$GodotVersion" "$godotRelease/Godot_v${GodotVersion}_mono_export_templates.tpz" $templatesHash SHA256 (Join-Path $ToolRoot 'templates') (Join-Path $ToolRoot 'templates/templates/windows_release_x86_64.exe')
     return
 }
