@@ -159,6 +159,47 @@ public partial class ProfilesScreen
             UpdateRenderState();
         if (what == NotificationApplicationFocusIn)
             WindowsFocusChanged(true);
+        if (what == NotificationApplicationFocusOut)
+            HoldPopupsOpen();
+        else if (what == NotificationApplicationFocusIn)
+            ReleasePopupsLater();
+    }
+
+    // --- Open windows across a change of application -----------------------------------------------------------
+
+    /// <summary>The windows that stop being popups for the engine while the launcher is in the background.</summary>
+    private readonly List<Popup> _heldPopups = [];
+    private int _popupRelease;
+
+    /// <summary>
+    /// The engine closes a popup when the application loses the focus and again when the launcher's window takes it
+    /// back. Leaving for another window, another monitor or Alt+Tab must not close what was open: the launcher hears
+    /// of the focus loss before its windows (parents first), so they stop being popups until the launcher is back.
+    /// </summary>
+    private void HoldPopupsOpen()
+    {
+        _popupRelease++;
+        foreach (var popup in FindChildren("*", "Popup", owned: false).OfType<Popup>())
+            if (popup.Visible && popup.PopupWindow && !_heldPopups.Contains(popup))
+            {
+                popup.PopupWindow = false;
+                _heldPopups.Add(popup);
+            }
+    }
+
+    /// <summary>Back in the launcher, once the window has taken the focus again, the windows are popups again.</summary>
+    private void ReleasePopupsLater()
+    {
+        int release = ++_popupRelease;
+        GetTree().CreateTimer(0.3, processAlways: true).Timeout += () =>
+        {
+            if (release != _popupRelease)
+                return;
+            foreach (var popup in _heldPopups)
+                if (IsInstanceValid(popup))
+                    popup.PopupWindow = true;
+            _heldPopups.Clear();
+        };
     }
 
     /// <summary>Stops drawing while a launched game has the foreground, and draws again when the launcher is back.</summary>

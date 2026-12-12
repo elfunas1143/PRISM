@@ -5680,6 +5680,37 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadRight);
             await Tap(JoyButton.A);
             Require(options[1].ButtonPressed && !options[0].ButtonPressed, "the controller picks a default avatar");
+            // The avatars move as a grid: up and down between rows, right at the end of a row to the next one, and
+            // below them the row of picture buttons, then Apply.
+            async Task Move(JoyButton button, Control expected, string what)
+            {
+                await Tap(button);
+                Require(expected.HasFocus(), $"{what} (focus on {picker.GuiGetFocusOwner()?.Name})");
+            }
+            await Move(JoyButton.DpadDown, options[8], "down moves to the avatar below");
+            await Move(JoyButton.DpadUp, options[1], "up moves to the avatar above");
+            for (int index = 2; index <= 6; index++)
+                await Tap(JoyButton.DpadRight);
+            Require(options[6].HasFocus(), "right moves along the first row of avatars");
+            await Move(JoyButton.DpadRight, options[7], "right at the end of a row goes to the next row");
+            await Move(JoyButton.DpadUp, options[0], "up from the second row goes to the first");
+            await Move(JoyButton.DpadDown, options[7], "down from the first row goes to the second");
+            await Move(JoyButton.DpadDown, InWindow<Button>(picker, "KeyboardForAvatar"), "down from the last row goes to the picture buttons");
+            await Move(JoyButton.DpadRight, InWindow<Button>(picker, "AvatarBrowse"), "right moves along the picture buttons");
+            await Move(JoyButton.DpadDown, InWindow<Button>(picker, "Apply"), "down from the picture buttons goes to Apply");
+            await Move(JoyButton.DpadUp, InWindow<Button>(picker, "AvatarLoad"), "up from Apply goes back to the picture buttons");
+            // Leaving the launcher (another window, another monitor, Alt+Tab) and coming back keeps the window open.
+            GetTree().Root.PropagateNotification((int)NotificationApplicationFocusOut);
+            await Frame();
+            await Frame();
+            Require(IsInstanceValid(picker) && picker.Visible, "losing the focus of the application keeps the open window");
+            GetTree().Root.EmitSignal(Window.SignalName.FocusEntered);
+            GetTree().Root.PropagateNotification((int)NotificationApplicationFocusIn);
+            await Frame();
+            await Frame();
+            Require(IsInstanceValid(picker) && picker.Visible, "taking the focus back keeps the open window");
+            await Until(() => picker.PopupWindow, "the window is a popup again once the launcher is back");
+            options[1].GrabFocus();
             var path = FindChildrenIn<LineEdit>(picker).Single(field => field.Name == "AvatarPath");
             path.Text = Path.Combine(Path.GetTempPath(), "missing-avatar.png");
             InWindow<Button>(picker, "AvatarLoad").EmitSignal(BaseButton.SignalName.Pressed);
