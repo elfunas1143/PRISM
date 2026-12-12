@@ -4,7 +4,8 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
-    private static readonly ResourceKind[] ResourceKinds = Enum.GetValues<ResourceKind>();
+    // The booklet is no longer a resource of its own (the digital booklet prints the front cover); stored ones are still counted.
+    private static readonly ResourceKind[] ResourceKinds = [.. Enum.GetValues<ResourceKind>().Where(kind => kind != ResourceKind.Booklet)];
 
     private void ShowResources(LauncherProfile active, GameEntry game, Action returnToLibrary, ResourceKind? select = null)
     {
@@ -409,7 +410,7 @@ public partial class ProfilesScreen
                     [
                         Group(T("Carátulas y cajas", "Covers and boxes"), ResourceKind.FrontCover, ResourceKind.BackCover, ResourceKind.Spine,
                             ResourceKind.Interior, ResourceKind.FullCover),
-                        Group(T("Discos, manuales y folletos", "Discs, manuals and booklets"), ResourceKind.Disc, ResourceKind.Manual, ResourceKind.Booklet),
+                        Group(T("Discos y manuales", "Discs and manuals"), ResourceKind.Disc, ResourceKind.Manual, ResourceKind.Booklet),
                         Group(T("Imágenes de las interfaces", "Interface images"), ResourceKind.Icon, ResourceKind.Logo, ResourceKind.Card,
                             ResourceKind.Background, ResourceKind.Screenshot),
                         Group(T("Música de los juegos", "Game music"), ResourceKind.Music),

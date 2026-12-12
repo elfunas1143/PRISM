@@ -15,7 +15,40 @@ public partial class ProfilesScreen
     /// <summary>A place the manager can fill: a game resource (a disc by its number) or an artwork of a soundtrack album.</summary>
     private sealed record ManagerTarget(string Name, ArtworkRequest Request, float Aspect, bool Round, ArtworkQuery Query,
         Func<Texture2D?> Current, Func<bool> HasCurrent, Action<string, Stream, string?, ResourceOrigin?> Store, Action? Remove,
-        Func<ResourceOrigin?> Origin, string? Note = null, bool OnShelf = false);
+        Func<ResourceOrigin?> Origin, string? Note = null, bool OnShelf = false)
+    {
+        /// <summary>The game's resources that using this one removes: a full cover and its front, spine and back exclude each other.</summary>
+        public Func<IReadOnlyList<ResourceKind>>? Displaced { get; init; }
+        /// <summary>The share of a full cover's width this part takes, to offer full covers here (0: not offered).</summary>
+        public float WholeShare { get; init; }
+        /// <summary>Whether the part is the right side of a full cover (the front) or the left one (the back).</summary>
+        public bool WholeOnRight { get; init; }
+    }
+
+    /// <summary>A full cover replaces its front, spine and back, and each of those replaces the full cover.</summary>
+    private static ResourceKind[] CoverRivals(ResourceKind kind) => kind switch
+    {
+        ResourceKind.FullCover => [ResourceKind.FrontCover, ResourceKind.Spine, ResourceKind.BackCover],
+        ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine => [ResourceKind.FullCover],
+        _ => []
+    };
+
+    /// <summary>«la portada, el lomo y la contraportada»: the resources a change removes, for its confirmation.</summary>
+    private string DisplacedText(IReadOnlyList<ResourceKind> kinds)
+    {
+        var names = kinds.Select(kind => kind switch
+        {
+            ResourceKind.FrontCover => T("la portada", "the front cover"),
+            ResourceKind.Spine => T("el lomo", "the spine"),
+            ResourceKind.BackCover => T("la contraportada", "the back cover"),
+            ResourceKind.FullCover => T("la carátula completa", "the full cover"),
+            _ => ResourceName(kind)
+        }).ToList();
+        string joined = names.Count <= 1 ? names.FirstOrDefault() ?? ""
+            : string.Join(", ", names.Take(names.Count - 1)) + T(" y ", " and ") + names[^1];
+        return names.Count == 1 ? T($"Al aplicarla se eliminará {joined} que ya descargaste.", $"Applying it removes {joined} you already downloaded.")
+            : T($"Al aplicarla se eliminarán {joined} que ya descargaste.", $"Applying it removes {joined} you already downloaded.");
+    }
 
     /// <summary>The regression and the gallery replace the network with these (they never reach a real provider).</summary>
     private Func<ArtworkQuery, ArtworkRequest, ArtworkSearchResult>? _artworkSearchOverride;
@@ -204,7 +237,7 @@ public partial class ProfilesScreen
             tabs = ResourceCatalog.Tabs(assignment);
             // The box and its media first, as on the shelf; then the rest.
             bool Boxed(ResourceTab tab) => tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover
-                or ResourceKind.Interior or ResourceKind.Disc or ResourceKind.Manual or ResourceKind.Booklet;
+                or ResourceKind.Interior or ResourceKind.Disc or ResourceKind.Manual;
             var order = Enumerable.Range(0, tabs.Count).OrderBy(index => Boxed(tabs[index]) ? 0 : 1).ToArray();
             if (tabs.Any(tab => tab.Kind == ResourceKind.FrontCover) && assignment.Format.Key != PhysicalFormats.CodeCardKey)
                 AddTab("ResourceTabSets", T("Conjuntos", "Sets"), UniversalIcons.Get("sets", 30), () => ShowSetsTab(), null);
@@ -287,7 +320,17 @@ public partial class ProfilesScreen
             bool HasOwn() => _database.Resources.List(game.Id).Any(item => item.Kind == tab.Kind && item.Slot == tab.Slot);
             string? note = tab.Kind == ResourceKind.Disc && tab.Slot > 0 && !HasOwn()
                 ? T("Sin etiqueta propia: usa la del disco 1.", "No label of its own: it uses disc 1's.") : null;
-            return new ManagerTarget(tab.Name(_language), ArtworkRequest.For(tab.Kind), tab.Aspect, tab.Round, QueryFor(SearchPart(tab)),
+            // The full cover and its parts exclude each other, where the format has a full cover.
+            var whole = tabs.FirstOrDefault(other => other.Kind == ResourceKind.FullCover);
+            ResourceKind[] rivals = whole is null ? [] : CoverRivals(tab.Kind);
+            IReadOnlyList<ResourceKind> Displaced()
+            {
+                var have = _database.Resources.List(game.Id);
+                return [.. rivals.Where(kind => have.Any(item => item.Kind == kind && item.Slot == 0))];
+            }
+            // The inside of the case shows a background: it is searched as one (user's decision, 2026-12-12).
+            var request = ArtworkRequest.For(tab.Kind == ResourceKind.Interior ? ResourceKind.Background : tab.Kind);
+            return new ManagerTarget(tab.Name(_language), request, tab.Aspect, tab.Round, QueryFor(SearchPart(tab)),
                 () => tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(game.Id, tab.Kind, tab.Slot),
                 HasOwn,
                 (name, input, source, origin) =>
@@ -304,10 +347,18 @@ public partial class ProfilesScreen
                     }
                     else
                         _database.Resources.ImportAt(game.Id, tab.Kind, tab.Slot, name, input, source, origin);
+                    foreach (var rival in Displaced())
+                        _database.Resources.Remove(game.Id, rival, 0);
                 },
                 () => _database.Resources.Remove(game.Id, tab.Kind, tab.Slot),
                 () => _database.Resources.Origin(game.Id, tab.Kind, tab.Slot), note,
-                tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover);
+                tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover)
+            {
+                Displaced = rivals.Length == 0 ? null : (Func<IReadOnlyList<ResourceKind>>)Displaced,
+                // The full covers are offered on the front and back too; the part is cut out of the one used.
+                WholeShare = whole is not null && tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover ? Math.Clamp(tab.Aspect / whole.Aspect, 0.2f, 0.6f) : 0,
+                WholeOnRight = tab.Kind == ResourceKind.FrontCover
+            };
         }
 
         void ShowSoundtrackTab(IReadOnlyList<MusicAlbum> albums)
@@ -640,6 +691,15 @@ public partial class ProfilesScreen
                     result = _artworkSearchOverride is { } fake ? fake(terms, target.Request)
                         : await ArtworkProviders.SearchAsync(DownloadClient, providers, terms, target.Request, _database.Credentials.Get,
                             launchBox: _database.LaunchBox);
+                    if (target.WholeShare > 0)
+                    {
+                        var wholeRequest = ArtworkRequest.For(ResourceKind.FullCover);
+                        var wholeTerms = terms with { Part = "full cover" };
+                        var covers = _artworkSearchOverride is { } fakeWhole ? fakeWhole(wholeTerms, wholeRequest)
+                            : await ArtworkProviders.SearchAsync(DownloadClient, providers, wholeTerms, wholeRequest, _database.Credentials.Get,
+                                launchBox: _database.LaunchBox);
+                        result = WithFullCovers(result, covers);
+                    }
                 }
                 catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException)
                 {
@@ -719,6 +779,17 @@ public partial class ProfilesScreen
                             if (!IsInstanceValid(preview) || chosen != item)
                                 return;
                             using var image = DecodePresentationImage(new PresentationImage(extension, bytes));
+                            // A full cover on the front or back tab: its side is cut out (the back on the left, the front on the right).
+                            if (item.Whole && image is not null && image.GetWidth() >= 3)
+                            {
+                                int width = Math.Clamp((int)Math.Round(image.GetWidth() * target.WholeShare), 1, image.GetWidth());
+                                var part = image.GetRegion(new Rect2I(target.WholeOnRight ? image.GetWidth() - width : 0, 0, width, image.GetHeight()));
+                                part.Convert(Image.Format.Rgba8);
+                                bytes = part.SavePngToBuffer();
+                                extension = ".png";
+                                image.CopyFrom(part);
+                                part.Dispose();
+                            }
                             pending = (bytes, extension, $"{item.Provider}-{Guid.NewGuid():N}"[..24] + extension);
                             afterFrame.Picture.Texture = image is null ? picture.Texture : ImageTexture.CreateFromImage(image);
                             previewInfo.Text = CandidateInfo(item, image);
@@ -841,11 +912,17 @@ public partial class ProfilesScreen
                         HidePreview();
                     Render(false);
                 }
-                // Replacing asks first; filling an empty place does not.
-                if (target.HasCurrent())
-                    ShowConfirm("ResourceReplaceConfirm", T("¿Reemplazar el recurso?", "Replace the resource?"),
-                        T($"«{target.Name}» ya tiene un recurso. El nuevo lo sustituirá.", $"\"{target.Name}\" already has a resource. The new one will take its place."),
-                        T("Reemplazar", "Replace"), Run, use.Visible && preview.Visible ? use : useLocal);
+                // Replacing asks first, and so does removing the full cover or its parts; filling an empty place does not.
+                var displaced = target.Displaced?.Invoke() ?? [];
+                bool replaces = target.HasCurrent();
+                if (replaces || displaced.Count > 0)
+                {
+                    string text = replaces ? T($"«{target.Name}» ya tiene un recurso. El nuevo lo sustituirá.", $"\"{target.Name}\" already has a resource. The new one will take its place.") : "";
+                    if (displaced.Count > 0)
+                        text = (text.Length > 0 ? text + " " : "") + DisplacedText(displaced);
+                    ShowConfirm("ResourceReplaceConfirm", replaces ? T("¿Reemplazar el recurso?", "Replace the resource?") : T("¿Aplicar el recurso?", "Apply the resource?"),
+                        text, replaces ? T("Reemplazar", "Replace") : T("Aplicar", "Apply"), Run, use.Visible && preview.Visible ? use : useLocal);
+                }
                 else
                     Run();
             }
@@ -1023,6 +1100,9 @@ public partial class ProfilesScreen
         void ConfirmSet(ArtworkSet set, Label status, Action refreshLeft, Button opener)
         {
             bool replaces = set.Pieces.Any(piece => _database.Resources.List(game.Id).Any(item => item.Kind == piece.Kind && item.Slot == piece.Slot));
+            bool dropsWhole = tabs.Any(tab => tab.Kind == ResourceKind.FullCover)
+                && set.Pieces.Any(piece => piece.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine)
+                && _database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.FullCover);
             async void Run()
             {
                 status.Text = T("Descargando el conjunto…", "Downloading the set…");
@@ -1044,6 +1124,8 @@ public partial class ProfilesScreen
                         GD.PushWarning($"Resource manager: a set piece failed ({error.GetType().Name}).");
                     }
                 }
+                if (saved > 0 && dropsWhole)
+                    _database.Resources.Remove(game.Id, ResourceKind.FullCover, 0);
                 changed |= saved > 0;
                 GD.Print($"Resource manager: set applied ({saved}/{set.Pieces.Count}).");
                 if (!IsInstanceValid(status))
@@ -1063,7 +1145,8 @@ public partial class ProfilesScreen
             string pieces = string.Join(", ", set.Pieces.Select(piece => tabs.FirstOrDefault(tab => tab.Kind == piece.Kind && tab.Slot == piece.Slot)?.Name(_language)
                 ?? piece.Kind.ToString()));
             ShowConfirm("ResourceSetConfirm", T("¿Usar este conjunto?", "Use this set?"),
-                replaces ? T($"Se sustituirán: {pieces}.", $"These will be replaced: {pieces}.") : T($"Se añadirán: {pieces}.", $"These will be added: {pieces}."),
+                (replaces ? T($"Se sustituirán: {pieces}.", $"These will be replaced: {pieces}.") : T($"Se añadirán: {pieces}.", $"These will be added: {pieces}."))
+                    + (dropsWhole ? " " + DisplacedText([ResourceKind.FullCover]) : ""),
                 T("Usar conjunto", "Use set"), Run, opener, destructive: false);
         }
 
@@ -1318,17 +1401,16 @@ public partial class ProfilesScreen
     {
         ResourceKind.FrontCover => "front cover",
         ResourceKind.BackCover => "back cover",
-        ResourceKind.Spine => "spine",
+        ResourceKind.Spine => "box spine",
         ResourceKind.FullCover => "full cover",
-        ResourceKind.Interior => "inside cover",
+        ResourceKind.Interior => "wallpaper",
         ResourceKind.Disc when tab.English.Contains("Cartridge", StringComparison.OrdinalIgnoreCase) => "cartridge label",
         ResourceKind.Disc when tab.English.Contains("UMD", StringComparison.OrdinalIgnoreCase) => "UMD",
         ResourceKind.Disc => "disc",
         ResourceKind.Manual => "manual",
-        ResourceKind.Booklet => "booklet",
         ResourceKind.Logo => "logo",
         ResourceKind.Icon => "icon",
-        ResourceKind.Card => "cover art",
+        ResourceKind.Card => "banner",
         ResourceKind.Background => "wallpaper",
         ResourceKind.Screenshot => "screenshot",
         _ => ""
@@ -1344,7 +1426,9 @@ public partial class ProfilesScreen
             _ => candidate.Title
         };
         string kind = candidate.Variant == ArtworkVariant.Unknown ? "" : VariantName(candidate.Variant).ToLower(System.Globalization.CultureInfo.CurrentCulture);
-        return string.Join(" · ", new[] { where.Length > 0 ? where : T("Sin región", "No region"), kind }.Where(part => part.Length > 0));
+        // A full cover offered on the front or back says so: only its side is used.
+        string whole = candidate.Whole ? T("de carátula completa", "from a full cover") : "";
+        return string.Join(" · ", new[] { where.Length > 0 ? where : T("Sin región", "No region"), kind, whole }.Where(part => part.Length > 0));
     }
 
     private string VariantName(ArtworkVariant variant) => variant switch
@@ -1405,6 +1489,20 @@ public partial class ProfilesScreen
             return image is null || image.IsEmpty() ? null : ImageTexture.CreateFromImage(image);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>The part's own results, then the full covers not already among them; each provider's answer added up.</summary>
+    private static ArtworkSearchResult WithFullCovers(ArtworkSearchResult own, ArtworkSearchResult covers)
+    {
+        var seen = own.Candidates.Select(item => item.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+        var candidates = own.Candidates.Concat(covers.Candidates.Where(item => seen.Add(item.Image.AbsoluteUri)).Select(item => item with { Whole = true })).ToList();
+        var outcomes = own.Outcomes.Concat(covers.Outcomes).GroupBy(outcome => outcome.Provider).Select(group =>
+        {
+            int count = group.Sum(outcome => outcome.Count);
+            var best = group.FirstOrDefault(outcome => outcome.Kind == ProviderOutcomeKind.Found) ?? group.First();
+            return best with { Count = count };
+        }).ToList();
+        return new ArtworkSearchResult(candidates, outcomes);
     }
 
     private string Summary(ArtworkSearchResult found)

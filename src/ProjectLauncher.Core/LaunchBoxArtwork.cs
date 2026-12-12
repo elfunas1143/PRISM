@@ -483,7 +483,9 @@ internal sealed partial class BingImagesProvider : IArtworkProvider
     public async Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
         string? credential, CancellationToken cancellation)
     {
-        string url = "https://www.bing.com/images/search?form=HDRSC2&q=" + Uri.EscapeDataString(Terms(query, request));
+        // A card is a wide banner: Bing's own shape filter narrows the page to wide pictures.
+        string shape = request.Kind == ResourceKind.Card ? "&qft=" + Uri.EscapeDataString("+filterui:aspect-wide") : "";
+        string url = "https://www.bing.com/images/search?form=HDRSC2&q=" + Uri.EscapeDataString(Terms(query, request)) + shape;
         using var message = new HttpRequestMessage(HttpMethod.Get, url);
         message.Headers.UserAgent.ParseAdd(ArtworkProviders.UserAgent);
         using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
@@ -497,8 +499,10 @@ internal sealed partial class BingImagesProvider : IArtworkProvider
     public static IReadOnlyList<ArtworkCandidate> Parse(string html)
     {
         var candidates = new List<ArtworkCandidate>();
-        foreach (System.Text.RegularExpressions.Match match in Metadata().Matches(html))
+        var matches = Metadata().Matches(html);
+        for (int index = 0; index < matches.Count; index++)
         {
+            var match = matches[index];
             try
             {
                 using var json = JsonDocument.Parse(WebUtility.HtmlDecode(match.Groups[1].Value));
@@ -508,8 +512,16 @@ internal sealed partial class BingImagesProvider : IArtworkProvider
                 var thumbnail = ArtworkProviders.Https(ArtworkProviders.Text(root, "turl")) ?? image;
                 var page = ArtworkProviders.Https(ArtworkProviders.Text(root, "purl"));
                 string title = WebUtility.HtmlDecode(ArtworkProviders.Text(root, "t"));
+                // The thumbnail that follows keeps the picture's shape: its size tells a spine or a banner apart.
+                int end = index + 1 < matches.Count ? matches[index + 1].Index : Math.Min(html.Length, match.Index + match.Length + 4000);
+                float shape = 0;
+                if (Thumbnail().Match(html, match.Index + match.Length, end - match.Index - match.Length) is { Success: true } tag
+                    && Size("width").Match(tag.Value) is { Success: true } width && Size("height").Match(tag.Value) is { Success: true } height
+                    && int.TryParse(width.Groups[1].Value, out int wide) && int.TryParse(height.Groups[1].Value, out int tall) && wide > 0 && tall > 0)
+                    shape = wide / (float)tall;
                 candidates.Add(new ArtworkCandidate("bing", title.Length > 0 ? title : image.Host, thumbnail, image, 0, 0,
-                    "Web: derechos de sus titulares · rights of their owners", page) { Variant = ArtworkVariant.Web, Region = page?.Host ?? image.Host });
+                    "Web: derechos de sus titulares · rights of their owners", page)
+                { Variant = ArtworkVariant.Web, Region = page?.Host ?? image.Host, Shape = shape });
             }
             catch (JsonException) { }
             if (candidates.Count >= 40)
@@ -524,6 +536,17 @@ internal sealed partial class BingImagesProvider : IArtworkProvider
 
     [GeneratedRegex("""\sm="(\{[^"]*?murl[^"]*\})"[^>]*""")]
     private static partial Regex Metadata();
+
+    [GeneratedRegex("""<img\b[^>]*\bclass="mimg[^"]*"[^>]*>""")]
+    private static partial Regex Thumbnail();
+
+    private static Regex Size(string attribute) => attribute == "width" ? Width() : Height();
+
+    [GeneratedRegex("""\bwidth="?(\d+)""")]
+    private static partial Regex Width();
+
+    [GeneratedRegex("""\bheight="?(\d+)""")]
+    private static partial Regex Height();
 }
 
 /// <summary>A read-only stream that counts what was read, for the progress of a stream that cannot seek.</summary>

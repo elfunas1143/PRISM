@@ -93,7 +93,9 @@ public sealed class ResourceManagerTests : IDisposable
         Assert.Contains("Disc 1", multi);
         Assert.Contains("Disc 2", multi);
         Assert.Contains("Inside", multi);
-        Assert.Contains("Booklet", multi);
+        // No booklet tab: the digital booklet prints the front cover.
+        Assert.DoesNotContain("Booklet", multi);
+        Assert.Equal(92 / 43f, ResourceCatalog.Tabs(Assignment("cd-jewel", 1)).Single(tab => tab.Kind == ResourceKind.Card).Aspect, 3);
         Assert.Equal([0, 1], ResourceCatalog.Tabs(Assignment("cd-jewel-multi", 2)).Where(tab => tab.Kind == ResourceKind.Disc).Select(tab => tab.Slot).ToArray());
 
         var cartridge = ResourceCatalog.Tabs(Assignment("n64-box", 1));
@@ -179,6 +181,14 @@ public sealed class ResourceManagerTests : IDisposable
         Assert.Equal(("Bearer", "secret"), (requests[0].Headers.Authorization!.Scheme, requests[0].Headers.Authorization!.Parameter));
         Assert.Contains("dimensions=600x900", requests[0].RequestUri!.Query);
         Assert.Equal((600, 900, "https://www.steamgriddb.com/grid/7"), (grid.Width, grid.Height, grid.Page!.AbsoluteUri));
+        // A card asks for the wide grids (92:43), and a vertical one that comes back anyway is left out.
+        var cards = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("steamgriddb")!], query,
+            ArtworkRequest.For(ResourceKind.Card), id => id == "steamgriddb" ? "secret" : null);
+        Assert.Contains("dimensions=920x430", requests.Last().RequestUri!.Query);
+        Assert.Empty(cards.Candidates);
+        // Screenshots are not asked of SteamGridDB: its heroes are backgrounds.
+        Assert.False(ArtworkProviders.Find("steamgriddb")!.Supports(ArtworkRequest.For(ResourceKind.Screenshot)));
+        Assert.True(ArtworkProviders.Find("steamgriddb")!.Supports(ArtworkRequest.For(ResourceKind.Background)));
 
         var album = await ArtworkProviders.SearchAsync(client, providers, query, ArtworkRequest.ForAlbum(MusicArt.Cover),
             id => id == "discogs" ? "token" : null);
@@ -295,12 +305,21 @@ public sealed class ResourceManagerTests : IDisposable
     {
         string page = """
             <a class="iusc" m="{&quot;murl&quot;:&quot;https://cdn.mobygames.com/covers/1-front.jpg&quot;,&quot;turl&quot;:&quot;https://tse1.mm.bing.net/th?id=1&quot;,&quot;purl&quot;:&quot;https://www.mobygames.com/game/1&quot;,&quot;t&quot;:&quot;God of War &amp;amp; cover&quot;}" href="#">
+            <div class="img_cont hoff"><img class="mimg" height="300" width="200" src="https://tse1.mm.bing.net/th?id=1"></div>
             <a class="iusc" m="{&quot;murl&quot;:&quot;http://insecure.example/a.jpg&quot;,&quot;turl&quot;:&quot;https://tse1.mm.bing.net/th?id=2&quot;}" href="#">
             """;
         var found = BingImagesProvider.Parse(page);
         var item = Assert.Single(found);
         Assert.Equal(("https://cdn.mobygames.com/covers/1-front.jpg", "www.mobygames.com", ArtworkVariant.Web),
             (item.Image.AbsoluteUri, item.Region, item.Variant));
+        // The thumbnail's size gives the shape: a cover is not a spine nor a card; an unknown shape passes.
+        Assert.Equal(200 / 300f, item.Shape, 3);
+        Assert.False(ArtworkProviders.Fits(ArtworkRequest.For(ResourceKind.Spine), item));
+        Assert.False(ArtworkProviders.Fits(ArtworkRequest.For(ResourceKind.Card), item));
+        Assert.True(ArtworkProviders.Fits(ArtworkRequest.For(ResourceKind.FrontCover), item));
+        Assert.True(ArtworkProviders.Fits(ArtworkRequest.For(ResourceKind.Spine), item with { Shape = 30 / 400f }));
+        Assert.True(ArtworkProviders.Fits(ArtworkRequest.For(ResourceKind.Card), item with { Shape = 920 / 430f }));
+        Assert.True(ArtworkProviders.Fits(ArtworkRequest.For(ResourceKind.Card), item with { Shape = 0 }));
         Assert.Throws<MetadataThrottledException>(() => BingImagesProvider.Parse("<html>Please solve this captcha</html>"));
         Assert.Empty(BingImagesProvider.Parse("<html>no results</html>"));
         var bing = ArtworkProviders.Find("bing")!;

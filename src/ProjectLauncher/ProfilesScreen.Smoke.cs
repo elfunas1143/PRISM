@@ -356,8 +356,8 @@ public partial class ProfilesScreen
             Require(Theme.DefaultFontSize == 20 && _display.ReduceMotion, "appearance is applied to the current UI");
             Require(_store.ListProfiles().Count == 1, "repeating setup does not duplicate the profile");
 
-            Require(_database.Downloads.Enqueue(profile.Id, imported.Id, ResourceKind.Booklet, "https://example.invalid/booklet.png",
-                "booklet.png", false), "seed a pending resource without a known size");
+            Require(_database.Downloads.Enqueue(profile.Id, imported.Id, ResourceKind.Manual, "https://example.invalid/manual.png",
+                "manual.png", false), "seed a pending resource without a known size");
             window.Mode = Window.ModeEnum.Windowed;
             await Frame();
             window.Size = new Vector2I(640, 360);
@@ -371,10 +371,10 @@ public partial class ProfilesScreen
                 "resources shows a queued download with unknown size");
             var downloadMode = FindChildrenIn<OptionButton>(settings).Single();
             downloadMode.Select((int)ResourceDownloadMode.Prefetch);
-            var booklet = FindChildrenIn<CheckBox>(settings).Last();
-            booklet.GrabFocus();
+            var manualType = FindChildrenIn<CheckBox>(settings).Last();
+            manualType.GrabFocus();
             await Tap(JoyButton.A);
-            Require(!booklet.ButtonPressed, "controller changes a resource preference");
+            Require(!manualType.ButtonPressed, "controller changes a resource preference");
             await Until(() => queueEstimate.Text == T("Sin descargas en cola para esta selección.", "No queued downloads for this selection."),
                 "resources removes the disabled type from its estimate");
             await Tap(JoyButton.DpadDown);
@@ -390,7 +390,7 @@ public partial class ProfilesScreen
                 "disabling a resource offers to keep it by default, in a small universal window");
             await Tap(JoyButton.A);
             Require(_store.GetActiveProfile()?.Settings.Resources is { Mode: ResourceDownloadMode.Prefetch } updated
-                && !updated.Includes(ResourceKind.Booklet), "resource choices and prefetch are saved with the profile");
+                && !updated.Includes(ResourceKind.Manual), "resource choices and prefetch are saved with the profile");
 
             await MenuTo("UniversalUser", "SettingsControls");
             await CheckControllerConnections();
@@ -1746,7 +1746,11 @@ public partial class ProfilesScreen
             }
             string red = Art("r7-red.png", Colors.Red), blue = Art("r7-blue.png", Colors.Blue), green = Art("r7-green.png", Colors.Green);
             _database.Resources.ImportAt(game.Id, ResourceKind.Disc, 0, red);
-            _artworkSearchOverride = (query, request) => new ArtworkSearchResult(
+            _artworkSearchOverride = (query, request) => request.Kind == ResourceKind.FullCover ? new ArtworkSearchResult(
+            [
+                new("launchbox", "Whole", new Uri("https://images.launchbox-app.com/whole.png"), new Uri("https://images.launchbox-app.com/whole.png"), 48, 48, "", null)
+                    { Region = "North America", Variant = ArtworkVariant.Scan }
+            ], [new ProviderOutcome("launchbox", ProviderOutcomeKind.Found, 1)]) : new ArtworkSearchResult(
             [
                 new("commons", "Fixture A", new Uri("https://upload.wikimedia.org/wikipedia/commons/a/aa/A.png"),
                     new Uri("https://upload.wikimedia.org/wikipedia/commons/a/aa/A.png"), 48, 48, CommonsArtwork.License,
@@ -1895,6 +1899,39 @@ public partial class ProfilesScreen
                     && _database.Resources.Origin(game.Id, ResourceKind.BackCover) is { Provider: "launchbox" }, "the set fills back cover and spine");
                 Require(_database.Resources.Origin(game.Id, ResourceKind.FrontCover)?.Label.Contains(T("Norteamérica", "North America")) == true,
                     "each piece remembers its region");
+
+                // A full cover and its front, spine and back exclude each other, and applying one says what it removes.
+                Tabs(manager).Single(button => button.Text == T("Carátula completa", "Full cover")).EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                InWindow<LineEdit>(manager, "ResourceLocalPath").Text = green;
+                InWindow<Button>(manager, "ResourceUseLocal").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => InWindow<Control>(manager, "ResourcePreview").Visible, "the full cover is previewed");
+                InWindow<Button>(manager, "ResourceUse").EmitSignal(BaseButton.SignalName.Pressed);
+                var wholeConfirm = Dialog("ResourceReplaceConfirm");
+                string wholeText = string.Join(" ", FindChildrenIn<Label>(wholeConfirm).Select(label => label.Text));
+                Require(wholeText.Contains(T("la portada, el lomo y la contraportada", "the front cover, the spine and the back cover"), StringComparison.Ordinal),
+                    $"applying a full cover says it removes the front, spine and back ({wholeText})");
+                InWindow<Button>(wholeConfirm, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => _database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.FullCover), "the full cover is saved");
+                Require(!_database.Resources.List(game.Id).Any(item => item.Kind is ResourceKind.FrontCover or ResourceKind.Spine or ResourceKind.BackCover),
+                    "the full cover removes its front, spine and back");
+                // The front cover tab offers the full covers too; using one cuts its front out and removes the full cover.
+                Tabs(manager).Single(button => button.Text == T("Portada", "Front cover")).EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                InWindow<Button>(manager, "ResourceSearch").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => FindChildrenIn<Button>(manager).Count(button => button.Name.ToString().StartsWith("ResourceResult", StringComparison.Ordinal)) == 3,
+                    "the front cover tab also lists the full covers");
+                InWindow<Button>(manager, "ResourceResult2").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => InWindow<Control>(manager, "ResourcePreview").Visible && !InWindow<Button>(manager, "ResourceUse").Disabled, "the full cover is previewed as a front");
+                InWindow<Button>(manager, "ResourceUse").EmitSignal(BaseButton.SignalName.Pressed);
+                var frontConfirm = Dialog("ResourceReplaceConfirm");
+                string frontText = string.Join(" ", FindChildrenIn<Label>(frontConfirm).Select(label => label.Text));
+                Require(frontText.Contains(T("la carátula completa", "the full cover"), StringComparison.Ordinal), $"applying a front says it removes the full cover ({frontText})");
+                InWindow<Button>(frontConfirm, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => _database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.FrontCover), "the front cut out of the full cover is saved");
+                using (var cut = LoadPresentationImage(game.Id, ResourceKind.FrontCover, 512))
+                    Require(!_database.Resources.List(game.Id).Any(item => item.Kind == ResourceKind.FullCover) && cut is not null && cut.GetWidth() < cut.GetHeight(),
+                        $"the front is cut out of the full cover and the full cover is removed ({cut?.GetWidth()}x{cut?.GetHeight()})");
 
                 // The providers live in the universal menu (Settings › Artwork): LaunchBox, order, switches, optional keys
                 // and the ones not integrated with their reason.

@@ -132,9 +132,9 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - Confirmar abre la caja, saca el disco o el cartucho y juega.
 - **Formato físico:** el formato y sus medidas se pueden cambiar por juego.
 - **Imágenes y modelo 3D** (opciones del juego, en las tres interfaces): abre el administrador de recursos a pantalla completa.
-  - Las pestañas muestran la imagen actual de cada recurso y siguen el formato físico del juego: conjuntos, portada, contraportada, lomo, interior, un disco por pestaña, etiqueta del cartucho, manual, folleto, música…; cambia de pestaña con LB/RB o RePág/AvPág.
+  - Las pestañas muestran la imagen actual de cada recurso y siguen el formato físico del juego: conjuntos, portada, contraportada, lomo, carátula completa, interior, un disco por pestaña, etiqueta del cartucho, manual, música…; cambia de pestaña con LB/RB o RePág/AvPág.
   - A la izquierda, **En tu estante**: la imagen que usa ahora el juego, de dónde viene y los lomos de sus vecinos.
-  - A la derecha, las versiones encontradas (la búsqueda empieza sola), la mejor coincidencia primero, con región, tipo, proveedor y calidad. Filtra por región, tipo o proveedor (F lleva a los filtros). Elige una versión para verla ampliada junto a la actual y pulsa **Usar esta**; Atrás vuelve a las versiones. Si ya había una imagen, se pide confirmación.
+  - A la derecha, las versiones encontradas (la búsqueda empieza sola), la mejor coincidencia primero, con región, tipo, proveedor y calidad. Filtra por región, tipo o proveedor (F lleva a los filtros). Elige una versión para verla ampliada junto a la actual y pulsa **Usar esta**; Atrás vuelve a las versiones. Si ya había una imagen, se pide confirmación. La carátula completa y sus piezas (portada, lomo y contraportada) se excluyen: aplicar una elimina las otras, y se avisa antes. Portada y contraportada también ofrecen las carátulas completas encontradas; al usar una se recorta su lado. El folleto digital de los juegos de PC usa la portada.
   - **Conjuntos**: aplica de una vez la portada, contraportada, lomo y discos de una misma edición de LaunchBox.
   - **Bloquear este juego**: las descargas en cola y las importaciones de Steam no cambian sus imágenes; tus elecciones aquí, sí.
   - También puedes usar un archivo de tu equipo o quitar la imagen. Un disco sin etiqueta propia usa la del disco 1.

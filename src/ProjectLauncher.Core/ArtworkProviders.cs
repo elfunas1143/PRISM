@@ -38,6 +38,13 @@ public sealed record ArtworkCandidate(string Provider, string Title, Uri Thumbna
     /// <summary>The region printed on the item (LaunchBox: North America, Europe, Japan…), or empty.</summary>
     public string Region { get; init; } = "";
     public ArtworkVariant Variant { get; init; }
+    /// <summary>Width over height of the picture when the provider tells it (Bing: its thumbnail), or 0.</summary>
+    public float Shape { get; init; }
+    /// <summary>A full cover offered on the front or back cover tab: the part is cut out of it when it is used.</summary>
+    public bool Whole { get; init; }
+
+    /// <summary>Width over height, from the size or the shape the provider gave, or 0 when unknown.</summary>
+    public float Aspect => Width > 0 && Height > 0 ? Width / (float)Height : Shape;
 }
 
 /// <summary>
@@ -122,6 +129,23 @@ public static class ArtworkProviders
     ];
 
     /// <summary>
+    /// Whether a result has the shape of what is wanted, when its shape is known: a card is a wide banner (92:43), a
+    /// spine a narrow strip, upright or lying. Anything else, and a result of unknown shape, passes.
+    /// </summary>
+    public static bool Fits(ArtworkRequest request, ArtworkCandidate candidate)
+    {
+        float aspect = candidate.Aspect;
+        if (aspect <= 0)
+            return true;
+        return request.Kind switch
+        {
+            ResourceKind.Card => aspect is >= 1.7f and <= 2.75f,
+            ResourceKind.Spine => aspect <= 0.3f || aspect >= 1 / 0.3f,
+            _ => true
+        };
+    }
+
+    /// <summary>
     /// Searches the providers in priority order and keeps each one's answer. A provider that needs a credential the
     /// user did not enter is not contacted.
     /// </summary>
@@ -162,7 +186,7 @@ public static class ArtworkProviders
             try
             {
                 var found = await provider.SearchAsync(client, query, request, secret, cancellation).ConfigureAwait(false);
-                found = found.Where(item => provider.Serves(item.Image) && provider.Serves(item.Thumbnail)).Take(40).ToArray();
+                found = found.Where(item => provider.Serves(item.Image) && provider.Serves(item.Thumbnail) && Fits(request, item)).Take(40).ToArray();
                 candidates.AddRange(found);
                 outcomes.Add(new(provider.Id, found.Count == 0 ? ProviderOutcomeKind.Empty : ProviderOutcomeKind.Found, found.Count));
             }
@@ -276,8 +300,9 @@ internal sealed class CommonsProvider : IArtworkProvider
 }
 
 /// <summary>
-/// SteamGridDB (API v2, https://www.steamgriddb.com/api/v2): grids (vertical box art), heroes, logos and icons made by
-/// its community. Needs the user's own API key.
+/// SteamGridDB (API v2, https://www.steamgriddb.com/api/v2): grids (vertical box art for covers, the wide 92:43 ones for
+/// cards), heroes (backgrounds), logos and icons made by its community. Needs the user's own API key. Not asked for
+/// screenshots: its heroes are backgrounds, not captures of the game.
 /// </summary>
 internal sealed class SteamGridDbProvider : IArtworkProvider
 {
@@ -291,7 +316,7 @@ internal sealed class SteamGridDbProvider : IArtworkProvider
     private static string? Section(ArtworkRequest request) => request.Kind switch
     {
         ResourceKind.Card or ResourceKind.FrontCover => "grids",
-        ResourceKind.Background or ResourceKind.Screenshot => "heroes",
+        ResourceKind.Background => "heroes",
         ResourceKind.Logo => "logos",
         ResourceKind.Icon => "icons",
         _ => null
@@ -302,8 +327,9 @@ internal sealed class SteamGridDbProvider : IArtworkProvider
     {
         string section = Section(request) ?? throw new ArgumentException("Unsupported resource.", nameof(request));
         void Authorize(HttpRequestMessage message) => message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
-        // Vertical grids are the ones shaped like a box.
-        string filter = section == "grids" ? "?dimensions=600x900,342x482,660x930" : "";
+        // Vertical grids are the ones shaped like a box; the wide ones (92:43) are cards.
+        string filter = request.Kind == ResourceKind.Card ? "?dimensions=920x430,460x215"
+            : section == "grids" ? "?dimensions=600x900,342x482,660x930" : "";
         string target;
         if (query.SteamAppId is { } appId)
             target = $"{section}/steam/{appId.ToString(CultureInfo.InvariantCulture)}";
@@ -625,7 +651,7 @@ public static class ResourceCatalog
         {
             new(ResourceKind.Icon, 0, "Icono", "Icon", 1),
             new(ResourceKind.Logo, 0, "Logotipo", "Logo", 2.4f),
-            new(ResourceKind.Card, 0, "Tarjeta", "Card", 0.75f),
+            new(ResourceKind.Card, 0, "Tarjeta", "Card", 92 / 43f),
             new(ResourceKind.Background, 0, "Fondo", "Background", 16 / 9f),
             new(ResourceKind.Screenshot, 0, "Capturas", "Screenshots", 16 / 9f),
             new(ResourceKind.FrontCover, 0, "Portada", "Front cover", cover)
@@ -655,10 +681,9 @@ public static class ResourceCatalog
                         media == 1 ? "Cartridge label" : $"Cartridge {cartridge + 1}", Math.Max(0.3f, format.MediaWidth / Math.Max(1, format.MediaHeight))));
                 break;
         }
-        // Cover and manual stay separate resources (R7, point 11).
+        // Cover and manual stay separate resources (R7, point 11). There is no booklet tab: the digital booklet of a PC
+        // game prints the front cover (user's decision, 2026-12-12).
         tabs.Add(new(ResourceKind.Manual, 0, "Manual", "Manual", 0.7f));
-        if (format.Template == PhysicalTemplate.HingedCase)
-            tabs.Add(new(ResourceKind.Booklet, 0, "Folleto", "Booklet", cover));
         tabs.Add(new(ResourceKind.Music, 0, "Música", "Music", 1));
         return tabs;
     }

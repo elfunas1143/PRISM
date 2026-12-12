@@ -132,9 +132,9 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - Confirm opens the box, takes out the disc or cartridge, and plays.
 - **Physical format:** the format and its size can be changed per game.
 - **Images and 3D model** (game options, in the three interfaces): opens the full-screen resource manager.
-  - The tabs show each resource's current image and follow the game's physical format: sets, front, back, spine, inside, one tab per disc, cartridge label, manual, booklet, music…; switch tabs with LB/RB or Page Up/Page Down.
+  - The tabs show each resource's current image and follow the game's physical format: sets, front, back, spine, full cover, inside, one tab per disc, cartridge label, manual, music…; switch tabs with LB/RB or Page Up/Page Down.
   - On the left, **On your shelf**: the image the game uses now, where it came from and its neighbours' spines.
-  - On the right, the versions found (the search starts by itself), best match first, with region, type, provider and quality. Filter by region, type or provider (F goes to the filters). Choose a version to see it enlarged next to the current one and press **Use this one**; Back returns to the versions. If there was already an image, it asks first.
+  - On the right, the versions found (the search starts by itself), best match first, with region, type, provider and quality. Filter by region, type or provider (F goes to the filters). Choose a version to see it enlarged next to the current one and press **Use this one**; Back returns to the versions. If there was already an image, it asks first. The full cover and its parts (front, spine and back) exclude each other: applying one removes the others, and it warns first. The front and back also offer the full covers found; using one cuts out its side. The digital booklet of PC games uses the front cover.
   - **Sets**: applies the front, back, spine and discs of one LaunchBox edition at once.
   - **Lock this game**: queued downloads and Steam imports leave its images alone; your choices here still change them.
   - You can also use a file from your computer or remove the image. A disc without its own label uses disc 1's.
