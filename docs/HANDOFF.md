@@ -9,7 +9,7 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - PS5, Xbox One, Xbox Series y PS Vita quedan fuera de la lista (sin emulador que abra un archivo de juego).
   - Los argumentos siguen la línea de órdenes conocida de cada emulador; no se han probado con los emuladores reales instalados.
 - **Estado:** etapa de revisión y correcciones.
-- **Cambios sin terminar:** ninguno. Portable sin regenerar desde `build/portable-9df4f972`.
+- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-bf2e9b5f/ProjectLauncher.exe`.
 - **Bloqueos:**
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
