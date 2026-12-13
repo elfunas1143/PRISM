@@ -602,8 +602,10 @@ public partial class ProfilesScreen
             Transform3D goal;
             if (inRecords && records.Row == ShelfRecords.Turntable)
             {
-                // The turntable is seen from above, so the record on the platter shows.
-                goal = new Transform3D(Basis.Identity, new Vector3(x, y + distance * 0.8f, records.Center.Z + distance * 0.75f))
+                // The turntable is seen from above, so the record on the platter shows. The camera keeps that angle but
+                // comes closer when the zoom would lift it through the room's ceiling, which then hid the whole view.
+                float lift = Math.Min(distance, Math.Max(1f, (Ceiling() - 0.6f - y) / 0.8f));
+                goal = new Transform3D(Basis.Identity, new Vector3(x, y + lift * 0.8f, records.Center.Z + lift * 0.75f))
                     .LookingAt(new Vector3(x, y, records.Center.Z), Vector3.Up);
             }
             else

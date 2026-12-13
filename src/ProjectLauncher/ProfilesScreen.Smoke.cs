@@ -4086,6 +4086,8 @@ public partial class ProfilesScreen
                 && Mathf.IsZeroApprox(Node("ShelfTonearm").RotationDegrees.Y), "Confirm starts the music at once, before the record reaches the platter");
             // R9-04.4: the selection rises to the turntable, seen from above.
             Require(Title().Text == lights.Title && InfoButton("ShelfPlay").Text == T("Pausa", "Pause"), "playing moves the view up to the turntable");
+            // At every zoom the camera over the turntable stays under the room's ceiling, which used to hide the view.
+            Require(CameraGoal(shelfCamera).Y < ((Node3D)Node("ShelfCeiling")).Position.Y - 0.1f, "the camera over the turntable stays below the ceiling");
             for (int wait = 0; wait < 120 && !(Node("ShelfPlatter").GetNodeOrNull<Node3D>("VinylRecord") is { } placed
                 && placed.RotationDegrees.X < -89 && Node("ShelfTonearm").RotationDegrees.Y < -29.5f && Node("ShelfTonearmLift").RotationDegrees.X > 1.1f); wait++)
                 await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
