@@ -10,6 +10,27 @@ public sealed class EmulatorTests : IDisposable
     private LauncherDatabase Database => _database ??= new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
 
     [Fact]
+    public void EveryCaseConsoleHasAProfileWithValidArguments()
+    {
+        Assert.All(RomPlatforms.All, platform =>
+        {
+            Assert.True(platform.Extensions.Count + platform.FileNames.Count > 0);
+            Assert.Contains(RomPlatforms.Presets, preset => preset.Platforms.Contains(platform.Name));
+            var game = new GameEntry(1, GameSource.Rom, @"C:\Games\x.iso", "x", platform.Name, "");
+            Assert.NotEqual(PhysicalFormats.VirtualCaseKey, PhysicalFormats.Propose(game, new GameDetails()).Key);
+        });
+        string rom = @"C:\Games\My Game (USA).iso";
+        Assert.All(RomPlatforms.Presets, preset =>
+        {
+            Assert.Equal(preset.Arguments, EmulatorStore.ValidateArguments(preset.Arguments));
+            Assert.Contains(rom, EmulatorStore.Expand(preset.Arguments, rom));
+            Assert.All(preset.Platforms, platform => Assert.NotNull(RomPlatforms.Find(platform)));
+        });
+        Assert.Equal("BLES00001", RomPlatforms.Find("PlayStation 3")!.TitleFor(@"C:\Games\BLES00001\PS3_GAME\USRDIR\EBOOT.BIN"));
+        Assert.Null(RomPlatforms.Find("PlayStation")!.TitleFor(@"C:\Games\Game.cue"));
+    }
+
+    [Fact]
     public void RejectsInvalidEmulatorsAndKeepsOneDefaultPerPlatform()
     {
         var store = Database.Emulators;

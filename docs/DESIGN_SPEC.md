@@ -147,6 +147,7 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 ## Biblioteca y gestión (R13)
 
 - Acceso desde el menú universal; vistas de lista y cuadrícula; edición masiva en pantalla propia; caja 3D junto a la información en la ficha; edición de metadatos con pestañas; integración del administrador de recursos. Iconos originales de las aplicaciones externas (iconos del shell de Windows).
+- **Plataformas de ROM y perfiles de emulador (instrucción del usuario, 2026-12-13):** la importación de una ROM o de una carpeta de ROM ofrece en una lista las consolas con caja 3D que se emulan desde un archivo (`RomPlatforms.cs`), y cada una sabe qué archivos busca (PS1 `.cue/.chd/.pbp/.ecm`, PS3 y PS4 el `EBOOT.BIN` de la carpeta del juego, cuyo título es el nombre de esa carpeta, etc.). «Otra plataforma…» conserva el nombre y las extensiones libres. PS5, Xbox One, Xbox Series y PS Vita tienen caja pero ningún emulador abre un archivo de juego, así que quedan en «Otra plataforma…». El editor de emuladores tiene perfiles con los argumentos de los emuladores principales (DuckStation, PCSX2, RPCS3, shadPS4, PPSSPP, Project64, Dolphin, Cemu, Ryujinx, Eden, melonDS, Azahar, xemu, Xenia Canary): rellenan nombre, argumentos y consolas (predeterminado si ninguna otra lo es) y solo falta elegir el ejecutable.
 
 ## Descargas, almacenamiento y estadísticas (R14)
 

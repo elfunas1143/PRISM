@@ -113,6 +113,25 @@ public sealed class LibraryStoreTests : IDisposable
     }
 
     [Fact]
+    public void RomFolderOfAKnownConsoleSearchesItsOwnFiles()
+    {
+        Fixture("Crash (USA).cue");
+        Fixture("Crash (USA).bin");
+        Fixture("Spyro/Spyro (USA).CHD");
+        Fixture("notes.iso");
+        Fixture("ps3/BLUS30001/PS3_GAME/USRDIR/EBOOT.BIN");
+        Fixture("ps3/BLUS30001/PS3_GAME/PARAM.SFO");
+        var library = new LauncherDatabase(Database).Library;
+        string folder = _directory.FullName;
+        var ps1 = RomPlatforms.Find("playstation")!;
+        Assert.Equal(new ImportResult(2, 0), library.ScanRomFolder(folder, ps1, true));
+        Assert.Equal(["Crash (USA)", "Spyro (USA)"], library.ListPage().Entries.Select(game => game.Title).Order().ToArray());
+        Assert.All(library.ListPage().Entries, game => Assert.Equal("PlayStation", game.Platform));
+        Assert.Equal(new ImportResult(1, 0), library.ScanRomFolder(Path.Combine(folder, "ps3"), RomPlatforms.Find("PlayStation 3")!, true));
+        Assert.Equal("PlayStation 3", Assert.Single(library.ListPage("BLUS30001").Entries).Platform);
+    }
+
+    [Fact]
     public void CloudValidatesLinksAndKeepsSavedStatusWithoutConnection()
     {
         var library = new LauncherDatabase(Database).Library;

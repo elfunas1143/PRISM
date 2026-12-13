@@ -73,7 +73,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | --- | --- |
 | Biblioteca de juegos | `ProfilesScreen.Library.cs`, `Details.cs`, `Metadata.cs`, `MetadataBatch.cs`, `PersonalGames.cs`; núcleo `LibraryStore.cs`, `LibraryBrowsing.cs`, `MetadataStore.cs`, `WikidataGameProvider.cs` |
 | Importación de tiendas | `ProfilesScreen.Steam.cs`; núcleo `SteamScanner.cs`, `SteamLibrary.cs`, `EpicScanner.cs`, `EpicLibrary.cs` |
-| Ejecución y sesiones | `ProfilesScreen.Launch.cs`; núcleo `GameLauncher.cs`, `ProcessObserver.cs`, `GameSessions.cs`, `EmulatorStore.cs`; `ProfilesScreen.Emulators.cs` |
+| Ejecución y sesiones | `ProfilesScreen.Launch.cs`; núcleo `GameLauncher.cs`, `ProcessObserver.cs`, `GameSessions.cs`, `EmulatorStore.cs`, `RomPlatforms.cs` (consolas de ROM y perfiles de emulador); `ProfilesScreen.Emulators.cs` |
 | Recursos gráficos | `ProfilesScreen.ResourceManager.cs` (administrador a pantalla completa), `Resources.cs` (almacenamiento), `ImageEditor.cs`, `CoverSplit.cs`, `ArtworkRegion.cs`, `SteamArtwork.cs`, `CommonsArtwork.cs`; núcleo `ResourceStore.cs`, `ResourceDownloads.cs`, `ArtworkProviders.cs` (proveedores y claves), `LaunchBoxArtwork.cs`, `CommonsArtwork.cs`, `SteamArtwork.cs`, `ResourceFileCompression.cs`, `PresentationCache.cs` |
 | Descargas y estadísticas | `ProfilesScreen.Downloads.cs`, `Statistics.cs`; núcleo `DownloadProgress.cs` |
 | Modelos físicos e inspección | `ProfilesScreen.PhysicalModel.cs`, `PhysicalParts.cs`, `Inspection.cs`, `Manual.cs` (lector); núcleo `PhysicalFormats.cs` (formatos, medidas y su clasificación), `PhysicalLooks.cs` (aspecto por consola), `GameManual.cs` |

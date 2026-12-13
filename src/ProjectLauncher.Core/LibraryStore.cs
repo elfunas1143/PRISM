@@ -45,7 +45,19 @@ public sealed class LibraryStore
         if (allowed.Count == 0 || allowed.Any(value => value.Length == 0 || !value.All(char.IsAsciiLetterOrDigit)))
             throw new ArgumentException("Invalid extensions.", nameof(extensions));
         NormalizeRequired(platform, nameof(platform));
+        return ImportMany(EnumerateFolder(folder, includeSubfolders)
+            .Where(path => allowed.Contains(Path.GetExtension(path).TrimStart('.')))
+            .Select(path => new GameImport(GameSource.Rom, path, platform)));
+    }
 
+    /// <summary>Scans a folder for the games of a known console, by its own extensions or file names.</summary>
+    public ImportResult ScanRomFolder(string folder, RomPlatform platform, bool includeSubfolders) =>
+        ImportMany(EnumerateFolder(folder, includeSubfolders)
+            .Where(platform.Matches)
+            .Select(path => new GameImport(GameSource.Rom, path, platform.Name, Title: platform.TitleFor(path))));
+
+    private static IEnumerable<string> EnumerateFolder(string folder, bool includeSubfolders)
+    {
         string location = RequireAbsolutePath(folder);
         if (!Directory.Exists(location))
             throw new DirectoryNotFoundException();
@@ -55,10 +67,7 @@ public sealed class LibraryStore
             IgnoreInaccessible = false,
             AttributesToSkip = FileAttributes.ReparsePoint
         };
-        var imports = Directory.EnumerateFiles(location, "*", options)
-            .Where(path => allowed.Contains(Path.GetExtension(path).TrimStart('.')))
-            .Select(path => new GameImport(GameSource.Rom, path, platform));
-        return ImportMany(imports);
+        return Directory.EnumerateFiles(location, "*", options);
     }
 
     public GamePage ListPage(string search = "", int page = 0, GameSource? source = null, long? profileId = null,

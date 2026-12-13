@@ -311,9 +311,32 @@ public partial class ProfilesScreen
 
         var location = AddTextField(source == GameSource.Cloud ? "https://" :
             T(folder ? "Ruta de carpeta" : "Ruta del archivo", folder ? "Folder path" : "File path"));
+        // ROMs: the consoles with a 3D case are offered by name and each one knows its files; «Other platform» keeps
+        // the free name (and, for a folder, the extensions) for any other system.
+        OptionButton? platformChoice = null;
         if (source != GameSource.Cloud)
-            AddButton(T("Explorar…", "Browse…"), () => SelectPath(location, source, folder));
-        var platform = source == GameSource.Windows ? null : AddTextField(T("Plataforma", "Platform"), maxLength: 160);
+            AddButton(T("Explorar…", "Browse…"), () =>
+            {
+                string? filter = folder || SelectedRomPlatform() is not { } known ? null
+                    : string.Join(",", known.BrowserExtensions.Select(extension => "*" + extension));
+                SelectPath(location, source, folder, filter, filter is null ? null : SelectedRomPlatform()!.Name);
+            });
+        if (source == GameSource.Rom)
+        {
+            _content.AddChild(new Label { Text = T("Plataforma", "Platform") });
+            platformChoice = new OptionButton { Name = "ImportPlatform", AccessibilityName = T("Plataforma", "Platform") };
+            for (int index = 0; index < RomPlatforms.All.Count; index++)
+                platformChoice.AddItem(RomPlatforms.All[index].Name, index);
+            platformChoice.AddItem(T("Otra plataforma…", "Other platform…"), RomPlatforms.All.Count);
+            _content.AddChild(platformChoice);
+        }
+        var platform = source == GameSource.Windows ? null
+            : AddTextField(source == GameSource.Rom ? T("Nombre de la plataforma", "Platform name") : T("Plataforma", "Platform"), maxLength: 160);
+        if (platform is not null)
+            platform.Name = "ImportPlatformName";
+        var searched = new Label { Name = "ImportSearchedFiles", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        if (source == GameSource.Rom)
+            _content.AddChild(searched);
         var title = folder ? null : AddTextField(T("Título (opcional)", "Title (optional)"), maxLength: 160);
         var edition = folder ? null : AddTextField(T("Edición (opcional)", "Edition (optional)"), maxLength: 160);
         LineEdit? extensions = null;
@@ -321,8 +344,36 @@ public partial class ProfilesScreen
         if (folder)
         {
             extensions = AddTextField(T("Extensiones separadas por comas", "Comma-separated extensions"), "nes,sfc,gba,iso,chd");
+            extensions.Name = "ImportExtensions";
             recursive = new CheckBox { Text = T("Incluir subcarpetas", "Include subfolders") };
             _content.AddChild(recursive);
+        }
+        if (platformChoice is not null)
+        {
+            platformChoice.ItemSelected += _ => ShowPlatformFields();
+            ShowPlatformFields();
+        }
+
+        RomPlatform? SelectedRomPlatform()
+        {
+            int selected = platformChoice?.GetSelectedId() ?? -1;
+            return selected >= 0 && selected < RomPlatforms.All.Count ? RomPlatforms.All[selected] : null;
+        }
+
+        void ShowPlatformFields()
+        {
+            var known = SelectedRomPlatform();
+            SetFieldVisible(platform!, known is null);
+            if (extensions is not null)
+                SetFieldVisible(extensions, known is null);
+            searched.Visible = known is not null;
+            if (known is not null)
+                searched.Text = folder
+                    ? T($"Se buscarán: {known.Describe()}", $"Files searched: {known.Describe()}")
+                    : T($"Archivos de juego: {known.Describe()}", $"Game files: {known.Describe()}");
+            // PS3 and PS4 games are folders: their EBOOT.BIN is always below the folder chosen.
+            if (known is { FileNames.Count: > 0 } && recursive is not null)
+                recursive.ButtonPressed = true;
         }
 
         var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
@@ -333,18 +384,20 @@ public partial class ProfilesScreen
         submit.Pressed += async () =>
         {
             string value = location.Text;
-            string platformValue = platform?.Text ?? "Windows";
+            var known = SelectedRomPlatform();
+            string platformValue = known?.Name ?? platform?.Text ?? "Windows";
             string extensionValue = extensions?.Text ?? "";
             bool recurse = recursive?.ButtonPressed == true;
-            var entry = new GameImport(source, value, platformValue, edition?.Text ?? "", title?.Text);
+            string? titleValue = string.IsNullOrWhiteSpace(title?.Text) && known is not null ? known.TitleFor(value.Trim().Trim('"')) : title?.Text;
+            var entry = new GameImport(source, value, platformValue, edition?.Text ?? "", titleValue);
             submit.Disabled = back.Disabled = true;
             _back = null;
             status.Text = T("Importando…", "Importing…");
             try
             {
-                ImportResult result = await Task.Run(() => folder
-                    ? _library.ScanRomFolder(value, platformValue, extensionValue, recurse)
-                    : _library.Import(entry));
+                ImportResult result = await Task.Run(() => !folder ? _library.Import(entry)
+                    : known is not null ? _library.ScanRomFolder(value, known, recurse)
+                    : _library.ScanRomFolder(value, platformValue, extensionValue, recurse));
                 status.Text = result.Added == 0 && result.AlreadyPresent == 0
                     ? T("No se encontraron archivos con esas extensiones.", "No files matched those extensions.")
                     : T($"Añadidos: {result.Added}. Ya en biblioteca: {result.AlreadyPresent}.",
@@ -416,6 +469,16 @@ public partial class ProfilesScreen
         row.AddChild(TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish));
         parent.AddChild(row);
         return field;
+    }
+
+    /// <summary>Shows or hides a field made by <see cref="AddTextField"/> together with its caption.</summary>
+    private static void SetFieldVisible(LineEdit field, bool visible)
+    {
+        if (field.GetParent() is not Control row)
+            return;
+        row.Visible = visible;
+        if (row.GetIndex() > 0 && row.GetParent()?.GetChild(row.GetIndex() - 1) is Label caption)
+            caption.Visible = visible;
     }
 
     /// <summary>R18: the launcher's own file browser, in place of Godot's file dialog (P-R12-01).</summary>

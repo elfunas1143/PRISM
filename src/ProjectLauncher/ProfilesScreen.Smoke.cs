@@ -5685,6 +5685,17 @@ public partial class ProfilesScreen
             await MenuTo("UniversalUser", "SettingsEmulators");
             await FocusAndConfirm("Añadir emulador", "Add emulator");
             LineEdit Field(string name) => FindChildrenIn<LineEdit>(SmokeScreen).Single(field => field.Name == name);
+            // A ready-made profile fills the name, the arguments and its consoles; only the executable is left.
+            var profileChoice = FindChildrenIn<OptionButton>(SmokeScreen).Single(choice => choice.Name == "EmulatorProfile");
+            int dolphin = RomPlatforms.Presets.ToList().FindIndex(preset => preset.Key == "dolphin") + 1;
+            profileChoice.Select(profileChoice.GetItemIndex(dolphin));
+            profileChoice.EmitSignal(OptionButton.SignalName.ItemSelected, profileChoice.Selected);
+            OptionButton PlatformRow(string platform) => FindChildrenIn<OptionButton>(SmokeScreen).Single(choice => choice.TooltipText == platform);
+            Require(profileChoice.HasFocus() && Field("EmulatorName").Text == "Dolphin" && Field("EmulatorArguments").Text == "-b -e \"{rom}\""
+                && PlatformRow("GameCube").GetSelectedId() == 2 && PlatformRow("Wii").GetSelectedId() == 2 && PlatformRow("Fixture console").GetSelectedId() == 0,
+                "an emulator profile fills its name, arguments and consoles");
+            PlatformRow("GameCube").Select(0);
+            PlatformRow("Wii").Select(0);
             Field("EmulatorName").Text = "Fixture emulator";
             Field("EmulatorExecutable").Text = Path.Combine(emulatorFolder, "missing.exe");
             Field("EmulatorArguments").Text = "/c if exist {rom} (exit 0) else (exit 3)";
@@ -5723,6 +5734,33 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(_database.Emulators.GetGameArguments(game.Id, emulator!.Id) == "/c exit 0" && _database.Emulators.GetGameEmulator(game.Id) is null,
                 "the controller saves custom arguments for this game and keeps the platform default");
+
+            // The ROM folder import offers the consoles with a 3D case and searches each one's own files.
+            string discs = Path.Combine(directory, "Emulator discs");
+            Directory.CreateDirectory(discs);
+            File.WriteAllText(Path.Combine(discs, "Fixture Disc (USA).cue"), "Synthetic cue.");
+            File.WriteAllText(Path.Combine(discs, "Fixture Disc (USA).bin"), "Synthetic track.");
+            ShowImport(GameSource.Rom, () => ShowEmulators(active), folder: true);
+            await Frame();
+            var importPlatform = FindChildrenIn<OptionButton>(_content).Single(choice => choice.Name == "ImportPlatform");
+            Control FieldRow(string name) => (Control)Field(name).GetParent();
+            Require(importPlatform.ItemCount == RomPlatforms.All.Count + 1 && importPlatform.GetItemText(0) == "PlayStation"
+                && !FieldRow("ImportPlatformName").Visible && !FieldRow("ImportExtensions").Visible
+                && FindChildrenIn<Label>(_content).Single(label => label.Name == "ImportSearchedFiles").Text.Contains(".cue"),
+                "the ROM folder import offers the case consoles with their own files");
+            importPlatform.Select(RomPlatforms.All.Count);
+            importPlatform.EmitSignal(OptionButton.SignalName.ItemSelected, importPlatform.Selected);
+            Require(FieldRow("ImportPlatformName").Visible && FieldRow("ImportExtensions").Visible, "«Other platform» keeps the free name and extensions");
+            importPlatform.Select(0);
+            importPlatform.EmitSignal(OptionButton.SignalName.ItemSelected, importPlatform.Selected);
+            FindChildrenIn<LineEdit>(_content).First().Text = discs;
+            await FocusAndConfirm("Importar", "Import");
+            for (int wait = 0; wait < 100 && _library.ListPage("Fixture Disc").Entries.Count == 0; wait++)
+                await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+            await Frame();
+            var disc = _library.ListPage("Fixture Disc").Entries.SingleOrDefault();
+            Require(disc is { Platform: "PlayStation" }, "the ROM folder import finds the console's games by its extensions");
+            _library.Remove(disc!.Id);
         }
 
         // F12-05: every focusable control a screen reader can reach has a name, in the three interfaces, the music

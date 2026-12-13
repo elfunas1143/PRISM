@@ -56,6 +56,19 @@ public partial class ProfilesScreen
         ClearScreen();
         _back = () => ShowEmulators(active);
         AddHeading(existing is null ? T("Añadir emulador", "Add emulator") : T("Editar emulador", "Edit emulator"));
+        // Ready-made profiles for the main emulator of each console with a 3D case: they fill the name, the arguments
+        // and the platforms, so only the executable is left to choose.
+        _content.AddChild(new Label { Text = T("Perfil", "Profile") });
+        var profile = new OptionButton { Name = "EmulatorProfile", AccessibilityName = T("Perfil del emulador", "Emulator profile") };
+        profile.AddItem(T("Personalizado", "Custom"), 0);
+        for (int index = 0; index < RomPlatforms.Presets.Count; index++)
+        {
+            var preset = RomPlatforms.Presets[index];
+            profile.AddItem($"{preset.Name} · {string.Join(", ", preset.Platforms)}", index + 1);
+        }
+        _content.AddChild(profile);
+        var hint = new Label { Name = "EmulatorProfileHint", AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
+        _content.AddChild(hint);
         var name = AddTextField(T("Nombre", "Name"), existing?.Name ?? "", 80);
         name.Name = "EmulatorName";
         var executable = AddTextField(T("Ejecutable del emulador (.exe)", "Emulator executable (.exe)"), existing?.Executable ?? "");
@@ -72,6 +85,11 @@ public partial class ProfilesScreen
 
         _content.AddChild(new Label { Text = T("Plataformas", "Platforms") });
         var known = _library.ListPlatforms().Where(platform => !platform.Equals("Windows", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var console in RomPlatforms.All)
+        {
+            if (!known.Any(item => LibraryStoreKey(item) == LibraryStoreKey(console.Name)))
+                known.Add(console.Name);
+        }
         foreach (var platform in existing?.Platforms ?? [])
         {
             if (!known.Any(item => LibraryStoreKey(item) == LibraryStoreKey(platform.Platform)))
@@ -94,6 +112,28 @@ public partial class ProfilesScreen
         }
         var extra = AddTextField(T("Otras plataformas, separadas por comas", "Other platforms, comma-separated"), "", 500);
         extra.Name = "EmulatorExtraPlatforms";
+        profile.ItemSelected += _ => ApplyProfile();
+
+        void ApplyProfile()
+        {
+            int selected = profile.GetSelectedId() - 1;
+            hint.Visible = selected >= 0;
+            if (selected < 0)
+                return;
+            var preset = RomPlatforms.Presets[selected];
+            name.Text = preset.Name;
+            arguments.Text = preset.Arguments;
+            hint.Text = T($"Ahora elige su ejecutable ({preset.Executable}) con «Explorar…».",
+                $"Now choose its executable ({preset.Executable}) with Browse….");
+            // The profile's consoles become this emulator's; it is their default unless another emulator already is.
+            var others = _database.Emulators.List().Where(item => item.Id != existing?.Id).ToArray();
+            foreach (var (platform, choice) in choices)
+            {
+                bool used = preset.Platforms.Any(item => LibraryStoreKey(item) == LibraryStoreKey(platform));
+                bool taken = others.Any(item => item.Platforms.Any(entry => entry.IsDefault && LibraryStoreKey(entry.Platform) == LibraryStoreKey(platform)));
+                choice.Select(!used ? PlatformUnused : taken ? PlatformUsed : PlatformDefault);
+            }
+        }
         var status = new Label { Name = "EmulatorStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         _content.AddChild(status);
 
@@ -145,7 +185,10 @@ public partial class ProfilesScreen
                 }));
         }
         AddButton(T("Cancelar", "Cancel"), () => ShowEmulators(active));
-        name.GrabFocus();
+        if (existing is null)
+            profile.GrabFocus();
+        else
+            name.GrabFocus();
     }
 
     private void ShowGameEmulator(GameEntry game, Button opener, Label summary)

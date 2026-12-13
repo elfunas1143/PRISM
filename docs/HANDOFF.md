@@ -2,28 +2,19 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-13): correcciones del arte musical, la tornamesa y el foco.**
-  - **Calidad del arte:** el tamaño real de cada imagen se lee de su cabecera con una petición parcial (`MusicImageSize`, en `MusicArtwork.cs`). Las que tienen el lado corto por debajo de 500 px se descartan, con el estado `LowQuality`. La búsqueda automática vuelve a medir tras descargar y prueba otra imagen si la descargada es pequeña.
-  - **Portadas en la contraportada:** la pestaña Contraportada muestra también las portadas (`ArtworkCandidate.OfferedFront`), al final y marcadas «portada». Nunca se aplican solas.
-  - **Tornamesa:**
-    - Hay botones nuevos: Aleatorio, Repetir el álbum y Repetir la canción.
-    - Con teclado o mando, derecha desde las canciones va a los controles, Confirmar los pulsa, arriba y abajo cambian el volumen y Atrás vuelve a las canciones.
-    - La canción de un álbum nuevo no se oye hasta que baja la aguja (`LauncherMusic.HoldForNeedle`/`ReleaseNeedle`, con un tope de 5–6 s).
-    - Confirmar sobre la funda del álbum que ya suena solo sube a la tornamesa.
-  - **Foco:** mientras el lanzador no tiene el foco, ignora el mando y no repite una dirección mantenida (`ProfilesScreen.ControllerHeldBack`). La regresión con mando queda exenta.
+- **Última tarea (2026-12-13): plataformas de ROM y perfiles de emulador.**
+  - `RomPlatforms.cs` (núcleo): las 14 consolas con caja 3D que se emulan desde un archivo, con sus extensiones (o `EBOOT.BIN` para PS3 y PS4, cuyo título sale de la carpeta del juego), y 14 perfiles de emulador con sus argumentos.
+  - Importar ROM o carpeta de ROM (`ProfilesScreen.Library.cs`): lista de consolas; «Otra plataforma…» conserva el nombre y las extensiones libres. `LibraryStore.ScanRomFolder(folder, RomPlatform, recurse)` busca los archivos de la consola.
+  - Editor de emuladores (`ProfilesScreen.Emulators.cs`): selector «Perfil» que rellena nombre, argumentos y consolas; solo falta el ejecutable.
+  - PS5, Xbox One, Xbox Series y PS Vita quedan fuera de la lista (sin emulador que abra un archivo de juego).
+  - Los argumentos siguen la línea de órdenes conocida de cada emulador; no se han probado con los emuladores reales instalados.
 - **Estado:** etapa de revisión y correcciones.
-- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-9df4f972/ProjectLauncher.exe`.
+- **Cambios sin terminar:** ninguno. Portable sin regenerar desde `build/portable-9df4f972`.
 - **Bloqueos:**
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - Unitarias de arte musical, gestor, música y Librero: 76 de 76.
-  - Reales (`ProvidersLive.ps1 -Filter MusicArtworkLiveTests`), ya con la medición de tamaño contra los servidores reales: 10 de 10, en 8 min 43 s.
-  - La regresión con mando pasa. Comprueba:
-    - los nuevos controles y su navegación;
-    - la espera de la aguja;
-    - el álbum que ya suena;
-    - las portadas en la contraportada.
-  - El foco con un juego real no se puede automatizar; queda por comprobar a mano.
+  - `EmulatorTests` y `LibraryStoreTests`: 14 de 14.
+  - La regresión con mando pasa, con la comprobación nueva del perfil de emulador y de la importación de carpeta por consola.
   - Siguen el fallo conocido de `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform` y el cierre `0xC0000409` del controlador AMD.
 - **Siguiente tarea:** esperar los errores o cambios que comunique el usuario.
