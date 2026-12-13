@@ -244,9 +244,9 @@ public partial class ProfilesScreen
             tabActions.Clear();
             if (album is not null)
             {
-                // A record: its front and back, the label of the record and the art of its CD.
+                // A record: its front and back and the art of its CD (instrucción del usuario, 2026-12-12: sin etiqueta del vinilo).
                 foreach (var (art, name) in new[] { (MusicArt.Cover, T("Portada", "Front cover")), (MusicArt.Back, T("Contraportada", "Back cover")),
-                    (MusicArt.Vinyl, T("Etiqueta del vinilo", "Record label")), (MusicArt.Cd, T("Arte del CD", "CD art")) })
+                    (MusicArt.Cd, T("Arte del CD", "CD art")) })
                 {
                     var target = AlbumTarget(album, art);
                     AddTab($"ResourceTabAlbum{art}", name, target.Current(), () => ShowResourceTab(AlbumTarget(album, art)), null);

@@ -4189,6 +4189,12 @@ public partial class ProfilesScreen
             Require(Title().Text == quest.Title && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{quest.Id}")
                 && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{lights.Id}"),
                 "right from the end of a shelf reaches the soundtracks compartment of the record cabinet");
+            // 2026-12-12: the panel's buttons are for keyboard and mouse only, and the records have no Videos button.
+            var panelButtons = FindChildrenIn<MarginContainer>(info).Single(holder => holder.Name == "ShelfActions");
+            Require(!panelButtons.Visible && !InfoButton("ShelfVideos").Visible, "with a controller the panel shows no buttons, and a record has no Videos");
+            SetInputKind(InputKind.Keyboard);
+            Require(panelButtons.Visible && !InfoButton("ShelfVideos").Visible, "with keyboard and mouse the buttons return, still without Videos");
+            SetInputKind(InputKind.Controller, device);
             var sleeve = FindChildrenIn<MeshInstance3D>(browser).Single(node => node.Name == $"ShelfSleeve{quest.Id}");
             Require(((BoxMesh)sleeve.Mesh).Size.Y is > 3.13f and < 3.15f, "sleeves keep the real 314 mm size of a 12-inch record");
             await Tap(JoyButton.DpadDown);
@@ -4271,9 +4277,10 @@ public partial class ProfilesScreen
             FindChildrenIn<UniversalRow>(vinylOptions).Single(row => row.Name == "VinylOptionsImages").EmitSignal(BaseButton.SignalName.Pressed);
             await Frame();
             var albumImages = AllPopups().Single(popup => popup.Name == "ResourceManager" && popup.Visible);
-            Require(FindChildrenIn<Button>(albumImages).Count(tab => tab.Name.ToString().StartsWith("ResourceTabAlbum")) == 4
+            Require(FindChildrenIn<Button>(albumImages).Count(tab => tab.Name.ToString().StartsWith("ResourceTabAlbum")) == 3
+                && !FindChildrenIn<Button>(albumImages).Any(tab => tab.Name == "ResourceTabAlbumVinyl")
                 && FindChildrenIn<Label>(albumImages).Any(label => label.Name == "ResourceTitle" && label.Text == lights.Title),
-                "the record's options open its images: front, back, label and CD art");
+                "the record's options open its images: front, back and CD art, without the record label");
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(albumImages) || !albumImages.Visible, "Back closes the record's images");
             await Frame();

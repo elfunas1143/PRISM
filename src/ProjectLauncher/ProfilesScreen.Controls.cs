@@ -243,6 +243,9 @@ public partial class ProfilesScreen
         RouteInterfaceSound(input);
     }
 
+    /// <summary>Raised when the input changes between controller and keyboard or mouse.</summary>
+    private event Action? InputKindChanged;
+
     private void SetInputKind(InputKind kind, int controller = -1)
     {
         if (_lastInput == kind && (kind != InputKind.Controller || _lastController == controller))
@@ -258,6 +261,8 @@ public partial class ProfilesScreen
             Input.MouseMode = kind == InputKind.Controller ? Input.MouseModeEnum.Hidden : Input.MouseModeEnum.Visible;
         }
         RefreshInputHints();
+        if (cursorChanged)
+            InputKindChanged?.Invoke();
     }
 
     private void ControllerConnectionChanged(long device, bool connected)

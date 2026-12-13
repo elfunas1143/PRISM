@@ -164,7 +164,8 @@ public sealed class ResourceManagerTests : IDisposable
             if (url.Contains("musicbrainz.org/ws/2/release"))
                 return Json("""{"releases":[{"id":"79041715-52a4-46a8-b061-06d371a49337","score":100,"title":"Hades: Original Soundtrack"},{"id":"00000000-0000-0000-0000-000000000001","score":20,"title":"Other"}]}""");
             if (url.Contains("coverartarchive.org/release/79041715"))
-                return Json("""{"images":[{"front":true,"back":false,"image":"https://coverartarchive.org/release/x/1.jpg","thumbnails":{"500":"https://coverartarchive.org/release/x/1-500.jpg","1200":"https://coverartarchive.org/release/x/1-1200.jpg"}},{"front":false,"back":true,"image":"https://coverartarchive.org/release/x/2.jpg","thumbnails":{}}]}""");
+                // Like the real archive, the links come as http:// (the back one only with "large" and "small").
+                return Json("""{"images":[{"front":true,"back":false,"image":"http://coverartarchive.org/release/x/1.jpg","thumbnails":{"500":"http://coverartarchive.org/release/x/1-500.jpg","1200":"http://coverartarchive.org/release/x/1-1200.jpg"}},{"front":false,"back":true,"image":"http://coverartarchive.org/release/x/2.jpg","thumbnails":{"large":"http://coverartarchive.org/release/x/2-500.jpg"}},{"front":true,"back":false,"image":"http://evil.example/3.jpg","thumbnails":{}}]}""");
             return (HttpStatusCode.NotFound, new StringContent(""));
         }));
         // The web search has its own test (it would reach Bing here).
@@ -197,10 +198,12 @@ public sealed class ResourceManagerTests : IDisposable
         var album = await ArtworkProviders.SearchAsync(client, providers, query, ArtworkRequest.ForAlbum(MusicArt.Cover),
             id => id == "discogs" ? "token" : null);
         Assert.Equal(["musicbrainz", "discogs"], album.Candidates.Select(item => item.Provider).ToArray());
-        Assert.EndsWith("1-1200.jpg", album.Candidates[0].Image.AbsoluteUri);
+        Assert.Equal("https://coverartarchive.org/release/x/1-1200.jpg", album.Candidates[0].Image.AbsoluteUri);
         Assert.Equal("Discogs token=token", requests.Last().Headers.Authorization!.ToString());
         var back = await ArtworkProviders.SearchAsync(client, providers, query, ArtworkRequest.ForAlbum(MusicArt.Back), _ => null);
-        Assert.EndsWith("2.jpg", Assert.Single(back.Candidates).Image.AbsoluteUri);
+        var backCover = Assert.Single(back.Candidates);
+        Assert.Equal(("https://coverartarchive.org/release/x/2.jpg", "https://coverartarchive.org/release/x/2-500.jpg"),
+            (backCover.Image.AbsoluteUri, backCover.Thumbnail.AbsoluteUri));
 
         // A provider that refuses the key says so instead of failing silently.
         using var refusing = new HttpClient(new Routes(_ => (HttpStatusCode.Unauthorized, new StringContent("{}"))));

@@ -401,9 +401,10 @@ internal sealed class MusicBrainzProvider : IArtworkProvider
                 bool back = image.TryGetProperty("back", out var isBack) && isBack.ValueKind == JsonValueKind.True;
                 if (request.Music == MusicArt.Cover ? !front : !back)
                     continue;
+                // The archive answers with http:// links (2026-12-12); its own host serves the same files over https.
                 var thumbnails = image.TryGetProperty("thumbnails", out var sizes) ? sizes : default;
-                var full = ArtworkProviders.Https(ArtworkProviders.Text(thumbnails, "1200")) ?? ArtworkProviders.Https(ArtworkProviders.Text(image, "image"));
-                var thumb = ArtworkProviders.Https(ArtworkProviders.Text(thumbnails, "500")) ?? full;
+                var full = Secure(ArtworkProviders.Text(thumbnails, "1200")) ?? Secure(ArtworkProviders.Text(image, "image"));
+                var thumb = Secure(ArtworkProviders.Text(thumbnails, "500")) ?? Secure(ArtworkProviders.Text(thumbnails, "large")) ?? full;
                 if (full is null || thumb is null)
                     continue;
                 candidates.Add(new ArtworkCandidate(Id, title, thumb, full, 0, 0,
@@ -415,16 +416,32 @@ internal sealed class MusicBrainzProvider : IArtworkProvider
 
     private static string Escape(string text) => text.Replace("\\", " ").Replace("\"", " ").Trim();
 
+    /// <summary>An archive link as https: http:// links of the archive itself are upgraded, any other stays refused.</summary>
+    internal static Uri? Secure(string text)
+    {
+        if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp && uri.UserInfo.Length == 0
+            && (uri.IdnHost.Equals("coverartarchive.org", StringComparison.OrdinalIgnoreCase)
+                || uri.IdnHost.Equals("archive.org", StringComparison.OrdinalIgnoreCase)
+                || uri.IdnHost.EndsWith(".archive.org", StringComparison.OrdinalIgnoreCase)))
+            text = new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri.AbsoluteUri;
+        return ArtworkProviders.Https(text);
+    }
+
     private static async Task<T> Polite<T>(Func<Task<T>> work, CancellationToken cancellation)
     {
         await Gate.WaitAsync(cancellation).ConfigureAwait(false);
         try
         {
-            var wait = _last + TimeSpan.FromSeconds(1.1) - DateTimeOffset.UtcNow;
-            if (wait > TimeSpan.Zero)
-                await Task.Delay(wait, cancellation).ConfigureAwait(false);
-            try { return await work().ConfigureAwait(false); }
-            finally { _last = DateTimeOffset.UtcNow; }
+            // MusicBrainz often answers "busy" (503) for a moment: up to three tries before giving up.
+            for (int attempt = 1; ; attempt++)
+            {
+                var wait = _last + TimeSpan.FromSeconds(attempt == 1 ? 1.1 : 2.0 * attempt) - DateTimeOffset.UtcNow;
+                if (wait > TimeSpan.Zero)
+                    await Task.Delay(wait, cancellation).ConfigureAwait(false);
+                try { return await work().ConfigureAwait(false); }
+                catch (MetadataThrottledException) when (attempt < 3) { }
+                finally { _last = DateTimeOffset.UtcNow; }
+            }
         }
         finally { Gate.Release(); }
     }

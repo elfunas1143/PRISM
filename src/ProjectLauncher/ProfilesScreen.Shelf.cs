@@ -186,7 +186,10 @@ public partial class ProfilesScreen
         info.AddChild(platformLabel);
         info.AddChild(facts);
         var actions = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        info.AddChild(actions);
+        // 2026-12-12: the buttons are for the keyboard and mouse; with a controller the hints say what each button does.
+        var actionsHolder = new MarginContainer { Name = "ShelfActions", MouseFilter = MouseFilterEnum.Ignore, Visible = _lastInput != InputKind.Controller };
+        actionsHolder.AddChild(actions);
+        info.AddChild(actionsHolder);
         var playButton = new Button { Name = "ShelfPlay", Text = T("Jugar", "Play"), FocusMode = FocusModeEnum.None };
         var inspectButton = new Button { Name = "ShelfInspect", Text = T("Inspeccionar caja", "Inspect box"), FocusMode = FocusModeEnum.None };
         var videosButton = new Button { Name = "ShelfVideos", Text = T("Vídeos", "Videos"), FocusMode = FocusModeEnum.None };
@@ -271,6 +274,15 @@ public partial class ProfilesScreen
 
         Load();
         SelectInitial();
+        void InputKindSwitched()
+        {
+            if (!IsInstanceValid(actionsHolder))
+                return;
+            actionsHolder.Visible = _lastInput != InputKind.Controller;
+            Render();
+        }
+        InputKindChanged += InputKindSwitched;
+        actionsHolder.TreeExiting += () => InputKindChanged -= InputKindSwitched;
         // A click on a song plays it (or pauses it when it is the one playing).
         trackList.ItemClicked += (index, _, button) =>
         {
@@ -1094,6 +1106,8 @@ public partial class ProfilesScreen
             }
             inspectButton.Text = T("Inspeccionar vinilo", "Inspect record");
             inspectButton.Disabled = album is null;
+            // The records have no videos: that button belongs to the games.
+            videosButton.Visible = false;
             panel.ResetSize();
             Vector2 anchor = Project(records.Anchor()) + new Vector2(18, -panel.Size.Y / 2);
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
