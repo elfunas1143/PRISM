@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -112,8 +113,8 @@ public static class ArtworkProviders
             "API v2 with a free personal key (SteamGridDB account → Preferences → API). Without a key it answers \"Authentication Required\".",
             new Uri("https://www.steamgriddb.com/api/v2")),
         new("musicbrainz", "MusicBrainz y Cover Art Archive", ProviderDecision.Integrated,
-            "API pública sin clave (una consulta por segundo). Portadas y contraportadas de las bandas sonoras.",
-            "Public API without a key (one request per second). Fronts and backs of soundtrack albums.", new Uri("https://musicbrainz.org/doc/MusicBrainz_API")),
+            "API pública sin clave (una consulta por segundo). Portadas, contraportadas y arte del vinilo.",
+            "Public API without a key (one request per second). Front covers, back covers and vinyl record art.", new Uri("https://musicbrainz.org/doc/MusicBrainz_API")),
         new("discogs", "Discogs", ProviderDecision.IntegratedWithCredential,
             "La búsqueda exige un token personal (cuenta de Discogs → Ajustes → Desarrolladores). Sin él responde 401.",
             "Search needs a personal token (Discogs account → Settings → Developers). Without one it answers 401.",
@@ -177,14 +178,14 @@ public static class ArtworkProviders
                 }
                 continue;
             }
-            string? secret = provider.Access == ProviderAccess.Credential ? credential(provider.Id) : null;
-            if (provider.Access == ProviderAccess.Credential && string.IsNullOrWhiteSpace(secret))
-            {
-                outcomes.Add(new(provider.Id, ProviderOutcomeKind.NeedsCredential, 0));
-                continue;
-            }
             try
             {
+                string? secret = provider.Access == ProviderAccess.Credential ? credential(provider.Id) : null;
+                if (provider.Access == ProviderAccess.Credential && string.IsNullOrWhiteSpace(secret))
+                {
+                    outcomes.Add(new(provider.Id, ProviderOutcomeKind.NeedsCredential, 0));
+                    continue;
+                }
                 var found = await provider.SearchAsync(client, query, request, secret, cancellation).ConfigureAwait(false);
                 found = found.Where(item => provider.Serves(item.Image) && provider.Serves(item.Thumbnail) && Fits(request, item)).Take(40).ToArray();
                 candidates.AddRange(found);
@@ -192,8 +193,8 @@ public static class ArtworkProviders
             }
             catch (UnauthorizedAccessException) { outcomes.Add(new(provider.Id, ProviderOutcomeKind.Rejected, 0)); }
             catch (MetadataThrottledException) { outcomes.Add(new(provider.Id, ProviderOutcomeKind.Throttled, 0)); }
-            catch (Exception error) when (error is HttpRequestException or InvalidDataException or JsonException
-                or TaskCanceledException or ArgumentException && !cancellation.IsCancellationRequested)
+            catch (Exception error) when (!cancellation.IsCancellationRequested && error is (HttpRequestException or IOException
+                or InvalidDataException or JsonException or OperationCanceledException or ArgumentException))
             {
                 outcomes.Add(new(provider.Id, ProviderOutcomeKind.Failed, 0));
             }
@@ -270,7 +271,8 @@ public static class ArtworkProviders
             ? value.GetString()! : "";
 
     internal static int Number(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && value.TryGetInt32(out int number) ? number : 0;
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value)
+            && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int number) ? number : 0;
 
     public static Uri? Https(string text) =>
         Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 ? uri : null;
@@ -363,7 +365,7 @@ internal sealed class SteamGridDbProvider : IArtworkProvider
 
 /// <summary>
 /// MusicBrainz (https://musicbrainz.org/doc/MusicBrainz_API) finds the soundtrack's releases and the Cover Art Archive
-/// (https://coverartarchive.org) gives their fronts and backs. No key; MusicBrainz allows one request per second.
+/// (https://coverartarchive.org) gives their artwork. MusicBrainz allows one request per second.
 /// </summary>
 internal sealed class MusicBrainzProvider : IArtworkProvider
 {
@@ -372,47 +374,101 @@ internal sealed class MusicBrainzProvider : IArtworkProvider
     public string Id => "musicbrainz";
     public string Name => "MusicBrainz · Cover Art Archive";
     public ProviderAccess Access => ProviderAccess.Open;
-    public bool Supports(ArtworkRequest request) => request.Music is MusicArt.Cover or MusicArt.Back;
+    public bool Supports(ArtworkRequest request) => request.Music is MusicArt.Cover or MusicArt.Back or MusicArt.Vinyl;
     public bool Serves(Uri image) => ArtworkProviders.HostIs(image, "coverartarchive.org", "archive.org")
         || (image.Scheme == Uri.UriSchemeHttps && image.IsDefaultPort && image.IdnHost.EndsWith(".archive.org", StringComparison.OrdinalIgnoreCase));
 
     public async Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
         string? credential, CancellationToken cancellation)
     {
-        string terms = $"release:\"{Escape(query.Title)}\"" + (query.Artist.Length > 0 ? $" AND artist:\"{Escape(query.Artist)}\"" : "");
-        using var releases = await Polite(() => ArtworkProviders.GetJsonAsync(client,
-            "https://musicbrainz.org/ws/2/release/?fmt=json&limit=6&query=" + Uri.EscapeDataString(terms), cancellation), cancellation).ConfigureAwait(false);
-        if (!releases.RootElement.TryGetProperty("releases", out var list) || list.ValueKind != JsonValueKind.Array)
-            return [];
+        string title = $"release:\"{Escape(query.Title)}\"";
+        string artist = Escape(query.Artist);
+        string format = request.Music == MusicArt.Vinyl ? " AND format:(vinyl OR 7vinyl OR 10vinyl OR 12vinyl OR quadvinyl)" : "";
+        var releases = await FindReleases(title + (artist.Length == 0 ? "" : $" AND artist:\"{artist}\"") + format).ConfigureAwait(false);
+        if (releases.Length == 0 && artist.Length > 0)
+            releases = await FindReleases(title + format).ConfigureAwait(false);
+
         var candidates = new List<ArtworkCandidate>();
-        foreach (var release in list.EnumerateArray().Where(item => ArtworkProviders.Number(item, "score") >= 70).Take(4))
+        ExceptionDispatchInfo? failed = null;
+        var seen = new HashSet<Uri>();
+        foreach (var release in releases)
+            await AddImages("release", release.Id, release.Title).ConfigureAwait(false);
+        if (candidates.Count == 0 && request.Music == MusicArt.Cover)
         {
-            string id = ArtworkProviders.Text(release, "id");
-            if (!Guid.TryParse(id, out _))
-                continue;
-            string title = ArtworkProviders.Text(release, "title");
-            using var art = await Polite(() => ArtworkProviders.GetJsonAsync(client, $"https://coverartarchive.org/release/{id}", cancellation),
-                cancellation).ConfigureAwait(false);
-            if (!art.RootElement.TryGetProperty("images", out var images) || images.ValueKind != JsonValueKind.Array)
-                continue;
-            foreach (var image in images.EnumerateArray())
+            foreach (var group in releases.Where(release => Guid.TryParse(release.Group, out _)).DistinctBy(release => release.Group))
             {
-                bool front = image.TryGetProperty("front", out var isFront) && isFront.ValueKind == JsonValueKind.True;
-                bool back = image.TryGetProperty("back", out var isBack) && isBack.ValueKind == JsonValueKind.True;
-                if (request.Music == MusicArt.Cover ? !front : !back)
-                    continue;
-                // The archive answers with http:// links (2026-12-12); its own host serves the same files over https.
-                var thumbnails = image.TryGetProperty("thumbnails", out var sizes) ? sizes : default;
-                var full = Secure(ArtworkProviders.Text(thumbnails, "1200")) ?? Secure(ArtworkProviders.Text(image, "image"));
-                var thumb = Secure(ArtworkProviders.Text(thumbnails, "500")) ?? Secure(ArtworkProviders.Text(thumbnails, "large")) ?? full;
-                if (full is null || thumb is null)
-                    continue;
-                candidates.Add(new ArtworkCandidate(Id, title, thumb, full, 0, 0,
-                    "Cover Art Archive: derechos de sus titulares · rights of their owners", new Uri($"https://musicbrainz.org/release/{id}")));
+                await AddImages("release-group", group.Group, group.Title).ConfigureAwait(false);
+                if (candidates.Count > 0)
+                    break;
             }
         }
+        if (candidates.Count == 0)
+            failed?.Throw();
         return candidates;
+
+        async Task<(string Id, string Title, string Group)[]> FindReleases(string terms)
+        {
+            using var document = await Polite(() => ArtworkProviders.GetJsonAsync(client,
+                "https://musicbrainz.org/ws/2/release/?fmt=json&limit=6&query=" + Uri.EscapeDataString(terms), cancellation),
+                cancellation).ConfigureAwait(false);
+            return Array(document.RootElement, "releases")
+                .Where(release => ArtworkProviders.Number(release, "score") >= 70
+                    && Guid.TryParse(ArtworkProviders.Text(release, "id"), out _)
+                    // In a mixed CD/vinyl edition, the archive's "Medium" tag does not identify which disc is pictured.
+                    && (request.Music != MusicArt.Vinyl || IsVinylEdition(release)))
+                .Take(4)
+                .Select(release => (ArtworkProviders.Text(release, "id"), ArtworkProviders.Text(release, "title"),
+                    release.TryGetProperty("release-group", out var group) ? ArtworkProviders.Text(group, "id") : ""))
+                .ToArray();
+        }
+
+        async Task AddImages(string scope, string id, string editionTitle)
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            deadline.CancelAfter(TimeSpan.FromSeconds(6));
+            try
+            {
+                using var art = await ArtworkProviders.GetJsonAsync(client, $"https://coverartarchive.org/{scope}/{id}",
+                    deadline.Token).ConfigureAwait(false);
+                foreach (var image in Array(art.RootElement, "images").Where(MatchesPart))
+                {
+                    // The archive publishes http:// links for images it can serve over https.
+                    var thumbnails = image.TryGetProperty("thumbnails", out var sizes) ? sizes : default;
+                    var full = Secure(ArtworkProviders.Text(thumbnails, "1200")) ?? Secure(ArtworkProviders.Text(image, "image"));
+                    var thumb = Secure(ArtworkProviders.Text(thumbnails, "500")) ?? Secure(ArtworkProviders.Text(thumbnails, "large")) ?? full;
+                    if (full is null || thumb is null || !Serves(full) || !Serves(thumb) || !seen.Add(full))
+                        continue;
+                    candidates.Add(new ArtworkCandidate(Id, editionTitle, thumb, full, 0, 0,
+                        "Cover Art Archive: derechos de sus titulares · rights of their owners", new Uri($"https://musicbrainz.org/{scope}/{id}")));
+                }
+            }
+            catch (Exception error) when (!cancellation.IsCancellationRequested && error is (HttpRequestException or IOException
+                or InvalidDataException or JsonException or UnauthorizedAccessException or MetadataThrottledException or OperationCanceledException))
+            {
+                failed ??= ExceptionDispatchInfo.Capture(error is OperationCanceledException
+                    ? new HttpRequestException("Cover Art Archive did not respond in time.", error) : error);
+            }
+        }
+
+        bool MatchesPart(JsonElement image) => image.ValueKind == JsonValueKind.Object && (request.Music switch
+        {
+            MusicArt.Cover => image.TryGetProperty("front", out var front) && front.ValueKind == JsonValueKind.True,
+            MusicArt.Back => image.TryGetProperty("back", out var back) && back.ValueKind == JsonValueKind.True,
+            MusicArt.Vinyl => Array(image, "types").Any(type => type.ValueKind == JsonValueKind.String
+                && string.Equals(type.GetString(), "Medium", StringComparison.OrdinalIgnoreCase)),
+            _ => false
+        });
     }
+
+    private static bool IsVinylEdition(JsonElement release)
+    {
+        var media = Array(release, "media");
+        return media.Any() && media.All(medium => ArtworkProviders.Text(medium, "format").EndsWith("Vinyl", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static IEnumerable<JsonElement> Array(JsonElement parent, string property) =>
+        parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out var values) && values.ValueKind == JsonValueKind.Array
+            ? values.EnumerateArray() : [];
 
     private static string Escape(string text) => text.Replace("\\", " ").Replace("\"", " ").Trim();
 

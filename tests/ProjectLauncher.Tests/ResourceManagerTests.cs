@@ -213,6 +213,95 @@ public sealed class ResourceManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task MusicBrainzVinylSearchOnlyOffersMediumArtFromVinylEditions()
+    {
+        using var client = new HttpClient(new Routes(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host == "musicbrainz.org")
+            {
+                Assert.Contains("format:", Uri.UnescapeDataString(uri.Query));
+                return Json("""
+                    {"releases":[
+                      {"id":"00000000-0000-0000-0000-000000000001","score":100,"media":[{"format":"CD"}]},
+                      {"id":"00000000-0000-0000-0000-000000000002","score":100,"media":[{"format":"12\" Vinyl"},{"format":"CD"}]},
+                      {"id":"00000000-0000-0000-0000-000000000003","score":100,"media":[{"format":"12\" Vinyl"}]}
+                    ]}
+                    """);
+            }
+            Assert.EndsWith("000000000003", uri.AbsolutePath);
+            return Json("""
+                {"images":[
+                  {"front":true,"types":["Front"],"image":"http://coverartarchive.org/cover.jpg"},
+                  {"types":["Medium"],"image":"http://coverartarchive.org/label.jpg"}
+                ]}
+                """);
+        }));
+
+        var result = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("musicbrainz")!],
+            new ArtworkQuery("Example album"), ArtworkRequest.ForAlbum(MusicArt.Vinyl), _ => null);
+        Assert.Equal("https://coverartarchive.org/label.jpg", Assert.Single(result.Candidates).Image.AbsoluteUri);
+    }
+
+    [Theory]
+    [InlineData(MusicArt.Cover, true)]
+    [InlineData(MusicArt.Back, false)]
+    public async Task MusicBrainzRetriesWithoutArtistAndOnlyUsesTheReleaseGroupForFrontCovers(MusicArt art, bool useGroup)
+    {
+        var calls = new List<string>();
+        using var client = new HttpClient(new Routes(request =>
+        {
+            var uri = request.RequestUri!;
+            calls.Add(uri.AbsolutePath);
+            if (uri.Host == "musicbrainz.org")
+                return Uri.UnescapeDataString(uri.Query).Contains("artist:")
+                    ? Json("""{"releases":[]}""")
+                    : Json("""
+                        {"releases":[{"id":"00000000-0000-0000-0000-000000000001","score":100,
+                            "release-group":{"id":"00000000-0000-0000-0000-000000000002"}}]}
+                        """);
+            return uri.AbsolutePath.StartsWith("/release-group/")
+                ? Json("""{"images":[{"front":true,"image":"https://coverartarchive.org/group.jpg"}]}""")
+                : (HttpStatusCode.NotFound, new StringContent(""));
+        }));
+
+        var result = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("musicbrainz")!],
+            new ArtworkQuery("Example album", Artist: "Local credit"), ArtworkRequest.ForAlbum(art), _ => null);
+        Assert.Equal(2, calls.Count(path => path == "/ws/2/release/"));
+        Assert.Equal(useGroup, calls.Any(path => path.StartsWith("/release-group/")));
+        if (useGroup)
+            Assert.Equal("https://coverartarchive.org/group.jpg", Assert.Single(result.Candidates).Image.AbsoluteUri);
+        else
+            Assert.Equal(ProviderOutcomeKind.Empty, Assert.Single(result.Outcomes).Kind);
+    }
+
+    [Fact]
+    public async Task CoverArtArchiveKeepsResultsAndContinuesAfterAnEditionFails()
+    {
+        using var client = new HttpClient(new Routes(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host == "musicbrainz.org")
+                return Json("""
+                    {"releases":[
+                      {"id":"00000000-0000-0000-0000-000000000001","score":100},
+                      {"id":"00000000-0000-0000-0000-000000000002","score":100},
+                      {"id":"00000000-0000-0000-0000-000000000003","score":100}
+                    ]}
+                    """);
+            char edition = uri.AbsolutePath[^1];
+            return edition == '2'
+                ? (HttpStatusCode.ServiceUnavailable, new StringContent("{}"))
+                : Json($$$"""{"images":[{"front":true,"image":"https://coverartarchive.org/{{{edition}}}.jpg"}]}""");
+        }));
+
+        var result = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("musicbrainz")!],
+            new ArtworkQuery("Example album"), ArtworkRequest.ForAlbum(MusicArt.Cover), _ => null);
+        Assert.Equal(["/1.jpg", "/3.jpg"], result.Candidates.Select(candidate => candidate.Image.AbsolutePath));
+        Assert.Equal(ProviderOutcomeKind.Found, Assert.Single(result.Outcomes).Kind);
+    }
+
+    [Fact]
     public async Task DownloadsAreRealImagesFromTheProvidersServers()
     {
         byte[] png = File.ReadAllBytes(Image("ok.png", 9));
@@ -448,6 +537,17 @@ public sealed class ResourceProvidersLiveTests
             new ArtworkQuery("Hades: Original Soundtrack", Artist: "Darren Korb"), ArtworkRequest.ForAlbum(MusicArt.Cover), _ => null);
         var cover = Assert.IsType<ArtworkCandidate>(result.Candidates.FirstOrDefault());
         var (bytes, extension) = await ArtworkProviders.DownloadAsync(Client, cover, thumbnail: true);
+        Assert.True(bytes.Length > 1000);
+        Assert.Contains(extension, new[] { ".jpg", ".png" });
+    }
+
+    [Fact]
+    public async Task MusicBrainzAndTheCoverArtArchiveFindRealVinylRecordArt()
+    {
+        var result = await ArtworkProviders.SearchAsync(Client, [ArtworkProviders.Find("musicbrainz")!],
+            new ArtworkQuery("Abbey Road", Artist: "The Beatles"), ArtworkRequest.ForAlbum(MusicArt.Vinyl), _ => null);
+        Assert.Equal(ProviderOutcomeKind.Found, Assert.Single(result.Outcomes).Kind);
+        var (bytes, extension) = await ArtworkProviders.DownloadAsync(Client, result.Candidates[0], thumbnail: true);
         Assert.True(bytes.Length > 1000);
         Assert.Contains(extension, new[] { ".jpg", ".png" });
     }

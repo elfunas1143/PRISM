@@ -4278,9 +4278,27 @@ public partial class ProfilesScreen
             await Frame();
             var albumImages = AllPopups().Single(popup => popup.Name == "ResourceManager" && popup.Visible);
             Require(FindChildrenIn<Button>(albumImages).Count(tab => tab.Name.ToString().StartsWith("ResourceTabAlbum")) == 3
-                && !FindChildrenIn<Button>(albumImages).Any(tab => tab.Name == "ResourceTabAlbumVinyl")
+                && FindChildrenIn<Button>(albumImages).Any(tab => tab.Name == "ResourceTabAlbumVinyl" && tab.Text == T("Arte del vinilo", "Vinyl art"))
+                && !FindChildrenIn<Button>(albumImages).Any(tab => tab.Name == "ResourceTabAlbumCd")
                 && FindChildrenIn<Label>(albumImages).Any(label => label.Name == "ResourceTitle" && label.Text == lights.Title),
-                "the record's options open its images: front, back and CD art, without the record label");
+                "the record's options open the front cover, back cover and vinyl artwork");
+            ArtworkRequest? recordRequest = null;
+            ArtworkQuery? recordQuery = null;
+            _artworkSearchOverride = (query, request) =>
+            {
+                recordQuery = query;
+                recordRequest = request;
+                return new ArtworkSearchResult([], []);
+            };
+            try
+            {
+                InWindow<Button>(albumImages, "ResourceTabAlbumVinyl").EmitSignal(BaseButton.SignalName.Pressed);
+                InWindow<Button>(albumImages, "ResourceSearch").EmitSignal(BaseButton.SignalName.Pressed);
+                Require(recordRequest?.Music == MusicArt.Vinyl && recordQuery?.Title == lights.Title
+                    && recordQuery.Artist == lights.Artist && recordQuery.Part == "vinyl record disc",
+                    "the vinyl art tab looks for the record itself with the album title and artist");
+            }
+            finally { _artworkSearchOverride = null; }
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(albumImages) || !albumImages.Visible, "Back closes the record's images");
             await Frame();

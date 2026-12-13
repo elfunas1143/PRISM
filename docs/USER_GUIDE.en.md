@@ -101,6 +101,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - The chosen record comes out of its compartment and floats in front of the cabinet.
   - **Confirm** plays it: the music starts right away, the view rises to the turntable and the record goes onto the platter. The song list appears beside it. Down goes back to the cabinet.
   - **Inspect** shows the sleeve and the record: turn them freely or use the shoulders (Q / E) to see the cover, the back, the spine or the record.
+  - In **Record options › Record images**, you can search for the front cover, back cover and artwork printed on the vinyl record. Results appear as providers respond.
   - In **Options › Record cabinet…** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.
 - **Television:** it plays the game's videos. When you choose one, the camera moves up to the television, which switches on, and goes back to the shelf when you close it.
   - In **Options › Television…** you pick the model (widescreen 16:9 CRT, 4:3 CRT, CRT in a wooden cabinet, LCD or OLED), its unit (colour, material and texture), the aspect ratio and the effects: curvature, scanlines, phosphor mask and darker corners on tube sets; sharpness and reflection on modern ones.

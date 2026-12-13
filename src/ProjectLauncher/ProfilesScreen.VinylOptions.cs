@@ -40,8 +40,7 @@ public partial class ProfilesScreen
         // The images come back to the cabinet as it is, not to the games: the cabinet is rebuilt with them.
         var here = context with { ReturnToSelection = () => refresh };
         Item("VinylOptionsImages", "image", T("Imágenes del vinilo", "Record images"), () => ShowAlbumResources(here, album, context.Surface),
-            T("Portada, contraportada, etiqueta del vinilo y arte del CD: MusicBrainz, Discogs y búsqueda web",
-                "Front, back, record label and CD art: MusicBrainz, Discogs and web search"));
+            T("Portada, contraportada y arte del vinilo", "Front cover, back cover and vinyl art"));
         Item("VinylOptionsEdit", "settings", T("Editar álbum", "Edit album"), () => ShowMusicAlbumEditor(profile, context.Surface, album, refresh),
             T("Título, artista, año, clasificación e imágenes propias", "Title, artist, year, classification and own images"));
 

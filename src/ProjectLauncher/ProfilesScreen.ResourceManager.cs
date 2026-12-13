@@ -229,6 +229,8 @@ public partial class ProfilesScreen
         // Results already found in this visit, per tab: flipping between tabs does not search again.
         var found = new Dictionary<string, ArtworkSearchResult>(StringComparer.Ordinal);
         var thumbnails = new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+        CancellationTokenSource? activeSearch = null;
+        dialog.PopupHide += () => activeSearch?.Cancel();
         Func<bool>? back = null;
         _windowBack[dialog.GetInstanceId()] = () => back?.Invoke() ?? false;
 
@@ -244,9 +246,8 @@ public partial class ProfilesScreen
             tabActions.Clear();
             if (album is not null)
             {
-                // A record: its front and back and the art of its CD (instrucción del usuario, 2026-12-12: sin etiqueta del vinilo).
                 foreach (var (art, name) in new[] { (MusicArt.Cover, T("Portada", "Front cover")), (MusicArt.Back, T("Contraportada", "Back cover")),
-                    (MusicArt.Cd, T("Arte del CD", "CD art")) })
+                    (MusicArt.Vinyl, T("Arte del vinilo", "Vinyl art")) })
                 {
                     var target = AlbumTarget(album, art);
                     AddTab($"ResourceTabAlbum{art}", name, target.Current(), () => ShowResourceTab(AlbumTarget(album, art)), null);
@@ -295,6 +296,7 @@ public partial class ProfilesScreen
         {
             if (index < 0 || index >= tabButtons.Count)
                 return;
+            activeSearch?.Cancel();
             current = index;
             back = null;
             // Without signals the button group does not release the others, so each tab is set here.
@@ -415,11 +417,14 @@ public partial class ProfilesScreen
 
         ManagerTarget AlbumTarget(MusicAlbum album, MusicArt art)
         {
-            string? Stored() => (_database.Music.Album(album.Id) ?? album) is var now
-                ? art switch { MusicArt.Cover => now.Cover, MusicArt.Back => now.Back, MusicArt.Vinyl => now.Vinyl, _ => now.Cd } : null;
+            string? Stored()
+            {
+                var now = _database.Music.Album(album.Id) ?? album;
+                return art switch { MusicArt.Back => now.Back, MusicArt.Vinyl => now.Vinyl, _ => now.Cover };
+            }
             // The web search is told which part it looks for; the music providers know it from the request.
-            string part = art switch { MusicArt.Back => "back cover", MusicArt.Vinyl => "vinyl record label", MusicArt.Cd => "cd disc", _ => "album cover" };
-            return new ManagerTarget(album.Title, ArtworkRequest.ForAlbum(art), 1, art is MusicArt.Vinyl or MusicArt.Cd,
+            string part = art switch { MusicArt.Back => "back cover", MusicArt.Vinyl => "vinyl record disc", _ => "album cover" };
+            return new ManagerTarget(album.Title, ArtworkRequest.ForAlbum(art), 1, art == MusicArt.Vinyl,
                 new ArtworkQuery(album.Title, Artist: album.Artist, Part: part),
                 () => Stored() is { } media && _database.GridMedia.PathOf(media) is { } path ? LoadLocalTexture(path) : null,
                 () => Stored() is not null,
@@ -665,8 +670,9 @@ public partial class ProfilesScreen
 
             ArtworkCandidate? chosen = null;
             (byte[] Bytes, string Extension, string Name)? pending = null;
-            Button? lastResult = null;
-            int searchGeneration = 0;
+            string lastResultImage = "";
+            bool lastResultWasLocal = false;
+            bool refreshAfterPreview = false;
             ArtworkSearchResult? shown = null;
             string key = $"{target.Name}|{target.Request.Kind}|{target.Request.Music}";
 
@@ -705,7 +711,14 @@ public partial class ProfilesScreen
                 pending = null;
                 chosen = null;
                 back = null;
-                if (lastResult is not null && IsInstanceValid(lastResult) && lastResult.IsVisibleInTree())
+                if (refreshAfterPreview)
+                {
+                    refreshAfterPreview = false;
+                    Render(false);
+                }
+                var lastResult = lastResultWasLocal ? useLocal
+                    : results.GetChildren().OfType<Button>().FirstOrDefault(item => item.GetMeta("image").AsString() == lastResultImage);
+                if (lastResult is not null && lastResult.IsVisibleInTree())
                     lastResult.GrabFocus();
                 else
                     search.GrabFocus();
@@ -719,43 +732,88 @@ public partial class ProfilesScreen
 
             async void RunSearch(bool focusResults)
             {
-                int generation = ++searchGeneration;
+                activeSearch?.Cancel();
+                using var request = new CancellationTokenSource();
+                activeSearch = request;
                 var providers = provider.Selected <= 0 ? usable : [usable[provider.Selected - 1]];
                 var terms = target.Query with { Title = query.Text.Trim().Length > 0 ? query.Text.Trim() : target.Query.Title };
-                status.Text = T("Buscando…", "Searching…");
-                search.Disabled = true;
-                ArtworkSearchResult result;
+                var wholeRequest = ArtworkRequest.For(ResourceKind.FullCover);
+                var wholeTerms = terms with { Part = "full cover" };
+                found.Remove(key);
                 try
                 {
-                    result = _artworkSearchOverride is { } fake ? fake(terms, target.Request)
-                        : await ArtworkProviders.SearchAsync(DownloadClient, providers, terms, target.Request, _database.Credentials.Get,
-                            launchBox: _database.LaunchBox);
-                    if (target.WholeShare > 0)
+                    if (_artworkSearchOverride is { } fake)
                     {
-                        var wholeRequest = ArtworkRequest.For(ResourceKind.FullCover);
-                        var wholeTerms = terms with { Part = "full cover" };
-                        var covers = _artworkSearchOverride is { } fakeWhole ? fakeWhole(wholeTerms, wholeRequest)
-                            : await ArtworkProviders.SearchAsync(DownloadClient, providers, wholeTerms, wholeRequest, _database.Credentials.Get,
-                                launchBox: _database.LaunchBox);
-                        result = WithFullCovers(result, covers);
+                        var result = fake(terms, target.Request);
+                        if (target.WholeShare > 0)
+                            result = WithFullCovers(result, fake(wholeTerms, wholeRequest));
+                        found[key] = result;
+                        Show(result, focusResults);
+                        return;
+                    }
+                    Show(new ArtworkSearchResult([], []), false, providers.Length);
+                    var running = providers.Select(SearchProvider).ToList();
+                    var replies = new Dictionary<string, ArtworkSearchResult>(StringComparer.Ordinal);
+                    while (running.Count > 0)
+                    {
+                        var finished = await Task.WhenAny(running);
+                        running.Remove(finished);
+                        var (id, reply) = await finished;
+                        if (request.IsCancellationRequested || !IsInstanceValid(results) || !results.IsInsideTree())
+                            return;
+                        replies.Add(id, reply);
+                        var ordered = providers.Where(item => replies.ContainsKey(item.Id)).Select(item => replies[item.Id]).ToArray();
+                        var candidates = ordered.SelectMany(item => item.Candidates).ToArray();
+                        var parts = candidates.Where(candidate => !candidate.Whole).ToArray();
+                        var seen = parts.Select(candidate => candidate.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+                        var result = new ArtworkSearchResult(parts.Concat(candidates.Where(candidate => candidate.Whole
+                            && seen.Add(candidate.Image.AbsoluteUri))).ToArray(), ordered.SelectMany(item => item.Outcomes).ToArray());
+                        if (running.Count == 0)
+                            found[key] = result;
+                        bool focus = focusResults && results.GetChildCount() == 0 && dialog.GuiGetFocusOwner() is var owner
+                            && (owner == search || owner == query || owner is null);
+                        Show(result, focus, running.Count);
                     }
                 }
-                catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException)
+                finally
                 {
-                    result = new ArtworkSearchResult([], []);
+                    if (activeSearch == request)
+                        activeSearch = null;
                 }
-                if (!IsInstanceValid(results) || generation != searchGeneration)
-                    return;
-                search.Disabled = false;
-                found[key] = result;
-                Show(result, focusResults);
+
+                async Task<(string Id, ArtworkSearchResult Result)> SearchProvider(IArtworkProvider item)
+                {
+                    var own = Search(terms, target.Request);
+                    if (target.WholeShare <= 0)
+                        return (item.Id, await own);
+                    var whole = Search(wholeTerms, wholeRequest);
+                    return (item.Id, WithFullCovers(await own, await whole));
+
+                    async Task<ArtworkSearchResult> Search(ArtworkQuery artworkQuery, ArtworkRequest artworkRequest)
+                    {
+                        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(request.Token);
+                        deadline.CancelAfter(TimeSpan.FromSeconds(45));
+                        try
+                        {
+                            return await ArtworkProviders.SearchAsync(DownloadClient, [item], artworkQuery, artworkRequest, _database.Credentials.Get,
+                                deadline.Token, _database.LaunchBox);
+                        }
+                        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+                        {
+                            return new ArtworkSearchResult([], [new(item.Id, ProviderOutcomeKind.Failed, 0)]);
+                        }
+                    }
+                }
             }
 
             // The region and type filters only narrow what was found.
-            void Show(ArtworkSearchResult result, bool focusResults)
+            void Show(ArtworkSearchResult result, bool focusResults, int remaining = 0)
             {
+                bool imagesChanged = shown is null || !shown.Candidates.SequenceEqual(result.Candidates);
                 shown = result;
-                status.Text = Summary(result);
+                status.Text = Summary(result, remaining);
+                if (!imagesChanged && !focusResults)
+                    return;
                 string Region(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : "";
                 var regions = result.Candidates.Select(Region).Where(text => text.Length > 0).Distinct().OrderBy(text => text).ToList();
                 string pickedRegion = regionFilter.Selected > 0 ? regionFilter.GetItemText(regionFilter.Selected) : "";
@@ -775,11 +833,16 @@ public partial class ProfilesScreen
                     typeFilter.SetItemMetadata(typeFilter.ItemCount - 1, (int)variant);
                 }
                 typeFilter.Select(pickedVariant is { } wanted ? Math.Max(0, variants.IndexOf(wanted) + 1) : 0);
-                Render(focusResults);
+                if (preview.Visible)
+                    refreshAfterPreview = true;
+                else
+                    Render(focusResults);
             }
 
             void Render(bool focusResults)
             {
+                var focused = dialog.GuiGetFocusOwner();
+                string? focusedImage = focused?.GetParent() == results ? focused.GetMeta("image").AsString() : null;
                 foreach (var child in results.GetChildren())
                 {
                     results.RemoveChild(child);
@@ -796,18 +859,23 @@ public partial class ProfilesScreen
                     $"{list.Length} {(list.Length == 1 ? "version" : "versions")} · best match first");
                 int index = 0;
                 Button? first = null;
+                Button? restoreFocus = null;
                 foreach (var candidate in list)
                 {
                     var card = ResultCard(candidate, index, target.Aspect, cell, pictureLongest, index == 0 && region.Length == 0 && variant is null,
                         candidate.Image.AbsoluteUri == inUse);
                     results.AddChild(card.Button);
                     first ??= card.Button;
+                    string imageUrl = candidate.Image.AbsoluteUri;
+                    card.Button.SetMeta("image", imageUrl);
+                    if (imageUrl == focusedImage)
+                        restoreFocus = card.Button;
                     var item = candidate;
-                    var button = card.Button;
                     var picture = card.Picture;
-                    button.Pressed += async () =>
+                    card.Button.Pressed += async () =>
                     {
-                        lastResult = button;
+                        lastResultImage = imageUrl;
+                        lastResultWasLocal = false;
                         chosen = item;
                         pending = null;
                         ShowPreview(picture.Texture, T("Descargando la imagen completa…", "Downloading the full image…"), item.Page);
@@ -841,16 +909,15 @@ public partial class ProfilesScreen
                                 previewInfo.Text = T("No se pudo descargar la imagen. Prueba con otra o más tarde.", "Could not download the image. Try another or later.");
                         }
                     };
-                    LoadThumbnail(candidate, picture, card.Quality, searchGeneration);
+                    LoadThumbnail(candidate, picture, card.Quality);
                     index++;
                 }
-                if (focusResults && first is not null)
-                    first.GrabFocus();
+                (restoreFocus ?? (focusResults || focusedImage is not null ? first ?? search : null))?.GrabFocus();
             }
             regionFilter.ItemSelected += _ => Render(false);
             typeFilter.ItemSelected += _ => Render(false);
 
-            async void LoadThumbnail(ArtworkCandidate candidate, TextureRect picture, Control quality, int generation)
+            async void LoadThumbnail(ArtworkCandidate candidate, TextureRect picture, Control quality)
             {
                 string cacheKey = candidate.Thumbnail.AbsoluteUri;
                 if (thumbnails.TryGetValue(cacheKey, out var cached))
@@ -859,11 +926,13 @@ public partial class ProfilesScreen
                     SetQuality(quality, candidate, cached.HasMeta("full") ? cached.GetMeta("full").AsVector2I() : default);
                     return;
                 }
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                picture.TreeExiting += deadline.Cancel;
                 try
                 {
                     var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(candidate, true)
-                        : await ArtworkProviders.DownloadAsync(DownloadClient, candidate, thumbnail: true);
-                    if (!IsInstanceValid(picture))
+                        : await ArtworkProviders.DownloadAsync(DownloadClient, candidate, thumbnail: true, cancellation: deadline.Token);
+                    if (!IsInstanceValid(picture) || !picture.IsInsideTree())
                         return;
                     using var image = DecodePresentationImage(new PresentationImage(extension, bytes));
                     if (image is null)
@@ -880,7 +949,12 @@ public partial class ProfilesScreen
                     SetQuality(quality, candidate, full);
                 }
                 catch (Exception error) when (error is HttpRequestException or InvalidDataException or ArgumentException
-                    or TaskCanceledException or UnauthorizedAccessException or MetadataThrottledException) { }
+                    or OperationCanceledException or UnauthorizedAccessException or MetadataThrottledException) { }
+                finally
+                {
+                    if (IsInstanceValid(picture))
+                        picture.TreeExiting -= deadline.Cancel;
+                }
             }
 
             search.Pressed += () => RunSearch(true);
@@ -911,7 +985,7 @@ public partial class ProfilesScreen
                 using var image = DecodePresentationImage(new PresentationImage(extension, bytes));
                 pending = (bytes, extension, Path.GetFileName(file));
                 chosen = null;
-                lastResult = useLocal;
+                lastResultWasLocal = true;
                 ShowPreview(image is null ? null : ImageTexture.CreateFromImage(image),
                     T($"Archivo de tu equipo: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}", $"File on your computer: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}"), null);
             };
@@ -1567,7 +1641,7 @@ public partial class ProfilesScreen
         return new ArtworkSearchResult(candidates, outcomes);
     }
 
-    private string Summary(ArtworkSearchResult found)
+    private string Summary(ArtworkSearchResult found, int remaining = 0)
     {
         var parts = found.Outcomes.Select(outcome =>
         {
@@ -1578,13 +1652,18 @@ public partial class ProfilesScreen
                 ProviderOutcomeKind.Empty => T($"{name}: sin resultados", $"{name}: no results"),
                 ProviderOutcomeKind.NeedsCredential => T($"{name}: necesita tu clave (Ajustes › Recursos gráficos)", $"{name}: needs your key (Settings › Artwork)"),
                 ProviderOutcomeKind.NeedsDownload => T($"{name}: descarga su base en Ajustes › Recursos gráficos", $"{name}: download its database in Settings › Artwork"),
-                ProviderOutcomeKind.Rejected => T($"{name}: rechazó la clave", $"{name}: refused the key"),
-                ProviderOutcomeKind.Throttled => T($"{name}: bloqueó la búsqueda o pide esperar", $"{name}: blocked the search or asks to wait"),
+                ProviderOutcomeKind.Rejected when ArtworkProviders.Find(outcome.Provider)?.Access == ProviderAccess.Credential =>
+                    T($"{name}: rechazó la clave", $"{name}: refused the key"),
+                ProviderOutcomeKind.Rejected => T($"{name}: rechazó la consulta", $"{name}: refused the request"),
+                ProviderOutcomeKind.Throttled => T($"{name}: temporalmente no disponible", $"{name}: temporarily unavailable"),
                 _ => T($"{name}: sin conexión o no disponible", $"{name}: offline or unavailable")
             };
         });
         string text = string.Join(" · ", parts);
-        return found.Candidates.Count == 0 ? T("No se encontraron imágenes. ", "No images found. ") + text : text;
+        if (remaining > 0)
+            return string.Join(" · ", new[] { T("Buscando…", "Searching…"), text }.Where(part => part.Length > 0));
+        return found.Candidates.Count == 0 && found.Outcomes.All(outcome => outcome.Kind == ProviderOutcomeKind.Empty)
+            ? T("No se encontraron imágenes. ", "No images found. ") + text : text;
     }
 
     private string CandidateInfo(ArtworkCandidate candidate, Image? image)
