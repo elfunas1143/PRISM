@@ -18,6 +18,11 @@ public partial class ProfilesScreen
         private const float CabinetWidth = 8f, CabinetHeight = 9f, CabinetDepth = 4f, Board = 0.1f;
         private const float SleeveThickness = 0.05f, FloatOut = 1.1f, FloatLift = 0.35f, SleeveTurn = -90f;
         private const float PlatterSpin = 1.8f;
+        /// <summary>
+        /// Where the turntable stands on the cabinet top, from its centre (2026-12-12): left enough to leave room for the
+        /// sleeve on its stand at the right, and a little forward so its back (and the retro lid) keeps clear of the wall.
+        /// </summary>
+        private const float DeckX = -1.55f, DeckZ = 0.12f, StandX = 2.45f;
 
         private readonly ProfilesScreen _owner;
         private readonly bool _contrast, _reduceMotion;
@@ -42,6 +47,8 @@ public partial class ProfilesScreen
         public int Row { get; set; } = Soundtracks;
         public int Column { get; set; }
         public Vector3 Center => _center;
+        /// <summary>The centre of the turntable on the cabinet top.</summary>
+        public Vector3 Deck => new(_center.X + DeckX, Top, _center.Z + DeckZ);
         public float Top => _center.Y + CabinetHeight / 2;
         public float Front => _center.Z + CabinetDepth / 2;
 
@@ -90,7 +97,7 @@ public partial class ProfilesScreen
             if (_owner.LoadPackageModel("turntable") is { } model && BuildModelTurntable(room, model))
                 return;
             // One of the three built-in models, chosen in the cabinet's look (R9-04.1).
-            var parts = BuildTurntableStyle(room, _style, new Vector3(_center.X - 1.2f, Top, _center.Z), _contrast);
+            var parts = BuildTurntableStyle(room, _style, new Vector3(_center.X + DeckX, Top, _center.Z + DeckZ), _contrast);
             _platter = parts.Platter;
             _arm = parts.Arm;
             _lift = parts.Lift;
@@ -111,7 +118,7 @@ public partial class ProfilesScreen
                 return false;
             }
             float scale = 4.5f / bounds.Size.X;
-            var deck = new Node3D { Name = "ShelfTurntable", Position = new Vector3(_center.X - 1.2f, Top - bounds.Position.Y * scale, _center.Z) };
+            var deck = new Node3D { Name = "ShelfTurntable", Position = new Vector3(_center.X + DeckX, Top - bounds.Position.Y * scale, _center.Z + DeckZ) };
             room.AddChild(deck);
             model.Name = "ShelfTurntableModel";
             model.Scale = Vector3.One * scale;
@@ -208,14 +215,9 @@ public partial class ProfilesScreen
         /// <summary>Moves the selection; returns false when it would leave the cabinet to the left.</summary>
         public bool Horizontal(int step)
         {
+            // On the turntable the songs are chosen in their list (up and down); left and right change nothing.
             if (Row == Turntable)
-            {
-                if (step < 0)
-                    _owner._music.Previous();
-                else
-                    _owner._music.Next();
                 return true;
-            }
             int count = Compartment(Row).Count;
             int target = Column + step;
             if (target < 0)
@@ -255,7 +257,7 @@ public partial class ProfilesScreen
 
         /// <summary>The point the camera centres on.</summary>
         public Vector2 Focus() => Row == Turntable
-            ? new Vector2(_center.X - 1.2f, Top + 1.2f)
+            ? new Vector2(_center.X + DeckX, Top + 1.2f)
             : new Vector2(Selected is { } ? SleeveX(Column) : _center.X, CompartmentBottom(Row) + SleeveSize / 2);
 
         private float SleeveX(int column)
@@ -291,9 +293,9 @@ public partial class ProfilesScreen
                             return (row, index);
                 }
             }
-            float deckFront = _center.Z + 1.75f;
+            float deckFront = _center.Z + DeckZ + 1.75f;
             Vector3 hit = start + direction * ((deckFront - start.Z) / direction.Z);
-            if (hit.X > _center.X - 3.45f && hit.X < _center.X + 1.05f && hit.Y > Top - 0.1f && hit.Y < Top + 2.2f)
+            if (hit.X > _center.X + DeckX - 2.25f && hit.X < _center.X + DeckX + 2.25f && hit.Y > Top - 0.1f && hit.Y < Top + 2.2f)
                 return (Turntable, 0);
             return null;
         }
@@ -459,7 +461,7 @@ public partial class ProfilesScreen
             room.AddChild(holder);
             _current = holder;
             var model = _owner.BuildVinyl(holder, album, _contrast, "ShelfNowPlayingVinyl");
-            var stand = new Vector3(_center.X + 2.35f, Top + SleeveSize / 2 + 0.05f, _center.Z - 1.2f);
+            var stand = new Vector3(_center.X + StandX, Top + SleeveSize / 2 + 0.05f, _center.Z - 1.2f);
             var standRotation = new Vector3(-8, -12, 0);
             if (!animate)
             {

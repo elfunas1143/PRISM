@@ -133,10 +133,15 @@ public partial class ProfilesScreen
         return pill;
     }
 
+    /// <summary>The images of a record (2026-12-12): the same manager, with the four pictures of an album as its tabs.</summary>
+    private void ShowAlbumResources(InterfaceContext context, MusicAlbum album, Control? opener) =>
+        ShowResourceManager(context, context.Profile, new GameEntry(0, GameSource.Rom, "", album.Title, "", ""), opener, album: album);
+
     private void ShowResourceManager(InterfaceContext context, LauncherProfile profile, GameEntry game, Control? opener,
-        ResourceKind? select = null)
+        ResourceKind? select = null, MusicAlbum? album = null)
     {
-        var window = CreateUniversalWindow("ResourceManager", T($"Recursos · {game.Title}", $"Resources · {game.Title}"), opener);
+        var window = CreateUniversalWindow("ResourceManager", album is null ? T($"Recursos · {game.Title}", $"Resources · {game.Title}")
+            : T($"Imágenes · {album.Title}", $"Images · {album.Title}"), opener);
         var dialog = window.Dialog;
         window.Header.Hide();
         window.Actions.Hide();
@@ -176,7 +181,9 @@ public partial class ProfilesScreen
         var details = _database.Metadata.GetDetails(game.Id);
         string? displayPlatform = _database.Shelves.DisplayPlatform(game.Id);
         string shownPlatform = displayPlatform ?? game.Platform;
-        var crumbs = ManagerText(T($"Cajas y manuales › {shownPlatform} › {game.Title}", $"Box art & manuals › {shownPlatform} › {game.Title}"),
+        string albumSection = album?.Kind.Section() == MusicSection.Soundtracks ? T("Bandas sonoras", "Soundtracks") : T("Álbumes", "Albums");
+        var crumbs = ManagerText(album is null ? T($"Cajas y manuales › {shownPlatform} › {game.Title}", $"Box art & manuals › {shownPlatform} › {game.Title}")
+            : T($"Vinilos › {albumSection} › {album.Title}", $"Records › {albumSection} › {album.Title}"),
             13, ManagerMuted, bold: true, caps: true, name: "ResourceCrumbs");
         window.Body.AddChild(crumbs);
         window.Body.AddChild(ManagerText(game.Title, 44, bold: true, name: "ResourceTitle"));
@@ -197,7 +204,7 @@ public partial class ProfilesScreen
         // User's decision (2026-12-12): each PC game chooses its own 3D box (PC big box) or digital booklet, whatever
         // the default of Settings › Artwork. It replaces the former «Lock this game».
         CheckButton? boxButton = null;
-        if (PhysicalFormats.IsPc(game))
+        if (album is null && PhysicalFormats.IsPc(game))
         {
             boxButton = new CheckButton
             {
@@ -235,6 +242,18 @@ public partial class ProfilesScreen
             }
             tabButtons.Clear();
             tabActions.Clear();
+            if (album is not null)
+            {
+                // A record: its front and back, the label of the record and the art of its CD.
+                foreach (var (art, name) in new[] { (MusicArt.Cover, T("Portada", "Front cover")), (MusicArt.Back, T("Contraportada", "Back cover")),
+                    (MusicArt.Vinyl, T("Etiqueta del vinilo", "Record label")), (MusicArt.Cd, T("Arte del CD", "CD art")) })
+                {
+                    var target = AlbumTarget(album, art);
+                    AddTab($"ResourceTabAlbum{art}", name, target.Current(), () => ShowResourceTab(AlbumTarget(album, art)), null);
+                }
+                Select(Math.Clamp(keep, 0, tabButtons.Count - 1));
+                return;
+            }
             var assignment = _database.PhysicalFormats.Assign(game);
             tabs = ResourceCatalog.Tabs(assignment);
             // The box and its media first, as on the shelf; then the rest.
@@ -396,8 +415,12 @@ public partial class ProfilesScreen
 
         ManagerTarget AlbumTarget(MusicAlbum album, MusicArt art)
         {
-            string? Stored() => (_database.Music.Album(album.Id) ?? album) is var now ? art == MusicArt.Cover ? now.Cover : now.Back : null;
-            return new ManagerTarget(album.Title, ArtworkRequest.ForAlbum(art), 1, false, new ArtworkQuery(album.Title, Artist: album.Artist),
+            string? Stored() => (_database.Music.Album(album.Id) ?? album) is var now
+                ? art switch { MusicArt.Cover => now.Cover, MusicArt.Back => now.Back, MusicArt.Vinyl => now.Vinyl, _ => now.Cd } : null;
+            // The web search is told which part it looks for; the music providers know it from the request.
+            string part = art switch { MusicArt.Back => "back cover", MusicArt.Vinyl => "vinyl record label", MusicArt.Cd => "cd disc", _ => "album cover" };
+            return new ManagerTarget(album.Title, ArtworkRequest.ForAlbum(art), 1, art is MusicArt.Vinyl or MusicArt.Cd,
+                new ArtworkQuery(album.Title, Artist: album.Artist, Part: part),
                 () => Stored() is { } media && _database.GridMedia.PathOf(media) is { } path ? LoadLocalTexture(path) : null,
                 () => Stored() is not null,
                 (name, input, _, _) =>
@@ -1345,6 +1368,12 @@ public partial class ProfilesScreen
             };
         }
 
+        if (album is not null)
+        {
+            BuildTabs(0);
+            OpenFullScreenWindow(dialog, tabButtons[Math.Max(0, current)]);
+            return;
+        }
         var initialTabs = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game));
         BuildTabs(0);
         // The tab of the wanted resource (the front cover by default).

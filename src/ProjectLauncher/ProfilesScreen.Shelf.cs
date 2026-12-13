@@ -179,11 +179,6 @@ public partial class ProfilesScreen
         info.AddChild(title);
         info.AddChild(platformLabel);
         info.AddChild(facts);
-        // R9: beside the turntable the card also lists the album's songs, the current one marked.
-        var trackList = new Label { Name = "ShelfRecordTracks", Visible = false, CustomMinimumSize = new Vector2(300, 0),
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-        trackList.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 3));
-        info.AddChild(trackList);
         var actions = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         info.AddChild(actions);
         var playButton = new Button { Name = "ShelfPlay", Text = T("Jugar", "Play"), FocusMode = FocusModeEnum.None };
@@ -194,29 +189,34 @@ public partial class ProfilesScreen
         actions.AddChild(videosButton);
         actions.Visible = !preview;
 
-        // Floating controls above the turntable, in step with the global player.
-        var deckPanel = new PanelContainer { Name = "ShelfTurntableControls", Visible = false };
-        using (var deckStyle = new StyleBoxFlat { BgColor = display.HighContrast ? Colors.Black : new Color(0.05f, 0.05f, 0.07f, 0.82f),
-            ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4 })
+        // User's instruction (2026-12-12): the album's songs stand in their own card on the left while the turntable is
+        // selected; up and down go through them, Confirm plays the one chosen (or pauses the one playing).
+        var trackPanel = new PanelContainer { Name = "ShelfRecordTracksPanel", Visible = false, MouseFilter = MouseFilterEnum.Stop };
+        trackPanel.AddThemeStyleboxOverride("panel", panel.GetThemeStylebox("panel"));
+        stage.AddChild(trackPanel);
+        var trackColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        trackPanel.AddChild(trackColumn);
+        var trackHeading = new Label { Name = "ShelfRecordTracksTitle", Text = T("Canciones", "Songs") };
+        trackHeading.AddThemeColorOverride("font_color", display.HighContrast ? Colors.White : new Color("d9b77a"));
+        trackColumn.AddChild(trackHeading);
+        var trackList = new ItemList { Name = "ShelfRecordTracks", FocusMode = FocusModeEnum.None, AutoHeight = false, SelectMode = ItemList.SelectModeEnum.Single,
+            CustomMinimumSize = new Vector2(340, 0), SizeFlagsVertical = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+            MouseDefaultCursorShape = CursorShape.PointingHand };
+        trackList.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 2));
+        trackList.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        trackList.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        using (var chosen = new StyleBoxFlat { BgColor = display.HighContrast ? new Color(1, 1, 0, 0.35f) : new Color(0.76f, 0.6f, 0.3f, 0.3f),
+            BorderColor = display.HighContrast ? Colors.Yellow : new Color("c39a4e") })
         {
-            deckStyle.SetCornerRadiusAll(6);
-            deckPanel.AddThemeStyleboxOverride("panel", deckStyle);
+            chosen.SetBorderWidthAll(1);
+            chosen.SetCornerRadiusAll(4);
+            trackList.AddThemeStyleboxOverride("selected", chosen);
+            trackList.AddThemeStyleboxOverride("selected_focus", chosen);
         }
-        stage.AddChild(deckPanel);
-        var deckRow = new HBoxContainer();
-        deckPanel.AddChild(deckRow);
-        Button DeckButton(string name, string text, Action pressed)
-        {
-            var button = new Button { Name = name, Text = text, FocusMode = FocusModeEnum.None };
-            button.Pressed += () => { pressed(); surface.GrabFocus(); };
-            deckRow.AddChild(button);
-            return button;
-        }
-        DeckButton("ShelfDeckPrevious", "⏮", () => _music.Previous());
-        var deckToggle = DeckButton("ShelfDeckToggle", "⏯", () => _music.Toggle());
-        DeckButton("ShelfDeckNext", "⏭", () => _music.Next());
-        var deckTitle = new Label { Name = "ShelfDeckTitle", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, CustomMinimumSize = new Vector2(160, 0) };
-        deckRow.AddChild(deckTitle);
+        trackColumn.AddChild(trackList);
+        // The song under the cursor of the list; it follows the song playing until the user moves it.
+        int trackCursor = 0;
+        long cursorTrack = 0, lastPlaying = 0;
 
         // The mode hint and the launch status float over the room, so the 3D scene fills the whole window (R1).
         var notes = new VBoxContainer { Name = "ShelfNotes", MouseFilter = MouseFilterEnum.Ignore };
@@ -229,6 +229,10 @@ public partial class ProfilesScreen
         var hint = new Label { Name = "ShelfModeHint", AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Ignore };
         hint.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 4));
         notes.AddChild(hint);
+        // In the record cabinet the hints are keys and words like those of the shell at the bottom right.
+        var recordHints = new HFlowContainer { Name = "ShelfRecordHints", Visible = false };
+        notes.AddChild(recordHints);
+        string recordHintKey = "";
         Label? launchStatus = null;
         if (!preview)
             launchStatus = AddLaunchStatus(notes);
@@ -261,6 +265,17 @@ public partial class ProfilesScreen
 
         Load();
         SelectInitial();
+        // A click on a song plays it (or pauses it when it is the one playing).
+        trackList.ItemClicked += (index, _, button) =>
+        {
+            if (button != (long)MouseButton.Left || _music.Album is null)
+                return;
+            trackCursor = (int)index;
+            cursorTrack = _database.Music.Tracks(_music.Album.Id)[trackCursor].Id;
+            PlayCursor();
+            surface.GrabFocus();
+            Render();
+        };
 
         surface.GuiInput += input =>
         {
@@ -346,7 +361,6 @@ public partial class ProfilesScreen
                 if (!IsInstanceValid(surface))
                     return;
                 records.Follow(force: false);
-                RenderDeck();
                 if (inRecords)
                     RenderPanel();
             }
@@ -361,13 +375,20 @@ public partial class ProfilesScreen
             _inspect = Inspect;
             _shelfCancelMode = () =>
             {
+                // Back on the turntable returns to the compartment it was reached from.
+                if (IsInstanceValid(surface) && mode == ShelfMode.Browse && inRecords && records.Row == ShelfRecords.Turntable)
+                {
+                    records.Vertical(1);
+                    Render();
+                    return true;
+                }
                 if (!IsInstanceValid(surface) || mode == ShelfMode.Browse)
                     return false;
                 EndMode();
                 return true;
             };
             // Every Shelf dialog returns the focus to the shelf when it closes.
-            RegisterInterface(new InterfaceContext(profile!, LauncherInterface.Shelf, surface,
+            var context = new InterfaceContext(profile!, LauncherInterface.Shelf, surface,
                 () => !inRecords && !samples && mode == ShelfMode.Browse ? Selected()?.Game : null,
                 () => !samples && mode == ShelfMode.Browse && (inRecords ? (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is not null : Selected() is not null),
                 OpenDetails, ReturnToSelection)
@@ -375,7 +396,34 @@ public partial class ProfilesScreen
                 Play = Play,
                 Videos = OpenVideos,
                 InterfaceActions = ShelfActions
-            });
+            };
+            // 2026-12-12: on a record (a sleeve or the turntable) the options key opens the record's options, as it opens a
+            // game's options on a box.
+            context = context with
+            {
+                Options = opener =>
+                {
+                    var target = opener ?? surface;
+                    if (inRecords && mode == ShelfMode.Browse && (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
+                        ShowVinylOptions(context, album, target, () =>
+                        {
+                            records.Play(album);
+                            Render();
+                        }, () =>
+                        {
+                            if (!IsInstanceValid(surface) || !surface.IsInsideTree())
+                                return;
+                            BuildRoom();
+                            Render();
+                            surface.GrabFocus();
+                        });
+                    else if (context.SelectedGame() is { } game)
+                        ShowGameOptions(context, game, target);
+                    else
+                        _interfaceOptions?.Invoke(target);
+                }
+            };
+            RegisterInterface(context);
         }
         return surface;
 
@@ -605,8 +653,12 @@ public partial class ProfilesScreen
                 // The turntable is seen from above, so the record on the platter shows. The camera keeps that angle but
                 // comes closer when the zoom would lift it through the room's ceiling, which then hid the whole view.
                 float lift = Math.Min(distance, Math.Max(1f, (Ceiling() - 0.6f - y) / 0.8f));
-                goal = new Transform3D(Basis.Identity, new Vector3(x, y + lift * 0.8f, records.Center.Z + lift * 0.75f))
-                    .LookingAt(new Vector3(x, y, records.Center.Z), Vector3.Up);
+                // Centred on the turntable at every zoom (2026-12-12): seen from above, a far zoom shows the room's side
+                // wall rather than sliding the view sideways, which left the turntable off centre.
+                x = focus.X;
+                float deckZ = records.Deck.Z;
+                goal = new Transform3D(Basis.Identity, new Vector3(x, y + lift * 0.8f, deckZ + lift * 0.75f))
+                    .LookingAt(new Vector3(x, y, deckZ), Vector3.Up);
             }
             else
             {
@@ -726,7 +778,6 @@ public partial class ProfilesScreen
                 records.RenderSleeves(inRecords);
             UpdateFloating();
             RenderPanel();
-            RenderDeck();
         }
 
         Texture2D? ShelfLogo(string key)
@@ -815,32 +866,6 @@ public partial class ProfilesScreen
             RenderPanel();
         }
 
-        void RenderDeck()
-        {
-            deckPanel.Visible = !preview && _music.Active && mode != ShelfMode.Decorate && !watching;
-            if (!deckPanel.Visible)
-                return;
-            deckToggle.Text = _music.Playing ? "⏸" : "▶";
-            deckTitle.Text = _music.Track?.Title ?? "";
-            deckPanel.ResetSize();
-            var point = Project(new Vector3(records.Center.X - 1.2f, records.Top + 2.2f, records.Center.Z));
-            deckPanel.Position = new Vector2(Clamp(point.X - deckPanel.Size.X / 2, 8, Math.Max(8, stage.Size.X - deckPanel.Size.X - 8)),
-                Clamp(point.Y - deckPanel.Size.Y, 8, Math.Max(8, stage.Size.Y - deckPanel.Size.Y - 8)));
-            deckPanel.Visible = !camera.IsPositionBehind(records.Center) && point.X > -deckPanel.Size.X && point.X < stage.Size.X + deckPanel.Size.X;
-            // The floating panel of the selection has priority; the controls move to a free corner of the stage.
-            if (panel.Visible && deckPanel.GetRect().Intersects(panel.GetRect()))
-            {
-                deckPanel.Visible = true;
-                foreach (var corner in new[] { new Vector2(8, stage.Size.Y - deckPanel.Size.Y - 8), new Vector2(8, 8),
-                    new Vector2(stage.Size.X - deckPanel.Size.X - 8, stage.Size.Y - deckPanel.Size.Y - 8) })
-                {
-                    deckPanel.Position = corner;
-                    if (!deckPanel.GetRect().Intersects(panel.GetRect()))
-                        break;
-                }
-            }
-        }
-
         Vector2 Focus()
         {
             if (watching && television is not null)
@@ -874,6 +899,12 @@ public partial class ProfilesScreen
             };
             hint.Visible = hint.Text.Length > 0;
             var slot = Selected();
+            if (!inRecords || mode != ShelfMode.Browse || preview)
+            {
+                trackPanel.Visible = false;
+                recordHints.Visible = false;
+                recordHintKey = "";
+            }
             if (inRecords)
             {
                 actions.Visible = true;
@@ -978,23 +1009,12 @@ public partial class ProfilesScreen
 
         void RenderRecordsPanel()
         {
-            hint.Visible = true;
-            hint.Text = records.Row == ShelfRecords.Turntable
-                ? T($"Tornamesa · Confirmar: pausa o reproducir · Izquierda y derecha: canción anterior o siguiente · {InspectShortcut()}: inspeccionar la funda actual · Abajo: volver al mueble",
-                    $"Turntable · Confirm: pause or play · Left and right: previous or next song · {InspectShortcut()}: inspect the current sleeve · Down: back to the cabinet")
-                : T($"Confirmar: reproducir el álbum · {InspectShortcut()}: inspeccionar vinilo · Arriba: tornamesa · Izquierda desde el primero: juegos",
-                    $"Confirm: play the album · {InspectShortcut()}: inspect record · Up: turntable · Left from the first one: games");
-            var album = records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected;
-            trackList.Visible = records.Row == ShelfRecords.Turntable && album is not null;
-            if (trackList.Visible)
+            bool onDeck = records.Row == ShelfRecords.Turntable;
+            var album = onDeck ? _music.Album : records.Selected;
+            if (mode == ShelfMode.Browse && !preview)
             {
-                // At most nine songs, around the current one.
-                var songs = _database.Music.Tracks(album!.Id);
-                int current = Math.Max(0, songs.ToList().FindIndex(song => song.Id == _music.Track?.Id));
-                int first = Math.Clamp(current - 4, 0, Math.Max(0, songs.Count - 9));
-                trackList.Text = string.Join("\n", songs.Skip(first).Take(9).Select((song, index) =>
-                    $"{(first + index == current && _music.Track?.Id == song.Id ? "▶" : "  ")} {song.Number:00}  {song.Title}  {MusicTime(song.DurationMs)}"))
-                    + (songs.Count > first + 9 ? "\n   …" : "");
+                RenderRecordHints(onDeck);
+                RenderTracks(onDeck ? album : null);
             }
             if (records.Row == ShelfRecords.Turntable)
             {
@@ -1027,6 +1047,114 @@ public partial class ProfilesScreen
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
                 Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
             panel.Visible = mode != ShelfMode.Decorate;
+        }
+
+        // The keys of the cabinet as chips and words, like the shell's hints; rebuilt only when they change.
+        void RenderRecordHints(bool onDeck)
+        {
+            bool controller = _lastInput == InputKind.Controller;
+            var symbols = CurrentSymbols();
+            string confirm = controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter";
+            string back = controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc";
+            var list = onDeck
+                ? new List<ControlHint>
+                {
+                    new("↑↓", T("Canción", "Song"), null),
+                    new(confirm, T("Reproducir o pausar", "Play or pause"), null),
+                    new(HintKey(ShortcutAction.Inspect), T("Inspeccionar la funda", "Inspect the sleeve"), null),
+                    new(back, T("Volver al mueble", "Back to the cabinet"), null)
+                }
+                : new List<ControlHint>
+                {
+                    new(confirm, T("Reproducir el álbum", "Play the album"), null),
+                    new(HintKey(ShortcutAction.Inspect), T("Inspeccionar vinilo", "Inspect record"), null),
+                    new(HintKey(ShortcutAction.ViewOptions), T("Opciones del vinilo", "Record options"), null),
+                    new("↑", T("Tornamesa", "Turntable"), null),
+                    new("←", T("Juegos", "Games"), null)
+                };
+            hint.Visible = false;
+            recordHints.Visible = true;
+            string key = string.Join("|", list.Select(item => item.Key + item.Text)) + _style.GetHashCode();
+            if (key == recordHintKey)
+                return;
+            recordHintKey = key;
+            foreach (var child in recordHints.GetChildren())
+            {
+                recordHints.RemoveChild(child);
+                child.QueueFree();
+            }
+            int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
+            recordHints.AddThemeConstantOverride("h_separation", _style.HintSpacing);
+            foreach (var item in list)
+                recordHints.AddChild(HintItem(item, _style, size));
+        }
+
+        // The songs of the album on the turntable, in the card on the left, with the cursor and the song playing.
+        void RenderTracks(MusicAlbum? album)
+        {
+            trackPanel.Visible = album is not null;
+            if (album is null)
+                return;
+            var songs = _database.Music.Tracks(album.Id);
+            int playing = songs.ToList().FindIndex(song => song.Id == _music.Track?.Id);
+            long now = _music.Track?.Id ?? 0;
+            // The cursor follows the song playing while it rests on it; moved elsewhere, it stays where the user left it.
+            int cursor = songs.ToList().FindIndex(song => song.Id == cursorTrack);
+            if (cursor < 0 || now != lastPlaying && cursorTrack == lastPlaying)
+            {
+                cursorTrack = now;
+                cursor = playing;
+            }
+            lastPlaying = now;
+            trackCursor = cursor >= 0 ? cursor : Math.Max(0, playing);
+            if (trackList.ItemCount != songs.Count || (long)trackList.GetMeta("album", 0L) != album.Id)
+            {
+                trackList.Clear();
+                trackList.SetMeta("album", album.Id);
+                foreach (var song in songs)
+                    trackList.AddItem("");
+            }
+            for (int index = 0; index < songs.Count; index++)
+            {
+                var song = songs[index];
+                string mark = index == playing ? (_music.Playing ? "▶" : "⏸") : "  ";
+                trackList.SetItemText(index, $"{mark} {song.Number:00}  {song.Title}  {MusicTime(song.DurationMs)}");
+                trackList.SetItemCustomFgColor(index, index == playing ? (display.HighContrast ? Colors.Yellow : new Color("f3ae65")) : Colors.White);
+            }
+            if (songs.Count > 0 && (!trackList.IsSelected(trackCursor) || trackList.GetSelectedItems().Length != 1))
+            {
+                trackList.Select(trackCursor);
+                trackList.EnsureCurrentIsVisible();
+            }
+            // On the left of the window, centred in height between the top and the hints.
+            float height = Math.Min(stage.Size.Y * 0.62f, 60 + songs.Count * (trackList.GetThemeFontSize("font_size") + 12));
+            trackPanel.Size = new Vector2(trackPanel.GetCombinedMinimumSize().X, height);
+            trackPanel.Position = new Vector2(24, Math.Max(16, (stage.Size.Y - height) / 2 - 40));
+        }
+
+        // Up and down on the turntable: the cursor of the songs. Returns false when there is no list.
+        bool MoveTrackCursor(int step)
+        {
+            if (_music.Album is not { } album)
+                return false;
+            var songs = _database.Music.Tracks(album.Id);
+            if (songs.Count == 0)
+                return false;
+            trackCursor = Math.Clamp(trackCursor + step, 0, songs.Count - 1);
+            cursorTrack = songs[trackCursor].Id;
+            return true;
+        }
+
+        // Confirm on the turntable: the song under the cursor plays; on the one playing it pauses or resumes.
+        void PlayCursor()
+        {
+            if (_music.Album is not { } album)
+                return;
+            var songs = _database.Music.Tracks(album.Id);
+            if (trackCursor < 0 || trackCursor >= songs.Count || songs[trackCursor].Id == _music.Track?.Id)
+                _music.Toggle();
+            else
+                _music.Play([.. songs.Select(song => song.Id)], trackCursor);
         }
 
         string AlbumFacts(MusicAlbum album) => string.Join("\n", new[]
@@ -1190,7 +1318,12 @@ public partial class ProfilesScreen
         {
             if (inRecords)
             {
-                records.Vertical(step);
+                // On the turntable up and down go through the songs; down from the last one returns to the cabinet.
+                if (records.Row == ShelfRecords.Turntable && mode == ShelfMode.Browse && _music.Album is { } playingAlbum
+                    && (step < 0 || trackCursor < _database.Music.Tracks(playingAlbum.Id).Count - 1))
+                    MoveTrackCursor(step);
+                else
+                    records.Vertical(step);
                 Render();
                 return;
             }
@@ -1290,7 +1423,7 @@ public partial class ProfilesScreen
             if (inRecords && !preview && mode == ShelfMode.Browse)
             {
                 if (records.Row == ShelfRecords.Turntable)
-                    _music.Toggle();
+                    PlayCursor();
                 else if (records.Selected is { } album)
                     records.Play(album);
                 Render();

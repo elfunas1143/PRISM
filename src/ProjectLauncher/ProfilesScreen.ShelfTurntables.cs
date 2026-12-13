@@ -66,7 +66,8 @@ public partial class ProfilesScreen
                 ShelfBox(deck, "TurntableHandle", new Vector3(1.2f, 0.12f, 0.16f), new Vector3(0, height * 0.72f, 1.98f), Matte("3a2a20", 0.7f));
                 foreach (float x in new[] { -2.3f, 2.3f })
                     ShelfBox(deck, "TurntableLatch", new Vector3(0.16f, 0.2f, 0.06f), new Vector3(x * 0.8f, height - 0.12f, 1.92f), silver);
-                var hinge = new Node3D { Name = "TurntableLid", Position = new Vector3(0, height, -1.9f), RotationDegrees = new Vector3(-104, 0, 0) };
+                // Opened just past upright, so the lid stands against the wall without going into it.
+                var hinge = new Node3D { Name = "TurntableLid", Position = new Vector3(0, height, -1.9f), RotationDegrees = new Vector3(-91, 0, 0) };
                 deck.AddChild(hinge);
                 ShelfBox(hinge, "TurntableLidShell", new Vector3(4.7f, 0.28f, 3.8f), new Vector3(0, 0.14f, 1.9f), leather);
                 ShelfBox(hinge, "TurntableLidLining", new Vector3(4.5f, 0.02f, 3.6f), new Vector3(0, -0.01f, 1.9f), lining);

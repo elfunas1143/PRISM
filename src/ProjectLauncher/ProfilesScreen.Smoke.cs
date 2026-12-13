@@ -4187,15 +4187,28 @@ public partial class ProfilesScreen
             Require(Node("ShelfPlatter").GetNodeOrNull("VinylRecord") is not null && Mathf.IsEqualApprox(Node("ShelfTonearm").RotationDegrees.Y, -30f, 0.5f)
                 && Node("ShelfTonearmLift").RotationDegrees.X > 1.1f && FindChildrenIn<Node3D>(browser).Any(node => node.Name == "ShelfNowPlaying"),
                 "the record rests on the platter, the arm swings over and dips its needle, and the sleeve stands by the turntable");
-            // R9-04.5: the card beside the turntable lists the album's songs with the current one marked.
-            var songs = FindChildrenIn<Label>(info).Single(label => label.Name == "ShelfRecordTracks");
-            Require(songs.Visible && songs.Text.Contains("▶") && songs.Text.Contains(_music.Track!.Title), "the card beside the turntable lists the songs, the current one marked");
+            // 2026-12-12: the songs stand in their own card on the left, the current one marked and under the cursor.
+            var songs = FindChildrenIn<ItemList>(browser).Single(list => list.Name == "ShelfRecordTracks");
+            var songsCard = (Control)songs.GetParent().GetParent();
+            Require(songsCard.Visible && songsCard.GetGlobalRect().Position.X < info.GetGlobalRect().Position.X,
+                $"the songs card stands on the left ({songsCard.Visible}, {songsCard.GetGlobalRect()}, card {info.GetGlobalRect()})");
+            Require(Enumerable.Range(0, songs.ItemCount).Any(item => songs.GetItemText(item).Contains(_music.Track!.Title)
+                && (songs.GetItemText(item).Contains('▶') || songs.GetItemText(item).Contains('⏸'))),
+                $"the songs are listed, the current one marked ({string.Join(" | ", Enumerable.Range(0, songs.ItemCount).Select(songs.GetItemText))})");
+            // The sleeve on its stand keeps clear of the turntable, and the turntable of the wall behind it.
+            var nowPlaying = FindChildrenIn<Node3D>(browser).Single(node => node.Name == "ShelfNowPlaying");
+            var deckNode = Node("ShelfTurntable");
+            Require(nowPlaying.GlobalPosition.X - SleeveSize / 2 > deckNode.GlobalPosition.X + 2.25f + 0.05f
+                && deckNode.GlobalPosition.Z - 1.9f > ((Node3D)Node("ShelfBackWall")).GlobalPosition.Z + 0.3f,
+                "the sleeve stands clear of the turntable, and the turntable clear of the wall");
             var platter = Node("ShelfPlatter");
             float turn = platter.Rotation.Y;
             await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
             Require(!Mathf.IsEqualApprox(turn, platter.Rotation.Y), "the platter turns while the music plays");
-            var deck = FindChildrenIn<PanelContainer>(browser).Single(panel => panel.Name == "ShelfTurntableControls");
-            Require(deck.Visible && FindChildrenIn<Label>(deck).Single().Text == _music.Track!.Title, "the floating controls show the song");
+            Require(!FindChildrenIn<PanelContainer>(browser).Any(panel => panel.Name == "ShelfTurntableControls"), "no floating controls stand over the turntable");
+            Require(FindChildrenIn<HFlowContainer>(browser).Single(flow => flow.Name == "ShelfRecordHints") is { Visible: true } chips
+                && chips.GetChildCount() >= 3 && !FindChildrenIn<Label>(browser).Single(label => label.Name == "ShelfModeHint").Visible,
+                "the cabinet's hints are keys and words like those of the shell");
             if (DisplayServer.GetName() != "headless")
             {
                 // The visual check uses a regular window, where the cabinet and the turntable are in full view.
@@ -4219,9 +4232,22 @@ public partial class ProfilesScreen
                 "changing song keeps the record on the platter without animating");
             _music.Previous();
 
-            // Down from the turntable returns to the compartment it was reached from.
-            await Tap(JoyButton.DpadDown);
-            Require(Title().Text == lights.Title, "down from the turntable returns to the albums compartment");
+            // Back from the turntable returns to the compartment it was reached from.
+            await Tap((JoyButton)_controls.Back);
+            Require(Title().Text == lights.Title && InfoButton("ShelfInspect").Text == T("Inspeccionar vinilo", "Inspect record")
+                && _interfaceBrowser == browser, "Back from the turntable returns to the albums compartment");
+            // 2026-12-12: the options key on a sleeve opens the record's options; its images use the album's providers.
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            var vinylOptions = AllPopups().Single(popup => popup.Name == "VinylOptions" && popup.Visible);
+            FindChildrenIn<UniversalRow>(vinylOptions).Single(row => row.Name == "VinylOptionsImages").EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
+            var albumImages = AllPopups().Single(popup => popup.Name == "ResourceManager" && popup.Visible);
+            Require(FindChildrenIn<Button>(albumImages).Count(tab => tab.Name.ToString().StartsWith("ResourceTabAlbum")) == 4
+                && FindChildrenIn<Label>(albumImages).Any(label => label.Name == "ResourceTitle" && label.Text == lights.Title),
+                "the record's options open its images: front, back, label and CD art");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => !IsInstanceValid(albumImages) || !albumImages.Visible, "Back closes the record's images");
+            await Frame();
             // Other albums can be inspected during playback; the turntable inspects the current sleeve.
             await Tap(JoyButton.DpadUp);
             Require(Title().Text == quest.Title, "up returns to the soundtracks compartment");
@@ -4248,11 +4274,16 @@ public partial class ProfilesScreen
             Require(Title().Text == lights.Title && InfoButton("ShelfPlay").Text == T("Pausa", "Pause"), "up again reaches the turntable with the current album");
             await Tap((JoyButton)_controls.Confirm);
             Require(!_music.Playing, "Confirm on the turntable pauses");
-            int before = _music.Queue.Current;
+            // Left and right no longer change the song; up and down move along the list and Confirm plays the one chosen.
+            var heard = _music.Track;
             await Tap(JoyButton.DpadRight);
-            Require(_music.Playing && _music.Queue.Current == (before + 1) % 3, "right on the turntable moves to the next song");
-            FindChildrenIn<Button>(deck).Single(button => button.Name == "ShelfDeckToggle").EmitSignal(BaseButton.SignalName.Pressed);
-            Require(!_music.Playing, "the floating controls pause");
+            Require(_music.Track == heard && !_music.Playing, "right on the turntable changes nothing");
+            int before = _music.Queue.Current;
+            await Tap(before < 2 ? JoyButton.DpadDown : JoyButton.DpadUp);
+            Require(_music.Track == heard && !_music.Playing && songs.IsSelected(before < 2 ? before + 1 : before - 1), "moving along the list does not play yet");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_music.Playing && _music.Queue.Current == (before < 2 ? before + 1 : before - 1), "Confirm plays the song chosen in the list");
+            _music.Toggle();
 
             // R9-05.3: another album swaps the records with the animation: the old one goes back, the new one comes out.
             var previous = Node("ShelfPlatter").GetNode("VinylRecord");
@@ -4267,7 +4298,7 @@ public partial class ProfilesScreen
             Require(Swapped() && _music.Album?.Id == quest.Id, "the new album's record is placed and the needle lowered");
             Require(!FindChildrenIn<Node3D>(browser).Any(node => node.Name == "ShelfRetiringRecord" && !node.IsQueuedForDeletion()), "the previous record is gone");
             _music.Toggle();
-            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Back);
             await Tap(JoyButton.DpadLeft);
             Require(InfoButton("ShelfInspect").Text == T("Inspeccionar caja", "Inspect box"), "left from the first sleeve returns to the games");
 
