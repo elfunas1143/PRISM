@@ -36,6 +36,9 @@ public partial class ProfilesScreen
 
         /// <summary>True while the interface shows a player of its own (the XMB's PS3 player), so the mini player steps aside.</summary>
         public Func<bool>? HidesMiniPlayer { get; init; }
+
+        /// <summary>The interface's own full-screen player for the mini player's last button (the XMB's PS3 player).</summary>
+        public Action<Control>? FullPlayer { get; init; }
     }
 
     /// <summary>What an interface offers now: its own options, and the organisation of the selected game.</summary>

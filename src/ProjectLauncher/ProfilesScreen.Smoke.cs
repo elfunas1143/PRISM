@@ -2261,6 +2261,23 @@ public partial class ProfilesScreen
                 $"closing the queue leaves a valid focus ({GetViewport().GuiGetFocusOwner()?.Name})");
             Find<HSlider>("MusicVolume").Value = 40;
             Require(_music.Volume == 40 && _database.Music.GetPreferences(profile.Id).Volume == 40, "the volume is applied and saved");
+            // 2026-12-12: right passes over the timeline and the volume to the queue and the full player; Confirm adjusts.
+            Find<Button>("MusicRepeat").GrabFocus();
+            Require(Find<Button>("MusicRepeat").HasFocus(), $"repeat takes the focus ({GetViewport().GuiGetFocusOwner()?.Name})");
+            await Frame();
+            long heardAt = _music.PositionMs;
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "MusicProgress", $"right reaches the timeline ({GetViewport().GuiGetFocusOwner()?.Name})");
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "MusicVolume" && _music.PositionMs < heardAt + 3000, $"right passes over the timeline without seeking ({GetViewport().GuiGetFocusOwner()?.Name})");
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadLeft);
+            Require(_music.Volume == 35 && GetViewport().GuiGetFocusOwner()?.Name == "MusicVolume", "Confirm adjusts the volume with left and right");
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "MusicFullPlayerButton" && _music.Volume == 35, "the full-player button is reachable with the controller");
+            Find<HSlider>("MusicVolume").Value = 40;
             // A real listen is recorded once enough of the song was heard.
             for (int wait = 0; wait < 120 && _database.Music.Statistics(profile.Id, MusicSection.Albums).Plays == 0; wait++)
                 await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
@@ -2360,6 +2377,23 @@ public partial class ProfilesScreen
             Require(shade.Gradient.Colors[0].B > shade.Gradient.Colors[0].R, $"the background takes the colours of the blue cover ({shade.Gradient.Colors[0]})");
             await Tap((JoyButton)_controls.Confirm);
             Require(!_music.Playing, "the full-screen player pauses");
+            // 2026-12-12: the controller moves along the row (wrapping), up to the timeline, down to the volume and back.
+            string FullFocus() => full.GuiGetFocusOwner()?.Name ?? "";
+            await Tap(JoyButton.DpadRight);
+            Require(FullFocus() == "MusicFullNext", $"right moves along the full player's buttons ({FullFocus()})");
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            Require(FullFocus() == "MusicFullQueue", $"the queue is reachable ({FullFocus()})");
+            await Tap(JoyButton.DpadRight);
+            Require(FullFocus() == "MusicFullShuffle", $"the row wraps around ({FullFocus()})");
+            await Tap(JoyButton.DpadUp);
+            Require(FullFocus() == "MusicFullProgress", $"up reaches the timeline ({FullFocus()})");
+            await Tap(JoyButton.DpadDown);
+            Require(FullFocus() == "MusicFullToggle", $"down from the timeline returns to play/pause ({FullFocus()})");
+            await Tap(JoyButton.DpadDown);
+            Require(FullFocus() == "MusicFullVolume", $"down reaches the volume ({FullFocus()})");
+            await Tap(JoyButton.DpadUp);
+            Require(FullFocus() == "MusicFullToggle", $"up from the volume returns to play/pause ({FullFocus()})");
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(full) || !full.Visible, "Back closes the full-screen player");
             _music.Stop();
@@ -2443,6 +2477,16 @@ public partial class ProfilesScreen
                     tutorial.Hide();
                 await Frame();
             }
+            // Over the XMB the full-player button opens the PS3 player (the idle visualizer view), not the universal one.
+            _miniButtons.Single(button => button.Name == "MiniPlayerFull").EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
+            UpdateMiniPlayer();
+            Require(_interface?.HidesMiniPlayer?.Invoke() == true && !MiniPlayerShown && _windowLayer.Count == 0,
+                "the mini player's full-player button opens the XMB's own player");
+            _back?.Invoke();
+            await Frame();
+            UpdateMiniPlayer();
+            Require(_interface?.HidesMiniPlayer?.Invoke() == false && MiniPlayerShown, "Back closes the XMB player and the mini player returns");
             _music.Stop();
         }
 

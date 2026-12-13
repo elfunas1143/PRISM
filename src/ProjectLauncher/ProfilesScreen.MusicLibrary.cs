@@ -446,11 +446,14 @@ public partial class ProfilesScreen
                 Link(button, Godot.Side.Right, mainTarget == sectionTab ? button : mainTarget);
             }
             // The player bar keeps its ends.
-            var barButtons = bar.FindChildren("*", "BaseButton", owned: false).OfType<BaseButton>().Where(button => button.Visible).ToList();
-            if (barButtons.Count > 0)
+            // Its controls are one row, the sliders included (they let left and right pass, SteppedSlider): left and
+            // right go to the neighbour, never up to the songs.
+            var barRow = bar.FindChildren("*", "Control", owned: false).OfType<Control>()
+                .Where(control => control.Visible && control.FocusMode == FocusModeEnum.All && control is BaseButton or HSlider).ToList();
+            for (int index = 0; index < barRow.Count; index++)
             {
-                Link(barButtons[0], Godot.Side.Left, barButtons[0]);
-                Link(barButtons[^1], Godot.Side.Right, barButtons[^1]);
+                Link(barRow[index], Godot.Side.Left, barRow[Math.Max(0, index - 1)]);
+                Link(barRow[index], Godot.Side.Right, barRow[Math.Min(barRow.Count - 1, index + 1)]);
             }
             var headRow = searchRow.Visible ? searchRow.GetChildren().OfType<Control>().Where(control => control.Visible && control.FocusMode != FocusModeEnum.None).ToList()
                 : newPlaylist.Visible ? [newPlaylist] : new List<Control>();
@@ -908,6 +911,51 @@ public partial class ProfilesScreen
         slider.AddThemeStyleboxOverride("grabber_area_highlight", filled);
     }
 
+    /// <summary>
+    /// A slider of the music bar for the keyboard and the controller (instrucción del usuario, 2026-12-12): left and right
+    /// pass over it to the next control of the row, so the queue and the full player are reachable; Confirm starts
+    /// adjusting it (the track turns the accent colour) and left and right then move it; Confirm or Back stop. The mouse
+    /// drags it as always.
+    /// </summary>
+    private static void SteppedSlider(HSlider slider, Container row, Color accent)
+    {
+        bool adjusting = false;
+        var idle = slider.GetThemeStylebox("grabber_area");
+        var active = (StyleBoxFlat)idle.Duplicate();
+        active.BgColor = accent;
+        void Adjust(bool on)
+        {
+            adjusting = on;
+            slider.AddThemeStyleboxOverride("grabber_area", on ? active : idle);
+            slider.AddThemeStyleboxOverride("grabber_area_highlight", on ? active : idle);
+        }
+        slider.FocusExited += () => Adjust(false);
+        slider.GuiInput += input =>
+        {
+            if (!slider.HasFocus() || input is InputEventMouse)
+                return;
+            if (input.IsActionPressed("ui_accept") && !LauncherInput.IsRepeat(input))
+            {
+                slider.AcceptEvent();
+                Adjust(!adjusting);
+            }
+            else if (adjusting && input.IsActionPressed("ui_cancel"))
+            {
+                slider.AcceptEvent();
+                Adjust(false);
+            }
+            else if (!adjusting && (input.IsActionPressed("ui_left") || input.IsActionPressed("ui_right")))
+            {
+                slider.AcceptEvent();
+                var order = row.GetChildren().OfType<Control>()
+                    .Where(control => control.Visible && control.FocusMode == FocusModeEnum.All).ToList();
+                int index = order.IndexOf(slider) + (input.IsActionPressed("ui_left") ? -1 : 1);
+                if (index >= 0 && index < order.Count)
+                    order[index].GrabFocus();
+            }
+        };
+    }
+
     private static StyleBoxFlat MusicBox(Color fill, int radius, Color? border = null, int width = 0, int padding = 0, int left = -1)
     {
         var box = new StyleBoxFlat
@@ -1174,6 +1222,8 @@ public partial class ProfilesScreen
         if (library)
             Transport("MusicFullPlayerButton", "fullscreen", T("Reproductor a pantalla completa", "Full-screen player"), () => ShowMusicPlayer(row));
         var accent = LauncherStyles.For(StyleScope.Music, _display.HighContrast).Accent;
+        SteppedSlider(progress, row, accent);
+        SteppedSlider(volume, row, accent);
         bool updating = false;
         long shownAlbum = -1;
         progress.ValueChanged += value =>
@@ -1326,6 +1376,25 @@ public partial class ProfilesScreen
         volumeRow.AddChild(volume);
         var queue = Transport("MusicFullQueue", "queue", 24, T("Cola", "Queue"), () => ShowMusicQueue(controls));
         controls.MoveChild(queue, controls.GetChildCount() - 1);
+        // Controller navigation (instrucción del usuario, 2026-12-12): the buttons are one row that wraps; up reaches the
+        // timeline, down the volume, and either slider goes back to play/pause. Left and right on a slider move it.
+        var row = controls.GetChildren().OfType<Button>().ToList();
+        for (int index = 0; index < row.Count; index++)
+        {
+            var button = row[index];
+            button.FocusNeighborLeft = button.GetPathTo(row[(index + row.Count - 1) % row.Count]);
+            button.FocusNeighborRight = button.GetPathTo(row[(index + 1) % row.Count]);
+            button.FocusNeighborTop = button.GetPathTo(progress);
+            button.FocusNeighborBottom = button.GetPathTo(volume);
+            button.FocusPrevious = button.FocusNeighborLeft;
+            button.FocusNext = button.FocusNeighborRight;
+        }
+        progress.FocusNeighborTop = progress.GetPathTo(progress);
+        progress.FocusNeighborBottom = progress.GetPathTo(toggle);
+        volume.FocusNeighborTop = volume.GetPathTo(toggle);
+        volume.FocusNeighborBottom = volume.GetPathTo(volume);
+        foreach (var slider in new[] { progress, volume })
+            slider.AddThemeStyleboxOverride("focus", MusicFocus(Px(8)));
 
         bool updating = false;
         long shownTrack = -1;

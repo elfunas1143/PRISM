@@ -62,7 +62,18 @@ public partial class ProfilesScreen
         _miniToggle = Make("MiniPlayerToggle", T("Pausar", "Pause"), _ => _music.Toggle());
         var next = Make("MiniPlayerNext", T("Siguiente", "Next"), _ => _music.Next());
         var queue = Make("MiniPlayerQueue", T("Reproducción actual", "Now playing"), ShowMusicQueue);
-        var full = Make("MiniPlayerFull", T("Reproductor completo", "Full player"), ShowMusicPlayer);
+        // The interface's own full player when it has one (the XMB's PS3 player), the universal one otherwise.
+        var full = Make("MiniPlayerFull", T("Reproductor completo", "Full player"), button =>
+        {
+            if (FrontInterface()?.FullPlayer is { } own)
+            {
+                if (MiniPlayerFocused)
+                    LeaveMiniPlayer();
+                own(button);
+            }
+            else
+                ShowMusicPlayer(button);
+        });
         _miniButtons = [previous, _miniToggle, next, queue, full];
         foreach (var button in _miniButtons)
             button.FocusExited += () => Callable.From(AfterMiniPlayerFocus).CallDeferred();
