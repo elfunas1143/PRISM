@@ -101,7 +101,9 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - The chosen record comes out of its compartment and floats in front of the cabinet.
   - **Confirm** plays it: the music starts right away, the view rises to the turntable and the record goes onto the platter. The song list appears beside it. Down goes back to the cabinet.
   - **Inspect** shows the sleeve and the record: turn them freely or use the shoulders (Q / E) to see the cover, the back, the spine or the record.
-  - In **Record options › Record images**, you can search for the front cover, back cover and artwork printed on the vinyl record. Results appear as providers respond.
+  - In **Record options › Record images**, you can search for the front cover, back cover and artwork printed on the vinyl record. Results appear as providers respond, vinyl editions first, then CD, other formats and digital. Each result shows its format, year, country, edition and provider; «review» marks images the provider does not vouch for (check them before using them). Filter by provider, format, country, year, edition or resolution.
+  - **Choose automatically** searches the tab's image and applies it; **Complete the album** searches the missing three. Images you choose yourself (from the results or a file) are never replaced by themselves: «Choose automatically» is how you give that image back to the automatic search.
+  - Every album is shown as a record: if it only came out on CD or digitally, the sleeve uses its front and back, and the record keeps its default design. The picture of the CD itself is never used.
   - In **Options › Record cabinet…** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.
 - **Television:** it plays the game's videos. When you choose one, the camera moves up to the television, which switches on, and goes back to the shelf when you close it.
   - In **Options › Television…** you pick the model (widescreen 16:9 CRT, 4:3 CRT, CRT in a wooden cabinet, LCD or OLED), its unit (colour, material and texture), the aspect ratio and the effects: curvature, scanlines, phosphor mask and darker corners on tube sets; sharpness and reflection on modern ones.
@@ -142,8 +144,13 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **PC games** (universal menu › Settings › Artwork): choose whether PC games without a format of their own show as a digital booklet (the default) or as a PC big box. When the game's data names its edition (big box, DVD, jewel case), that one is used.
 - **Image providers** (universal menu › Settings › Artwork):
   - **LaunchBox**: press "Download the database" (about 110 MB) to search its fronts, spines, discs and sets on your computer.
-  - Turn on, turn off and order LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs and Bing Images (web search with the title and the part being looked for).
-  - SteamGridDB and Discogs only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
+  - Turn on, turn off and order LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs, iTunes, Fanart.tv, TheAudioDB, Deezer and Bing Images (web search with the title and the part being looked for). Each provider says which album images it offers and its state; **Check** runs a real search.
+  - SteamGridDB, Discogs and Fanart.tv only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
+    - **Discogs:** sign in at discogs.com › Settings › Developers › «Generate new token» and paste the token.
+    - **Fanart.tv:** create an account at fanart.tv, open your profile › API and copy your «Personal API Key».
+    - iTunes, Deezer, TheAudioDB and MusicBrainz/Cover Art Archive need no key.
+  - **Album art order:** pick Front cover, Back cover or Record and order its providers. The edition's format counts before the provider (vinyl, CD, others, digital).
+  - **Complete the library** searches the missing fronts, backs and records of every album, without touching the ones you chose.
   - **Format and shelf**: format, region, edition, number of discs and which shelf shows the game (for example, a PC game among the PlayStation 2 ones). The game still runs the same way.
 - **Read manual:** opens the game's PDF, CBZ or image and remembers the page per profile.
 

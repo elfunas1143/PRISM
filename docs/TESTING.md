@@ -24,7 +24,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `Package.ps1` | Exporta el portable a `build/portable-<hash>` y lo comprueba: arranque, motor y regresión con mando sobre el propio ejecutable. |
 | `Installer.ps1` / `InstallerTest.ps1` | Compila el instalador y lo instala, actualiza y desinstala **de verdad** para el usuario. |
 | `YouTubeLive.ps1` | Música y vídeo contra YouTube real (contenido CC BY). |
-| `ProvidersLive.ps1 [-Filter X]` | Pruebas `Category=Live` contra Commons, MusicBrainz/CAA, LaunchBox (descarga ~110 MB), Bing y respuestas sin clave de SteamGridDB, Discogs y ScreenScraper. |
+| `ProvidersLive.ps1 [-Filter X]` | Pruebas `Category=Live` contra Commons, MusicBrainz/CAA, LaunchBox (descarga ~110 MB), Bing y respuestas sin clave de SteamGridDB, Discogs y ScreenScraper. `-Filter MusicArtworkLiveTests`: arte musical real (MusicBrainz/CAA, iTunes, Deezer, TheAudioDB, álbum inexistente y claves incorrectas de Discogs y Fanart.tv); tarda varios minutos si MusicBrainz está saturado. |
 | `ConsoleLive.ps1 -Portable <exe>` | Modo consola real (oculta la barra de tareas). |
 | `Benchmark.ps1` | Rendimiento con bibliotecas sintéticas de 500 y 5000 juegos; informe en `build/benchmark-*.json` (referencia en `build/r17-baseline`). |
 | `GridGallery.ps1` / `PhysicalGallery.ps1 -Set <conjunto>` | Capturas con biblioteca aislada en `build/screenshots/<conjunto>`. Requieren el arte de `build/grid-gallery-art` (lo descarga `GridGallery.ps1`). Conjuntos: `ps1`, `formats`, `shelf`, `xmb`, `resources`, `music`, `records`, `xmbmusic`, `tv`, `settings`, `library`, `downloads`, `profiles`, `sounds`, `graphics`, `final`. |
@@ -42,7 +42,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | XMB | `XmbTests` | XMB, menú lateral, música de la XMB |
 | Formatos físicos e inspección | `PhysicalFormatTests` | inspección y lector de manuales |
 | Recursos gráficos | `ResourceStoreTests`, `ResourceManagerTests`, `ResourceDownloadTests`, `CommonsArtworkTests`, `GifDecoderTests` | administrador de recursos |
-| Música | `MusicTests`, `YouTubeMusicTests` | biblioteca musical, vinilos, tornamesa |
+| Música | `MusicTests`, `YouTubeMusicTests`, `MusicArtworkTests` (proveedores de arte musical con respuestas controladas) | biblioteca musical, vinilos, tornamesa |
 | Vídeo | `VideoTests`, `RangedHttpStreamTests` | televisor y tráilers |
 | Descargas, almacenamiento, estadísticas | `DownloadsStorageStatisticsTests` | descargas y estadísticas |
 | Sonido y notificaciones | `AudioAndNotificationTests` | sonidos y avisos |

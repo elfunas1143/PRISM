@@ -101,7 +101,9 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - El vinilo elegido sale de su compartimento y flota delante del mueble.
   - **Confirmar** lo reproduce: la música empieza enseguida, la vista sube a la tornamesa y el disco se coloca en el plato. Al lado aparece la lista de canciones. Abajo vuelve al mueble.
   - **Inspeccionar** muestra la funda y el disco: gíralos libremente o usa los hombros (Q / E) para ver la portada, el reverso, el lomo o el disco.
-  - En **Opciones del vinilo › Imágenes del vinilo** puedes buscar la portada, la contraportada y el arte impreso en el disco de vinilo. La ventana muestra los resultados a medida que responden los proveedores.
+  - En **Opciones del vinilo › Imágenes del vinilo** puedes buscar la portada, la contraportada y el arte impreso en el disco de vinilo. La ventana muestra los resultados a medida que responden los proveedores, primero las ediciones en vinilo, luego CD, otros formatos y digital. Cada resultado dice su formato, año, país, edición y proveedor; «revisar» marca las imágenes que el proveedor no asegura (compruébalas antes de usarlas). Filtra por proveedor, formato, país, año, edición o resolución.
+  - **Elegir automáticamente** busca la imagen de la pestaña y la aplica; **Completar el álbum** busca las tres que falten. Las imágenes que eliges tú (de los resultados o de un archivo) nunca se reemplazan solas: «Elegir automáticamente» es la forma de devolver esa imagen a la búsqueda automática.
+  - Todos los álbumes se muestran como vinilo: si el álbum solo salió en CD o digital, la funda usa su portada y contraportada, y el disco conserva su diseño predeterminado. La imagen del propio CD nunca se usa.
   - En **Opciones › Mueble de vinilos…** eliges el material del mueble y la tornamesa: clásica de madera, DJ metálica o retro de maleta.
 - **Televisor:** reproduce los vídeos del juego. Al elegir uno, la cámara se acerca al televisor, que se enciende, y vuelve al librero cuando lo cierras.
   - En **Opciones › Televisor…** eliges el modelo (CRT panorámico 16:9, CRT 4:3, CRT con mueble de madera, LCD u OLED), el mueble (color, material y textura), la relación de aspecto y los efectos: curvatura, líneas de barrido, máscara de fósforo y esquinas oscuras en los de tubo; nitidez y reflejo en los modernos.
@@ -142,8 +144,13 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Juegos de PC** (menú universal › Ajustes › Recursos gráficos): elige si los juegos de PC sin formato propio se muestran como folleto digital (por defecto) o como Big Box de PC. Si los datos del juego indican su edición (big box, DVD, caja jewel), se usa esa.
 - **Proveedores de imágenes** (menú universal › Ajustes › Recursos gráficos):
   - **LaunchBox**: pulsa «Descargar la base» (unos 110 MB) para buscar sus portadas, lomos, discos y conjuntos en tu equipo.
-  - Activa, desactiva y ordena LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs y Bing Imágenes (búsqueda web con el título y la parte buscada).
-  - SteamGridDB y Discogs solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
+  - Activa, desactiva y ordena LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs, iTunes, Fanart.tv, TheAudioDB, Deezer y Bing Imágenes (búsqueda web con el título y la parte buscada). Cada proveedor dice qué imágenes de álbum ofrece y su estado; **Comprobar** hace una búsqueda real.
+  - SteamGridDB, Discogs y Fanart.tv solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
+    - **Discogs:** inicia sesión en discogs.com › Settings › Developers › «Generate new token» y pega el token.
+    - **Fanart.tv:** crea una cuenta en fanart.tv, abre tu perfil › API y copia tu «Personal API Key».
+    - iTunes, Deezer, TheAudioDB y MusicBrainz/Cover Art Archive no necesitan clave.
+  - **Orden del arte musical:** elige Portada, Contraportada o Vinilo y ordena sus proveedores. El formato de la edición cuenta antes que el proveedor (vinilo, CD, otros, digital).
+  - **Completar la biblioteca** busca las portadas, contraportadas y vinilos que falten en todos los álbumes, sin tocar los que elegiste tú.
   - **Formato y estante**: formato, región, edición, número de discos y en qué estante se muestra el juego (por ejemplo, un juego de PC entre los de PlayStation 2). El juego se sigue ejecutando igual.
 - **Leer manual:** abre el PDF, CBZ o imagen del juego y recuerda la página por perfil.
 

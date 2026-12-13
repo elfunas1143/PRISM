@@ -693,6 +693,25 @@ public sealed class LauncherDatabase
             id INTEGER PRIMARY KEY CHECK (id = 1),
             pc_format INTEGER NOT NULL DEFAULT 0 CHECK (pc_format IN (0, 1))
         );
+        """,
+        // Album art (0 front, 1 back, 2 record): whether the user chose it (the automatic search never replaces it) and
+        // where it came from; and the order of the providers for each part.
+        """
+        CREATE TABLE music_art_origins (
+            album_id INTEGER NOT NULL REFERENCES music_albums(id) ON DELETE CASCADE,
+            art INTEGER NOT NULL CHECK(art BETWEEN 0 AND 2),
+            manual INTEGER NOT NULL CHECK(manual IN (0, 1)),
+            provider TEXT CHECK(provider IS NULL OR length(provider) BETWEEN 1 AND 40),
+            image TEXT CHECK(image IS NULL OR length(image) <= 2048),
+            label TEXT CHECK(label IS NULL OR length(label) <= 300),
+            PRIMARY KEY(album_id, art)
+        );
+        CREATE TABLE music_artwork_priority (
+            art INTEGER NOT NULL CHECK(art BETWEEN 0 AND 2),
+            provider TEXT NOT NULL CHECK(length(provider) BETWEEN 1 AND 40),
+            position INTEGER NOT NULL,
+            PRIMARY KEY(art, provider)
+        );
         """
     ];
 

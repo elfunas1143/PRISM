@@ -17,6 +17,8 @@ public partial class ProfilesScreen
 
     private void StartBackgroundWork()
     {
+        // The artwork providers' errors go to the log (provider, outcome and status; never keys or addresses).
+        ArtworkProviders.Diagnostics ??= line => GD.Print(line);
         if (DisplayServer.GetName() == "headless" || OS.GetCmdlineUserArgs().Contains("--controller-smoke"))
             return;
         var lifetime = _downloadCancellation = new CancellationTokenSource();

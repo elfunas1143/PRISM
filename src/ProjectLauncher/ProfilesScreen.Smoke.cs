@@ -1954,13 +1954,36 @@ public partial class ProfilesScreen
                     && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedgoogle")
                     && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedthecoverproject"),
                     "the providers show LaunchBox, their optional hidden keys and why the others are not integrated");
+                // Album art: Fanart.tv's key, each provider's parts and state with a check button, the order per part, and
+                // why VGMdb, Spotify and Bandcamp are not integrated.
+                Require(InWindow<LineEdit>(providers, "ProviderKeyfanarttv").Secret
+                    && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderTestmusicbrainz")
+                    && FindChildrenIn<Label>(providers).Single(label => label.Name == "ProviderStatetheaudiodb").Text.Contains(T("Contraportada", "Back cover"))
+                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedvgmdb")
+                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedspotify")
+                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedbandcamp")
+                    && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderMusicLibrary"),
+                    "the album art providers show their parts, state, check, order and the ones not integrated");
+                var musicPart = InWindow<OptionButton>(providers, "ProviderMusicPart");
+                musicPart.Select(2);
+                musicPart.EmitSignal(OptionButton.SignalName.ItemSelected, 2);
+                await Frame();
+                Require(FindChildrenIn<HBoxContainer>(providers).Where(row => row.Name.ToString().StartsWith("ProviderMusic", StringComparison.Ordinal)
+                    && !row.Name.ToString().StartsWith("ProviderMusicLibrary", StringComparison.Ordinal)).Select(row => row.Name.ToString()).SequenceEqual(
+                    ["ProviderMusicdiscogs", "ProviderMusicmusicbrainz", "ProviderMusicbing"]), "the record's order lists only the providers that offer it");
+                InWindow<Button>(providers, "ProviderMusicDowndiscogs").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
                 InWindow<Button>(providers, "ProviderDownmusicbrainz").EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
                 InWindow<Button>(providers, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
                 await Until(() => !IsInstanceValid(providers) || !providers.Visible, "saving the providers closes their window");
                 string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
-                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,bing", $"the providers keep the new order ({order})");
+                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,bing", $"the providers keep the new order ({order})");
+                string recordOrder = string.Join(",", _database.Providers.MusicOrder(MusicArt.Vinyl).Select(item => item.Id));
+                Require(recordOrder == "musicbrainz,discogs,bing", $"the record keeps its own order ({recordOrder})");
                 _database.Providers.Save([]);
+                foreach (var art in new[] { MusicArt.Cover, MusicArt.Back, MusicArt.Vinyl })
+                    _database.Providers.SaveMusicOrder(art, []);
 
                 // Format and shelf: shown with PlayStation 2 games while it runs as the PlayStation game it is.
                 Tabs(manager).Single(button => button.Name == "ResourceTabFormat").EmitSignal(BaseButton.SignalName.Pressed);
@@ -2324,7 +2347,7 @@ public partial class ProfilesScreen
             Require(Find<RichTextLabel>("MusicStatisticsText").Text.Contains("Northern Lights"), "statistics names the album that was heard");
 
             // The record is inspected: it slides out of its sleeve and is put away with Back.
-            // Only CD art: it dresses the sleeve, while the record gets a label designed from the cover colours.
+            // Only CD art: the picture of the CD dresses neither the sleeve nor the record, which keeps a label designed by itself.
             string cdArt = Path.Combine(root, "cd.png");
             MusicCover(Colors.DarkRed).SavePng(cdArt);
             _database.Music.SetArt(lightsId, MusicArt.Cd, cdArt);
@@ -2334,11 +2357,11 @@ public partial class ProfilesScreen
             var inspection = GetChildren().OfType<Control>().Single(child => child.Name == "VinylInspection");
             var record = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylRecord");
             Require(FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "RecordLabelFront")
-                && FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "SleeveFront")
-                && FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "SleeveBack")
+                && !FindChildrenIn<MeshInstance3D>(inspection).Any(node => node.Name == "SleeveFront" || node.Name == "SleeveBack")
+                && FindChildrenIn<Label3D>(inspection).Any(label => label.Name == "SleeveBackText")
                 && FindChildrenIn<Label3D>(inspection).Single(label => label.Name == "RecordLabelTitle").Visible
                 && FindChildrenIn<SubViewportContainer>(inspection).Single().HasFocus(),
-                "CD art covers a sleeve without its own art, and the record keeps a generated label");
+                "CD disc art never dresses the sleeve, and the record keeps a generated label");
             await Tap((JoyButton)_controls.Confirm);
             await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
             Require(record.Position.X > 2, "Confirm takes the record out of the sleeve");
@@ -4322,6 +4345,41 @@ public partial class ProfilesScreen
                     "the vinyl art tab looks for the record itself with the album title and artist");
             }
             finally { _artworkSearchOverride = null; }
+            // The automatic choice of the record: a vinyl edition's picture is applied and remembered as automatic; then the
+            // user's own choice is kept by «Complete the album».
+            string recordPicture = Path.Combine(_dataDirectory, "record-auto.png");
+            MusicCover(Colors.DarkGreen).SavePng(recordPicture);
+            var lightsBefore = _database.Music.Album(lights.Id)!;
+            var autoRecord = new ArtworkCandidate("musicbrainz", lights.Title, new Uri("https://coverartarchive.org/release/x/r-500.jpg"),
+                new Uri("https://coverartarchive.org/release/x/r.jpg"), 0, 0, "", null) { Format = MusicFormat.Vinyl, Album = lights.Title, Match = 100 };
+            _musicAutoOverride = (query, art) => new MusicArtChoice(art, art == MusicArt.Vinyl ? autoRecord : null,
+                [new ProviderOutcome("musicbrainz", art == MusicArt.Vinyl ? ProviderOutcomeKind.Found : ProviderOutcomeKind.NoImages, art == MusicArt.Vinyl ? 1 : 0)], 0);
+            _artworkFetchOverride = (candidate, thumbnail) => (File.ReadAllBytes(recordPicture), ".png");
+            try
+            {
+                var autoPart = InWindow<Button>(albumImages, "ResourceAutoPart");
+                Require(autoPart.FocusMode != Control.FocusModeEnum.None && InWindow<Button>(albumImages, "ResourceAutoAlbum").Visible,
+                    "the album's images offer the automatic choice of the part and of the whole album");
+                autoPart.EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => _database.Music.ArtOrigin(lights.Id, MusicArt.Vinyl) is { Manual: false, Provider: "musicbrainz" },
+                    "the automatic choice applies the vinyl edition's record and remembers it as automatic");
+                Require(InWindow<Label>(albumImages, "ResourceStatus").Text.Contains(T("Vinilo", "Vinyl")), "the automatic search says what it applied");
+                _database.Music.SetArt(lights.Id, MusicArt.Cover, recordPicture);
+                InWindow<Button>(albumImages, "ResourceAutoAlbum").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => InWindow<Label>(albumImages, "ResourceStatus").Text.Contains(T("se conserva tu elección", "your choice is kept")),
+                    "completing the album keeps the front the user chose");
+                Require(_database.Music.ArtOrigin(lights.Id, MusicArt.Cover) is { Manual: true }, "the user's front stays theirs");
+            }
+            finally
+            {
+                _musicAutoOverride = null;
+                _artworkFetchOverride = null;
+                foreach (var (art, media) in new[] { (MusicArt.Cover, lightsBefore.Cover), (MusicArt.Back, lightsBefore.Back), (MusicArt.Vinyl, lightsBefore.Vinyl) })
+                {
+                    string? path = media is null ? null : _database.GridMedia.PathOf(media);
+                    _database.Music.SetArt(lights.Id, art, path is not null && File.Exists(path) ? path : null);
+                }
+            }
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(albumImages) || !albumImages.Visible, "Back closes the record's images");
             await Frame();

@@ -5,7 +5,7 @@ using ProjectLauncher.Core;
 /// The 12-inch record of an album: a 314 mm sleeve with its cover and back, and its 300 mm record. With the album's
 /// record art the record shows it over its whole face, in its original colours; without it (R9) the record is pressed
 /// in a dark tone of the cover's colours, with grooves and a label designed from the same palette. The CD's disc art is
-/// never used for the record, and the record is never replaced by a CD. Shared by the music section, the Shelf and the
+/// never used for the sleeve or the record, and the record is never replaced by a CD. Shared by the music section, the Shelf and the
 /// XMB; 1 unit = 100 mm.
 /// </summary>
 public partial class ProfilesScreen
@@ -20,9 +20,10 @@ public partial class ProfilesScreen
         parent.AddChild(root);
         var sleeve = new Node3D { Name = "VinylSleeve" };
         root.AddChild(sleeve);
-        // A missing cover or back takes the CD's art; the record label never does.
-        var coverTexture = LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0];
-        var backTexture = LoadGridMedia(album.Back ?? album.Cd, reduceMotion: true)?.Frames[0];
+        // The sleeve wears the album's front and back (of a vinyl, CD or digital edition). The CD's disc art is a picture
+        // of the CD itself: it never dresses the sleeve or the record, which keep their default look without art.
+        var coverTexture = LoadGridMedia(album.Cover, reduceMotion: true)?.Frames[0];
+        var backTexture = LoadGridMedia(album.Back, reduceMotion: true)?.Frames[0];
         var palette = coverTexture is null ? CoverPalette.Neutral : PaletteOf(coverTexture);
         var card = PhysicalMaterial(contrast ? Colors.White : ToColor(palette.Background, 1).Lightened(0.12f), contrast, 0.85f);
         Box(sleeve, "SleeveBody", new Vector3(SleeveSize, SleeveSize, SleeveDepth), Vector3.Zero, card);

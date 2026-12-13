@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
-using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -44,6 +43,21 @@ public sealed record ArtworkCandidate(string Provider, string Title, Uri Thumbna
     /// <summary>A full cover offered on the front or back cover tab: the part is cut out of it when it is used.</summary>
     public bool Whole { get; init; }
 
+    /// <summary>Album art: the format of the edition the image belongs to (vinyl, CD, digital…), when the provider says it.</summary>
+    public MusicFormat Format { get; init; }
+    /// <summary>Album art: the album and artist as the provider names them, its year and edition, when it gives them.</summary>
+    public string Album { get; init; } = "";
+    public string Artist { get; init; } = "";
+    public string Year { get; init; } = "";
+    public string Edition { get; init; } = "";
+    /// <summary>
+    /// Album art whose part or album is not certain (an unclassified photo, a different artist credit, a web result):
+    /// shown for the user to review and never applied by the automatic search.
+    /// </summary>
+    public bool Review { get; init; }
+    /// <summary>Album art: how well the album matches the search (higher first), for the ranking.</summary>
+    public int Match { get; init; }
+
     /// <summary>Width over height, from the size or the shape the provider gave, or 0 when unknown.</summary>
     public float Aspect => Width > 0 && Height > 0 ? Width / (float)Height : Shape;
 }
@@ -70,9 +84,28 @@ public interface IArtworkProvider
         string? credential, CancellationToken cancellation);
 }
 
-/// <summary>How a provider answered a search.</summary>
-public enum ProviderOutcomeKind { Found, Empty, NeedsCredential, Rejected, Throttled, Failed, NeedsDownload }
-public sealed record ProviderOutcome(string Provider, ProviderOutcomeKind Kind, int Count);
+/// <summary>
+/// How a provider answered a search. Empty: nothing for these terms. AlbumNotFound: the provider does not know the
+/// album; NoImages: it knows it but has no image of the part asked for. Rejected: the key (or the request) was refused;
+/// Throttled: too many requests (429, or a «busy» 503 with Retry-After); Unavailable: the service failed (5xx);
+/// Offline: no connection, DNS, TLS or no answer in time; Failed: an unexpected answer or an error of the program.
+/// </summary>
+public enum ProviderOutcomeKind { Found, Empty, NeedsCredential, Rejected, Throttled, Failed, NeedsDownload, AlbumNotFound, NoImages, Unavailable, Offline }
+public sealed record ProviderOutcome(string Provider, ProviderOutcomeKind Kind, int Count)
+{
+    /// <summary>When a throttled or unavailable provider is tried again by the automatic search.</summary>
+    public DateTimeOffset? RetryAt { get; init; }
+}
+
+/// <summary>A service that answered with a server error (500, 502, 503 without Retry-After, 504).</summary>
+public sealed class ProviderUnavailableException(System.Net.HttpStatusCode status)
+    : HttpRequestException($"The provider answered {(int)status}.", null, status);
+
+/// <summary>What a music provider found: the images, and whether it knew the album at all.</summary>
+public sealed class MusicReply(bool albumFound, IEnumerable<ArtworkCandidate> images) : List<ArtworkCandidate>(images)
+{
+    public bool AlbumFound { get; } = albumFound;
+}
 public sealed record ArtworkSearchResult(IReadOnlyList<ArtworkCandidate> Candidates, IReadOnlyList<ProviderOutcome> Outcomes);
 
 /// <summary>A provider the R7 evaluation looked at, with its decision and why (shown in the provider settings).</summary>
@@ -81,12 +114,14 @@ public sealed record ProviderEvaluation(string Id, string Name, ProviderDecision
 
 public static class ArtworkProviders
 {
-    internal const string UserAgent = "ProjectLauncher/0.1 (personal desktop artwork)";
+    // MusicBrainz asks for «application/version ( contact )»; the launcher is personal and has no public contact.
+    internal const string UserAgent = "ProjectLauncher/0.2 ( personal desktop launcher )";
     public const long MaxImageBytes = ResourceStore.MaxPresentationImageBytes;
 
     /// <summary>The integrated providers, in their default priority.</summary>
     public static IReadOnlyList<IArtworkProvider> All { get; } =
-        [new LaunchBoxProvider(), new SteamGridDbProvider(), new CommonsProvider(), new MusicBrainzProvider(), new DiscogsProvider(), new BingImagesProvider()];
+        [new LaunchBoxProvider(), new SteamGridDbProvider(), new CommonsProvider(), new MusicBrainzProvider(), new DiscogsProvider(),
+            new ITunesProvider(), new FanartTvProvider(), new TheAudioDbProvider(), new DeezerProvider(), new BingImagesProvider()];
 
     public static IArtworkProvider? Find(string id) => All.FirstOrDefault(provider => provider.Id == id);
 
@@ -113,12 +148,41 @@ public static class ArtworkProviders
             "API v2 with a free personal key (SteamGridDB account → Preferences → API). Without a key it answers \"Authentication Required\".",
             new Uri("https://www.steamgriddb.com/api/v2")),
         new("musicbrainz", "MusicBrainz y Cover Art Archive", ProviderDecision.Integrated,
-            "API pública sin clave (una consulta por segundo). Portadas, contraportadas y arte del vinilo.",
-            "Public API without a key (one request per second). Front covers, back covers and vinyl record art.", new Uri("https://musicbrainz.org/doc/MusicBrainz_API")),
+            "API pública sin clave. MusicBrainz identifica el álbum, sus ediciones y su formato (una consulta por segundo); Cover Art Archive da las imágenes clasificadas de cada edición. Portada, contraportada y vinilo (solo de ediciones en vinilo). Cuando MusicBrainz está saturado responde 503 «busy»: se reintenta respetando Retry-After.",
+            "Public API without a key. MusicBrainz identifies the album, its editions and their format (one request per second); the Cover Art Archive gives each edition's classified images. Front, back and record (vinyl editions only). When MusicBrainz is overloaded it answers 503 «busy»: it is retried honouring Retry-After.",
+            new Uri("https://musicbrainz.org/doc/MusicBrainz_API")),
         new("discogs", "Discogs", ProviderDecision.IntegratedWithCredential,
-            "La búsqueda exige un token personal (cuenta de Discogs → Ajustes → Desarrolladores). Sin él responde 401.",
-            "Search needs a personal token (Discogs account → Settings → Developers). Without one it answers 401.",
+            "La búsqueda exige un token personal (cuenta de Discogs → Ajustes → Desarrolladores). Sin él responde 401. Portada de cada edición con su formato; sus otras fotos no dicen qué parte muestran y se ofrecen como contraportada o vinilo para que las revises.",
+            "Search needs a personal token (Discogs account → Settings → Developers). Without one it answers 401. Each edition's front with its format; its other photos do not say which part they show and are offered as back or record for you to review.",
             new Uri("https://www.discogs.com/developers")),
+        new("itunes", "iTunes (Apple Search API)", ProviderDecision.Integrated,
+            "API pública sin clave (unas 20 consultas por minuto). Portadas de las ediciones digitales.",
+            "Public API without a key (about 20 requests a minute). Fronts of the digital editions.",
+            new Uri("https://performance-partners.apple.com/search-api")),
+        new("fanarttv", "Fanart.tv", ProviderDecision.IntegratedWithCredential,
+            "Necesita tu clave de API personal (cuenta de Fanart.tv → API). Usa el álbum que identifica MusicBrainz. Solo portadas: su «cdart» es el disco CD y no se usa.",
+            "Needs your personal API key (Fanart.tv account → API). Uses the album MusicBrainz identifies. Fronts only: its «cdart» is the CD and is not used.",
+            new Uri("https://fanart.tv/api-docs/")),
+        new("theaudiodb", "TheAudioDB", ProviderDecision.Integrated,
+            "API con la clave gratuita pública (30 consultas por minuto). Portada y contraportada; su «CDart» y sus cajas 3D no se usan.",
+            "API with the free public key (30 requests a minute). Front and back; its «CDart» and 3D cases are not used.",
+            new Uri("https://www.theaudiodb.com/free_music_api")),
+        new("deezer", "Deezer", ProviderDecision.Integrated,
+            "API pública sin clave (50 consultas cada 5 segundos). Portadas digitales de 1000 × 1000.",
+            "Public API without a key (50 requests every 5 seconds). Digital fronts of 1000 × 1000.",
+            new Uri("https://developers.deezer.com/api")),
+        new("vgmdb", "VGMdb", ProviderDecision.Blocked,
+            "Sin API oficial; la web exige un desafío de navegador de Cloudflare a todo cliente automático (comprobado el 2026-12-13, incluso robots.txt) y la réplica no oficial vgmdb.info no responde. No se salta esa protección. Puedes importar sus imágenes como archivo local.",
+            "No official API; the site puts every automated client through a Cloudflare browser challenge (checked on 2026-12-13, even robots.txt) and the unofficial mirror vgmdb.info does not answer. That protection is not bypassed. You can import its images as a local file.",
+            new Uri("https://vgmdb.net")),
+        new("spotify", "Spotify", ProviderDecision.Blocked,
+            "Exige Client ID y Client Secret de una app propia, y su política de desarrolladores solo permite mostrar las portadas junto al contenido de Spotify y sin recortarlas ni modificarlas; usarlas como textura de una funda propia lo incumple.",
+            "Needs the Client ID and Client Secret of your own app, and its developer policy only allows showing covers alongside Spotify content and without cropping or changing them; using them as the texture of a sleeve breaks it.",
+            new Uri("https://developer.spotify.com/documentation/web-api")),
+        new("bandcamp", "Bandcamp", ProviderDecision.Blocked,
+            "Sin API pública de búsqueda (su API es solo para sellos aprobados) y su robots.txt prohíbe /search y /api a los clientes automáticos. Puedes importar sus portadas como archivo local.",
+            "No public search API (its API is only for approved labels) and its robots.txt forbids /search and /api to automated clients. You can import its covers as a local file.",
+            new Uri("https://bandcamp.com")),
         new("screenscraper", "ScreenScraper", ProviderDecision.Blocked,
             "La API exige credenciales de desarrollador del programa (devid y devpassword), que concede ScreenScraper; sin ellas responde 403. No se integra hasta tenerlas.",
             "The API needs the program's developer credentials (devid and devpassword), granted by ScreenScraper; without them it answers 403. Not integrated until they exist.",
@@ -148,11 +212,12 @@ public static class ArtworkProviders
 
     /// <summary>
     /// Searches the providers in priority order and keeps each one's answer. A provider that needs a credential the
-    /// user did not enter is not contacted.
+    /// user did not enter is not contacted. One provider's error never stops the others: it becomes its outcome.
+    /// With <paramref name="automatic"/>, a provider waiting after a recent outage is skipped until it may be tried again.
     /// </summary>
     public static async Task<ArtworkSearchResult> SearchAsync(HttpClient client, IEnumerable<IArtworkProvider> providers,
         ArtworkQuery query, ArtworkRequest request, Func<string, string?> credential, CancellationToken cancellation = default,
-        LaunchBoxIndex? launchBox = null)
+        LaunchBoxIndex? launchBox = null, bool automatic = false)
     {
         var candidates = new List<ArtworkCandidate>();
         var outcomes = new List<ProviderOutcome>();
@@ -178,29 +243,77 @@ public static class ArtworkProviders
                 }
                 continue;
             }
-            try
+            string? secret = provider.Access == ProviderAccess.Credential ? credential(provider.Id) : null;
+            if (provider.Access == ProviderAccess.Credential && string.IsNullOrWhiteSpace(secret))
             {
-                string? secret = provider.Access == ProviderAccess.Credential ? credential(provider.Id) : null;
-                if (provider.Access == ProviderAccess.Credential && string.IsNullOrWhiteSpace(secret))
-                {
-                    outcomes.Add(new(provider.Id, ProviderOutcomeKind.NeedsCredential, 0));
-                    continue;
-                }
-                var found = await provider.SearchAsync(client, query, request, secret, cancellation).ConfigureAwait(false);
-                found = found.Where(item => provider.Serves(item.Image) && provider.Serves(item.Thumbnail) && Fits(request, item)).Take(40).ToArray();
-                candidates.AddRange(found);
-                outcomes.Add(new(provider.Id, found.Count == 0 ? ProviderOutcomeKind.Empty : ProviderOutcomeKind.Found, found.Count));
+                outcomes.Add(new(provider.Id, ProviderOutcomeKind.NeedsCredential, 0));
+                continue;
             }
-            catch (UnauthorizedAccessException) { outcomes.Add(new(provider.Id, ProviderOutcomeKind.Rejected, 0)); }
-            catch (MetadataThrottledException) { outcomes.Add(new(provider.Id, ProviderOutcomeKind.Throttled, 0)); }
-            catch (Exception error) when (!cancellation.IsCancellationRequested && error is (HttpRequestException or IOException
-                or InvalidDataException or JsonException or OperationCanceledException or ArgumentException))
+            if (automatic && ProviderHealth.WaitingUntil(provider.Id) is { } waiting)
             {
-                outcomes.Add(new(provider.Id, ProviderOutcomeKind.Failed, 0));
+                outcomes.Add(new(provider.Id, ProviderHealth.Last(provider.Id)?.Kind ?? ProviderOutcomeKind.Unavailable, 0) { RetryAt = waiting });
+                continue;
             }
+            var outcome = await SearchOne(provider, secret).ConfigureAwait(false);
+            ProviderHealth.Report(outcome);
+            outcomes.Add(outcome);
         }
         return new ArtworkSearchResult(candidates, outcomes);
+
+        async Task<ProviderOutcome> SearchOne(IArtworkProvider provider, string? secret)
+        {
+            try
+            {
+                string cacheKey = ResultCache.Key(provider.Id, query, request, secret);
+                if (ResultCache.Get(client, cacheKey) is not { } found)
+                {
+                    found = await provider.SearchAsync(client, query, request, secret, cancellation).ConfigureAwait(false);
+                    ResultCache.Put(client, cacheKey, found);
+                }
+                var usable = found.Where(item => provider.Serves(item.Image) && provider.Serves(item.Thumbnail) && Fits(request, item))
+                    .DistinctBy(item => item.Image.AbsoluteUri).Take(40).ToArray();
+                candidates.AddRange(usable);
+                var kind = usable.Length > 0 ? ProviderOutcomeKind.Found
+                    : found is MusicReply reply ? reply.AlbumFound ? ProviderOutcomeKind.NoImages : ProviderOutcomeKind.AlbumNotFound
+                    : ProviderOutcomeKind.Empty;
+                return new(provider.Id, kind, usable.Length);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { throw; }
+            catch (Exception error)
+            {
+                var kind = Classify(error);
+                Diagnostics?.Invoke($"Artwork provider {provider.Id}: {kind} ({Describe(error)}).");
+                return new(provider.Id, kind, 0)
+                {
+                    RetryAt = error is MetadataThrottledException throttled ? DateTimeOffset.UtcNow + throttled.RetryAfter : null
+                };
+            }
+        }
     }
+
+    /// <summary>Receives one line per provider error (provider, outcome and status; never keys or addresses).</summary>
+    public static Action<string>? Diagnostics { get; set; }
+
+    /// <summary>What an error of a provider means for the user.</summary>
+    public static ProviderOutcomeKind Classify(Exception error) => error switch
+    {
+        UnauthorizedAccessException => ProviderOutcomeKind.Rejected,
+        MetadataThrottledException => ProviderOutcomeKind.Throttled,
+        ProviderUnavailableException => ProviderOutcomeKind.Unavailable,
+        HttpRequestException { StatusCode: { } status } when (int)status >= 500 => ProviderOutcomeKind.Unavailable,
+        // No status: DNS, refused connection, TLS. A timeout of the client comes as a cancellation nobody asked for.
+        HttpRequestException { StatusCode: null } => ProviderOutcomeKind.Offline,
+        OperationCanceledException or TimeoutException or IOException => ProviderOutcomeKind.Offline,
+        _ => ProviderOutcomeKind.Failed
+    };
+
+    private static string Describe(Exception error) => error switch
+    {
+        HttpRequestException { StatusCode: { } status } => $"HTTP {(int)status}",
+        HttpRequestException { HttpRequestError: var reason } => $"HTTP {reason}",
+        MetadataThrottledException throttled => $"retry after {throttled.RetryAfter.TotalSeconds:0}s",
+        _ => error.GetType().Name
+    };
 
     /// <summary>
     /// Downloads an image a provider offered: HTTPS from the provider's servers, at most 16 MB, a real PNG, JPEG, WebP
@@ -241,30 +354,69 @@ public static class ArtworkProviders
         return null;
     }
 
+    /// <summary>
+    /// 401 and 403 refuse the request or the key; 429, and a 503 that gives Retry-After (MusicBrainz's «busy»), ask
+    /// for a pause; any other server error means the service is failing.
+    /// </summary>
     internal static void ThrowForStatus(HttpResponseMessage response)
     {
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             throw new UnauthorizedAccessException("The provider refused the request.");
-        if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
-            throw new MetadataThrottledException(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
+        if (response.StatusCode == HttpStatusCode.TooManyRequests
+            || response.StatusCode == HttpStatusCode.ServiceUnavailable && response.Headers.RetryAfter is not null)
+            throw new MetadataThrottledException(RetryAfter(response) ?? TimeSpan.FromSeconds(30));
+        if ((int)response.StatusCode >= 500)
+            throw new ProviderUnavailableException(response.StatusCode);
         response.EnsureSuccessStatusCode();
     }
 
-    internal static async Task<JsonDocument> GetJsonAsync(HttpClient client, string url, CancellationToken cancellation,
-        Action<HttpRequestMessage>? authorize = null)
+    internal static TimeSpan? RetryAfter(HttpResponseMessage response) => response.Headers.RetryAfter switch
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
-        request.Headers.UserAgent.ParseAdd(UserAgent);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        authorize?.Invoke(request);
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            return JsonDocument.Parse("{}");
-        ThrowForStatus(response);
-        await response.Content.LoadIntoBufferAsync(4 * 1024 * 1024, cancellation).ConfigureAwait(false);
-        using var stream = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
-        return await JsonDocument.ParseAsync(stream, cancellationToken: cancellation).ConfigureAwait(false);
+        { Delta: { } delta } => delta,
+        { Date: { } date } => date - DateTimeOffset.UtcNow is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero,
+        _ => null
+    };
+
+    /// <summary>
+    /// A JSON answer, or an empty object for 404. Pauses asked for (429, «busy» 503) and passing server or connection
+    /// errors are retried <paramref name="attempts"/> times in all, waiting 1, 2, 4, 4… seconds, or longer when
+    /// Retry-After asks it (more than 12 s gives up). Each provider's pace is kept by <paramref name="gate"/>.
+    /// </summary>
+    internal static async Task<JsonDocument> GetJsonAsync(HttpClient client, string url, CancellationToken cancellation,
+        Action<HttpRequestMessage>? authorize = null, int attempts = 3, RateGate? gate = null)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            if (gate is not null)
+                await gate.WaitAsync(cancellation).ConfigureAwait(false);
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.UserAgent.ParseAdd(UserAgent);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                authorize?.Invoke(request);
+                using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                    return JsonDocument.Parse("{}");
+                ThrowForStatus(response);
+                await response.Content.LoadIntoBufferAsync(4 * 1024 * 1024, cancellation).ConfigureAwait(false);
+                using var stream = await response.Content.ReadAsStreamAsync(cancellation).ConfigureAwait(false);
+                return await JsonDocument.ParseAsync(stream, cancellationToken: cancellation).ConfigureAwait(false);
+            }
+            catch (Exception error) when (attempt < attempts && !cancellation.IsCancellationRequested && Transient(error))
+            {
+                // MusicBrainz asks for 1 s while its whole server sheds load for several: the wait grows anyway.
+                var backoff = TimeSpan.FromSeconds(Math.Min(1 << (attempt - 1), 4));
+                var wait = error is MetadataThrottledException throttled && throttled.RetryAfter > backoff ? throttled.RetryAfter : backoff;
+                if (wait > TimeSpan.FromSeconds(12))
+                    throw;
+                await Task.Delay(wait + TimeSpan.FromMilliseconds(200), cancellation).ConfigureAwait(false);
+            }
+        }
     }
+
+    private static bool Transient(Exception error) => error is MetadataThrottledException or ProviderUnavailableException
+        || error is HttpRequestException { StatusCode: null } || error is TaskCanceledException { InnerException: TimeoutException };
 
     internal static string Text(JsonElement element, string property) =>
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
@@ -363,179 +515,6 @@ internal sealed class SteamGridDbProvider : IArtworkProvider
     }
 }
 
-/// <summary>
-/// MusicBrainz (https://musicbrainz.org/doc/MusicBrainz_API) finds the soundtrack's releases and the Cover Art Archive
-/// (https://coverartarchive.org) gives their artwork. MusicBrainz allows one request per second.
-/// </summary>
-internal sealed class MusicBrainzProvider : IArtworkProvider
-{
-    private static readonly SemaphoreSlim Gate = new(1, 1);
-    private static DateTimeOffset _last = DateTimeOffset.MinValue;
-    public string Id => "musicbrainz";
-    public string Name => "MusicBrainz · Cover Art Archive";
-    public ProviderAccess Access => ProviderAccess.Open;
-    public bool Supports(ArtworkRequest request) => request.Music is MusicArt.Cover or MusicArt.Back or MusicArt.Vinyl;
-    public bool Serves(Uri image) => ArtworkProviders.HostIs(image, "coverartarchive.org", "archive.org")
-        || (image.Scheme == Uri.UriSchemeHttps && image.IsDefaultPort && image.IdnHost.EndsWith(".archive.org", StringComparison.OrdinalIgnoreCase));
-
-    public async Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
-        string? credential, CancellationToken cancellation)
-    {
-        string title = $"release:\"{Escape(query.Title)}\"";
-        string artist = Escape(query.Artist);
-        string format = request.Music == MusicArt.Vinyl ? " AND format:(vinyl OR 7vinyl OR 10vinyl OR 12vinyl OR quadvinyl)" : "";
-        var releases = await FindReleases(title + (artist.Length == 0 ? "" : $" AND artist:\"{artist}\"") + format).ConfigureAwait(false);
-        if (releases.Length == 0 && artist.Length > 0)
-            releases = await FindReleases(title + format).ConfigureAwait(false);
-
-        var candidates = new List<ArtworkCandidate>();
-        ExceptionDispatchInfo? failed = null;
-        var seen = new HashSet<Uri>();
-        foreach (var release in releases)
-            await AddImages("release", release.Id, release.Title).ConfigureAwait(false);
-        if (candidates.Count == 0 && request.Music == MusicArt.Cover)
-        {
-            foreach (var group in releases.Where(release => Guid.TryParse(release.Group, out _)).DistinctBy(release => release.Group))
-            {
-                await AddImages("release-group", group.Group, group.Title).ConfigureAwait(false);
-                if (candidates.Count > 0)
-                    break;
-            }
-        }
-        if (candidates.Count == 0)
-            failed?.Throw();
-        return candidates;
-
-        async Task<(string Id, string Title, string Group)[]> FindReleases(string terms)
-        {
-            using var document = await Polite(() => ArtworkProviders.GetJsonAsync(client,
-                "https://musicbrainz.org/ws/2/release/?fmt=json&limit=6&query=" + Uri.EscapeDataString(terms), cancellation),
-                cancellation).ConfigureAwait(false);
-            return Array(document.RootElement, "releases")
-                .Where(release => ArtworkProviders.Number(release, "score") >= 70
-                    && Guid.TryParse(ArtworkProviders.Text(release, "id"), out _)
-                    // In a mixed CD/vinyl edition, the archive's "Medium" tag does not identify which disc is pictured.
-                    && (request.Music != MusicArt.Vinyl || IsVinylEdition(release)))
-                .Take(4)
-                .Select(release => (ArtworkProviders.Text(release, "id"), ArtworkProviders.Text(release, "title"),
-                    release.TryGetProperty("release-group", out var group) ? ArtworkProviders.Text(group, "id") : ""))
-                .ToArray();
-        }
-
-        async Task AddImages(string scope, string id, string editionTitle)
-        {
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            deadline.CancelAfter(TimeSpan.FromSeconds(6));
-            try
-            {
-                using var art = await ArtworkProviders.GetJsonAsync(client, $"https://coverartarchive.org/{scope}/{id}",
-                    deadline.Token).ConfigureAwait(false);
-                foreach (var image in Array(art.RootElement, "images").Where(MatchesPart))
-                {
-                    // The archive publishes http:// links for images it can serve over https.
-                    var thumbnails = image.TryGetProperty("thumbnails", out var sizes) ? sizes : default;
-                    var full = Secure(ArtworkProviders.Text(thumbnails, "1200")) ?? Secure(ArtworkProviders.Text(image, "image"));
-                    var thumb = Secure(ArtworkProviders.Text(thumbnails, "500")) ?? Secure(ArtworkProviders.Text(thumbnails, "large")) ?? full;
-                    if (full is null || thumb is null || !Serves(full) || !Serves(thumb) || !seen.Add(full))
-                        continue;
-                    candidates.Add(new ArtworkCandidate(Id, editionTitle, thumb, full, 0, 0,
-                        "Cover Art Archive: derechos de sus titulares · rights of their owners", new Uri($"https://musicbrainz.org/{scope}/{id}")));
-                }
-            }
-            catch (Exception error) when (!cancellation.IsCancellationRequested && error is (HttpRequestException or IOException
-                or InvalidDataException or JsonException or UnauthorizedAccessException or MetadataThrottledException or OperationCanceledException))
-            {
-                failed ??= ExceptionDispatchInfo.Capture(error is OperationCanceledException
-                    ? new HttpRequestException("Cover Art Archive did not respond in time.", error) : error);
-            }
-        }
-
-        bool MatchesPart(JsonElement image) => image.ValueKind == JsonValueKind.Object && (request.Music switch
-        {
-            MusicArt.Cover => image.TryGetProperty("front", out var front) && front.ValueKind == JsonValueKind.True,
-            MusicArt.Back => image.TryGetProperty("back", out var back) && back.ValueKind == JsonValueKind.True,
-            MusicArt.Vinyl => Array(image, "types").Any(type => type.ValueKind == JsonValueKind.String
-                && string.Equals(type.GetString(), "Medium", StringComparison.OrdinalIgnoreCase)),
-            _ => false
-        });
-    }
-
-    private static bool IsVinylEdition(JsonElement release)
-    {
-        var media = Array(release, "media");
-        return media.Any() && media.All(medium => ArtworkProviders.Text(medium, "format").EndsWith("Vinyl", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static IEnumerable<JsonElement> Array(JsonElement parent, string property) =>
-        parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(property, out var values) && values.ValueKind == JsonValueKind.Array
-            ? values.EnumerateArray() : [];
-
-    private static string Escape(string text) => text.Replace("\\", " ").Replace("\"", " ").Trim();
-
-    /// <summary>An archive link as https: http:// links of the archive itself are upgraded, any other stays refused.</summary>
-    internal static Uri? Secure(string text)
-    {
-        if (Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttp && uri.UserInfo.Length == 0
-            && (uri.IdnHost.Equals("coverartarchive.org", StringComparison.OrdinalIgnoreCase)
-                || uri.IdnHost.Equals("archive.org", StringComparison.OrdinalIgnoreCase)
-                || uri.IdnHost.EndsWith(".archive.org", StringComparison.OrdinalIgnoreCase)))
-            text = new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = -1 }.Uri.AbsoluteUri;
-        return ArtworkProviders.Https(text);
-    }
-
-    private static async Task<T> Polite<T>(Func<Task<T>> work, CancellationToken cancellation)
-    {
-        await Gate.WaitAsync(cancellation).ConfigureAwait(false);
-        try
-        {
-            // MusicBrainz often answers "busy" (503) for a moment: up to three tries before giving up.
-            for (int attempt = 1; ; attempt++)
-            {
-                var wait = _last + TimeSpan.FromSeconds(attempt == 1 ? 1.1 : 2.0 * attempt) - DateTimeOffset.UtcNow;
-                if (wait > TimeSpan.Zero)
-                    await Task.Delay(wait, cancellation).ConfigureAwait(false);
-                try { return await work().ConfigureAwait(false); }
-                catch (MetadataThrottledException) when (attempt < 3) { }
-                finally { _last = DateTimeOffset.UtcNow; }
-            }
-        }
-        finally { Gate.Release(); }
-    }
-}
-
-/// <summary>Discogs (https://www.discogs.com/developers): album covers, with the user's personal token.</summary>
-internal sealed class DiscogsProvider : IArtworkProvider
-{
-    public string Id => "discogs";
-    public string Name => "Discogs";
-    public ProviderAccess Access => ProviderAccess.Credential;
-    public bool Supports(ArtworkRequest request) => request.Music == MusicArt.Cover;
-    public bool Serves(Uri image) => ArtworkProviders.HostIs(image, "i.discogs.com", "img.discogs.com", "st.discogs.com");
-
-    public async Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
-        string? credential, CancellationToken cancellation)
-    {
-        string url = "https://api.discogs.com/database/search?type=release&per_page=20&q=" + Uri.EscapeDataString(query.Title)
-            + (query.Artist.Length > 0 ? "&artist=" + Uri.EscapeDataString(query.Artist) : "");
-        using var document = await ArtworkProviders.GetJsonAsync(client, url, cancellation,
-            message => message.Headers.Authorization = new AuthenticationHeaderValue("Discogs", "token=" + credential)).ConfigureAwait(false);
-        if (!document.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
-            return [];
-        var candidates = new List<ArtworkCandidate>();
-        foreach (var item in results.EnumerateArray())
-        {
-            if (ArtworkProviders.Https(ArtworkProviders.Text(item, "cover_image")) is not { } image || image.AbsolutePath.EndsWith("spacer.gif", StringComparison.Ordinal))
-                continue;
-            var thumb = ArtworkProviders.Https(ArtworkProviders.Text(item, "thumb")) ?? image;
-            string path = ArtworkProviders.Text(item, "uri");
-            candidates.Add(new ArtworkCandidate(Id, ArtworkProviders.Text(item, "title"), thumb, image, 0, 0,
-                "Discogs: derechos de sus titulares · rights of their owners",
-                path.StartsWith('/') ? new Uri("https://www.discogs.com" + path) : null));
-        }
-        return candidates;
-    }
-}
-
 /// <summary>The user's order and switch for each provider (R7-04.4), kept in the database with its backups.</summary>
 public sealed class ArtworkProviderSettings
 {
@@ -560,6 +539,51 @@ public sealed class ArtworkProviderSettings
 
     /// <summary>The enabled providers in priority order.</summary>
     public IReadOnlyList<IArtworkProvider> Enabled() => Order().Where(item => item.Enabled).Select(item => item.Provider).ToArray();
+
+    /// <summary>
+    /// The enabled providers that offer a part of an album (front, back, record) in the user's order for that part:
+    /// the saved order first, then the default one (<see cref="MusicArtworkPriority.Default"/>), then the rest.
+    /// </summary>
+    public IReadOnlyList<IArtworkProvider> MusicOrder(MusicArt art, bool enabledOnly = true)
+    {
+        var request = ArtworkRequest.ForAlbum(art);
+        var stored = new Dictionary<string, long>(StringComparer.Ordinal);
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("SELECT provider, position FROM music_artwork_priority WHERE art=$art;", connection))
+        {
+            command.Parameters.AddWithValue("$art", (int)art);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                stored[reader.GetString(0)] = reader.GetInt64(1);
+        }
+        var defaults = MusicArtworkPriority.Default(art).ToList();
+        var candidates = enabledOnly ? Enabled() : Order().Select(item => item.Provider).ToArray();
+        return candidates.Where(provider => provider.Supports(request))
+            .OrderBy(provider => stored.TryGetValue(provider.Id, out long position) ? position : 1000 + (defaults.IndexOf(provider.Id) is var index and >= 0 ? index : 100))
+            .ToArray();
+    }
+
+    public void SaveMusicOrder(MusicArt art, IReadOnlyList<string> order)
+    {
+        if (art is not (MusicArt.Cover or MusicArt.Back or MusicArt.Vinyl) || order.Any(id => ArtworkProviders.Find(id) is not { } provider
+            || !provider.Supports(ArtworkRequest.ForAlbum(art))) || order.Distinct().Count() != order.Count)
+            throw new ArgumentException("Unknown, repeated or unsuitable provider.", nameof(order));
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = new SqliteCommand("DELETE FROM music_artwork_priority WHERE art=$art;", connection, transaction);
+        command.Parameters.AddWithValue("$art", (int)art);
+        command.ExecuteNonQuery();
+        command.CommandText = "INSERT INTO music_artwork_priority(art, provider, position) VALUES($art, $provider, $position);";
+        var provider = command.Parameters.Add("$provider", SqliteType.Text);
+        var position = command.Parameters.Add("$position", SqliteType.Integer);
+        for (int index = 0; index < order.Count; index++)
+        {
+            provider.Value = order[index];
+            position.Value = index;
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
 
     public void Save(IReadOnlyList<(string Id, bool Enabled)> order)
     {

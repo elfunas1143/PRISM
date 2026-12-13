@@ -100,6 +100,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM music_favorite_tracks;
             DELETE FROM music_favorite_albums;
             DELETE FROM music_tracks;
+            DELETE FROM music_art_origins;
             DELETE FROM music_albums;
             DELETE FROM music_preferences;
             DELETE FROM xmb_game_representations;
@@ -107,6 +108,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM shelf_decorations;
             DELETE FROM shelf_logos;
             DELETE FROM artwork_providers;
+            DELETE FROM music_artwork_priority;
             DELETE FROM game_display_platforms;
             DELETE FROM game_artwork_locks;
             DELETE FROM physical_preferences;

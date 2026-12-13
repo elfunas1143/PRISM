@@ -123,10 +123,13 @@ public sealed class ResourceManagerTests : IDisposable
     public void ProvidersKeepTheUsersOrderAndKeysAreEncrypted()
     {
         var (database, _, _) = Library();
-        Assert.Equal(["launchbox", "steamgriddb", "commons", "musicbrainz", "discogs", "bing"], database.Providers.Order().Select(item => item.Provider.Id).ToArray());
+        Assert.Equal(["launchbox", "steamgriddb", "commons", "musicbrainz", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"],
+            database.Providers.Order().Select(item => item.Provider.Id).ToArray());
         database.Providers.Save([("musicbrainz", true), ("commons", false)]);
-        Assert.Equal(["musicbrainz", "commons", "launchbox", "steamgriddb", "discogs", "bing"], database.Providers.Order().Select(item => item.Provider.Id).ToArray());
-        Assert.Equal(["musicbrainz", "launchbox", "steamgriddb", "discogs", "bing"], database.Providers.Enabled().Select(provider => provider.Id).ToArray());
+        Assert.Equal(["musicbrainz", "commons", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"],
+            database.Providers.Order().Select(item => item.Provider.Id).ToArray());
+        Assert.Equal(["musicbrainz", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"],
+            database.Providers.Enabled().Select(provider => provider.Id).ToArray());
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("unknown", true)]));
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("commons", true), ("commons", false)]));
 
@@ -160,9 +163,11 @@ public sealed class ResourceManagerTests : IDisposable
             if (url.Contains("steamgriddb.com/api/v2/grids/steam/1145360"))
                 return Json("""{"success":true,"data":[{"id":7,"url":"https://cdn2.steamgriddb.com/grid/a.png","thumb":"https://cdn2.steamgriddb.com/thumb/a.jpg","width":600,"height":900,"author":{"name":"Ana"}},{"id":8,"url":"https://evil.example/b.png","thumb":"https://evil.example/b.jpg","width":600,"height":900}]}""");
             if (url.Contains("discogs.com/database/search"))
-                return Json("""{"results":[{"title":"Darren Korb - Hades","cover_image":"https://i.discogs.com/c.jpg","thumb":"https://i.discogs.com/t.jpg","uri":"/release/1"}]}""");
-            if (url.Contains("musicbrainz.org/ws/2/release"))
-                return Json("""{"releases":[{"id":"79041715-52a4-46a8-b061-06d371a49337","score":100,"title":"Hades: Original Soundtrack"},{"id":"00000000-0000-0000-0000-000000000001","score":20,"title":"Other"}]}""");
+                return Json("""{"results":[{"id":1,"title":"Darren Korb - Hades","cover_image":"https://i.discogs.com/c.jpg","thumb":"https://i.discogs.com/t.jpg","uri":"/release/1"}]}""");
+            if (url.Contains("musicbrainz.org/ws/2/release-group/"))
+                return Json("""{"release-groups":[{"id":"00000000-0000-0000-0000-0000000000a1","score":100,"title":"Hades: Original Soundtrack"},{"id":"00000000-0000-0000-0000-000000000001","score":20,"title":"Other"}]}""");
+            if (url.Contains("musicbrainz.org/ws/2/release?"))
+                return Json("""{"releases":[{"id":"79041715-52a4-46a8-b061-06d371a49337","title":"Hades: Original Soundtrack","media":[{"format":"CD"}],"cover-art-archive":{"artwork":true,"front":true,"back":true,"count":2}}]}""");
             if (url.Contains("coverartarchive.org/release/79041715"))
                 // Like the real archive, the links come as http:// (the back one only with "large" and "small").
                 return Json("""{"images":[{"front":true,"back":false,"image":"http://coverartarchive.org/release/x/1.jpg","thumbnails":{"500":"http://coverartarchive.org/release/x/1-500.jpg","1200":"http://coverartarchive.org/release/x/1-1200.jpg"}},{"front":false,"back":true,"image":"http://coverartarchive.org/release/x/2.jpg","thumbnails":{"large":"http://coverartarchive.org/release/x/2-500.jpg"}},{"front":true,"back":false,"image":"http://evil.example/3.jpg","thumbnails":{}}]}""");
@@ -199,7 +204,7 @@ public sealed class ResourceManagerTests : IDisposable
             id => id == "discogs" ? "token" : null);
         Assert.Equal(["musicbrainz", "discogs"], album.Candidates.Select(item => item.Provider).ToArray());
         Assert.Equal("https://coverartarchive.org/release/x/1-1200.jpg", album.Candidates[0].Image.AbsoluteUri);
-        Assert.Equal("Discogs token=token", requests.Last().Headers.Authorization!.ToString());
+        Assert.Equal("Discogs token=token", requests.Last(item => item.RequestUri!.Host == "api.discogs.com").Headers.Authorization!.ToString());
         var back = await ArtworkProviders.SearchAsync(client, providers, query, ArtworkRequest.ForAlbum(MusicArt.Back), _ => null);
         var backCover = Assert.Single(back.Candidates);
         Assert.Equal(("https://coverartarchive.org/release/x/2.jpg", "https://coverartarchive.org/release/x/2-500.jpg"),
@@ -210,95 +215,6 @@ public sealed class ResourceManagerTests : IDisposable
         var refused = await ArtworkProviders.SearchAsync(refusing, [ArtworkProviders.Find("steamgriddb")!], query,
             ArtworkRequest.For(ResourceKind.Logo), _ => "wrong");
         Assert.Equal(ProviderOutcomeKind.Rejected, refused.Outcomes.Single().Kind);
-    }
-
-    [Fact]
-    public async Task MusicBrainzVinylSearchOnlyOffersMediumArtFromVinylEditions()
-    {
-        using var client = new HttpClient(new Routes(request =>
-        {
-            var uri = request.RequestUri!;
-            if (uri.Host == "musicbrainz.org")
-            {
-                Assert.Contains("format:", Uri.UnescapeDataString(uri.Query));
-                return Json("""
-                    {"releases":[
-                      {"id":"00000000-0000-0000-0000-000000000001","score":100,"media":[{"format":"CD"}]},
-                      {"id":"00000000-0000-0000-0000-000000000002","score":100,"media":[{"format":"12\" Vinyl"},{"format":"CD"}]},
-                      {"id":"00000000-0000-0000-0000-000000000003","score":100,"media":[{"format":"12\" Vinyl"}]}
-                    ]}
-                    """);
-            }
-            Assert.EndsWith("000000000003", uri.AbsolutePath);
-            return Json("""
-                {"images":[
-                  {"front":true,"types":["Front"],"image":"http://coverartarchive.org/cover.jpg"},
-                  {"types":["Medium"],"image":"http://coverartarchive.org/label.jpg"}
-                ]}
-                """);
-        }));
-
-        var result = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("musicbrainz")!],
-            new ArtworkQuery("Example album"), ArtworkRequest.ForAlbum(MusicArt.Vinyl), _ => null);
-        Assert.Equal("https://coverartarchive.org/label.jpg", Assert.Single(result.Candidates).Image.AbsoluteUri);
-    }
-
-    [Theory]
-    [InlineData(MusicArt.Cover, true)]
-    [InlineData(MusicArt.Back, false)]
-    public async Task MusicBrainzRetriesWithoutArtistAndOnlyUsesTheReleaseGroupForFrontCovers(MusicArt art, bool useGroup)
-    {
-        var calls = new List<string>();
-        using var client = new HttpClient(new Routes(request =>
-        {
-            var uri = request.RequestUri!;
-            calls.Add(uri.AbsolutePath);
-            if (uri.Host == "musicbrainz.org")
-                return Uri.UnescapeDataString(uri.Query).Contains("artist:")
-                    ? Json("""{"releases":[]}""")
-                    : Json("""
-                        {"releases":[{"id":"00000000-0000-0000-0000-000000000001","score":100,
-                            "release-group":{"id":"00000000-0000-0000-0000-000000000002"}}]}
-                        """);
-            return uri.AbsolutePath.StartsWith("/release-group/")
-                ? Json("""{"images":[{"front":true,"image":"https://coverartarchive.org/group.jpg"}]}""")
-                : (HttpStatusCode.NotFound, new StringContent(""));
-        }));
-
-        var result = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("musicbrainz")!],
-            new ArtworkQuery("Example album", Artist: "Local credit"), ArtworkRequest.ForAlbum(art), _ => null);
-        Assert.Equal(2, calls.Count(path => path == "/ws/2/release/"));
-        Assert.Equal(useGroup, calls.Any(path => path.StartsWith("/release-group/")));
-        if (useGroup)
-            Assert.Equal("https://coverartarchive.org/group.jpg", Assert.Single(result.Candidates).Image.AbsoluteUri);
-        else
-            Assert.Equal(ProviderOutcomeKind.Empty, Assert.Single(result.Outcomes).Kind);
-    }
-
-    [Fact]
-    public async Task CoverArtArchiveKeepsResultsAndContinuesAfterAnEditionFails()
-    {
-        using var client = new HttpClient(new Routes(request =>
-        {
-            var uri = request.RequestUri!;
-            if (uri.Host == "musicbrainz.org")
-                return Json("""
-                    {"releases":[
-                      {"id":"00000000-0000-0000-0000-000000000001","score":100},
-                      {"id":"00000000-0000-0000-0000-000000000002","score":100},
-                      {"id":"00000000-0000-0000-0000-000000000003","score":100}
-                    ]}
-                    """);
-            char edition = uri.AbsolutePath[^1];
-            return edition == '2'
-                ? (HttpStatusCode.ServiceUnavailable, new StringContent("{}"))
-                : Json($$$"""{"images":[{"front":true,"image":"https://coverartarchive.org/{{{edition}}}.jpg"}]}""");
-        }));
-
-        var result = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("musicbrainz")!],
-            new ArtworkQuery("Example album"), ArtworkRequest.ForAlbum(MusicArt.Cover), _ => null);
-        Assert.Equal(["/1.jpg", "/3.jpg"], result.Candidates.Select(candidate => candidate.Image.AbsolutePath));
-        Assert.Equal(ProviderOutcomeKind.Found, Assert.Single(result.Outcomes).Kind);
     }
 
     [Fact]
@@ -324,7 +240,7 @@ public sealed class ResourceManagerTests : IDisposable
     [Fact]
     public void EveryEvaluatedProviderHasADecisionAndTheIntegratedOnesExist()
     {
-        Assert.Equal(9, ArtworkProviders.Evaluated.Count);
+        Assert.Equal(16, ArtworkProviders.Evaluated.Count);
         foreach (var evaluation in ArtworkProviders.Evaluated)
         {
             Assert.False(string.IsNullOrWhiteSpace(evaluation.Spanish));

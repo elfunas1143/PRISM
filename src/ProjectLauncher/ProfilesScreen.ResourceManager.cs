@@ -23,6 +23,11 @@ public partial class ProfilesScreen
         public float WholeShare { get; init; }
         /// <summary>Whether the part is the right side of a full cover (the front) or the left one (the back).</summary>
         public bool WholeOnRight { get; init; }
+        /// <summary>Album art: whether the image in use was set by the automatic search (not the user's choice).</summary>
+        public Func<bool>? IsAutomatic { get; init; }
+        /// <summary>Album art: the automatic choice for this part (it stops being the user's), and for the whole album.</summary>
+        public Func<CancellationToken, Task<string>>? Automatic { get; init; }
+        public Func<CancellationToken, Task<string>>? AutomaticAlbum { get; init; }
     }
 
     /// <summary>A full cover replaces its front, spine and back, and each of those replaces the full cover.</summary>
@@ -428,13 +433,14 @@ public partial class ProfilesScreen
                 new ArtworkQuery(album.Title, Artist: album.Artist, Part: part),
                 () => Stored() is { } media && _database.GridMedia.PathOf(media) is { } path ? LoadLocalTexture(path) : null,
                 () => Stored() is not null,
-                (name, input, _, _) =>
+                (name, input, _, origin) =>
                 {
                     string file = Path.Combine(_dataDirectory, "cache", "artwork", Guid.NewGuid().ToString("N") + Path.GetExtension(name));
                     Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                     using (var output = File.Create(file))
                         input.CopyTo(output);
-                    try { _database.Music.SetArt(album.Id, art, file); }
+                    // Chosen here by the user: the automatic search keeps it.
+                    try { _database.Music.SetArt(album.Id, art, file, new MusicArtOrigin(true, origin?.Provider, origin?.Image, origin?.Label)); }
                     finally { File.Delete(file); }
                     PlayingAlbumChanged(album.Id);
                 },
@@ -442,7 +448,13 @@ public partial class ProfilesScreen
                 {
                     _database.Music.SetArt(album.Id, art, null);
                     PlayingAlbumChanged(album.Id);
-                }, () => null);
+                }, () => _database.Music.ArtOrigin(album.Id, art) is { Provider: { } provider } known
+                    ? new ResourceOrigin(provider, known.Image ?? "", known.Label ?? "") : null)
+            {
+                IsAutomatic = () => Stored() is not null && _database.Music.ArtOrigin(album.Id, art) is { Manual: false },
+                Automatic = token => CompleteAlbumArt(album.Id, [art], token, restore: true),
+                AutomaticAlbum = token => CompleteAlbumArt(album.Id, [MusicArt.Cover, MusicArt.Back, MusicArt.Vinyl], token, restore: false)
+            };
         }
 
         // ---- The left card: what the game wears now ----
@@ -481,7 +493,9 @@ public partial class ProfilesScreen
                 string provider = origin is null ? "" : ArtworkProviders.Find(origin.Provider)?.Name ?? origin.Provider;
                 caption.Text = !has ? T("Sin imagen", "No image") : origin is { Label.Length: > 0 } ? origin.Label : T("Imagen propia", "Your own image");
                 string where = origin is null ? size : T($"{size} de {provider}", $"{size} from {provider}");
-                info.Text = target.Note ?? (has
+                info.Text = target.Note ?? (has && target.IsAutomatic?.Invoke() == true
+                    ? T($"{where}. En uso: elegida por la búsqueda automática.", $"{where}. In use: chosen by the automatic search.")
+                    : has
                     ? T($"{where}. En uso: tu elección.", $"{where}. In use: your pick.")
                     : T("Elige una versión a la derecha o usa un archivo tuyo.", "Choose a version on the right or use your own file."));
             }
@@ -554,6 +568,25 @@ public partial class ProfilesScreen
             toolsRow.AddChild(tools);
             foreach (var button in new[] { browse, useLocal, remove, tools })
                 CardStyle(button, 10);
+            // Album art: the automatic choice of this part (it stops being the user's) and of the whole album.
+            Button? autoPart = null, autoAlbum = null;
+            if (target.Automatic is not null && target.AutomaticAlbum is not null)
+            {
+                var autoRow = new HBoxContainer { Name = "ResourceAutoRow" };
+                autoRow.AddThemeConstantOverride("separation", 8);
+                left.AddChild(autoRow);
+                autoPart = new Button { Name = "ResourceAutoPart", Text = T("Elegir automáticamente", "Choose automatically"),
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                    TooltipText = T("Restablece la selección automática de esta imagen y la busca ahora.", "Restores the automatic choice of this image and searches it now.") };
+                autoAlbum = new Button { Name = "ResourceAutoAlbum", Text = T("Completar el álbum", "Complete the album"),
+                    SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                    TooltipText = T("Busca la portada, la contraportada y el vinilo que falten; conserva las que elegiste tú.",
+                        "Searches the missing front, back and record; keeps the ones you chose.") };
+                CardStyle(autoPart, 10);
+                CardStyle(autoAlbum, 10);
+                autoRow.AddChild(autoPart);
+                autoRow.AddChild(autoAlbum);
+            }
             if (target.OnShelf)
                 Neighbours(left);
 
@@ -589,7 +622,17 @@ public partial class ProfilesScreen
             var regionFilter = Chip("ResourceRegionFilter", T("Región", "Region"));
             var typeFilter = Chip("ResourceTypeFilter", T("Tipo", "Type"));
             var provider = Chip("ResourceProvider", T("Proveedor", "Provider"));
-            var usable = _database.Providers.Enabled().Where(item => item.Supports(target.Request)).ToArray();
+            // Album art follows the order of the providers for that part (front, back or record).
+            var usable = (target.Request.Music is { } albumPart ? _database.Providers.MusicOrder(albumPart)
+                : _database.Providers.Enabled().Where(item => item.Supports(target.Request))).ToArray();
+            bool albumArt = target.Request.Music is not null;
+            // Album art can also be narrowed by year, edition and resolution.
+            var yearFilter = Chip("ResourceYearFilter", T("Año", "Year"));
+            var editionFilter = Chip("ResourceEditionFilter", T("Edición", "Edition"));
+            var resolutionFilter = Chip("ResourceResolutionFilter", T("Resolución", "Resolution"));
+            foreach (var chip in new[] { yearFilter, editionFilter, resolutionFilter })
+                chip.Visible = false;
+            filters.MoveChild(provider, filters.GetChildCount() - 1);
             provider.AddItem(T("Proveedor: todos", "Provider: all"));
             foreach (var item in usable)
                 provider.AddItem(item.Name);
@@ -797,7 +840,8 @@ public partial class ProfilesScreen
                     async Task<ArtworkSearchResult> Search(ArtworkQuery artworkQuery, ArtworkRequest artworkRequest)
                     {
                         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(request.Token);
-                        deadline.CancelAfter(TimeSpan.FromSeconds(45));
+                        // MusicBrainz, when overloaded, retries for a while: album art waits longer.
+                        deadline.CancelAfter(TimeSpan.FromSeconds(albumArt ? 120 : 45));
                         try
                         {
                             return await ArtworkProviders.SearchAsync(DownloadClient, [item], artworkQuery, artworkRequest, _database.Credentials.Get,
@@ -805,7 +849,7 @@ public partial class ProfilesScreen
                         }
                         catch (OperationCanceledException) when (deadline.IsCancellationRequested)
                         {
-                            return new ArtworkSearchResult([], [new(item.Id, ProviderOutcomeKind.Failed, 0)]);
+                            return new ArtworkSearchResult([], [new(item.Id, ProviderOutcomeKind.Offline, 0)]);
                         }
                     }
                 }
@@ -814,12 +858,15 @@ public partial class ProfilesScreen
             // The region and type filters only narrow what was found.
             void Show(ArtworkSearchResult result, bool focusResults, int remaining = 0)
             {
+                // Album art: certain results first, by the edition's format (vinyl, CD, other, digital) before the provider.
+                if (albumArt)
+                    result = result with { Candidates = MusicArtworkPriority.Rank(result.Candidates, usable.Select(item => item.Id).ToArray()) };
                 bool imagesChanged = shown is null || !shown.Candidates.SequenceEqual(result.Candidates);
                 shown = result;
                 status.Text = Summary(result, remaining);
                 if (!imagesChanged && !focusResults)
                     return;
-                string Region(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : "";
+                string Region(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : albumArt ? CountryName(item.Region) : "";
                 var regions = result.Candidates.Select(Region).Where(text => text.Length > 0).Distinct().OrderBy(text => text).ToList();
                 string pickedRegion = regionFilter.Selected > 0 ? regionFilter.GetItemText(regionFilter.Selected) : "";
                 regionFilter.Clear();
@@ -827,22 +874,53 @@ public partial class ProfilesScreen
                 foreach (string region in regions)
                     regionFilter.AddItem(region);
                 regionFilter.Select(Math.Max(0, regions.IndexOf(pickedRegion) + 1));
-                var variants = result.Candidates.Select(item => item.Variant).Where(item => item != ArtworkVariant.Unknown).Distinct().OrderBy(item => item).ToList();
-                var pickedVariant = typeFilter.Selected > 0 ? (ArtworkVariant?)typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
+                // For album art the type is the edition's format.
+                var variants = albumArt
+                    ? result.Candidates.Select(item => (int)item.Format).Distinct().OrderBy(item => MusicFormats.Rank((MusicFormat)item)).ToList()
+                    : result.Candidates.Select(item => item.Variant).Where(item => item != ArtworkVariant.Unknown).Distinct().OrderBy(item => item).Select(item => (int)item).ToList();
+                int? pickedVariant = typeFilter.Selected > 0 ? typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
                 typeFilter.Clear();
-                typeFilter.AddItem(T("Tipo: todos", "Type: all"));
+                typeFilter.AddItem(albumArt ? T("Formato: todos", "Format: all") : T("Tipo: todos", "Type: all"));
                 typeFilter.SetItemMetadata(0, -1);
-                foreach (var variant in variants)
+                foreach (int variant in variants)
                 {
-                    typeFilter.AddItem(VariantName(variant));
-                    typeFilter.SetItemMetadata(typeFilter.ItemCount - 1, (int)variant);
+                    typeFilter.AddItem(albumArt ? FormatName((MusicFormat)variant) : VariantName((ArtworkVariant)variant));
+                    typeFilter.SetItemMetadata(typeFilter.ItemCount - 1, variant);
                 }
                 typeFilter.Select(pickedVariant is { } wanted ? Math.Max(0, variants.IndexOf(wanted) + 1) : 0);
+                if (albumArt)
+                {
+                    Fill(yearFilter, T("Año: todos", "Year: all"), result.Candidates.Select(item => item.Year).Where(text => text.Length > 0).Distinct().OrderBy(text => text));
+                    Fill(editionFilter, T("Edición: todas", "Edition: all"), result.Candidates.Select(item => item.Edition).Where(text => text.Length > 0).Distinct().OrderBy(text => text));
+                    Fill(resolutionFilter, T("Resolución: todas", "Resolution: all"), result.Candidates.Select(ResolutionClass).Distinct().OrderBy(text => text));
+                }
                 if (preview.Visible)
                     refreshAfterPreview = true;
                 else
                     Render(focusResults);
             }
+
+            void Fill(OptionButton chip, string all, IEnumerable<string> values)
+            {
+                var list = values.ToList();
+                string picked = chip.Selected > 0 ? chip.GetItemText(chip.Selected) : "";
+                chip.Clear();
+                chip.AddItem(all);
+                foreach (string value in list)
+                    chip.AddItem(value);
+                chip.Select(Math.Max(0, list.IndexOf(picked) + 1));
+                // A filter with nothing to choose is not shown.
+                chip.Visible = list.Count > 1 || picked.Length > 0;
+            }
+
+            // What the provider says about the size; an unknown size is not guessed.
+            string ResolutionClass(ArtworkCandidate item) => Math.Max(item.Width, item.Height) switch
+            {
+                >= 1000 => T("Alta (1000 px o más)", "High (1000 px or more)"),
+                >= 500 => T("Media (500–999 px)", "Medium (500–999 px)"),
+                > 0 => T("Baja (menos de 500 px)", "Low (under 500 px)"),
+                _ => T("Sin dato de tamaño", "Size not given")
+            };
 
             void Render(bool focusResults)
             {
@@ -856,9 +934,15 @@ public partial class ProfilesScreen
                 if (shown is null)
                     return;
                 string region = regionFilter.Selected > 0 ? regionFilter.GetItemText(regionFilter.Selected) : "";
-                var variant = typeFilter.Selected > 0 ? (ArtworkVariant?)typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
-                var list = shown.Candidates.Where(item => (region.Length == 0 || item.Provider == "launchbox" && RegionName(item.Region) == region)
-                    && (variant is null || item.Variant == variant)).ToArray();
+                int? variant = typeFilter.Selected > 0 ? typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
+                string year = yearFilter.Visible && yearFilter.Selected > 0 ? yearFilter.GetItemText(yearFilter.Selected) : "";
+                string edition = editionFilter.Visible && editionFilter.Selected > 0 ? editionFilter.GetItemText(editionFilter.Selected) : "";
+                string resolution = resolutionFilter.Visible && resolutionFilter.Selected > 0 ? resolutionFilter.GetItemText(resolutionFilter.Selected) : "";
+                var list = shown.Candidates.Where(item => (region.Length == 0 || (item.Provider == "launchbox" ? RegionName(item.Region) : albumArt ? CountryName(item.Region) : "") == region)
+                    && (variant is null || (albumArt ? (int)item.Format : (int)item.Variant) == variant)
+                    && (year.Length == 0 || item.Year == year) && (edition.Length == 0 || item.Edition == edition)
+                    && (resolution.Length == 0 || ResolutionClass(item) == resolution)).ToArray();
+                bool narrowed = region.Length > 0 || variant is not null || year.Length > 0 || edition.Length > 0 || resolution.Length > 0;
                 string inUse = target.Origin()?.Image ?? "";
                 counter.Text = list.Length == 0 ? "" : T($"{list.Length} {(list.Length == 1 ? "versión" : "versiones")} · la mejor coincidencia primero",
                     $"{list.Length} {(list.Length == 1 ? "version" : "versions")} · best match first");
@@ -867,8 +951,8 @@ public partial class ProfilesScreen
                 Button? restoreFocus = null;
                 foreach (var candidate in list)
                 {
-                    var card = ResultCard(candidate, index, target.Aspect, cell, pictureLongest, index == 0 && region.Length == 0 && variant is null,
-                        candidate.Image.AbsoluteUri == inUse);
+                    var card = ResultCard(candidate, index, target.Aspect, cell, pictureLongest,
+                        index == 0 && !narrowed && !(albumArt && MusicArtworkPriority.NeedsReview(candidate)), candidate.Image.AbsoluteUri == inUse);
                     results.AddChild(card.Button);
                     first ??= card.Button;
                     string imageUrl = candidate.Image.AbsoluteUri;
@@ -921,6 +1005,9 @@ public partial class ProfilesScreen
             }
             regionFilter.ItemSelected += _ => Render(false);
             typeFilter.ItemSelected += _ => Render(false);
+            yearFilter.ItemSelected += _ => Render(false);
+            editionFilter.ItemSelected += _ => Render(false);
+            resolutionFilter.ItemSelected += _ => Render(false);
 
             async void LoadThumbnail(ArtworkCandidate candidate, TextureRect picture, Control quality)
             {
@@ -965,6 +1052,51 @@ public partial class ProfilesScreen
             search.Pressed += () => RunSearch(true);
             query.TextSubmitted += _ => RunSearch(true);
             provider.ItemSelected += _ => RunSearch(false);
+
+            async void RunAutomatic(Func<CancellationToken, Task<string>> run, bool album)
+            {
+                if (autoPart is null || autoAlbum is null)
+                    return;
+                activeSearch?.Cancel();
+                using var request = new CancellationTokenSource();
+                activeSearch = request;
+                autoPart.Disabled = autoAlbum.Disabled = true;
+                var focus = album ? autoAlbum : autoPart;
+                status.Text = T("Buscando automáticamente…", "Searching automatically…");
+                try
+                {
+                    string text = await run(request.Token);
+                    changed = true;
+                    if (!IsInstanceValid(status))
+                        return;
+                    status.Text = text;
+                    RefreshCurrent();
+                    RefreshTabIcon();
+                    RefreshAlbumIcons();
+                    // The automatic choice shows its badge in the versions.
+                    Render(false);
+                }
+                catch (OperationCanceledException) when (request.IsCancellationRequested)
+                {
+                    if (IsInstanceValid(status))
+                        status.Text = T("Búsqueda automática cancelada.", "Automatic search cancelled.");
+                }
+                finally
+                {
+                    if (activeSearch == request)
+                        activeSearch = null;
+                    if (IsInstanceValid(autoPart))
+                    {
+                        autoPart.Disabled = autoAlbum.Disabled = false;
+                        if (dialog.GuiGetFocusOwner() is null)
+                            focus.GrabFocus();
+                    }
+                }
+            }
+            if (autoPart is not null && target.Automatic is { } automaticPart)
+                autoPart.Pressed += () => RunAutomatic(automaticPart, album: false);
+            if (autoAlbum is not null && target.AutomaticAlbum is { } automaticAlbum)
+                autoAlbum.Pressed += () => RunAutomatic(automaticAlbum, album: true);
 
             useLocal.Pressed += () =>
             {
@@ -1079,6 +1211,20 @@ public partial class ProfilesScreen
                     if (IsInstanceValid(results))
                         RunSearch(false);
                 }).CallDeferred();
+        }
+
+        // Album art: the three tabs show their current image (the automatic search may change all of them).
+        void RefreshAlbumIcons()
+        {
+            if (album is null)
+                return;
+            foreach (var button in tabButtons)
+            {
+                string name = button.Name;
+                if (name.StartsWith("ResourceTabAlbum", StringComparison.Ordinal) && Enum.TryParse<MusicArt>(name["ResourceTabAlbum".Length..], out var art)
+                    && AlbumTarget(album, art).Current() is { } image)
+                    button.Icon = ThumbnailIcon(image, ScaledWidth(40));
+            }
         }
 
         void RefreshTabIcon()
@@ -1492,6 +1638,17 @@ public partial class ProfilesScreen
         label.AutowrapMode = TextServer.AutowrapMode.Off;
         label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         body.AddChild(label);
+        // Album art: the album and artist as the provider names them, and its edition.
+        string album = string.Join(" — ", new[] { candidate.Album, candidate.Artist, candidate.Edition }.Where(part => part.Length > 0));
+        if (album.Length > 0)
+        {
+            var subtitle = ManagerText(album, 13, ManagerMuted, name: "ResourceResultAlbum");
+            subtitle.MouseFilter = Control.MouseFilterEnum.Ignore;
+            subtitle.AutowrapMode = TextServer.AutowrapMode.Off;
+            subtitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            body.AddChild(subtitle);
+            button.TooltipText = album;
+        }
         var footer = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         body.AddChild(footer);
         var source = ManagerText(ArtworkProviders.Find(candidate.Provider)?.Name ?? candidate.Provider, 13, ManagerMuted);
@@ -1504,7 +1661,7 @@ public partial class ProfilesScreen
         footer.AddChild(quality);
         SetQuality(quality, candidate, default);
         // The card is as tall as its content.
-        button.CustomMinimumSize = new Vector2(cell, frame.Box.CustomMinimumSize.Y + ScaledWidth(76));
+        button.CustomMinimumSize = new Vector2(cell, frame.Box.CustomMinimumSize.Y + ScaledWidth(album.Length > 0 ? 98 : 76));
         return (button, frame.Picture, quality);
     }
 
@@ -1560,6 +1717,10 @@ public partial class ProfilesScreen
     /// <summary>«Norteamérica · escaneo», «mobygames.com · web», «SteamGridDB · Ana»…</summary>
     private string CandidateLabel(ArtworkCandidate candidate)
     {
+        // Album art: «Vinilo · 2013 · Alemania», and whether it must be reviewed. A CD says so even if it dresses a sleeve.
+        if (candidate.Format != MusicFormat.Unknown || candidate.Album.Length > 0)
+            return string.Join(" · ", new[] { FormatName(candidate.Format), candidate.Year, CountryName(candidate.Region),
+                MusicArtworkPriority.NeedsReview(candidate) ? T("revisar", "review") : "" }.Where(part => part.Length > 0));
         string where = candidate.Provider switch
         {
             "launchbox" => RegionName(candidate.Region),
@@ -1658,10 +1819,14 @@ public partial class ProfilesScreen
                 ProviderOutcomeKind.NeedsCredential => T($"{name}: necesita tu clave (Ajustes › Recursos gráficos)", $"{name}: needs your key (Settings › Artwork)"),
                 ProviderOutcomeKind.NeedsDownload => T($"{name}: descarga su base en Ajustes › Recursos gráficos", $"{name}: download its database in Settings › Artwork"),
                 ProviderOutcomeKind.Rejected when ArtworkProviders.Find(outcome.Provider)?.Access == ProviderAccess.Credential =>
-                    T($"{name}: rechazó la clave", $"{name}: refused the key"),
+                    T($"{name}: clave incorrecta (rechazada)", $"{name}: wrong key (refused)"),
                 ProviderOutcomeKind.Rejected => T($"{name}: rechazó la consulta", $"{name}: refused the request"),
-                ProviderOutcomeKind.Throttled => T($"{name}: temporalmente no disponible", $"{name}: temporarily unavailable"),
-                _ => T($"{name}: sin conexión o no disponible", $"{name}: offline or unavailable")
+                ProviderOutcomeKind.AlbumNotFound => T($"{name}: no conoce el álbum", $"{name}: album not found"),
+                ProviderOutcomeKind.NoImages => T($"{name}: tiene el álbum, sin esta imagen", $"{name}: has the album, not this image"),
+                ProviderOutcomeKind.Throttled => T($"{name}: límite de consultas alcanzado{RetryText(outcome)}", $"{name}: request limit reached{RetryText(outcome)}"),
+                ProviderOutcomeKind.Unavailable => T($"{name}: servicio no disponible ahora{RetryText(outcome)}", $"{name}: service unavailable now{RetryText(outcome)}"),
+                ProviderOutcomeKind.Offline => T($"{name}: sin conexión o sin respuesta", $"{name}: offline or no answer"),
+                _ => T($"{name}: respuesta inesperada o error interno", $"{name}: unexpected answer or internal error")
             };
         });
         string text = string.Join(" · ", parts);
@@ -1671,12 +1836,71 @@ public partial class ProfilesScreen
             ? T("No se encontraron imágenes. ", "No images found. ") + text : text;
     }
 
+    /// <summary>A provider's state in this session: unchecked, working, or its last error and when it is tried again.</summary>
+    private string ProviderStateText(string provider) => ProviderHealth.Last(provider) switch
+    {
+        null => T("Estado: sin usar en esta sesión.", "State: not used in this session."),
+        { Kind: ProviderOutcomeKind.Found } => T("Estado: operativo.", "State: working."),
+        { Until: { } until } status when until > DateTimeOffset.UtcNow => status.Kind switch
+        {
+            ProviderOutcomeKind.Throttled => T($"Estado: límite de consultas; la búsqueda automática vuelve a probar a las {until.ToLocalTime():HH:mm}.",
+                $"State: request limit; the automatic search tries again at {until.ToLocalTime():HH:mm}."),
+            ProviderOutcomeKind.Offline => T($"Estado: sin conexión; se vuelve a probar a las {until.ToLocalTime():HH:mm}.", $"State: offline; tried again at {until.ToLocalTime():HH:mm}."),
+            _ => T($"Estado: no disponible; se vuelve a probar a las {until.ToLocalTime():HH:mm}.", $"State: unavailable; tried again at {until.ToLocalTime():HH:mm}.")
+        },
+        { Kind: ProviderOutcomeKind.Rejected } => T("Estado: rechazó la clave o la consulta.", "State: refused the key or the request."),
+        { Kind: ProviderOutcomeKind.Failed } => T("Estado: la última respuesta no era válida.", "State: the last answer was not valid."),
+        _ => T("Estado: se recuperó; se volverá a usar.", "State: recovered; it will be used again.")
+    };
+
+    private string RetryText(ProviderOutcome outcome) => outcome.RetryAt is { } at && at > DateTimeOffset.UtcNow
+        ? T($" (se reintentará a las {at.ToLocalTime():HH:mm})", $" (retried at {at.ToLocalTime():HH:mm})") : "";
+
+    private string FormatName(MusicFormat format) => format switch
+    {
+        MusicFormat.Vinyl => T("Vinilo", "Vinyl"),
+        MusicFormat.Cd => T("CD", "CD"),
+        MusicFormat.OtherPhysical => T("Otro formato físico", "Other physical format"),
+        MusicFormat.Digital => T("Digital", "Digital"),
+        _ => T("Formato sin datos", "Format not given")
+    };
+
+    /// <summary>A release country as a name: MusicBrainz's codes (DE, JP, XW worldwide, XE Europe) and iTunes' «USA».</summary>
+    private string CountryName(string code)
+    {
+        switch (code)
+        {
+            case "":
+                return "";
+            case "XW":
+                return T("Mundial", "Worldwide");
+            case "XE":
+                return T("Europa", "Europe");
+            case "USA":
+                code = "US";
+                break;
+        }
+        if (code.Length == 2)
+        {
+            try
+            {
+                var country = new System.Globalization.RegionInfo(code);
+                return _language == LauncherLanguage.Spanish ? country.DisplayName : country.EnglishName;
+            }
+            catch (ArgumentException) { }
+        }
+        return RegionName(code) is { Length: > 0 } name ? name : code;
+    }
+
     private string CandidateInfo(ArtworkCandidate candidate, Image? image)
     {
         string size = image is not null ? $"{image.GetWidth()} × {image.GetHeight()}"
             : candidate.Width > 0 ? $"{candidate.Width} × {candidate.Height}" : "";
         string provider = ArtworkProviders.Find(candidate.Provider)?.Name ?? candidate.Provider;
-        return string.Join(" · ", new[] { CandidateLabel(candidate), provider, size, candidate.License }.Where(part => part.Length > 0));
+        string album = string.Join(" — ", new[] { candidate.Album, candidate.Artist, candidate.Edition }.Where(part => part.Length > 0));
+        string review = MusicArtworkPriority.NeedsReview(candidate) && (candidate.Album.Length > 0 || candidate.Format != MusicFormat.Unknown)
+            ? T("Comprueba que sea la parte y el álbum correctos: el proveedor no lo asegura.", "Check that it is the right part and album: the provider does not say so for certain.") : "";
+        return string.Join(" · ", new[] { album, CandidateLabel(candidate), provider, size, candidate.License, review }.Where(part => part.Length > 0));
     }
 
     private static Task? _launchBoxUpdate;
@@ -1775,6 +1999,38 @@ public partial class ProfilesScreen
                 var evaluation = ArtworkProviders.Evaluated.First(item => item.Id == provider.Id);
                 list.AddChild(new Label { Text = T(evaluation.Spanish, evaluation.English), AutowrapMode = TextServer.AutowrapMode.WordSmart,
                     Modulate = new Color(1, 1, 1, 0.75f) });
+                // Album art: which parts it offers, its state in this session and a real check of the connection.
+                var parts = AlbumParts.Where(art => provider.Supports(ArtworkRequest.ForAlbum(art))).Select(PartName).ToArray();
+                if (provider.Access != ProviderAccess.LocalBase)
+                {
+                    var stateRow = new HBoxContainer { Name = $"ProviderStateRow{provider.Id}" };
+                    list.AddChild(stateRow);
+                    var state = new Label { Name = $"ProviderState{provider.Id}", AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                        SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Modulate = new Color(1, 1, 1, 0.75f),
+                        Text = (parts.Length > 0 ? T($"Arte musical: {string.Join(", ", parts)}. ", $"Album art: {string.Join(", ", parts)}. ") : "")
+                            + ProviderStateText(provider.Id) };
+                    stateRow.AddChild(state);
+                    if (parts.Length > 0)
+                    {
+                        var test = new Button { Name = $"ProviderTest{provider.Id}", Text = T("Comprobar", "Check") };
+                        test.Pressed += async () =>
+                        {
+                            test.Disabled = true;
+                            state.Text = T("Comprobando…", "Checking…");
+                            string typed = keys.TryGetValue(provider.Id, out var key) ? key.Field.Text.Trim() : "";
+                            var result = await ArtworkProviders.SearchAsync(DownloadClient, [provider], new ArtworkQuery("Abbey Road", Artist: "The Beatles"),
+                                ArtworkRequest.ForAlbum(MusicArt.Cover), id => typed.Length > 0 ? typed : _database.Credentials.Get(id));
+                            if (!IsInstanceValid(state))
+                                return;
+                            test.Disabled = false;
+                            var outcome = result.Outcomes.FirstOrDefault();
+                            state.Text = outcome is null ? "" : outcome.Kind is ProviderOutcomeKind.Found or ProviderOutcomeKind.AlbumNotFound or ProviderOutcomeKind.NoImages
+                                ? T($"Conexión correcta ({outcome.Count} imágenes de prueba).", $"Connection works ({outcome.Count} test images).")
+                                : Summary(result);
+                        };
+                        stateRow.AddChild(test);
+                    }
+                }
                 if (provider.Access == ProviderAccess.Credential)
                 {
                     bool has = _database.Credentials.Has(provider.Id);
@@ -1794,6 +2050,84 @@ public partial class ProfilesScreen
             }
         }
         Render();
+
+        // Album art: the order of the providers for each part; the format of the edition still comes first.
+        body.AddChild(new HSeparator());
+        body.AddChild(new Label { Text = T("Orden del arte musical", "Album art order"), ThemeTypeVariation = "UniversalHeader" });
+        body.AddChild(new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.75f),
+            Text = T("Cada imagen tiene su propio orden. Antes que el proveedor cuenta el formato de la edición: vinilo, CD, otros formatos físicos y digital. Solo aparecen los proveedores activos que ofrecen esa imagen.",
+                "Each image has its own order. The edition's format counts before the provider: vinyl, CD, other physical formats and digital. Only the active providers that offer that image are listed.")
+        });
+        var musicOrders = AlbumParts.ToDictionary(art => art, art => _database.Providers.MusicOrder(art, enabledOnly: false).Select(item => item.Id).ToList());
+        var musicPart = new OptionButton { Name = "ProviderMusicPart" };
+        foreach (var art in AlbumParts)
+            musicPart.AddItem(PartName(art), (int)art);
+        body.AddChild(musicPart);
+        var musicList = new VBoxContainer { Name = "ProviderMusicList" };
+        body.AddChild(musicList);
+        void RenderMusic()
+        {
+            foreach (var child in musicList.GetChildren())
+            {
+                musicList.RemoveChild(child);
+                child.QueueFree();
+            }
+            var ids = musicOrders[(MusicArt)musicPart.GetSelectedId()];
+            for (int index = 0; index < ids.Count; index++)
+            {
+                int at = index;
+                string id = ids[index];
+                var row = new HBoxContainer { Name = $"ProviderMusic{id}" };
+                musicList.AddChild(row);
+                row.AddChild(new Label { Text = $"{index + 1}. {ArtworkProviders.Find(id)?.Name ?? id}", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+                var up = new Button { Name = $"ProviderMusicUp{id}", Text = "▲", Disabled = index == 0, AccessibilityName = T("Subir", "Move up") };
+                up.Pressed += () => { (ids[at - 1], ids[at]) = (ids[at], ids[at - 1]); RenderMusic(); musicList.GetNodeOrNull<Button>($"ProviderMusic{id}/ProviderMusicUp{id}")?.GrabFocus(); };
+                row.AddChild(up);
+                var down = new Button { Name = $"ProviderMusicDown{id}", Text = "▼", Disabled = index == ids.Count - 1, AccessibilityName = T("Bajar", "Move down") };
+                down.Pressed += () => { (ids[at + 1], ids[at]) = (ids[at], ids[at + 1]); RenderMusic(); musicList.GetNodeOrNull<Button>($"ProviderMusic{id}/ProviderMusicDown{id}")?.GrabFocus(); };
+                row.AddChild(down);
+            }
+        }
+        musicPart.ItemSelected += _ => RenderMusic();
+        RenderMusic();
+
+        // The automatic search over the whole music library: only empty parts, or parts it set itself.
+        var libraryRow = new HBoxContainer { Name = "ProviderMusicLibraryRow" };
+        body.AddChild(libraryRow);
+        var libraryInfo = new Label { Name = "ProviderMusicLibraryInfo", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            Text = T("Completa la portada, la contraportada y el vinilo que falten en todos los álbumes; nunca cambia las imágenes que elegiste tú.",
+                "Completes the missing front, back and record of every album; never changes the images you chose.") };
+        libraryRow.AddChild(libraryInfo);
+        var libraryButton = new Button { Name = "ProviderMusicLibrary", Text = T("Completar la biblioteca", "Complete the library") };
+        libraryRow.AddChild(libraryButton);
+        var libraryCancel = new CancellationTokenSource();
+        dialog.PopupHide += libraryCancel.Cancel;
+        libraryButton.Pressed += async () =>
+        {
+            libraryButton.Disabled = true;
+            var albums = _database.Music.Albums().Where(item => AlbumParts.Any(art => _database.Music.AutomaticMay(item.Id, art))).ToArray();
+            int done = 0;
+            try
+            {
+                foreach (var item in albums)
+                {
+                    libraryInfo.Text = T($"Buscando {done + 1} de {albums.Length}: {item.Title}…", $"Searching {done + 1} of {albums.Length}: {item.Title}…");
+                    await CompleteAlbumArt(item.Id, AlbumParts, libraryCancel.Token, restore: false);
+                    done++;
+                }
+                if (IsInstanceValid(libraryInfo))
+                    libraryInfo.Text = T($"Listo: {done} álbumes revisados.", $"Done: {done} albums checked.");
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                if (IsInstanceValid(libraryButton))
+                    libraryButton.Disabled = false;
+            }
+        };
+
         body.AddChild(new HSeparator());
         body.AddChild(new Label { Text = T("No integrados", "Not integrated"), ThemeTypeVariation = "UniversalHeader" });
         foreach (var evaluation in ArtworkProviders.Evaluated.Where(item => item.Decision is ProviderDecision.Blocked or ProviderDecision.Discarded))
@@ -1811,6 +2145,8 @@ public partial class ProfilesScreen
             try
             {
                 _database.Providers.Save([.. order.Select(item => (item.Provider.Id, item.Enabled))]);
+                foreach (var (art, ids) in musicOrders)
+                    _database.Providers.SaveMusicOrder(art, ids);
                 foreach (var (id, (field, clear)) in keys)
                 {
                     if (clear.ButtonPressed)

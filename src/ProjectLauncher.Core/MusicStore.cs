@@ -14,6 +14,9 @@ public enum MusicSection { Soundtracks, Albums }
 
 public enum MusicArt { Cover, Back, Vinyl, Cd }
 
+/// <summary>Where an album image came from: the user's choice (manual) or the automatic search, its provider and source.</summary>
+public sealed record MusicArtOrigin(bool Manual, string? Provider, string? Image, string? Label);
+
 public enum MusicRepeat { Off, All, One }
 
 /// <summary>The turntable on the Shelf's record cabinet (R9): a wooden hi-fi deck, a metal DJ deck or a suitcase player.</summary>
@@ -508,13 +511,71 @@ public sealed class MusicStore
     public void SetDuration(long trackId, long milliseconds) =>
         Execute("UPDATE music_tracks SET duration_ms=$duration WHERE id=$id AND duration_ms=0;", ("$id", trackId), ("$duration", Math.Max(0, milliseconds)));
 
-    /// <summary>Replaces one artwork of an album with a local image, or removes it with null.</summary>
-    public void SetArt(long albumId, MusicArt art, string? source)
+    /// <summary>
+    /// Replaces one artwork of an album with a local image, or removes it with null. The front, back and record remember
+    /// where they came from: without <paramref name="origin"/> the image is the user's own choice, which the automatic
+    /// search never replaces.
+    /// </summary>
+    public void SetArt(long albumId, MusicArt art, string? source, MusicArtOrigin? origin = null)
     {
         string? name = source is null ? null : _database.GridMedia.Import(source);
         string column = art switch { MusicArt.Cover => "cover", MusicArt.Back => "back", MusicArt.Vinyl => "vinyl", _ => "cd" };
         Execute($"UPDATE music_albums SET {column}=$name WHERE id=$id;", ("$id", albumId), ("$name", (object?)name ?? DBNull.Value));
+        if (art != MusicArt.Cd)
+        {
+            Execute("DELETE FROM music_art_origins WHERE album_id=$id AND art=$art;", ("$id", albumId), ("$art", (int)art));
+            if (name is not null)
+            {
+                origin ??= new MusicArtOrigin(true, null, null, null);
+                Execute("""
+                    INSERT INTO music_art_origins(album_id, art, manual, provider, image, label)
+                    SELECT $id, $art, $manual, $provider, $image, $label WHERE EXISTS(SELECT 1 FROM music_albums WHERE id=$id);
+                    """, ("$id", albumId), ("$art", (int)art), ("$manual", origin.Manual ? 1 : 0),
+                    ("$provider", Clip(origin.Provider, 40)), ("$image", Clip(origin.Image, 2048)), ("$label", Clip(origin.Label, 300)));
+            }
+        }
         _database.GridMedia.PruneUnused();
+
+        static object Clip(string? text, int length) => string.IsNullOrEmpty(text) ? DBNull.Value : text.Length <= length ? text : text[..length];
+    }
+
+    /// <summary>
+    /// Where an album's front, back or record came from. An image stored before origins were kept (or imported with the
+    /// album's folder) counts as the user's own: the automatic search only fills what is empty or was filled by itself.
+    /// </summary>
+    public MusicArtOrigin? ArtOrigin(long albumId, MusicArt art)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT manual, provider, image, label FROM music_art_origins WHERE album_id=$id AND art=$art;", connection);
+        command.Parameters.AddWithValue("$id", albumId);
+        command.Parameters.AddWithValue("$art", (int)art);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+            return null;
+        string? Text(int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
+        return new MusicArtOrigin(reader.GetInt64(0) == 1, Text(1), Text(2), Text(3));
+    }
+
+    /// <summary>Whether the automatic search may set this part: it is empty, or it was set by the automatic search.</summary>
+    public bool AutomaticMay(long albumId, MusicArt art)
+    {
+        var album = Album(albumId);
+        string? stored = art switch { MusicArt.Cover => album?.Cover, MusicArt.Back => album?.Back, MusicArt.Vinyl => album?.Vinyl, _ => album?.Cd };
+        return album is not null && art != MusicArt.Cd && (stored is null || ArtOrigin(albumId, art) is { Manual: false });
+    }
+
+    /// <summary>
+    /// «Restore the automatic choice»: the part stops being the user's choice, so the next automatic search may replace
+    /// it (the image stays until then).
+    /// </summary>
+    public void ReleaseArt(long albumId, MusicArt art)
+    {
+        if (art == MusicArt.Cd)
+            return;
+        Execute("""
+            INSERT INTO music_art_origins(album_id, art, manual) SELECT $id, $art, 0 WHERE EXISTS(SELECT 1 FROM music_albums WHERE id=$id)
+            ON CONFLICT(album_id, art) DO UPDATE SET manual=0;
+            """, ("$id", albumId), ("$art", (int)art));
     }
 
     /// <summary>Removes an album from the library; its audio files are not touched.</summary>
