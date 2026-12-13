@@ -82,6 +82,13 @@ public partial class ProfilesScreen
         GetViewport().SizeChanged += PlaceMiniPlayer;
     }
 
+    /// <summary>The playing album's data or images changed: the player reads it again and the mini player redraws its cover.</summary>
+    private void PlayingAlbumChanged(long albumId)
+    {
+        _miniAlbum = -1;
+        _music.ReloadAlbum(albumId);
+    }
+
     /// <summary>Called every frame: the player follows the interface in front, the song and its position.</summary>
     private void PollMiniPlayer(double delta)
     {

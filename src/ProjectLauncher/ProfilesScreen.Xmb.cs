@@ -794,7 +794,7 @@ public partial class ProfilesScreen
                     $"Visualizer: {VisualizerName(musicSettings.Visualizer)} · LB / RB to change");
             }
             var track = _music.Track!;
-            nowTitle.Text = $"{(_music.Playing ? "▶" : "⏸")} {track.Title}{(track.Artist.Length > 0 ? " — " + track.Artist : "")}";
+            nowTitle.Text = $"{(_music.Playing ? "" : T("En pausa · ", "Paused · "))}{track.Title}{(track.Artist.Length > 0 ? " — " + track.Artist : "")}";
             long length = _music.LengthMs;
             nowProgress.Value = length > 0 ? Math.Clamp(_music.PositionMs / (double)length, 0, 1) : 0;
             nowTime.Text = $"{_music.Album?.Title} · {MusicTime(_music.PositionMs)} / {MusicTime(length)}";

@@ -227,6 +227,109 @@ public partial class ProfilesScreen
         int trackCursor = 0;
         long cursorTrack = 0, lastPlaying = 0;
 
+        // User's instruction (2026-12-13): on the turntable the mini player gives way to a card of its own under the
+        // album's card, with the controls (previous, play or pause, next), the timeline and the volume. Its controls are
+        // for the mouse; with the keyboard and the controller the hints already say how to play, pause and pick songs.
+        var deckPanel = new PanelContainer { Name = "ShelfRecordPlayer", Visible = false, MouseFilter = MouseFilterEnum.Stop };
+        deckPanel.AddThemeStyleboxOverride("panel", panel.GetThemeStylebox("panel"));
+        stage.AddChild(deckPanel);
+        var deckColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        deckColumn.AddThemeConstantOverride("separation", 4);
+        deckPanel.AddChild(deckColumn);
+        var deckProgress = new HSlider { Name = "ShelfRecordProgress", MinValue = 0, MaxValue = 1, Step = 0.001, FocusMode = FocusModeEnum.None,
+            AccessibilityName = T("Posición", "Position"), MouseDefaultCursorShape = CursorShape.PointingHand };
+        deckColumn.AddChild(deckProgress);
+        var deckTimes = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var deckPosition = new Label { Name = "ShelfRecordPosition", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var deckLength = new Label { Name = "ShelfRecordLength" };
+        foreach (var label in new[] { deckPosition, deckLength })
+        {
+            label.AddThemeFontSizeOverride("font_size", Math.Max(11, Theme.DefaultFontSize - 5));
+            label.AddThemeColorOverride("font_color", display.HighContrast ? Colors.White : new Color(1, 1, 1, 0.7f));
+            deckTimes.AddChild(label);
+        }
+        deckColumn.AddChild(deckTimes);
+        var deckRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        deckRow.AddThemeConstantOverride("separation", 4);
+        deckColumn.AddChild(deckRow);
+        int deckIcon = (int)Math.Round(Theme.DefaultFontSize * 1.4);
+        Button DeckButton(string name, string icon, string tooltip, Action pressed)
+        {
+            var button = new Button { Name = name, Icon = UniversalIcons.Get(icon, deckIcon), TooltipText = tooltip, AccessibilityName = tooltip, Flat = true,
+                FocusMode = FocusModeEnum.None, ExpandIcon = false, IconAlignment = HorizontalAlignment.Center, VerticalIconAlignment = VerticalAlignment.Center,
+                CustomMinimumSize = new Vector2(deckIcon + 14, deckIcon + 14), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                MouseDefaultCursorShape = CursorShape.PointingHand };
+            var hover = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.14f) };
+            hover.SetCornerRadiusAll(6);
+            button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            button.AddThemeStyleboxOverride("hover", hover);
+            button.AddThemeStyleboxOverride("pressed", hover);
+            foreach (string color in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
+                button.AddThemeColorOverride(color, Colors.White);
+            button.AddThemeColorOverride("icon_disabled_color", new Color(1, 1, 1, 0.35f));
+            button.Pressed += () =>
+            {
+                surface.GrabFocus();
+                pressed();
+            };
+            deckRow.AddChild(button);
+            return button;
+        }
+        DeckButton("ShelfRecordPrevious", "previous", T("Anterior", "Previous"), () => _music.Previous());
+        var deckToggle = DeckButton("ShelfRecordToggle", "pause", T("Pausar", "Pause"), () => _music.Toggle());
+        DeckButton("ShelfRecordNext", "next", T("Siguiente", "Next"), () => _music.Next());
+        deckRow.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0), MouseFilter = MouseFilterEnum.Ignore });
+        deckRow.AddChild(new TextureRect { Name = "ShelfRecordVolumeIcon", Texture = UniversalIcons.Get("audio", Math.Max(16, Theme.DefaultFontSize + 2)),
+            StretchMode = TextureRect.StretchModeEnum.KeepCentered, Modulate = new Color(1, 1, 1, 0.75f), MouseFilter = MouseFilterEnum.Ignore });
+        var deckVolume = new HSlider { Name = "ShelfRecordVolume", MinValue = 0, MaxValue = 100, Step = 5, FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(90, 0),
+            AccessibilityName = T("Volumen", "Volume"), TooltipText = T("Volumen", "Volume"), MouseDefaultCursorShape = CursorShape.PointingHand };
+        deckRow.AddChild(deckVolume);
+        bool deckUpdating = false, deckDragging = false;
+        deckProgress.DragStarted += () => deckDragging = true;
+        deckProgress.DragEnded += _ =>
+        {
+            deckDragging = false;
+            if (_music.LengthMs > 0)
+                _music.Seek((long)(deckProgress.Value * _music.LengthMs));
+        };
+        // A click on the line (not a drag) jumps there at once.
+        deckProgress.ValueChanged += value =>
+        {
+            if (!deckUpdating && !deckDragging && _music.LengthMs > 0)
+                _music.Seek((long)(value * _music.LengthMs));
+        };
+        deckVolume.ValueChanged += value =>
+        {
+            if (!deckUpdating)
+                _music.SetVolume((int)value);
+        };
+        void UpdateDeck()
+        {
+            if (!IsInstanceValid(deckPanel) || !deckPanel.Visible)
+                return;
+            deckUpdating = true;
+            long length = _music.LengthMs;
+            if (!deckDragging)
+                deckProgress.Value = length > 0 ? Math.Clamp(_music.PositionMs / (double)length, 0, 1) : 0;
+            deckProgress.Editable = _music.Active && length > 0;
+            deckPosition.Text = _music.Active ? MusicTime(_music.PositionMs) : "0:00";
+            deckLength.Text = length > 0 ? MusicTime(length) : "";
+            deckToggle.Icon = UniversalIcons.Get(_music.Playing ? "pause" : "play", deckIcon);
+            deckToggle.TooltipText = deckToggle.AccessibilityName = _music.Playing ? T("Pausar", "Pause") : T("Reanudar", "Resume");
+            foreach (var button in deckRow.GetChildren().OfType<Button>())
+                button.Disabled = !_music.Active;
+            deckVolume.Value = _music.Volume;
+            deckUpdating = false;
+        }
+        var deckClock = new Godot.Timer { WaitTime = 0.25, Autostart = true };
+        deckClock.Timeout += UpdateDeck;
+        deckPanel.AddChild(deckClock);
+        // The songs of the list wear a play or pause icon instead of a symbol; the others keep its room empty.
+        int markSize = Math.Max(12, Theme.DefaultFontSize - 2);
+        var blankMark = ImageTexture.CreateFromImage(Image.CreateEmpty(markSize, markSize, false, Image.Format.Rgba8));
+        trackList.FixedIconSize = new Vector2I(markSize, markSize);
+
         // The mode hint and the launch status float over the room, so the 3D scene fills the whole window (R1).
         var notes = new VBoxContainer { Name = "ShelfNotes", MouseFilter = MouseFilterEnum.Ignore };
         stage.AddChild(notes);
@@ -449,7 +552,9 @@ public partial class ProfilesScreen
             {
                 Play = Play,
                 Videos = OpenVideos,
-                InterfaceActions = ShelfActions
+                InterfaceActions = ShelfActions,
+                // The turntable has its own controls under the album's card (2026-12-13).
+                HidesMiniPlayer = () => IsInstanceValid(deckPanel) && deckPanel.Visible
             };
             // 2026-12-12: on a record (a sleeve or the turntable) the options key opens the record's options, as it opens a
             // game's options on a box.
@@ -956,7 +1061,8 @@ public partial class ProfilesScreen
             };
             hint.Visible = hint.Text.Length > 0;
             var slot = Selected();
-            inspectButton.Visible = videosButton.Visible = true;
+            inspectButton.Visible = videosButton.Visible = playButton.Visible = true;
+            deckPanel.Visible = false;
             if (!inRecords || mode != ShelfMode.Browse || preview)
                 trackPanel.Visible = false;
             if (!inRecords && !atTelevision || mode != ShelfMode.Browse || preview)
@@ -1083,7 +1189,7 @@ public partial class ProfilesScreen
             if (records.Row == ShelfRecords.Turntable)
             {
                 title.Text = album?.Title ?? T("Tornamesa", "Turntable");
-                platformLabel.Text = _music.Track is { } track ? $"{(_music.Playing ? "▶" : "⏸")} {track.Title}" : T("Sin disco", "No record");
+                platformLabel.Text = _music.Track is { } track ? (_music.Playing ? "" : T("En pausa · ", "Paused · ")) + track.Title : T("Sin disco", "No record");
                 facts.Text = album is null ? T("Elige un álbum del mueble para escucharlo.", "Choose an album from the cabinet to listen to it.") : AlbumFacts(album);
                 playButton.Text = _music.Playing ? T("Pausa", "Pause") : T("Reproducir", "Play");
                 playButton.Disabled = !_music.Active;
@@ -1108,11 +1214,29 @@ public partial class ProfilesScreen
             inspectButton.Disabled = album is null;
             // The records have no videos: that button belongs to the games.
             videosButton.Visible = false;
+            // On the turntable the transport card replaces the Play button.
+            bool deck = onDeck && album is not null && mode == ShelfMode.Browse && !preview;
+            playButton.Visible = !deck;
             panel.ResetSize();
-            Vector2 anchor = Project(records.Anchor()) + new Vector2(18, -panel.Size.Y / 2);
-            panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
-                Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
+            deckPanel.Visible = deck;
+            float below = 0;
+            if (deck)
+            {
+                deckPanel.ResetSize();
+                deckPanel.Size = new Vector2(Math.Max(panel.Size.X, deckPanel.GetCombinedMinimumSize().X), deckPanel.GetCombinedMinimumSize().Y);
+                below = 8 + deckPanel.Size.Y;
+            }
+            Vector2 anchor = Project(records.Anchor()) + new Vector2(18, -(panel.Size.Y + below) / 2);
+            panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - Math.Max(panel.Size.X, deckPanel.Size.X) - 8)),
+                Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - below - 8)));
             panel.Visible = mode != ShelfMode.Decorate;
+            if (deck)
+            {
+                if (deckPanel.Size.X < panel.Size.X)
+                    deckPanel.Size = new Vector2(panel.Size.X, deckPanel.Size.Y);
+                deckPanel.Position = panel.Position + new Vector2(0, panel.Size.Y + 8);
+                UpdateDeck();
+            }
         }
 
         // The keys of the cabinet as chips and words, like the shell's hints; rebuilt only when they change.
@@ -1193,9 +1317,11 @@ public partial class ProfilesScreen
             for (int index = 0; index < songs.Count; index++)
             {
                 var song = songs[index];
-                string mark = index == playing ? (_music.Playing ? "▶" : "⏸") : "  ";
-                trackList.SetItemText(index, $"{mark} {song.Number:00}  {song.Title}  {MusicTime(song.DurationMs)}");
-                trackList.SetItemCustomFgColor(index, index == playing ? (display.HighContrast ? Colors.Yellow : new Color("f3ae65")) : Colors.White);
+                var color = index == playing ? (display.HighContrast ? Colors.Yellow : new Color("f3ae65")) : Colors.White;
+                trackList.SetItemText(index, $"{song.Number:00}  {song.Title}  {MusicTime(song.DurationMs)}");
+                trackList.SetItemIcon(index, index == playing ? UniversalIcons.Get(_music.Playing ? "play" : "pause", markSize) : blankMark);
+                trackList.SetItemIconModulate(index, color);
+                trackList.SetItemCustomFgColor(index, color);
             }
             if (songs.Count > 0 && (!trackList.IsSelected(trackCursor) || trackList.GetSelectedItems().Length != 1))
             {

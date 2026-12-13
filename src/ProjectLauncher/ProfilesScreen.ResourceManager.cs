@@ -436,8 +436,13 @@ public partial class ProfilesScreen
                         input.CopyTo(output);
                     try { _database.Music.SetArt(album.Id, art, file); }
                     finally { File.Delete(file); }
+                    PlayingAlbumChanged(album.Id);
                 },
-                () => _database.Music.SetArt(album.Id, art, null), () => null);
+                () =>
+                {
+                    _database.Music.SetArt(album.Id, art, null);
+                    PlayingAlbumChanged(album.Id);
+                }, () => null);
         }
 
         // ---- The left card: what the game wears now ----

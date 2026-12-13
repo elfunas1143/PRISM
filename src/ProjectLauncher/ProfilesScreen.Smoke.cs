@@ -4228,8 +4228,31 @@ public partial class ProfilesScreen
             Require(songsCard.Visible && songsCard.GetGlobalRect().Position.X < info.GetGlobalRect().Position.X,
                 $"the songs card stands on the left ({songsCard.Visible}, {songsCard.GetGlobalRect()}, card {info.GetGlobalRect()})");
             Require(Enumerable.Range(0, songs.ItemCount).Any(item => songs.GetItemText(item).Contains(_music.Track!.Title)
-                && (songs.GetItemText(item).Contains('▶') || songs.GetItemText(item).Contains('⏸'))),
+                && songs.GetItemIcon(item) is { } mark && mark.GetWidth() > 0 && (songs.ItemCount == 1 || mark != songs.GetItemIcon((item + 1) % songs.ItemCount))),
                 $"the songs are listed, the current one marked ({string.Join(" | ", Enumerable.Range(0, songs.ItemCount).Select(songs.GetItemText))})");
+            // 2026-12-13: on the turntable the controls, the timeline and the volume stand under the album's card, and the
+            // mini player gives way to them.
+            var deckCard = FindChildrenIn<PanelContainer>(browser).Single(card => card.Name == "ShelfRecordPlayer");
+            UpdateMiniPlayer();
+            Require(deckCard.Visible && deckCard.GetGlobalRect().Position.Y >= info.GetGlobalRect().End.Y && !MiniPlayerShown
+                && FindChildrenIn<HSlider>(deckCard).Select(slider => slider.Name.ToString()).Order().SequenceEqual(["ShelfRecordProgress", "ShelfRecordVolume"])
+                && FindChildrenIn<Button>(deckCard).Any(button => button.Name == "ShelfRecordToggle" && button.Icon is not null),
+                $"the turntable's controls stand under the album's card ({deckCard.Visible}, {deckCard.GetGlobalRect()}, card {info.GetGlobalRect()}, mini {MiniPlayerShown})");
+            // 2026-12-13: new art for the album playing reaches the player at once (the turntable and the mini player read it
+            // from there), instead of the copy read when the song started.
+            string vinylArt = Path.Combine(_dataDirectory, "cache", "smoke-vinyl-art.png");
+            Directory.CreateDirectory(Path.GetDirectoryName(vinylArt)!);
+            using (var red = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8))
+            {
+                red.Fill(Colors.Red);
+                red.SavePng(vinylArt);
+            }
+            string? oldVinyl = _music.Album?.Vinyl;
+            _database.Music.SetArt(lights.Id, MusicArt.Vinyl, vinylArt);
+            PlayingAlbumChanged(lights.Id);
+            Require(_music.Album?.Vinyl is { } newVinyl && newVinyl != oldVinyl && newVinyl == _database.Music.Album(lights.Id)?.Vinyl,
+                "the player reads the playing album again when its art changes");
+            File.Delete(vinylArt);
             // The sleeve on its stand keeps clear of the turntable, and the turntable of the wall behind it.
             var nowPlaying = FindChildrenIn<Node3D>(browser).Single(node => node.Name == "ShelfNowPlaying");
             var deckNode = Node("ShelfTurntable");

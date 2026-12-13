@@ -322,6 +322,7 @@ public partial class ProfilesScreen
                     else if (clear.ButtonPressed)
                         _database.Music.SetArt(album.Id, art, null);
                 }
+                PlayingAlbumChanged(album.Id);
                 dialog.Hide();
                 saved();
             }

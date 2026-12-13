@@ -275,6 +275,18 @@ public sealed partial class LauncherMusic : Node
         Loading = false;
     }
 
+    /// <summary>
+    /// Reads the playing album again after its data or images changed: the album is read once when a song starts, so
+    /// the turntable, the mini player and the players would otherwise keep showing the old cover and record.
+    /// </summary>
+    public void ReloadAlbum(long albumId)
+    {
+        if (Album?.Id != albumId || _database.Music.Album(albumId) is not { } album)
+            return;
+        Album = album;
+        Changed?.Invoke();
+    }
+
     public void Stop()
     {
         CancelLocating();
