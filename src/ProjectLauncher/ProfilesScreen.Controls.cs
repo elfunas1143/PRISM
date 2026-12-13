@@ -205,6 +205,7 @@ public partial class ProfilesScreen
         RepeatHeldDirection(delta);
         PollHints(delta);
         PollMiniPlayer(delta);
+        SyncBackdrop();
         UpdateTutorial();
         UpdateAudio();
         // An exclusive popup can discard mouse events outside its bounds.

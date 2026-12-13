@@ -421,7 +421,7 @@ public partial class ProfilesScreen
             return;
         var active = _windowLayer.Active;
         bool menu = _menu is { } open && active == open.Dialog;
-        bool shown = active is not null && !LiveWindows.Contains(active.Name);
+        bool shown = BackdropWanted(active);
         double seconds = UniversalMotion.Scaled(shown ? menu ? UniversalMotion.MenuOpen : UniversalMotion.WindowOpen
             : UniversalMotion.WindowClose, _display.ReduceMotion);
         if (shown != _backdropShown)
@@ -435,6 +435,26 @@ public partial class ProfilesScreen
         _hintBar.Visible = !menu;
         UpdateWindowStack(active);
         FitHints();
+    }
+
+    /// <summary>
+    /// Dimmed and blurred while a window is open, except a live preview and the side menu on its way out (it fades the
+    /// backdrop itself as it slides away, and must not bring it back).
+    /// </summary>
+    private bool BackdropWanted(Window? active) =>
+        active is not null && !LiveWindows.Contains(active.Name) && !(_menu is { Closing: true } closing && active == closing.Dialog);
+
+    /// <summary>
+    /// The backdrop is updated when a window shows or hides; a window can also leave with the screen it belonged to
+    /// (freed, never hidden), and then nothing would take the dimming and the blur away. Checked every frame.
+    /// </summary>
+    private void SyncBackdrop()
+    {
+        if (_backdrop is null)
+            return;
+        var active = _windowLayer.Active;
+        if (BackdropWanted(active) != _backdropShown || _hintLayer is not null && (_hintLayer.Layer == 46) != (active is not null))
+            UpdateBackdrop();
     }
 
     /// <summary>The selection a window had when another opened over it, to give back when it is on top again.</summary>

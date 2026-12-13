@@ -72,8 +72,9 @@ public sealed class WindowLayer
         return (opener, _open.Count > 0 ? _open[^1].Window : null);
     }
 
-    /// <summary>Drops windows that were freed or hidden without notice.</summary>
-    private void Prune() => _open.RemoveAll(entry => !GodotObject.IsInstanceValid(entry.Window) || !entry.Window.Visible);
+    /// <summary>Drops windows that were freed, hidden or taken out of the tree (with the screen they belonged to) without notice.</summary>
+    private void Prune() => _open.RemoveAll(entry => !GodotObject.IsInstanceValid(entry.Window) || entry.Window.IsQueuedForDeletion()
+        || !entry.Window.IsInsideTree() || !entry.Window.Visible);
 
     /// <summary>
     /// True when <paramref name="control"/> can take the focus now: it still exists, is in the tree, shown, enabled

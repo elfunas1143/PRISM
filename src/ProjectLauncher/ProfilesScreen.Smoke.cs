@@ -484,6 +484,7 @@ public partial class ProfilesScreen
             await CheckXmbR6();
             await CheckMusic();
             await CheckXmbMusic();
+            await CheckStrayBackdrop();
             await CheckYouTubeMusic();
             await CheckShelf();
             await CheckGameSoundtracks();
@@ -2440,6 +2441,36 @@ public partial class ProfilesScreen
                 await Frame();
             }
             _music.Stop();
+        }
+
+        // 2026-12-12: the dimming and blur never stay without a window over the interface.
+        async Task CheckStrayBackdrop()
+        {
+            var profile = _store.GetActiveProfile()!;
+            ShowGrid(profile);
+            await Frame();
+            // A window that leaves with its screen (freed while visible, never hidden) takes the backdrop with it.
+            var stray = new AcceptDialog { Name = "StrayWindow", DialogText = "stray" };
+            _interfaceBrowser!.AddChild(stray);
+            stray.PopupCentered();
+            await Frame();
+            Require(_backdropShown && _windowLayer.Count == 1, "a window over the interface dims and blurs it");
+            stray.GetParent().RemoveChild(stray);
+            stray.QueueFree();
+            await Frame();
+            await Frame();
+            Require(!_backdropShown && _windowLayer.Count == 0 && _hintLayer!.Layer == 5,
+                "a window freed with its screen does not leave the interface dimmed and blurred");
+            // The side menu fades the backdrop as it closes; nothing brings it back while it slides away.
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => _menu is { Closing: false } && _backdropShown, "the menu dims the interface");
+            CloseUniversalMenu();
+            UpdateBackdrop();
+            await Frame();
+            Require(!_backdropShown, "the closing menu does not bring the backdrop back");
+            await Until(() => _menu is null, "the menu closes");
+            await Frame();
+            Require(!_backdropShown && _windowLayer.Count == 0, "no backdrop after the menu closed");
         }
 
         async Task CheckXmbMusic()
