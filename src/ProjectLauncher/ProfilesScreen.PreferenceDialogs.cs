@@ -106,6 +106,70 @@ public partial class ProfilesScreen
         return parts;
     }
 
+    /// <summary>
+    /// Live preview for the options of an interface (instrucción del usuario, 2026-12-12): every change of a choice, a
+    /// box, a slider or a colour in <paramref name="body"/> is shown at once with <paramref name="preview"/>; closing
+    /// the window without Apply puts things back with <paramref name="revert"/>. Text fields (image paths) apply with
+    /// Apply as before. Call it once the fields are built, before the window opens. Returns the way to keep the changes
+    /// for other buttons that save and close (a preset, a restore).
+    /// </summary>
+    private Action LivePreview(PopupPanel dialog, Control body, Button apply, Action preview, Action revert)
+    {
+        bool applied = false, previewed = false, pending = false;
+        apply.Pressed += () => applied = true;
+        void Schedule()
+        {
+            if (pending)
+                return;
+            pending = true;
+            Callable.From(() =>
+            {
+                pending = false;
+                if (!IsInstanceValid(dialog) || !dialog.Visible || applied)
+                    return;
+                try
+                {
+                    preview();
+                    previewed = true;
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+                {
+                    GD.Print($"Live preview skipped: {error.GetType().Name}");
+                }
+            }).CallDeferred();
+        }
+        void Watch(Node node)
+        {
+            foreach (var child in node.GetChildren())
+            {
+                switch (child)
+                {
+                    case OptionButton option:
+                        option.ItemSelected += _ => Schedule();
+                        break;
+                    case ColorPickerButton picker:
+                        picker.ColorChanged += _ => Schedule();
+                        break;
+                    case BaseButton { ToggleMode: true } toggle:
+                        toggle.Toggled += _ => Schedule();
+                        break;
+                    case Godot.Range range:
+                        range.ValueChanged += _ => Schedule();
+                        break;
+                }
+                Watch(child);
+            }
+        }
+        Watch(body);
+        // Apply's own handler runs first and closes the window: the check waits until it has finished.
+        dialog.PopupHide += () => Callable.From(() =>
+        {
+            if (!applied && previewed)
+                revert();
+        }).CallDeferred();
+        return () => applied = true;
+    }
+
     private readonly Dictionary<ulong, UniversalWindow> _universalWindows = [];
     private readonly Dictionary<ulong, Func<bool>> _windowBack = [];
     private const string WindowFullMeta = "universal_full";

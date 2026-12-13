@@ -4086,14 +4086,43 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadRight);
             Require(title.Text == "Test game 02", "the controller keeps browsing after the mouse");
 
-            // Zoom presets follow the shoulders and are remembered.
+            // 2026-12-12: zoom presets follow the triggers (RT closer, LT further) and are remembered.
+            async Task Pull(JoyAxis axis)
+            {
+                Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = 1 });
+                Input.FlushBufferedEvents();
+                await Frame();
+                Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = 0 });
+                Input.FlushBufferedEvents();
+                await Frame();
+            }
             float size = CameraGoalSize(camera);
-            await Tap(JoyButton.RightShoulder);
-            Require(CameraGoalSize(camera) > size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Far, "the right shoulder zooms out and saves the preset");
+            await Pull(JoyAxis.TriggerLeft);
+            Require(CameraGoalSize(camera) > size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Far, "the left trigger zooms out and saves the preset");
+            await Pull(JoyAxis.TriggerRight);
+            await Pull(JoyAxis.TriggerRight);
+            Require(CameraGoalSize(camera) < size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Near, "the right trigger zooms in");
+            await Pull(JoyAxis.TriggerLeft);
+            // The shoulders go between the television, the bookcase and the record cabinet.
+            string gameTitle = title.Text;
+            float bookcaseX = CameraGoal(camera).X;
             await Tap(JoyButton.LeftShoulder);
+            Require(title.Text == T("Televisor", "Television") && CameraGoal(camera).X < bookcaseX
+                && FindChildrenIn<HFlowContainer>(browser).Single(flow => flow.Name == "ShelfRecordHints").Visible,
+                "the left shoulder goes to the television, with its own hints");
             await Tap(JoyButton.LeftShoulder);
-            Require(CameraGoalSize(camera) < size && _database.Shelves.GetPreferences(profile.Id).Zoom == ShelfZoom.Near, "the left shoulder zooms in");
+            Require(title.Text == T("Televisor", "Television"), "the television is the first zone");
             await Tap(JoyButton.RightShoulder);
+            Require(title.Text == gameTitle && Mathf.IsEqualApprox(CameraGoal(camera).X, bookcaseX, 0.05f), "the right shoulder returns to the same game");
+            await Tap(JoyButton.RightShoulder);
+            Require(title.Text != gameTitle && CameraGoal(camera).X > bookcaseX, "the right shoulder goes on to the record cabinet");
+            await Tap(JoyButton.RightShoulder);
+            Require(CameraGoal(camera).X > bookcaseX, "the cabinet is the last zone");
+            await Tap(JoyButton.LeftShoulder);
+            Require(title.Text == gameTitle, "the left shoulder returns from the cabinet to the bookcase");
+            await Tap(JoyButton.LeftShoulder);
+            await Tap((JoyButton)_controls.Back);
+            Require(title.Text == gameTitle, "Back at the television returns to the bookcase");
             // At the left end the camera stops at the room: it shows the left wall but never goes past it.
             for (int step = 0; step < 4; step++)
                 await Tap(JoyButton.DpadLeft);
@@ -4651,6 +4680,23 @@ public partial class ProfilesScreen
             Require(stored.Furniture.Material == ShelfMaterial.Metal && stored.Walls.Color == "335577"
                 && ((StandardMaterial3D)((MeshInstance3D)Node("ShelfLeftSide")).MaterialOverride).Metallic > 0.5f,
                 "the furniture material and wall colour are saved and rebuilt");
+            // 2026-12-12: options show their changes at once and the camera goes to what they edit; Cancel puts them back.
+            var camera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
+            float roomSize = CameraGoalSize(camera);
+            await ShelfOption("Iluminación…", "Lighting…");
+            var preview = Dialog("ShelfLighting");
+            Require(CameraGoalSize(camera) >= roomSize, "the lighting window shows the whole room");
+            FindChildrenIn<CheckBox>(preview).Single(check => check.Name == "ShelfShadows").ButtonPressed = false;
+            await Frame();
+            await Frame();
+            Require(!((DirectionalLight3D)Node("ShelfLamp")).ShadowEnabled && _database.Shelves.GetPreferences(profile.Id).Shadows == false,
+                "turning the shadows off is seen at once");
+            FindChildrenIn<Button>(preview).Single(button => button.Name == "Cancel").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            await Frame();
+            Require(((DirectionalLight3D)Node("ShelfLamp")).ShadowEnabled && _database.Shelves.GetPreferences(profile.Id).Shadows
+                && Mathf.IsEqualApprox(CameraGoalSize(camera), roomSize, 0.05f), "Cancel puts the shadows and the camera back");
             await ShelfOption("Iluminación…", "Lighting…");
             var lightDialog = Dialog("ShelfLighting");
             // R5: afternoon, day and night; no automatic cycle.
@@ -4689,8 +4735,9 @@ public partial class ProfilesScreen
             Require(moved.X == Math.Min(placed.X + 20, ShelfStore.MaxDecorationX) && moved.Y > placed.Y && moved.Rotation == 15 && moved.Scale > 1.05f
                 && Mathf.IsEqualApprox(Node($"ShelfDecoration{placed.Id}").RotationDegrees.Z, -15), "the controller moves, rotates and scales the decoration");
             await Capture("shelf-decorate");
-            await ShelfOption("Quitar decoración", "Remove decoration");
-            Require(_database.Shelves.Decorations(profile.Id).Count == 0, "the decoration is removed from Options");
+            // 2026-12-12: the inspect button removes the decoration being placed.
+            await Tap(LauncherInput.Button(ShortcutAction.Inspect));
+            Require(_database.Shelves.Decorations(profile.Id).Count == 0 && Surface().HasFocus(), "the inspect button removes the decoration while placing it");
             // A GIF sticker is copied to managed storage and animates on the base unless motion is reduced.
             string gif = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "widget fixture.gif");
             await ShelfOption("Añadir decoración…", "Add decoration…");
@@ -4703,10 +4750,15 @@ public partial class ProfilesScreen
                 && FindChildrenIn<MeshInstance3D>(stickerNode).Any(node => node.Name == "ShelfDecorationImage")
                 && FindChildrenIn<Godot.Timer>(stickerNode).Any() != profile.Settings.Display.ReduceMotion,
                 "a GIF sticker is placed on the base and animates only without reduced motion");
-            await ShelfOption("Quitar decoración", "Remove decoration");
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
                 "Back ends the decoration mode");
+            // Outside the decoration mode "Remove decoration…" is still offered and asks which one.
+            await ShelfOption("Quitar decoración…", "Remove decoration…");
+            var removeList = Dialog("ShelfRemoveDecoration");
+            FindChildrenIn<UniversalRow>(removeList).Single(row => row.Name == "ShelfRemoveDecoration0").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.Shelves.Decorations(profile.Id).Count == 0, "a decoration is removed from the list outside the decoration mode");
 
             // A game leaves the collection, the collection is renamed, and deleting it asks first and removes its shelf.
             ShowShelf(profile, "Favoritas");

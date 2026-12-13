@@ -118,13 +118,24 @@ public partial class ProfilesScreen
         background.ItemSelected += _ => Refresh();
         distribution.ItemSelected += _ => Refresh();
         iconStyle.ItemSelected += _ => Refresh();
-        apply.Pressed += () =>
+        apply.Pressed += () => Save(final: true);
+        // The Grid underneath shows each change at once; without Apply it returns to how it was.
+        LivePreview(dialog, body, apply, () => Save(final: false), () =>
+        {
+            _database.Collections.SaveGridPreferences(profile.Id, preferences);
+            applied();
+        });
+        Refresh();
+        OpenPreferencesDialog(dialog, new Vector2I(640, 820), distribution);
+
+        // Final: imports a new background image and closes. A preview keeps the image in use and leaves the window open.
+        void Save(bool final)
         {
             var kind = (GridBackgroundKind)background.GetSelectedId();
             string? image = appearance.BackgroundImage;
             try
             {
-                if (kind == GridBackgroundKind.Image && imagePath.Text.Trim().Length > 0)
+                if (final && kind == GridBackgroundKind.Image && imagePath.Text.Trim().Length > 0)
                     image = _database.GridMedia.Import(imagePath.Text.Trim());
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
@@ -134,7 +145,8 @@ public partial class ProfilesScreen
             }
             if (kind == GridBackgroundKind.Image && image is null)
             {
-                status.Text = T("Elige una imagen para el fondo.", "Choose an image for the background.");
+                if (final)
+                    status.Text = T("Elige una imagen para el fondo.", "Choose an image for the background.");
                 return;
             }
             var colours = palette.GetSelectedId() is int chosen and >= 0 ? (GridPalettes[chosen].First, GridPalettes[chosen].Second) : (appearance.Color, appearance.Color2);
@@ -167,13 +179,12 @@ public partial class ProfilesScreen
                     Indicators = indicators.ButtonPressed
                 }
             });
-            if ((kind == GridBackgroundKind.Image ? image : null) != appearance.BackgroundImage)
+            if (final && (kind == GridBackgroundKind.Image ? image : null) != appearance.BackgroundImage)
                 _database.GridMedia.PruneUnused();
-            dialog.Hide();
+            if (final)
+                dialog.Hide();
             applied();
-        };
-        Refresh();
-        OpenPreferencesDialog(dialog, new Vector2I(640, 820), distribution);
+        }
 
         void Refresh()
         {

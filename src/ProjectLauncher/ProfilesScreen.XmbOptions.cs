@@ -113,6 +113,7 @@ public partial class ProfilesScreen
     private void ShowXmbAppearance(long profileId, XmbPreferences preferences, DisplayPreferences display, Control opener, Action reload)
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("XmbAppearance", T("Tema y apariencia de la XMB", "XMB theme and appearance"), opener);
+        Action keep = () => { };
         var theme = ShelfChoice(body, "XmbTheme", T("Tema", "Theme"), (int)preferences.Theme,
             T("Color del mes (PS3)", "Colour of the month (PS3)"), T("Clásico azul", "Classic blue"), T("Oscuro", "Dark"), T("Personalizado", "Custom"));
         body.AddChild(new Label { Text = T("Color de las ondas (tema personalizado)", "Wave colour (custom theme)") });
@@ -184,11 +185,28 @@ public partial class ProfilesScreen
                     : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
             }
         };
+        // The XMB behind shows the theme, colours and brightness at once; a new image waits for Apply.
+        keep = LivePreview(dialog, body, apply, () =>
+        {
+            string waveHex = wave.Color.ToHtml(false), backHex = back.Color.ToHtml(false);
+            var chosen = waveHex != preferences.WaveColor || backHex != preferences.BackgroundColor ? XmbTheme.Custom : (XmbTheme)theme.Selected;
+            _database.Xmb.SavePreferences(profileId, preferences with
+            {
+                WaveColor = waveHex, BackgroundColor = backHex, Theme = chosen, Brightness = (int)brightness.Value,
+                BackgroundImage = clear.ButtonPressed ? null : preferences.BackgroundImage
+            });
+            reload();
+        }, () =>
+        {
+            _database.Xmb.SavePreferences(profileId, preferences);
+            reload();
+        });
         SetPreferencesFocus(apply, cancel, theme, wave, back, browse, clear, restore);
         OpenPreferencesDialog(dialog, new Vector2I(620, 640), theme);
 
         void Save(XmbPreferences changed)
         {
+            keep();
             _database.Xmb.SavePreferences(profileId, changed);
             dialog.Hide();
             reload();
@@ -403,6 +421,15 @@ public partial class ProfilesScreen
             dialog.Hide();
             reload();
         };
+        LivePreview(dialog, body, apply, () =>
+        {
+            _database.Xmb.SavePreferences(profileId, preferences with { Representation = (XmbRepresentation)representation.Selected, Music = withMusic.ButtonPressed });
+            reload();
+        }, () =>
+        {
+            _database.Xmb.SavePreferences(profileId, preferences);
+            reload();
+        });
         SetPreferencesFocus(apply, cancel, representation, withMusic);
         OpenPreferencesDialog(dialog, new Vector2I(560, 360), representation);
     }

@@ -377,7 +377,7 @@ public partial class ProfilesScreen
 public partial class ProfilesScreen
 {
     /// <summary>The television's model, its unit, its screen effects and aspect, saved with the profile's video preferences.</summary>
-    private void ShowTelevisionLook(LauncherProfile active, Control opener, Action saved)
+    private PopupPanel ShowTelevisionLook(LauncherProfile active, Control opener, Action saved)
     {
         var preferences = _database.GetVideoPreferences(active.Id);
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfTelevisionLook", T("Televisor", "Television"), opener);
@@ -386,7 +386,8 @@ public partial class ProfilesScreen
         var style = ShelfChoice(body, "ShelfTelevisionStyle", T("Modelo", "Model"), Math.Max(0, styles.ToList().IndexOf(preferences.Television)),
             [.. styles.Select(item => TelevisionName(item, T))]);
         fields.Add(style);
-        var stand = SurfaceEditor(body, "TelevisionStand", T("Mueble del televisor", "Television unit"), preferences.Stand, fields);
+        var peeks = new List<Func<ShelfSurface>>();
+        var stand = SurfaceEditor(body, "TelevisionStand", T("Mueble del televisor", "Television unit"), preferences.Stand, fields, peeks);
         var aspect = ShelfChoice(body, "ShelfTelevisionAspect", T("Relación de aspecto", "Aspect ratio"), (int)preferences.Aspect,
             T("Automática (la del vídeo)", "Automatic (the video's own)"), "16:9", "4:3");
         fields.Add(aspect);
@@ -408,6 +409,28 @@ public partial class ProfilesScreen
         var power = Check("ShelfTelevisionPower", T("Animación de encendido y apagado", "Power on and off animation"), preferences.PowerAnimation);
         var status = new Label { Name = "ShelfTelevisionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
+        VideoPreferences Chosen(ShelfSurface unit) => _database.GetVideoPreferences(active.Id) with
+        {
+            Television = styles[Math.Clamp(style.Selected, 0, styles.Count - 1)],
+            Stand = unit,
+            Aspect = (TelevisionAspect)Math.Max(0, aspect.Selected),
+            Curvature = curvature.ButtonPressed,
+            Scanlines = scanlines.ButtonPressed,
+            Phosphor = phosphor.ButtonPressed,
+            Vignette = vignette.ButtonPressed,
+            Sharpness = sharpness.ButtonPressed,
+            Reflection = reflection.ButtonPressed,
+            PowerAnimation = power.ButtonPressed
+        };
+        LivePreview(dialog, body, apply, () =>
+        {
+            _database.SaveVideoPreferences(active.Id, Chosen(peeks[0]()));
+            saved();
+        }, () =>
+        {
+            _database.SaveVideoPreferences(active.Id, preferences);
+            saved();
+        });
         apply.Pressed += () =>
         {
             try
@@ -436,5 +459,6 @@ public partial class ProfilesScreen
         };
         SetPreferencesFocus(apply, cancel, [.. fields]);
         OpenPreferencesDialog(dialog, new Vector2I(620, 640), style);
+        return dialog;
     }
 }

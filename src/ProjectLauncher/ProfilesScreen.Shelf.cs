@@ -86,6 +86,12 @@ public partial class ProfilesScreen
         // The television at the left of the room plays the game's videos; the camera faces it while one plays.
         ShelfTelevision? television = null;
         bool watching = false, cameraWatching = false;
+        // 2026-12-12: the room has three zones the shoulders go through: the television, the bookcase and the cabinet.
+        bool atTelevision = false;
+        // While an options window is open the camera goes to the part being edited, and comes back when it closes.
+        ShelfZoom? aimZoom = null;
+        (int Zone, ShelfZoom? Zoom, int RecordRow)? aimBack = null;
+        bool leftTrigger = false, rightTrigger = false;
 
         var stage = new Control { Name = "ShelfStage", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 100), ClipContents = true };
         browser.AddChild(stage);
@@ -285,6 +291,36 @@ public partial class ProfilesScreen
                     surface.AcceptEvent();
                 return;
             }
+            // 2026-12-12: the shoulders (Q and E) go between the television, the bookcase and the record cabinet; the
+            // triggers zoom, RT closer and LT further as in the inspection, one step per press.
+            if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } trigger)
+            {
+                bool right = trigger.Axis == JoyAxis.TriggerRight;
+                bool held = right ? rightTrigger : leftTrigger;
+                if (trigger.AxisValue > 0.6f && !held)
+                    Zoom(right ? -1 : 1);
+                if (trigger.AxisValue > 0.6f || trigger.AxisValue < 0.3f)
+                {
+                    if (right)
+                        rightTrigger = trigger.AxisValue > 0.6f;
+                    else
+                        leftTrigger = trigger.AxisValue > 0.6f;
+                }
+                surface.AcceptEvent();
+                return;
+            }
+            if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } shoulder)
+            {
+                SetZone(Zone() + (shoulder.ButtonIndex == JoyButton.RightShoulder ? 1 : -1));
+                surface.AcceptEvent();
+                return;
+            }
+            if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q or Key.E } zoneKey && !preview)
+            {
+                SetZone(Zone() + (zoneKey.Keycode == Key.E ? 1 : -1));
+                surface.AcceptEvent();
+                return;
+            }
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
                 Horizontal(-1);
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
@@ -375,6 +411,12 @@ public partial class ProfilesScreen
             _inspect = Inspect;
             _shelfCancelMode = () =>
             {
+                // Back at the television returns to the bookcase.
+                if (IsInstanceValid(surface) && mode == ShelfMode.Browse && atTelevision && !watching)
+                {
+                    SetZone(1);
+                    return true;
+                }
                 // Back on the turntable returns to the compartment it was reached from.
                 if (IsInstanceValid(surface) && mode == ShelfMode.Browse && inRecords && records.Row == ShelfRecords.Turntable)
                 {
@@ -389,8 +431,8 @@ public partial class ProfilesScreen
             };
             // Every Shelf dialog returns the focus to the shelf when it closes.
             var context = new InterfaceContext(profile!, LauncherInterface.Shelf, surface,
-                () => !inRecords && !samples && mode == ShelfMode.Browse ? Selected()?.Game : null,
-                () => !samples && mode == ShelfMode.Browse && (inRecords ? (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is not null : Selected() is not null),
+                () => !inRecords && !atTelevision && !samples && mode == ShelfMode.Browse ? Selected()?.Game : null,
+                () => !samples && mode == ShelfMode.Browse && !atTelevision && (inRecords ? (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is not null : Selected() is not null),
                 OpenDetails, ReturnToSelection)
             {
                 Play = Play,
@@ -417,6 +459,8 @@ public partial class ProfilesScreen
                             Render();
                             surface.GrabFocus();
                         });
+                    else if (atTelevision && mode == ShelfMode.Browse)
+                        ShowTelevisionOptions(target);
                     else if (context.SelectedGame() is { } game)
                         ShowGameOptions(context, game, target);
                     else
@@ -632,9 +676,9 @@ public partial class ProfilesScreen
             }
             float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
             // R11: close to the television, leaving room on its right for the player's panel.
-            float size = watching && television is not null ? Math.Max(television.Body.Y * 1.45f, television.Body.X * 1.8f / aspect) : ShelfZoomSizes[(int)preferences.Zoom];
+            float size = (watching || atTelevision) && television is not null ? Math.Max(television.Body.Y * 1.45f, television.Body.X * 1.8f / aspect) : ShelfZoomSizes[(int)(aimZoom ?? preferences.Zoom)];
             // R18 (P-R16-02): the empty room frames the whole piece of furniture with its message, not a close-up of a board.
-            if (rows.Count == 0 && !watching && !inRecords && mode != ShelfMode.Decorate)
+            if (rows.Count == 0 && !watching && !atTelevision && !inRecords && mode != ShelfMode.Decorate)
                 size = Math.Max(size, Math.Max(Top() * 1.5f, (Walls().Right - Walls().Left) * 0.8f / aspect));
             // R5: the camera stands squarely in front of the shelf at the distance where "size" is the framed height of
             // its front. The room is closed on every side, so a perspective view never shows past a wall.
@@ -645,7 +689,7 @@ public partial class ProfilesScreen
             float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
             float y = Clamp(focus.Y, Math.Min(halfHeight, 4f), Ceiling() - Math.Min(halfHeight, 4f));
             // While a video plays the camera faces the television squarely, even when a wide window shows past the wall.
-            if (watching)
+            if (watching || atTelevision)
                 (x, y) = (focus.X, focus.Y);
             Transform3D goal;
             if (inRecords && records.Row == ShelfRecords.Turntable)
@@ -662,7 +706,7 @@ public partial class ProfilesScreen
             }
             else
             {
-                float planeZ = watching && television is not null ? television.Center.Z + television.Body.Z / 2 : inRecords ? records.Front : front;
+                float planeZ = (watching || atTelevision) && television is not null ? television.Center.Z + television.Body.Z / 2 : inRecords ? records.Front : front;
                 goal = new Transform3D(Basis.Identity, new Vector3(x, y, planeZ + distance));
             }
             cameraMove?.Kill();
@@ -675,8 +719,9 @@ public partial class ProfilesScreen
             float reach = (distance + Depth() / 2) / distance;
             float spanWidth = Math.Max(halfWidth, fromHalfHeight * aspect) * reach, spanHeight = Math.Max(halfHeight, fromHalfHeight) * reach;
             // R11: going to the television and back is a slow, smooth move; ordinary moves stay quick.
-            bool toTelevision = watching != cameraWatching;
-            cameraWatching = watching;
+            bool facing = watching || atTelevision;
+            bool toTelevision = facing != cameraWatching;
+            cameraWatching = facing;
             if (glide)
             {
                 cameraMove = toTelevision
@@ -790,7 +835,7 @@ public partial class ProfilesScreen
         }
 
         // ---- R5: the selected case floating in front of the shelf ----
-        ShelfSlot? FloatingSlot() => mode == ShelfMode.Browse && !inRecords && !watching && !preview && !samples && profile is not null ? Selected() : null;
+        ShelfSlot? FloatingSlot() => mode == ShelfMode.Browse && !inRecords && !watching && !atTelevision && !preview && !samples && profile is not null ? Selected() : null;
 
         Vector3 SpinePosition(ShelfSlot slot, int line) =>
             new(Units(slot.Center), Rest(line) + Units(slot.Height) / 2, Depth() / 2 - 0.05f + 0.15f + Units(slot.Depth) / 2);
@@ -868,7 +913,7 @@ public partial class ProfilesScreen
 
         Vector2 Focus()
         {
-            if (watching && television is not null)
+            if ((watching || atTelevision) && television is not null)
                 return new Vector2(television.Center.X + television.Body.X * 0.35f, television.Center.Y);
             if (inRecords)
                 return records.Focus();
@@ -892,18 +937,25 @@ public partial class ProfilesScreen
                 ShelfMode.MoveShelf => T("Mover estante: arriba y abajo lo desplazan. Confirmar o Atrás terminan.", "Move shelf: up and down shift it. Confirm or Back finish."),
                 ShelfMode.Decorate => decorations.Count == 0
                     ? T("La base no tiene decoraciones. Añade una desde Opciones. Atrás termina.", "The base has no decorations. Add one from Options. Back finishes.")
-                    : T("Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, Confirmar elige la siguiente y Atrás termina.",
-                        "Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, Confirm picks the next one and Back finishes."),
+                    : T($"Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, {InspectShortcut()} o Supr la quita, Confirmar elige la siguiente y Atrás termina.",
+                        $"Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, {InspectShortcut()} or Delete removes it, Confirm picks the next one and Back finishes."),
                 // While browsing, the control hints of the shell already say it (R1).
                 _ => ""
             };
             hint.Visible = hint.Text.Length > 0;
             var slot = Selected();
+            inspectButton.Visible = videosButton.Visible = true;
             if (!inRecords || mode != ShelfMode.Browse || preview)
-            {
                 trackPanel.Visible = false;
+            if (!inRecords && !atTelevision || mode != ShelfMode.Browse || preview)
+            {
                 recordHints.Visible = false;
                 recordHintKey = "";
+            }
+            if (atTelevision && mode == ShelfMode.Browse && !preview)
+            {
+                RenderTelevisionPanel();
+                return;
             }
             if (inRecords)
             {
@@ -1072,6 +1124,16 @@ public partial class ProfilesScreen
                     new("↑", T("Tornamesa", "Turntable"), null),
                     new("←", T("Juegos", "Games"), null)
                 };
+            list.Add(new(ZoneKeys(), T("Tele · librero · vinilos", "TV · bookcase · records"), null));
+            Chips(list);
+        }
+
+        // LB / RB (Q / E on the keyboard) go from zone to zone.
+        string ZoneKeys() => _lastInput == InputKind.Controller
+            ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols())} {LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols())}" : "Q E";
+
+        void Chips(List<ControlHint> list)
+        {
             hint.Visible = false;
             recordHints.Visible = true;
             string key = string.Join("|", list.Select(item => item.Key + item.Text)) + _style.GetHashCode();
@@ -1155,6 +1217,110 @@ public partial class ProfilesScreen
                 _music.Toggle();
             else
                 _music.Play([.. songs.Select(song => song.Id)], trackCursor);
+        }
+
+        // The television as a zone of its own: it plays the trailers of the game selected in the bookcase.
+        void RenderTelevisionPanel()
+        {
+            var game = Selected()?.Game;
+            int count = game is null || samples ? 0 : _database.Videos.List(game.Id).Count;
+            bool controller = _lastInput == InputKind.Controller;
+            string confirm = controller ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Confirm) : "Enter";
+            string back = controller ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Back) : "Esc";
+            Chips(
+            [
+                new(confirm, T("Ver tráilers", "Watch trailers"), null),
+                new(HintKey(ShortcutAction.ViewOptions), T("Opciones del televisor", "Television options"), null),
+                new(back, T("Volver al librero", "Back to the bookcase"), null),
+                new(ZoneKeys(), T("Tele · librero · vinilos", "TV · bookcase · records"), null)
+            ]);
+            actions.Visible = true;
+            title.Text = T("Televisor", "Television");
+            platformLabel.Text = TelevisionName(_database.GetVideoPreferences(profileId).Television, T);
+            facts.Text = game is null ? T("Elige un juego en el librero para ver sus tráilers.", "Choose a game in the bookcase to watch its trailers.")
+                : count > 0 ? T($"{game.Title} · {count} vídeo(s)", $"{game.Title} · {count} video(s)")
+                : T($"{game.Title} · sin vídeos todavía", $"{game.Title} · no videos yet");
+            playButton.Text = T("Ver tráilers", "Watch trailers");
+            playButton.Disabled = game is null || samples;
+            inspectButton.Visible = false;
+            videosButton.Visible = false;
+            panel.ResetSize();
+            Vector2 anchor = television is null ? new Vector2(stage.Size.X - panel.Size.X - 12, 12)
+                : Project(television.Center + new Vector3(television.Body.X / 2 + 0.4f, 0, 0)) + new Vector2(0, -panel.Size.Y / 2);
+            panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
+                Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
+            panel.Visible = !watching;
+        }
+
+        // The camera to a zone (and a zoom) while an options window edits it; EndAim puts back where the user was.
+        void AimAt(int zone, ShelfZoom? zoom = null, int recordRow = -1)
+        {
+            if (!IsInstanceValid(surface) || watching || mode != ShelfMode.Browse)
+                return;
+            aimBack ??= (Zone(), aimZoom, records.Row);
+            aimZoom = zoom;
+            atTelevision = zone == 0 && television is not null;
+            if (zone == 2 && !preview)
+            {
+                if (!inRecords)
+                    EnterRecords();
+                if (recordRow >= 0 && records.Row != recordRow)
+                    records.Row = recordRow;
+            }
+            else
+                inRecords = false;
+            Render();
+        }
+
+        void EndAim()
+        {
+            if (aimBack is not { } back || !IsInstanceValid(surface))
+                return;
+            aimBack = null;
+            aimZoom = back.Zoom;
+            atTelevision = back.Zone == 0 && television is not null;
+            inRecords = back.Zone == 2 && !preview;
+            records.Row = back.RecordRow;
+            Render();
+        }
+
+        // Each field aims the camera when it takes the focus; the window's first aim happens as it opens.
+        void Aims(PopupPanel dialog, Action first, params (IEnumerable<Control> Fields, Action Aim)[] parts)
+        {
+            foreach (var (fields, aim) in parts)
+                foreach (var field in fields)
+                    field.FocusEntered += aim;
+            first();
+            dialog.PopupHide += EndAim;
+        }
+
+        // The television's options, with the camera on the television while they change.
+        void ShowTelevisionOptions(Control opener)
+        {
+            var dialog = ShowTelevisionLook(profile!, opener, () =>
+            {
+                BuildRoom();
+                Render();
+            });
+            Aims(dialog, () => AimAt(0));
+        }
+
+        // LB / RB: television ← bookcase → cabinet. Returns the zone now shown (0 television, 1 bookcase, 2 cabinet).
+        int Zone() => atTelevision ? 0 : inRecords ? 2 : 1;
+
+        void SetZone(int zone)
+        {
+            zone = Math.Clamp(zone, television is null ? 1 : 0, preview ? 1 : 2);
+            if (zone == Zone() || mode != ShelfMode.Browse || watching)
+                return;
+            atTelevision = zone == 0;
+            if (zone == 2)
+                EnterRecords();
+            else
+            {
+                inRecords = false;
+                Render();
+            }
         }
 
         string AlbumFacts(MusicAlbum album) => string.Join("\n", new[]
@@ -1268,6 +1434,13 @@ public partial class ProfilesScreen
 
         void Horizontal(int step)
         {
+            // From the television, right returns to the bookcase.
+            if (atTelevision)
+            {
+                if (step > 0)
+                    SetZone(1);
+                return;
+            }
             if (inRecords)
             {
                 if (!records.Horizontal(step))
@@ -1316,6 +1489,8 @@ public partial class ProfilesScreen
 
         void Vertical(int step)
         {
+            if (atTelevision)
+                return;
             if (inRecords)
             {
                 // On the turntable up and down go through the songs; down from the last one returns to the cabinet.
@@ -1362,6 +1537,13 @@ public partial class ProfilesScreen
 
         void Pick(Vector2 local)
         {
+            // A click while facing the television returns to the bookcase.
+            if (atTelevision)
+            {
+                atTelevision = false;
+                Render();
+                return;
+            }
             Vector3 start = camera.ProjectRayOrigin(local);
             Vector3 direction = camera.ProjectRayNormal(local);
             if (!preview && mode == ShelfMode.Browse && records.Pick(start, direction) is var (recordRow, recordColumn))
@@ -1420,6 +1602,11 @@ public partial class ProfilesScreen
 
         void Play()
         {
+            if (atTelevision && !preview && mode == ShelfMode.Browse)
+            {
+                OpenVideos(surface);
+                return;
+            }
             if (inRecords && !preview && mode == ShelfMode.Browse)
             {
                 if (records.Row == ShelfRecords.Turntable)
@@ -1508,6 +1695,7 @@ public partial class ProfilesScreen
         {
             mode = next;
             inRecords = false;
+            atTelevision = false;
             if (next == ShelfMode.Decorate)
                 decoration = decorations.Count == 0 ? -1 : 0;
             BuildDecorations();
@@ -1517,6 +1705,12 @@ public partial class ProfilesScreen
 
         bool Decorate(InputEvent input)
         {
+            // 2026-12-12: while placing, the inspect key (X / I) or Delete removes the decoration being placed.
+            if (input.IsActionPressed("launcher_inspect") || input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.Delete })
+            {
+                RemoveDecoration(decoration);
+                return true;
+            }
             if (input.IsActionPressed("ui_accept"))
             {
                 if (decorations.Count > 0)
@@ -1553,6 +1747,21 @@ public partial class ProfilesScreen
             return true;
         }
 
+        void RemoveDecoration(int index)
+        {
+            if (index < 0 || index >= decorations.Count)
+                return;
+            _database.Shelves.DeleteDecoration(profileId, decorations[index].Id);
+            Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+            if (mode == ShelfMode.Decorate)
+            {
+                decoration = decorations.Count == 0 ? -1 : Math.Min(index, decorations.Count - 1);
+                BuildDecorations();
+                Render();
+            }
+            surface.GrabFocus();
+        }
+
         InterfaceActionSet ShelfActions(Control opener)
         {
             var actions = new List<(string Text, Action Run)>();
@@ -1584,18 +1793,19 @@ public partial class ProfilesScreen
             actions.Add((T("Personalizar habitación…", "Customise room…"), () => ShowShelfRoom(opener)));
             actions.Add((T("Mueble de vinilos…", "Record cabinet…"), () => ShowCabinetLook(opener)));
             actions.Add((T("Iluminación…", "Lighting…"), () => ShowShelfLighting(opener)));
-            actions.Add((T("Televisor…", "Television…"), () => ShowTelevisionLook(profile!, opener, () =>
-            {
-                BuildRoom();
-                Render();
-            })));
+            actions.Add((T("Televisor…", "Television…"), () => ShowTelevisionOptions(opener)));
             actions.Add((T("Decorar la base", "Decorate the base"), () => StartMode(ShelfMode.Decorate)));
             actions.Add((T("Añadir decoración…", "Add decoration…"), () => ShowAddDecoration(opener)));
-            if (mode == ShelfMode.Decorate && decoration >= 0 && decoration < decorations.Count)
-                actions.Add((T("Quitar decoración", "Remove decoration"), () =>
+            // Always offered while there are decorations: the one being placed, or one chosen from the list.
+            if (decorations.Count > 0)
+                actions.Add((T("Quitar decoración…", "Remove decoration…"), () =>
                 {
-                    _database.Shelves.DeleteDecoration(profileId, decorations[decoration].Id);
-                    Reload(current?.Key, slot?.Game.Id ?? 0);
+                    if (mode == ShelfMode.Decorate && decoration >= 0 && decoration < decorations.Count)
+                        RemoveDecoration(decoration);
+                    else
+                        ShowGameActionList("ShelfRemoveDecoration", T("Quitar decoración", "Remove decoration"),
+                            [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind)} {index + 1} · {(item.Place == ShelfDecorationPlace.Wall ? T("pared", "wall") : T("base", "base"))}",
+                                (Action)(() => RemoveDecoration(index))))], opener);
                 }));
             return new InterfaceActionSet(actions, organize);
         }
@@ -1613,13 +1823,24 @@ public partial class ProfilesScreen
                 Text = T("Mover un juego o un estante cambia ese orden a manual.", "Moving a game or a shelf switches that order to manual."),
                 AutowrapMode = TextServer.AutowrapMode.WordSmart
             });
-            apply.Pressed += () =>
+            var original = preferences;
+            void Save(bool final)
             {
                 preferences = preferences with { Order = (ShelfGameOrder)order.Selected, RowOrder = (ShelfRowOrder)rowOrder.Selected, Zoom = (ShelfZoom)zoom.Selected };
                 _database.Shelves.SavePreferences(profileId, preferences);
-                dialog.Hide();
+                if (final)
+                    dialog.Hide();
                 Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-            };
+            }
+            apply.Pressed += () => Save(final: true);
+            LivePreview(dialog, body, apply, () => Save(final: false), () =>
+            {
+                preferences = original;
+                _database.Shelves.SavePreferences(profileId, preferences);
+                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+            });
+            // The order and the zoom are seen on the bookcase, at the zoom being chosen.
+            Aims(dialog, () => AimAt(1, preferences.Zoom), ([order, rowOrder, zoom], () => AimAt(1, preferences.Zoom)));
             SetPreferencesFocus(apply, cancel, order, rowOrder, zoom);
             OpenPreferencesDialog(dialog, new Vector2I(560, 420), order);
         }
@@ -1629,6 +1850,10 @@ public partial class ProfilesScreen
             var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfRoom", T("Personalizar habitación", "Customise room"), opener);
             var fields = new List<BaseButton>();
             var editors = new List<Func<ShelfSurface>>();
+            var peeks = new List<Func<ShelfSurface>>();
+            var aims = new List<(IEnumerable<Control> Fields, Action Aim)>();
+            var original = preferences;
+            Action keep = () => { };
             var status = new Label { Name = "ShelfRoomStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             // R5: ready-made rooms; choosing one applies its surfaces and light at once.
             int presetIndex = Math.Max(0, ShelfRoomPresets.All.ToList().FindIndex(item => item.Key == preferences.Preset));
@@ -1640,6 +1865,7 @@ public partial class ProfilesScreen
             fields.Add(usePreset);
             usePreset.Pressed += () =>
             {
+                keep();
                 preferences = preferences.WithPreset(ShelfRoomPresets.All[preset.Selected]);
                 _database.Shelves.SavePreferences(profileId, preferences);
                 dialog.Hide();
@@ -1654,13 +1880,20 @@ public partial class ProfilesScreen
                 ("Rug", T("Alfombra", "Rug"), preferences.Rug),
                 ("Trim", T("Zócalo, friso y moldura", "Skirting, wainscot and cornice"), preferences.Trim)
             })
-                editors.Add(SurfaceEditor(body, key, caption, surfaceValue, fields));
+            {
+                int before = fields.Count;
+                editors.Add(SurfaceEditor(body, key, caption, surfaceValue, fields, peeks));
+                // The bookcase is seen close; the walls, floor, rug and trim with the whole room in view.
+                aims.Add((fields.Skip(before).ToList(), key == "Furniture" ? () => AimAt(1) : () => AimAt(1, ShelfZoom.Far)));
+            }
+            aims.Add(([preset, usePreset], () => AimAt(1, ShelfZoom.Far)));
             var restore = new Button { Name = "ShelfRoomDefaults", Text = T("Restablecer la habitación elegida", "Restore the chosen room") };
             body.AddChild(restore);
             body.AddChild(status);
             fields.Add(restore);
             restore.Pressed += () =>
             {
+                keep();
                 var chosen = ShelfRoomPresets.Find(preferences.Preset) ?? ShelfRoomPresets.Default;
                 preferences = preferences with { Furniture = chosen.Furniture, Walls = chosen.Walls, Floor = chosen.Floor, Rug = chosen.Rug, Trim = chosen.Trim };
                 _database.Shelves.SavePreferences(profileId, preferences);
@@ -1683,6 +1916,20 @@ public partial class ProfilesScreen
                         : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
                 }
             };
+            keep = LivePreview(dialog, body, apply, () =>
+            {
+                var surfaces = peeks.Select(read => read()).ToArray();
+                preferences = preferences with { Furniture = surfaces[0], Walls = surfaces[1], Floor = surfaces[2], Rug = surfaces[3], Trim = surfaces[4] };
+                _database.Shelves.SavePreferences(profileId, preferences);
+                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+            }, () =>
+            {
+                preferences = original;
+                _database.Shelves.SavePreferences(profileId, preferences);
+                lighting.Apply(preferences, display.HighContrast);
+                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
+            });
+            Aims(dialog, () => AimAt(1, ShelfZoom.Far), [.. aims]);
             SetPreferencesFocus(apply, cancel, [.. fields]);
             OpenPreferencesDialog(dialog, new Vector2I(640, 760), fields[0]);
         }
@@ -1732,7 +1979,9 @@ public partial class ProfilesScreen
             var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfCabinet", T("Mueble de vinilos", "Record cabinet"), opener);
             var fields = new List<BaseButton>();
             var music = _database.Music.GetPreferences(profileId);
-            var read = SurfaceEditor(body, "Cabinet", T("Mueble de vinilos", "Record cabinet"), music.Cabinet, fields);
+            var peeks = new List<Func<ShelfSurface>>();
+            var read = SurfaceEditor(body, "Cabinet", T("Mueble de vinilos", "Record cabinet"), music.Cabinet, fields, peeks);
+            var cabinetFields = fields.ToList<Control>();
             // R9: three turntable models.
             var model = ShelfChoice(body, "ShelfTurntableModel", T("Tornamesa", "Turntable"), (int)music.Turntable,
                 [.. Enum.GetValues<TurntableStyle>().Select(style => TurntableName(style, T))]);
@@ -1753,6 +2002,20 @@ public partial class ProfilesScreen
                         : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
                 }
             };
+            LivePreview(dialog, body, apply, () =>
+            {
+                _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with { Cabinet = peeks[0](), Turntable = (TurntableStyle)model.Selected });
+                BuildRoom();
+                Render();
+            }, () =>
+            {
+                _database.Music.SavePreferences(profileId, music);
+                BuildRoom();
+                Render();
+            });
+            // The cabinet seen from the front; the turntable model on the turntable itself.
+            Aims(dialog, () => AimAt(2, recordRow: ShelfRecords.Albums),
+                (cabinetFields, () => AimAt(2, recordRow: ShelfRecords.Albums)), ([model], () => AimAt(2, recordRow: ShelfRecords.Turntable)));
             SetPreferencesFocus(apply, cancel, [.. fields]);
             OpenPreferencesDialog(dialog, new Vector2I(600, 420), fields[0]);
         }
@@ -1777,7 +2040,8 @@ public partial class ProfilesScreen
             ShelfDayCycle[] moments = [ShelfDayCycle.Off, ShelfDayCycle.Day, ShelfDayCycle.Night];
             var cycle = ShelfChoice(body, "ShelfDayCycle", T("Luz natural", "Natural light"), Math.Max(0, Array.IndexOf(moments, preferences.DayCycle)),
                 T("Tarde cálida", "Warm afternoon"), T("Día luminoso", "Bright day"), T("Noche con lámparas", "Night with lamps"));
-            apply.Pressed += () =>
+            var original = preferences;
+            void Save(bool final)
             {
                 preferences = preferences with
                 {
@@ -1785,10 +2049,21 @@ public partial class ProfilesScreen
                     Shadows = shadows.ButtonPressed, DayCycle = moments[cycle.Selected]
                 };
                 _database.Shelves.SavePreferences(profileId, preferences);
-                dialog.Hide();
+                if (final)
+                    dialog.Hide();
                 lighting.Apply(preferences, display.HighContrast);
                 Render();
-            };
+            }
+            apply.Pressed += () => Save(final: true);
+            LivePreview(dialog, body, apply, () => Save(final: false), () =>
+            {
+                preferences = original;
+                _database.Shelves.SavePreferences(profileId, preferences);
+                lighting.Apply(preferences, display.HighContrast);
+                Render();
+            });
+            // The light is judged on the whole room.
+            Aims(dialog, () => AimAt(1, ShelfZoom.Far));
             SetPreferencesFocus(apply, cancel, intensity, temperature, shadows, cycle);
             OpenPreferencesDialog(dialog, new Vector2I(520, 440), intensity);
         }
@@ -1882,11 +2157,9 @@ public partial class ProfilesScreen
     private static float Clamp(float value, float minimum, float maximum) =>
         minimum > maximum ? (minimum + maximum) / 2 : Math.Clamp(value, minimum, maximum);
 
-    /// <summary>Zoom with the shoulders, + and - or the numeric keypad: -1 closer, +1 further.</summary>
+    /// <summary>Zoom with + and - or the numeric keypad (the triggers zoom in the Shelf's own input): -1 closer, +1 further.</summary>
     private static int ZoomStep(InputEvent input) => input switch
     {
-        InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } => -1,
-        InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } => 1,
         InputEventKey { Pressed: true, Keycode: Key.Plus or Key.KpAdd or Key.Equal } => -1,
         InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract } => 1,
         _ => 0
@@ -2046,7 +2319,8 @@ public partial class ProfilesScreen
     }
 
     /// <summary>Colour, material and own texture fields for one surface; the function reads the edited surface.</summary>
-    private Func<ShelfSurface> SurfaceEditor(VBoxContainer body, string key, string caption, ShelfSurface surfaceValue, List<BaseButton> fields)
+    private Func<ShelfSurface> SurfaceEditor(VBoxContainer body, string key, string caption, ShelfSurface surfaceValue, List<BaseButton> fields,
+        List<Func<ShelfSurface>>? peeks = null)
     {
         body.AddChild(new Label { Text = caption });
         var color = new ColorPickerButton { Name = $"Shelf{key}Color", Color = new Color("#" + surfaceValue.Color), EditAlpha = false,
@@ -2072,6 +2346,8 @@ public partial class ProfilesScreen
             return new ShelfSurface(color.Color.ToHtml(false), (ShelfMaterial)material.Selected, name);
         };
         texture.TextChanged += _ => clear.ButtonPressed = texture.Text.Trim().Length == 0 && kept is null;
+        // The live preview reads without importing: a new texture waits for Apply.
+        peeks?.Add(() => new ShelfSurface(color.Color.ToHtml(false), (ShelfMaterial)material.Selected, clear.ButtonPressed ? null : kept));
         return read;
     }
 
