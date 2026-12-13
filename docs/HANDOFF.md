@@ -18,6 +18,7 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
   - Unitarias de arte musical, gestor, música y Librero: 76 de 76.
+  - Reales (`ProvidersLive.ps1 -Filter MusicArtworkLiveTests`), ya con la medición de tamaño contra los servidores reales: 10 de 10, en 8 min 43 s.
   - La regresión con mando pasa. Comprueba:
     - los nuevos controles y su navegación;
     - la espera de la aguja;
