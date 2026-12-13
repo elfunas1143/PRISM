@@ -5,6 +5,8 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
+    private string? _smokeCharacter;
+
     /// <summary>Every popup of the launcher, nested windows included (R2: a window opened over another is its child).</summary>
     private IEnumerable<PopupPanel> AllPopups() => FindChildren("*", "PopupPanel", true, false).OfType<PopupPanel>();
 
@@ -146,7 +148,8 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Guardar perfil", "Save profile");
             LauncherProfile profile = _store.GetActiveProfile() ?? throw new InvalidOperationException("no saved profile");
             Require(profile.Name == "a" && profile.Settings.Interfaces.HasFlag(LauncherInterface.Shelf), "A saves profile choices");
-            Require(_store.GetAvatar(profile.Id).Preset == "controller", "the avatar chosen in the assistant is saved with the profile");
+            Require(_store.GetAvatar(profile.Id).Preset == _smokeCharacter && Characters.Find(_smokeCharacter) is not null
+                && ProfileAvatarTexture(profile.Id, 96) is not null, $"the character avatar chosen in the assistant is saved with the profile ({_smokeCharacter})");
             await FinishTutorial(profile, LauncherInterface.Grid, keyboardFirst: true);
             await CheckUniversalMenuR2(profile);
             await CheckAudioR16(profile);
@@ -5872,6 +5875,43 @@ public partial class ProfilesScreen
             await Tap(JoyButton.A);
             Require((!IsInstanceValid(picker) || !picker.Visible) && FindChildrenIn<TextureRect>(SmokeScreen).Single(preview => preview.Name == "WizardAvatarPreview").Texture is not null,
                 "Apply closes the picker and the assistant shows the avatar");
+            // The character avatars: a screen of rows by category; Back keeps the avatar, choosing one applies it.
+            var preview = FindChildrenIn<TextureRect>(SmokeScreen).Single(picture => picture.Name == "WizardAvatarPreview");
+            var before = preview.Texture;
+            await FocusAndConfirm("Avatares de personajes", "Character avatars");
+            var characters = Dialog("CharacterAvatars");
+            var catalog = Characters;
+            Require(catalog.Avatars.Count >= 290 && catalog.Categories.Count == 13, $"the installed catalogue is found ({catalog.Avatars.Count} avatars, {catalog.Categories.Count} rows)");
+            var rows = FindChildrenIn<ScrollContainer>(characters).Where(row => row.Name.ToString().StartsWith("CharacterRow_", StringComparison.Ordinal)).ToList();
+            List<Button> Tiles(ScrollContainer row) => [.. FindChildrenIn<Button>(row).Where(tile => tile.Name.ToString().StartsWith("Character_", StringComparison.Ordinal))];
+            Require(rows.Count == 13 && !FindChildrenIn<LineEdit>(characters).Any() && !FindChildrenIn<OptionButton>(characters).Any()
+                && rows.Sum(row => Tiles(row).Count) >= catalog.Avatars.Count, "one row per category, every avatar, no search box nor filters");
+            Require(Tiles(rows[0])[0].HasFocus(), $"the screen opens on the first avatar (focus on {characters.GuiGetFocusOwner()?.Name})");
+            Require(HintText.Contains(T("Categoría", "Category"), StringComparison.Ordinal) && HintText.Contains(T("Volver", "Back"), StringComparison.Ordinal),
+                $"the screen shows its controls ({HintText})");
+            await Tap(JoyButton.DpadLeft);
+            Require(Tiles(rows[0])[0].HasFocus(), "left at the start of a row stays in it");
+            await Tap(JoyButton.DpadRight);
+            Require(Tiles(rows[0])[1].HasFocus(), "right moves along the row");
+            await Tap(JoyButton.DpadDown);
+            Require(Tiles(rows[1]).Any(tile => tile.HasFocus()), "down goes to the next category");
+            await Tap(JoyButton.DpadUp);
+            Require(Tiles(rows[0]).Any(tile => tile.HasFocus()), "up goes back to the category above");
+            await Until(() => FindChildrenIn<TextureRect>(rows[0]).Any(picture => picture.Texture is not null), "the pictures on screen are loaded");
+            Require(FindChildrenIn<TextureRect>(rows[^1]).All(picture => picture.Texture is null), "the pictures far below are not loaded yet");
+            await Tap((JoyButton)_controls.Back);
+            Require((!IsInstanceValid(characters) || !characters.Visible) && preview.Texture == before, "Back leaves the screen and keeps the avatar");
+            await FocusAndConfirm("Avatares de personajes", "Character avatars");
+            characters = Dialog("CharacterAvatars");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadRight);
+            var focusedTile = characters.GuiGetFocusOwner() as Button ?? throw new InvalidOperationException("no avatar in focus");
+            string chosenId = focusedTile.Name.ToString()[(focusedTile.Name.ToString().IndexOf('_', "Character_".Length) + 1)..];
+            await Tap(JoyButton.A);
+            Require((!IsInstanceValid(characters) || !characters.Visible) && preview.Texture != before && preview.Texture is not null,
+                "choosing a character applies it and goes back, with the preview updated");
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "WizardCharacterAvatars", "the focus goes back to the button");
+            _smokeCharacter = CharacterAvatarCatalog.PresetPrefix + chosenId;
             await FocusAndConfirm("Siguiente", "Next");
             await FocusAndConfirm("Siguiente", "Next");
             await FocusAndConfirm("Siguiente", "Next");

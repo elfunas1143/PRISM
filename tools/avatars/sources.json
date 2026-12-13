@@ -1,0 +1,4260 @@
+{
+ "_comment": "Fuente de avatars/catalog.json: cada avatar, sus categorías y de dónde sale su imagen. Se procesa con build_avatars.py.",
+ "terms": {
+  "default": "Imagen oficial o promocional, propiedad de su titular, tomada de una wiki pública de fans. Se incluye solo como avatar de uso personal y no comercial.",
+  "hololive": "Retrato oficial de COVER Corp. tomado de Hololive Fan Wiki. Uso personal y no comercial; respeta las directrices de obras derivadas de hololive production.",
+  "bijou": "Arte oficial de COVER Corp. o ilustración del artista indicado en el nombre del archivo, tomado de Virtual YouTuber Wiki. Uso personal y no comercial.",
+  "daftpunk": "Fotografía de Wikimedia Commons; licencia indicada en su página."
+ },
+ "categories": [
+  {
+   "key": "playstation",
+   "es": "PlayStation",
+   "en": "PlayStation",
+   "color": "#2f6bd8"
+  },
+  {
+   "key": "xbox",
+   "es": "Xbox",
+   "en": "Xbox",
+   "color": "#1f9a3e"
+  },
+  {
+   "key": "nintendo",
+   "es": "Nintendo",
+   "en": "Nintendo",
+   "color": "#e3262f"
+  },
+  {
+   "key": "persona",
+   "es": "Persona",
+   "en": "Persona",
+   "color": "#c81d36"
+  },
+  {
+   "key": "crash",
+   "es": "Crash Bandicoot",
+   "en": "Crash Bandicoot",
+   "color": "#f08a1c"
+  },
+  {
+   "key": "chainsawman",
+   "es": "Chainsaw Man",
+   "en": "Chainsaw Man",
+   "color": "#d9542b"
+  },
+  {
+   "key": "hololive",
+   "es": "Hololive",
+   "en": "Hololive",
+   "color": "#35b9ec"
+  },
+  {
+   "key": "bijou",
+   "es": "Koseki Bijou",
+   "en": "Koseki Bijou",
+   "color": "#9b6cf0"
+  },
+  {
+   "key": "marvel",
+   "es": "Marvel",
+   "en": "Marvel",
+   "color": "#d8303a"
+  },
+  {
+   "key": "dc",
+   "es": "DC",
+   "en": "DC",
+   "color": "#1f6fe0"
+  },
+  {
+   "key": "silenthill",
+   "es": "Silent Hill",
+   "en": "Silent Hill",
+   "color": "#7b7466"
+  },
+  {
+   "key": "daftpunk",
+   "es": "Daft Punk",
+   "en": "Daft Punk",
+   "color": "#c9a23a"
+  },
+  {
+   "key": "history",
+   "es": "Historia de los videojuegos",
+   "en": "Video game history",
+   "color": "#8a63d2"
+  }
+ ],
+ "avatars": [
+  {
+   "id": "ps-kratos",
+   "name": "Kratos",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_kratos_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-nathan-drake",
+   "name": "Nathan Drake",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_nathan_drake_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-ratchet",
+   "name": "Ratchet",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_ratchet_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-clank",
+   "name": "Clank",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_Clank_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-sackboy",
+   "name": "Sackboy",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_sack_boy_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-jak-y-daxter",
+   "name": "Jak y Daxter",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_jak_daxter_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-sly-cooper",
+   "name": "Sly Cooper",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_sly_cooper_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-cole-macgrath",
+   "name": "Cole MacGrath",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_cole_macgrath_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-parappa",
+   "name": "PaRappa",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_parappa_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-sir-daniel-fortesque",
+   "name": "Sir Daniel Fortesque",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_sir_daniel_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-toro-inoue",
+   "name": "Toro Inoue",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_toro_inoue_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-sweet-tooth",
+   "name": "Sweet Tooth",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_sweet_tooth_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-spike",
+   "name": "Spike",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_spike_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-kat",
+   "name": "Kat",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_kat_1.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-spyro",
+   "name": "Spyro",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstationallstars",
+    "file": "File:Avatar_Spyro.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "ps-atreus",
+   "name": "Atreus",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "godofwar",
+    "page": "Atreus"
+   }
+  },
+  {
+   "id": "ps-ellie",
+   "name": "Ellie",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "thelastofus",
+    "page": "Ellie"
+   }
+  },
+  {
+   "id": "ps-joel",
+   "name": "Joel",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "thelastofus",
+    "page": "Joel Miller"
+   }
+  },
+  {
+   "id": "ps-aloy",
+   "name": "Aloy",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "horizon",
+    "page": "Aloy"
+   }
+  },
+  {
+   "id": "ps-rivet",
+   "name": "Rivet",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "ratchetandclank",
+    "page": "Rivet"
+   }
+  },
+  {
+   "id": "ps-jin-sakai",
+   "name": "Jin Sakai",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "ghostoftsushima",
+    "page": "Jin Sakai"
+   }
+  },
+  {
+   "id": "ps-astro-bot",
+   "name": "Astro Bot",
+   "categories": [
+    "playstation"
+   ],
+   "source": {
+    "fandom": "playstation",
+    "file": "File:T3h5aafdjR8k7GJAG82832De.webp"
+   },
+   "crop": [
+    0.53,
+    0.52,
+    0.5
+   ]
+  },
+  {
+   "id": "xb-master-chief",
+   "name": "Master Chief",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "halo",
+    "page": "John-117"
+   },
+   "crop": [
+    0.57,
+    0.2,
+    0.38
+   ]
+  },
+  {
+   "id": "xb-cortana",
+   "name": "Cortana",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "halo",
+    "page": "Cortana"
+   }
+  },
+  {
+   "id": "xb-arbiter",
+   "name": "Arbiter",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "halo",
+    "page": "Thel 'Vadam"
+   },
+   "crop": [
+    0.55,
+    0.24,
+    0.45
+   ]
+  },
+  {
+   "id": "xb-noble-six",
+   "name": "Noble Six",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "halo",
+    "page": "SPARTAN-B312"
+   }
+  },
+  {
+   "id": "xb-sargento-johnson",
+   "name": "Sargento Johnson",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "halo",
+    "page": "Avery Johnson"
+   }
+  },
+  {
+   "id": "xb-marcus-fenix",
+   "name": "Marcus Fenix",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "gearsofwar",
+    "page": "Marcus Fenix"
+   }
+  },
+  {
+   "id": "xb-dom-santiago",
+   "name": "Dom Santiago",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "gearsofwar",
+    "page": "Dominic Santiago"
+   }
+  },
+  {
+   "id": "xb-augustus-cole",
+   "name": "Augustus Cole",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "gearsofwar",
+    "page": "Augustus Cole"
+   }
+  },
+  {
+   "id": "xb-kait-diaz",
+   "name": "Kait Diaz",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "gearsofwar",
+    "page": "Kait Diaz"
+   }
+  },
+  {
+   "id": "xb-banjo",
+   "name": "Banjo",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "banjokazooie",
+    "page": "Banjo"
+   }
+  },
+  {
+   "id": "xb-kazooie",
+   "name": "Kazooie",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "banjokazooie",
+    "page": "Kazooie"
+   }
+  },
+  {
+   "id": "xb-conker",
+   "name": "Conker",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "conker",
+    "page": "Conker"
+   }
+  },
+  {
+   "id": "xb-joanna-dark",
+   "name": "Joanna Dark",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "perfectdark",
+    "page": "Joanna Dark"
+   }
+  },
+  {
+   "id": "xb-doomguy",
+   "name": "Doomguy",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "doom",
+    "page": "Doomguy (Classic Games)"
+   },
+   "crop": [
+    0.33,
+    0.15,
+    0.5
+   ]
+  },
+  {
+   "id": "xb-vault-boy",
+   "name": "Vault Boy",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "fallout",
+    "page": "Vault Boy"
+   }
+  },
+  {
+   "id": "xb-razputin",
+   "name": "Razputin",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "psychonauts",
+    "page": "Razputin Aquato"
+   }
+  },
+  {
+   "id": "xb-chai",
+   "name": "Chai",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "hifi-rush",
+    "page": "Chai"
+   },
+   "crop": [
+    0.33,
+    0.3,
+    0.5
+   ]
+  },
+  {
+   "id": "xb-fulgore",
+   "name": "Fulgore",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "killerinstinct",
+    "page": "Fulgore"
+   },
+   "crop": [
+    0.46,
+    0.17,
+    0.45
+   ]
+  },
+  {
+   "id": "xb-jago",
+   "name": "Jago",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "killerinstinct",
+    "page": "Jago"
+   }
+  },
+  {
+   "id": "xb-corvo-attano",
+   "name": "Corvo Attano",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "fandom": "dishonored",
+    "page": "Corvo Attano"
+   }
+  },
+  {
+   "id": "xb-steve",
+   "name": "Steve",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "wiki": "https://minecraft.wiki/api.php",
+    "page": "Steve"
+   }
+  },
+  {
+   "id": "xb-creeper",
+   "name": "Creeper",
+   "categories": [
+    "xbox"
+   ],
+   "source": {
+    "wiki": "https://minecraft.wiki/api.php",
+    "page": "Creeper"
+   }
+  },
+  {
+   "id": "nt-mario",
+   "name": "Mario",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Mario (SSBU)"
+   },
+   "crop": [
+    0.3,
+    0.36,
+    0.44
+   ]
+  },
+  {
+   "id": "nt-luigi",
+   "name": "Luigi",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Luigi (SSBU)"
+   }
+  },
+  {
+   "id": "nt-peach",
+   "name": "Peach",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Peach (SSBU)"
+   }
+  },
+  {
+   "id": "nt-daisy",
+   "name": "Daisy",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Daisy (SSBU)"
+   }
+  },
+  {
+   "id": "nt-bowser",
+   "name": "Bowser",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Bowser (SSBU)"
+   },
+   "crop": [
+    0.68,
+    0.3,
+    0.55
+   ]
+  },
+  {
+   "id": "nt-yoshi",
+   "name": "Yoshi",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Yoshi (SSBU)"
+   }
+  },
+  {
+   "id": "nt-rosalina",
+   "name": "Rosalina",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Rosalina & Luma (SSBU)"
+   },
+   "crop": [
+    0.32,
+    0.2,
+    0.32
+   ]
+  },
+  {
+   "id": "nt-wario",
+   "name": "Wario",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Wario (SSBU)"
+   }
+  },
+  {
+   "id": "nt-link",
+   "name": "Link",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Link (SSBU)"
+   },
+   "crop": [
+    0.47,
+    0.25,
+    0.36
+   ]
+  },
+  {
+   "id": "nt-zelda",
+   "name": "Zelda",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Zelda (SSBU)"
+   }
+  },
+  {
+   "id": "nt-ganondorf",
+   "name": "Ganondorf",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Ganondorf (SSBU)"
+   },
+   "crop": [
+    0.38,
+    0.1,
+    0.36
+   ]
+  },
+  {
+   "id": "nt-kirby",
+   "name": "Kirby",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Kirby (SSBU)"
+   },
+   "crop": [
+    0.47,
+    0.47,
+    0.75
+   ]
+  },
+  {
+   "id": "nt-meta-knight",
+   "name": "Meta Knight",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Meta Knight (SSBU)"
+   }
+  },
+  {
+   "id": "nt-king-dedede",
+   "name": "King Dedede",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "King Dedede (SSBU)"
+   }
+  },
+  {
+   "id": "nt-samus-aran",
+   "name": "Samus Aran",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Samus (SSBU)"
+   },
+   "crop": [
+    0.62,
+    0.2,
+    0.3
+   ]
+  },
+  {
+   "id": "nt-donkey-kong",
+   "name": "Donkey Kong",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Donkey Kong (SSBU)"
+   }
+  },
+  {
+   "id": "nt-diddy-kong",
+   "name": "Diddy Kong",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Diddy Kong (SSBU)"
+   }
+  },
+  {
+   "id": "nt-fox-mccloud",
+   "name": "Fox McCloud",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Fox (SSBU)"
+   }
+  },
+  {
+   "id": "nt-captain-falcon",
+   "name": "Captain Falcon",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Captain Falcon (SSBU)"
+   },
+   "crop": [
+    0.55,
+    0.17,
+    0.32
+   ]
+  },
+  {
+   "id": "nt-pikachu",
+   "name": "Pikachu",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Pikachu (SSBU)"
+   },
+   "crop": [
+    0.5,
+    0.33,
+    0.5
+   ]
+  },
+  {
+   "id": "nt-isabelle",
+   "name": "Isabelle",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Isabelle (SSBU)"
+   },
+   "crop": [
+    0.5,
+    0.3,
+    0.5
+   ]
+  },
+  {
+   "id": "nt-inkling",
+   "name": "Inkling",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Inkling (SSBU)"
+   },
+   "crop": [
+    0.55,
+    0.22,
+    0.42
+   ]
+  },
+  {
+   "id": "nt-marth",
+   "name": "Marth",
+   "categories": [
+    "nintendo"
+   ],
+   "source": {
+    "wiki": "https://www.ssbwiki.com/api.php",
+    "page": "Marth (SSBU)"
+   }
+  },
+  {
+   "id": "p-makoto-yuki",
+   "name": "Makoto Yuki",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Makoto Yuki"
+   }
+  },
+  {
+   "id": "p-kotone-shiomi",
+   "name": "Kotone Shiomi",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Kotone Shiomi"
+   }
+  },
+  {
+   "id": "p-aigis",
+   "name": "Aigis",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Aigis"
+   }
+  },
+  {
+   "id": "p-yukari-takeba",
+   "name": "Yukari Takeba",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Yukari Takeba"
+   }
+  },
+  {
+   "id": "p-mitsuru-kirijo",
+   "name": "Mitsuru Kirijo",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Mitsuru Kirijo"
+   }
+  },
+  {
+   "id": "p-junpei-iori",
+   "name": "Junpei Iori",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Junpei Iori"
+   }
+  },
+  {
+   "id": "p-akihiko-sanada",
+   "name": "Akihiko Sanada",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Akihiko Sanada"
+   }
+  },
+  {
+   "id": "p-fuuka-yamagishi",
+   "name": "Fuuka Yamagishi",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Fuuka Yamagishi"
+   }
+  },
+  {
+   "id": "p-yu-narukami",
+   "name": "Yu Narukami",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Yu Narukami"
+   }
+  },
+  {
+   "id": "p-yosuke-hanamura",
+   "name": "Yosuke Hanamura",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Yosuke Hanamura"
+   }
+  },
+  {
+   "id": "p-chie-satonaka",
+   "name": "Chie Satonaka",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Chie Satonaka"
+   }
+  },
+  {
+   "id": "p-yukiko-amagi",
+   "name": "Yukiko Amagi",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Yukiko Amagi"
+   }
+  },
+  {
+   "id": "p-kanji-tatsumi",
+   "name": "Kanji Tatsumi",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Kanji Tatsumi"
+   }
+  },
+  {
+   "id": "p-rise-kujikawa",
+   "name": "Rise Kujikawa",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Rise Kujikawa"
+   }
+  },
+  {
+   "id": "p-naoto-shirogane",
+   "name": "Naoto Shirogane",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Naoto Shirogane"
+   }
+  },
+  {
+   "id": "p-teddie",
+   "name": "Teddie",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Teddie"
+   }
+  },
+  {
+   "id": "p-joker",
+   "name": "Joker",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Ren Amamiya"
+   }
+  },
+  {
+   "id": "p-morgana",
+   "name": "Morgana",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Morgana"
+   },
+   "crop": [
+    0.5,
+    0.28,
+    0.85
+   ]
+  },
+  {
+   "id": "p-ryuji-sakamoto",
+   "name": "Ryuji Sakamoto",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Ryuji Sakamoto"
+   },
+   "crop": [
+    0.42,
+    0.09,
+    0.55
+   ]
+  },
+  {
+   "id": "p-ann-takamaki",
+   "name": "Ann Takamaki",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Ann Takamaki"
+   }
+  },
+  {
+   "id": "p-makoto-niijima",
+   "name": "Makoto Niijima",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Makoto Niijima"
+   }
+  },
+  {
+   "id": "p-futaba-sakura",
+   "name": "Futaba Sakura",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Futaba Sakura"
+   }
+  },
+  {
+   "id": "p-yusuke-kitagawa",
+   "name": "Yusuke Kitagawa",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Yusuke Kitagawa"
+   }
+  },
+  {
+   "id": "p-haru-okumura",
+   "name": "Haru Okumura",
+   "categories": [
+    "persona"
+   ],
+   "source": {
+    "fandom": "megamitensei",
+    "page": "Haru Okumura"
+   }
+  },
+  {
+   "id": "cb-crash-bandicoot",
+   "name": "Crash Bandicoot",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:N._Sane_Trilogy_Crash_PSN_avatar.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "cb-coco-bandicoot",
+   "name": "Coco Bandicoot",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:N._Sane_Trilogy_Coco_PSN_avatar.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "cb-neo-cortex",
+   "name": "Neo Cortex",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:N._Sane_Trilogy_Cortex_PSN_avatar.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "cb-aku-aku",
+   "name": "Aku Aku",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:N._Sane_Trilogy_Aku_Aku_PSN_avatar.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "cb-uka-uka",
+   "name": "Uka Uka",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:N._Sane_Trilogy_Uka_Uka_PSN_avatar.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "cb-crunch-bandicoot",
+   "name": "Crunch Bandicoot",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:Nitro-FueledCrunch.png"
+   },
+   "crop": [
+    0.42,
+    0.17,
+    0.5
+   ]
+  },
+  {
+   "id": "cb-tawna-bandicoot",
+   "name": "Tawna Bandicoot",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:Tawna CTR Nitro Fueled.png"
+   },
+   "crop": [
+    0.38,
+    0.2,
+    0.5
+   ]
+  },
+  {
+   "id": "cb-dingodile",
+   "name": "Dingodile",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:Dingodile nitro fuled.png"
+   },
+   "crop": [
+    0.66,
+    0.3,
+    0.45
+   ]
+  },
+  {
+   "id": "cb-tiny-tiger",
+   "name": "Tiny Tiger",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:N._Sane_Trilogy_Tiny_Tiger.png"
+   },
+   "crop": [
+    0.3,
+    0.4,
+    0.75
+   ]
+  },
+  {
+   "id": "cb-n-gin",
+   "name": "N. Gin",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:Nitro Kart N. Gin.png"
+   },
+   "crop": [
+    0.35,
+    0.4,
+    0.5
+   ]
+  },
+  {
+   "id": "cb-n-tropy",
+   "name": "N. Tropy",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:IAT tropy.png"
+   },
+   "crop": [
+    0.55,
+    0.28,
+    0.45
+   ]
+  },
+  {
+   "id": "cb-n-brio",
+   "name": "N. Brio",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:Twinsanity N.Brio.png"
+   },
+   "crop": [
+    0.55,
+    0.2,
+    0.7
+   ]
+  },
+  {
+   "id": "cb-ripper-roo",
+   "name": "Ripper Roo",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:NF-RipperRoo.png"
+   },
+   "crop": [
+    0.55,
+    0.2,
+    0.4
+   ]
+  },
+  {
+   "id": "cb-nina-cortex",
+   "name": "Nina Cortex",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:Niina.png"
+   },
+   "crop": [
+    0.68,
+    0.27,
+    0.6
+   ]
+  },
+  {
+   "id": "cb-nitros-oxide",
+   "name": "Nitros Oxide",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:Nitro-FueledN.Oxide.png"
+   },
+   "crop": [
+    0.4,
+    0.25,
+    0.4
+   ]
+  },
+  {
+   "id": "cb-polar",
+   "name": "Polar",
+   "categories": [
+    "crash"
+   ],
+   "source": {
+    "fandom": "crashbandicoot",
+    "file": "File:N._Sane_Trilogy_Polar_PSN_avatar.png"
+   },
+   "crop": "full"
+  },
+  {
+   "id": "csm-denji",
+   "name": "Denji",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Denji"
+   }
+  },
+  {
+   "id": "csm-pochita",
+   "name": "Pochita",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Pochita"
+   },
+   "crop": [
+    0.5,
+    0.45,
+    1.0
+   ]
+  },
+  {
+   "id": "csm-power",
+   "name": "Power",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Power"
+   },
+   "crop": [
+    0.42,
+    0.14,
+    0.5
+   ]
+  },
+  {
+   "id": "csm-aki-hayakawa",
+   "name": "Aki Hayakawa",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Aki Hayakawa"
+   }
+  },
+  {
+   "id": "csm-makima",
+   "name": "Makima",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Makima"
+   }
+  },
+  {
+   "id": "csm-reze",
+   "name": "Reze",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Reze"
+   }
+  },
+  {
+   "id": "csm-kobeni-higashiyama",
+   "name": "Kobeni Higashiyama",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Kobeni Higashiyama"
+   }
+  },
+  {
+   "id": "csm-himeno",
+   "name": "Himeno",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Himeno"
+   }
+  },
+  {
+   "id": "csm-kishibe",
+   "name": "Kishibe",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Kishibe"
+   }
+  },
+  {
+   "id": "csm-angel-devil",
+   "name": "Angel Devil",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Angel Devil"
+   }
+  },
+  {
+   "id": "csm-beam",
+   "name": "Beam",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Beam"
+   }
+  },
+  {
+   "id": "csm-katana-man",
+   "name": "Katana Man",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Samurai Sword"
+   }
+  },
+  {
+   "id": "csm-violence-fiend",
+   "name": "Violence Fiend",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Galgali"
+   }
+  },
+  {
+   "id": "csm-princi",
+   "name": "Princi",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Princi"
+   }
+  },
+  {
+   "id": "csm-akane-sawatari",
+   "name": "Akane Sawatari",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "page": "Akane Sawatari"
+   }
+  },
+  {
+   "id": "csm-chainsaw-man",
+   "name": "Chainsaw Man",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "file": "File:Denji Chainsaw Man anime design.png"
+   }
+  },
+  {
+   "id": "csm-reze-bomb",
+   "name": "Reze (Bomb Devil)",
+   "categories": [
+    "chainsawman"
+   ],
+   "source": {
+    "fandom": "chainsaw-man",
+    "file": "File:Reze Bomb Girl Reze Arc anime design.png"
+   }
+  },
+  {
+   "id": "holo-tokino-sora",
+   "name": "Tokino Sora",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Tokino Sora"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-roboco",
+   "name": "Roboco",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Roboco"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-sakura-miko",
+   "name": "Sakura Miko",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Sakura Miko"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-hoshimachi-suisei",
+   "name": "Hoshimachi Suisei",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Hoshimachi Suisei"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-azki",
+   "name": "AZKi",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "AZKi"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-yozora-mel",
+   "name": "Yozora Mel",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Yozora Mel"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-shirakami-fubuki",
+   "name": "Shirakami Fubuki",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Shirakami Fubuki"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-natsuiro-matsuri",
+   "name": "Natsuiro Matsuri",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Natsuiro Matsuri"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-aki-rosenthal",
+   "name": "Aki Rosenthal",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Aki Rosenthal"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-akai-haato",
+   "name": "Akai Haato",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Akai Haato"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-hitomi-chris",
+   "name": "Hitomi Chris",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Hitomi Chris"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-minato-aqua",
+   "name": "Minato Aqua",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Minato Aqua"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-murasaki-shion",
+   "name": "Murasaki Shion",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Murasaki Shion"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-nakiri-ayame",
+   "name": "Nakiri Ayame",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Nakiri Ayame"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-yuzuki-choco",
+   "name": "Yuzuki Choco",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Yuzuki Choco"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-oozora-subaru",
+   "name": "Oozora Subaru",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Oozora Subaru"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-ookami-mio",
+   "name": "Ookami Mio",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Ookami Mio"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-nekomata-okayu",
+   "name": "Nekomata Okayu",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Nekomata Okayu"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-inugami-korone",
+   "name": "Inugami Korone",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Inugami Korone"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-usada-pekora",
+   "name": "Usada Pekora",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Usada Pekora"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-uruha-rushia",
+   "name": "Uruha Rushia",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Uruha Rushia"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-shiranui-flare",
+   "name": "Shiranui Flare",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Shiranui Flare"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-shirogane-noel",
+   "name": "Shirogane Noel",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Shirogane Noel"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-houshou-marine",
+   "name": "Houshou Marine",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Houshou Marine"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-amane-kanata",
+   "name": "Amane Kanata",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Amane Kanata"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-kiryu-coco",
+   "name": "Kiryu Coco",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Kiryu Coco"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-tsunomaki-watame",
+   "name": "Tsunomaki Watame",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Tsunomaki Watame"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-tokoyami-towa",
+   "name": "Tokoyami Towa",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Tokoyami Towa"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-himemori-luna",
+   "name": "Himemori Luna",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Himemori Luna"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-yukihana-lamy",
+   "name": "Yukihana Lamy",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Yukihana Lamy"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-momosuzu-nene",
+   "name": "Momosuzu Nene",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Momosuzu Nene"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-shishiro-botan",
+   "name": "Shishiro Botan",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Shishiro Botan"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-mano-aloe",
+   "name": "Mano Aloe",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Mano Aloe"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-omaru-polka",
+   "name": "Omaru Polka",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Omaru Polka"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-la-darknesss",
+   "name": "La+ Darknesss",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "La+ Darknesss"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-takane-lui",
+   "name": "Takane Lui",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Takane Lui"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-hakui-koyori",
+   "name": "Hakui Koyori",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Hakui Koyori"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-sakamata-chloe",
+   "name": "Sakamata Chloe",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Sakamata Chloe"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-kazama-iroha",
+   "name": "Kazama Iroha",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Kazama Iroha"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-achichi-mela",
+   "name": "Achichi Mela",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Achichi Mela"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-sorashina-sopia",
+   "name": "Sorashina Sopia",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Sorashina Sopia"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-suzuna-tsuzuri",
+   "name": "Suzuna Tsuzuri",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Suzuna Tsuzuri"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-hyakuto-kyoko",
+   "name": "Hyakuto Kyoko",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Hyakuto Kyoko"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-mori-calliope",
+   "name": "Mori Calliope",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Mori Calliope"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-takanashi-kiara",
+   "name": "Takanashi Kiara",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Takanashi Kiara"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-ninomae-ina-nis",
+   "name": "Ninomae Ina'nis",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Ninomae Ina'nis"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-gawr-gura",
+   "name": "Gawr Gura",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Gawr Gura"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-watson-amelia",
+   "name": "Watson Amelia",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Watson Amelia"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-irys",
+   "name": "IRyS",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "IRyS"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-tsukumo-sana",
+   "name": "Tsukumo Sana",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Tsukumo Sana"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-ceres-fauna",
+   "name": "Ceres Fauna",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Ceres Fauna"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-ouro-kronii",
+   "name": "Ouro Kronii",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Ouro Kronii"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-nanashi-mumei",
+   "name": "Nanashi Mumei",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Nanashi Mumei"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-hakos-baelz",
+   "name": "Hakos Baelz",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Hakos Baelz"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-shiori-novella",
+   "name": "Shiori Novella",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Shiori Novella"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-koseki-bijou",
+   "name": "Koseki Bijou",
+   "categories": [
+    "hololive",
+    "bijou"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Koseki Bijou"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-nerissa-ravencroft",
+   "name": "Nerissa Ravencroft",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Nerissa Ravencroft"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-fuwawa-abyssgard",
+   "name": "Fuwawa Abyssgard",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "file": "File:Fuwawa Abyssgard - Portrait 01.png"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-mococo-abyssgard",
+   "name": "Mococo Abyssgard",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "file": "File:Mococo Abyssgard - Portrait 01.png"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-elizabeth-rose-bloodflame",
+   "name": "Elizabeth Rose Bloodflame",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Elizabeth Rose Bloodflame"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-gigi-murin",
+   "name": "Gigi Murin",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Gigi Murin"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-cecilia-immergreen",
+   "name": "Cecilia Immergreen",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Cecilia Immergreen"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-raora-panthera",
+   "name": "Raora Panthera",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Raora Panthera"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-ayunda-risu",
+   "name": "Ayunda Risu",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Ayunda Risu"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-moona-hoshinova",
+   "name": "Moona Hoshinova",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Moona Hoshinova"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-airani-iofifteen",
+   "name": "Airani Iofifteen",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Airani Iofifteen"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-kureiji-ollie",
+   "name": "Kureiji Ollie",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Kureiji Ollie"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-anya-melfissa",
+   "name": "Anya Melfissa",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Anya Melfissa"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-pavolia-reine",
+   "name": "Pavolia Reine",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Pavolia Reine"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-vestia-zeta",
+   "name": "Vestia Zeta",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Vestia Zeta"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-kaela-kovalskia",
+   "name": "Kaela Kovalskia",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Kaela Kovalskia"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-kobo-kanaeru",
+   "name": "Kobo Kanaeru",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Kobo Kanaeru"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-hiodoshi-ao",
+   "name": "Hiodoshi Ao",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Hiodoshi Ao"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-otonose-kanade",
+   "name": "Otonose Kanade",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Otonose Kanade"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-ichijou-ririka",
+   "name": "Ichijou Ririka",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Ichijou Ririka"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-juufuutei-raden",
+   "name": "Juufuutei Raden",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Juufuutei Raden"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-todoroki-hajime",
+   "name": "Todoroki Hajime",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Todoroki Hajime"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-isaki-riona",
+   "name": "Isaki Riona",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Isaki Riona"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-koganei-niko",
+   "name": "Koganei Niko",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Koganei Niko"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-mizumiya-su",
+   "name": "Mizumiya Su",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Mizumiya Su"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-rindo-chihaya",
+   "name": "Rindo Chihaya",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Rindo Chihaya"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "holo-kikirara-vivi",
+   "name": "Kikirara Vivi",
+   "categories": [
+    "hololive"
+   ],
+   "source": {
+    "wiki": "https://hololive.wiki/w/api.php",
+    "page": "Kikirara Vivi"
+   },
+   "crop": [
+    0.5,
+    0.36,
+    0.72
+   ]
+  },
+  {
+   "id": "bijou-icon",
+   "name": "Bijou (icono)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_-_Icon.png"
+   }
+  },
+  {
+   "id": "bijou-costume-2",
+   "name": "Bijou (segundo traje)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_Second_Costume.png"
+   }
+  },
+  {
+   "id": "bijou-costume-3",
+   "name": "Bijou (tercer traje)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_Third_Costume_by_Kitada_Mo.jpg"
+   }
+  },
+  {
+   "id": "bijou-costume-5",
+   "name": "Bijou (quinto traje)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_5th_Costume.png"
+   }
+  },
+  {
+   "id": "bijou-monster-hunter",
+   "name": "Bijou (Monster Hunter Wilds)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_Monster_Hunter_Wilds_Costume.png"
+   }
+  },
+  {
+   "id": "bijou-birthday-2024",
+   "name": "Bijou (cumpleaños 2024)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_2024_Birthday_by_Kitada_Mo.jpg"
+   },
+   "crop": [
+    0.5,
+    0.25,
+    0.7
+   ]
+  },
+  {
+   "id": "bijou-new-year-2024",
+   "name": "Bijou (Año Nuevo 2024)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_new_year_2024_by_Kitada_Mo.jpg"
+   },
+   "crop": [
+    0.5,
+    0.3,
+    0.6
+   ]
+  },
+  {
+   "id": "bijou-500k",
+   "name": "Bijou (500 000 suscriptores)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_500k_subs_by_Kitada_Mo.jpg"
+   },
+   "crop": [
+    0.47,
+    0.33,
+    0.6
+   ]
+  },
+  {
+   "id": "bijou-chibi-halloween",
+   "name": "Bijou chibi (Halloween)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_Halloween_2024_3D_Chibi_Model_Reference_Sheet_by_snowmya.jpg"
+   },
+   "crop": [
+    0.27,
+    0.4,
+    0.75
+   ]
+  },
+  {
+   "id": "bijou-chibi-dreams",
+   "name": "Bijou chibi (hololive Dreams)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_hololive_Dreams_2D_Model.png"
+   }
+  },
+  {
+   "id": "bijou-by-ina",
+   "name": "Bijou por Ina",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_by_Ninomae_Ina'nis.jpg"
+   },
+   "crop": [
+    0.47,
+    0.22,
+    0.45
+   ]
+  },
+  {
+   "id": "bijou-self-portrait",
+   "name": "Bijou (autorretrato)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_Self_Portrait.png"
+   }
+  },
+  {
+   "id": "bijou-card-geow",
+   "name": "Bijou (carta oficial)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_GEOW_hololive_OFFICIAL_CARD_GAME_Illustration_by_Homame_Hata.jpg"
+   },
+   "crop": [
+    0.5,
+    0.25,
+    0.8
+   ]
+  },
+  {
+   "id": "bijou-card-chatsubaki",
+   "name": "Bijou (carta de Chatsubaki)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_hololive_OFFICIAL_CARD_GAME_Illustration_by_Chatsubaki.jpg"
+   },
+   "crop": [
+    0.38,
+    0.22,
+    0.5
+   ]
+  },
+  {
+   "id": "bijou-core-unbreakable",
+   "name": "Bijou (CORE UNBREAKABLE)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_CORE_UNBREAKABLE_Illustration_1.jpg"
+   },
+   "crop": [
+    0.5,
+    0.16,
+    0.4
+   ]
+  },
+  {
+   "id": "bijou-costume-6-moa",
+   "name": "Bijou (sexto traje, por Moa)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_6th_Costume_Art_Flood_Project_Illustration_by_Moa.jpg"
+   },
+   "crop": [
+    0.45,
+    0.15,
+    0.55
+   ]
+  },
+  {
+   "id": "bijou-keenbiscuit",
+   "name": "Bijou (por keenbiscuit)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_Third_Costume_Art_Flood_Project_Illustration_by_keenbiscuit.jpg"
+   },
+   "crop": [
+    0.4,
+    0.15,
+    0.5
+   ]
+  },
+  {
+   "id": "bijou-kayahara",
+   "name": "Bijou (por Kayahara)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_by_Kayahara.jpg"
+   },
+   "crop": [
+    0.5,
+    0.3,
+    0.75
+   ]
+  },
+  {
+   "id": "bijou-prism-magic",
+   "name": "Bijou (Prism Magic)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_-_Prism_Magic.jpg"
+   }
+  },
+  {
+   "id": "bijou-3d-model",
+   "name": "Bijou (modelo 3D)",
+   "categories": [
+    "bijou"
+   ],
+   "source": {
+    "fandom": "virtualyoutuber",
+    "file": "File:Koseki_Bijou_3D_Model.png"
+   }
+  },
+  {
+   "id": "mv-spider-man",
+   "name": "Spider-Man",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Spider-Man"
+   },
+   "crop": [
+    0.57,
+    0.14,
+    0.42
+   ]
+  },
+  {
+   "id": "mv-iron-man",
+   "name": "Iron Man",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Iron Man"
+   },
+   "crop": [
+    0.62,
+    0.12,
+    0.42
+   ]
+  },
+  {
+   "id": "mv-captain-america",
+   "name": "Captain America",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Captain America"
+   }
+  },
+  {
+   "id": "mv-thor",
+   "name": "Thor",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Thor"
+   },
+   "crop": [
+    0.52,
+    0.18,
+    0.45
+   ]
+  },
+  {
+   "id": "mv-hulk",
+   "name": "Hulk",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Hulk"
+   },
+   "crop": [
+    0.45,
+    0.2,
+    0.62
+   ]
+  },
+  {
+   "id": "mv-wolverine",
+   "name": "Wolverine",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Wolverine"
+   }
+  },
+  {
+   "id": "mv-deadpool",
+   "name": "Deadpool",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Deadpool"
+   },
+   "crop": [
+    0.66,
+    0.15,
+    0.45
+   ]
+  },
+  {
+   "id": "mv-venom",
+   "name": "Venom",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Venom"
+   },
+   "crop": [
+    0.55,
+    0.14,
+    0.5
+   ]
+  },
+  {
+   "id": "mv-doctor-strange",
+   "name": "Doctor Strange",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Doctor Strange"
+   }
+  },
+  {
+   "id": "mv-scarlet-witch",
+   "name": "Scarlet Witch",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Scarlet Witch"
+   }
+  },
+  {
+   "id": "mv-daredevil",
+   "name": "Daredevil",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Daredevil"
+   }
+  },
+  {
+   "id": "mv-magneto",
+   "name": "Magneto",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Magneto"
+   }
+  },
+  {
+   "id": "mv-black-panther",
+   "name": "Black Panther",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Black Panther"
+   }
+  },
+  {
+   "id": "mv-jeff-the-land-shark",
+   "name": "Jeff the Land Shark",
+   "categories": [
+    "marvel"
+   ],
+   "source": {
+    "fandom": "marvelrivals",
+    "page": "Jeff the Land Shark"
+   }
+  },
+  {
+   "id": "dc-batman",
+   "name": "Batman",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "file": "File:Batman v 2 injustice 2 render by yukizm-db2d4zr.png"
+   },
+   "crop": [
+    0.45,
+    0.2,
+    0.5
+   ]
+  },
+  {
+   "id": "dc-superman",
+   "name": "Superman",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "file": "File:Superman injustice 2 render.png"
+   },
+   "crop": [
+    0.42,
+    0.12,
+    0.6
+   ]
+  },
+  {
+   "id": "dc-wonder-woman",
+   "name": "Wonder Woman",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "file": "File:Injustice-2-wonder-woman-render.png"
+   },
+   "crop": [
+    0.5,
+    0.12,
+    0.6
+   ]
+  },
+  {
+   "id": "dc-flash",
+   "name": "Flash",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "file": "File:The flash injustice 2 render.png"
+   },
+   "crop": [
+    0.47,
+    0.16,
+    0.5
+   ]
+  },
+  {
+   "id": "dc-green-lantern",
+   "name": "Green Lantern",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "file": "File:Green Lantern Injustice 2.jpg"
+   },
+   "crop": [
+    0.5,
+    0.25,
+    0.6
+   ]
+  },
+  {
+   "id": "dc-aquaman",
+   "name": "Aquaman",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "Aquaman"
+   }
+  },
+  {
+   "id": "dc-joker",
+   "name": "Joker",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "The Joker"
+   }
+  },
+  {
+   "id": "dc-harley-quinn",
+   "name": "Harley Quinn",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "Harley Quinn"
+   }
+  },
+  {
+   "id": "dc-nightwing",
+   "name": "Nightwing",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "Nightwing (Dick Grayson)"
+   }
+  },
+  {
+   "id": "dc-red-hood",
+   "name": "Red Hood",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "Red Hood"
+   }
+  },
+  {
+   "id": "dc-raven",
+   "name": "Raven",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "Raven"
+   }
+  },
+  {
+   "id": "dc-deathstroke",
+   "name": "Deathstroke",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "Deathstroke"
+   }
+  },
+  {
+   "id": "dc-darkseid",
+   "name": "Darkseid",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "file": "File:Darkseid (Character Select Render).png"
+   },
+   "crop": [
+    0.5,
+    0.12,
+    0.3
+   ]
+  },
+  {
+   "id": "dc-catwoman",
+   "name": "Catwoman",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "page": "Catwoman"
+   }
+  },
+  {
+   "id": "dc-supergirl",
+   "name": "Supergirl",
+   "categories": [
+    "dc"
+   ],
+   "source": {
+    "fandom": "injustice",
+    "file": "File:INJ3_Supergirl.png"
+   },
+   "crop": [
+    0.45,
+    0.28,
+    0.65
+   ]
+  },
+  {
+   "id": "sh-harry-mason",
+   "name": "Harry Mason",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Harry Mason"
+   }
+  },
+  {
+   "id": "sh-james-sunderland",
+   "name": "James Sunderland",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "James Sunderland"
+   }
+  },
+  {
+   "id": "sh-heather-mason",
+   "name": "Heather Mason",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Heather Mason"
+   }
+  },
+  {
+   "id": "sh-henry-townshend",
+   "name": "Henry Townshend",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Henry Townshend"
+   }
+  },
+  {
+   "id": "sh-travis-grady",
+   "name": "Travis Grady",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Travis Grady"
+   },
+   "crop": [
+    0.42,
+    0.13,
+    0.6
+   ]
+  },
+  {
+   "id": "sh-hinako-shimizu",
+   "name": "Hinako Shimizu",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Hinako Shimizu"
+   }
+  },
+  {
+   "id": "sh-pyramid-head",
+   "name": "Pyramid Head",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Pyramid Head"
+   }
+  },
+  {
+   "id": "sh-bubble-head-nurse",
+   "name": "Bubble Head Nurse",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Bubble Head Nurse"
+   }
+  },
+  {
+   "id": "sh-lying-figure",
+   "name": "Lying Figure",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Lying Figure"
+   },
+   "crop": [
+    0.55,
+    0.3,
+    0.95
+   ]
+  },
+  {
+   "id": "sh-twin-victim",
+   "name": "Twin Victim",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Twin Victim"
+   },
+   "crop": [
+    0.72,
+    0.14,
+    0.5
+   ]
+  },
+  {
+   "id": "sh-mannequin",
+   "name": "Mannequin",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Mannequin"
+   },
+   "crop": [
+    0.5,
+    0.25,
+    1.0
+   ]
+  },
+  {
+   "id": "sh-valtiel",
+   "name": "Valtiel",
+   "categories": [
+    "silenthill"
+   ],
+   "source": {
+    "fandom": "silenthill",
+    "page": "Valtiel"
+   },
+   "crop": [
+    0.5,
+    0.3,
+    0.7
+   ]
+  },
+  {
+   "id": "dp-thomas-ram",
+   "name": "Thomas Bangalter (Random Access Memories)",
+   "categories": [
+    "daftpunk"
+   ],
+   "source": {
+    "wiki": "https://commons.wikimedia.org/w/api.php",
+    "file": "File:Daft Punk in 2013 2 (cropped) (cropped).jpg"
+   },
+   "terms": "Wikimedia Commons, CC BY 4.0; autor: Sony Music Entertainment."
+  },
+  {
+   "id": "dp-thomas-helmet",
+   "name": "Thomas Bangalter (casco)",
+   "categories": [
+    "daftpunk"
+   ],
+   "source": {
+    "wiki": "https://commons.wikimedia.org/w/api.php",
+    "file": "File:ThomasBangalter028.jpg"
+   },
+   "terms": "Wikimedia Commons, CC BY-SA 3.0; autor: Pod k at en.wikipedia.",
+   "crop": [
+    0.66,
+    0.45,
+    0.9
+   ]
+  },
+  {
+   "id": "dp-thomas-tron",
+   "name": "Thomas Bangalter (TRON: Legacy)",
+   "categories": [
+    "daftpunk"
+   ],
+   "source": {
+    "wiki": "https://commons.wikimedia.org/w/api.php",
+    "file": "File:DaftPunkTronPremiere.jpg"
+   },
+   "terms": "Wikimedia Commons, CC BY 2.0; autor: James Whatley.",
+   "crop": [
+    0.755,
+    0.24,
+    0.52
+   ]
+  },
+  {
+   "id": "dp-guyman-ram",
+   "name": "Guy-Manuel de Homem-Christo (Random Access Memories)",
+   "categories": [
+    "daftpunk"
+   ],
+   "source": {
+    "wiki": "https://commons.wikimedia.org/w/api.php",
+    "file": "File:Daft Punk in 2013 2 (Homem-Christo crop).jpg"
+   },
+   "terms": "Wikimedia Commons, CC BY 4.0; autor: Sony Music Entertainment."
+  },
+  {
+   "id": "dp-guyman-helmet",
+   "name": "Guy-Manuel de Homem-Christo (casco)",
+   "categories": [
+    "daftpunk"
+   ],
+   "source": {
+    "wiki": "https://commons.wikimedia.org/w/api.php",
+    "file": "File:Guy-Manuel028.jpg"
+   },
+   "terms": "Wikimedia Commons, CC BY 2.0; autor: spike from settimo torinese, Italy.",
+   "crop": [
+    0.4,
+    0.55,
+    1.0
+   ]
+  },
+  {
+   "id": "vg-sonic",
+   "name": "Sonic",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "sonic",
+    "page": "Sonic the Hedgehog"
+   }
+  },
+  {
+   "id": "vg-tails",
+   "name": "Tails",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "sonic",
+    "page": "Miles \"Tails\" Prower"
+   }
+  },
+  {
+   "id": "vg-dr-eggman",
+   "name": "Dr. Eggman",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "sonic",
+    "page": "Doctor Eggman"
+   }
+  },
+  {
+   "id": "vg-kazuma-kiryu",
+   "name": "Kazuma Kiryu",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "yakuza",
+    "page": "Kazuma Kiryu"
+   }
+  },
+  {
+   "id": "vg-mega-man",
+   "name": "Mega Man",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "megaman",
+    "page": "Mega Man (character)"
+   }
+  },
+  {
+   "id": "vg-ryu",
+   "name": "Ryu",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "streetfighter",
+    "page": "Ryu"
+   }
+  },
+  {
+   "id": "vg-chun-li",
+   "name": "Chun-Li",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "streetfighter",
+    "page": "Chun-Li"
+   }
+  },
+  {
+   "id": "vg-leon-s-kennedy",
+   "name": "Leon S. Kennedy",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "residentevil",
+    "page": "Leon S. Kennedy"
+   }
+  },
+  {
+   "id": "vg-dante",
+   "name": "Dante",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "devilmaycry",
+    "page": "Dante"
+   }
+  },
+  {
+   "id": "vg-phoenix-wright",
+   "name": "Phoenix Wright",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "aceattorney",
+    "page": "Phoenix Wright"
+   }
+  },
+  {
+   "id": "vg-amaterasu",
+   "name": "Amaterasu",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "okami",
+    "page": "Amaterasu"
+   }
+  },
+  {
+   "id": "vg-solid-snake",
+   "name": "Solid Snake",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "metalgear",
+    "page": "Solid Snake"
+   }
+  },
+  {
+   "id": "vg-simon-belmont",
+   "name": "Simon Belmont",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "castlevania",
+    "page": "Simon Belmont"
+   }
+  },
+  {
+   "id": "vg-alucard",
+   "name": "Alucard",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "castlevania",
+    "page": "Alucard"
+   }
+  },
+  {
+   "id": "vg-cloud-strife",
+   "name": "Cloud Strife",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "finalfantasy",
+    "page": "Cloud Strife"
+   },
+   "crop": [
+    0.38,
+    0.12,
+    0.3
+   ]
+  },
+  {
+   "id": "vg-sephiroth",
+   "name": "Sephiroth",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "finalfantasy",
+    "page": "Sephiroth"
+   },
+   "crop": [
+    0.28,
+    0.11,
+    0.3
+   ]
+  },
+  {
+   "id": "vg-tifa-lockhart",
+   "name": "Tifa Lockhart",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "finalfantasy",
+    "page": "Tifa Lockhart"
+   }
+  },
+  {
+   "id": "vg-sora",
+   "name": "Sora",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "kingdomhearts",
+    "page": "Sora"
+   }
+  },
+  {
+   "id": "vg-2b",
+   "name": "2B",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "nier",
+    "page": "YoRHa No.2 Type B"
+   }
+  },
+  {
+   "id": "vg-slime",
+   "name": "Slime",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "dragonquest",
+    "page": "Slime"
+   }
+  },
+  {
+   "id": "vg-pac-man",
+   "name": "Pac-Man",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "pacman",
+    "page": "Pac-Man (character)"
+   }
+  },
+  {
+   "id": "vg-lara-croft",
+   "name": "Lara Croft",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "tombraider",
+    "file": "File:SOTTR-Croft.png"
+   },
+   "crop": [
+    0.5,
+    0.45,
+    0.85
+   ]
+  },
+  {
+   "id": "vg-rayman",
+   "name": "Rayman",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "raymanpedia",
+    "page": "Rayman"
+   },
+   "crop": [
+    0.8,
+    0.3,
+    0.45
+   ]
+  },
+  {
+   "id": "vg-scorpion",
+   "name": "Scorpion",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "mortalkombat",
+    "page": "Hanzo Hasashi"
+   },
+   "crop": [
+    0.5,
+    0.25,
+    0.6
+   ]
+  },
+  {
+   "id": "vg-sub-zero",
+   "name": "Sub-Zero",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "mortalkombat",
+    "page": "Kuai Liang/Alternate Timeline"
+   }
+  },
+  {
+   "id": "vg-terry-bogard",
+   "name": "Terry Bogard",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "snk",
+    "page": "Terry Bogard"
+   }
+  },
+  {
+   "id": "vg-geralt-de-rivia",
+   "name": "Geralt de Rivia",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "witcher",
+    "file": "File:Tw3 Geralt of Rivia newest render.png"
+   },
+   "crop": [
+    0.45,
+    0.14,
+    0.45
+   ]
+  },
+  {
+   "id": "vg-sans",
+   "name": "Sans",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "undertale",
+    "page": "Sans"
+   }
+  },
+  {
+   "id": "vg-cuphead",
+   "name": "Cuphead",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "cuphead",
+    "page": "Cuphead (character)"
+   },
+   "crop": [
+    0.42,
+    0.2,
+    0.9
+   ]
+  },
+  {
+   "id": "vg-the-knight",
+   "name": "The Knight",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "hollowknight",
+    "page": "The Knight"
+   }
+  },
+  {
+   "id": "vg-freddy-fazbear",
+   "name": "Freddy Fazbear",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "freddy-fazbears-pizza",
+    "page": "Freddy Fazbear"
+   },
+   "crop": [
+    0.45,
+    0.14,
+    0.45
+   ]
+  },
+  {
+   "id": "vg-zagreus",
+   "name": "Zagreus",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "hades",
+    "page": "Zagreus"
+   }
+  },
+  {
+   "id": "vg-shovel-knight",
+   "name": "Shovel Knight",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "shovelknight",
+    "page": "Shovel Knight (character)"
+   }
+  },
+  {
+   "id": "vg-agente-47",
+   "name": "Agente 47",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "fandom": "hitman",
+    "page": "Agent 47"
+   }
+  },
+  {
+   "id": "vg-gordon-freeman",
+   "name": "Gordon Freeman",
+   "categories": [
+    "history"
+   ],
+   "source": {
+    "wiki": "https://combineoverwiki.net/api.php",
+    "page": "Gordon Freeman"
+   }
+  }
+ ]
+}

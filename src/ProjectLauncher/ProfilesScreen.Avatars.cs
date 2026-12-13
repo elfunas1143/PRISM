@@ -3,8 +3,8 @@ using ProjectLauncher.Core;
 
 /// <summary>
 /// R15: profile avatars. Twelve default ones of the launcher's own (its line icons on a two-colour gradient, drawn
-/// here: no third-party art), the user's own picture (cropped to a square and kept as a small PNG in the database) or
-/// the initial of the name on a colour.
+/// here: no third-party art), a character avatar of the installed catalogue (ProfilesScreen.CharacterAvatars), the
+/// user's own picture (cropped to a square and kept as a small PNG in the database) or the initial of the name on a colour.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -34,6 +34,9 @@ public partial class ProfilesScreen
     /// </summary>
     private Texture2D? AvatarTexture(ProfileAvatar avatar, int size, float corner = 0.5f)
     {
+        // A character avatar (its picture installed with the launcher); one no longer installed shows the initial.
+        if (CharacterAvatarCatalog.IsCharacterKey(avatar.Preset))
+            return Characters.Find(avatar.Preset) is { } character ? CharacterTexture(character, size, corner) : null;
         if (avatar.Preset is { } key && AvatarPresets.FirstOrDefault(preset => preset.Key == key) is { } preset)
             return PresetAvatar(preset, size, corner);
         if (avatar.Image is { } bytes)

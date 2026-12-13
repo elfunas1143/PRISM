@@ -302,6 +302,8 @@ public partial class ProfilesScreen
             // The universal menu shows its own hints at the foot of the panel.
             if (_menu is { } menu && menu.Dialog == window)
                 return hints;
+            if (_characterWindow is { } characters && characters == window)
+                return CharacterAvatarHints(confirm, back, characters);
             hints.Add(new(confirm, T("Seleccionar", "Select"), null));
             hints.Add(new(back, T("Cerrar", "Close"), window.Hide));
             return hints;
@@ -359,6 +361,7 @@ public partial class ProfilesScreen
         foreach (var hint in hints)
             _hintBar.AddChild(HintItem(hint, style, size));
         FitHints();
+        MirrorCharacterHints(hints);
     }
 
     /// <summary>A discreet key and a word, in the given style; a click runs the action, for the mouse.</summary>

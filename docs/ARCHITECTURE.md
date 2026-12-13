@@ -23,6 +23,8 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | `tools/WindowsProbe/` | Comprobación real de Windows y WebView2 que usa `Test.ps1 -Desktop`. |
 | `scripts/` | Setup, Build, Test, Package, Installer y pruebas reales (ver [TESTING.md](TESTING.md)). |
 | `installer/` | `ProjectLauncher.iss` (Inno Setup, por usuario). |
+| `avatars/` | Avatares de personajes incluidos: `catalog.json` (categorías en orden y cada avatar con id, nombre, categorías, imagen y origen) e `images/<id>.webp`. Se copia junto al ejecutable (`Package.ps1`); en desarrollo se lee desde la raíz. |
+| `tools/avatars/` | `build_avatars.py`: descarga (API de MediaWiki), recorta (detector de caras), comprime a WebP y escribe el catálogo a partir de `sources.json`. Solo para desarrollo (Python 3, Pillow, numpy, opencv-python-headless 4.x). |
 | `licenses/`, `THIRD_PARTY_NOTICES.md` | Licencias de terceros (se copian al portable). |
 
 `ProfilesScreen` es el nodo raíz que construye todas las pantallas por código (no hay escenas por pantalla). Cada interfaz se construye con `BeginInterface` y vuelve con `_back`; las ventanas pasan por la capa común `WindowLayer`.
@@ -32,6 +34,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 - **Ubicación** (`DataLocations.cs`): desarrollo → `user-data/` en la raíz del repositorio (marcador `.project-launcher-dev-root`); portable → `data` junto al ejecutable; instalado → `%LOCALAPPDATA%\Project Launcher\data` (marcador `project-launcher-install.ini`, traslado desde instalaciones anteriores). Las pruebas exigen `PROJECT_LAUNCHER_DATA` y se niegan a abrir `user-data` (código 2).
 - **Base de datos** `launcher.sqlite` (`LauncherDatabase.cs`): migraciones en el array `Migrations` (la versión del esquema es su número); los almacenes (`LibraryStore`, `MusicStore`, `ShelfStore`, `XmbStore`, `ProfileStore`, `MetadataStore`, `ResourceStore`, `GameSessions`, `UserCollections`, `EmulatorStore`…) cuelgan de ella.
 - **Carpetas junto a la base:** `media/` (recursos importados, deduplicados por SHA-256, `ResourceStore`), `cache/` (`PresentationCache` con tamaño máximo, descargas parciales, base de LaunchBox en `cache/launchbox/`), `models/` (GLB del usuario), `credentials/providers.dat` (claves de proveedores cifradas con DPAPI, fuera de los respaldos), `packages/` (contenido comunitario, suspendido).
+- **Avatares de perfil:** `ProfileAvatar(Preset, Image)` en `profiles`. Un avatar de personaje se guarda como clave `c-<id>` del catálogo (sin cambio de esquema); si deja de existir se muestra la inicial. Las imágenes no se copian a los datos ni a los respaldos.
 - **Respaldos** (`LauncherBackups.cs`, extensión `.plbackup`): copia en línea de SQLite y medios; `CopyWhenFree` reintenta si otra conexión lee. Interfaz en `ProfilesScreen.Backups.cs`.
 - **Preferencias:** por perfil (`ProfileSettings`, preferencias de música, Librero, XMB, vídeo, sonido) y del equipo (`graphics_preferences`, `GraphicsSettings.cs`; Windows en `WindowsIntegration.cs`).
 
@@ -77,6 +80,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | Música | `ProfilesScreen.MusicLibrary.cs` (biblioteca y reproductor), `Music.cs` (diálogos, cola, menú rápido), `Vinyl.cs`, `Soundtracks.cs`, `YouTube.cs`; `LauncherMusic.cs`; núcleo `MusicStore.cs`, `MusicQueue.cs`, `YouTubeMusic.cs`, `SoundtrackSearch.cs` (búsqueda por juego y consola, y de música), `GameReleases.cs` (sugerencias de juegos por consola, Wikidata), `CoverPalette.cs` |
 | Vídeo y tráilers | `ProfilesScreen.Videos.cs` (`VideoSurface`), `LauncherVideo.cs`, `VlcStreamPlayer.cs`; núcleo `GameVideos.cs` (`VideoPreferences`, `TelevisionStyles`) |
 | Integración con Windows | `ProfilesScreen.Windows.cs`, proyecto `ProjectLauncher.Windows`; núcleo `WindowsIntegration.cs`, `AppIcons.cs` (iconos del shell), `LauncherUpdates.cs` |
+| Avatares de personajes | `ProfilesScreen.CharacterAvatars.cs` (pantalla de filas por categoría, texturas, carpeta), `Avatars.cs` (resuelve las claves `c-<id>`); núcleo `CharacterAvatars.cs` (`CharacterAvatarCatalog`); datos `avatars/catalog.json` + `avatars/images/*.webp`; generador `tools/avatars/build_avatars.py` con `sources.json` |
 | Acerca de y licencias | `ProfilesScreen.About.cs` |
 | Contenido comunitario (suspendido, se conserva) | `ProfilesScreen.Packages.cs`, `WidgetEditor.cs`, `OfficialPackage.cs`; núcleo `CommunityPackages.cs`, `SafeArchive.cs` |
 

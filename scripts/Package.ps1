@@ -31,6 +31,14 @@ try {
     # Third-party notices and license texts go next to the program; the engine writes its own licenses.
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.md') -Destination $export
     Copy-Item -Recurse -LiteralPath (Join-Path $ProjectRoot 'licenses') -Destination $export
+    # The character avatars (catalog.json and its WebP pictures) ship next to the program, apart from the user's data,
+    # so they work offline from the first start and clearing caches never removes them. The controller check below
+    # opens them from here.
+    Copy-Item -Recurse -LiteralPath (Join-Path $ProjectRoot 'avatars') -Destination $export
+    $avatarCount = (Get-ChildItem -LiteralPath (Join-Path $export 'avatars\images') -Filter '*.webp').Count
+    if (!(Test-Path -LiteralPath (Join-Path $export 'avatars\catalog.json')) -or $avatarCount -lt 290) {
+        throw "Los avatares de personajes no se copiaron completos ($avatarCount imágenes)."
+    }
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'docs/USER_GUIDE.md') -Destination (Join-Path $export 'GUIA_DE_USUARIO.md')
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'docs/USER_GUIDE.en.md') -Destination (Join-Path $export 'USER_GUIDE.md')
     $licensesLog = Join-Path $export 'licenses.log'

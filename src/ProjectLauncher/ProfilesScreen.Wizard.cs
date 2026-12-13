@@ -250,6 +250,18 @@ public partial class ProfilesScreen
             avatarButton.AddThemeStyleboxOverride(state, Box(White(state == "hover" ? 0.1f : 0.06f), 20, 1, White(0.18f), 12));
         avatarButton.AddThemeStyleboxOverride("focus", TileBox(false, focused: true));
         avatarStrip.AddChild(avatarButton);
+        // The character avatars (some 300 installed pictures) open their own screen of rows by category.
+        var charactersButton = new Button
+        {
+            Name = "WizardCharacterAvatars", Icon = UniversalIcons.Get("collection", Px(34)), IconAlignment = HorizontalAlignment.Center,
+            VerticalIconAlignment = VerticalAlignment.Top, CustomMinimumSize = new Vector2(Px(TileSide + 6), Px(TileSide)),
+            SizeFlagsVertical = SizeFlags.ShrinkCenter
+        };
+        charactersButton.AddThemeFontSizeOverride("font_size", Px(14));
+        foreach (string state in new[] { "normal", "hover", "pressed" })
+            charactersButton.AddThemeStyleboxOverride(state, Box(White(state == "hover" ? 0.1f : 0.06f), 20, 1, White(0.18f), 12));
+        charactersButton.AddThemeStyleboxOverride("focus", TileBox(false, focused: true));
+        avatarStrip.AddChild(charactersButton);
         var tileScroll = new ScrollContainer
         {
             Name = "WizardAvatarTiles", SizeFlagsHorizontal = SizeFlags.ExpandFill, FollowFocus = true,
@@ -293,7 +305,8 @@ public partial class ProfilesScreen
             Name = "WizardSummaryAvatar", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore
         };
-        Button ChosenTile() => tiles.FirstOrDefault(tile => tile.Preset.Key == avatar.Preset).Button ?? avatarButton;
+        Button ChosenTile() => tiles.FirstOrDefault(tile => tile.Preset.Key == avatar.Preset).Button
+            ?? (CharacterAvatarCatalog.IsCharacterKey(avatar.Preset) ? charactersButton : avatarButton);
         void ShowAvatar()
         {
             var picture = AvatarTexture(avatar, Px(304), 0.2f) ?? UniversalIcons.Get("user", Px(118));
@@ -340,6 +353,11 @@ public partial class ProfilesScreen
             avatar = picked;
             ShowAvatar();
         }, avatarButton);
+        charactersButton.Pressed += () => ShowCharacterAvatars(avatar, picked =>
+        {
+            avatar = picked;
+            ShowAvatar();
+        }, charactersButton);
 
         // ---- 2. Interfaces: large cards with a drawing, the enabled box in the corner and the real preview ----
         var interfacesPage = Page(1);
@@ -583,7 +601,7 @@ public partial class ProfilesScreen
             switch (index)
             {
                 case 0:
-                    SetFocusRows(next, [languagePicker], [name, keyboard], [avatarButton, .. tiles.Select(tile => tile.Button)], [restore], footerRow);
+                    SetFocusRows(next, [languagePicker], [name, keyboard], [avatarButton, charactersButton, .. tiles.Select(tile => tile.Button)], [restore], footerRow);
                     ShowAvatar();
                     break;
                 case 1:
@@ -636,6 +654,7 @@ public partial class ProfilesScreen
             if (keyboard is not null)
                 TextEntry.UpdateLabel(keyboard, _language == LauncherLanguage.Spanish);
             avatarButton.Text = T("Elegir avatar", "Choose avatar");
+            charactersButton.Text = T("Avatares de personajes", "Character avatars");
             avatarLabel.Text = T("Avatar", "Avatar");
             moreAvatars.TooltipText = T("Más avatares", "More avatars");
             restore.Text = T("Restaurar respaldo", "Restore backup");

@@ -717,6 +717,35 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- R15: the profile selector, the avatar picker, the setup assistant and an interactive tutorial ----
+                // ---- The character avatars: the new button, the screen of rows, a row further down and the result ----
+                if (set == "avatars")
+                {
+                    prefix = "avatars";
+                    CloseAllWindows();
+                    var owner = _store.GetActiveProfile()!;
+                    ShowEditor(editing: owner, previous: owner, repeat: true);
+                    await Wait(0.4);
+                    _wizardShowPage?.Invoke(0);
+                    await Shot("wizard", 1.0);
+                    SetInputKind(InputKind.Controller);
+                    FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "WizardCharacterAvatars").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot("screen", 1.6);
+                    var screen = AllPopups().Single(panel => panel.Name == "CharacterAvatars" && panel.Visible);
+                    FindChildrenIn<Button>(screen).First(button => button.Name.ToString().StartsWith("Character_hololive_", StringComparison.Ordinal)).GrabFocus();
+                    await Shot("hololive", 1.6);
+                    var pick = FindChildrenIn<Button>(screen).Where(button => button.Name.ToString().StartsWith("Character_bijou_", StringComparison.Ordinal)).ElementAt(3);
+                    pick.GrabFocus();
+                    await Shot("bijou", 1.6);
+                    pick.EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot("chosen", 1.0);
+                    _wizardShowPage = null;
+                    _database.Profiles.SetAvatar(owner.Id, new ProfileAvatar(Characters.Avatars.First(avatar => avatar.Id == "nt-kirby").PresetKey, null));
+                    ShowProfileSelector();
+                    await Shot("selector", 1.2);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
                 if (set == "profiles")
                 {
                     prefix = "r15";

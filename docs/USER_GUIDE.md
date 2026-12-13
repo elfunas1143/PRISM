@@ -19,7 +19,7 @@ Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (180
 **Arranques siguientes:** el asistente solo aparece la primera vez. Después, el launcher muestra siempre el **selector de perfiles** (también con un solo perfil): cada perfil es un avatar redondo; elige el tuyo (o «Nuevo perfil», que solo pide sus propios datos) y entrarás en tu interfaz de inicio. Para repetir el asistente: **Menú universal › Usuario y configuración › Sistema › Repetir asistente**.
 
 1. El asistente va paso a paso, con una barra de progreso (Atrás vuelve al paso anterior):
-   - **Perfil:** el idioma, el nombre y el avatar (uno de los doce incluidos, la inicial del nombre o una imagen tuya, que se recorta al centro). Aquí también puedes **restaurar un respaldo**.
+   - **Perfil:** el idioma, el nombre y el avatar (uno de los doce incluidos, uno de los **avatares de personajes**, la inicial del nombre o una imagen tuya, que se recorta al centro). «Avatares de personajes» abre una pantalla con una fila por categoría (PlayStation, Xbox, Nintendo, Persona, Hololive, Marvel…): arriba y abajo cambian de categoría, izquierda y derecha recorren la fila, Confirmar lo elige y vuelve, y Atrás vuelve sin cambiarlo. Las imágenes vienen con el launcher y funcionan sin conexión. Aquí también puedes **restaurar un respaldo**.
    - **Interfaces:** una tarjeta por interfaz con su vista previa real; activa las que usarás y elige con cuál arrancar.
    - **Apariencia y contenido:** tamaño del texto, contraste y movimiento, y los tipos de recursos que quieres (carátulas, lomos, manuales, música…) y cuándo descargarlos.
    - **Listo:** el resumen y «Guardar perfil».

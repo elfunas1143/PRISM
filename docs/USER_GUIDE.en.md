@@ -19,7 +19,7 @@ Project Launcher is a game and media launcher for Windows 10 (1809 or later) and
 **Later starts:** the wizard only appears the first time. After that the launcher always shows the **profile selector** (even with a single profile): each profile is a round avatar; pick yours (or "New profile", which only asks for its own data) and your startup interface opens. To run the wizard again: **Universal menu › User and settings › System › Run setup again**.
 
 1. The wizard goes step by step, with a progress bar (Back returns to the previous step):
-   - **Profile:** the language, the name and the avatar (one of the twelve included, the initial of the name or a picture of yours, cropped to the centre). You can also **restore a backup** here.
+   - **Profile:** the language, the name and the avatar (one of the twelve included, one of the **character avatars**, the initial of the name or a picture of yours, cropped to the centre). «Character avatars» opens a screen with one row per category (PlayStation, Xbox, Nintendo, Persona, Hololive, Marvel…): up and down change the category, left and right move along the row, Confirm picks it and goes back, and Back returns without changing it. The pictures ship with the launcher and work offline. You can also **restore a backup** here.
    - **Interfaces:** a card per interface with its real preview; enable the ones you will use and choose which one starts.
    - **Appearance and content:** text size, contrast and motion, and the resource types you want (covers, spines, manuals, music…) and when to download them.
    - **Done:** the summary and "Save profile".
