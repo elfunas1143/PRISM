@@ -5430,7 +5430,11 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            Require(_database.PhysicalFormats.Assign(game) is { Manual: true, Format: { Key: PhysicalFormats.CodeCardKey, Width: 100, DimensionSource: DimensionSource.Design } }
+            // The booklet takes the proportions of the game's cover (2026-12-13), so its catalogue width follows the cover.
+            float bookletWidth = _database.Resources.ImageSize(game.Id, ResourceKind.FrontCover) is { Width: > 0, Height: > 0 } cover
+                ? PhysicalFormats.FitToCover(PhysicalFormats.Find(PhysicalFormats.CodeCardKey)!, cover.Width / (float)cover.Height).Width : 100;
+            Require(_database.PhysicalFormats.Assign(game) is { Manual: true, Format: { Key: PhysicalFormats.CodeCardKey, DimensionSource: DimensionSource.Design } } resetBooklet
+                && resetBooklet.Format.Width == bookletWidth
                 && FormatText().Contains(T("plantilla virtual", "virtual template")) && FormatText().Contains(T("Fuente", "Source")),
                 "resetting the custom dimensions restores the catalogue size and its source");
             Action("InspectionClose").GrabFocus();

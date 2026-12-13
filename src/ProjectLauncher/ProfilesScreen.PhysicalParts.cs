@@ -337,7 +337,11 @@ public partial class ProfilesScreen
     /// The size of the surface: the artwork is then cropped around its centre to that proportion instead of being
     /// stretched (R4.2). Without it the texture fills the surface as it is.
     /// </param>
-    private static StandardMaterial3D PrintMaterial(Texture2D texture, bool transparent = false, Vector2? fit = null)
+    /// <param name="extendLeft">
+    /// For a print narrower than its surface: keep it whole against the right edge and carry its left edge over the rest,
+    /// instead of cropping its top and bottom (the jewel case front, whose square insert also covers the hinge strip).
+    /// </param>
+    private static StandardMaterial3D PrintMaterial(Texture2D texture, bool transparent = false, Vector2? fit = null, bool extendLeft = false)
     {
         var material = new StandardMaterial3D
         {
@@ -349,7 +353,14 @@ public partial class ProfilesScreen
         {
             float art = pixels.X / pixels.Y, target = surface.X / surface.Y;
             // Differences under 2 % are invisible; cropping them would only lose the edge of the print.
-            if (Math.Abs(art / target - 1) > 0.02f)
+            if (extendLeft && art < target / 1.02f)
+            {
+                float stretch = target / art;
+                material.TextureRepeat = false;
+                material.Uv1Scale = new Vector3(stretch, 1, 1);
+                material.Uv1Offset = new Vector3(1 - stretch, 0, 0);
+            }
+            else if (Math.Abs(art / target - 1) > 0.02f)
             {
                 var scale = art > target ? new Vector2(target / art, 1) : new Vector2(1, art / target);
                 material.Uv1Scale = new Vector3(scale.X, scale.Y, 1);

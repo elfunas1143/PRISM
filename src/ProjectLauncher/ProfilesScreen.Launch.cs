@@ -8,6 +8,8 @@ public partial class ProfilesScreen
     private TimeSpan _sessionPoll = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DirectLaunchGrace = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan StoreLaunchGrace = TimeSpan.FromMinutes(3);
+    /// <summary>How long a store game may vanish between its first process and the real game before the session ends.</summary>
+    private static readonly TimeSpan StoreLaunchGap = TimeSpan.FromSeconds(45);
     private CancellationTokenSource? _sessionCancellation;
     private string _dataDirectory = "";
     private bool _gameRunning;
@@ -106,12 +108,13 @@ public partial class ProfilesScreen
         status.Text = T($"En juego: {game.Title}", $"Playing: {game.Title}");
         var lifetime = _sessionCancellation = new CancellationTokenSource();
         TimeSpan grace = result.Process is null ? StoreLaunchGrace : DirectLaunchGrace;
+        TimeSpan gap = result.Plan.StoreLaunch ? StoreLaunchGap : TimeSpan.Zero;
         _ = Task.Run(async () =>
         {
             SessionObservation? observed = null;
             try
             {
-                observed = await _database.Sessions.TrackAsync(session, result.Process, result.Plan.WatchFolder, grace, _sessionPoll, lifetime.Token);
+                observed = await _database.Sessions.TrackAsync(session, result.Process, result.Plan.WatchFolder, grace, _sessionPoll, lifetime.Token, gap: gap);
             }
             catch (Exception error)
             {

@@ -287,6 +287,42 @@ public sealed class ResourceStore
     /// The image shown for a resource. A disc without its own label (R7) uses the label of disc 1, as every disc did
     /// before each one could have its own.
     /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Width, int Height)?> ImageSizes = new();
+
+    /// <summary>
+    /// The pixel size of the image shown for a resource, read from its header (the first bytes only) and kept by file,
+    /// or null when it has none or the header cannot be read.
+    /// </summary>
+    public (int Width, int Height)? ImageSize(long gameId, ResourceKind kind)
+    {
+        if (FindPresentationSource(gameId, kind) is not { } source)
+            return null;
+        string path = Path.Combine(_objects, source.Hash);
+        return ImageSizes.GetOrAdd(source.Hash, _ =>
+        {
+            try
+            {
+                using var stream = PortableResourceEncoding.Open(path, source.Size);
+                var buffer = new byte[256 * 1024];
+                int length = 0;
+                while (length < buffer.Length)
+                {
+                    int read = stream.Read(buffer, length, buffer.Length - length);
+                    if (read == 0)
+                        break;
+                    length += read;
+                    if (MusicImageSize.Parse(buffer.AsSpan(0, length)) is { } early)
+                        return early;
+                }
+                return MusicImageSize.Parse(buffer.AsSpan(0, length));
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                return null;
+            }
+        });
+    }
+
     public PresentationSource? FindPresentationSource(long gameId, ResourceKind kind, int slot = 0)
     {
         using var connection = _database.Open();

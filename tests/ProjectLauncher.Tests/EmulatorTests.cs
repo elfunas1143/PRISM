@@ -23,7 +23,8 @@ public sealed class EmulatorTests : IDisposable
         Assert.All(RomPlatforms.Presets, preset =>
         {
             Assert.Equal(preset.Arguments, EmulatorStore.ValidateArguments(preset.Arguments));
-            Assert.Contains(rom, EmulatorStore.Expand(preset.Arguments, rom));
+            // The game reaches the emulator by its path, or by its set name (MAME).
+            Assert.Contains(EmulatorStore.Expand(preset.Arguments, rom), argument => argument.Contains("My Game (USA)"));
             Assert.All(preset.Platforms, platform => Assert.NotNull(RomPlatforms.Find(platform)));
         });
         Assert.Equal("BLES00001", RomPlatforms.Find("PlayStation 3")!.TitleFor(@"C:\Games\BLES00001\PS3_GAME\USRDIR\EBOOT.BIN"));

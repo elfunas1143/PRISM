@@ -40,7 +40,6 @@ public partial class ProfilesScreen
                 ("wii", "Celeste", "Wii", "", new GameDetails(Developer: "Maddy Makes Games", ReleaseYear: "2018", Genre: "Plataformas"), true, null),
                 ("wiiu", "Terraria", "Wii U", "", new GameDetails(Developer: "Re-Logic", ReleaseYear: "2016"), true, null),
                 ("gamecube", "Resident Evil 4", "GameCube", "", new GameDetails(DiscCount: "2", Developer: "Capcom", ReleaseYear: "2005"), true, null),
-                ("gamecube-jp", "Sekiro: Shadows Die Twice", "GameCube", "", new GameDetails(Region: "Japan", Developer: "FromSoftware", ReleaseYear: "2019"), true, null),
                 ("ps3", "Portal", "PlayStation 3", "", new GameDetails(Developer: "Valve", ReleaseYear: "2007"), true, null),
                 ("ps4", "Marvel's Spider-Man Remastered", "PlayStation 4", "", new GameDetails(Developer: "Insomniac Games", ReleaseYear: "2018",
                     Publisher: "Sony Interactive Entertainment", Genre: "Acción y aventura", Players: "1",
@@ -49,10 +48,8 @@ public partial class ProfilesScreen
                 ("ds", "Vampire Survivors", "Nintendo DS", "", new GameDetails(Developer: "poncle", ReleaseYear: "2022"), true, null),
                 ("3ds", "Terraria", "Nintendo 3DS", "", new GameDetails(Developer: "Re-Logic", ReleaseYear: "2016"), true, null),
                 ("switch", "Hades", "Nintendo Switch", "", new GameDetails(Developer: "Supergiant Games", ReleaseYear: "2020"), true, null),
-                ("switch-steelbook", "Hollow Knight", "Nintendo Switch", "SteelBook", new GameDetails(Developer: "Team Cherry", ReleaseYear: "2018"), true, null),
                 ("psp", "Dead Cells", "PSP", "", new GameDetails(Developer: "Motion Twin", ReleaseYear: "2018"), true, null),
                 ("vita", "Stardew Valley", "PlayStation Vita", "", new GameDetails(Developer: "ConcernedApe", ReleaseYear: "2018"), true, null),
-                ("steelbook", "ELDEN RING", "PlayStation 5", "SteelBook", new GameDetails(Developer: "FromSoftware", ReleaseYear: "2022"), true, null),
                 ("n64", "Cuphead", "Nintendo 64", "", new GameDetails(Developer: "Studio MDHR", ReleaseYear: "2017"), true, null),
                 ("pc-bigbox", "Half-Life 2", "Windows", "Big Box", new GameDetails(Developer: "Valve", ReleaseYear: "2004"), false, null),
                 ("code-card", "Balatro", "Windows", "", new GameDetails(Developer: "LocalThunk", ReleaseYear: "2024", Genre: "Cartas",
@@ -161,8 +158,6 @@ public partial class ProfilesScreen
             await Opened("wiiu", "wii-u");
             await Closed("gamecube", "gamecube");
             await Opened("gamecube", "gamecube", takeOut: 2, yaw: -6, pitch: 20);
-            await Closed("gamecube-jp", "gamecube-jp");
-            await Opened("gamecube-jp", "gamecube-jp");
             await Closed("ps3", "ps3");
             await Opened("ps3", "ps3");
             await Closed("ps4", "ps4", info: true);
@@ -175,14 +170,10 @@ public partial class ProfilesScreen
             await Opened("3ds", "3ds", takeOut: 1);
             await Closed("switch", "switch");
             await Opened("switch", "switch", takeOut: 1);
-            await Closed("switch-steelbook", "switch-steelbook");
-            await Opened("switch-steelbook", "switch-steelbook");
             await Closed("psp", "psp");
             await Opened("psp", "psp", takeOut: 1);
             await Closed("vita", "vita");
             await Opened("vita", "vita", takeOut: 1);
-            await Closed("steelbook", "steelbook");
-            await Opened("steelbook", "steelbook");
             await Closed("n64", "n64-box", yaw: -24, pitch: 12);
             await Opened("n64", "n64-box", takeOut: 1, yaw: -24, pitch: 18);
             await Closed("pc-bigbox", "pc-big-box-placeholder", info: true);

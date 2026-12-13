@@ -16,6 +16,12 @@ public sealed record LaunchPlan(LaunchAction Action, string Target, string? Work
     public bool Ready => Problem == LaunchProblem.None;
     /// <summary>Whether a running game can be observed to measure the session.</summary>
     public bool Observable => Action == LaunchAction.Play && (!UseShell || WatchFolder is not null);
+    /// <summary>
+    /// A store opens the game itself (Steam, Epic). The process Windows returns for the store link is only the store's
+    /// helper, which hands the link to the running store and ends at once: it is never the game, so only the game's
+    /// folder is observed (user's report, 2026-12-13: Steam sessions ended while the game was still opening).
+    /// </summary>
+    public bool StoreLaunch { get; init; }
 }
 
 public sealed record LaunchResult(LaunchPlan Plan, Process? Process, LaunchProblem Problem, string? TechnicalDetail = null)
@@ -48,13 +54,13 @@ public static class GameLauncher
                     : Failed(LaunchProblem.InvalidLink, game.Location);
             case GameSource.Steam when game.SteamAppId is { } app:
                 return game.Availability == GameAvailability.Installed
-                    ? new LaunchPlan(LaunchAction.Play, $"steam://rungameid/{app}", null, UseShell: true, WatchableFolder(game.InstallPath))
+                    ? new LaunchPlan(LaunchAction.Play, $"steam://rungameid/{app}", null, UseShell: true, WatchableFolder(game.InstallPath)) { StoreLaunch = true }
                     : new LaunchPlan(LaunchAction.Install, $"steam://install/{app}", null, UseShell: true, WatchFolder: null);
             case GameSource.Epic when game.EpicProductKey is { } product:
             {
                 string apps = "com.epicgames.launcher://apps/" + Uri.EscapeDataString(product);
                 return game.Availability == GameAvailability.Installed
-                    ? new LaunchPlan(LaunchAction.Play, apps + "?action=launch&silent=true", null, UseShell: true, WatchableFolder(game.InstallPath))
+                    ? new LaunchPlan(LaunchAction.Play, apps + "?action=launch&silent=true", null, UseShell: true, WatchableFolder(game.InstallPath)) { StoreLaunch = true }
                     : new LaunchPlan(LaunchAction.Install, apps + "?action=install", null, UseShell: true, WatchFolder: null);
             }
             case GameSource.Rom:
@@ -90,7 +96,13 @@ public static class GameLauncher
             start.WorkingDirectory = plan.WorkingDirectory;
         try
         {
-            return new LaunchResult(plan, Process.Start(start), LaunchProblem.None);
+            var process = Process.Start(start);
+            if (plan.StoreLaunch && process is not null)
+            {
+                process.Dispose();
+                process = null;
+            }
+            return new LaunchResult(plan, process, LaunchProblem.None);
         }
         catch (Win32Exception error)
         {

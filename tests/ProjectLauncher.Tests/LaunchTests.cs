@@ -132,6 +132,34 @@ public sealed class LaunchTests : IDisposable
     }
 
     [Fact]
+    public async Task StoreGamesKeepTheirSessionAcrossAGapBetweenProcesses()
+    {
+        // Steam and Epic: the store's helper process is never the game, and the game may close a first process and
+        // open the real one a while later.
+        var steam = GameLauncher.Plan(new GameEntry(1, GameSource.Steam, "steam://rungameid/10", "Store", "Windows", "")
+            { SteamAppId = 10, InstallPath = Folder("Steam store game") });
+        Assert.True(steam.StoreLaunch);
+        var (database, profile) = Library();
+        string folder = Folder("Gap game");
+        string game = Path.Combine(folder, "game.exe");
+        System.IO.File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), game);
+        database.Library.Import(new GameImport(GameSource.Windows, game, "Windows"));
+        long id = Assert.Single(database.Library.ListPage().Entries).Id;
+
+        long session = database.Sessions.Begin(profile, id, DateTimeOffset.UtcNow);
+        var tracking = database.Sessions.TrackAsync(session, null, folder, TimeSpan.FromSeconds(10), Poll, gap: TimeSpan.FromSeconds(3));
+        using (var launcher = StartQuiet(game, "/c", "ping", "-n", "2", "127.0.0.1"))
+            await launcher.WaitForExitAsync();
+        await Task.Delay(1000);
+        Assert.False(tracking.IsCompleted);
+        using (var real = StartQuiet(game, "/c", "ping", "-n", "3", "127.0.0.1"))
+            await real.WaitForExitAsync();
+        var observed = await tracking.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.NotNull(observed);
+        Assert.InRange(observed.Duration, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
     public async Task UnobservedLaunchesStayWithoutDuration()
     {
         var (database, profile) = Library();

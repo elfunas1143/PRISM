@@ -255,14 +255,12 @@ public partial class ProfilesScreen
                     ("ps3", "ps3-case", "PlayStation 3", "1", "USA", false, false),
                     ("ps4", "bluray-game", "PlayStation 4", "1", "USA", true, false),
                     ("ps5", "bluray-game", "PlayStation 5", "1", "USA", false, false),
-                    ("steelbook", "steelbook", "PlayStation 5", "1", "USA", false, false),
                     ("n64", "n64-box", "Nintendo 64", "1", "USA", true, false),
                     ("gamecube", "gamecube-case", "GameCube", "2", "USA", true, true),
-                    ("gamecube-jp", "gamecube-jp", "GameCube", "1", "Japan", false, false),
                     ("ds", "ds-case", "Nintendo DS", "1", "USA", true, false),
                     ("3ds", "3ds-case", "Nintendo 3DS", "1", "USA", false, false),
                     ("switch", "switch-case", "Nintendo Switch", "1", "USA", true, false),
-                    ("switch-steelbook", "switch-steelbook", "Nintendo Switch", "1", "USA", false, false),
+                    ("switch2", "switch-case", "Nintendo Switch 2", "1", "USA", false, false),
                     ("xbox", "dvd-case", "Xbox", "1", "USA", false, false),
                     ("xbox360", "dvd-case", "Xbox 360", "1", "USA", false, false),
                     ("xboxone", "bluray-game", "Xbox One", "1", "USA", false, false),
@@ -274,7 +272,18 @@ public partial class ProfilesScreen
                     ("pc-dvd", "dvd-case", "Windows", "1", "USA", false, false),
                     ("pc-jewel", "cd-jewel", "Windows", "1", "USA", false, false),
                     ("code-card", PhysicalFormats.CodeCardKey, "Windows", "", "USA", false, false),
-                    ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false)
+                    ("virtual-case", PhysicalFormats.VirtualCaseKey, "Amiga", "", "USA", false, false),
+                    ("nes", "nes-box", "NES", "1", "USA", false, false),
+                    ("snes", "snes-box", "Super Nintendo", "1", "USA", false, false),
+                    ("neogeo", "neogeo-box", "Neo Geo", "1", "USA", false, false),
+                    ("sms", "sms-case", "Sega Master System", "1", "USA", false, false),
+                    ("genesis", "genesis-case", "Sega Genesis", "1", "USA", false, false),
+                    ("saturn", "cd-jewel", "Sega Saturn", "1", "USA", false, false),
+                    ("dreamcast", "cd-jewel", "Dreamcast", "1", "USA", false, false),
+                    ("gb", "gameboy-box", "Game Boy", "1", "USA", false, false),
+                    ("gbc", "gameboy-box", "Game Boy Color", "1", "USA", false, false),
+                    ("gba", "gba-box", "Game Boy Advance", "1", "USA", false, false),
+                    ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
                 if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final")

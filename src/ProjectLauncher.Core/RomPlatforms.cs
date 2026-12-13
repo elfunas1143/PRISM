@@ -8,10 +8,15 @@ namespace ProjectLauncher.Core;
 public sealed record RomPlatform(string Name, IReadOnlyList<string> Extensions, IReadOnlyList<string> FileNames,
     IReadOnlyList<string> ContainerFolders)
 {
+    /// <summary>Files with the platform's extension that are not games, by name without extension (the Neo Geo BIOS).</summary>
+    public IReadOnlyList<string> Ignored { get; init; } = [];
+
     /// <summary>Whether this path is one of the platform's games.</summary>
     public bool Matches(string path)
     {
         string file = Path.GetFileName(path);
+        if (Ignored.Any(name => name.Equals(Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase)))
+            return false;
         if (FileNames.Any(name => name.Equals(file, StringComparison.OrdinalIgnoreCase)))
             return true;
         string extension = Path.GetExtension(file).TrimStart('.');
@@ -48,6 +53,7 @@ public sealed record EmulatorPreset(string Key, string Name, string Executable, 
 /// <summary>
 /// The consoles with a 3D case that a ROM import offers, and the main emulator profiles for them. PS5, Xbox One,
 /// Xbox Series and PS Vita have a case but no emulator that opens a game file, so they are left to «Other platform».
+/// Switch 2 shares the Switch file formats; its only emulator, Eden-NX2, is experimental.
 /// </summary>
 public static class RomPlatforms
 {
@@ -65,10 +71,22 @@ public static class RomPlatforms
         Files("Wii", "iso", "wbfs", "rvz", "gcz", "wia"),
         Files("Wii U", "wua", "wud", "wux"),
         Files("Nintendo Switch", "nsp", "xci"),
+        Files("Nintendo Switch 2", "nsp", "xci"),
         Files("Nintendo DS", "nds"),
         Files("Nintendo 3DS", "3ds", "cci", "cxi", "3dsx"),
         Files("Xbox", "iso"),
-        Files("Xbox 360", "iso", "zar")
+        Files("Xbox 360", "iso", "zar"),
+        Files("NES", "nes", "fds", "unf"),
+        Files("Super Nintendo", "sfc", "smc"),
+        Files("Neo Geo", "zip", "7z") with { Ignored = ["neogeo"] },
+        Files("Sega Master System", "sms"),
+        Files("Sega Genesis", "md", "gen", "smd", "bin"),
+        Files("Sega Saturn", "cue", "chd", "ccd"),
+        Files("Dreamcast", "gdi", "cdi", "chd"),
+        Files("Game Boy", "gb"),
+        Files("Game Boy Color", "gbc"),
+        Files("Game Boy Advance", "gba"),
+        Files("Sega Game Gear", "gg")
     ];
 
     // The arguments follow each emulator's own command line: full screen where it has the option, and the game path
@@ -88,8 +106,31 @@ public static class RomPlatforms
         new("melonds", "melonDS", "melonDS.exe", "-f \"{rom}\"", ["Nintendo DS"]),
         new("azahar", "Azahar", "azahar.exe", "\"{rom}\"", ["Nintendo 3DS"]),
         new("xemu", "xemu", "xemu.exe", "-full-screen -dvd_path \"{rom}\"", ["Xbox"]),
-        new("xenia", "Xenia Canary", "xenia_canary.exe", "--fullscreen=true \"{rom}\"", ["Xbox 360"])
+        new("xenia", "Xenia Canary", "xenia_canary.exe", "--fullscreen=true \"{rom}\"", ["Xbox 360"]),
+        // Switch 2: Eden-NX2 (2026-10), an experimental build of Eden with Eden's command line.
+        new("eden-nx2", "Eden-NX2", "eden.exe", "-f -g \"{rom}\"", ["Nintendo Switch 2"]),
+        // Retro consoles: the main standalone emulators, and RetroArch with the usual core for each console. RetroArch
+        // looks for the core in its own folder, which is the working folder of every emulator launch.
+        new("mesen", "Mesen", "Mesen.exe", "--fullscreen \"{rom}\"",
+            ["NES", "Super Nintendo", "Sega Master System", "Sega Game Gear", "Game Boy", "Game Boy Color", "Game Boy Advance"]),
+        new("snes9x", "Snes9x", "snes9x-x64.exe", "\"{rom}\"", ["Super Nintendo"]),
+        new("mgba", "mGBA", "mGBA.exe", "-f \"{rom}\"", ["Game Boy", "Game Boy Color", "Game Boy Advance"]),
+        new("blastem", "BlastEm", "blastem.exe", "-f \"{rom}\"", ["Sega Genesis"]),
+        new("mednafen", "Mednafen", "mednafen.exe", "-video.fs 1 \"{rom}\"", ["Sega Saturn"]),
+        new("flycast", "Flycast", "flycast.exe", "\"{rom}\"", ["Dreamcast"]),
+        new("mame", "MAME", "mame.exe", "-rompath \"{romdir};roms\" {romname}", ["Neo Geo"]),
+        RetroArch("nestopia", "Nestopia", ["NES"]),
+        RetroArch("snes9x", "Snes9x", ["Super Nintendo"]),
+        RetroArch("fbneo", "FinalBurn Neo", ["Neo Geo"]),
+        RetroArch("genesis_plus_gx", "Genesis Plus GX", ["Sega Genesis", "Sega Master System", "Sega Game Gear"]),
+        RetroArch("mednafen_saturn", "Beetle Saturn", ["Sega Saturn"]),
+        RetroArch("flycast", "Flycast", ["Dreamcast"]),
+        RetroArch("gambatte", "Gambatte", ["Game Boy", "Game Boy Color"]),
+        RetroArch("mgba", "mGBA", ["Game Boy Advance"])
     ];
+
+    private static EmulatorPreset RetroArch(string core, string name, IReadOnlyList<string> platforms) =>
+        new("retroarch-" + core.Replace('_', '-'), $"RetroArch ({name})", "retroarch.exe", $"-f -L \"cores\\{core}_libretro.dll\" \"{{rom}}\"", platforms);
 
     /// <summary>The platform with this name, compared like the library compares platforms.</summary>
     public static RomPlatform? Find(string name)

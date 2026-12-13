@@ -127,7 +127,8 @@ public partial class ProfilesScreen
             var template = virtualCase ? PackageTemplate("virtual-case") : null;
             var shellColour = template?.Main ?? new Color("#" + look.Shell);
             var shell = ShellMaterial(shellColour, look.Kind, contrast);
-            var tray = ShellMaterial(new Color("#" + look.Tray), look.Kind == ShellKind.Clear ? ShellKind.Clear : ShellKind.Opaque, contrast);
+            // The tray is always solid plastic: a clear case (PSP) shows a grey inside, not the room behind it (2026-12-13).
+            var tray = ShellMaterial(new Color("#" + look.Tray), ShellKind.Opaque, contrast);
             var moulding = ShellMaterial(new Color("#" + look.Tray).Darkened(0.12f), ShellKind.Opaque, contrast);
             float half = size.Z / 2;
             // Square corners (user's decision, 2026-12-12): the prints are rectangles and must sit flush with the shell, with
@@ -181,6 +182,12 @@ public partial class ProfilesScreen
             if (!metal)
                 Sleeve(hinge, "FrontSleeve", printed, new Vector3(size.X / 2, 0, half + 0.0008f), Vector3.Zero);
             Face(hinge, "Interior", ResourceKind.Interior, face * 0.92f, new Vector3(size.X / 2, 0, half - CaseWall - 0.0004f), new Vector3(0, 180, 0));
+            if (look.Kind == ShellKind.Clear)
+            {
+                // The inside of a clear lid is lined in the tray's grey, so the open case does not show through.
+                using var lining = new QuadMesh { Size = face - new Vector2(CaseWall, CaseWall) * 2 };
+                AddPart(hinge, "CaseCoverLining", lining, tray, new Vector3(size.X / 2, 0, half - CaseWall - 0.0002f), new Vector3(0, 180, 0));
+            }
             // Two clips at the outer corners of the cover hold the manual by its edge.
             float lidInner = half - CaseWall;
             foreach (float sign in new[] { -1f, 1f })
@@ -217,7 +224,7 @@ public partial class ProfilesScreen
                 {
                     "ds-case" => -0.12f,
                     "3ds-case" => 0.08f,
-                    "switch-case" or "switch-steelbook" => 0.16f,
+                    "switch-case" => 0.16f,
                     "vita-case" => 0.18f,
                     _ => 0.03f
                 };
@@ -310,8 +317,20 @@ public partial class ProfilesScreen
             float bookletTop = half - CaseWall - 0.0003f;
             var coverSize = new Vector2(size.X - CaseWall * 2 - 0.6f * Millimetre, size.Y - CaseWall * 2 - 1 * Millimetre);
             var sheet = new Vector3(size.X / 2, 0, bookletTop);
-            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, coverSize, sheet, Vector3.Zero))
+            // A square insert scan stays whole against the open edge; its spine-side edge carries over the hinge strip.
+            if (!Face(hinge, "FrontCover", ResourceKind.FrontCover, coverSize, sheet, Vector3.Zero, extendLeft: true))
                 FrontPlaceholder(hinge, coverSize, sheet);
+            else if (FindArt(ResourceKind.FrontCover)?.GetSize() is { X: > 0, Y: > 0 } pixels && pixels.X / pixels.Y < coverSize.X / coverSize.Y / 1.02f)
+            {
+                // The carried-over edge reads as the shade of the hinge strip, not as part of the print.
+                float shadeWidth = coverSize.X - coverSize.Y * pixels.X / pixels.Y;
+                using var shade = new QuadMesh { Size = new Vector2(shadeWidth, coverSize.Y) };
+                AddPart(hinge, "HingeStripShade", shade, new StandardMaterial3D
+                {
+                    AlbedoColor = new Color(0.03f, 0.03f, 0.04f, contrast ? 1 : 0.55f), Roughness = 0.35f,
+                    Transparency = contrast ? BaseMaterial3D.TransparencyEnum.Disabled : BaseMaterial3D.TransparencyEnum.Alpha
+                }, sheet + new Vector3(-coverSize.X / 2 + shadeWidth / 2, 0, 0.0002f));
+            }
             if (!Face(hinge, "Interior", ResourceKind.Interior, coverSize, sheet - new Vector3(0, 0, 0.0016f), new Vector3(0, 180, 0)))
             {
                 using var paper = new QuadMesh { Size = coverSize };
@@ -499,6 +518,8 @@ public partial class ProfilesScreen
             // The media stand on the floor of the slot: deep for a cartridge, level with the insert for discs. Each rises
             // straight up out of its slot, clear of the open flap, before it goes to the centre.
             float slotFloor = insertY + insertHeight / 2 - (format.Media == PhysicalMedia.Disc ? 0 : insertHeight * 0.4f);
+            // A tall cartridge (NES) sinks deeper so that it never rises above the closed box (2026-12-13).
+            slotFloor = Math.Max(-size.Y / 2 + wall, Math.Min(slotFloor, size.Y / 2 - wall * 2 - mediumHeight - 1.5f * Millimetre));
             float lift = size.Y / 2 + mediumHeight / 2 + 0.2f;
             for (int index = 0; index < assignment.MediaCount; index++)
             {
@@ -653,15 +674,62 @@ public partial class ProfilesScreen
 
         // A cartridge or game card in the outline of the real one: the N64's curved roof
         // (https://commons.wikimedia.org/wiki/File:N64-Game-Cartridge.jpg), the DS and 3DS cards with their cut corner and the
-        // 3DS tab, the upright Switch card with its top ridge, the small Vita card.
+        // 3DS tab, the upright Switch card with its top ridge, the small Vita card. The retro cartridges (2026-12-13): the NES
+        // block with its open connector end and ribbed back, the Super Nintendo with its narrower foot, the Neo Geo slab, the
+        // Master System and Game Gear with their angled foot, the Genesis with its sloped shoulders and top grip, and the Game Boy
+        // and Game Boy Advance carts with their grip ridges (the Advance one with its rounded top).
         void BuildCartridge(Node3D holder, PhysicalFormat format, Texture2D? art)
         {
             var size = new Vector3(format.MediaWidth, format.MediaHeight, format.MediaDepth) * Millimetre;
             float w = size.X / 2, h = size.Y / 2;
             string key = format.Key;
             bool n64 = key == "n64-box", ds = key is "ds-case" or "3ds-case", nx = key.StartsWith("switch", StringComparison.Ordinal);
+            bool console = key is "nes-box" or "snes-box" or "neogeo-box" or "sms-case" or "genesis-case";
+            bool handheld = key is "gameboy-box" or "gba-box" or "gamegear-box";
+            // An outline from its four corners, counter-clockwise from the bottom left: a positive size rounds the corner,
+            // a negative one cuts it straight.
+            List<Vector2> Corners(float bottomLeft, float bottomRight, float topRight, float topLeft)
+            {
+                var points = new List<Vector2>();
+                void Corner(Vector2 at, float size, float from)
+                {
+                    float r = Math.Abs(size) * Millimetre;
+                    var inward = new Vector2(at.X > 0 ? -r : r, at.Y > 0 ? -r : r);
+                    if (size > 0)
+                        points.AddRange(Arc(at + inward, new Vector2(r, r), from, from + Mathf.Pi / 2, 6));
+                    else if (size < 0)
+                        points.AddRange(at.X * at.Y > 0 ? [at + new Vector2(0, inward.Y), at + new Vector2(inward.X, 0)] : [at + new Vector2(inward.X, 0), at + new Vector2(0, inward.Y)]);
+                    else
+                        points.Add(at);
+                }
+                Corner(new Vector2(-w, -h), bottomLeft, Mathf.Pi);
+                Corner(new Vector2(w, -h), bottomRight, -Mathf.Pi / 2);
+                Corner(new Vector2(w, h), topRight, 0);
+                Corner(new Vector2(-w, h), topLeft, Mathf.Pi / 2);
+                return points;
+            }
             List<Vector2> outline;
-            if (n64)
+            if (key == "snes-box")
+            {
+                // The foot that goes into the console is narrower than the body, with a step on each side.
+                float foot = w - 5 * Millimetre, step = -h + size.Y * 0.3f, r = 1.5f * Millimetre;
+                outline = [new(-foot, -h), new(foot, -h), new(foot, step), new(w, step + r)];
+                outline.AddRange(Arc(new Vector2(w - 6 * Millimetre, h - 6 * Millimetre), new Vector2(6, 6) * Millimetre, 0, Mathf.Pi / 2, 8));
+                outline.AddRange(Arc(new Vector2(-w + 6 * Millimetre, h - 6 * Millimetre), new Vector2(6, 6) * Millimetre, Mathf.Pi / 2, Mathf.Pi, 8));
+                outline.AddRange([new(-w, step + r), new(-foot, step)]);
+            }
+            else if (console || handheld)
+                outline = key switch
+                {
+                    "nes-box" => Corners(-2, -2, 1, 1),
+                    "neogeo-box" => Corners(2, 2, 3, 3),
+                    "sms-case" => Corners(-6, -6, 1.5f, 1.5f),
+                    "genesis-case" => Corners(-3, -3, -9, -9),
+                    "gba-box" => Corners(1, 1, 5, 5),
+                    "gamegear-box" => Corners(-4, -4, 2, 2),
+                    _ => Corners(1, 1, 1, 1)
+                };
+            else if (n64)
             {
                 float chamfer = 3 * Millimetre, shoulder = -h + size.Y * 0.55f;
                 outline = [new(w - chamfer, -h), new(w, -h + chamfer)];
@@ -680,8 +748,21 @@ public partial class ProfilesScreen
             float front = size.Z / 2;
             var recess = PlainMaterial(new Color("#" + look.Medium).Darkened(0.18f), 0.6f);
 
-            var labelSize = n64 ? new Vector2(size.X * 0.74f, size.Y * 0.5f) : nx ? new Vector2(size.X * 0.86f, size.Y * 0.62f) : new Vector2(size.X * 0.8f, size.Y * 0.64f);
-            var labelAt = new Vector3(0, n64 ? -size.Y * 0.04f : nx ? -size.Y * 0.08f : size.Y * 0.06f, front + 0.0004f);
+            var (labelSize, labelY) = key switch
+            {
+                _ when n64 => (new Vector2(size.X * 0.74f, size.Y * 0.5f), -size.Y * 0.04f),
+                _ when nx => (new Vector2(size.X * 0.86f, size.Y * 0.62f), -size.Y * 0.08f),
+                "nes-box" => (new Vector2(size.X * 0.82f, size.Y * 0.5f), size.Y * 0.2f),
+                "snes-box" => (new Vector2(size.X * 0.76f, size.Y * 0.5f), size.Y * 0.12f),
+                "neogeo-box" => (new Vector2(size.X * 0.86f, size.Y * 0.62f), size.Y * 0.1f),
+                "sms-case" => (new Vector2(size.X * 0.8f, size.Y * 0.56f), size.Y * 0.12f),
+                "genesis-case" => (new Vector2(size.X * 0.8f, size.Y * 0.5f), size.Y * 0.02f),
+                "gameboy-box" => (new Vector2(size.X * 0.8f, size.Y * 0.56f), -size.Y * 0.06f),
+                "gba-box" => (new Vector2(size.X * 0.8f, size.Y * 0.56f), size.Y * 0.02f),
+                "gamegear-box" => (new Vector2(size.X * 0.8f, size.Y * 0.56f), -size.Y * 0.02f),
+                _ => (new Vector2(size.X * 0.8f, size.Y * 0.64f), size.Y * 0.06f)
+            };
+            var labelAt = new Vector3(0, labelY, front + 0.0004f);
             // The label sits in a moulded recess slightly larger than itself.
             using (var bed = new QuadMesh { Size = labelSize + new Vector2(1.6f, 1.6f) * Millimetre })
                 AddPart(holder, "CartridgeLabelRecess", bed, recess, labelAt - new Vector3(0, 0, 0.0002f));
@@ -706,6 +787,50 @@ public partial class ProfilesScreen
                 using (var pins = new QuadMesh { Size = new Vector2(size.X * 0.74f, size.Z * 0.36f) })
                     AddPart(holder, "CartridgeContacts", pins, gold, new Vector3(0, -h - 0.15f * Millimetre, 0), new Vector3(90, 0, 0));
                 return;
+            }
+            // Grip ridges moulded across a face: <paramref name="count"/> lines from <paramref name="top"/> downwards.
+            void Ridges(string name, int count, float width, float top, float pitch, float z)
+            {
+                for (int index = 0; index < count; index++)
+                {
+                    using var mesh = new BoxMesh { Size = new Vector3(width, Math.Min(1.2f * Millimetre, pitch * 0.5f), 0.6f * Millimetre) };
+                    AddPart(holder, name, mesh, recess, new Vector3(0, top - index * pitch, z));
+                }
+            }
+            if (console)
+            {
+                switch (key)
+                {
+                    case "nes-box":
+                        // The ribbed lower back and the step across the front under the label.
+                        Ridges("CartridgeRidge", 9, size.X * 0.7f, -h + size.Y * 0.4f, 3 * Millimetre, -front);
+                        using (var step = new BoxMesh { Size = new Vector3(size.X * 0.92f, 1 * Millimetre, 0.6f * Millimetre) })
+                            AddPart(holder, "CartridgeStep", step, recess, new Vector3(0, -h + size.Y * 0.38f, front));
+                        break;
+                    case "genesis-case":
+                    case "neogeo-box":
+                        Ridges("CartridgeRidge", 6, size.X * 0.5f, h - 3 * Millimetre, 2.4f * Millimetre, front + 0.3f * Millimetre);
+                        break;
+                    case "snes-box":
+                        Ridges("CartridgeRidge", 5, size.X * 0.6f, h - 4 * Millimetre, 2.2f * Millimetre, -front);
+                        break;
+                    default:
+                        Ridges("CartridgeRidge", 4, size.X * 0.6f, -h + size.Y * 0.2f, 2.4f * Millimetre, front + 0.3f * Millimetre);
+                        break;
+                }
+                // The connector end at the bottom: a dark opening with the board's gold edge inside.
+                using (var mouth = new BoxMesh { Size = new Vector3(size.X * (key == "snes-box" ? 0.62f : 0.82f), 0.6f * Millimetre, size.Z * 0.56f) })
+                    AddPart(holder, "CartridgeConnector", mouth, PlainMaterial(new Color("1d1f23"), 0.7f), new Vector3(0, -h + 0.2f * Millimetre, 0));
+                using (var pins = new QuadMesh { Size = new Vector2(size.X * (key == "snes-box" ? 0.56f : 0.74f), size.Z * 0.2f) })
+                    AddPart(holder, "CartridgeContacts", pins, gold, new Vector3(0, -h - 0.15f * Millimetre, 0), new Vector3(90, 0, 0));
+                return;
+            }
+            if (handheld)
+            {
+                // The grip ridges across the top of the front and the arrow that shows which way it goes in.
+                Ridges("CartridgeRidge", key == "gba-box" ? 2 : 4, size.X * 0.7f, h - 2 * Millimetre, 1.4f * Millimetre, front + 0.3f * Millimetre);
+                var arrow = new[] { new Vector2(-1.4f, 0.7f), new Vector2(0, -0.7f), new Vector2(1.4f, 0.7f) }.Select(point => point * Millimetre).Reverse().ToArray();
+                AddPart(holder, "CartridgeArrow", Prism(arrow, 0.2f * Millimetre), recess, new Vector3(0, -h + 2.4f * Millimetre, front + 0.0002f));
             }
             if (nx)
             {
@@ -912,13 +1037,13 @@ public partial class ProfilesScreen
         }
 
         // Surfaces without artwork stay empty, as the physical object would without its insert.
-        bool Face(Node3D parent, string name, ResourceKind kind, Vector2 faceSize, Vector3 position, Vector3 rotation)
+        bool Face(Node3D parent, string name, ResourceKind kind, Vector2 faceSize, Vector3 position, Vector3 rotation, bool extendLeft = false)
         {
             if (FindArt(kind) is not { } texture)
                 return false;
             using var mesh = new QuadMesh { Size = faceSize };
             // The artwork keeps its proportions: it is cropped to the surface, never stretched (R4.2).
-            AddPart(parent, name, mesh, PrintMaterial(texture, fit: faceSize), position, rotation);
+            AddPart(parent, name, mesh, PrintMaterial(texture, fit: faceSize, extendLeft: extendLeft), position, rotation);
             return true;
         }
     }

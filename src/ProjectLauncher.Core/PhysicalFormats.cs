@@ -78,9 +78,6 @@ public sealed class PhysicalFormats
         new("gamecube-case", "Caja de GameCube", "GameCube case", PhysicalTemplate.HingedCase, 135, 190, 14, PhysicalMedia.Disc, 80, 80, 1.2f, 2,
             DimensionSource.Approximate, KeepCase + ": sin medida para América y Europa; se toma la caja de tamaño completo",
             KeepCase + ": no size for America and Europe; the full-size case is used"),
-        new("gamecube-jp", "Caja japonesa de GameCube", "Japanese GameCube case", PhysicalTemplate.HingedCase, 107, 149, 17, PhysicalMedia.Disc, 80, 80, 1.2f, 1,
-            DimensionSource.Verified, KeepCase + ": GameCube, Japón, 149 × 107 × 17 mm",
-            KeepCase + ": GameCube, Japan, 149 × 107 × 17 mm"),
         new("bluray-game", "Caja de Blu-ray de consola", "Console Blu-ray case", PhysicalTemplate.HingedCase, 135, 171.5f, 13, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
             DimensionSource.Approximate, KeepCase + ": Blu-ray de vídeo 171,5 × 135 × 13 mm; sin medida propia de PS4, PS5 ni Xbox",
             KeepCase + ": Blu-ray video 171.5 × 135 × 13 mm; no own size for PS4, PS5 or Xbox"),
@@ -96,24 +93,44 @@ public sealed class PhysicalFormats
         new("switch-case", "Caja de Switch", "Switch case", PhysicalTemplate.HingedCase, 104, 170, 10, PhysicalMedia.Cartridge, 21, 31, 3.3f, 1,
             DimensionSource.Verified, KeepCase + ": Nintendo Switch, 170 × 104 × 10 mm",
             KeepCase + ": Nintendo Switch, 170 × 104 × 10 mm"),
-        new("switch-steelbook", "SteelBook de Switch", "Switch SteelBook", PhysicalTemplate.HingedCase, 105, 170, 12, PhysicalMedia.Cartridge, 21, 31, 3.3f, 1,
-            DimensionSource.Approximate, "Estimación a partir de la caja de Switch; https://steelbook.com/releases/steelbook-switch/ no publica medidas",
-            "Estimated from the Switch case; https://steelbook.com/releases/steelbook-switch/ gives no size"),
         new("psp-case", "Caja de PSP", "PSP case", PhysicalTemplate.HingedCase, 99, 168, 14, PhysicalMedia.Umd, 64, 65, 4.2f, 1,
             DimensionSource.Verified, KeepCase + ": PlayStation Portable, 168 × 99 × 14 mm; UMD de unos 64 mm (https://en.wikipedia.org/wiki/Universal_Media_Disc)",
             KeepCase + ": PlayStation Portable, 168 × 99 × 14 mm; UMD about 64 mm (https://en.wikipedia.org/wiki/Universal_Media_Disc)"),
         new("vita-case", "Caja de PS Vita", "PS Vita case", PhysicalTemplate.HingedCase, 105, 135, 12, PhysicalMedia.Cartridge, 22, 30, 1.6f, 1,
             DimensionSource.Verified, KeepCase + ": PlayStation Vita, 135 × 105 × 12 mm; tarjeta estimada",
             KeepCase + ": PlayStation Vita, 135 × 105 × 12 mm; estimated card"),
-        new("steelbook", "SteelBook de disco", "Disc SteelBook", PhysicalTemplate.HingedCase, 136, 171, 15, PhysicalMedia.Disc, 120, 120, 1.2f, 2,
-            DimensionSource.Approximate, "Estimación a partir de la caja Blu-ray (" + KeepCase + "); https://steelbook.com/faq/ no publica medidas",
-            "Estimated from the Blu-ray case (" + KeepCase + "); https://steelbook.com/faq/ gives no size"),
         new("n64-box", "Caja de cartón de N64", "N64 cardboard box", PhysicalTemplate.CardboardBox, 180, 128, 36, PhysicalMedia.Cartridge, 117, 89, 20, 1,
             DimensionSource.Approximate, "Caja estimada; cartucho 117 × 89 × 20 mm según https://www.ifixit.com/Device/Nintendo_64_Cartridges",
             "Estimated box; 117 × 89 × 20 mm cartridge per https://www.ifixit.com/Device/Nintendo_64_Cartridges"),
         new("pc-bigbox", "Big Box de PC", "PC big box", PhysicalTemplate.CardboardBox, 180, 225, 55, PhysicalMedia.Disc, 120, 120, 1.2f, 4,
             DimensionSource.Approximate, "Estimación; el tamaño varía según el editor: usar medidas personalizadas",
             "Estimate; the size varies by publisher: use custom dimensions"),
+        // Retro consoles (user's request, 2026-12-13). Their sizes are estimates from photographs of common releases, not
+        // measured units: cardboard boxes also take the proportions of the front cover the game has (see AssignMany).
+        new("nes-box", "Caja de cartón de NES", "NES cardboard box", PhysicalTemplate.CardboardBox, 127, 178, 28, PhysicalMedia.Cartridge, 120, 133, 17, 1,
+            DimensionSource.Approximate, "Estimación de la caja norteamericana; cartucho de unos 120 × 133 × 17 mm",
+            "Estimate of the North American box; cartridge about 120 × 133 × 17 mm"),
+        new("snes-box", "Caja de cartón de Super Nintendo", "Super Nintendo cardboard box", PhysicalTemplate.CardboardBox, 182, 128, 38, PhysicalMedia.Cartridge, 120, 86, 20, 1,
+            DimensionSource.Approximate, "Estimación de la caja norteamericana, horizontal como la de N64; cartucho de unos 120 × 86 × 20 mm",
+            "Estimate of the North American box, landscape like the N64 one; cartridge about 120 × 86 × 20 mm"),
+        new("neogeo-box", "Caja de Neo Geo AES", "Neo Geo AES box", PhysicalTemplate.CardboardBox, 230, 300, 50, PhysicalMedia.Cartridge, 210, 145, 31, 1,
+            DimensionSource.Approximate, "Estimación de la caja grande de AES; cartucho de unos 210 × 145 × 31 mm",
+            "Estimate of the large AES box; cartridge about 210 × 145 × 31 mm"),
+        new("sms-case", "Caja de Master System", "Master System case", PhysicalTemplate.HingedCase, 133, 190, 22, PhysicalMedia.Cartridge, 107, 80, 16, 1,
+            DimensionSource.Approximate, "Estimación de la caja de plástico occidental; cartucho de unos 107 × 80 × 16 mm",
+            "Estimate of the western plastic case; cartridge about 107 × 80 × 16 mm"),
+        new("genesis-case", "Caja de Genesis / Mega Drive", "Genesis / Mega Drive case", PhysicalTemplate.HingedCase, 137, 197, 25, PhysicalMedia.Cartridge, 110, 135, 18, 1,
+            DimensionSource.Approximate, "Estimación de la caja de plástico norteamericana; cartucho de unos 110 × 135 × 18 mm",
+            "Estimate of the North American plastic case; cartridge about 110 × 135 × 18 mm"),
+        new("gameboy-box", "Caja de cartón de Game Boy", "Game Boy cardboard box", PhysicalTemplate.CardboardBox, 115, 127, 28, PhysicalMedia.Cartridge, 57, 65, 8, 1,
+            DimensionSource.Approximate, "Estimación de la caja de Game Boy y Game Boy Color; cartucho de 57 × 65 × 8 mm",
+            "Estimate of the Game Boy and Game Boy Color box; 57 × 65 × 8 mm cartridge"),
+        new("gba-box", "Caja de cartón de Game Boy Advance", "Game Boy Advance cardboard box", PhysicalTemplate.CardboardBox, 122, 122, 25, PhysicalMedia.Cartridge, 57, 35, 8, 1,
+            DimensionSource.Approximate, "Estimación de la caja de Game Boy Advance; cartucho de 57 × 35 × 8 mm",
+            "Estimate of the Game Boy Advance box; 57 × 35 × 8 mm cartridge"),
+        new("gamegear-box", "Caja de cartón de Game Gear", "Game Gear cardboard box", PhysicalTemplate.CardboardBox, 115, 150, 25, PhysicalMedia.Cartridge, 68, 55, 9, 1,
+            DimensionSource.Approximate, "Estimación de la caja de Game Gear; cartucho de unos 68 × 55 × 9 mm",
+            "Estimate of the Game Gear box; cartridge about 68 × 55 × 9 mm"),
         new(CodeCardKey, "Folleto digital", "Digital booklet", PhysicalTemplate.CodeCard, 100, 150, 1.2f, PhysicalMedia.None, 0, 0, 0, 0,
             DimensionSource.Design, Design, Design),
         new(VirtualCaseKey, "Caja virtual", "Virtual case", PhysicalTemplate.VirtualCase, 135, 170, 12, PhysicalMedia.None, 0, 0, 0, 0,
@@ -124,17 +141,28 @@ public sealed class PhysicalFormats
     // never from the name alone: PS3 keeps its own case; PS4, PS5 and Xbox One share the console Blu-ray case.
     private static readonly (string Format, string[] Platforms)[] Proposals =
     [
-        ("cd-jewel", ["playstation", "ps1", "psx", "psone", "playstation1", "sonyplaystation"]),
+        // Saturn and Dreamcast games came in CD jewel cases (Japan, and Dreamcast in America too): they share it.
+        ("cd-jewel", ["playstation", "ps1", "psx", "psone", "playstation1", "sonyplaystation", "segasaturn", "saturn",
+            "dreamcast", "segadreamcast", "dc"]),
         ("dvd-case", ["playstation2", "ps2", "xbox", "xbox360", "wii", "wiiu"]),
         ("gamecube-case", ["gamecube", "nintendogamecube", "ngc", "gc"]),
         ("ps3-case", ["playstation3", "ps3"]),
         ("bluray-game", ["playstation4", "ps4", "playstation5", "ps5", "xboxone", "xboxseriesx", "xboxseriess", "xboxseriesxs", "xboxseries"]),
         ("ds-case", ["nintendods", "ds", "nds"]),
         ("3ds-case", ["nintendo3ds", "3ds", "new3ds", "newnintendo3ds"]),
-        ("switch-case", ["nintendoswitch", "switch"]),
+        // Switch 2 cases have the size of the Switch ones (user's decision, 2026-12-13): the colour tells them apart.
+        ("switch-case", ["nintendoswitch", "switch", "nintendoswitch2", "switch2", "ns2"]),
         ("n64-box", ["nintendo64", "n64"]),
         ("psp-case", ["playstationportable", "psp", "sonypsp"]),
-        ("vita-case", ["playstationvita", "psvita", "vita", "sonyplaystationvita"])
+        ("vita-case", ["playstationvita", "psvita", "vita", "sonyplaystationvita"]),
+        ("nes-box", ["nes", "nintendoentertainmentsystem", "nintendones", "famicom", "familycomputer"]),
+        ("snes-box", ["supernintendo", "snes", "superfamicom", "supernes", "supernintendoentertainmentsystem", "nintendosupernintendo"]),
+        ("neogeo-box", ["neogeo", "neogeoaes", "snkneogeo", "neogeomvs", "aes"]),
+        ("sms-case", ["segamastersystem", "mastersystem", "sms", "markiii", "segamarkiii"]),
+        ("genesis-case", ["segagenesis", "genesis", "megadrive", "segamegadrive", "md"]),
+        ("gameboy-box", ["gameboy", "nintendogameboy", "gb", "gameboycolor", "nintendogameboycolor", "gbc"]),
+        ("gba-box", ["gameboyadvance", "nintendogameboyadvance", "gba"]),
+        ("gamegear-box", ["segagamegear", "gamegear", "gg"])
     ];
 
     private readonly LauncherDatabase _database;
@@ -186,11 +214,22 @@ public sealed class PhysicalFormats
     {
         RetiredPalJewel or RetiredLongBox => discs > 1 ? "cd-jewel-multi" : "cd-jewel",
         RetiredEuropeanDs => "ds-case",
+        RetiredJapaneseGameCube => "gamecube-case",
+        RetiredSwitchSteelBook => "switch-case",
         _ => key
     };
 
     /// <summary>The European DS case, retired in R4.2: only 5 mm thicker and clear, it shares the DS case (NTSC first).</summary>
     public const string RetiredEuropeanDs = "ds-eu";
+
+    /// <summary>
+    /// Retired at the user's request (2026-12-13): the Japanese GameCube case, the Switch SteelBook and the disc SteelBook.
+    /// The first two return to their console's case; a disc SteelBook, whose console the key does not name, is no
+    /// longer a format and the game returns to its automatic proposal.
+    /// </summary>
+    public const string RetiredJapaneseGameCube = "gamecube-jp";
+    public const string RetiredSwitchSteelBook = "switch-steelbook";
+    public const string RetiredDiscSteelBook = "steelbook";
 
     /// <summary>The PlayStation long box, retired at the user's request (2026-12-12): its games take the jewel case.</summary>
     public const string RetiredLongBox = "ps1-longbox";
@@ -216,16 +255,9 @@ public sealed class PhysicalFormats
             return Find(pcDefault == PcPresentation.BigBox ? "pc-bigbox" : CodeCardKey)!;
         }
         if (game.Source != GameSource.Rom) return Find(CodeCardKey)!;
-        string region = Key(details.Region);
         var key = Proposals.FirstOrDefault(entry => entry.Platforms.Contains(platform)).Format ?? VirtualCaseKey;
-        if (edition.Contains("steelbook") && key == "switch-case") key = "switch-steelbook";
-        else if (edition.Contains("steelbook") && Find(key)?.Media == PhysicalMedia.Disc) key = "steelbook";
-        else if (key == "cd-jewel")
-        {
-            // R4.2: one jewel model for every region; the region stays in the metadata, only the model is shared.
-            if (DiscCount(details) > 1) key = "cd-jewel-multi";
-        }
-        else if (key == "gamecube-case" && region is "japan" or "japon" or "jp" or "ntscj") key = "gamecube-jp";
+        // R4.2: one jewel model for every region; the region stays in the metadata, only the model is shared.
+        if (key == "cd-jewel" && DiscCount(details) > 1) key = "cd-jewel-multi";
         return Find(key)!;
     }
 
@@ -282,6 +314,8 @@ public sealed class PhysicalFormats
             var (key, dimensions) = chosen.GetValueOrDefault(game.Id);
             var manual = key is null ? null : Find(Current(key, DiscCount(info)));
             var format = manual ?? proposed;
+            if (dimensions is null && Adapts(format) && _database.Resources.ImageSize(game.Id, ResourceKind.FrontCover) is { Width: > 0, Height: > 0 } cover)
+                format = FitToCover(format, cover.Width / (float)cover.Height);
             if (dimensions is not null)
                 format = format with { Width = dimensions.Width, Height = dimensions.Height, Depth = dimensions.Depth,
                     DimensionSource = DimensionSource.Custom, SourceSpanish = "Usuario", SourceEnglish = "User" };
@@ -292,6 +326,31 @@ public sealed class PhysicalFormats
             };
         }
         return result;
+    }
+
+    /// <summary>
+    /// Formats whose real size varies, so they take the proportions of the game's front cover instead of cropping it
+    /// (user's request, 2026-12-13): the PC big box (its size depends on the publisher), the digital booklet and the
+    /// cardboard boxes of the consoles, whose sizes are estimates. Moulded cases keep their real size.
+    /// </summary>
+    public static bool Adapts(PhysicalFormat format) =>
+        format.Template is PhysicalTemplate.CardboardBox or PhysicalTemplate.CodeCard && format.DimensionSource != DimensionSource.Custom;
+
+    /// <summary>
+    /// The format with the width that gives the front the cover's proportions (width over height), keeping its height.
+    /// A console box stays within a quarter of its own proportions and never gets narrower than what it holds; the
+    /// PC formats follow any portrait cover up to a square booklet or a wide big box.
+    /// </summary>
+    public static PhysicalFormat FitToCover(PhysicalFormat format, float aspect)
+    {
+        float nominal = format.Width / format.Height;
+        bool pc = format.Key is "pc-bigbox" or CodeCardKey;
+        float wanted = pc ? Math.Clamp(aspect, 0.5f, format.Key == CodeCardKey ? 1f : 1.5f)
+            : Math.Clamp(aspect, nominal * 0.8f, nominal * 1.25f);
+        float width = format.Height * wanted;
+        if (format.Media != PhysicalMedia.None)
+            width = Math.Max(width, format.MediaWidth + 6);
+        return Math.Abs(width / format.Width - 1) <= 0.02f ? format : format with { Width = MathF.Round(width, 1) };
     }
 
     /// <summary>Stores the user's format for a game, or returns it to the automatic proposal with null.</summary>

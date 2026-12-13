@@ -31,6 +31,22 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("cd-jewel", Proposed("psx", "1"));
         Assert.Equal("n64-box", Proposed("Nintendo 64"));
         Assert.Equal("switch-case", Proposed("Nintendo Switch"));
+        // Switch 2 shares the Switch case; the colour tells them apart (grey Switch, red Switch 2).
+        Assert.Equal("switch-case", Proposed("Nintendo Switch 2"));
+        var nx = PhysicalFormats.Find("switch-case")!;
+        Assert.NotEqual(PhysicalLooks.For(nx, "Nintendo Switch", "").Shell, PhysicalLooks.For(nx, "Nintendo Switch 2", "").Shell);
+        Assert.Equal("b8242b", PhysicalLooks.For(nx, "Nintendo Switch 2", "").Shell);
+        // Retro consoles (2026-12-13); Saturn and Dreamcast came in jewel cases.
+        Assert.Equal("nes-box", Proposed("NES"));
+        Assert.Equal("snes-box", Proposed("Super Nintendo"));
+        Assert.Equal("neogeo-box", Proposed("Neo Geo"));
+        Assert.Equal("sms-case", Proposed("Sega Master System"));
+        Assert.Equal("genesis-case", Proposed("Mega Drive"));
+        Assert.Equal("cd-jewel", Proposed("Sega Saturn"));
+        Assert.Equal("cd-jewel-multi", Proposed("Dreamcast", "2"));
+        Assert.Equal("gameboy-box", Proposed("Game Boy Color"));
+        Assert.Equal("gba-box", Proposed("Game Boy Advance"));
+        Assert.Equal("gamegear-box", Proposed("Sega Game Gear"));
         Assert.Equal("ds-case", Proposed("Nintendo DS"));
         // An unknown console is not guessed from a partial name.
         Assert.Equal(PhysicalFormats.VirtualCaseKey, Proposed("PlayStation Porta"));
@@ -65,7 +81,7 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal(ShellKind.Clear, Look("PlayStation").Kind);
         Assert.Equal(ShellKind.Clear, Look("PSP").Kind);
         Assert.Equal(ShellKind.Cardboard, Look("Nintendo 64").Kind);
-        Assert.Equal("b8242b", Look("Nintendo Switch").Shell);
+        Assert.Equal("8d9096", Look("Nintendo Switch").Shell);
         // Every format has a look with valid colours.
         foreach (var format in PhysicalFormats.All)
         {
@@ -94,10 +110,9 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal((122f, 135f, 15f), (Get("ds-case").Width, Get("ds-case").Height, Get("ds-case").Depth));
         Assert.Equal(12f, Get("3ds-case").Depth);
         Assert.Equal((104f, 170f, 10f), (Get("switch-case").Width, Get("switch-case").Height, Get("switch-case").Depth));
-        Assert.Equal((107f, 149f, 17f), (Get("gamecube-jp").Width, Get("gamecube-jp").Height, Get("gamecube-jp").Depth));
         Assert.Equal(171.5f, Get("bluray-game").Height);
         // Estimates and contradicted sources are never presented as verified.
-        foreach (string key in new[] { "steelbook", "switch-steelbook", "pc-bigbox", "ps3-case", "bluray-game", "gamecube-case", "cd-jewel-multi", "n64-box" })
+        foreach (string key in new[] { "pc-bigbox", "nes-box", "snes-box", "neogeo-box", "sms-case", "genesis-case", "gameboy-box", "gba-box", "gamegear-box", "ps3-case", "bluray-game", "gamecube-case", "cd-jewel-multi", "n64-box" })
             Assert.Equal(DimensionSource.Approximate, Get(key).DimensionSource);
     }
 
@@ -116,7 +131,12 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("cd-jewel", Format("PS1", "Europa", ""));
         Assert.Equal("cd-jewel", Format("PlayStation", "Japan", ""));
         Assert.Null(PhysicalFormats.Find(PhysicalFormats.RetiredPalJewel));
-        Assert.Equal("gamecube-jp", Format("GameCube", "Japón", ""));
+        // Retired at the user's request (2026-12-13): the Japanese GameCube case and the SteelBooks.
+        Assert.Equal("gamecube-case", Format("GameCube", "Japón", ""));
+        Assert.Equal("gamecube-case", PhysicalFormats.Current(PhysicalFormats.RetiredJapaneseGameCube, 1));
+        Assert.Equal("switch-case", PhysicalFormats.Current(PhysicalFormats.RetiredSwitchSteelBook, 1));
+        Assert.All(new[] { PhysicalFormats.RetiredJapaneseGameCube, PhysicalFormats.RetiredSwitchSteelBook, PhysicalFormats.RetiredDiscSteelBook },
+            key => Assert.Null(PhysicalFormats.Find(key)));
         Assert.Equal("ds-case", Format("DS", "Europe", ""));
         Assert.Equal("ds-case", PhysicalFormats.Current(PhysicalFormats.RetiredEuropeanDs, 1));
         Assert.Equal("ds-case", Format("Nintendo DS", "USA", ""));
@@ -132,8 +152,8 @@ public sealed class PhysicalFormatTests : IDisposable
         string Windows(string edition) => PhysicalFormats.Propose(new GameEntry(1, GameSource.Windows, "game.exe", "Game", "PC", edition), new GameDetails()).Key;
         Assert.Equal(PhysicalFormats.CodeCardKey, Windows(""));
         Assert.Equal("pc-bigbox", Windows("Big Box"));
-        Assert.Equal("switch-steelbook", Format("Switch", "JP", "SteelBook"));
-        Assert.Equal("steelbook", Format("PS5", "", "SteelBook Edition"));
+        Assert.Equal("switch-case", Format("Switch", "JP", "SteelBook"));
+        Assert.Equal("bluray-game", Format("PS5", "", "SteelBook Edition"));
         Assert.Equal("pc-bigbox", Format("PC", "", "Big Box"));
         Assert.Equal("dvd-case", Format("PC", "", "DVD"));
         Assert.All(PhysicalFormats.All, format => Assert.False(string.IsNullOrWhiteSpace(format.SourceSpanish) || string.IsNullOrWhiteSpace(format.SourceEnglish)));
@@ -174,6 +194,49 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal(("cd-jewel-multi", true, 2, "Europe"), (assigned[multi].Format.Key, assigned[multi].Manual, assigned[multi].MediaCount, assigned[multi].Region));
         Assert.Equal("cd-jewel-multi", PhysicalFormats.Current(PhysicalFormats.RetiredPalJewel, 3));
         Assert.Equal("dvd-case", PhysicalFormats.Current("dvd-case", 3));
+    }
+
+    [Fact]
+    public void BoxesOfVariableSizeTakeTheProportionsOfTheirCover()
+    {
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "fit.sqlite"));
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        string exe = Path.Combine(_temp.FullName, "game.exe");
+        File.WriteAllText(exe, "exe");
+        database.Library.Import(new GameImport(GameSource.Windows, exe, "Windows", Title: "Fit"));
+        var game = database.Library.ListAll(profile).Single();
+        var formats = database.PhysicalFormats;
+        string Cover(int width, int height)
+        {
+            string file = Path.Combine(_temp.FullName, $"cover-{width}x{height}.png");
+            var bytes = new byte[64];
+            new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R' }.CopyTo(bytes, 0);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(16), width);
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), height);
+            File.WriteAllBytes(file, bytes);
+            return file;
+        }
+        // Without a cover the big box keeps its size; a Steam portrait cover (2:3) makes it as narrow as the cover.
+        formats.Choose(game.Id, "pc-bigbox");
+        Assert.Equal(180f, formats.Assign(game).Format.Width);
+        database.Resources.Import(game.Id, ResourceKind.FrontCover, Cover(600, 900));
+        var fitted = formats.Assign(game).Format;
+        Assert.Equal((150f, 225f), (fitted.Width, fitted.Height));
+        // The digital booklet already has the 2:3 shape; a big box scan (4:5) widens it.
+        formats.Choose(game.Id, PhysicalFormats.CodeCardKey);
+        Assert.Equal(100f, formats.Assign(game).Format.Width);
+        database.Resources.Import(game.Id, ResourceKind.FrontCover, Cover(800, 1000));
+        Assert.Equal(120f, formats.Assign(game).Format.Width);
+        // Moulded cases keep their real size and custom dimensions always win.
+        formats.Choose(game.Id, "dvd-case");
+        Assert.Equal(135f, formats.Assign(game).Format.Width);
+        formats.Choose(game.Id, "pc-bigbox", new PhysicalDimensions(190, 240, 50));
+        Assert.Equal(190f, formats.Assign(game).Format.Width);
+        // A console box follows its cover within a quarter of its own shape and never gets narrower than its cartridge.
+        var nes = PhysicalFormats.Find("nes-box")!;
+        Assert.Equal(127f, PhysicalFormats.FitToCover(nes, 0.71f).Width);
+        Assert.Equal(127f, PhysicalFormats.FitToCover(nes, 0.2f).Width);
+        Assert.InRange(PhysicalFormats.FitToCover(nes, 3f).Width, 158.6f, 158.9f);
     }
 
     [Fact]

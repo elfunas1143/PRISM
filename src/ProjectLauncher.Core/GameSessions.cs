@@ -191,8 +191,12 @@ public sealed class GameSessions
     /// with its own start and exit times; the watch folder catches games started through a store or a stub launcher.
     /// When nothing is seen within <paramref name="grace"/> the session ends without a duration.
     /// </summary>
+    /// <param name="gap">
+    /// How long the game may be missing, once seen, before the session ends: games from a store often close a first
+    /// process (launcher, redistributables, a restart through the store) and open the real one a while later.
+    /// </param>
     public async Task<SessionObservation?> TrackAsync(long session, Process? process, string? watchFolder, TimeSpan grace,
-        TimeSpan poll, CancellationToken cancellation = default, TimeProvider? time = null)
+        TimeSpan poll, CancellationToken cancellation = default, TimeProvider? time = null, TimeSpan gap = default)
     {
         time ??= TimeProvider.System;
         DateTimeOffset? first = null;
@@ -238,7 +242,7 @@ public sealed class GameSessions
                 else if (processDone)
                 {
                     // Seen once: two empty checks in a row end the game. Never seen: wait for a store or stub launcher.
-                    if (watchFolder is null || (first is not null ? ++misses >= 2 : now - waitingSince >= grace))
+                    if (watchFolder is null || (first is not null ? ++misses >= 2 && now - last >= gap : now - waitingSince >= grace))
                         break;
                 }
 
