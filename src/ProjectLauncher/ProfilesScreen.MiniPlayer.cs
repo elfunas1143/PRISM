@@ -49,7 +49,10 @@ public partial class ProfilesScreen
         {
             // No focus for the mouse: a click acts and the interface keeps its selection; the shortcut gives them focus.
             var button = new Button { Name = name, TooltipText = tooltip, AccessibilityName = tooltip, Flat = true, FocusMode = FocusModeEnum.None,
-                ExpandIcon = false, MouseDefaultCursorShape = CursorShape.PointingHand };
+                ExpandIcon = false, MouseDefaultCursorShape = CursorShape.PointingHand,
+                // Square and centred in the row, with the icon in its middle: the selection frames it evenly.
+                IconAlignment = HorizontalAlignment.Center, VerticalIconAlignment = VerticalAlignment.Center,
+                SizeFlagsVertical = SizeFlags.ShrinkCenter };
             button.Pressed += () => pressed(button);
             button.GuiInput += input => MiniPlayerInput(button, input);
             row.AddChild(button);
