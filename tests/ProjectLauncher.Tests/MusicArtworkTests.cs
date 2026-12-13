@@ -287,6 +287,9 @@ public sealed class MusicArtworkTests : IDisposable
         using var client = new HttpClient(new Routes(request =>
         {
             var uri = request.RequestUri!;
+            // The images' sizes are read from their headers: unknown here.
+            if (uri.Host == "i.discogs.com")
+                return (HttpStatusCode.NotFound, new StringContent(""));
             Assert.Equal("Discogs token=t", request.Headers.Authorization!.ToString());
             if (uri.AbsolutePath == "/database/search")
                 return Json("""
@@ -316,6 +319,68 @@ public sealed class MusicArtworkTests : IDisposable
         var automatic = await MusicArtworkAutomatic.FindAsync(client, [discogs], query, MusicArt.Vinyl, _ => "t");
         Assert.Null(automatic.Candidate);
         Assert.Equal(1, automatic.Reviewable);
+    }
+
+    private static byte[] Png(int width, int height)
+    {
+        var bytes = new byte[33];
+        new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R' }.CopyTo(bytes, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(16), width);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(bytes.AsSpan(20), height);
+        return bytes;
+    }
+
+    [Fact]
+    public void ImageSizesAreReadFromTheirHeaders()
+    {
+        Assert.Equal((1200, 1180), MusicImageSize.Parse(Png(1200, 1180)));
+        // JPEG: start, an APP0 segment, then the frame (height before width).
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x01, 0xF4, 0x02, 0x58, 0x03, 0, 0, 0, 0];
+        Assert.Equal((600, 500), MusicImageSize.Parse(jpeg));
+        Assert.Equal((300, 200), MusicImageSize.Parse([(byte)'G', (byte)'I', (byte)'F', (byte)'8', (byte)'9', (byte)'a', 0x2C, 0x01, 0xC8, 0x00]));
+        Assert.Null(MusicImageSize.Parse([1, 2, 3]));
+        Assert.True(MusicImageSize.TooSmall(499, 1000));
+        Assert.False(MusicImageSize.TooSmall(500, 500));
+        Assert.False(MusicImageSize.TooSmall(0, 0));
+    }
+
+    [Fact]
+    public async Task LowQualityImagesAreDroppedByTheirRealSize()
+    {
+        var ranges = new List<string>();
+        using var client = new HttpClient(new Routes(request =>
+        {
+            var uri = request.RequestUri!;
+            if (uri.Host == "www.theaudiodb.com")
+                return Json("""
+{"album":[{"idAlbum":"7","strAlbum":"Album","strArtist":"Band","strAlbumThumb":"https://r2.theaudiodb.com/a/front.jpg","strAlbumBack":"https://r2.theaudiodb.com/a/back.jpg"}]}
+""");
+            ranges.Add(request.Headers.Range?.ToString() ?? "");
+            return (HttpStatusCode.PartialContent, new ByteArrayContent(uri.AbsolutePath.EndsWith("front.jpg") ? Png(300, 300) : Png(1400, 1400)));
+        }));
+        var audioDb = ArtworkProviders.Find("theaudiodb")!;
+        var query = new ArtworkQuery("Album", Artist: "Band");
+        var front = await ArtworkProviders.SearchAsync(client, [audioDb], query, ArtworkRequest.ForAlbum(MusicArt.Cover), _ => null);
+        Assert.Empty(front.Candidates);
+        Assert.Equal(ProviderOutcomeKind.LowQuality, Assert.Single(front.Outcomes).Kind);
+        var back = await ArtworkProviders.SearchAsync(client, [audioDb], query, ArtworkRequest.ForAlbum(MusicArt.Back), _ => null);
+        var kept = Assert.Single(back.Candidates);
+        Assert.Equal((1400, 1400), (kept.Width, kept.Height));
+        // Only the header is asked for.
+        Assert.All(ranges, range => Assert.StartsWith("bytes=0-", range));
+    }
+
+    [Fact]
+    public void FrontsOfferedOnTheBackTabGoLastAndAreNeverAutomatic()
+    {
+        ArtworkCandidate Item(string name, bool front = false, int size = 0) =>
+            new("musicbrainz", name, new Uri($"https://x.test/{name}t"), new Uri($"https://x.test/{name}"), size, size, "", null)
+            { Format = MusicFormat.Vinyl, Match = 100, OfferedFront = front };
+        var ranked = MusicArtworkPriority.Rank([Item("front", front: true), Item("back")], MusicArtworkPriority.Default(MusicArt.Back));
+        Assert.Equal(["back", "front"], ranked.Select(item => item.Title));
+        Assert.True(MusicArtworkPriority.Automatic(ranked[0]));
+        Assert.False(MusicArtworkPriority.Automatic(ranked[1]));
+        Assert.False(MusicArtworkPriority.Automatic(Item("small", size: 300)));
     }
 
     [Fact]

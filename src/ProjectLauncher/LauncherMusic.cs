@@ -97,6 +97,19 @@ public sealed partial class LauncherMusic : Node
         Changed?.Invoke();
     }
 
+    private ulong _heldUntil;
+
+    /// <summary>
+    /// The turntable is placing a record: the song starts but is not heard (nor does its time run) until
+    /// <see cref="ReleaseNeedle"/>, or until <paramref name="longest"/> passes whatever happens to the scene.
+    /// </summary>
+    public void HoldForNeedle(TimeSpan longest) => _heldUntil = Time.GetTicksMsec() + (ulong)longest.TotalMilliseconds;
+
+    public void ReleaseNeedle() => _heldUntil = 0;
+
+    /// <summary>The sound waits for the turntable's needle.</summary>
+    public bool Held => _heldUntil > Time.GetTicksMsec();
+
     public void Play(IReadOnlyList<long> tracks, int start = 0)
     {
         Finish();
@@ -297,6 +310,7 @@ public sealed partial class LauncherMusic : Node
         Album = null;
         Playing = false;
         Suspended = false;
+        _heldUntil = 0;
         Changed?.Invoke();
     }
 
@@ -325,7 +339,7 @@ public sealed partial class LauncherMusic : Node
     {
         if (_decoder is null || !Active || Loading)
             return;
-        if (Playing && _playback is not null)
+        if (Playing && _playback is not null && !Held)
         {
             int wanted = Math.Min(_playback.GetFramesAvailable(), _left.Length);
             int read = wanted > 0 ? _decoder.Read(_left, _right, wanted) : 0;

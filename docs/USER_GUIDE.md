@@ -61,6 +61,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 - **Conflictos:** si dos atajos comparten botón o tecla, o usas uno reservado (Confirmar, Volver, cruceta, hombros, flechas, Enter…), el programa lo avisa y no guarda hasta que lo resuelvas. **Restablecer atajos** vuelve a la asignación automática.
 - **Mando y ratón:** si mueves el ratón, aparece el cursor; si vuelves al mando, se oculta.
 - **Avisos:** al conectar o desconectar un mando aparece un aviso breve.
+- **Mientras juegas:** cuando otra ventana tiene el foco (el juego que abriste, por ejemplo), el programa no responde al mando; vuelve a hacerlo al regresar a él.
 
 ## 4. Las tres interfaces
 
@@ -99,9 +100,10 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - decora la base con pósteres, stickers y widgets.
 - **Mueble de vinilos y tornamesa:** al final de los estantes está el mueble de vinilos, con las bandas sonoras arriba y los álbumes abajo.
   - El vinilo elegido sale de su compartimento y flota delante del mueble.
-  - **Confirmar** lo reproduce: la música empieza enseguida, la vista sube a la tornamesa y el disco se coloca en el plato. Al lado aparece la lista de canciones. Abajo vuelve al mueble.
+  - **Confirmar** lo reproduce: la vista sube a la tornamesa, el disco se coloca en el plato y la canción se oye cuando baja la aguja. Al lado aparece la lista de canciones. Abajo vuelve al mueble. Confirmar sobre el álbum que ya suena no lo empieza de nuevo: solo sube a la tornamesa.
+  - Bajo la tarjeta del álbum están la línea de tiempo, **Aleatorio**, Anterior, Reproducir/Pausar, Siguiente, **Repetir el álbum**, **Repetir la canción** y el volumen. Con teclado o mando, **derecha** desde las canciones va a esos controles: izquierda y derecha los recorren, Confirmar pulsa, arriba y abajo cambian el volumen y Atrás vuelve a las canciones.
   - **Inspeccionar** muestra la funda y el disco: gíralos libremente o usa los hombros (Q / E) para ver la portada, el reverso, el lomo o el disco.
-  - En **Opciones del vinilo › Imágenes del vinilo** puedes buscar la portada, la contraportada y el arte impreso en el disco de vinilo. La ventana muestra los resultados a medida que responden los proveedores, primero las ediciones en vinilo, luego CD, otros formatos y digital. Cada resultado dice su formato, año, país, edición y proveedor; «revisar» marca las imágenes que el proveedor no asegura (compruébalas antes de usarlas). Filtra por proveedor, formato, país, año, edición o resolución.
+  - En **Opciones del vinilo › Imágenes del vinilo** puedes buscar la portada, la contraportada y el arte impreso en el disco de vinilo. La ventana muestra los resultados a medida que responden los proveedores, primero las ediciones en vinilo, luego CD, otros formatos y digital. Cada resultado dice su formato, año, país, edición y proveedor; «revisar» marca las imágenes que el proveedor no asegura (compruébalas antes de usarlas). Filtra por proveedor, formato, país, año, edición o resolución. Las imágenes pequeñas (menos de 500 px de lado) se descartan solas. La pestaña Contraportada muestra también las portadas, al final y marcadas «portada», por si quieres usar una.
   - **Elegir automáticamente** busca la imagen de la pestaña y la aplica; **Completar el álbum** busca las tres que falten. Las imágenes que eliges tú (de los resultados o de un archivo) nunca se reemplazan solas: «Elegir automáticamente» es la forma de devolver esa imagen a la búsqueda automática.
   - Todos los álbumes se muestran como vinilo: si el álbum solo salió en CD o digital, la funda usa su portada y contraportada, y el disco conserva su diseño predeterminado. La imagen del propio CD nunca se usa.
   - En **Opciones › Mueble de vinilos…** eliges el material del mueble y la tornamesa: clásica de madera, DJ metálica o retro de maleta.

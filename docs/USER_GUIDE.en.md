@@ -61,6 +61,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 - **Conflicts:** if two shortcuts share a button or key, or one uses a reserved input (confirm, back, D-pad, shoulders, arrows, Enter…), the screen says so and does not save until you fix it. **Reset shortcuts** brings back the automatic assignment.
 - **Controller and mouse:** moving the mouse shows the cursor; going back to the controller hides it.
 - **Notices:** connecting or disconnecting a controller shows a short notice.
+- **While you play:** when another window has the focus (the game you started, for example), the program ignores the controller; it listens again once you are back.
 
 ## 4. The three interfaces
 
@@ -99,9 +100,10 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - decorate the base with posters, stickers and widgets.
 - **Record cabinet and turntable:** at the end of the shelves is the record cabinet, with soundtracks above and albums below.
   - The chosen record comes out of its compartment and floats in front of the cabinet.
-  - **Confirm** plays it: the music starts right away, the view rises to the turntable and the record goes onto the platter. The song list appears beside it. Down goes back to the cabinet.
+  - **Confirm** plays it: the view rises to the turntable, the record goes onto the platter and the song is heard when the needle drops. The song list appears beside it. Down goes back to the cabinet. Confirm on the album already playing does not start it again: it only goes up to the turntable.
+  - Under the album's card are the timeline, **Shuffle**, Previous, Play/Pause, Next, **Repeat the album**, **Repeat the song** and the volume. With the keyboard or a controller, **Right** from the songs goes to those controls: Left and Right go through them, Confirm presses, Up and Down set the volume and Back returns to the songs.
   - **Inspect** shows the sleeve and the record: turn them freely or use the shoulders (Q / E) to see the cover, the back, the spine or the record.
-  - In **Record options › Record images**, you can search for the front cover, back cover and artwork printed on the vinyl record. Results appear as providers respond, vinyl editions first, then CD, other formats and digital. Each result shows its format, year, country, edition and provider; «review» marks images the provider does not vouch for (check them before using them). Filter by provider, format, country, year, edition or resolution.
+  - In **Record options › Record images**, you can search for the front cover, back cover and artwork printed on the vinyl record. Results appear as providers respond, vinyl editions first, then CD, other formats and digital. Each result shows its format, year, country, edition and provider; «review» marks images the provider does not vouch for (check them before using them). Filter by provider, format, country, year, edition or resolution. Small images (under 500 px on a side) are left out by themselves. The Back cover tab also shows the front covers, at the end and marked «front cover», in case you want to use one.
   - **Choose automatically** searches the tab's image and applies it; **Complete the album** searches the missing three. Images you choose yourself (from the results or a file) are never replaced by themselves: «Choose automatically» is how you give that image back to the automatic search.
   - Every album is shown as a record: if it only came out on CD or digitally, the sleeve uses its front and back, and the record keeps its default design. The picture of the CD itself is never used.
   - In **Options › Record cabinet…** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.

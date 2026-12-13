@@ -569,7 +569,7 @@ public partial class ProfilesScreen
         // The right stick rotates continuously, as the controls proposal asks.
         void Stick()
         {
-            if (!surface.HasFocus())
+            if (!surface.HasFocus() || ControllerHeldBack)
                 return;
             float delta = (float)GetProcessDeltaTime();
             foreach (int device in Input.GetConnectedJoypads())

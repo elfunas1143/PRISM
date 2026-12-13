@@ -228,8 +228,9 @@ public partial class ProfilesScreen
         long cursorTrack = 0, lastPlaying = 0;
 
         // User's instruction (2026-12-13): on the turntable the mini player gives way to a card of its own under the
-        // album's card, with the controls (previous, play or pause, next), the timeline and the volume. Its controls are
-        // for the mouse; with the keyboard and the controller the hints already say how to play, pause and pick songs.
+        // album's card, with the controls (shuffle, previous, play or pause, next, repeat the album, repeat the song),
+        // the timeline and the volume. The mouse clicks them; with the keyboard and the controller Right goes from the
+        // songs to the controls, Left and Right go through them, Confirm presses one and Up and Down set the volume.
         var deckPanel = new PanelContainer { Name = "ShelfRecordPlayer", Visible = false, MouseFilter = MouseFilterEnum.Stop };
         deckPanel.AddThemeStyleboxOverride("panel", panel.GetThemeStylebox("panel"));
         stage.AddChild(deckPanel);
@@ -253,6 +254,13 @@ public partial class ProfilesScreen
         deckRow.AddThemeConstantOverride("separation", 4);
         deckColumn.AddChild(deckRow);
         int deckIcon = (int)Math.Round(Theme.DefaultFontSize * 1.4);
+        var deckControls = new List<Button>();
+        Action refreshDeck = () => { };
+        // The control under the keyboard and controller cursor, or -1 while the cursor is on the songs.
+        int deckCursor = -1;
+        var deckFocus = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.14f), BorderColor = display.HighContrast ? Colors.Yellow : new Color("c39a4e") };
+        deckFocus.SetBorderWidthAll(2);
+        deckFocus.SetCornerRadiusAll(6);
         Button DeckButton(string name, string icon, string tooltip, Action pressed)
         {
             var button = new Button { Name = name, Icon = UniversalIcons.Get(icon, deckIcon), TooltipText = tooltip, AccessibilityName = tooltip, Flat = true,
@@ -271,13 +279,20 @@ public partial class ProfilesScreen
             {
                 surface.GrabFocus();
                 pressed();
+                refreshDeck();
             };
             deckRow.AddChild(button);
+            deckControls.Add(button);
             return button;
         }
-        DeckButton("ShelfRecordPrevious", "previous", T("Anterior", "Previous"), () => _music.Previous());
+        var deckShuffle = DeckButton("ShelfRecordShuffle", "shuffle", T("Reproducción aleatoria", "Shuffle"), () => _music.SetShuffle(!_music.Queue.Shuffle));
+        var deckPrevious = DeckButton("ShelfRecordPrevious", "previous", T("Anterior", "Previous"), () => _music.Previous());
         var deckToggle = DeckButton("ShelfRecordToggle", "pause", T("Pausar", "Pause"), () => _music.Toggle());
-        DeckButton("ShelfRecordNext", "next", T("Siguiente", "Next"), () => _music.Next());
+        var deckNext = DeckButton("ShelfRecordNext", "next", T("Siguiente", "Next"), () => _music.Next());
+        var deckRepeatAlbum = DeckButton("ShelfRecordRepeatAlbum", "repeat", T("Repetir el álbum", "Repeat the album"),
+            () => _music.SetRepeat(_music.Queue.Repeat == MusicRepeat.All ? MusicRepeat.Off : MusicRepeat.All));
+        var deckRepeatSong = DeckButton("ShelfRecordRepeatSong", "repeat-one", T("Repetir la canción", "Repeat the song"),
+            () => _music.SetRepeat(_music.Queue.Repeat == MusicRepeat.One ? MusicRepeat.Off : MusicRepeat.One));
         deckRow.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0), MouseFilter = MouseFilterEnum.Ignore });
         deckRow.AddChild(new TextureRect { Name = "ShelfRecordVolumeIcon", Texture = UniversalIcons.Get("audio", Math.Max(16, Theme.DefaultFontSize + 2)),
             StretchMode = TextureRect.StretchModeEnum.KeepCentered, Modulate = new Color(1, 1, 1, 0.75f), MouseFilter = MouseFilterEnum.Ignore });
@@ -317,11 +332,30 @@ public partial class ProfilesScreen
             deckLength.Text = length > 0 ? MusicTime(length) : "";
             deckToggle.Icon = UniversalIcons.Get(_music.Playing ? "pause" : "play", deckIcon);
             deckToggle.TooltipText = deckToggle.AccessibilityName = _music.Playing ? T("Pausar", "Pause") : T("Reanudar", "Resume");
-            foreach (var button in deckRow.GetChildren().OfType<Button>())
+            foreach (var button in new[] { deckPrevious, deckToggle, deckNext })
                 button.Disabled = !_music.Active;
+            // The modes are lit while they are on.
+            var lit = display.HighContrast ? Colors.Yellow : new Color("f3ae65");
+            var unlit = new Color(1, 1, 1, 0.55f);
+            foreach (var (button, on) in new[] { (deckShuffle, _music.Queue.Shuffle), (deckRepeatAlbum, _music.Queue.Repeat == MusicRepeat.All),
+                (deckRepeatSong, _music.Queue.Repeat == MusicRepeat.One) })
+            {
+                foreach (string color in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
+                    button.AddThemeColorOverride(color, on ? lit : unlit);
+                string state = on ? T(" (activado)", " (on)") : T(" (desactivado)", " (off)");
+                button.AccessibilityName = button.TooltipText.Split(" (")[0] + state;
+            }
+            for (int index = 0; index < deckControls.Count; index++)
+            {
+                if (index == deckCursor)
+                    deckControls[index].AddThemeStyleboxOverride("normal", deckFocus);
+                else
+                    deckControls[index].AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            }
             deckVolume.Value = _music.Volume;
             deckUpdating = false;
         }
+        refreshDeck = UpdateDeck;
         var deckClock = new Godot.Timer { WaitTime = 0.25, Autostart = true };
         deckClock.Timeout += UpdateDeck;
         deckPanel.AddChild(deckClock);
@@ -532,7 +566,13 @@ public partial class ProfilesScreen
                     SetZone(1);
                     return true;
                 }
-                // Back on the turntable returns to the compartment it was reached from.
+                // Back on the controls returns to the songs; on the songs, to the compartment the turntable was reached from.
+                if (IsInstanceValid(surface) && DeckShown() && deckCursor >= 0)
+                {
+                    deckCursor = -1;
+                    Render();
+                    return true;
+                }
                 if (IsInstanceValid(surface) && mode == ShelfMode.Browse && inRecords && records.Row == ShelfRecords.Turntable)
                 {
                     records.Vertical(1);
@@ -1217,6 +1257,8 @@ public partial class ProfilesScreen
             // On the turntable the transport card replaces the Play button.
             bool deck = onDeck && album is not null && mode == ShelfMode.Browse && !preview;
             playButton.Visible = !deck;
+            if (!deck)
+                deckCursor = -1;
             panel.ResetSize();
             deckPanel.Visible = deck;
             float below = 0;
@@ -1246,11 +1288,20 @@ public partial class ProfilesScreen
             var symbols = CurrentSymbols();
             string confirm = controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter";
             string back = controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc";
-            var list = onDeck
+            var list = onDeck && deckCursor >= 0
+                ? new List<ControlHint>
+                {
+                    new("←→", T("Control", "Control"), null),
+                    new(confirm, T("Pulsar", "Press"), null),
+                    new("↑↓", T("Volumen", "Volume"), null),
+                    new(back, T("Volver a las canciones", "Back to the songs"), null)
+                }
+                : onDeck
                 ? new List<ControlHint>
                 {
                     new("↑↓", T("Canción", "Song"), null),
                     new(confirm, T("Reproducir o pausar", "Play or pause"), null),
+                    new("→", T("Controles", "Controls"), null),
                     new(HintKey(ShortcutAction.Inspect), T("Inspeccionar la funda", "Inspect the sleeve"), null),
                     new(back, T("Volver al mueble", "Back to the cabinet"), null)
                 }
@@ -1333,6 +1384,9 @@ public partial class ProfilesScreen
             trackPanel.Size = new Vector2(trackPanel.GetCombinedMinimumSize().X, height);
             trackPanel.Position = new Vector2(24, Math.Max(16, (stage.Size.Y - height) / 2 - 40));
         }
+
+        // The transport card is on screen (the turntable with a record, browsing).
+        bool DeckShown() => IsInstanceValid(deckPanel) && deckPanel.Visible && inRecords && records.Row == ShelfRecords.Turntable && mode == ShelfMode.Browse;
 
         // Up and down on the turntable: the cursor of the songs. Returns false when there is no list.
         bool MoveTrackCursor(int step)
@@ -1583,6 +1637,13 @@ public partial class ProfilesScreen
             }
             if (inRecords)
             {
+                // On the turntable Right goes from the songs to the controls, and Left from the first control back.
+                if (DeckShown())
+                {
+                    deckCursor = deckCursor < 0 ? (step > 0 ? 0 : -1) : deckCursor + step < 0 ? -1 : Math.Min(deckCursor + step, deckControls.Count - 1);
+                    Render();
+                    return;
+                }
                 if (!records.Horizontal(step))
                     inRecords = rows.Count == 0;
                 Render();
@@ -1633,6 +1694,13 @@ public partial class ProfilesScreen
                 return;
             if (inRecords)
             {
+                // On the controls up and down set the volume.
+                if (DeckShown() && deckCursor >= 0)
+                {
+                    _music.SetVolume(Math.Clamp(_music.Volume - step * 5, 0, 100));
+                    UpdateDeck();
+                    return;
+                }
                 // On the turntable up and down go through the songs; down from the last one returns to the cabinet.
                 if (records.Row == ShelfRecords.Turntable && mode == ShelfMode.Browse && _music.Album is { } playingAlbum
                     && (step < 0 || trackCursor < _database.Music.Tracks(playingAlbum.Id).Count - 1))
@@ -1749,7 +1817,9 @@ public partial class ProfilesScreen
             }
             if (inRecords && !preview && mode == ShelfMode.Browse)
             {
-                if (records.Row == ShelfRecords.Turntable)
+                if (records.Row == ShelfRecords.Turntable && DeckShown() && deckCursor >= 0)
+                    deckControls[deckCursor].EmitSignal(BaseButton.SignalName.Pressed);
+                else if (records.Row == ShelfRecords.Turntable)
                     PlayCursor();
                 else if (records.Selected is { } album)
                     records.Play(album);

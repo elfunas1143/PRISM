@@ -310,6 +310,17 @@ public partial class ProfilesScreen
             var tracks = _owner._database.Music.Tracks(album.Id).Select(track => track.Id).ToArray();
             if (tracks.Length == 0)
                 return;
+            // User's instruction (2026-12-13): the album already on the turntable is not started again; Confirm on its
+            // sleeve only goes up to the turntable, where it keeps playing.
+            if (_owner._music.Active && _owner._music.Album?.Id == album.Id)
+            {
+                if (Row != Turntable)
+                {
+                    _lastRow = Row;
+                    Row = Turntable;
+                }
+                return;
+            }
             _owner._music.Play(tracks);
             Follow(force: false);
             if (Row != Turntable)
@@ -361,7 +372,11 @@ public partial class ProfilesScreen
                 return;
             float angle = onRecord ? TonearmPlay : 0, dip = onRecord ? TonearmDip : 0;
             if (Mathf.IsEqualApprox(_armTarget, angle) && (_armMove?.IsRunning() == true || Mathf.IsEqualApprox(_arm.RotationDegrees.Y, angle)))
+            {
+                if (_armMove?.IsRunning() != true)
+                    _owner._music.ReleaseNeedle();
                 return;
+            }
             _armTarget = angle;
             _armMove?.Kill();
             _armMove = null;
@@ -370,6 +385,7 @@ public partial class ProfilesScreen
                 _arm.RotationDegrees = new Vector3(0, angle, 0);
                 if (_lift is not null)
                     _lift.RotationDegrees = new Vector3(dip, 0, 0);
+                _owner._music.ReleaseNeedle();
                 return;
             }
             _armMove = _arm.CreateTween().SetTrans(Tween.TransitionType.Sine);
@@ -378,12 +394,15 @@ public partial class ProfilesScreen
                 _armMove.TweenProperty(_arm, "rotation_degrees:y", angle, 0.8).SetDelay(0.1);
                 if (_lift is not null)
                     _armMove.TweenProperty(_lift, "rotation_degrees:x", dip, 0.3);
+                // The needle is down: the song is heard.
+                _armMove.TweenCallback(Callable.From(_owner._music.ReleaseNeedle));
             }
             else
             {
                 if (_lift is not null)
                     _armMove.TweenProperty(_lift, "rotation_degrees:x", 0f, 0.25);
                 _armMove.TweenProperty(_arm, "rotation_degrees:y", angle, 0.7);
+                _owner._music.ReleaseNeedle();
             }
         }
 
@@ -470,6 +489,9 @@ public partial class ProfilesScreen
                 SettleRecord(model.Record);
                 return;
             }
+            // User's instruction (2026-12-13): the song is heard once the needle is on the new record, not while the
+            // records are swapped; the hold ends when the arm lands (or after a while, whatever happens to the scene).
+            _owner._music.HoldForNeedle(TimeSpan.FromSeconds(swapping ? 6 : 5));
             // From the sleeve's slot, facing sideways like the others, out of the compartment and up beside the deck.
             holder.Position = SlotOf(album.Id);
             holder.RotationDegrees = new Vector3(0, 90, 0);

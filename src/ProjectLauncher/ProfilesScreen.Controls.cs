@@ -126,6 +126,11 @@ public partial class ProfilesScreen
 
     public override void _Input(InputEvent input)
     {
+        if (ControllerHeldBack && input is InputEventJoypadButton or InputEventJoypadMotion)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         TrackInput(input);
         if (_shortcutCapture is null && TutorialInput(input))
         {
@@ -157,7 +162,7 @@ public partial class ProfilesScreen
     /// </summary>
     private void RepeatHeldDirection(double delta)
     {
-        StringName? held = HeldDirections.FirstOrDefault(action => Input.IsActionPressed(action) && !HeldOnKeyboard(action));
+        StringName? held = ControllerHeldBack ? null : HeldDirections.FirstOrDefault(action => Input.IsActionPressed(action) && !HeldOnKeyboard(action));
         if (held != _heldDirection)
         {
             _heldDirection = held;

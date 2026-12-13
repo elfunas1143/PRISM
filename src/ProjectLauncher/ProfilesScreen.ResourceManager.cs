@@ -625,6 +625,11 @@ public partial class ProfilesScreen
             // Album art follows the order of the providers for that part (front, back or record).
             var usable = (target.Request.Music is { } albumPart ? _database.Providers.MusicOrder(albumPart)
                 : _database.Providers.Enabled().Where(item => item.Supports(target.Request))).ToArray();
+            // The back cover tab also offers the fronts (after the backs), to choose by hand.
+            bool fronts = target.Request.Music == MusicArt.Back;
+            var frontRequest = ArtworkRequest.ForAlbum(MusicArt.Cover);
+            if (fronts)
+                usable = usable.Concat(_database.Providers.MusicOrder(MusicArt.Cover).Where(item => usable.All(other => other.Id != item.Id))).ToArray();
             bool albumArt = target.Request.Music is not null;
             // Album art can also be narrowed by year, edition and resolution.
             var yearFilter = Chip("ResourceYearFilter", T("Año", "Year"));
@@ -793,6 +798,8 @@ public partial class ProfilesScreen
                     if (_artworkSearchOverride is { } fake)
                     {
                         var result = fake(terms, target.Request);
+                        if (fronts)
+                            result = WithFronts(result, fake(terms, frontRequest));
                         if (target.WholeShare > 0)
                             result = WithFullCovers(result, fake(wholeTerms, wholeRequest));
                         found[key] = result;
@@ -832,6 +839,11 @@ public partial class ProfilesScreen
                 async Task<(string Id, ArtworkSearchResult Result)> SearchProvider(IArtworkProvider item)
                 {
                     var own = Search(terms, target.Request);
+                    if (fronts)
+                    {
+                        var front = Search(terms, frontRequest);
+                        return (item.Id, WithFronts(await own, await front));
+                    }
                     if (target.WholeShare <= 0)
                         return (item.Id, await own);
                     var whole = Search(wholeTerms, wholeRequest);
@@ -853,6 +865,15 @@ public partial class ProfilesScreen
                         }
                     }
                 }
+            }
+
+            // The fronts found for the back cover tab, after its own results; the provider's answer for the back is the one shown.
+            static ArtworkSearchResult WithFronts(ArtworkSearchResult backs, ArtworkSearchResult covers)
+            {
+                var seen = backs.Candidates.Select(item => item.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+                var offered = covers.Candidates.Where(item => seen.Add(item.Image.AbsoluteUri)).Select(item => item with { OfferedFront = true });
+                var outcomes = backs.Outcomes.Concat(covers.Outcomes.Where(outcome => backs.Outcomes.All(other => other.Provider != outcome.Provider)));
+                return new ArtworkSearchResult(backs.Candidates.Concat(offered).ToArray(), outcomes.ToArray());
             }
 
             // The region and type filters only narrow what was found.
@@ -952,7 +973,7 @@ public partial class ProfilesScreen
                 foreach (var candidate in list)
                 {
                     var card = ResultCard(candidate, index, target.Aspect, cell, pictureLongest,
-                        index == 0 && !narrowed && !(albumArt && MusicArtworkPriority.NeedsReview(candidate)), candidate.Image.AbsoluteUri == inUse);
+                        index == 0 && !narrowed && !(albumArt && (MusicArtworkPriority.NeedsReview(candidate) || candidate.OfferedFront)), candidate.Image.AbsoluteUri == inUse);
                     results.AddChild(card.Button);
                     first ??= card.Button;
                     string imageUrl = candidate.Image.AbsoluteUri;
@@ -1720,7 +1741,7 @@ public partial class ProfilesScreen
         // Album art: «Vinilo · 2013 · Alemania», and whether it must be reviewed. A CD says so even if it dresses a sleeve.
         if (candidate.Format != MusicFormat.Unknown || candidate.Album.Length > 0)
             return string.Join(" · ", new[] { FormatName(candidate.Format), candidate.Year, CountryName(candidate.Region),
-                MusicArtworkPriority.NeedsReview(candidate) ? T("revisar", "review") : "" }.Where(part => part.Length > 0));
+                candidate.OfferedFront ? T("portada", "front cover") : MusicArtworkPriority.NeedsReview(candidate) ? T("revisar", "review") : "" }.Where(part => part.Length > 0));
         string where = candidate.Provider switch
         {
             "launchbox" => RegionName(candidate.Region),
@@ -1823,6 +1844,7 @@ public partial class ProfilesScreen
                 ProviderOutcomeKind.Rejected => T($"{name}: rechazó la consulta", $"{name}: refused the request"),
                 ProviderOutcomeKind.AlbumNotFound => T($"{name}: no conoce el álbum", $"{name}: album not found"),
                 ProviderOutcomeKind.NoImages => T($"{name}: tiene el álbum, sin esta imagen", $"{name}: has the album, not this image"),
+                ProviderOutcomeKind.LowQuality => T($"{name}: solo imágenes de baja calidad (descartadas)", $"{name}: only low quality images (dropped)"),
                 ProviderOutcomeKind.Throttled => T($"{name}: límite de consultas alcanzado{RetryText(outcome)}", $"{name}: request limit reached{RetryText(outcome)}"),
                 ProviderOutcomeKind.Unavailable => T($"{name}: servicio no disponible ahora{RetryText(outcome)}", $"{name}: service unavailable now{RetryText(outcome)}"),
                 ProviderOutcomeKind.Offline => T($"{name}: sin conexión o sin respuesta", $"{name}: offline or no answer"),
@@ -2024,7 +2046,7 @@ public partial class ProfilesScreen
                                 return;
                             test.Disabled = false;
                             var outcome = result.Outcomes.FirstOrDefault();
-                            state.Text = outcome is null ? "" : outcome.Kind is ProviderOutcomeKind.Found or ProviderOutcomeKind.AlbumNotFound or ProviderOutcomeKind.NoImages
+                            state.Text = outcome is null ? "" : outcome.Kind is ProviderOutcomeKind.Found or ProviderOutcomeKind.AlbumNotFound or ProviderOutcomeKind.NoImages or ProviderOutcomeKind.LowQuality
                                 ? T($"Conexión correcta ({outcome.Count} imágenes de prueba).", $"Connection works ({outcome.Count} test images).")
                                 : Summary(result);
                         };

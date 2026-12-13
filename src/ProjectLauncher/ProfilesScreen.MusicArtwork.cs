@@ -57,43 +57,61 @@ public partial class ProfilesScreen
                 lines.Add(T($"{part}: ", $"{part}: ") + NothingFound(art, choice));
                 continue;
             }
-            taken.Add(best.Image.AbsoluteUri);
-            if (art == MusicArt.Cover)
-                coverEdition = best.Page;
-            string label = CandidateLabel(best);
-            // Already in use: nothing is downloaded again.
-            if (before?.Image == best.Image.AbsoluteUri && _database.Music.Album(albumId) is { } now
-                && (art switch { MusicArt.Cover => now.Cover, MusicArt.Back => now.Back, _ => now.Vinyl }) is not null)
+            string? outcome = null;
+            // The best result first; when its file cannot be used (download error, too small), the next ones.
+            foreach (var candidate in new[] { best }.Concat(choice.Alternatives).Take(4))
             {
-                lines.Add(T($"{part}: sin cambios ({label}).", $"{part}: unchanged ({label})."));
-                continue;
-            }
-            try
-            {
-                var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(best, false)
-                    : await ArtworkProviders.DownloadAsync(DownloadClient, best, cancellation: cancellation);
-                // The user may have chosen this part while the search ran.
-                if (!_database.Music.AutomaticMay(albumId, art))
+                string label = CandidateLabel(candidate);
+                // Already in use: nothing is downloaded again.
+                if (before?.Image == candidate.Image.AbsoluteUri && _database.Music.Album(albumId) is { } now
+                    && (art switch { MusicArt.Cover => now.Cover, MusicArt.Back => now.Back, _ => now.Vinyl }) is not null)
                 {
-                    lines.Add(T($"{part}: se conserva tu elección.", $"{part}: your choice is kept."));
-                    continue;
+                    taken.Add(candidate.Image.AbsoluteUri);
+                    if (art == MusicArt.Cover)
+                        coverEdition = candidate.Page;
+                    outcome = T($"{part}: sin cambios ({label}).", $"{part}: unchanged ({label}).");
+                    break;
                 }
-                string file = Path.Combine(_dataDirectory, "cache", "artwork", Guid.NewGuid().ToString("N") + extension);
-                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                await File.WriteAllBytesAsync(file, bytes, cancellation);
-                try { _database.Music.SetArt(albumId, art, file, new MusicArtOrigin(false, best.Provider, best.Image.AbsoluteUri, label)); }
-                finally { File.Delete(file); }
-                changedAny = true;
-                string provider = ArtworkProviders.Find(best.Provider)?.Name ?? best.Provider;
-                lines.Add(T($"{part}: {label}, de {provider}.", $"{part}: {label}, from {provider}."));
+                try
+                {
+                    var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(candidate, false)
+                        : await ArtworkProviders.DownloadAsync(DownloadClient, candidate, cancellation: cancellation);
+                    // The real size, when the search could not read it: a small image is not applied.
+                    if (MusicImageSize.Parse(bytes) is { } size && MusicImageSize.TooSmall(size.Width, size.Height))
+                    {
+                        GD.Print($"Album art: a {art} of {size.Width}×{size.Height} was skipped as low quality.");
+                        outcome = T($"{part}: solo se encontraron imágenes de baja calidad.", $"{part}: only low quality images were found.");
+                        continue;
+                    }
+                    // The user may have chosen this part while the search ran.
+                    if (!_database.Music.AutomaticMay(albumId, art))
+                    {
+                        outcome = T($"{part}: se conserva tu elección.", $"{part}: your choice is kept.");
+                        break;
+                    }
+                    string file = Path.Combine(_dataDirectory, "cache", "artwork", Guid.NewGuid().ToString("N") + extension);
+                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                    await File.WriteAllBytesAsync(file, bytes, cancellation);
+                    try { _database.Music.SetArt(albumId, art, file, new MusicArtOrigin(false, candidate.Provider, candidate.Image.AbsoluteUri, label)); }
+                    finally { File.Delete(file); }
+                    changedAny = true;
+                    taken.Add(candidate.Image.AbsoluteUri);
+                    if (art == MusicArt.Cover)
+                        coverEdition = candidate.Page;
+                    string provider = ArtworkProviders.Find(candidate.Provider)?.Name ?? candidate.Provider;
+                    outcome = T($"{part}: {label}, de {provider}.", $"{part}: {label}, from {provider}.");
+                    break;
+                }
+                catch (Exception error) when (error is HttpRequestException or InvalidDataException or ArgumentException or IOException
+                    or UnauthorizedAccessException or MetadataThrottledException or Microsoft.Data.Sqlite.SqliteException
+                    or OperationCanceledException && !cancellation.IsCancellationRequested)
+                {
+                    GD.PushWarning($"Album art: the {art} download failed ({error.GetType().Name}).");
+                    outcome = T($"{part}: no se pudo descargar la imagen elegida; prueba más tarde.", $"{part}: the chosen image could not be downloaded; try later.");
+                }
             }
-            catch (Exception error) when (error is HttpRequestException or InvalidDataException or ArgumentException or IOException
-                or UnauthorizedAccessException or MetadataThrottledException or Microsoft.Data.Sqlite.SqliteException
-                or OperationCanceledException && !cancellation.IsCancellationRequested)
-            {
-                GD.PushWarning($"Album art: the {art} download failed ({error.GetType().Name}).");
-                lines.Add(T($"{part}: no se pudo descargar la imagen elegida; prueba más tarde.", $"{part}: the chosen image could not be downloaded; try later."));
-            }
+            if (outcome is not null)
+                lines.Add(outcome);
         }
         if (changedAny)
             PlayingAlbumChanged(albumId);
@@ -121,6 +139,7 @@ public partial class ProfilesScreen
             ? art == MusicArt.Vinyl ? T("ninguna edición en vinilo con foto del disco.", "no vinyl edition with a photo of the record.")
                 : T("el álbum existe, pero sin esta imagen.", "the album exists, but without this image.")
             : kinds.Contains(ProviderOutcomeKind.Found) ? T("solo imágenes ya usadas en otra parte.", "only images already used for another part.")
+            : kinds.Contains(ProviderOutcomeKind.LowQuality) ? T("solo imágenes de baja calidad.", "only low quality images.")
             : kinds.Overlaps([ProviderOutcomeKind.Throttled, ProviderOutcomeKind.Unavailable, ProviderOutcomeKind.Offline])
                 ? T("proveedores no disponibles ahora; se podrá reintentar.", "providers unavailable now; it can be retried.")
             : kinds.Count == 0 || kinds.All(kind => kind == ProviderOutcomeKind.NeedsCredential)

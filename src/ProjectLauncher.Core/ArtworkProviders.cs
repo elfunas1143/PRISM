@@ -57,6 +57,8 @@ public sealed record ArtworkCandidate(string Provider, string Title, Uri Thumbna
     public bool Review { get; init; }
     /// <summary>Album art: how well the album matches the search (higher first), for the ranking.</summary>
     public int Match { get; init; }
+    /// <summary>Album art: a front cover offered on the back cover tab, for the user to pick by hand; never automatic.</summary>
+    public bool OfferedFront { get; init; }
 
     /// <summary>Width over height, from the size or the shape the provider gave, or 0 when unknown.</summary>
     public float Aspect => Width > 0 && Height > 0 ? Width / (float)Height : Shape;
@@ -90,7 +92,7 @@ public interface IArtworkProvider
 /// Throttled: too many requests (429, or a «busy» 503 with Retry-After); Unavailable: the service failed (5xx);
 /// Offline: no connection, DNS, TLS or no answer in time; Failed: an unexpected answer or an error of the program.
 /// </summary>
-public enum ProviderOutcomeKind { Found, Empty, NeedsCredential, Rejected, Throttled, Failed, NeedsDownload, AlbumNotFound, NoImages, Unavailable, Offline }
+public enum ProviderOutcomeKind { Found, Empty, NeedsCredential, Rejected, Throttled, Failed, NeedsDownload, AlbumNotFound, NoImages, Unavailable, Offline, LowQuality }
 public sealed record ProviderOutcome(string Provider, ProviderOutcomeKind Kind, int Count)
 {
     /// <summary>When a throttled or unavailable provider is tried again by the automatic search.</summary>
@@ -105,6 +107,8 @@ public sealed class ProviderUnavailableException(System.Net.HttpStatusCode statu
 public sealed class MusicReply(bool albumFound, IEnumerable<ArtworkCandidate> images) : List<ArtworkCandidate>(images)
 {
     public bool AlbumFound { get; } = albumFound;
+    /// <summary>How many images were dropped for being too small.</summary>
+    public int LowQuality { get; init; }
 }
 public sealed record ArtworkSearchResult(IReadOnlyList<ArtworkCandidate> Candidates, IReadOnlyList<ProviderOutcome> Outcomes);
 
@@ -268,12 +272,16 @@ public static class ArtworkProviders
                 if (ResultCache.Get(client, cacheKey) is not { } found)
                 {
                     found = await provider.SearchAsync(client, query, request, secret, cancellation).ConfigureAwait(false);
+                    // Album art: the real size of every image, read from its header; small images are dropped.
+                    if (request.Music is not null && found.Count > 0)
+                        found = await MusicImageSize.MeasureAsync(client, provider, found, cancellation).ConfigureAwait(false);
                     ResultCache.Put(client, cacheKey, found);
                 }
                 var usable = found.Where(item => provider.Serves(item.Image) && provider.Serves(item.Thumbnail) && Fits(request, item))
                     .DistinctBy(item => item.Image.AbsoluteUri).Take(40).ToArray();
                 candidates.AddRange(usable);
                 var kind = usable.Length > 0 ? ProviderOutcomeKind.Found
+                    : found is MusicReply { LowQuality: > 0 } ? ProviderOutcomeKind.LowQuality
                     : found is MusicReply reply ? reply.AlbumFound ? ProviderOutcomeKind.NoImages : ProviderOutcomeKind.AlbumNotFound
                     : ProviderOutcomeKind.Empty;
                 return new(provider.Id, kind, usable.Length);

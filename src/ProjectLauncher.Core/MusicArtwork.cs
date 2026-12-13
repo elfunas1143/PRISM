@@ -812,6 +812,124 @@ internal sealed class FanartTvProvider : IArtworkProvider
     }
 }
 
+/// <summary>
+/// The real size of album images, read from the first bytes of each file (PNG, JPEG, GIF, WebP) with a ranged request,
+/// so that low quality images are dropped before they are offered: a side under <see cref="MinimumSide"/> pixels.
+/// An image whose size cannot be read is kept with its size unknown; the automatic search checks it after the download.
+/// </summary>
+public static class MusicImageSize
+{
+    /// <summary>The shorter side an album image needs: below it the image is low quality.</summary>
+    public const int MinimumSide = 500;
+    private const int HeaderBytes = 256 * 1024;
+    private static readonly SemaphoreSlim Parallel = new(6);
+
+    public static bool TooSmall(int width, int height) => width > 0 && height > 0 && Math.Min(width, height) < MinimumSide;
+
+    internal static async Task<IReadOnlyList<ArtworkCandidate>> MeasureAsync(HttpClient client, IArtworkProvider provider,
+        IReadOnlyList<ArtworkCandidate> found, CancellationToken cancellation)
+    {
+        var measured = await Task.WhenAll(found.Select(async item =>
+        {
+            if (item.Width > 0 && item.Height > 0 || !provider.Serves(item.Image))
+                return item;
+            var size = await ReadAsync(client, item.Image, cancellation).ConfigureAwait(false);
+            return size is { } known ? item with { Width = known.Width, Height = known.Height } : item;
+        })).ConfigureAwait(false);
+        var kept = measured.Where(item => !TooSmall(item.Width, item.Height)).ToArray();
+        return new MusicReply(found is not MusicReply reply || reply.AlbumFound, kept) { LowQuality = measured.Length - kept.Length };
+    }
+
+    /// <summary>The width and height of a remote image, or null when it cannot be read in time.</summary>
+    public static async Task<(int Width, int Height)?> ReadAsync(HttpClient client, Uri image, CancellationToken cancellation)
+    {
+        await Parallel.WaitAsync(cancellation).ConfigureAwait(false);
+        try
+        {
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            deadline.CancelAfter(TimeSpan.FromSeconds(10));
+            using var message = new HttpRequestMessage(HttpMethod.Get, image);
+            message.Headers.Range = new RangeHeaderValue(0, HeaderBytes - 1);
+            message.Headers.UserAgent.ParseAdd(ArtworkProviders.UserAgent);
+            using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
+            var buffer = new byte[HeaderBytes];
+            int length = 0;
+            while (length < buffer.Length)
+            {
+                int read = await stream.ReadAsync(buffer.AsMemory(length), deadline.Token).ConfigureAwait(false);
+                if (read == 0)
+                    break;
+                length += read;
+                if (Parse(buffer.AsSpan(0, length)) is { } early)
+                    return early;
+            }
+            return Parse(buffer.AsSpan(0, length));
+        }
+        // Measuring never fails the search: an image that cannot be read keeps its size unknown.
+        catch (Exception) when (!cancellation.IsCancellationRequested)
+        {
+            return null;
+        }
+        finally
+        {
+            Parallel.Release();
+        }
+    }
+
+    /// <summary>The size written in an image header, or null when the bytes are not enough or not a known format.</summary>
+    public static (int Width, int Height)? Parse(ReadOnlySpan<byte> data)
+    {
+        if (data.Length >= 24 && data[0] == 0x89 && data[1] == (byte)'P' && data[2] == (byte)'N' && data[3] == (byte)'G')
+            return (BigEndian(data, 16, 4), BigEndian(data, 20, 4));
+        if (data.Length >= 10 && data[0] == (byte)'G' && data[1] == (byte)'I' && data[2] == (byte)'F')
+            return (data[6] | data[7] << 8, data[8] | data[9] << 8);
+        if (data.Length >= 30 && data[0] == (byte)'R' && data[1] == (byte)'I' && data[2] == (byte)'F' && data[3] == (byte)'F'
+            && data[8] == (byte)'W' && data[9] == (byte)'E' && data[10] == (byte)'B' && data[11] == (byte)'P')
+        {
+            if (data[12] == (byte)'V' && data[13] == (byte)'P' && data[14] == (byte)'8' && data[15] == (byte)' ')
+                return ((data[26] | data[27] << 8) & 0x3FFF, (data[28] | data[29] << 8) & 0x3FFF);
+            if (data[12] == (byte)'V' && data[13] == (byte)'P' && data[14] == (byte)'8' && data[15] == (byte)'L' && data.Length >= 25)
+            {
+                int bits = data[21] | data[22] << 8 | data[23] << 16 | data[24] << 24;
+                return ((bits & 0x3FFF) + 1, (bits >> 14 & 0x3FFF) + 1);
+            }
+            if (data[12] == (byte)'V' && data[13] == (byte)'P' && data[14] == (byte)'8' && data[15] == (byte)'X')
+                return (1 + (data[24] | data[25] << 8 | data[26] << 16), 1 + (data[27] | data[28] << 8 | data[29] << 16));
+            return null;
+        }
+        if (data.Length < 4 || data[0] != 0xFF || data[1] != 0xD8)
+            return null;
+        // JPEG: walk the segments up to a start of frame (SOF0–SOF15 but DHT, JPG and DAC).
+        int at = 2;
+        while (at + 9 < data.Length)
+        {
+            if (data[at] != 0xFF)
+                return null;
+            byte marker = data[at + 1];
+            if (marker == 0xFF) { at++; continue; }
+            if (marker is 0xD8 or 0x01 or >= 0xD0 and <= 0xD7) { at += 2; continue; }
+            int size = BigEndian(data, at + 2, 2);
+            if (marker is >= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC)
+                return (BigEndian(data, at + 7, 2), BigEndian(data, at + 5, 2));
+            if (marker == 0xDA || size < 2)
+                return null;
+            at += 2 + size;
+        }
+        return null;
+    }
+
+    private static int BigEndian(ReadOnlySpan<byte> data, int at, int count)
+    {
+        int value = 0;
+        for (int index = 0; index < count; index++)
+            value = value << 8 | data[at + index];
+        return value;
+    }
+}
+
 /// <summary>The order of the music providers for each part (front, back, record), defaults and ranking.</summary>
 public static class MusicArtworkPriority
 {
@@ -831,7 +949,8 @@ public static class MusicArtworkPriority
     public static IReadOnlyList<ArtworkCandidate> Rank(IEnumerable<ArtworkCandidate> candidates, IReadOnlyList<string> order, Uri? sameEdition = null)
     {
         int Position(string provider) => order.ToList().IndexOf(provider) is var index and >= 0 ? index : order.Count;
-        return candidates.OrderBy(item => NeedsReview(item) ? 1 : 0)
+        return candidates.OrderBy(item => item.OfferedFront ? 1 : 0)
+            .ThenBy(item => NeedsReview(item) ? 1 : 0)
             .ThenBy(item => MusicFormats.Rank(item.Format))
             .ThenBy(item => item.Match >= 100 ? 0 : item.Match >= 90 ? 1 : 2)
             .ThenBy(item => sameEdition is not null && item.Page == sameEdition ? 0 : 1)
@@ -842,10 +961,18 @@ public static class MusicArtworkPriority
 
     /// <summary>Whether a result must be checked by the user: marked so, or found by the web search.</summary>
     public static bool NeedsReview(ArtworkCandidate candidate) => candidate.Review || candidate.Provider == "bing";
+
+    /// <summary>Whether the automatic search may apply a result: certain, and the part it was searched for.</summary>
+    public static bool Automatic(ArtworkCandidate candidate) => !NeedsReview(candidate) && !candidate.OfferedFront
+        && !MusicImageSize.TooSmall(candidate.Width, candidate.Height);
 }
 
 /// <summary>What the automatic search chose for one part of an album, and how each provider answered.</summary>
-public sealed record MusicArtChoice(MusicArt Art, ArtworkCandidate? Candidate, IReadOnlyList<ProviderOutcome> Outcomes, int Reviewable);
+public sealed record MusicArtChoice(MusicArt Art, ArtworkCandidate? Candidate, IReadOnlyList<ProviderOutcome> Outcomes, int Reviewable)
+{
+    /// <summary>The other results the automatic search may apply, best first, for when the chosen one cannot be used.</summary>
+    public IReadOnlyList<ArtworkCandidate> Alternatives { get; init; } = [];
+}
 
 /// <summary>
 /// The automatic search of an album's artwork (front, back and record, each on its own): every enabled provider that
@@ -862,7 +989,10 @@ public static class MusicArtworkAutomatic
         var replies = await Task.WhenAll(providers.Select(provider =>
             ArtworkProviders.SearchAsync(client, [provider], query, request, credential, cancellation, automatic: true))).ConfigureAwait(false);
         var ranked = MusicArtworkPriority.Rank(replies.SelectMany(reply => reply.Candidates), providers.Select(provider => provider.Id).ToArray(), sameEdition);
-        var best = ranked.FirstOrDefault(item => !MusicArtworkPriority.NeedsReview(item) && taken?.Contains(item.Image.AbsoluteUri) != true);
-        return new MusicArtChoice(art, best, replies.SelectMany(reply => reply.Outcomes).ToArray(), ranked.Count(MusicArtworkPriority.NeedsReview));
+        var usable = ranked.Where(item => MusicArtworkPriority.Automatic(item) && taken?.Contains(item.Image.AbsoluteUri) != true).ToArray();
+        return new MusicArtChoice(art, usable.FirstOrDefault(), replies.SelectMany(reply => reply.Outcomes).ToArray(), ranked.Count(MusicArtworkPriority.NeedsReview))
+        {
+            Alternatives = usable.Skip(1).ToArray()
+        };
     }
 }

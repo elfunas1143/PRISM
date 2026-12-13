@@ -4235,6 +4235,8 @@ public partial class ProfilesScreen
             // R9-05.1 (latency): the music has started while the record is still on its way to the platter.
             Require(_music.Album?.Id == lights.Id && (_music.Playing || _music.Loading) && Node("ShelfPlatter").GetNodeOrNull("VinylRecord") is null
                 && Mathf.IsZeroApprox(Node("ShelfTonearm").RotationDegrees.Y), "Confirm starts the music at once, before the record reaches the platter");
+            // User's instruction (2026-12-13): it is heard only once the needle is on the record.
+            Require(_music.Held && _music.PositionMs == 0, "the song is not heard while the record is being placed");
             // R9-04.4: the selection rises to the turntable, seen from above.
             Require(Title().Text == lights.Title && InfoButton("ShelfPlay").Text == T("Pausa", "Pause"), "playing moves the view up to the turntable");
             // At every zoom the camera over the turntable stays under the room's ceiling, which used to hide the view.
@@ -4245,6 +4247,7 @@ public partial class ProfilesScreen
             Require(Node("ShelfPlatter").GetNodeOrNull("VinylRecord") is not null && Mathf.IsEqualApprox(Node("ShelfTonearm").RotationDegrees.Y, -30f, 0.5f)
                 && Node("ShelfTonearmLift").RotationDegrees.X > 1.1f && FindChildrenIn<Node3D>(browser).Any(node => node.Name == "ShelfNowPlaying"),
                 "the record rests on the platter, the arm swings over and dips its needle, and the sleeve stands by the turntable");
+            await Until(() => !_music.Held, "the song is heard once the needle is down");
             // 2026-12-12: the songs stand in their own card on the left, the current one marked and under the cursor.
             var songs = FindChildrenIn<ItemList>(browser).Single(list => list.Name == "ShelfRecordTracks");
             var songsCard = (Control)songs.GetParent().GetParent();
@@ -4261,6 +4264,33 @@ public partial class ProfilesScreen
                 && FindChildrenIn<HSlider>(deckCard).Select(slider => slider.Name.ToString()).Order().SequenceEqual(["ShelfRecordProgress", "ShelfRecordVolume"])
                 && FindChildrenIn<Button>(deckCard).Any(button => button.Name == "ShelfRecordToggle" && button.Icon is not null),
                 $"the turntable's controls stand under the album's card ({deckCard.Visible}, {deckCard.GetGlobalRect()}, card {info.GetGlobalRect()}, mini {MiniPlayerShown})");
+            // 2026-12-13: shuffle, repeat the album and repeat the song; Right from the songs reaches the controls, Confirm
+            // presses the one under the cursor, Up and Down set the volume and Back returns to the songs.
+            Button Deck(string name) => FindChildrenIn<Button>(deckCard).Single(button => button.Name == name);
+            bool Lit(Button button) => button.GetThemeStylebox("normal") is StyleBoxFlat;
+            Require(new[] { "ShelfRecordShuffle", "ShelfRecordPrevious", "ShelfRecordToggle", "ShelfRecordNext", "ShelfRecordRepeatAlbum", "ShelfRecordRepeatSong" }
+                .SequenceEqual(FindChildrenIn<Button>(deckCard).Select(button => button.Name.ToString())), "the controls are shuffle, previous, play, next and both repeats");
+            bool shuffleBefore = _music.Queue.Shuffle;
+            int volumeBefore = _music.Volume;
+            await Tap(JoyButton.DpadRight);
+            Require(Lit(Deck("ShelfRecordShuffle")) && deckCard.Visible, "right from the songs goes to the controls");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_music.Queue.Shuffle != shuffleBefore, "Confirm on shuffle switches it");
+            await Tap((JoyButton)_controls.Confirm);
+            for (int step = 0; step < 5; step++)
+                await Tap(JoyButton.DpadRight);
+            Require(Lit(Deck("ShelfRecordRepeatSong")), "right goes through the controls up to the last one");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_music.Queue.Repeat == MusicRepeat.One, "Confirm on repeat the song loops the song");
+            await Tap(JoyButton.DpadLeft);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_music.Queue.Repeat == MusicRepeat.All, "Confirm on repeat the album loops the album");
+            await Tap(JoyButton.DpadUp);
+            Require(_music.Volume == Math.Min(100, volumeBefore + 5), "up on the controls raises the volume");
+            _music.SetVolume(volumeBefore);
+            await Tap((JoyButton)_controls.Back);
+            Require(!FindChildrenIn<Button>(deckCard).Any(Lit) && deckCard.Visible && Title().Text == lights.Title && _music.Queue.Shuffle == shuffleBefore,
+                "Back from the controls returns to the songs, still on the turntable");
             // 2026-12-13: new art for the album playing reaches the player at once (the turntable and the mini player read it
             // from there), instead of the copy read when the song started.
             string vinylArt = Path.Combine(_dataDirectory, "cache", "smoke-vinyl-art.png");
@@ -4317,6 +4347,13 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(Title().Text == lights.Title && InfoButton("ShelfInspect").Text == T("Inspeccionar vinilo", "Inspect record")
                 && _interfaceBrowser == browser, "Back from the turntable returns to the albums compartment");
+            // User's instruction (2026-12-13): Confirm on the sleeve of the album playing goes up to the turntable without
+            // starting it again.
+            long songBefore = _music.Track!.Id, positionBefore = _music.PositionMs;
+            await Tap((JoyButton)_controls.Confirm);
+            Require(deckCard.Visible && _music.Track?.Id == songBefore && _music.PositionMs >= positionBefore && !_music.Held,
+                "the album already playing is not started again: Confirm only goes up to the turntable");
+            await Tap((JoyButton)_controls.Back);
             // 2026-12-12: the options key on a sleeve opens the record's options; its images use the album's providers.
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             var vinylOptions = AllPopups().Single(popup => popup.Name == "VinylOptions" && popup.Visible);
@@ -4343,12 +4380,31 @@ public partial class ProfilesScreen
                 Require(recordRequest?.Music == MusicArt.Vinyl && recordQuery?.Title == lights.Title
                     && recordQuery.Artist == lights.Artist && recordQuery.Part == "vinyl record disc",
                     "the vinyl art tab looks for the record itself with the album title and artist");
+                // User's instruction (2026-12-13): the back cover tab also offers the fronts, after the backs.
+                _artworkSearchOverride = (query, request) => new ArtworkSearchResult(
+                [
+                    new("musicbrainz", request.Music == MusicArt.Back ? "Back" : "Front", new Uri($"https://coverartarchive.org/release/x/{request.Music}-500.jpg"),
+                        new Uri($"https://coverartarchive.org/release/x/{request.Music}.jpg"), 1200, 1200, "", null) { Format = MusicFormat.Vinyl, Album = lights.Title, Match = 100 }
+                ], [new ProviderOutcome("musicbrainz", ProviderOutcomeKind.Found, 1)]);
+                InWindow<Button>(albumImages, "ResourceTabAlbumBack").EmitSignal(BaseButton.SignalName.Pressed);
+                InWindow<Button>(albumImages, "ResourceSearch").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                var backResults = FindChildrenIn<Button>(albumImages).Where(button => button.Name.ToString() is { Length: > 14 } name && name.StartsWith("ResourceResult") && name[14..].All(char.IsDigit)).ToList();
+                Require(backResults.Count == 2 && backResults[0].AccessibilityName.EndsWith("Back") && backResults[1].AccessibilityName.EndsWith("Front")
+                    && backResults[1].AccessibilityName.Contains(T("portada", "front cover")),
+                    $"the back cover tab offers the backs, then the fronts marked as such ({string.Join(" | ", backResults.Select(button => button.AccessibilityName))})");
+                InWindow<Button>(albumImages, "ResourceTabAlbumVinyl").EmitSignal(BaseButton.SignalName.Pressed);
             }
             finally { _artworkSearchOverride = null; }
             // The automatic choice of the record: a vinyl edition's picture is applied and remembered as automatic; then the
             // user's own choice is kept by «Complete the album».
             string recordPicture = Path.Combine(_dataDirectory, "record-auto.png");
-            MusicCover(Colors.DarkGreen).SavePng(recordPicture);
+            // Large enough for the automatic search, which leaves low quality images out (2026-12-13).
+            using (var record = MusicCover(Colors.DarkGreen))
+            {
+                record.Resize(512, 512, Image.Interpolation.Nearest);
+                record.SavePng(recordPicture);
+            }
             var lightsBefore = _database.Music.Album(lights.Id)!;
             var autoRecord = new ArtworkCandidate("musicbrainz", lights.Title, new Uri("https://coverartarchive.org/release/x/r-500.jpg"),
                 new Uri("https://coverartarchive.org/release/x/r.jpg"), 0, 0, "", null) { Format = MusicFormat.Vinyl, Album = lights.Title, Match = 100 };
@@ -4409,10 +4465,12 @@ public partial class ProfilesScreen
             Require(Title().Text == lights.Title && InfoButton("ShelfPlay").Text == T("Pausa", "Pause"), "up again reaches the turntable with the current album");
             await Tap((JoyButton)_controls.Confirm);
             Require(!_music.Playing, "Confirm on the turntable pauses");
-            // Left and right no longer change the song; up and down move along the list and Confirm plays the one chosen.
+            // Left and right no longer change the song (right goes to the controls, 2026-12-13); up and down move along the
+            // list and Confirm plays the one chosen.
             var heard = _music.Track;
             await Tap(JoyButton.DpadRight);
-            Require(_music.Track == heard && !_music.Playing, "right on the turntable changes nothing");
+            Require(_music.Track == heard && !_music.Playing, "right on the turntable goes to the controls without changing the song");
+            await Tap((JoyButton)_controls.Back);
             int before = _music.Queue.Current;
             await Tap(before < 2 ? JoyButton.DpadDown : JoyButton.DpadUp);
             Require(_music.Track == heard && !_music.Playing && songs.IsSelected(before < 2 ? before + 1 : before - 1), "moving along the list does not play yet");

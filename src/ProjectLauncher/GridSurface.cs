@@ -951,7 +951,7 @@ public partial class GridSurface : Control
     {
         if (_heldAction is null)
             return;
-        if (!HasFocus() || !Input.IsActionPressed(_heldAction))
+        if (!HasFocus() || ProfilesScreen.ControllerHeldBack || !Input.IsActionPressed(_heldAction))
         {
             _heldAction = null;
             return;

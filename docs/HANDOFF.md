@@ -2,29 +2,27 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-13): proveedores de arte musical.**
-  - **Causa del error «temporalmente no disponible».** MusicBrainz descarta peticiones cuando su servidor está saturado. Responde 503 «busy» con `Retry-After: 1` y `X-RateLimit-Who: global/search-shed`, en ráfagas de 8 s o más, y no depende del User-Agent. El código anterior abandonaba tras 3 intentos y mezclaba los estados.
-  - **Reintentos y estados.** Ahora se reintenta con espera progresiva (unos 25 s por consulta), se identifica por grupo de ediciones y se recorren sus ediciones, lo que reduce las peticiones. Además:
-    - la identificación queda en caché;
-    - cada proveedor descansa tras un fallo y luego vuelve solo (`ProviderHealth`);
-    - hay estados distintos para cada caso (`ProviderOutcomeKind`).
-  - **Proveedores nuevos.** Se añaden iTunes, Deezer, TheAudioDB y Fanart.tv. VGMdb, Spotify y Bandcamp no se integran y su motivo se muestra en Ajustes.
-  - **Prioridad y orden.** El formato manda (vinilo > CD > otro físico > digital). El orden de proveedores se fija por imagen en `music_artwork_priority`.
-  - **Búsqueda automática.** Hay tres acciones: «Elegir automáticamente», «Completar el álbum» y «Completar la biblioteca».
-  - **Elecciones del usuario.** El origen manual o automático de cada imagen se guarda en `music_art_origins`, y lo manual nunca se reemplaza.
-  - **Funda del vinilo.** Ya no usa el arte del CD.
-- **Código.**
-  - Núcleo: `src/ProjectLauncher.Core/MusicArtwork.cs`.
-  - Interfaz: `ProfilesScreen.MusicArtwork.cs` y `ProfilesScreen.ResourceManager.cs`.
-  - Migración en `LauncherDatabase.cs`.
+- **Última tarea (2026-12-13): correcciones del arte musical, la tornamesa y el foco.**
+  - **Calidad del arte:** el tamaño real de cada imagen se lee de su cabecera con una petición parcial (`MusicImageSize`, en `MusicArtwork.cs`). Las que tienen el lado corto por debajo de 500 px se descartan, con el estado `LowQuality`. La búsqueda automática vuelve a medir tras descargar y prueba otra imagen si la descargada es pequeña.
+  - **Portadas en la contraportada:** la pestaña Contraportada muestra también las portadas (`ArtworkCandidate.OfferedFront`), al final y marcadas «portada». Nunca se aplican solas.
+  - **Tornamesa:**
+    - Hay botones nuevos: Aleatorio, Repetir el álbum y Repetir la canción.
+    - Con teclado o mando, derecha desde las canciones va a los controles, Confirmar los pulsa, arriba y abajo cambian el volumen y Atrás vuelve a las canciones.
+    - La canción de un álbum nuevo no se oye hasta que baja la aguja (`LauncherMusic.HoldForNeedle`/`ReleaseNeedle`, con un tope de 5–6 s).
+    - Confirmar sobre la funda del álbum que ya suena solo sube a la tornamesa.
+  - **Foco:** mientras el lanzador no tiene el foco, ignora el mando y no repite una dirección mantenida (`ProfilesScreen.ControllerHeldBack`). La regresión con mando queda exenta.
 - **Estado:** etapa de revisión y correcciones.
-- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-40d35ed5/ProjectLauncher.exe`.
-- **Bloqueos.**
-  - Discogs y Fanart.tv solo se han probado con claves incorrectas. Falta probarlos con claves válidas del usuario (P-MUS-01).
+- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-9df4f972/ProjectLauncher.exe`.
+- **Bloqueos:**
+  - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
-- **Últimas pruebas.**
-  - Unitarias de arte musical, gestor de recursos, música y Librero: 73 de 73.
-  - Reales (`ProvidersLive.ps1 -Filter MusicArtworkLiveTests`): 10 de 10. Tardan unos 4 min por la saturación de MusicBrainz.
-  - La regresión con mando pasó.
+- **Últimas pruebas:**
+  - Unitarias de arte musical, gestor, música y Librero: 76 de 76.
+  - La regresión con mando pasa. Comprueba:
+    - los nuevos controles y su navegación;
+    - la espera de la aguja;
+    - el álbum que ya suena;
+    - las portadas en la contraportada.
+  - El foco con un juego real no se puede automatizar; queda por comprobar a mano.
   - Siguen el fallo conocido de `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform` y el cierre `0xC0000409` del controlador AMD.
 - **Siguiente tarea:** esperar los errores o cambios que comunique el usuario.
