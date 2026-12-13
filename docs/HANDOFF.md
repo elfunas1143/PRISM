@@ -2,9 +2,9 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-12).** El gestor de imágenes del vinilo muestra la pestaña «Arte del vinilo» y busca y guarda la imagen del disco en `MusicArt.Vinyl`. Los resultados aparecen por proveedor y las consultas se cancelan al cambiar de pestaña, cerrar o repetir la búsqueda. MusicBrainz prueba sin artista si no encuentra ediciones útiles. Cover Art Archive conserva los resultados si falla una edición, usa la portada del grupo como respaldo y filtra el arte del disco por formato de vinilo.
+- **Última tarea (2026-12-13).** Sobre la tornamesa del Librero se oculta el mini reproductor y una tarjeta bajo la del álbum (`ShelfRecordPlayer`) tiene línea de tiempo, Anterior, Reproducir/Pausa, Siguiente y volumen, solo para el ratón. La canción que suena se marca con iconos dibujados en vez de ▶/⏸ (también en la línea de la XMB). `LauncherMusic.ReloadAlbum` relee el álbum que suena al cambiar su arte o datos (gestor de recursos y editor de álbum), así el disco de la tornamesa, su color y la portada del mini reproductor se actualizan. El reproductor de vídeo sigue usando símbolos de texto.
 - **Estado:** etapa de revisión y correcciones.
-- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-35debe01/ProjectLauncher.exe`.
+- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-e9a64151/ProjectLauncher.exe`.
 - **Bloqueos inmediatos:** ninguno.
-- **Últimas pruebas.** Pasaron 43 pruebas de recursos y música, la comprobación del motor y dos pruebas en vivo de MusicBrainz y Cover Art Archive (portada de Hades y arte del vinilo de Abbey Road). El portable pasó las comprobaciones de arranque y mando. Al cerrar la prueba de mando apareció el fallo conocido del controlador AMD `0xC0000409`. El fallo registrado de `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform` quedó fuera del filtro.
+- **Últimas pruebas.** Pasaron 64 pruebas de Librero y música y la regresión con mando, que ahora comprueba la tarjeta de controles, la ausencia del mini reproductor en la tornamesa y la relectura del álbum. El portable pasó sus comprobaciones. Sigue el fallo conocido de `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform`, que se excluyó del filtro, y el cierre `0xC0000409` del controlador AMD.
 - **Siguiente tarea:** esperar los errores o cambios que el usuario comunique.
