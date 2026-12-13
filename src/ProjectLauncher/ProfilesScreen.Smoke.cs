@@ -2177,8 +2177,10 @@ public partial class ProfilesScreen
             File.WriteAllBytes(Path.Combine(soundtrack, "cover.png"), MusicCover(Colors.DarkSlateBlue).SavePngToBuffer());
 
             // The universal menu opens the music section from the XMB (R1: it replaced the toolbar).
+            // Music opens the music library directly (2026-12-12: no Music page in the menu).
             await OpenUniversal("UniversalMusic");
-            await PressMenuRow("MusicMenuSoundtracks");
+            Require(_interfaceBrowser?.Name == "MusicBrowser" && _menu is null, "Music in the universal menu opens the music library directly");
+            await Press("MusicSoundtracks");
             Require(_interfaceBrowser?.Name == "MusicBrowser", "the universal menu opens the music section");
             T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
             async Task Press(string name)
@@ -2392,7 +2394,8 @@ public partial class ProfilesScreen
             await Press("MusicBack");
             Require(_interfaceBrowser?.Name == "XmbBrowser", "Back returns from the music section to the XMB");
             // R2: the music section was opened from the menu, so the menu comes back on Music.
-            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "music", "leaving the music section reopens the menu on Music");
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "root" && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalMusic",
+                "leaving the music section reopens the menu on Music");
             FinishMenuClose(_menu!);
             await Frame();
             // R1: switching interface keeps the same player and album playing; nothing is reloaded or duplicated.
@@ -2400,19 +2403,28 @@ public partial class ProfilesScreen
             var player = _music;
             var playingAlbum = _music.Album?.Id;
             Require(_music.Playing && playingAlbum is not null, "the music resumes before switching interface");
-            // R2: the menu and its music page act on the same player; opening, browsing and closing them never restarts it.
+            // 2026-12-12: the controls of what plays are in the mini player of each interface, on the same player. The
+            // music shortcut enters it on play/pause, Confirm pauses and resumes, left and right move, Back leaves it.
             var heardTrack = _music.Track;
-            await Tap(LauncherInput.Button(ShortcutAction.Universal));
-            await PressMenuRow("UniversalMusic");
-            Require(_music == player && _music.Playing && _music.Track == heardTrack && MenuRows().Any(row => row.Name == "MusicMenuToggle"),
-                "the music keeps playing under the menu, whose Music page shows the current song");
-            await PressMenuRow("MusicMenuToggle");
-            Require(!_music.Playing && _music == player && _menu is not null, "the menu pauses the same player and stays open");
-            await PressMenuRow("MusicMenuToggle");
+            UpdateMiniPlayer();
+            Require(MiniPlayerShown && !MiniPlayerFocused && _miniPlayer!.GetGlobalRect().Position.X < GetViewportRect().Size.X / 2,
+                "the mini player shows in the bottom left corner of the interface while the music plays");
+            var selection = GetViewport().GuiGetFocusOwner();
+            await Tap(LauncherInput.Button(ShortcutAction.Music));
+            Require(MiniPlayerFocused && _miniToggle.HasFocus() && HintText.Contains(T("Volver", "Back")), "the music shortcut enters the mini player on play/pause");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!_music.Playing && _music == player && MiniPlayerFocused, "the mini player pauses the same player and keeps the focus");
+            await Tap((JoyButton)_controls.Confirm);
             Require(_music.Playing && _music.Track == heardTrack, "and resumes it at the same song");
-            await Tap(LauncherInput.Button(ShortcutAction.Universal));
-            await Until(() => _menu is null, "the menu closes");
-            Require(_music == player && _music.Playing, "closing the menu leaves the music playing");
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "MiniPlayerNext", "right moves along the mini player");
+            await Tap((JoyButton)_controls.Back);
+            Require(!MiniPlayerFocused && GetViewport().GuiGetFocusOwner() == selection && _menu is null, "Back leaves the mini player for the interface's selection");
+            // The mouse simply reaches it: a click acts without taking the selection from the interface.
+            _miniButtons.Single(button => button.Name == "MiniPlayerToggle").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(!_music.Playing && !MiniPlayerFocused && GetViewport().GuiGetFocusOwner() == selection, "a click on the mini player pauses and leaves the selection where it was");
+            _music.Toggle();
+            Require(_music == player && _music.Playing, "the music plays on");
             foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
             {
                 ShowInterface(profile, type);
@@ -2420,6 +2432,8 @@ public partial class ProfilesScreen
                 await Frame();
                 Require(_music == player && _music.Playing && _music.Album?.Id == playingAlbum && _interface?.Type == type,
                     $"switching to {type} keeps the music playing");
+                UpdateMiniPlayer();
+                Require(MiniPlayerShown, $"the mini player shows over {type}");
                 // A first-use tutorial left for later stays pending for its own check.
                 foreach (var tutorial in AllPopups().Where(panel => panel.Visible))
                     tutorial.Hide();
@@ -2568,8 +2582,10 @@ public partial class ProfilesScreen
             YouTubeBackendOverride = fake;
             ShowXmb(profile);
             await Frame();
+            // Music opens the music library directly (2026-12-12: no Music page in the menu).
             await OpenUniversal("UniversalMusic");
-            await PressMenuRow("MusicMenuSoundtracks");
+            Require(_interfaceBrowser?.Name == "MusicBrowser" && _menu is null, "Music in the universal menu opens the music library directly");
+            await Press("MusicSoundtracks");
             T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
             async Task Press(string name)
             {
@@ -2660,11 +2676,10 @@ public partial class ProfilesScreen
             YouTubeBackendOverride = null;
             await Press("MusicBack");
             // R2: the music section was opened from the menu, which comes back on Music over the XMB.
-            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "music" && _interface?.Type == LauncherInterface.Xmb);
-            await Tap((JoyButton)_controls.Back);
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "root" && _interface?.Type == LauncherInterface.Xmb);
             await Tap((JoyButton)_controls.Back);
             await Until(() => _menu is null && _windowLayer.Count == 0);
-            Require(_interface?.Type == LauncherInterface.Xmb && _menu is null && _windowLayer.Count == 0, "leaving the music section returns to the XMB, and Back twice closes the menu over it");
+            Require(_interface?.Type == LauncherInterface.Xmb && _menu is null && _windowLayer.Count == 0, "leaving the music section returns to the XMB, and Back closes the menu over it");
         }
 
         // Soundtracks of a game: the details of every interface lead to the search; results are previewed, chosen,
@@ -3173,9 +3188,9 @@ public partial class ProfilesScreen
             // R1: the three interfaces fill the window with their own style and no shared toolbar; the universal menu,
             // the search and the hints work the same in each, and a press in a window never reaches the interface below.
             string[] toolbarNames = ["InterfaceDetails", "InterfaceMusic", "InterfaceUniversal", "ShelfOptionsButton", "XmbOptionsButton"];
-            // R2: the eleven approved sections, in their order.
-            string[] universalItems = ["UniversalInterface", "UniversalLibrary", "UniversalMusic", "UniversalSearch", "UniversalInterfaceOptions",
-                "UniversalUser", "UniversalApps", "UniversalQuick", "UniversalDownloads", "UniversalDesktop", "UniversalExit"];
+            // The eleven sections, in the order the user set (2026-12-12).
+            string[] universalItems = ["UniversalLibrary", "UniversalMusic", "UniversalApps", "UniversalSearch", "UniversalInterface",
+                "UniversalInterfaceOptions", "UniversalQuick", "UniversalDownloads", "UniversalUser", "UniversalDesktop", "UniversalExit"];
             Require(Enum.GetValues<StyleScope>().Select(scope => LauncherStyles.For(scope).Background).Distinct().Count() == Enum.GetValues<StyleScope>().Length,
                 "the Grid, Shelf, XMB, universal and music (R8) styles are independent");
             foreach (var (type, show) in new (LauncherInterface, Action)[]
@@ -5427,7 +5442,7 @@ public partial class ProfilesScreen
             }
             ShowGrid(_store.GetActiveProfile()!);
             await Frame();
-            foreach (var page in new[] { "root", "interfaces", "library", "music", "options", "settings", "users", "startup", "resources", "system", "apps", "quick", "power" })
+            foreach (var page in new[] { "root", "interfaces", "library", "options", "settings", "users", "startup", "resources", "system", "apps", "quick", "power" })
             {
                 ShowUniversalMenu(_store.GetActiveProfile()!, null, page);
                 await Frame();
@@ -6153,8 +6168,8 @@ public partial class ProfilesScreen
             Require(MenuRows()[1].HasFocus() && _interfaceBrowser == browser, "the controller moves in the menu, not in the interface below");
             await PressMenuRow("UniversalQuick");
             Require(_menu!.Path.Select(step => step.Key).SequenceEqual(["root", "quick"]) && _menu.Title.Text == T("Ajustes rápidos", "Quick settings")
-                && MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["UniversalAudio", "UniversalGraphics", "UniversalMonitor", "UniversalSettings", "UniversalPower"]),
-                "Quick settings replaces the panel's content with Audio, graphics performance, Monitor, Windows settings and power");
+                && MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["UniversalAudio", "UniversalGraphics", "UniversalMonitor", "UniversalSettings"]),
+                "Quick settings replaces the panel's content with Audio, graphics performance, Monitor and Windows settings (power is in Exit and power)");
             // R12: the quick graphics settings save at once.
             int savedFps = _store.GetActiveProfile()!.Settings.Display.Fps;
             await PressMenuRow("UniversalGraphics");
@@ -6172,10 +6187,6 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(graphics) || !graphics.Visible, "Back closes the graphics window");
             await Until(() => _menu is { Closing: false } menu && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalGraphics", "the menu selects graphics again");
-            await PressMenuRow("UniversalPower");
-            Require(_menu!.Path[^1].Key == "power" && MenuRows().Any(row => row.Name == "ExitCloseLauncher"), "the power options are in Quick settings too");
-            await Tap((JoyButton)_controls.Back);
-            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "quick", "Back returns to Quick settings");
             MenuRows().Single(row => row.Name == "UniversalMonitor").GrabFocus();
             await Tap((JoyButton)_controls.Back);
             await Until(() => _menu is { Closing: false } menu && menu.Path.Count == 1 && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalQuick",

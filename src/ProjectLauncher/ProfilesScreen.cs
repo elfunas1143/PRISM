@@ -32,6 +32,10 @@ public partial class ProfilesScreen : CenterContainer
         // Typing never triggers a shortcut (I, O and the function keys are letters and keys of a text field too).
         if (input is InputEventKey && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && !input.IsActionPressed("ui_cancel"))
             return;
+        // A shortcut pressed inside the mini player acts on the interface: the selection takes the focus back first.
+        if (MiniPlayerFocused && _windowLayer.Count == 0 && new[] { "launcher_universal", "launcher_search", "launcher_view_options", "launcher_inspect", "launcher_interfaces", "launcher_menu" }
+                .Any(action => input.IsActionPressed(action)))
+            LeaveMiniPlayer();
         if (HandleUniversalShortcut(input))
         {
             GetViewport().SetInputAsHandled();
@@ -61,7 +65,11 @@ public partial class ProfilesScreen : CenterContainer
         if (input.IsActionPressed("launcher_music") && _store.GetActiveProfile() is { } listener && _back is not null)
         {
             GetViewport().SetInputAsHandled();
-            ShowMusicQuickMenu(listener);
+            // Over an interface the shortcut enters the mini player; elsewhere (or with nothing playing) the quick menu.
+            if (MiniPlayerShown)
+                EnterMiniPlayer();
+            else
+                ShowMusicQuickMenu(listener);
             return;
         }
         // R2: the alternative keys open the universal menu at a section: F2 (interfaces) and F1 (settings).
@@ -218,7 +226,7 @@ public partial class ProfilesScreen : CenterContainer
             if (physical >= 0 && physical + 2 < userArguments.Length && active is null
                 && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA") is not null
                 && Path.GetFileName(directory).StartsWith("physical-gallery-", StringComparison.Ordinal))
-                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final"
+                _ = physical + 3 < userArguments.Length && userArguments[physical + 3] is "ps1" or "formats" or "shelf" or "xmb" or "resources" or "music" or "records" or "xmbmusic" or "miniplayer" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final"
                     ? RunPs1Gallery(userArguments[physical + 1], userArguments[physical + 2], userArguments[physical + 3])
                     : RunPhysicalGallery(userArguments[physical + 1], userArguments[physical + 2]);
 

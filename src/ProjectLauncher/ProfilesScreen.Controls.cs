@@ -26,6 +26,7 @@ public partial class ProfilesScreen
         AddChild(layer);
         _hintLayer = layer;
         InitializeHints(layer);
+        InitializeMiniPlayer(layer);
         InitializeBackdrop();
 
         layer.AddChild(_noticePanel);
@@ -203,6 +204,7 @@ public partial class ProfilesScreen
     {
         RepeatHeldDirection(delta);
         PollHints(delta);
+        PollMiniPlayer(delta);
         UpdateTutorial();
         UpdateAudio();
         // An exclusive popup can discard mouse events outside its bounds.
@@ -494,7 +496,7 @@ public partial class ProfilesScreen
         ShortcutAction.ViewOptions => T("Opciones del juego", "Game options"),
         ShortcutAction.Search => T("Buscar", "Search"),
         ShortcutAction.Inspect => T("Inspeccionar", "Inspect"),
-        ShortcutAction.Music => T("Menú rápido de música", "Music quick menu"),
+        ShortcutAction.Music => T("Mini reproductor (menú rápido de música)", "Mini player (music quick menu)"),
         _ => T("Menú universal", "Universal menu")
     };
 

@@ -44,6 +44,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | Estilo universal | `LauncherStyles.cs` (`UniversalTheme`, `StyleScope`), `UniversalKit.cs` (iconos SVG, fondo desenfocado, selección), `UniversalRow.cs`, `UniversalChart.cs` |
 | Ventanas universales | `ProfilesScreen.PreferenceDialogs.cs` (`CreateUniversalWindow`, `OpenFullScreenWindow`, `_windowBack`), `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`) |
 | Menú universal | `ProfilesScreen.UniversalMenu.cs` |
+| Mini reproductor de las interfaces | `ProfilesScreen.MiniPlayer.cs` (en la capa de indicaciones; `InterfaceContext.HidesMiniPlayer`) |
 | Ajustes | `ProfilesScreen.Settings.cs`; `Appearance.cs`, `Controls.cs`, `Graphics.cs`, `Audio.cs` |
 | Opciones del juego | `ProfilesScreen.GameOptions.cs` |
 | Buscador y teclado | `ProfilesScreen.Search.cs`, `ProfilesScreen.Keyboard.cs`, `TextEntry.cs` |

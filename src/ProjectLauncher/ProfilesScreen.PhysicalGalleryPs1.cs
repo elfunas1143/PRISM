@@ -397,9 +397,9 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- R8: the music library with test albums made from the gallery art and generated tones, five captures ----
-                if (set is "music" or "records" or "xmbmusic")
+                if (set is "music" or "records" or "xmbmusic" or "miniplayer")
                 {
-                    prefix = set == "music" ? "r8" : set == "records" ? "r9" : "r10";
+                    prefix = set == "music" ? "r8" : set == "records" ? "r9" : set == "miniplayer" ? "mini" : "r10";
                     string library = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-gallery")).FullName;
                     static void Tone(string path, double seconds, double pitch)
                     {
@@ -477,6 +477,29 @@ public partial class ProfilesScreen
                         _database.Music.SetFavoriteTrack(profile.Id, track.Id, true);
                     _database.Music.SetFavoriteAlbum(profile.Id, imported[0], true);
                     CloseAllWindows();
+
+                    // ---- The mini player (2026-12-12): over the Grid, entered with the music shortcut, and over the XMB ----
+                    if (set == "miniplayer")
+                    {
+                        _music.SetRepeat(MusicRepeat.All);
+                        _music.Play(_database.Music.Tracks(imported[0]).Select(track => track.Id).ToArray());
+                        ShowGrid(profile);
+                        await Wait(1.0);
+                        UpdateMiniPlayer();
+                        await Shot("grid", 1.0);
+                        SetInputKind(InputKind.Controller);
+                        EnterMiniPlayer();
+                        await Shot("grid-focused", 0.6);
+                        LeaveMiniPlayer();
+                        ShowXmb(profile);
+                        await Wait(1.0);
+                        UpdateMiniPlayer();
+                        await Shot("xmb", 1.0);
+                        _music.Stop();
+                        GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                        GetTree().Quit();
+                        return;
+                    }
 
                     // ---- R10: the Music category of the XMB, its PS3 player and the visualizers, five captures ----
                     if (set == "xmbmusic")

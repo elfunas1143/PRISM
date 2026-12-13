@@ -48,7 +48,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Menú universal | Menú (Start); también el botón Xbox / PS / Home | Tab |
 | Ajustes (alternativo) | Paleta 1 | F1 |
 | Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
-| Menú rápido de música | R3 | F5 |
+| Mini reproductor (menú rápido de música fuera de las interfaces) | R3 | F5 |
 
 - **Indicaciones:** en la esquina inferior derecha de cada interfaz se muestran los controles disponibles, con los símbolos de tu mando (Xbox, PlayStation, Nintendo o genérico) y tus asignaciones. Puedes pulsarlas con el ratón.
 - **Sin barra superior:** desde el rediseño (R1) las interfaces ocupan toda la ventana. La biblioteca, la búsqueda, la música, las opciones de la interfaz y el cambio de interfaz están en el **menú universal**.
@@ -150,9 +150,9 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 ## 6. Música
 
-- **Abrir:** el menú universal (**Música**) o el menú rápido (R3 / F5) abre la biblioteca **Música**, con su propio aspecto oscuro. A la izquierda están las secciones Álbumes, Bandas sonoras, Playlists, Favoritos, Buscar y Estadísticas.
+- **Abrir:** el menú universal (**Música**) o, fuera de las interfaces, el menú rápido (R3 / F5) abre la biblioteca **Música**, con su propio aspecto oscuro. A la izquierda están las secciones Álbumes, Bandas sonoras, Playlists, Favoritos, Buscar y Estadísticas.
 - **Álbumes:** cada álbum se ve como una portada cuadrada con su nombre y artista. Al confirmar se abre con la portada grande y sus canciones; B / Esc vuelve a las portadas.
-- **Reproducir:** la barra de abajo muestra la canción, los controles, el progreso y el volumen. El botón de pantalla completa (o **Reproductor completo** en el menú universal) abre el reproductor grande, con los colores de la portada. La música sigue sonando al volver a los juegos, y cada canción nueva se anuncia unos segundos arriba a la derecha.
+- **Reproducir:** la barra de abajo muestra la canción, los controles, el progreso y el volumen. El botón de pantalla completa (o **Reproductor completo** en el mini reproductor) abre el reproductor grande, con los colores de la portada. La música sigue sonando al volver a los juegos, y cada canción nueva se anuncia unos segundos arriba a la derecha.
 - **Playlists:** «Canciones favoritas» y «Descargadas» se crean y se actualizan solas. Tus playlists pueden llevar una imagen propia; si no, se genera un mosaico con sus portadas.
 - **Sin conexión:** ✓ indica que una canción está en tu equipo y la nube que se escucha en línea. **Quitar descarga** borra el archivo descargado y la canción vuelve a escucharse en línea.
 - **Importar:**
@@ -187,17 +187,18 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
   - **Forma:** un panel a la derecha de la pantalla, sobre la interfaz oscurecida. La música sigue sonando.
   - **Navegación:** cada sección se abre en el mismo panel; B / Esc o ← vuelven a la sección anterior con la misma opción seleccionada, y Menú / Tab lo cierra.
   - **Secciones, por orden:**
-    1. Cambiar de interfaz.
-    2. Biblioteca de juegos: administrar, importar, metadatos en lote, estadísticas y organización.
-    3. Música: pausar, siguiente, anterior, reproducción actual, reproductor completo, álbumes, bandas sonoras, listas, favoritos y buscar.
+    1. Biblioteca de juegos: administrar, importar, metadatos en lote y estadísticas.
+    2. Música: abre directamente la biblioteca de música.
+    3. Aplicaciones.
     4. Buscar.
-    5. Opciones de interfaz: las de la interfaz activa.
-    6. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
-    7. Aplicaciones.
-    8. Ajustes rápidos: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor, ajustes de Windows y energía.
-    9. Descargas.
-    10. Ir al escritorio.
+    5. Cambiar de interfaz.
+    6. Opciones de interfaz: las de la interfaz activa (por ejemplo, Opciones de Cuadrícula), incluidas sus carpetas, colecciones y orden.
+    7. Ajustes rápidos: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor y ajustes de Windows.
+    8. Descargas.
+    9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
+    10. Mostrar escritorio.
     11. Salir y energía (siempre con confirmación).
+- **Mini reproductor:** mientras suena música, abajo a la izquierda de cada interfaz aparece un mini reproductor con la canción, su progreso y los botones Anterior, Pausar/Reanudar, Siguiente, Reproducción actual y Reproductor completo. Con el ratón basta con llevar el puntero hasta él. Con el mando, R3 (con el teclado, F5) entra en él; izquierda y derecha recorren sus botones, Confirmar los usa y B / Esc (o el mismo botón) vuelve al juego seleccionado. En la XMB se aparta mientras está abierto su reproductor propio.
 - **Ajustes** (Usuario y configuración, o F1):
   - **Forma:** una pantalla completa con las categorías a la izquierda y, a la derecha, las opciones de la elegida, cada una con su valor actual y una descripción.
   - **Categorías:** Usuarios y perfiles (incluido el idioma), Interfaces (interfaz de inicio, interfaces activas y opciones de la interfaz), Pantalla y accesibilidad, Sonido, música y vídeo, Controles, Emuladores, Biblioteca y metadatos, Recursos gráficos, Almacenamiento y descargas, Windows y energía, y Sistema (respaldo, repetir asistente, acerca de).

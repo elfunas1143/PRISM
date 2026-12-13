@@ -517,7 +517,8 @@ public partial class ProfilesScreen
                 InterfaceActions = XmbActions
             };
             // Triangle opens the PS3 options menu at the side; the universal game options are its first entry.
-            context = context with { Options = _ => ToggleSideMenu(context) };
+            // The PS3 player shows the song and its controls by itself: the mini player steps aside while it is up.
+            context = context with { Options = _ => ToggleSideMenu(context), HidesMiniPlayer = () => playerShown };
             RegisterInterface(context);
         }
         if (!preview)
@@ -724,6 +725,7 @@ public partial class ProfilesScreen
             if (playerShown)
                 surface.GrabFocus();
             UpdatePlayer();
+            UpdateMiniPlayer();
         }
 
         void UpdatePlayer()
@@ -732,7 +734,8 @@ public partial class ProfilesScreen
                 return;
             clockLabel.Text = XmbKit.Clock(DateTime.Now, _language == LauncherLanguage.Spanish);
             bool active = _music.Active;
-            nowPlaying.Visible = active;
+            // The player line is the mini player's now; it remains under the PS3 player, where the mini player steps aside.
+            nowPlaying.Visible = active && playerShown && InMusic();
             if (playerShown && (!active || !InMusic()))
             {
                 playerShown = false;

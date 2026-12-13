@@ -48,7 +48,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Universal menu | Menu (Start); also the Xbox / PS / Home button | Tab |
 | Settings (alternative) | Paddle 1 | F1 |
 | Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
-| Music quick menu | R3 | F5 |
+| Mini player (music quick menu outside the interfaces) | R3 | F5 |
 
 - **Hints:** the bottom-right corner of each interface shows the available controls, with the symbols of your controller (Xbox, PlayStation, Nintendo or generic) and your assignments. You can click them.
 - **No top bar:** since the redesign (R1) the interfaces fill the whole window. The library, search, music, interface options and interface switch are in the **universal menu**.
@@ -150,9 +150,9 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ## 6. Music
 
-- **Opening it:** the universal menu (**Music**) or the quick menu (R3 / F5) opens the **Music** library, with a dark look of its own. On the left are the sections Albums, Soundtracks, Playlists, Favourites, Search and Statistics.
+- **Opening it:** the universal menu (**Music**) or, outside the interfaces, the quick menu (R3 / F5) opens the **Music** library, with a dark look of its own. On the left are the sections Albums, Soundtracks, Playlists, Favourites, Search and Statistics.
 - **Albums:** each album is a square cover with its name and artist. Confirm opens it with a large cover and its songs; B / Esc goes back to the covers.
-- **Playing:** the bar at the bottom shows the song, the controls, the progress and the volume. The full-screen button (or **Full player** in the universal menu) opens the large player, in the colours of the cover. The music keeps playing when you go back to the games, and each new song is announced for a few seconds at the top right.
+- **Playing:** the bar at the bottom shows the song, the controls, the progress and the volume. The full-screen button (or **Full player** in the mini player) opens the large player, in the colours of the cover. The music keeps playing when you go back to the games, and each new song is announced for a few seconds at the top right.
 - **Playlists:** «Favourite songs» and «Downloaded» are created and kept up to date by themselves. Your playlists can have an image of their own; otherwise a mosaic of their covers is made.
 - **Offline:** ✓ means a song is on your computer and the cloud that it plays online. **Remove download** deletes the downloaded file, and the song plays online again.
 - **Importing:**
@@ -187,17 +187,18 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Layout:** a panel on the right of the screen, over the dimmed interface. The music keeps playing.
   - **Navigation:** each section opens in the same panel; B / Esc or ← go back to the previous section with the same option selected, and Menu / Tab closes it.
   - **Sections, in order:**
-    1. Switch interface.
-    2. Game library: manage, import, batch metadata, statistics and organisation.
-    3. Music: pause, next, previous, now playing, full player, albums, soundtracks, playlists, favourites and search.
+    1. Game library: manage, import, batch metadata and statistics.
+    2. Music: opens the music library directly.
+    3. Applications.
     4. Search.
-    5. Interface options: those of the active interface.
-    6. User and settings: opens **Settings** full screen (see below).
-    7. Applications.
-    8. Quick settings: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor, Windows settings and power.
-    9. Downloads.
-    10. Go to the desktop.
+    5. Switch interface.
+    6. Interface options: those of the active interface (for example, Grid options), including its folders, collections and order.
+    7. Quick settings: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor and Windows settings.
+    8. Downloads.
+    9. User and settings: opens **Settings** full screen (see below).
+    10. Show desktop.
     11. Exit and power (always confirmed).
+- **Mini player:** while music plays, a mini player appears in the bottom left corner of each interface with the song, its progress and the buttons Previous, Pause/Resume, Next, Now playing and Full player. With the mouse, just move the pointer to it. On the controller, R3 (F5 on the keyboard) enters it; left and right move along its buttons, Confirm uses them and B / Esc (or the same button) returns to the selected game. In the XMB it steps aside while the XMB's own player is open.
 - **Settings** (User and settings, or F1):
   - **Layout:** a full screen with the categories on the left and, on the right, the options of the chosen one, each with its current value and a description.
   - **Categories:** Users and profiles (including the language), Interfaces (startup interface, enabled interfaces and the interface's options), Display and accessibility, Sound, music and video, Controls, Emulators, Library and metadata, Artwork, Storage and downloads, Windows and power, and System (backup, run setup again, about).

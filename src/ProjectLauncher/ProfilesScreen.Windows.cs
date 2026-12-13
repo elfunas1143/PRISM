@@ -558,8 +558,8 @@ public partial class ProfilesScreen
         body.AddChild(new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("El modo consola no sustituye al escritorio de Windows: la barra vuelve al salir, si el launcher falla y desde «Ir al escritorio».",
-                "The console mode does not replace the Windows desktop: the taskbar comes back on exit, if the launcher fails and from \"Go to the desktop\".")
+            Text = T("El modo consola no sustituye al escritorio de Windows: la barra vuelve al salir, si el launcher falla y desde «Mostrar escritorio».",
+                "The console mode does not replace the Windows desktop: the taskbar comes back on exit, if the launcher fails and from \"Show desktop\".")
         });
         bool startsNow = false;
         try

@@ -130,7 +130,7 @@ public partial class ProfilesScreen
             ShowXmb(profile, XmbAlbumsKey);
             await Wait(1);
             var now = FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbNowPlaying");
-            Need(_music.Playing && now.Visible && FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbVisualizer").Visible,
+            Need(_music.Playing && (now.Visible || MiniPlayerShown) && FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbVisualizer").Visible,
                 $"the XMB shows the player line and the visualizer: {string.Join(" ", FindChildrenIn<Label>(now).Select(label => label.Text).Prepend((now as Label)?.Text ?? ""))}");
             ShowMusicQuickMenu(profile);
             await Wait(0.3);

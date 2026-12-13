@@ -469,7 +469,6 @@ public partial class ProfilesScreen
         "root" => RootPage(profile),
         "interfaces" => InterfacesPage(profile),
         "library" => LibraryPage(profile),
-        "music" => MusicPage(profile),
         "options" => InterfaceOptionsPage(profile),
         "apps" => AppsPage(profile),
         "quick" => QuickPage(profile),
@@ -483,32 +482,35 @@ public partial class ProfilesScreen
     private MenuPage RootPage(LauncherProfile profile)
     {
         var type = MenuInterface();
+        // Order set by the user (2026-12-12): library, music, applications, search, interfaces, interface options, quick
+        // settings, downloads, user and settings, show desktop, exit and power.
         var entries = new List<MenuEntry>
         {
-            Sub("UniversalInterface", "interfaces", T("Cambiar de interfaz", "Switch interface"), "interfaces",
-                type is { } shown ? T($"Ahora: {InterfaceName(shown)}", $"Now: {InterfaceName(shown)}") : null),
             Sub("UniversalLibrary", "library", T("Biblioteca de juegos", "Game library"), "library",
                 T("Administrar, importar, metadatos y estadísticas", "Manage, import, metadata and statistics")),
-            Sub("UniversalMusic", "music", T("Música", "Music"), "music",
+            // Music opens the music library directly; the controls of what plays are in the mini player of each interface.
+            new("UniversalMusic", "music", T("Música", "Music"), MenuStep.Screen, _ => ShowMusic(profile, ReturnFromMenu(profile)),
                 _music.Track is { } track ? (_music.Playing ? T("Sonando: ", "Playing: ") : T("En pausa: ", "Paused: ")) + track.Title
                     : T("Álbumes, bandas sonoras y listas", "Albums, soundtracks and playlists")),
+            Sub("UniversalApps", "apps", T("Aplicaciones", "Applications"), "apps", T("Programas añadidos al launcher", "Programs added to the launcher")),
             new("UniversalSearch", "search", T("Buscar", "Search"), MenuStep.Close,
-                _ => OpenSearchFromMenu(profile), T("Juegos, música y aplicaciones", "Games, music and applications"))
+                _ => OpenSearchFromMenu(profile), T("Juegos, música y aplicaciones", "Games, music and applications")),
+            Sub("UniversalInterface", "interfaces", T("Cambiar de interfaz", "Switch interface"), "interfaces",
+                type is { } shown ? T($"Ahora: {InterfaceName(shown)}", $"Now: {InterfaceName(shown)}") : null)
         };
         if (type is { } current)
             entries.Add(Sub("UniversalInterfaceOptions", "options", T($"Opciones de {InterfaceName(current)}", $"{InterfaceName(current)} options"), "options",
                 T("Distribución, organización y personalización", "Layout, organisation and customisation")));
-        // R12: the general settings are a full screen of their own, in the identity of the universal menu.
-        entries.Add(new("UniversalUser", "settings", T("Usuario y configuración", "User and settings"), MenuStep.Screen, _ => OpenSettingsFromMenu(profile),
-            T($"Ajustes · Perfil: {profile.Name}", $"Settings · Profile: {profile.Name}")));
-        entries.Add(Sub("UniversalApps", "apps", T("Aplicaciones", "Applications"), "apps", T("Programas añadidos al launcher", "Programs added to the launcher")));
-        entries.Add(Sub("UniversalQuick", "quick", T("Ajustes rápidos", "Quick settings"), "quick", T("Audio, rendimiento, monitor, Windows y energía", "Audio, performance, monitor, Windows and power")));
+        entries.Add(Sub("UniversalQuick", "quick", T("Ajustes rápidos", "Quick settings"), "quick", T("Audio, rendimiento, monitor y Windows", "Audio, performance, monitor and Windows")));
         // Suspended by the user in the redesign (R0): only with LauncherFeatures.CommunityContent on.
         if (LauncherFeatures.CommunityContent)
             entries.Add(new("UniversalPackages", "collection", T("Contenido comunitario", "Community content"), MenuStep.Window, row => ShowPackages(profile, row)));
         entries.Add(new("UniversalDownloads", "download", T("Descargas", "Downloads"), MenuStep.Screen,
             _ => ShowDownloads(profile, ReturnFromMenu(profile)), T("Recursos gráficos y otras descargas", "Artwork and other downloads")));
-        entries.Add(new("UniversalDesktop", "desktop", T("Ir al escritorio", "Go to the desktop"), MenuStep.Close, _ => ShowDesktop()));
+        // R12: the general settings are a full screen of their own, in the identity of the universal menu.
+        entries.Add(new("UniversalUser", "settings", T("Usuario y configuración", "User and settings"), MenuStep.Screen, _ => OpenSettingsFromMenu(profile),
+            T($"Ajustes · Perfil: {profile.Name}", $"Settings · Profile: {profile.Name}")));
+        entries.Add(new("UniversalDesktop", "desktop", T("Mostrar escritorio", "Show desktop"), MenuStep.Close, _ => ShowDesktop()));
         entries.Add(Sub("UniversalExit", "power", T("Salir y energía", "Exit and power"), "power"));
         return new MenuPage("root", T("Menú", "Menu"), entries, T($"{profile.Name} · {(type is { } t ? InterfaceName(t) : "Project Launcher")}",
             $"{profile.Name} · {(type is { } u ? InterfaceName(u) : "Project Launcher")}"));
@@ -545,36 +547,7 @@ public partial class ProfilesScreen
             new("LibraryStatistics", "stats", T("Estadísticas", "Statistics"), MenuStep.Screen, _ => ShowStatistics(profile),
                 T("Tiempo de juego e historial", "Play time and history"))
         };
-        if (MenuInterface() is { } type)
-            entries.Add(Sub("LibraryOrganize", "collection", T("Organización y colecciones", "Organisation and collections"), "options",
-                T($"Carpetas, colecciones y orden en {InterfaceName(type)}", $"Folders, collections and order in {InterfaceName(type)}")));
         return new MenuPage("library", T("Biblioteca de juegos", "Game library"), entries);
-    }
-
-    private MenuPage MusicPage(LauncherProfile profile)
-    {
-        var back = ReturnFromMenu(profile);
-        var entries = new List<MenuEntry>();
-        if (_music.Track is { } track)
-        {
-            // The controls act on the one player of the launcher: the music never restarts because of the menu.
-            entries.Add(new("MusicMenuToggle", _music.Playing ? "pause" : "play", _music.Playing ? T("Pausar", "Pause") : T("Reanudar", "Resume"),
-                MenuStep.Stay, _ => _music.Toggle(), string.IsNullOrWhiteSpace(track.Artist) ? track.Title : $"{track.Title} · {track.Artist}"));
-            entries.Add(new("MusicMenuNext", "next", T("Siguiente", "Next"), MenuStep.Stay, _ => _music.Next()));
-            entries.Add(new("MusicMenuPrevious", "previous", T("Anterior", "Previous"), MenuStep.Stay, _ => _music.Previous()));
-            entries.Add(new("MusicMenuQueue", "queue", T("Reproducción actual", "Now playing"), MenuStep.Window, row => ShowMusicQueue(row),
-                T("Cola de reproducción", "Playback queue")));
-            entries.Add(new("MusicMenuPlayer", "fullscreen", T("Reproductor completo", "Full player"), MenuStep.Window, row => ShowMusicPlayer(row),
-                T("A pantalla completa, con los colores de la portada", "Full screen, with the colours of the cover")));
-        }
-        entries.Add(new("MusicMenuAlbums", "music", T("Álbumes", "Albums"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Albums),
-            T("Biblioteca musical", "Music library")));
-        entries.Add(new("MusicMenuSoundtracks", "disc", T("Bandas sonoras", "Soundtracks"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Soundtracks)));
-        entries.Add(new("MusicMenuPlaylists", "queue", T("Listas de reproducción", "Playlists"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Playlists)));
-        entries.Add(new("MusicMenuFavorites", "star", T("Favoritos", "Favourites"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Favorites)));
-        entries.Add(new("MusicMenuSearch", "search", T("Buscar música", "Search music"), MenuStep.Screen, _ => ShowMusic(profile, back, MusicTab.Search)));
-        return new MenuPage("music", T("Música", "Music"), entries,
-            _music.Track is null ? T("No suena nada ahora", "Nothing is playing now") : _music.Playing ? T("Sonando", "Playing") : T("En pausa", "Paused"));
     }
 
     private MenuPage? InterfaceOptionsPage(LauncherProfile profile)
@@ -617,7 +590,6 @@ public partial class ProfilesScreen
         new("UniversalMonitor", "monitor", T("Monitor", "Monitor"), MenuStep.Window, row => ShowMonitorChoice(row), T("Pantalla del launcher", "Launcher screen")),
         new("UniversalSettings", "windows", T("Ajustes de Windows", "Windows settings"), MenuStep.Window, row => ShowWindowsSettings(profile, row),
             T("Modo consola, inicio y páginas de Windows", "Console mode, startup and Windows pages")),
-        Sub("UniversalPower", "power", T("Energía", "Power"), "power", T("Suspender, hibernar, reiniciar o cerrar", "Sleep, hibernate, restart or close")),
         // Suspended by the user in the redesign (R0): only with LauncherFeatures.PerformanceMonitor on.
         .. LauncherFeatures.PerformanceMonitor
             ? [new MenuEntry("UniversalPerformance", "stats", T("Rendimiento", "Performance"), MenuStep.Window, row => ShowPerformance(row))]

@@ -33,6 +33,9 @@ public partial class ProfilesScreen
 
         /// <summary>The interface's own options menu for Y, when it has one (the XMB's PS3 side menu, R6).</summary>
         public Action<Control?>? Options { get; init; }
+
+        /// <summary>True while the interface shows a player of its own (the XMB's PS3 player), so the mini player steps aside.</summary>
+        public Func<bool>? HidesMiniPlayer { get; init; }
     }
 
     /// <summary>What an interface offers now: its own options, and the organisation of the selected game.</summary>
@@ -249,7 +252,7 @@ public partial class ProfilesScreen
         // (the window's own buttons remain).
         float covered = _menu is { Closing: false } menu && IsInstanceValid(menu.Dialog) && menu.Dialog.Visible ? MenuWidth(GetWindow().Size) : 0;
         _hintBar.OffsetRight = -24 - covered;
-        float room = GetViewportRect().Size.X - 48 - covered;
+        float room = GetViewportRect().Size.X - 48 - covered - (covered > 0 ? 0 : MiniPlayerWidth);
         if (covered > 0 && room < HintRoomBesideMenu)
         {
             _hintBar.Visible = false;
@@ -308,6 +311,13 @@ public partial class ProfilesScreen
             return inspection();
         if (FrontInterface() is { } context)
         {
+            // Inside the mini player its buttons are selected; Back returns to the interface.
+            if (MiniPlayerFocused)
+            {
+                hints.Add(new(confirm, T("Seleccionar", "Select"), null));
+                hints.Add(new(back, T("Volver", "Back"), LeaveMiniPlayer));
+                return hints;
+            }
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));
@@ -315,6 +325,8 @@ public partial class ProfilesScreen
                 hints.Add(new(HintKey(ShortcutAction.Inspect), T("Inspeccionar", "Inspect"), inspect));
             if ((game is not null || _interfaceOptions is not null) && _viewOptions is { } options)
                 hints.Add(new(HintKey(ShortcutAction.ViewOptions), T("Opciones", "Options"), () => options(context.Surface)));
+            if (MiniPlayerShown)
+                hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), EnterMiniPlayer));
             hints.Add(new(HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => OpenSearch(context)));
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () => ShowUniversalMenu(context.Profile, context.Surface)));
             return hints;
