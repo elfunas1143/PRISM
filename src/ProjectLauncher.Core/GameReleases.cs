@@ -16,7 +16,14 @@ public interface IGameReleaseFinder
 {
     Task<IReadOnlyList<GameRelease>> SuggestAsync(string text, LauncherLanguage language, CancellationToken cancellation);
 
-    /// <summary>A picture of the game (its cover when there is one), or null.</summary>
+    /// <summary>
+    /// Works of another kind (film, series, anime or any other) whose soundtrack is looked for: one suggestion per work,
+    /// without a platform.
+    /// </summary>
+    Task<IReadOnlyList<GameRelease>> SuggestWorksAsync(string text, MusicKind kind, LauncherLanguage language, CancellationToken cancellation) =>
+        kind == MusicKind.Game ? SuggestAsync(text, language, cancellation) : Task.FromResult<IReadOnlyList<GameRelease>>([]);
+
+    /// <summary>A picture of the work (its cover or poster when there is one), or null.</summary>
     Task<byte[]?> ImageAsync(GameRelease release, CancellationToken cancellation) => Task.FromResult<byte[]?>(null);
 }
 
@@ -216,6 +223,58 @@ public sealed partial class WikidataGameReleases(HttpClient client) : IGameRelea
         await response.Content.LoadIntoBufferAsync(ImageBytes, cancellation).ConfigureAwait(false);
         return await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
     }
+
+    public async Task<IReadOnlyList<GameRelease>> SuggestWorksAsync(string text, MusicKind kind, LauncherLanguage language, CancellationToken cancellation)
+    {
+        if (kind == MusicKind.Game)
+            return await SuggestAsync(text, language, cancellation).ConfigureAwait(false);
+        text = text.Trim();
+        if (text.Length < 2)
+            return [];
+        string code = language == LauncherLanguage.Spanish ? "es" : "en";
+        var searchKey = (text.ToLowerInvariant(), code);
+        if (!Searches.TryGetValue(searchKey, out var found))
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            found = ParseSearch(await GetAsync($"/w/api.php?action=wbsearchentities&format=json&type=item&limit=20&language={code}&uselang={code}"
+                + $"&search={Uri.EscapeDataString(text)}", timeout.Token).ConfigureAwait(false));
+            if (Searches.Count < 512)
+                Searches[searchKey] = found;
+        }
+        return Works(found, kind);
+    }
+
+    /// <summary>The search results that are works of <paramref name="kind"/>, one suggestion each, in the search's order.</summary>
+    public static IReadOnlyList<GameRelease> Works(IReadOnlyList<SearchItem> items, MusicKind kind) =>
+        items.Where(item => IsWork(item.Description, kind)).Select(item => new GameRelease(item.Id, item.Title, "", YearOf(item.Description), item.Description)).ToArray();
+
+    /// <summary>
+    /// Whether a description («película de 1988», «serie de televisión estadounidense», «serie de anime»…) is of a work
+    /// of <paramref name="kind"/>. Any other kind takes every result that is not a game, a person, a place, a
+    /// disambiguation page or a Wikimedia page; results without a description only there.
+    /// </summary>
+    public static bool IsWork(string description, MusicKind kind)
+    {
+        string text = description.ToLowerInvariant();
+        // An anime film is both a film and an anime: it is found under either.
+        bool anime = Has(text, "anime", "animé", "animación japonesa", "japanese animat");
+        bool film = Has(text, "película", "pelicula", "film", "movie", "largometraje") && !Has(text, "serie de películas", "film series", "franquicia", "franchise");
+        bool series = Has(text, "serie de televisión", "serie de television", "serie de tv", "serie web", "miniserie", "telenovela", "television series", "tv series",
+            "web series", "miniseries", "sitcom", "television program", "programa de televisión", "serie animada", "animated series", "serie de animación");
+        bool game = Has(text, "videojuego", "video game", "videogame");
+        return kind switch
+        {
+            MusicKind.Anime => anime,
+            MusicKind.Movie => film,
+            MusicKind.Series => series && !anime,
+            MusicKind.Game => MayBeGame(description),
+            _ => !game && !Has(text, "desambiguación", "disambiguation", "wikimedia", "categoría", "category", "persona", "humano", "human",
+                "ciudad", "city", "país", "country", "municipio", "municipality", "apellido", "surname", "nombre de pila", "given name")
+        };
+    }
+
+    private static bool Has(string text, params string[] words) => words.Any(text.Contains);
 
     public sealed record SearchItem(string Id, string Title, string Description);
 

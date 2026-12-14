@@ -888,21 +888,19 @@ public partial class ProfilesScreen
                 if (set == "pages")
                 {
                     prefix = "pages";
-                    var game = Game("ps1-multi-01");
                     CloseAllWindows();
-                    ShowImportMenu(() => ShowGrid(profile));
-                    await Shot("import", 1.0);
-                    ShowTrailerGamePicker(profile, game, () => ShowGrid(profile));
-                    await Shot("trailer-picker", 1.5);
-                    ShowGameVideos(profile, game, () => ShowGrid(profile));
-                    await Shot("game-videos", 1.0);
-                    ShowBulkMetadataEdit(() => ShowGrid(profile));
-                    await Shot("batch-edit", 1.0);
-                    ShowSoundtrackGamePicker(profile, true, () => ShowGrid(profile), _ => ShowGrid(profile));
-                    await Shot("soundtrack-picker", 1.5);
-                    // A game not in the library: Wikidata's suggestions and the picture of the game (real network).
-                    ShowSoundtrackGamePicker(profile, false, () => ShowGrid(profile), _ => ShowGrid(profile), "Alien: Isolation");
-                    await Shot("soundtrack-external", 8.0);
+                    // The pages of the manual import and the external soundtrack (the first sets of this set are in the history).
+                    ShowImport(GameSource.Rom, () => ShowGrid(profile));
+                    await Shot("import-rom", 1.0);
+                    ShowImport(GameSource.Rom, () => ShowGrid(profile), folder: true);
+                    await Shot("import-rom-folder", 1.0);
+                    ShowStoreImport(GameSource.Steam, () => ShowGrid(profile));
+                    await Shot("import-steam", 1.0);
+                    ShowSoundtrackGamePicker(profile, false, () => ShowGrid(profile), _ => ShowGrid(profile));
+                    await Shot("soundtrack-external-empty", 1.0);
+                    // A film (real network: Wikidata's suggestions and the poster).
+                    ShowSoundtrackGamePicker(profile, false, () => ShowGrid(profile), _ => ShowGrid(profile), "Akira", MusicKind.Movie);
+                    await Shot("soundtrack-external-film", 8.0);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

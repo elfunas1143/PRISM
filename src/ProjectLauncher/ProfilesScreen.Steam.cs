@@ -7,33 +7,61 @@ public partial class ProfilesScreen
     {
         bool steam = store == GameSource.Steam;
         string name = steam ? "Steam" : "Epic Games";
-        ClearScreen();
+        var page = BeginUniversalPage("StoreImport", steam ? "controller" : "apps", T($"Juegos instalados de {name}", $"Installed {name} games"),
+            T($"Detecta los juegos instalados con {name} y revísalos antes de añadirlos.", $"Detects the games installed with {name} and lets you review them before adding them."));
         Action back = () => ShowImportMenu(returnToLibrary);
         _back = back;
-        AddHeading(T($"Juegos instalados de {name}", $"Installed {name} games"));
         var steamSettings = steam ? _database.Steam.GetSettings() : null;
         var epicSettings = steam ? null : _database.Epic.GetSettings();
         string initialFolder = steam ? steamSettings?.ClientFolder ?? SteamLibrary.FindClientFolder() ?? "" : epicSettings?.ManifestsFolder ?? EpicScanner.DefaultFolder;
         string folderLabel = steam ? T("Carpeta de Steam", "Steam folder") : T("Carpeta de manifiestos de Epic", "Epic manifests folder");
-        var folder = AddTextField(folderLabel, initialFolder, 1024);
-        var browse = AddButton(T("Explorar…", "Browse…"), () => SelectPath(folder, GameSource.Rom, true));
-        var scan = new Button { Text = T("Detectar juegos", "Detect games") };
-        _content.AddChild(scan);
-        var list = new ItemList { AccessibilityName = T("Juegos detectados", "Detected games"), Name = steam ? "SteamDetectedGames" : "EpicDetectedGames", CustomMinimumSize = new Vector2(0, 125), Visible = false, WraparoundItems = false };
-        _content.AddChild(list);
+        PageSection(page, page.Main, folderLabel);
+        var folderRow = new HBoxContainer();
+        folderRow.AddThemeConstantOverride("separation", page.Px(10));
+        page.Main.AddChild(folderRow);
+        var folderBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        folderRow.AddChild(folderBox);
+        var folder = PageField(page, folderBox, "StoreFolder", folderLabel, initialFolder, 1024, icon: null);
+        var browse = PageButton(page, folderRow, "StoreBrowse", "folder", T("Explorar…", "Browse…"), () => SelectPath(folder, GameSource.Rom, true));
+        var scan = PageButton(page, folderRow, "StoreScan", "search", T("Detectar juegos", "Detect games"), () => { });
+        PageSection(page, page.Main, T("Juegos detectados", "Detected games"));
+        var list = PageList(page, page.Main, steam ? "SteamDetectedGames" : "EpicDetectedGames", T("Juegos detectados", "Detected games"));
+        list.WraparoundItems = false;
+        list.Visible = false;
+        // Before detecting, a message in the middle takes the list's place.
+        var waiting = new VBoxContainer { Name = "StoreWaiting", SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+        waiting.AddThemeConstantOverride("separation", page.Px(12));
+        page.Main.AddChild(waiting);
+        waiting.AddChild(new TextureRect { Texture = UniversalIcons.Get(steam ? "controller" : "apps", page.Px(72)), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            CustomMinimumSize = new Vector2(0, page.Px(80)), Modulate = new Color(1, 1, 1, 0.5f) });
+        var waitingText = PageNote(waiting, "StoreWaitingText", T("Pulsa Detectar juegos: verás la lista antes de añadir nada a la biblioteca.",
+            "Press Detect games: you will see the list before anything is added to the library."));
+        waitingText.HorizontalAlignment = HorizontalAlignment.Center;
+
+        // The card: the store, the automatic refresh and the result.
+        page.Side.AddChild(new TextureRect { Texture = UniversalIcons.Get(steam ? "controller" : "apps", page.Px(72)), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            CustomMinimumSize = new Vector2(0, page.Px(120)) });
+        PageSection(page, page.Side, name);
         var auto = new CheckBox
         {
+            Name = "StoreAutoRefresh",
             Text = T("Actualizar al abrir y en segundo plano", "Refresh at startup and in the background"),
             ButtonPressed = steamSettings?.AutoRefresh == true || epicSettings?.AutoRefresh == true
         };
-        _content.AddChild(auto);
-        var submit = new Button { Text = T("Importar instalados", "Import installed games"), Disabled = true };
-        _content.AddChild(submit);
-        var disableAuto = new Button { Text = T("Desactivar actualización automática", "Disable automatic refresh"), Visible = auto.ButtonPressed };
-        _content.AddChild(disableAuto);
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(status);
-        var close = AddButton(T("Volver", "Back"), back);
+        page.Side.AddChild(auto);
+        var disableAuto = PageButton(page, page.Side, "StoreDisableAuto", "refresh", T("Desactivar actualización automática", "Disable automatic refresh"), () => { });
+        disableAuto.Visible = auto.ButtonPressed;
+        var status = PageNote(page.Side, "StoreStatus");
+        var submit = PageButton(page, page.Actions, "StoreImportSubmit", "import", T("Importar instalados", "Import installed games"), () => { }, primary: true);
+        submit.Disabled = true;
+        var close = PageButton(page, page.Actions, "StoreImportBack", "back", T("Volver", "Back"), () => back());
+        SetFocusRows(scan, [folder, folder.GetParent().GetChild<Control>(1), browse, scan], [list], [submit, close]);
+        // The card's options are reached with Right from the list and Left back to it.
+        list.FocusNeighborRight = list.GetPathTo(auto);
+        auto.FocusNeighborLeft = auto.GetPathTo(list);
+        auto.FocusNeighborBottom = auto.GetPathTo(disableAuto);
+        disableAuto.FocusNeighborTop = disableAuto.GetPathTo(auto);
+        disableAuto.FocusNeighborLeft = disableAuto.GetPathTo(list);
         string? reviewed = null;
         EpicScan? epicReview = null;
 
@@ -45,6 +73,7 @@ public partial class ProfilesScreen
             reviewed = null;
             list.Clear();
             list.Hide();
+            waiting.Show();
             try
             {
                 string[] titles;
@@ -64,6 +93,8 @@ public partial class ProfilesScreen
                 foreach (string title in titles)
                     list.AddItem(title);
                 list.Visible = list.ItemCount > 0;
+                waiting.Visible = !list.Visible;
+                waitingText.Text = T("No se detectaron juegos en esa carpeta.", "No games were detected in that folder.");
                 if (list.Visible)
                     list.Select(0);
             }
@@ -130,8 +161,6 @@ public partial class ProfilesScreen
             }
         };
         folder.TextChanged += text => submit.Disabled = reviewed != text.Trim();
-        list.FocusNeighborTop = list.GetPathTo(scan);
-        list.FocusNeighborBottom = list.GetPathTo(auto);
         scan.GrabFocus();
 
         void SetBusy(bool busy)

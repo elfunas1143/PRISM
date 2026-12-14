@@ -160,7 +160,7 @@ public partial class ProfilesScreen
     }
 
     /// <summary>A search or filter field with its on-screen keyboard button, in a row of its own.</summary>
-    private LineEdit PageField(UniversalPage page, Container parent, string name, string placeholder, string text = "", int maxLength = 0)
+    private LineEdit PageField(UniversalPage page, Container parent, string name, string placeholder, string text = "", int maxLength = 0, string? icon = "search")
     {
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", page.Px(10));
@@ -169,12 +169,24 @@ public partial class ProfilesScreen
         {
             Name = name, Text = text, MaxLength = maxLength, PlaceholderText = placeholder, AccessibilityName = placeholder,
             SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, page.Px(42)),
-            RightIcon = UniversalIcons.Get("search", page.Px(18))
+            RightIcon = icon is null ? null : UniversalIcons.Get(icon, page.Px(18))
         };
         row.AddChild(field);
         var keyboard = TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish);
         keyboard.CustomMinimumSize = new Vector2(0, page.Px(42));
         row.AddChild(keyboard);
+        return field;
+    }
+
+    /// <summary>
+    /// A form field: a caption above and the field with its keyboard button below. <see cref="SetFieldVisible"/> shows
+    /// or hides both.
+    /// </summary>
+    private LineEdit PageFormField(UniversalPage page, Container parent, string name, string caption, string placeholder = "", string text = "", int maxLength = 0)
+    {
+        parent.AddChild(new Label { Text = caption, ThemeTypeVariation = "UniversalCaption" });
+        var field = PageField(page, parent, name, placeholder.Length > 0 ? placeholder : caption, text, maxLength, icon: null);
+        field.AccessibilityName = caption;
         return field;
     }
 

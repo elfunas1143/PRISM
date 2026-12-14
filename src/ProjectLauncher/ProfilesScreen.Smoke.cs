@@ -3074,6 +3074,30 @@ public partial class ProfilesScreen
             foreach (var album in versions)
                 _database.Music.DeleteAlbum(album.Id);
 
+            // A film's soundtrack (instrucción del usuario, 2026-12-14): the kind of work is chosen first; it is proposed as a film's.
+            await OpenYouTube("MusicYouTubeSoundtracks");
+            await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeOtherGame");
+            await Until(() => Has<LineEdit>("SoundtrackGameQuery"));
+            Require(Find<Control>("SoundtrackGameEmpty").Visible && !Find<ItemList>("SoundtrackGames").Visible
+                && FindChildrenIn<Button>(Find<Control>("SoundtrackWorkKinds")).Count() == 5 && Find<Button>("SoundtrackWorkGame").ButtonPressed,
+                "the external soundtrack offers five kinds of work and waits for a title with a message");
+            await Press("SoundtrackWorkMovie");
+            Require(Find<Button>("SoundtrackWorkMovie").ButtonPressed && !Find<Button>("SoundtrackWorkGame").ButtonPressed
+                && Find<LineEdit>("SoundtrackGameQuery").PlaceholderText == T("Título de la película", "Film title"), "choosing Film changes the hint");
+            await Type(Find<LineEdit>("SoundtrackGameQuery"), "smoke");
+            var films = Find<ItemList>("SoundtrackGames");
+            await Until(() => films.ItemCount == 1);
+            Require(films.ItemCount == 1 && films.GetItemText(0) == "Smoke Movie · 1999" && films.Visible, "a film is suggested once, with its year and no console");
+            films.Select(0);
+            films.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Has<ItemList>("SoundtrackResults") && Find<ItemList>("SoundtrackResults").ItemCount >= 2);
+            Require(!Find<CheckBox>("SoundtrackUsePlatform").Visible, "a film has no console to take into account");
+            await ImportResult(0, 5, (int)MusicKind.Movie);
+            var film = Added().Single();
+            Require(film.GameTitle == "Smoke Movie" && film.GamePlatform is null && film.Section == MusicSection.Soundtracks, "the film's soundtrack remembers the film");
+            _database.Music.DeleteAlbum(film.Id);
+
             // Music: a search box for songs, albums or artists; what is imported goes to Albums.
             await OpenYouTube("MusicYouTubeMusic");
             await Until(() => Has<LineEdit>("SoundtrackQuery"));
@@ -5109,10 +5133,10 @@ public partial class ProfilesScreen
             FindChildrenIn<LineEdit>(SmokeScreen).Single().Text = folder;
             await FocusAndConfirm("Detectar juegos", "Detect games");
             var list = FindChildrenIn<ItemList>(SmokeScreen).Single(node => node.Name == "SteamDetectedGames");
-            var apply = _content.GetChildren().OfType<Button>().Single(button => button.Text is "Importar instalados" or "Import installed games");
+            var apply = FindChildrenIn<Button>(SmokeScreen).Single(button => button.Text is "Importar instalados" or "Import installed games");
             await Until(() => list.ItemCount == 1 && !apply.Disabled, "Steam preview lists the identified game before saving");
             Require(_library.ListPage("Steam fixture game").Entries.Count == 0, "the Steam preview is read-only");
-            var auto = _content.GetChildren().OfType<CheckBox>().Single();
+            var auto = FindChildrenIn<CheckBox>(SmokeScreen).Single();
             Require(!auto.ButtonPressed, "automatic refresh is opt-in");
             auto.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
@@ -5192,7 +5216,7 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Epic Games instalado", "Installed Epic Games");
             FindChildrenIn<LineEdit>(SmokeScreen).Single().Text = manifests;
             await FocusAndConfirm("Detectar juegos", "Detect games");
-            var detected = _content.GetChildren().OfType<ItemList>().Single(node => node.Name == "EpicDetectedGames");
+            var detected = FindChildrenIn<ItemList>(SmokeScreen).Single(node => node.Name == "EpicDetectedGames");
             await Until(() => detected.ItemCount == 1 && _back is not null, "the Epic manifest appears in the preview");
             Require(_library.ListPage(source: GameSource.Epic).Entries.Count == 0, "Epic detection leaves the library unchanged");
             await FocusAndConfirm("Importar instalados", "Import installed games");
@@ -5826,18 +5850,18 @@ public partial class ProfilesScreen
             File.WriteAllText(Path.Combine(discs, "Fixture Disc (USA).bin"), "Synthetic track.");
             ShowImport(GameSource.Rom, () => ShowEmulators(active), folder: true);
             await Frame();
-            var importPlatform = FindChildrenIn<OptionButton>(_content).Single(choice => choice.Name == "ImportPlatform");
+            var importPlatform = FindChildrenIn<OptionButton>(SmokeScreen).Single(choice => choice.Name == "ImportPlatform");
             Control FieldRow(string name) => (Control)Field(name).GetParent();
             Require(importPlatform.ItemCount == RomPlatforms.All.Count + 1 && importPlatform.GetItemText(0) == "PlayStation"
                 && !FieldRow("ImportPlatformName").Visible && !FieldRow("ImportExtensions").Visible
-                && FindChildrenIn<Label>(_content).Single(label => label.Name == "ImportSearchedFiles").Text.Contains(".cue"),
+                && FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "ImportSearchedFiles").Text.Contains(".cue"),
                 "the ROM folder import offers the case consoles with their own files");
             importPlatform.Select(RomPlatforms.All.Count);
             importPlatform.EmitSignal(OptionButton.SignalName.ItemSelected, importPlatform.Selected);
             Require(FieldRow("ImportPlatformName").Visible && FieldRow("ImportExtensions").Visible, "«Other platform» keeps the free name and extensions");
             importPlatform.Select(0);
             importPlatform.EmitSignal(OptionButton.SignalName.ItemSelected, importPlatform.Selected);
-            FindChildrenIn<LineEdit>(_content).First().Text = discs;
+            FindChildrenIn<LineEdit>(SmokeScreen).First().Text = discs;
             await FocusAndConfirm("Importar", "Import");
             for (int wait = 0; wait < 100 && _library.ListPage("Fixture Disc").Entries.Count == 0; wait++)
                 await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
@@ -7019,6 +7043,11 @@ public partial class ProfilesScreen
             Task.FromResult<IReadOnlyList<GameRelease>>(text.Contains("smoke", StringComparison.OrdinalIgnoreCase)
                 ? [new("Q1", "Smoke Quest", "PlayStation 2", "2004"), new("Q1", "Smoke Quest", "Game Boy", "2005")]
                 : []);
+
+        public Task<IReadOnlyList<GameRelease>> SuggestWorksAsync(string text, MusicKind kind, LauncherLanguage language, CancellationToken cancellation) =>
+            kind == MusicKind.Game ? SuggestAsync(text, language, cancellation)
+            : Task.FromResult<IReadOnlyList<GameRelease>>(kind == MusicKind.Movie && text.Contains("smoke", StringComparison.OrdinalIgnoreCase)
+                ? [new("Q2", "Smoke Movie", "", "1999", "película de 1999")] : []);
     }
 
     private sealed class SmokeYouTube(string tone, byte[] cover) : IYouTubeBackend

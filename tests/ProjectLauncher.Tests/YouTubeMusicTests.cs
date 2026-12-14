@@ -450,6 +450,28 @@ public sealed class YouTubeMusicTests : IDisposable
     }
 
     [Fact]
+    public void ExternalSoundtracksSuggestFilmsSeriesAnimeAndOtherWorksByTheirDescription()
+    {
+        var items = new WikidataGameReleases.SearchItem[]
+        {
+            new("Q1", "Akira", "película de animación japonesa de 1988"),
+            new("Q2", "Akira", "anime film by Katsuhiro Otomo"),
+            new("Q3", "Breaking Bad", "serie de televisión estadounidense"),
+            new("Q4", "Akira", "videojuego de 1988"),
+            new("Q5", "Akira", "página de desambiguación de Wikimedia"),
+            new("Q6", "Cats", "musical de Andrew Lloyd Webber"),
+            new("Q7", "Star Wars", "serie de películas"),
+            new("Q8", "Cowboy Bebop", "serie de anime de 1998")
+        };
+        Assert.Equal(["Q1", "Q2"], WikidataGameReleases.Works(items, MusicKind.Movie).Select(work => work.Id));
+        Assert.Equal(["Q3"], WikidataGameReleases.Works(items, MusicKind.Series).Select(work => work.Id));
+        Assert.Equal(["Q1", "Q2", "Q8"], WikidataGameReleases.Works(items, MusicKind.Anime).Select(work => work.Id));
+        Assert.Equal(["Q1", "Q2", "Q3", "Q6", "Q7", "Q8"], WikidataGameReleases.Works(items, MusicKind.OtherMedia).Select(work => work.Id));
+        var film = WikidataGameReleases.Works(items, MusicKind.Movie).First();
+        Assert.Equal(("", "1988"), (film.Platform, film.Year));
+    }
+
+    [Fact]
     public void GamePictureComesFromTheArticleCoverElseTheCommonsImageOrLogo()
     {
         Assert.Equal("Alien: Isolation", WikidataGameReleases.ParseSitelink(

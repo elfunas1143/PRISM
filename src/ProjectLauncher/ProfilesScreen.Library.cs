@@ -343,59 +343,119 @@ public partial class ProfilesScreen
 
     private void ShowImport(GameSource source, Action returnToLibrary, bool folder = false)
     {
-        ClearScreen();
-        _back = () => ShowImportMenu(returnToLibrary);
-        AddHeading(folder ? T("Importar carpeta de ROM", "Import ROM folder") : source switch
-        {
-            GameSource.Windows => T("Importar juego de Windows", "Import Windows game"),
-            GameSource.Rom => T("Importar ROM o disco", "Import ROM or disc"),
-            _ => T("Importar enlace cloud", "Import cloud link")
-        });
+        // A page in the style of the import menu: the form on the left, what will be imported on the right.
+        var (icon, heading, caption) = folder ? ("folder", T("Importar carpeta de ROM", "Import ROM folder"),
+                T("Busca todos los juegos de una consola dentro de una carpeta.", "Finds every game of a console inside a folder."))
+            : source switch
+            {
+                GameSource.Windows => ("windows", T("Importar juego de Windows", "Import Windows game"),
+                    T("Un .exe, un acceso directo .lnk o un .url.", "An .exe, a .lnk shortcut or a .url.")),
+                GameSource.Rom => ("disc", T("Importar ROM o disco", "Import ROM or disc"),
+                    T("Un archivo de ROM o una imagen de disco de una consola.", "A console's ROM file or disc image.")),
+                _ => ("cloud", T("Importar enlace cloud", "Import cloud link"),
+                    T("Un juego en la nube que se abre con su enlace.", "A cloud game opened by its link."))
+            };
+        var page = BeginUniversalPage("ImportForm", icon, heading, caption);
+        Action toMenu = () => ShowImportMenu(returnToLibrary);
+        _back = toMenu;
+        var form = page.Main;
 
-        var location = AddTextField(source == GameSource.Cloud ? "https://" :
-            T(folder ? "Ruta de carpeta" : "Ruta del archivo", folder ? "Folder path" : "File path"));
+        PageSection(page, form, source == GameSource.Cloud ? T("Enlace", "Link") : folder ? T("Carpeta", "Folder") : T("Archivo", "File"));
+        var locationRow = new HBoxContainer();
+        locationRow.AddThemeConstantOverride("separation", page.Px(10));
+        form.AddChild(locationRow);
+        var locationBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        locationRow.AddChild(locationBox);
+        var location = PageField(page, locationBox, "ImportLocation", source == GameSource.Cloud ? "https://" :
+            T(folder ? "Ruta de carpeta" : "Ruta del archivo", folder ? "Folder path" : "File path"), icon: null);
         // ROMs: the consoles with a 3D case are offered by name and each one knows its files; «Other platform» keeps
         // the free name (and, for a folder, the extensions) for any other system.
         OptionButton? platformChoice = null;
+        Button? browse = null;
         if (source != GameSource.Cloud)
-            AddButton(T("Explorar…", "Browse…"), () =>
+            browse = PageButton(page, locationRow, "ImportBrowse", "folder", T("Explorar…", "Browse…"), () =>
             {
                 string? filter = folder || SelectedRomPlatform() is not { } known ? null
                     : string.Join(",", known.BrowserExtensions.Select(extension => "*" + extension));
                 SelectPath(location, source, folder, filter, filter is null ? null : SelectedRomPlatform()!.Name);
             });
+        if (source != GameSource.Windows)
+            PageSection(page, form, T("Plataforma", "Platform"));
         if (source == GameSource.Rom)
         {
-            _content.AddChild(new Label { Text = T("Plataforma", "Platform") });
-            platformChoice = new OptionButton { Name = "ImportPlatform", AccessibilityName = T("Plataforma", "Platform") };
+            platformChoice = new OptionButton { Name = "ImportPlatform", AccessibilityName = T("Plataforma", "Platform"), CustomMinimumSize = new Vector2(0, page.Px(42)) };
             for (int index = 0; index < RomPlatforms.All.Count; index++)
                 platformChoice.AddItem(RomPlatforms.All[index].Name, index);
             platformChoice.AddItem(T("Otra plataforma…", "Other platform…"), RomPlatforms.All.Count);
-            _content.AddChild(platformChoice);
+            form.AddChild(platformChoice);
         }
         var platform = source == GameSource.Windows ? null
-            : AddTextField(source == GameSource.Rom ? T("Nombre de la plataforma", "Platform name") : T("Plataforma", "Platform"), maxLength: 160);
-        if (platform is not null)
-            platform.Name = "ImportPlatformName";
-        var searched = new Label { Name = "ImportSearchedFiles", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        if (source == GameSource.Rom)
-            _content.AddChild(searched);
-        var title = folder ? null : AddTextField(T("Título (opcional)", "Title (optional)"), maxLength: 160);
-        var edition = folder ? null : AddTextField(T("Edición (opcional)", "Edition (optional)"), maxLength: 160);
+            : PageFormField(page, form, "ImportPlatformName", source == GameSource.Rom ? T("Nombre de la plataforma", "Platform name") : T("Plataforma", "Platform"), maxLength: 160);
+        var searched = PageNote(form, "ImportSearchedFiles");
+        searched.Visible = source == GameSource.Rom;
+        LineEdit? title = null, edition = null;
+        if (!folder)
+        {
+            PageSection(page, form, T("Datos (opcionales)", "Details (optional)"));
+            var pair = new HBoxContainer();
+            pair.AddThemeConstantOverride("separation", page.Px(16));
+            form.AddChild(pair);
+            var left = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            pair.AddChild(left);
+            pair.AddChild(right);
+            title = PageFormField(page, left, "ImportTitle", T("Título", "Title"), T("Título (opcional)", "Title (optional)"), maxLength: 160);
+            edition = PageFormField(page, right, "ImportEdition", T("Edición", "Edition"), T("Edición (opcional)", "Edition (optional)"), maxLength: 160);
+        }
         LineEdit? extensions = null;
         CheckBox? recursive = null;
         if (folder)
         {
-            extensions = AddTextField(T("Extensiones separadas por comas", "Comma-separated extensions"), "nes,sfc,gba,iso,chd");
-            extensions.Name = "ImportExtensions";
-            recursive = new CheckBox { Text = T("Incluir subcarpetas", "Include subfolders") };
-            _content.AddChild(recursive);
+            extensions = PageFormField(page, form, "ImportExtensions", T("Extensiones separadas por comas", "Comma-separated extensions"), text: "nes,sfc,gba,iso,chd");
+            recursive = new CheckBox { Name = "ImportRecursive", Text = T("Incluir subcarpetas", "Include subfolders") };
+            form.AddChild(recursive);
         }
+
+        // The card: the kind of import, then what happened.
+        page.Side.AddChild(new TextureRect { Texture = UniversalIcons.Get(icon, page.Px(72)), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            CustomMinimumSize = new Vector2(0, page.Px(120)) });
+        var cardTitle = PageSection(page, page.Side, heading);
+        cardTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        PageNote(page.Side, "ImportHint", source switch
+        {
+            GameSource.Windows => T("Elige el ejecutable o el acceso directo con Explorar o escribe su ruta. El título se toma del archivo si lo dejas vacío.",
+                "Choose the executable or the shortcut with Browse or type its path. The title comes from the file if left empty."),
+            GameSource.Rom when folder => T("Elige la consola: se buscarán sus archivos en la carpeta. Para otra consola, escribe su nombre y sus extensiones.",
+                "Choose the console: its files are looked for in the folder. For another console, type its name and extensions."),
+            GameSource.Rom => T("Elige la consola y su archivo. El título se toma del archivo si lo dejas vacío.",
+                "Choose the console and its file. The title comes from the file if left empty."),
+            _ => T("Pega el enlace del juego y escribe su plataforma.", "Paste the game's link and type its platform.")
+        });
+        var status = PageNote(page.Side, "ImportStatus");
+
+        var submit = PageButton(page, page.Actions, "ImportSubmit", "import", T("Importar", "Import"), () => { }, primary: true);
+        var back = PageButton(page, page.Actions, "ImportFormBack", "back", T("Volver", "Back"), () => _back?.Invoke());
+
         if (platformChoice is not null)
         {
             platformChoice.ItemSelected += _ => ShowPlatformFields();
             ShowPlatformFields();
         }
+        // Up and down go row by row; the location row and the title/edition pair are one row each.
+        var rows = new List<IEnumerable<Control>> { browse is null ? [location, location.GetParent().GetChild<Control>(1)]
+            : [location, location.GetParent().GetChild<Control>(1), browse] };
+        if (platformChoice is not null)
+            rows.Add([platformChoice]);
+        if (platform is not null)
+            rows.Add([platform, platform.GetParent().GetChild<Control>(1)]);
+        if (title is not null && edition is not null)
+            rows.Add([title, title.GetParent().GetChild<Control>(1), edition, edition.GetParent().GetChild<Control>(1)]);
+        if (extensions is not null)
+            rows.Add([extensions, extensions.GetParent().GetChild<Control>(1)]);
+        if (recursive is not null)
+            rows.Add([recursive]);
+        rows.Add([submit, back]);
+        SetFocusRows(location, [.. rows]);
 
         RomPlatform? SelectedRomPlatform()
         {
@@ -419,11 +479,6 @@ public partial class ProfilesScreen
                 recursive.ButtonPressed = true;
         }
 
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(status);
-        var submit = new Button { Text = T("Importar", "Import") };
-        _content.AddChild(submit);
-        var back = AddButton(T("Volver a la biblioteca", "Back to library"), returnToLibrary);
         submit.Pressed += async () =>
         {
             string value = location.Text;
@@ -441,6 +496,8 @@ public partial class ProfilesScreen
                 ImportResult result = await Task.Run(() => !folder ? _library.Import(entry)
                     : known is not null ? _library.ScanRomFolder(value, known, recurse)
                     : _library.ScanRomFolder(value, platformValue, extensionValue, recurse));
+                if (!IsInstanceValid(status))
+                    return;
                 status.Text = result.Added == 0 && result.AlreadyPresent == 0
                     ? T("No se encontraron archivos con esas extensiones.", "No files matched those extensions.")
                     : T($"Añadidos: {result.Added}. Ya en biblioteca: {result.AlreadyPresent}.",
@@ -449,6 +506,8 @@ public partial class ProfilesScreen
             catch (Exception error)
             {
                 GD.PushWarning($"Library import failed ({error.GetType().Name}).");
+                if (!IsInstanceValid(status))
+                    return;
                 status.Text = error switch
                 {
                     FileNotFoundException or DirectoryNotFoundException => T("No se encontró el archivo o la carpeta.", "The file or folder was not found."),
@@ -458,9 +517,12 @@ public partial class ProfilesScreen
             }
             finally
             {
-                submit.Disabled = back.Disabled = false;
-                _back = () => ShowImportMenu(returnToLibrary);
-                back.GrabFocus();
+                if (IsInstanceValid(back))
+                {
+                    submit.Disabled = back.Disabled = false;
+                    _back = toMenu;
+                    back.GrabFocus();
+                }
             }
         };
 
