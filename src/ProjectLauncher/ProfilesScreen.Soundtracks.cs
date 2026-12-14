@@ -794,7 +794,9 @@ public partial class ProfilesScreen
             else if (!library && index >= 0 && index < releases.Count)
             {
                 var release = releases[index];
-                card(-1 - index, release.Title, string.Join(" · ", new[] { release.Platform, release.Year }.Where(part => part.Length > 0)), release.Description);
+                // The same game on several consoles shares one picture: the finder keeps it for the session.
+                card(-1 - index, release.Title, string.Join(" · ", new[] { release.Platform, release.Year }.Where(part => part.Length > 0)), release.Description,
+                    () => GameReleases.ImageAsync(release, CancellationToken.None));
             }
             else
                 card(0, null, "", "");

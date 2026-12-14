@@ -157,7 +157,7 @@ public partial class ProfilesScreen
         youtube.Pressed += () =>
         {
             dialog.Hide();
-            ShowYouTubeImport(profile, opener, done, showTab);
+            ShowYouTubeImport(profile, opener, done, showTab, () => ShowMusicImport(profile, opener, done, showTab));
         };
         body.AddChild(youtube);
         var status = new Label { Name = "MusicImportStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };

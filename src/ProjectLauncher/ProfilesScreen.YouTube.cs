@@ -43,19 +43,28 @@ public partial class ProfilesScreen
     /// Import from YouTube: soundtracks (of a game in the library or of another game, chosen by name and console) go to
     /// Soundtracks; music found by song, album or artist goes to Albums. A link can still be pasted.
     /// </summary>
-    private void ShowYouTubeImport(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab)
+    private void ShowYouTubeImport(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab, Action? previous = null)
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicYouTubeDialog", T("Importar desde YouTube", "Import from YouTube"), opener);
         apply.Visible = false;
         apply.Disabled = true;
         cancel.Text = T("Cerrar", "Close");
+        if (previous is not null)
+            BackToPreviousWindow(dialog, cancel, previous);
+        // The menus it opens go back to it (instrucción del usuario, 2026-12-14).
+        void Reopen() => ShowYouTubeImport(profile, ValidOpener(opener), done, showTab, previous);
+        Action again = () =>
+        {
+            done();
+            Callable.From(Reopen).CallDeferred();
+        };
         body.AddChild(new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Text = T("¿Qué quieres importar? Las canciones suenan en streaming sin reproductor visible; luego puedes descargarlas por canción o por álbum.",
                 "What do you want to import? The songs stream with no visible player; later you can download them by song or by album.")
         });
-        var soundtracks = new Button { Name = "MusicYouTubeSoundtracks", Text = T("Bandas sonoras de videojuegos…", "Video game soundtracks…"),
+        var soundtracks = new Button { Name = "MusicYouTubeSoundtracks", Text = T("Bandas sonoras", "Soundtracks"),
             TooltipText = T("Se guardan en Bandas sonoras.", "They go to Soundtracks.") };
         body.AddChild(soundtracks);
         var music = new Button { Name = "MusicYouTubeMusic", Text = T("Música: canciones, álbumes y artistas…", "Music: songs, albums and artists…"),
@@ -80,30 +89,63 @@ public partial class ProfilesScreen
             if (!Ready())
                 return;
             dialog.Hide();
-            ShowYouTubeSoundtrackSource(profile, opener, done, showTab);
+            ShowYouTubeSoundtrackSource(profile, opener, done, showTab, Reopen);
         };
         music.Pressed += () =>
         {
             if (!Ready())
                 return;
             dialog.Hide();
-            ShowSoundtrackSearch(profile, SoundtrackTarget.ForMusic(), done, ids => showTab(MusicTab.Albums, ids.FirstOrDefault()));
+            ShowSoundtrackSearch(profile, SoundtrackTarget.ForMusic(), again, ids => showTab(MusicTab.Albums, ids.FirstOrDefault()));
         };
         pasteLink.Pressed += () =>
         {
             dialog.Hide();
-            ShowYouTubeLinkImport(opener, done);
+            ShowYouTubeLinkImport(opener, done, Reopen);
         };
         SetPreferencesFocus(apply, cancel, [soundtracks, music, pasteLink, .. new[] { install, deno }.Where(button => button.Visible)]);
         OpenPreferencesDialog(dialog, new Vector2I(640, 440), soundtracks);
     }
 
+    /// <summary>
+    /// Back (the Back button, Esc or B) closes the window and opens <paramref name="previous"/>, the menu it came from,
+    /// instead of leaving the whole import.
+    /// </summary>
+    private void BackToPreviousWindow(PopupPanel dialog, Button cancel, Action previous)
+    {
+        cancel.Text = T("Volver", "Back");
+        cancel.Pressed -= dialog.Hide;
+        void Back()
+        {
+            dialog.Hide();
+            Callable.From(previous).CallDeferred();
+        }
+        cancel.Pressed += Back;
+        _windowBack[dialog.GetInstanceId()] = () =>
+        {
+            Back();
+            return true;
+        };
+    }
+
+    /// <summary>The control a reopened menu gives the focus back to: the old one if the library was not rebuilt.</summary>
+    private Control ValidOpener(Control opener) => IsInstanceValid(opener) && opener.IsInsideTree() ? opener
+        : GetViewport().GuiGetFocusOwner() ?? opener;
+
     /// <summary>A soundtrack is looked for from a game of the library or from any game typed by name.</summary>
-    private void ShowYouTubeSoundtrackSource(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab)
+    private void ShowYouTubeSoundtrackSource(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab, Action? previous = null)
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicYouTubeSoundtrackSource", T("Bandas sonoras", "Soundtracks"), opener);
         apply.Visible = false;
         apply.Disabled = true;
+        if (previous is not null)
+            BackToPreviousWindow(dialog, cancel, previous);
+        // Back from the game list comes back to this menu over the music library.
+        Action again = () =>
+        {
+            done();
+            Callable.From(() => ShowYouTubeSoundtrackSource(profile, ValidOpener(opener), done, showTab, previous)).CallDeferred();
+        };
         body.AddChild(new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
@@ -112,18 +154,18 @@ public partial class ProfilesScreen
         });
         var library = new Button { Name = "MusicYouTubeFromLibrary", Text = T("Un juego de tu biblioteca…", "A game in your library…") };
         body.AddChild(library);
-        var other = new Button { Name = "MusicYouTubeOtherGame", Text = T("Un juego que no está en tu biblioteca…", "A game not in your library…") };
+        var other = new Button { Name = "MusicYouTubeOtherGame", Text = T("Banda sonora externa", "External soundtrack") };
         body.AddChild(other);
         void Finished(IReadOnlyList<long> ids) => showTab(MusicTab.Soundtracks, ids.FirstOrDefault());
         library.Pressed += () =>
         {
             dialog.Hide();
-            ShowSoundtrackGamePicker(profile, true, done, Finished);
+            ShowSoundtrackGamePicker(profile, true, again, Finished);
         };
         other.Pressed += () =>
         {
             dialog.Hide();
-            ShowSoundtrackGamePicker(profile, false, done, Finished);
+            ShowSoundtrackGamePicker(profile, false, again, Finished);
         };
         SetPreferencesFocus(apply, cancel, library, other);
         OpenPreferencesDialog(dialog, new Vector2I(560, 320), library);
@@ -212,9 +254,11 @@ public partial class ProfilesScreen
     }
 
     /// <summary>The link of a playlist, a YouTube Music album or a video, classified before it is stored.</summary>
-    private void ShowYouTubeLinkImport(Control opener, Action done)
+    private void ShowYouTubeLinkImport(Control opener, Action done, Action? previous = null)
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicYouTubeLinkDialog", T("Pegar un enlace de YouTube", "Paste a YouTube link"), opener);
+        if (previous is not null)
+            BackToPreviousWindow(dialog, cancel, previous);
         apply.Text = T("Leer", "Read");
         body.AddChild(new Label
         {

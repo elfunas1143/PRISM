@@ -2927,9 +2927,9 @@ public partial class ProfilesScreen
             GameReleaseFinderOverride = new SmokeGameReleases();
             var before = _database.Music.Albums().Select(album => album.Id).ToHashSet();
             MusicAlbum[] Added() => [.. _database.Music.Albums().Where(album => !before.Contains(album.Id)).OrderBy(album => album.Id)];
-            async Task Until(Func<bool> condition)
+            async Task Until(Func<bool> condition, int tries = 200)
             {
-                for (int wait = 0; wait < 200 && !condition(); wait++)
+                for (int wait = 0; wait < tries && !condition(); wait++)
                     await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
             }
             T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(SmokeScreen).Single(node => node.Name == name && !node.IsQueuedForDeletion());
@@ -2978,6 +2978,41 @@ public partial class ProfilesScreen
                 await Apply(classify);
                 await Until(() => _interfaceBrowser?.Name == "MusicBrowser" && Has<Control>("MusicDetail") && Find<Control>("MusicDetail").Visible);
             }
+
+            // Back goes to the previous menu instead of leaving the import (instrucción del usuario, 2026-12-14).
+            bool Open(string name) => AllPopups().Any(panel => panel.Name == name && panel.Visible && !panel.IsQueuedForDeletion());
+            async Task GoBack(string from, string to)
+            {
+                Require(FindChildrenIn<Button>(Dialog(from)).Single(button => button.Name == "Cancel").Text == T("Volver", "Back"), $"{from} offers Back");
+                await Choose(from, "Cancel");
+                await Until(() => Open(to));
+                Require(Open(to) && !Open(from), $"Back in {from} returns to {to}");
+            }
+            await OpenYouTube("MusicYouTubeSoundtracks");
+            await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeOtherGame");
+            await Until(() => Has<ItemList>("SoundtrackGames"));
+            Require(Has<ItemList>("SoundtrackGames"), "the soundtrack game list opens");
+            _back!();
+            await Until(() => Open("MusicYouTubeSoundtrackSource"));
+            Require(Open("MusicYouTubeSoundtrackSource") && _interfaceBrowser?.Name == "MusicBrowser", "Back from the game list reopens the soundtracks menu over the music");
+            await GoBack("MusicYouTubeSoundtrackSource", "MusicYouTubeDialog");
+            // The mouse over a button shows its tooltip without dimming the screen nor taking the window's place.
+            var youtubeMenu = Dialog("MusicYouTubeDialog");
+            var hovered = FindChildrenIn<Button>(youtubeMenu).Single(button => button.Name == "MusicYouTubeSoundtracks");
+            var spot = hovered.GetGlobalRect().GetCenter() + new Vector2(youtubeMenu.Position.X, youtubeMenu.Position.Y);
+            for (int step = 0; step < 3; step++)
+            {
+                Input.ParseInputEvent(new InputEventMouseMotion { Position = spot + new Vector2(step, 0), GlobalPosition = spot + new Vector2(step, 0) });
+                await Frame();
+            }
+            await Until(() => AllPopups().Any(panel => IsTooltip(panel) && panel.Visible), 60);
+            Require(AllPopups().Any(panel => IsTooltip(panel) && panel.Visible), "the mouse over a button shows its tooltip");
+            Require(_windowLayer.Active == youtubeMenu, "a tooltip is not a window: the menu stays the active one and nothing new dims the screen");
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = Vector2.One, GlobalPosition = Vector2.One });
+            await Frame();
+            await GoBack("MusicYouTubeDialog", "MusicImportDialog");
+            await Choose("MusicImportDialog", "Cancel");
+            await Until(() => !Open("MusicImportDialog"));
 
             // A game of the library: the search starts at once with its name and console.
             await OpenYouTube("MusicYouTubeSoundtracks");

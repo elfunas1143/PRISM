@@ -74,12 +74,17 @@ public partial class ProfilesScreen
         if (node is BaseButton or Godot.Range or LineEdit or TextEdit or ItemList or Tree or TabBar or SubViewportContainer)
             NameForAccessibility((Control)node);
         // A window carried by a closing window's afterimage is already tracked, and goes away with it.
-        if (node is Window window && IsAncestorOf(window) && _afterimages?.IsAncestorOf(window) != true)
+        // A tooltip (the full text or a hint shown under the mouse) is not a window: it must not dim nor blur the screen
+        // (instrucción del usuario, 2026-12-14).
+        if (node is Window window && IsAncestorOf(window) && _afterimages?.IsAncestorOf(window) != true && !IsTooltip(window))
         {
             window.WindowInput += TrackInput;
             TrackWindow(window);
         }
     }
+
+    /// <summary>The engine's tooltip popup: a panel with the «TooltipPanel» theme type, created under the hovered control.</summary>
+    private static bool IsTooltip(Window window) => window.GetClass() == "TooltipPanel" || window.ThemeTypeVariation == "TooltipPanel";
 
     /// <summary>
     /// Screen readers announce a control by its accessible name. A control without one, whose text is only a symbol

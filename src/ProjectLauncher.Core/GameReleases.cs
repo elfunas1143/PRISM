@@ -15,6 +15,9 @@ public sealed record GameRelease(string Id, string Title, string Platform, strin
 public interface IGameReleaseFinder
 {
     Task<IReadOnlyList<GameRelease>> SuggestAsync(string text, LauncherLanguage language, CancellationToken cancellation);
+
+    /// <summary>A picture of the game (its cover when there is one), or null.</summary>
+    Task<byte[]?> ImageAsync(GameRelease release, CancellationToken cancellation) => Task.FromResult<byte[]?>(null);
 }
 
 /// <summary>
@@ -85,6 +88,133 @@ public sealed partial class WikidataGameReleases(HttpClient client) : IGameRelea
         var names = byGame.Values.SelectMany(ids => ids).Distinct(StringComparer.Ordinal)
             .ToDictionary(id => id, id => PlatformNames.GetValueOrDefault((id, code), ""), StringComparer.Ordinal);
         return Releases(games, byGame, names);
+    }
+
+    private const int ImageWidth = 640;
+    private const int ImageBytes = 8 * 1024 * 1024;
+    private static readonly ConcurrentDictionary<string, Task<byte[]?>> Images = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The game's picture: the cover of its English Wikipedia article (the infobox image), else the image or the logo
+    /// Wikidata gives it on Wikimedia Commons. One thumbnail <see cref="ImageWidth"/> pixels wide, kept for the session.
+    /// </summary>
+    public Task<byte[]?> ImageAsync(GameRelease release, CancellationToken cancellation)
+    {
+        if (!IsEntityId(release.Id))
+            return Task.FromResult<byte[]?>(null);
+        if (Images.TryGetValue(release.Id, out var known) && !known.IsFaulted && !known.IsCanceled)
+            return known;
+        var task = FindImageAsync(release.Id, cancellation);
+        if (Images.Count < 512)
+            Images[release.Id] = task;
+        return task;
+    }
+
+    private async Task<byte[]?> FindImageAsync(string id, CancellationToken cancellation)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        var token = timeout.Token;
+        // Wikidata limits bursts (the suggestions have just asked it), so a busy answer is retried once a moment later.
+        async Task<string> Ask(string target)
+        {
+            try { return await GetAsync(target, token).ConfigureAwait(false); }
+            catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3), token).ConfigureAwait(false);
+                return await GetAsync(target, token).ConfigureAwait(false);
+            }
+        }
+        // The cover of the English article first; Commons (the item's image, then its logo) only when there is none.
+        string article = ParseSitelink(await Ask($"/w/api.php?action=wbgetentities&format=json&props=sitelinks&sitefilter=enwiki&ids={id}").ConfigureAwait(false), "enwiki");
+        if (article.Length > 0)
+        {
+            string file = ParsePageImage(await GetAsync("https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=pageprops"
+                + $"&ppprop=page_image&titles={Uri.EscapeDataString(article)}", token).ConfigureAwait(false));
+            if (file.Length > 0 && await ThumbnailAsync("https://en.wikipedia.org", file, token).ConfigureAwait(false) is { } cover)
+                return cover;
+        }
+        foreach (string property in new[] { "P18", "P154" })
+        {
+            string file;
+            try { file = ParseCommonsFile(await Ask($"/w/rest.php/wikibase/v1/entities/items/{id}/statements?property={property}").ConfigureAwait(false), property); }
+            catch (HttpRequestException error) when (error.StatusCode == HttpStatusCode.NotFound) { continue; }
+            if (file.Length > 0 && await ThumbnailAsync("https://commons.wikimedia.org", file, token).ConfigureAwait(false) is { } picture)
+                return picture;
+        }
+        return null;
+    }
+
+    /// <summary>A <see cref="ImageWidth"/>-pixel thumbnail of a file of <paramref name="wiki"/>, only from Wikimedia's servers.</summary>
+    private async Task<byte[]?> ThumbnailAsync(string wiki, string file, CancellationToken cancellation)
+    {
+        string thumbnail = ParseThumbnail(await GetAsync($"{wiki}/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url"
+            + $"&iiurlwidth={ImageWidth}&titles={Uri.EscapeDataString("File:" + file)}", cancellation).ConfigureAwait(false));
+        return Uri.TryCreate(thumbnail, UriKind.Absolute, out var address) && address.Scheme == Uri.UriSchemeHttps
+            && address.Host.EndsWith(".wikimedia.org", StringComparison.OrdinalIgnoreCase)
+            ? await GetBytesAsync(address, cancellation).ConfigureAwait(false) : null;
+    }
+
+    /// <summary>The title of the item's article on <paramref name="site"/> in a <c>wbgetentities</c> answer, or "".</summary>
+    public static string ParseSitelink(string json, string site)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (!document.RootElement.TryGetProperty("entities", out var entities) || entities.ValueKind != JsonValueKind.Object)
+            return "";
+        foreach (var entity in entities.EnumerateObject())
+            if (entity.Value.TryGetProperty("sitelinks", out var links) && links.ValueKind == JsonValueKind.Object
+                && links.TryGetProperty(site, out var link))
+                return Clip(Text(link, "title"), 300);
+        return "";
+    }
+
+    /// <summary>The infobox image of a page in a <c>prop=pageprops</c> answer, or "".</summary>
+    public static string ParsePageImage(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (!document.RootElement.TryGetProperty("query", out var query) || !query.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array)
+            return "";
+        foreach (var page in pages.EnumerateArray())
+            if (page.TryGetProperty("pageprops", out var properties) && Text(properties, "page_image") is { Length: > 0 } file)
+                return Clip(file, 300);
+        return "";
+    }
+
+    /// <summary>The first file of a Commons-media statement (P18 image, P154 logo) in a REST answer, or "".</summary>
+    public static string ParseCommonsFile(string json, string property)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (!document.RootElement.TryGetProperty(property, out var statements) || statements.ValueKind != JsonValueKind.Array)
+            return "";
+        foreach (var statement in statements.EnumerateArray())
+            if (Text(statement, "rank") != "deprecated" && statement.TryGetProperty("value", out var value) && Text(value, "type") == "value"
+                && Text(value, "content") is { Length: > 0 } file)
+                return Clip(file, 300);
+        return "";
+    }
+
+    /// <summary>The thumbnail address of an <c>imageinfo</c> answer, or "".</summary>
+    public static string ParseThumbnail(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        if (!document.RootElement.TryGetProperty("query", out var query) || !query.TryGetProperty("pages", out var pages) || pages.ValueKind != JsonValueKind.Array)
+            return "";
+        foreach (var page in pages.EnumerateArray())
+            if (page.TryGetProperty("imageinfo", out var info) && info.ValueKind == JsonValueKind.Array)
+                foreach (var entry in info.EnumerateArray())
+                    if (Text(entry, "thumburl") is { Length: > 0 } address)
+                        return address;
+        return "";
+    }
+
+    private async Task<byte[]> GetBytesAsync(Uri address, CancellationToken cancellation)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.UserAgent.ParseAdd(UserAgent);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await response.Content.LoadIntoBufferAsync(ImageBytes, cancellation).ConfigureAwait(false);
+        return await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
     }
 
     public sealed record SearchItem(string Id, string Title, string Description);
@@ -189,7 +319,7 @@ public sealed partial class WikidataGameReleases(HttpClient client) : IGameRelea
 
     private async Task<string> GetAsync(string target, CancellationToken cancellation)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, Origin + target);
+        using var request = new HttpRequestMessage(HttpMethod.Get, target.StartsWith("https://", StringComparison.Ordinal) ? target : Origin + target);
         request.Headers.UserAgent.ParseAdd(UserAgent);
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);

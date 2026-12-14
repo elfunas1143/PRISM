@@ -211,7 +211,10 @@ public partial class ProfilesScreen
     /// The card of a game picker: the game's cover (or a controller while it has none), its name, its platform and a
     /// note. Call it with a null title to hide the card.
     /// </summary>
-    private Action<long, string?, string, string> PageGameCard(UniversalPage page, LauncherProfile? profile)
+    /// <summary>Shows a game on a page's card; <paramref name="remote"/> fetches the picture of a game that is not in the library.</summary>
+    private delegate void GameCard(long game, string? title, string platform, string note, Func<Task<byte[]?>>? remote = null);
+
+    private GameCard PageGameCard(UniversalPage page, LauncherProfile? profile)
     {
         var picture = PagePicture(page, page.Side, page.Root.Name + "Cover", 280);
         var title = PageSection(page, page.Side, "");
@@ -219,9 +222,10 @@ public partial class ProfilesScreen
         title.CustomMinimumSize = new Vector2(page.Px(220), 0);
         var platform = PageNote(page.Side, page.Root.Name + "Platform");
         var note = PageNote(page.Side, page.Root.Name + "Note");
-        long shown = -1;
+        // The suggestions of games outside the library use negative numbers: nothing is shown yet.
+        long shown = long.MinValue;
         var placeholder = UniversalIcons.Get("controller", page.Px(96));
-        return (game, name, system, text) =>
+        return (game, name, system, text, remote) =>
         {
             page.Side.GetParent<Control>().Visible = name is not null;
             if (name is null)
@@ -247,6 +251,33 @@ public partial class ProfilesScreen
                     picture.StretchMode = texture is null ? TextureRect.StretchModeEnum.KeepCentered : TextureRect.StretchModeEnum.KeepAspectCentered;
                     picture.Texture = texture ?? placeholder;
                 });
+            else if (remote is not null)
+                ShowRemote(game, remote);
         };
+
+        async void ShowRemote(long game, Func<Task<byte[]?>> remote)
+        {
+            byte[]? bytes;
+            try { bytes = await remote(); }
+            catch (Exception error) when (error is HttpRequestException or IOException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
+            {
+                GD.Print($"Game picture failed: {error.GetType().Name}: {error.Message}");
+                return;
+            }
+            if (bytes is null || !IsInstanceValid(picture) || shown != game)
+                return;
+            var image = new Image();
+            var loaded = YouTubeMusic.ImageExtension(bytes) switch
+            {
+                ".jpg" => image.LoadJpgFromBuffer(bytes),
+                ".png" => image.LoadPngFromBuffer(bytes),
+                ".webp" => image.LoadWebpFromBuffer(bytes),
+                _ => Error.FileUnrecognized
+            };
+            if (loaded != Error.Ok || image.IsEmpty())
+                return;
+            picture.StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered;
+            picture.Texture = ImageTexture.CreateFromImage(image);
+        }
     }
 }

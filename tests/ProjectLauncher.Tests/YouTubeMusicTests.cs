@@ -450,6 +450,23 @@ public sealed class YouTubeMusicTests : IDisposable
     }
 
     [Fact]
+    public void GamePictureComesFromTheArticleCoverElseTheCommonsImageOrLogo()
+    {
+        Assert.Equal("Alien: Isolation", WikidataGameReleases.ParseSitelink(
+            """{"entities":{"Q1":{"sitelinks":{"enwiki":{"site":"enwiki","title":"Alien: Isolation"}}}}}""", "enwiki"));
+        Assert.Equal("", WikidataGameReleases.ParseSitelink("""{"entities":{"Q1":{"sitelinks":{}}}}""", "enwiki"));
+        Assert.Equal("Alien_Isolation.jpg", WikidataGameReleases.ParsePageImage(
+            """{"query":{"pages":[{"title":"Alien: Isolation","pageprops":{"page_image":"Alien_Isolation.jpg"}}]}}"""));
+        Assert.Equal("", WikidataGameReleases.ParsePageImage("""{"query":{"pages":[{"title":"Minecraft"}]}}"""));
+        Assert.Equal("Minecraft Logo.png", WikidataGameReleases.ParseCommonsFile(
+            """{"P154":[{"rank":"deprecated","value":{"type":"value","content":"Old.png"}},{"rank":"normal","value":{"type":"value","content":"Minecraft Logo.png"}}]}""", "P154"));
+        Assert.Equal("", WikidataGameReleases.ParseCommonsFile("{}", "P18"));
+        Assert.Equal("https://upload.wikimedia.org/a.jpg", WikidataGameReleases.ParseThumbnail(
+            """{"query":{"pages":[{"imageinfo":[{"thumburl":"https://upload.wikimedia.org/a.jpg"}]}]}}"""));
+        Assert.Equal("", WikidataGameReleases.ParseThumbnail("""{"query":{"pages":[{"missing":true}]}}"""));
+    }
+
+    [Fact]
     public void SoundtracksRememberTheirGameAndConsole()
     {
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "games.sqlite"));
