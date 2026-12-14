@@ -4432,12 +4432,24 @@ public partial class ProfilesScreen
                 window.Size = new Vector2I(1280, 720);
                 await Frame();
                 await Capture("shelf-turntable");
-                await Tap(JoyButton.DpadDown);
+                await Tap((JoyButton)_controls.Back);
                 await Capture("shelf-records");
                 await Tap(JoyButton.DpadUp);
                 window.Size = compact;
                 await Frame();
             }
+
+            // The songs go round (instrucción del usuario, 2026-12-14): up from the first is the last, down from the last the first.
+            var songList = FindChildrenIn<ItemList>(browser).Single(list => list.Name == "ShelfRecordTracks");
+            Require(songList.Visible && songList.ItemCount >= 2, $"the turntable shows the album's songs ({songList.ItemCount})");
+            int songAt = songList.GetSelectedItems() is { Length: 1 } chosenSong ? chosenSong[0] : 0;
+            for (int up = 0; up <= songAt; up++)
+                await Tap(JoyButton.DpadUp);
+            Require(songList.IsSelected(songList.ItemCount - 1), "up from the first song goes to the last one");
+            await Tap(JoyButton.DpadDown);
+            Require(songList.IsSelected(0) && songList.Visible, "down from the last song goes to the first one, not to the vinyls");
+            for (int down = 0; down < songAt; down++)
+                await Tap(JoyButton.DpadDown);
 
             // A new song is immediate: the record stays where it is (R9-05.2).
             var onPlatter = Node("ShelfPlatter").GetNode("VinylRecord");

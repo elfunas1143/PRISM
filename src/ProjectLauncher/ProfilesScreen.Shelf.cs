@@ -1462,7 +1462,8 @@ public partial class ProfilesScreen
             var songs = _database.Music.Tracks(album.Id);
             if (songs.Count == 0)
                 return false;
-            trackCursor = Math.Clamp(trackCursor + step, 0, songs.Count - 1);
+            // The list wraps: down from the last song goes to the first, up from the first to the last (instrucción del usuario, 2026-12-14).
+            trackCursor = ((trackCursor + step) % songs.Count + songs.Count) % songs.Count;
             cursorTrack = songs[trackCursor].Id;
             return true;
         }
@@ -1879,11 +1880,8 @@ public partial class ProfilesScreen
                     UpdateDeck();
                     return;
                 }
-                // On the turntable up and down go through the songs; down from the last one returns to the cabinet.
-                if (records.Row == ShelfRecords.Turntable && mode == ShelfMode.Browse && _music.Album is { } playingAlbum
-                    && (step < 0 || trackCursor < _database.Music.Tracks(playingAlbum.Id).Count - 1))
-                    MoveTrackCursor(step);
-                else
+                // On the turntable up and down go round the songs; Back returns to the cabinet.
+                if (!(records.Row == ShelfRecords.Turntable && mode == ShelfMode.Browse && MoveTrackCursor(step)))
                     records.Vertical(step);
                 Render();
                 return;
