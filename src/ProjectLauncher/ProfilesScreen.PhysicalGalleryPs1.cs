@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -880,6 +880,26 @@ public partial class ProfilesScreen
                     // 5. Music statistics, soundtracks: kept apart.
                     ShowStatistics(profile, true, MusicSection.Soundtracks);
                     await Shot("statistics-soundtracks", 1.2);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- 2026-12-14: the screens redesigned as PS5-style pages ----
+                if (set == "pages")
+                {
+                    prefix = "pages";
+                    var game = Game("ps1-multi-01");
+                    CloseAllWindows();
+                    ShowImportMenu(() => ShowGrid(profile));
+                    await Shot("import", 1.0);
+                    ShowTrailerGamePicker(profile, game, () => ShowGrid(profile));
+                    await Shot("trailer-picker", 1.5);
+                    ShowGameVideos(profile, game, () => ShowGrid(profile));
+                    await Shot("game-videos", 1.0);
+                    ShowBulkMetadataEdit(() => ShowGrid(profile));
+                    await Shot("batch-edit", 1.0);
+                    ShowSoundtrackGamePicker(profile, true, () => ShowGrid(profile), _ => ShowGrid(profile));
+                    await Shot("soundtrack-picker", 1.5);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

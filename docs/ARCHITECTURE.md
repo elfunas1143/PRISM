@@ -44,7 +44,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | --- | --- |
 | Raíz, arranque, atajos globales | `ProfilesScreen.cs` (`_UnhandledInput`, `_Ready`), `Main.cs`, `ProfilesScreen.Shell.cs` |
 | Capa de ventanas (orden, foco, entrada) | `WindowLayer.cs` |
-| Estilo universal | `LauncherStyles.cs` (`UniversalTheme`, `StyleScope`), `UniversalKit.cs` (iconos SVG, fondo desenfocado, selección), `UniversalRow.cs`, `UniversalChart.cs` |
+| Estilo universal | `LauncherStyles.cs` (`UniversalTheme`, `StyleScope`), `UniversalKit.cs` (iconos SVG, fondo desenfocado, selección), `UniversalRow.cs`, `UniversalChart.cs`, `ProfilesScreen.UniversalPage.cs` (páginas a toda la ventana) |
 | Ventanas universales | `ProfilesScreen.PreferenceDialogs.cs` (`CreateUniversalWindow`, `OpenFullScreenWindow`, `_windowBack`), `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`) |
 | Menú universal | `ProfilesScreen.UniversalMenu.cs` |
 | Mini reproductor de las interfaces | `ProfilesScreen.MiniPlayer.cs` (en la capa de indicaciones; `InterfaceContext.HidesMiniPlayer`) |

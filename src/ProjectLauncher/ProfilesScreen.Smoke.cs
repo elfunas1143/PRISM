@@ -160,7 +160,7 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Añadir juego", "Add game");
             await FocusAndConfirm("Ejecutable o acceso directo", "Executable or shortcut");
             await Tap(JoyButton.B);
-            Require(_content.GetChildren().OfType<Button>().Any(button => button.Text is "Enlace cloud" or "Cloud link"), "B returns to import menu");
+            Require(FindChildrenIn<Button>(SmokeScreen).Any(button => button.Text is "Enlace cloud" or "Cloud link"), "B returns to import menu");
             await FocusAndConfirm("Ejecutable o acceso directo", "Executable or shortcut");
 
             string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
@@ -5001,16 +5001,17 @@ public partial class ProfilesScreen
             var games = _database.Metadata.ListPendingApprovals().Games;
             Require(games.Count == 3, "the batch contains only the three ready reviews");
             await MenuTo("UniversalLibrary", "LibraryMetadataReview");
-            var picker = _content.GetChildren().OfType<OptionButton>().Single(node => node.Name == "BatchGame");
-            var apply = _content.GetChildren().OfType<Button>().Single(button => button.Text is "Aplicar lote" or "Apply batch");
-            Require(apply.Disabled && picker.HasFocus(), "opening the batch applies no suggestions and focuses the game picker");
+            // 2026-12-14: the batch is a page; the games are a list, and Confirm on one marks its match.
+            var picker = FindChildrenIn<ItemList>(SmokeScreen).Single(node => node.Name == "BatchGame");
+            var apply = FindChildrenIn<Button>(SmokeScreen).Single(button => button.Text is "Aplicar lote" or "Apply batch");
+            Require(apply.Disabled && picker.HasFocus() && FindChildrenIn<GridContainer>(SmokeScreen).Single(grid => grid.Name == "BatchFields").GetChildCount() > 0,
+                "opening the batch applies no suggestions, focuses the game list and shows the match's fields");
             await FocusAndConfirm("Marcar coincidencia", "Mark match");
             picker.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
             await Tap(JoyButton.DpadDown);
+            Require(picker.IsSelected(1), "controller selects a second pending game");
             await Tap((JoyButton)_controls.Confirm);
-            Require(picker.Selected == 1, "controller selects a second pending game");
-            await FocusAndConfirm("Marcar coincidencia", "Mark match");
+            Require(picker.GetItemText(1).StartsWith('✓'), "Confirm on a game marks its match");
             Require(games.All(game => _database.Metadata.GetDetails(game.GameId).ReleaseYear == ""), "marking each game leaves the library intact");
             await FocusAndConfirm("Aplicar lote", "Apply batch");
             Require(games.Take(2).All(game => _database.Metadata.GetDetails(game.GameId).ReleaseYear == "2007")
@@ -5020,13 +5021,12 @@ public partial class ProfilesScreen
             await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "library"
                 && menu.Dialog.GuiGetFocusOwner()?.Name == "LibraryMetadataReview", "Back from the batch returns to the menu on its option");
             await PressMenuRow("LibraryMetadataEdit");
-            var editGames = _content.GetChildren().OfType<OptionButton>().Single(node => node.Name == "EditBatchGame");
+            var editGames = FindChildrenIn<ItemList>(SmokeScreen).Single(node => node.Name == "EditBatchGame");
             await FocusAndConfirm("Añadir juego al lote", "Add game to batch");
             editGames.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
-            await FocusAndConfirm("Añadir juego al lote", "Add game to batch");
+            Require(FindChildrenIn<ItemList>(SmokeScreen).Single(node => node.Name == "EditBatchMarked").ItemCount == 2, "the card lists the marked games");
             FindChildrenIn<OptionButton>(SmokeScreen).Single(node => node.Name == "EditBatchField").Select((int)MetadataField.GameModes);
             FindChildrenIn<LineEdit>(SmokeScreen).Last().Text = "Coop fixture";
             await FocusAndConfirm("Revisar cambios", "Review changes");

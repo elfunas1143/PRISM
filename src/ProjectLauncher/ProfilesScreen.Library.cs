@@ -285,16 +285,59 @@ public partial class ProfilesScreen
 
     private void ShowImportMenu(Action returnToLibrary)
     {
-        ClearScreen();
+        var page = BeginUniversalPage("ImportMenu", "import", T("Importación manual", "Manual import"),
+            T("Elige de dónde viene el juego", "Choose where the game comes from"));
         _back = returnToLibrary;
-        AddHeading(T("Importación manual", "Manual import"));
-        var first = AddButton(T("Ejecutable o acceso directo", "Executable or shortcut"), () => ShowImport(GameSource.Windows, returnToLibrary));
-        AddButton(T("ROM o imagen de disco", "ROM or disk image"), () => ShowImport(GameSource.Rom, returnToLibrary));
-        AddButton(T("Carpeta de ROM", "ROM folder"), () => ShowImport(GameSource.Rom, returnToLibrary, folder: true));
-        AddButton(T("Enlace cloud", "Cloud link"), () => ShowImport(GameSource.Cloud, returnToLibrary));
-        AddButton(T("Steam instalado", "Installed Steam games"), () => ShowStoreImport(GameSource.Steam, returnToLibrary));
-        AddButton(T("Epic Games instalado", "Installed Epic Games"), () => ShowStoreImport(GameSource.Epic, returnToLibrary));
-        AddButton(T("Volver", "Back"), returnToLibrary);
+        // Tiles with a big icon, three to a row; the card on the right says what the focused one does.
+        var grid = new GridContainer { Name = "ImportChoices", Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        grid.AddThemeConstantOverride("h_separation", page.Px(14));
+        grid.AddThemeConstantOverride("v_separation", page.Px(14));
+        page.Main.AddChild(grid);
+        var picture = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(0, page.Px(72)) };
+        page.Side.AddChild(picture);
+        var name = PageSection(page, page.Side, "");
+        var about = PageNote(page.Side, "ImportChoiceAbout");
+        var tiles = new List<Control>();
+        Button Tile(string icon, string title, string description, Action open)
+        {
+            var tile = new Button
+            {
+                Text = title, Icon = UniversalIcons.Get(icon, page.Px(40)), IconAlignment = HorizontalAlignment.Center,
+                VerticalIconAlignment = VerticalAlignment.Top, CustomMinimumSize = new Vector2(page.Px(230), page.Px(132)),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart, TooltipText = description
+            };
+            tile.AddThemeFontSizeOverride("font_size", page.Px(18));
+            tile.Pressed += open;
+            tile.FocusEntered += () =>
+            {
+                picture.Texture = UniversalIcons.Get(icon, page.Px(64));
+                name.Text = title;
+                about.Text = description;
+            };
+            grid.AddChild(tile);
+            tiles.Add(tile);
+            return tile;
+        }
+        var first = Tile("windows", T("Ejecutable o acceso directo", "Executable or shortcut"),
+            T("Un juego de Windows: su .exe, un acceso directo .lnk o un .url.", "A Windows game: its .exe, a .lnk shortcut or a .url."),
+            () => ShowImport(GameSource.Windows, returnToLibrary));
+        Tile("disc", T("ROM o imagen de disco", "ROM or disk image"),
+            T("Un juego de consola: elige la consola y su archivo; se abrirá con su emulador.", "A console game: choose the console and its file; it opens with its emulator."),
+            () => ShowImport(GameSource.Rom, returnToLibrary));
+        Tile("folder", T("Carpeta de ROM", "ROM folder"),
+            T("Todas las ROM de una carpeta a la vez, para una consola.", "Every ROM in a folder at once, for one console."),
+            () => ShowImport(GameSource.Rom, returnToLibrary, folder: true));
+        Tile("cloud", T("Enlace cloud", "Cloud link"),
+            T("Un juego en la nube o en el navegador, guardado como enlace.", "A cloud or browser game, saved as a link."),
+            () => ShowImport(GameSource.Cloud, returnToLibrary));
+        Tile("controller", T("Steam instalado", "Installed Steam games"),
+            T("Los juegos instalados de Steam: elige cuáles añadir.", "The installed Steam games: choose which to add."),
+            () => ShowStoreImport(GameSource.Steam, returnToLibrary));
+        Tile("apps", T("Epic Games instalado", "Installed Epic Games"),
+            T("Los juegos instalados de Epic Games: elige cuáles añadir.", "The installed Epic Games: choose which to add."),
+            () => ShowStoreImport(GameSource.Epic, returnToLibrary));
+        var back = PageButton(page, page.Actions, "ImportBack", "back", T("Volver", "Back"), returnToLibrary);
+        SetFocusRows(first, tiles.Take(3), tiles.Skip(3), [back]);
         first.GrabFocus();
     }
 

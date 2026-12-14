@@ -14,63 +14,97 @@ public partial class ProfilesScreen
         void Render(string filter = "", int page = 0, string notice = "")
         {
             var results = _library.ListPage(filter, page);
-            ClearScreen();
+            var screen = BeginUniversalPage("EditBatch", "text", T("Editar metadatos en lote", "Edit metadata in batch"),
+                T("Marca los juegos, elige un campo y escribe su nuevo valor", "Mark the games, choose a field and type its new value"));
             _back = returnToLibrary;
-            AddHeading(T("Editar metadatos en lote", "Edit metadata in batch"));
-            var filterInput = AddTextField(T("Buscar por título", "Search by title"), filter, 160);
-            var search = new Button { Text = T("Buscar", "Search") };
-            _content.AddChild(search);
+            var count = new Label { ThemeTypeVariation = "UniversalCaption" };
+            screen.HeaderEnd.AddChild(count);
 
-            var games = new OptionButton { Name = "EditBatchGame", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+            var searchRow = new HBoxContainer();
+            searchRow.AddThemeConstantOverride("separation", screen.Px(10));
+            screen.Main.AddChild(searchRow);
+            var filterInput = PageField(screen, searchRow, "EditBatchFilter", T("Buscar por título", "Search by title"), filter, 160);
+            filterInput.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var search = PageButton(screen, searchRow, "EditBatchSearch", "search", T("Buscar", "Search"), () => { });
+            var games = PageList(screen, screen.Main, "EditBatchGame", T("Juegos", "Games"));
             foreach (var game in results.Entries)
                 games.AddItem(Caption(game));
-            games.Visible = games.ItemCount > 0;
-            if (games.Visible)
+            if (games.ItemCount > 0)
                 games.Select(0);
-            _content.AddChild(games);
-            var select = new Button { Visible = games.Visible };
-            _content.AddChild(select);
-            var count = new Label();
-            _content.AddChild(count);
-            var previous = new Button { Text = T("Página anterior", "Previous page"), Visible = page > 0 };
-            var next = new Button { Text = T("Página siguiente", "Next page"), Visible = results.HasMore };
-            _content.AddChild(previous);
-            _content.AddChild(next);
-            var field = AddOptions(T("Campo", "Field"), labels);
-            field.Name = "EditBatchField";
+            var empty = PageNote(screen.Main, "EditBatchEmpty", T("Ningún juego coincide con la búsqueda.", "No game matches the search."));
+            empty.Visible = games.ItemCount == 0;
+            var listActions = new HFlowContainer();
+            listActions.AddThemeConstantOverride("h_separation", screen.Px(10));
+            screen.Main.AddChild(listActions);
+            var select = PageButton(screen, listActions, "EditBatchMark", "check", "", () => { });
+            select.Visible = games.ItemCount > 0;
+            var previous = PageButton(screen, listActions, "EditBatchPrevious", "previous", T("Página anterior", "Previous page"), () => { });
+            var next = PageButton(screen, listActions, "EditBatchNext", "next", T("Página siguiente", "Next page"), () => { });
+            previous.Visible = page > 0;
+            next.Visible = results.HasMore;
+            // The change: the field and its new value, in one row under the games.
+            var change = new HBoxContainer();
+            change.AddThemeConstantOverride("separation", screen.Px(10));
+            screen.Main.AddChild(change);
+            var field = new OptionButton { Name = "EditBatchField", AccessibilityName = T("Campo", "Field"), CustomMinimumSize = new Vector2(screen.Px(240), screen.Px(42)),
+                TooltipText = T("Campo", "Field") };
+            foreach (string label in labels)
+                field.AddItem(label);
             field.Select(fieldIndex);
-            var value = AddTextField(T("Nuevo valor", "New value"), draft, 500);
-            var status = new Label { Text = notice, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _content.AddChild(status);
-            var apply = new Button { Text = T("Revisar cambios", "Review changes") };
-            _content.AddChild(apply);
-            AddButton(T("Volver a la biblioteca", "Back to library"), returnToLibrary);
+            change.AddChild(field);
+            var value = PageField(screen, change, "EditBatchValue", T("Nuevo valor", "New value"), draft, 500);
+            value.RightIcon = null;
+            value.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
+
+            PageSection(screen, screen.Side, T("Juegos marcados", "Marked games"));
+            var included = new ItemList { Name = "EditBatchMarked", AccessibilityName = T("Juegos marcados", "Marked games"), FocusMode = FocusModeEnum.None,
+                SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, screen.Px(80)), TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+            screen.Side.AddChild(included);
+            var status = PageNote(screen.Side, "EditBatchStatus", notice);
+            var apply = PageButton(screen, screen.Actions, "EditBatchApply", "check", T("Revisar cambios", "Review changes"), () => { }, primary: true);
+            var back = PageButton(screen, screen.Actions, "EditBatchBack", "back", T("Volver a la biblioteca", "Back to library"), returnToLibrary);
 
             filterInput.TextSubmitted += text => Continue(text, 0);
             search.Pressed += () => Continue(filterInput.Text, 0);
             previous.Pressed += () => Continue(filter, page - 1);
             next.Pressed += () => Continue(filter, page + 1);
             games.ItemSelected += _ => RefreshSelection();
-            select.Pressed += () =>
+            // Confirm on a game marks or unmarks it, like the button.
+            games.ItemActivated += _ => Toggle();
+            select.Pressed += Toggle;
+            apply.Pressed += Confirm;
+            var keyboard = filterInput.GetParent().GetChild<Control>(1);
+            SetFocusRows(null, [filterInput, keyboard, search], [games], listActions.GetChildren().OfType<Control>(),
+                [field, value, value.GetParent().GetChild<Control>(1)], [apply, back]);
+            RefreshSelection();
+            (games.ItemCount > 0 ? (Control)games : filterInput).GrabFocus();
+
+            int Current() => games.GetSelectedItems() is { Length: > 0 } chosen ? chosen[0] : -1;
+
+            void Toggle()
             {
-                var game = results.Entries[games.Selected];
+                if (Current() is not (>= 0 and var index))
+                    return;
+                var game = results.Entries[index];
                 if (!marked.Remove(game.Id))
                     marked[game.Id] = GameName(game);
-                games.SetItemText(games.Selected, Caption(game));
+                games.SetItemText(index, Caption(game));
                 RefreshSelection();
-            };
-            apply.Pressed += Confirm;
-            RefreshSelection();
-            (games.Visible ? (Control)games : filterInput).GrabFocus();
+            }
 
             string Caption(GameEntry game) => (marked.ContainsKey(game.Id) ? "✓ " : "") + GameName(game);
 
             void RefreshSelection()
             {
-                bool selected = games.Selected >= 0 && marked.ContainsKey(results.Entries[games.Selected].Id);
+                bool selected = Current() >= 0 && marked.ContainsKey(results.Entries[Current()].Id);
                 select.Text = selected ? T("Quitar juego del lote", "Remove game from batch") : T("Añadir juego al lote", "Add game to batch");
                 count.Text = T($"Juegos marcados: {marked.Count}", $"Games marked: {marked.Count}");
                 apply.Disabled = marked.Count == 0;
+                included.Clear();
+                foreach (string title in marked.Values)
+                    included.AddItem(title);
+                if (marked.Count == 0)
+                    included.AddItem(T("Ninguno todavía", "None yet"), selectable: false);
             }
 
             void Continue(string query, int targetPage)
@@ -151,29 +185,38 @@ public partial class ProfilesScreen
                 page = 0;
                 pending = _database.Metadata.ListPendingApprovals();
             }
-            ClearScreen();
+            var screen = BeginUniversalPage("MetadataBatch", "document", T("Revisar metadatos en lote", "Review metadata in batch"),
+                T("Coincidencias listas para aprobar; nada se aplica sin tu confirmación", "Matches ready to approve; nothing is applied without your confirmation"));
             _back = returnToLibrary;
-            AddHeading(T("Revisar metadatos en lote", "Review metadata in batch"));
-            var status = new Label { Text = notice, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _content.AddChild(status);
+            var markedCount = new Label { ThemeTypeVariation = "UniversalCaption" };
+            screen.HeaderEnd.AddChild(markedCount);
 
-            var games = new OptionButton { Name = "BatchGame", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-            var candidates = new OptionButton { Name = "BatchCandidate", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-            _content.AddChild(games);
-            _content.AddChild(candidates);
-            var fields = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            _content.AddChild(fields);
-            var mark = new Button { Text = T("Marcar coincidencia", "Mark match") };
-            _content.AddChild(mark);
-            var markedCount = new Label();
-            _content.AddChild(markedCount);
-            var previous = AddButton(T("Página anterior", "Previous page"), () => Render(page - 1));
-            var next = AddButton(T("Página siguiente", "Next page"), () => Render(page + 1));
+            PageSection(screen, screen.Main, T("Juegos", "Games"));
+            var games = PageList(screen, screen.Main, "BatchGame", T("Juegos con coincidencias", "Games with matches"));
+            var status = PageNote(screen.Main, "BatchStatus", notice);
+            var pages = new HFlowContainer();
+            pages.AddThemeConstantOverride("h_separation", screen.Px(10));
+            screen.Main.AddChild(pages);
+            var previous = PageButton(screen, pages, "BatchPrevious", "previous", T("Página anterior", "Previous page"), () => Render(page - 1));
+            var next = PageButton(screen, pages, "BatchNext", "next", T("Página siguiente", "Next page"), () => Render(page + 1));
             previous.Visible = page > 0;
             next.Visible = pending.HasMore;
-            var apply = AddButton(T("Aplicar lote", "Apply batch"), ApplyBatch);
-            var refresh = AddButton(T("Actualizar coincidencias", "Refresh matches"), () => Render(page));
-            AddButton(T("Volver a la biblioteca", "Back to library"), returnToLibrary);
+
+            PageSection(screen, screen.Side, T("Coincidencia", "Match"));
+            var candidates = new OptionButton { Name = "BatchCandidate", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                AccessibilityName = T("Coincidencia", "Match"), CustomMinimumSize = new Vector2(0, screen.Px(42)) };
+            screen.Side.AddChild(candidates);
+            var factsScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+                CustomMinimumSize = new Vector2(0, screen.Px(120)) };
+            screen.Side.AddChild(factsScroll);
+            var fields = new GridContainer { Name = "BatchFields", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            fields.AddThemeConstantOverride("h_separation", screen.Px(16));
+            fields.AddThemeConstantOverride("v_separation", screen.Px(6));
+            factsScroll.AddChild(fields);
+            var apply = PageButton(screen, screen.Actions, "BatchApply", "check", T("Aplicar lote", "Apply batch"), ApplyBatch, primary: true);
+            var mark = PageButton(screen, screen.Actions, "BatchMark", "flag", T("Marcar coincidencia", "Mark match"), () => { });
+            var refresh = PageButton(screen, screen.Actions, "BatchRefresh", "refresh", T("Actualizar coincidencias", "Refresh matches"), () => Render(page));
+            var back = PageButton(screen, screen.Actions, "BatchBack", "back", T("Volver a la biblioteca", "Back to library"), returnToLibrary);
             mark.Pressed += ToggleMark;
 
             for (int index = 0; index < pending.Games.Count; index++)
@@ -182,9 +225,13 @@ public partial class ProfilesScreen
                 games.AddItem(Caption(game));
             }
             games.ItemSelected += _ => SelectGame();
+            // Confirm on a game marks or unmarks its match.
+            games.ItemActivated += _ => ToggleMark();
             candidates.ItemSelected += _ => ShowCandidate();
             bool available = pending.Games.Count > 0;
-            games.Visible = candidates.Visible = fields.Visible = mark.Visible = available;
+            games.Visible = candidates.Visible = factsScroll.Visible = mark.Visible = available;
+            screen.Side.GetParent<Control>().Visible = available;
+            SetFocusRows(null, [games, candidates], pages.GetChildren().OfType<Control>(), screen.Actions.GetChildren().OfType<Control>());
             if (available)
             {
                 games.Select(0);
@@ -198,13 +245,18 @@ public partial class ProfilesScreen
                 refresh.GrabFocus();
             }
             UpdateCount();
+            _ = back;
+
+            int SelectedGame() => games.GetSelectedItems() is { Length: > 0 } chosen ? chosen[0] : -1;
 
             string Caption(PendingMetadata game) => (marked.ContainsKey(game.GameId) ? "✓ " : "") +
                 $"{game.Title} · {game.Platform}" + (game.Edition.Length > 0 ? $" · {game.Edition}" : "");
 
             void SelectGame()
             {
-                var game = pending.Games[games.Selected];
+                if (SelectedGame() < 0)
+                    return;
+                var game = pending.Games[SelectedGame()];
                 candidates.Clear();
                 int selection = 0;
                 for (int index = 0; index < game.Review.Candidates.Count; index++)
@@ -221,9 +273,9 @@ public partial class ProfilesScreen
 
             MetadataApproval? CurrentApproval()
             {
-                if (games.Selected < 0 || candidates.Selected < 0)
+                if (SelectedGame() < 0 || candidates.Selected < 0)
                     return null;
-                var game = pending.Games[games.Selected];
+                var game = pending.Games[SelectedGame()];
                 return new(game.GameId, game.Review.Revision, game.Review.Candidates[candidates.Selected].SourceId);
             }
 
@@ -232,12 +284,23 @@ public partial class ProfilesScreen
                 var approval = CurrentApproval();
                 mark.Disabled = approval is null;
                 mark.Text = T("Marcar coincidencia", "Mark match");
-                fields.Text = "";
+                foreach (var child in fields.GetChildren())
+                {
+                    fields.RemoveChild(child);
+                    child.QueueFree();
+                }
                 if (approval is null)
                     return;
                 if (marked.TryGetValue(approval.GameId, out var old) && old == approval)
                     mark.Text = T("Desmarcar coincidencia", "Unmark match");
-                fields.Text = Summary(pending.Games[games.Selected].Review.Candidates[candidates.Selected].Details);
+                // Each field as a caption and its value, like a details card.
+                foreach (string line in Summary(pending.Games[SelectedGame()].Review.Candidates[candidates.Selected].Details).Split('\n'))
+                {
+                    int split = line.IndexOf(" · ", StringComparison.Ordinal);
+                    fields.AddChild(new Label { Text = split < 0 ? "" : line[..split], ThemeTypeVariation = "UniversalCaption", VerticalAlignment = VerticalAlignment.Top });
+                    fields.AddChild(new Label { Text = split < 0 ? line : line[(split + 3)..], AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                        SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(screen.Px(160), 0) });
+                }
             }
 
             void UpdateCount()
@@ -254,7 +317,7 @@ public partial class ProfilesScreen
                     marked.Remove(approval.GameId);
                 else
                     marked[approval.GameId] = approval;
-                games.SetItemText(games.Selected, Caption(pending.Games[games.Selected]));
+                games.SetItemText(SelectedGame(), Caption(pending.Games[SelectedGame()]));
                 ShowCandidate();
                 UpdateCount();
             }

@@ -109,46 +109,51 @@ public partial class ProfilesScreen
 
     private void ShowGameVideos(LauncherProfile active, GameEntry game, Action returnTo, long select = 0)
     {
-        ClearScreen();
-        _interfaceShortcut = true;
+        var page = BeginUniversalPage("GameVideos", "video", T("Vídeos", "Videos"), GameCaption(game));
         CancellationTokenSource? downloading = null;
         _back = () =>
         {
             downloading?.Cancel();
             returnTo();
         };
-        AddHeading(T($"Vídeos · {game.Title}", $"Videos · {game.Title}"));
-        var list = new ItemList { Name = "VideoList", CustomMinimumSize = new Vector2(0, 220), SizeFlagsVertical = SizeFlags.ExpandFill,
-            FixedIconSize = new Vector2I(64, 36), TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            AccessibilityName = T("Vídeos del juego", "Game videos") };
-        _content.AddChild(list);
-        var status = new Label { Name = "VideoListStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(status);
-        var videos = new List<GameVideo>();
+        // Adding videos is the toolbar over the list; what is done with the chosen one, the bar at the bottom.
         var row = new HFlowContainer();
-        _content.AddChild(row);
-        Button Action(string name, string text, Action pressed)
-        {
-            var button = new Button { Name = name, Text = text };
-            button.Pressed += pressed;
-            row.AddChild(button);
-            return button;
-        }
-        Button play = null!, download = null!, kind = null!, rename = null!, remove = null!, cancel = null!;
-        play = Action("VideoPlay", T("Reproducir", "Play"), () =>
+        row.AddThemeConstantOverride("h_separation", page.Px(10));
+        row.AddThemeConstantOverride("v_separation", page.Px(10));
+        page.Main.AddChild(row);
+        var list = PageList(page, page.Main, "VideoList", T("Vídeos del juego", "Game videos"), new Vector2I(page.Px(112), page.Px(63)));
+        // Without videos the list gives way to a message in the middle of the page.
+        var empty = new VBoxContainer { Name = "VideoListEmpty", SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, Visible = false };
+        empty.AddThemeConstantOverride("separation", page.Px(12));
+        page.Main.AddChild(empty);
+        empty.AddChild(new TextureRect { Texture = UniversalIcons.Get("video", page.Px(72)), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+            CustomMinimumSize = new Vector2(0, page.Px(80)), Modulate = new Color(1, 1, 1, 0.5f) });
+        var emptyTitle = PageSection(page, empty, T("Todavía no hay vídeos", "No videos yet"));
+        emptyTitle.HorizontalAlignment = HorizontalAlignment.Center;
+        var status = PageNote(page.Main, "VideoListStatus");
+        var videos = new List<GameVideo>();
+        // The card: the chosen video's thumbnail and details, with what can be done with it.
+        var picture = PagePicture(page, page.Side, "VideoListPicture");
+        var name = PageSection(page, page.Side, "");
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        name.CustomMinimumSize = new Vector2(page.Px(220), 0);
+        var about = PageNote(page.Side, "VideoListDetail");
+        about.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var cardActions = page.Actions;
+        Button Action(Container parent, string name, string icon, string text, Action pressed, bool primary = false) =>
+            PageButton(page, parent, name, icon, text, pressed, primary);
+        Button play = null!, download = null!, kind = null!, rename = null!, remove = null!, cancel = null!, link = null!, settings = null!;
+        play = Action(cardActions, "VideoPlay", "play", T("Reproducir", "Play"), () =>
         {
             if (Current() is { } video)
                 PlayVideo(active, video, _database.GetVideoPreferences(active.Id).GridFullScreen ? VideoSurface.FullScreen : VideoSurface.Window, play,
                     closed: () => Refresh(video.Id));
-        });
-        var search = Action("VideoSearchOpen", T("Buscar vídeos…", "Find videos…"), () => ShowVideoSearch(active, game, () => ShowGameVideos(active, game, returnTo)));
-        var link = Action("VideoAddLink", T("Añadir enlace de YouTube…", "Add YouTube link…"), () => ShowAddVideoLink(active, game, row.GetNode<Button>("VideoAddLink"), id => Refresh(id)));
-        var file = Action("VideoAddFile", T("Añadir archivo…", "Add file…"), () => AddVideoFile());
-        download = Action("VideoDownload", T("Descargar", "Download"), () => Download());
-        cancel = Action("VideoDownloadCancel", T("Cancelar descarga", "Cancel download"), () => downloading?.Cancel());
-        kind = Action("VideoKind", T("Cambiar tipo…", "Change kind…"), () => ChangeKind());
-        rename = Action("VideoRename", T("Renombrar…", "Rename…"), () => Rename());
-        remove = Action("VideoRemove", T("Quitar", "Remove"), () =>
+        }, primary: true);
+        download = Action(cardActions, "VideoDownload", "download", T("Descargar", "Download"), () => Download());
+        cancel = Action(cardActions, "VideoDownloadCancel", "error", T("Cancelar descarga", "Cancel download"), () => downloading?.Cancel());
+        kind = Action(cardActions, "VideoKind", "layers", T("Cambiar tipo…", "Change kind…"), () => ChangeKind());
+        rename = Action(cardActions, "VideoRename", "text", T("Renombrar…", "Rename…"), () => Rename());
+        remove = Action(cardActions, "VideoRemove", "trash", T("Quitar", "Remove"), () =>
         {
             if (Current() is not { } video)
                 return;
@@ -161,11 +166,14 @@ public partial class ProfilesScreen
                 Refresh();
             });
         });
-        var settings = Action("VideoSettings", T("Preferencias de vídeo…", "Video preferences…"), () => ShowVideoPreferences(active, row.GetNode<Button>("VideoSettings"), () => { }));
-        var back = Action("VideoBack", T("Volver", "Back"), () => _back!());
+        var search = Action(row, "VideoSearchOpen", "search", T("Buscar vídeos…", "Find videos…"), () => ShowVideoSearch(active, game, () => ShowGameVideos(active, game, returnTo)));
+        link = Action(row, "VideoAddLink", "plus", T("Añadir enlace de YouTube…", "Add YouTube link…"), () => ShowAddVideoLink(active, game, link, id => Refresh(id)));
+        var file = Action(row, "VideoAddFile", "folder", T("Añadir archivo…", "Add file…"), () => AddVideoFile());
+        settings = Action(page.Actions, "VideoSettings", "settings", T("Preferencias de vídeo…", "Video preferences…"), () => ShowVideoPreferences(active, settings, () => { }));
+        var back = Action(page.Actions, "VideoBack", "back", T("Volver", "Back"), () => _back!());
         cancel.Disabled = true;
         // The list, then its actions in reading order.
-        SetFocusRows(play, [list], row.GetChildren().OfType<Control>());
+        SetFocusRows(play, row.GetChildren().OfType<Control>(), [list], page.Actions.GetChildren().OfType<Control>());
         list.ItemActivated += _ => play.EmitSignal(BaseButton.SignalName.Pressed);
         list.ItemSelected += _ => Update();
         list.TreeExiting += () => downloading?.Cancel();
@@ -194,6 +202,16 @@ public partial class ProfilesScreen
             }
             if (videos.Count > 0)
                 list.Select(Math.Max(0, videos.FindIndex(video => video.Id == chosen)));
+            list.Visible = videos.Count > 0;
+            empty.Visible = videos.Count == 0;
+            status.HorizontalAlignment = videos.Count == 0 ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            if (videos.Count == 0 && status.GetParent() != empty)
+                status.Reparent(empty);
+            else if (videos.Count > 0 && status.GetParent() == empty)
+            {
+                status.Reparent(page.Main);
+                page.Main.MoveChild(status, list.GetIndex() + 1);
+            }
             if (downloading is null)
                 status.Text = videos.Count == 0
                     ? T("Este juego aún no tiene vídeos. Búscalos en YouTube (sin gameplays), añade un enlace o un archivo local.",
@@ -208,6 +226,20 @@ public partial class ProfilesScreen
             play.Disabled = kind.Disabled = rename.Disabled = remove.Disabled = video is null;
             download.Disabled = video is not { IsYouTube: true } || downloading is not null;
             download.Text = video is { Downloaded: true } ? T("Quitar descarga", "Remove download") : T("Descargar", "Download");
+            page.Side.GetParent<Control>().Visible = video is not null;
+            int index = list.GetSelectedItems() is { Length: > 0 } chosenItems ? chosenItems[0] : -1;
+            picture.Texture = index >= 0 && index < list.ItemCount ? list.GetItemIcon(index) : null;
+            picture.Visible = picture.Texture is not null;
+            name.Text = video?.Title ?? "";
+            if (video is null)
+                return;
+            var parts = new List<string> { VideoKindName(video.Kind) };
+            if (video.DurationMs > 0)
+                parts.Add(MusicTime(video.DurationMs));
+            if (video.Channel.Length > 0)
+                parts.Add(video.Channel);
+            parts.Add(VideoWhere(video));
+            about.Text = string.Join(" · ", parts);
         }
 
         void AddVideoFile()
@@ -484,34 +516,20 @@ public partial class ProfilesScreen
     /// </summary>
     private void ShowTrailerGamePicker(LauncherProfile active, GameEntry? selected, Action returnTo)
     {
-        ClearScreen();
-        _interfaceShortcut = true;
+        var page = BeginUniversalPage("TrailerGamePicker", "video", T("Añadir un tráiler", "Add a trailer"),
+            T("Elige el juego: se buscarán sus tráilers en YouTube para que elijas cuáles añadir.",
+                "Choose the game: its trailers are searched on YouTube so you can choose which to add."));
         _back = returnTo;
-        AddHeading(T("Añadir un tráiler", "Add a trailer"));
-        _content.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Elige el juego: se buscarán sus tráilers en YouTube para que elijas cuáles añadir.",
-                "Choose the game: its trailers are searched on YouTube so you can choose which to add.")
-        });
-        var row = new HBoxContainer();
-        _content.AddChild(row);
-        var query = new LineEdit { Name = "TrailerGameQuery", SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            PlaceholderText = T("Filtrar por nombre o consola", "Filter by name or console"), AccessibilityName = T("Filtrar juegos", "Filter games") };
-        row.AddChild(query);
-        row.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
-        var status = new Label { Name = "TrailerGameStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(status);
-        var list = new ItemList { Name = "TrailerGames", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 260),
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, AccessibilityName = T("Juegos", "Games") };
-        _content.AddChild(list);
+        var query = PageField(page, page.Main, "TrailerGameQuery", T("Filtrar por nombre o consola", "Filter by name or console"));
+        var status = PageNote(page.Main, "TrailerGameStatus");
+        var list = PageList(page, page.Main, "TrailerGames", T("Juegos", "Games"));
         var shown = new List<GameEntry>();
-        Button choose = AddButton(T("Buscar sus tráilers", "Find its trailers"), () => Choose());
-        choose.Name = "TrailerGameChoose";
-        Button back = AddButton(T("Volver", "Back"), () => _back!());
-        back.Name = "TrailerGameBack";
-
+        var card = PageGameCard(page, active);
+        Button choose = PageButton(page, page.Actions, "TrailerGameChoose", "search", T("Buscar sus tráilers", "Find its trailers"), () => Choose(), primary: true);
+        Button back = PageButton(page, page.Actions, "TrailerGameBack", "back", T("Volver", "Back"), () => _back!());
+        SetFocusRows(null, [query, query.GetParent().GetChild<Control>(1)], [list], [choose, back]);
         var counts = _database.Videos.Counts();
+        list.ItemSelected += index => ShowGame((int)index);
         var games = _library.ListAll(active.Id).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(game => game.Platform, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (selected is not null && games.FindIndex(game => game.Id == selected.Id) is int at and > 0)
@@ -536,6 +554,13 @@ public partial class ProfilesScreen
             query.GrabFocus();
         return;
 
+        void ShowGame(int index)
+        {
+            var game = index >= 0 && index < shown.Count ? shown[index] : null;
+            card(game?.Id ?? 0, game?.Title, game?.Platform.Trim() ?? "", game is null ? "" : counts.TryGetValue(game.Id, out int count)
+                ? T($"Ya tiene {count} vídeo(s).", $"It already has {count} video(s).") : T("Todavía no tiene vídeos.", "It has no videos yet."));
+        }
+
         void Filter()
         {
             string text = SoundtrackQueries.Normalize(query.Text);
@@ -552,6 +577,7 @@ public partial class ProfilesScreen
             }
             if (list.ItemCount > 0)
                 list.Select(0);
+            ShowGame(list.ItemCount > 0 ? 0 : -1);
             status.Text = games.Count == 0 ? T("Tu biblioteca no tiene juegos todavía.", "Your library has no games yet.")
                 : shown.Count == 0 ? T("Ningún juego coincide.", "No game matches.")
                 : T($"{shown.Count} juego(s).", $"{shown.Count} game(s).");
@@ -569,62 +595,52 @@ public partial class ProfilesScreen
 
     private void ShowVideoSearch(LauncherProfile active, GameEntry game, Action returnTo)
     {
-        ClearScreen();
-        _interfaceShortcut = true;
+        var page = BeginUniversalPage("VideoSearch", "video", T("Buscar vídeos", "Find videos"), GameCaption(game));
         CancellationTokenSource? running = null;
         _back = () =>
         {
             running?.Cancel();
             returnTo();
         };
-        AddHeading(T($"Buscar vídeos · {game.Title}", $"Find videos · {game.Title}"));
         var queries = VideoQueries.For(game, _database.Metadata.GetDetails(game.Id), _language);
         var row = new HBoxContainer();
-        _content.AddChild(row);
-        var query = new LineEdit { Name = "VideoQuery", Text = queries[0], SizeFlagsHorizontal = SizeFlags.ExpandFill, AccessibilityName = T("Términos de búsqueda", "Search terms") };
-        row.AddChild(query);
-        row.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
+        row.AddThemeConstantOverride("separation", page.Px(10));
+        page.Main.AddChild(row);
+        var query = PageField(page, row, "VideoQuery", T("Términos de búsqueda", "Search terms"), queries[0]);
+        query.GetParent<Control>().SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var suggestions = new OptionButton { Name = "VideoSuggestions", AccessibilityName = T("Búsquedas sugeridas", "Suggested searches"),
-            TooltipText = T("Tráileres, anuncios, entrevistas, documentales y diarios de desarrollo", "Trailers, advertisements, interviews, documentaries and developer diaries") };
+            TooltipText = T("Tráileres, anuncios, entrevistas, documentales y diarios de desarrollo", "Trailers, advertisements, interviews, documentaries and developer diaries"),
+            CustomMinimumSize = new Vector2(page.Px(260), page.Px(42)), TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, FitToLongestItem = false };
         foreach (string text in queries)
             suggestions.AddItem(text);
         row.AddChild(suggestions);
-        var actionsRow = new HFlowContainer();
-        _content.AddChild(actionsRow);
-        Button Action(string name, string text, Action pressed)
-        {
-            var button = new Button { Name = name, Text = text };
-            button.Pressed += pressed;
-            actionsRow.AddChild(button);
-            return button;
-        }
-        var status = new Label { Name = "VideoSearchStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        var split = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        var results = new ItemList { Name = "VideoResults", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0, 240), FixedIconSize = new Vector2I(64, 36), TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            AccessibilityName = T("Resultados", "Results") };
-        var detail = new Label { Name = "VideoDetail", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        Button Action(Container parent, string name, string icon, string text, Action pressed, bool primary = false) =>
+            PageButton(page, parent, name, icon, text, pressed, primary);
+        var status = PageNote(page.Main, "VideoSearchStatus");
+        var results = PageList(page, page.Main, "VideoResults", T("Resultados", "Results"), new Vector2I(page.Px(112), page.Px(63)));
+        // The card: the chosen result's thumbnail, its details and what can be done with it.
+        var picture = PagePicture(page, page.Side, "VideoSearchPicture");
+        var detail = new Label { Name = "VideoDetail", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(page.Px(220), 0) };
+        page.Side.AddChild(detail);
         Button cancel = null!, choose = null!, preview = null!, add = null!;
         var candidates = new List<VideoCandidate>();
         var chosen = new HashSet<string>(StringComparer.Ordinal);
         var existing = _database.Videos.List(game.Id).Select(video => video.Source).ToHashSet(StringComparer.Ordinal);
         int generation = 0, excluded = 0;
 
-        Action("VideoSearchButton", T("Buscar", "Search"), () => Search([query.Text]));
-        Action("VideoSearchAll", T("Buscar todos los tipos", "Search every kind"), () => Search(queries));
-        cancel = Action("VideoSearchCancel", T("Cancelar", "Cancel"), () =>
+        var searchButton = Action(row, "VideoSearchButton", "search", T("Buscar", "Search"), () => Search([query.Text]));
+        add = Action(page.Actions, "VideoAddChosen", "plus", T("Añadir elegidos…", "Add chosen…"), () => ConfirmAdd(), primary: true);
+        choose = Action(page.Actions, "VideoChoose", "check", T("Elegir", "Choose"), () => Toggle());
+        preview = Action(page.Actions, "VideoPreview", "play", T("Vista previa", "Preview"), () => Preview());
+        Action(page.Actions, "VideoSearchAll", "layers", T("Buscar todos los tipos", "Search every kind"), () => Search(queries));
+        cancel = Action(page.Actions, "VideoSearchCancel", "error", T("Cancelar", "Cancel"), () =>
         {
             running?.Cancel();
             status.Text = T("Búsqueda cancelada.", "Search cancelled.");
         });
-        choose = Action("VideoChoose", T("Elegir", "Choose"), () => Toggle());
-        preview = Action("VideoPreview", T("Vista previa", "Preview"), () => Preview());
-        add = Action("VideoAddChosen", T("Añadir elegidos…", "Add chosen…"), () => ConfirmAdd());
-        Action("VideoSearchBack", T("Volver", "Back"), () => _back!());
-        _content.AddChild(status);
-        _content.AddChild(split);
-        split.AddChild(results);
-        split.AddChild(detail);
+        Action(page.Actions, "VideoSearchBack", "back", T("Volver", "Back"), () => _back!());
+        SetFocusRows(null, [query, query.GetParent().GetChild<Control>(1), suggestions, searchButton], [results], page.Actions.GetChildren().OfType<Control>());
         cancel.Disabled = true;
         suggestions.ItemSelected += index => query.Text = suggestions.GetItemText((int)index);
         query.TextSubmitted += _ => Search([query.Text]);
@@ -660,6 +676,7 @@ public partial class ProfilesScreen
             chosen.Clear();
             results.Clear();
             detail.Text = "";
+            ShowPicture();
             excluded = 0;
             try
             {
@@ -735,11 +752,20 @@ public partial class ProfilesScreen
             if (!IsInstanceValid(results) || search != generation || index >= results.ItemCount || VideoThumbnail(bytes) is not { } icon)
                 return;
             results.SetItemIcon(index, icon);
+            ShowPicture();
+        }
+
+        void ShowPicture()
+        {
+            var selected = results.GetSelectedItems();
+            picture.Texture = selected.Length > 0 && selected[0] < results.ItemCount ? results.GetItemIcon(selected[0]) : null;
+            picture.Visible = picture.Texture is not null;
         }
 
         void ShowCandidate()
         {
             UpdateButtons();
+            ShowPicture();
             if (Current() is not { } candidate)
             {
                 detail.Text = "";
