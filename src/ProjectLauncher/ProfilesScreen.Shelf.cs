@@ -304,7 +304,8 @@ public partial class ProfilesScreen
         deckFocus.SetCornerRadiusAll(6);
         Button DeckButton(string name, string icon, string tooltip, Action pressed)
         {
-            var button = new Button { Name = name, Icon = UniversalIcons.Get(icon, deckIcon), TooltipText = tooltip, AccessibilityName = tooltip, Flat = true,
+            var button = new Button { Name = name, Icon = UniversalIcons.Get(icon, deckIcon), TooltipText = tooltip, AccessibilityName = tooltip,
+                // Not flat: a flat button never draws its box, and the keyboard and controller cursor is drawn there.
                 FocusMode = FocusModeEnum.None, ExpandIcon = false, IconAlignment = HorizontalAlignment.Center, VerticalIconAlignment = VerticalAlignment.Center,
                 CustomMinimumSize = new Vector2(deckIcon + 14, deckIcon + 14), SizeFlagsVertical = SizeFlags.ShrinkCenter,
                 MouseDefaultCursorShape = CursorShape.PointingHand };
@@ -313,6 +314,9 @@ public partial class ProfilesScreen
             button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
             button.AddThemeStyleboxOverride("hover", hover);
             button.AddThemeStyleboxOverride("pressed", hover);
+            button.AddThemeStyleboxOverride("hover_pressed", hover);
+            button.AddThemeStyleboxOverride("disabled", new StyleBoxEmpty());
+            button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
             foreach (string color in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
                 button.AddThemeColorOverride(color, Colors.White);
             button.AddThemeColorOverride("icon_disabled_color", new Color(1, 1, 1, 0.35f));
@@ -1490,7 +1494,10 @@ public partial class ProfilesScreen
                 trackList.SetItemIconModulate(index, color);
                 trackList.SetItemCustomFgColor(index, color);
             }
-            if (songs.Count > 0 && (!trackList.IsSelected(trackCursor) || trackList.GetSelectedItems().Length != 1))
+            // With the cursor on the controls no song is marked: only one place shows the cursor (2026-12-14).
+            if (deckCursor >= 0)
+                trackList.DeselectAll();
+            else if (songs.Count > 0 && (!trackList.IsSelected(trackCursor) || trackList.GetSelectedItems().Length != 1))
             {
                 trackList.Select(trackCursor);
                 trackList.EnsureCurrentIsVisible();

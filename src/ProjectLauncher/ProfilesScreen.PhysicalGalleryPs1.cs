@@ -589,6 +589,11 @@ public partial class ProfilesScreen
                         SetInputKind(InputKind.Keyboard);
                         _lastInputMs = Time.GetTicksMsec();
                         await Shot("turntable-card", 0.8);
+                        // Right from the songs: the cursor on the turntable's controls, no song marked.
+                        await Act("ui_right");
+                        _lastInputMs = Time.GetTicksMsec();
+                        await Shot("turntable-controls", 0.5);
+                        await Act("ui_left");
                         if (_music.Album is { } playing)
                             ShowVinylColor(playing, ShelfButton("ShelfVinylColor"));
                         await Wait(0.4);

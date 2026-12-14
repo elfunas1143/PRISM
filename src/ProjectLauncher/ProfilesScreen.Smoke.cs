@@ -4377,7 +4377,8 @@ public partial class ProfilesScreen
             bool shuffleBefore = _music.Queue.Shuffle;
             int volumeBefore = _music.Volume;
             await Tap(JoyButton.DpadRight);
-            Require(Lit(Deck("ShelfRecordShuffle")) && deckCard.Visible, "right from the songs goes to the controls");
+            Require(Lit(Deck("ShelfRecordShuffle")) && !Deck("ShelfRecordShuffle").Flat && deckCard.Visible && songs.GetSelectedItems().Length == 0,
+                "right from the songs goes to the controls, which draw their cursor, and no song stays marked");
             await Tap((JoyButton)_controls.Confirm);
             Require(_music.Queue.Shuffle != shuffleBefore, "Confirm on shuffle switches it");
             await Tap((JoyButton)_controls.Confirm);
@@ -4395,6 +4396,7 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(!FindChildrenIn<Button>(deckCard).Any(Lit) && deckCard.Visible && Title().Text == lights.Title && _music.Queue.Shuffle == shuffleBefore,
                 "Back from the controls returns to the songs, still on the turntable");
+            Require(songs.GetSelectedItems().Length == 1, "back on the songs, the song under the cursor is marked again");
             // User's instruction (2026-12-14): the card on the turntable takes the room on its right, lower down, with
             // Change record colour beside Inspect record.
             SetInputKind(InputKind.Keyboard);
