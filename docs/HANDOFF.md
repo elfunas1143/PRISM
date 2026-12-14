@@ -4,7 +4,7 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
 
 - **Última tarea (2026-12-14): tornamesa del Librero.** La tarjeta del álbum ocupa el espacio a su derecha y se apoya cerca del pie (`RenderRecordsPanel`); tras 5 s sin entrada se desvanecen tarjetas e indicaciones (`ShelfIdleClock`, `ShelfIdleSeconds`). «Cambiar color de vinilo» (`ProfilesScreen.VinylColor.cs`: HEX, colores de la portada con `CoverPalette.Swatches`, vista en vivo con `PaintRecord`/`PaintAlbumRecords`, ventana lateral `WindowSideMeta` sin desenfoque) en el panel, las opciones del vinilo, Música y la XMB; se guarda en `MusicPreferences.VinylColors`. Antes: banda sonora externa, páginas de importación estilo PS5.
 - **Estado:** etapa de revisión y correcciones.
-- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-41866d68/ProjectLauncher.exe`.
+- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-93b774a8/ProjectLauncher.exe`.
 - **Sin verificar:**
   - Captura `pages` con red real: Akira (Película) muestra su póster. Wikimedia puede limitar ráfagas de peticiones (429); la imagen reintenta una vez.
   - `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform` falla también antes de estos cambios.
