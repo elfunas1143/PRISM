@@ -2,12 +2,12 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-14): panel de tráilers del televisor del Librero.**
-  - Confirmar en la tele abre a la derecha `ShelfTelevisionTrailers` con todos los vídeos de los juegos de la biblioteca (`GameVideoStore.All()`, el último añadido primero) y el botón `ShelfTelevisionAddTrailer`, que abre `ShowTrailerGamePicker` y después `ShowVideoSearch`; al volver, `ShowShelf(..., trailers: true)` reabre la tele con el panel.
+- **Última tarea (2026-12-14): páginas estilo PS5.** Importación manual, Revisar y Editar metadatos en lote, Añadir un tráiler, Buscar vídeos, los vídeos de un juego, Banda sonora de un juego y Buscar banda sonora usan `BeginUniversalPage` (`ProfilesScreen.UniversalPage.cs`): cabecera, lista, tarjeta derecha (portada con `RequestGameArt`) y barra de píldoras. Capturas: `PhysicalGallery.ps1 -Set pages` → `build/screenshots/pages/`. Antes: panel de tráilers del televisor del Librero.
 - **Estado:** etapa de revisión y correcciones.
-- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-8230d4b1/ProjectLauncher.exe`.
+- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-91f19e18/ProjectLauncher.exe`.
 - **Sin verificar:**
-  - El panel de tráilers no se ha probado en la aplicación real con la biblioteca del usuario.
+  - El panel de tráilers y las páginas nuevas no se han probado en la aplicación real con la biblioteca del usuario; Buscar vídeos y Buscar banda sonora no salen en las capturas (necesitan YouTube).
+  - `MetadataTests.ExpandedDetailsReadLegacyJsonAndPreserveAnExplicitClearThroughApprovalAndBackup` falla también antes de estos cambios (`table physical_preferences already exists`).
   - El arreglo de Steam no se ha probado con un juego real de Steam.
   - Los argumentos de los emuladores no se han probado con los emuladores instalados.
   - Las medidas de las cajas retro son aproximadas.
@@ -15,7 +15,7 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - `VideoTests`: 36 de 36.
+  - `VideoTests` y `SoundtrackTests`: 36 de 36; la regresión con mando pasa.
   - La regresión con mando pasa.
   - Sigue el cierre `0xC0000409` del controlador AMD.
 - **Siguiente tarea:** esperar los errores o cambios que comunique el usuario.
