@@ -164,6 +164,13 @@ public sealed class MusicTests : IDisposable
         music.SavePreferences(profile, music.GetPreferences(profile) with { Cabinet = MusicPreferences.Default.Cabinet });
         Assert.True(wood == cover || database.GridMedia.PathOf(wood) is null);
         Assert.Equal((40, MusicRepeat.One, MusicVisualizer.Tunnel), (music.GetPreferences(profile).Volume, music.GetPreferences(profile).Repeat, music.GetPreferences(profile).Visualizer));
+        // 2026-12-14: the colour chosen for each album's record, kept as six lowercase hexadecimal digits.
+        music.SavePreferences(profile, music.GetPreferences(profile) with { VinylColors = new() { [album] = "#A01E2B", [album + 99] = "#fc0" } });
+        Assert.Equal("a01e2b", music.GetPreferences(profile).VinylColors[album]);
+        Assert.Equal("ffcc00", music.GetPreferences(profile).VinylColors[album + 99]);
+        Assert.Equal(40, music.GetPreferences(profile).Volume);
+        Assert.Throws<ArgumentException>(() => music.SavePreferences(profile, music.GetPreferences(profile) with { VinylColors = new() { [album] = "red" } }));
+        Assert.Null(MusicPreferences.NormalizeHex("#12345"));
 
         string backup = Path.Combine(_temp.FullName, "music" + LauncherBackups.Extension);
         database.Backups.Export(backup);
@@ -338,6 +345,24 @@ public sealed class MusicTests : IDisposable
         Assert.True(palette.Deep.Luminance < palette.Background.Luminance);
         Assert.Equal(CoverPalette.Neutral, CoverPalette.From(new byte[16], 2, 2));
         Assert.Equal(CoverPalette.Neutral, CoverPalette.From([], 0, 0));
+    }
+
+    [Fact]
+    public void CoverSwatchesGiveTheDistinctColoursOfACoverMostFrequentFirst()
+    {
+        const int side = 40;
+        var pixels = new byte[side * side * 4];
+        for (int index = 0; index < side * side; index++)
+        {
+            int column = index % side;
+            // Half red, a quarter blue, a quarter near-red that must not count as another colour.
+            (byte r, byte g, byte b) = column < 20 ? ((byte)200, (byte)20, (byte)30) : column < 30 ? ((byte)20, (byte)40, (byte)210) : ((byte)205, (byte)24, (byte)36);
+            (pixels[index * 4], pixels[index * 4 + 1], pixels[index * 4 + 2], pixels[index * 4 + 3]) = (r, g, b, 255);
+        }
+        var swatches = CoverPalette.Swatches(pixels, side, side);
+        Assert.Equal(2, swatches.Count);
+        Assert.True(swatches[0].R > 0.7f && swatches[1].B > 0.7f);
+        Assert.Empty(CoverPalette.Swatches([], 0, 0));
     }
 
     private long Import(LauncherDatabase database, string title, string artist, MusicKind kind, params string[] songs)

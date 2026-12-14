@@ -583,7 +583,24 @@ public partial class ProfilesScreen
                         await Act("ui_accept");
                         await Wait(5.5);
                         _music.Seek(48_000);
+                        // After 5 s without input the cards fade (2026-12-14): this view shows the record alone.
                         await Shot("turntable-classic", 1.2);
+                        // The card beside the sleeve, wider and lower, and the record's colour window with the cover's colours.
+                        SetInputKind(InputKind.Keyboard);
+                        _lastInputMs = Time.GetTicksMsec();
+                        await Shot("turntable-card", 0.8);
+                        if (_music.Album is { } playing)
+                            ShowVinylColor(playing, ShelfButton("ShelfVinylColor"));
+                        await Wait(0.4);
+                        if (_windowLayer.Active is { } colorWindow)
+                        {
+                            var swatch = FindChildrenIn<Button>(colorWindow).FirstOrDefault(button => button.Name == "VinylColorSwatch1");
+                            swatch?.EmitSignal(BaseButton.SignalName.Pressed);
+                        }
+                        _lastInputMs = Time.GetTicksMsec();
+                        await Shot("vinyl-color", 0.8);
+                        if (_windowLayer.Active is { } open)
+                            open.Hide();
                         await ToTurntable(TurntableStyle.Dj);
                         await Shot("turntable-dj", 2.2);
                         await ToTurntable(TurntableStyle.Retro);

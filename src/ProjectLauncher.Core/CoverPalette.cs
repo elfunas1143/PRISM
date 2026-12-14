@@ -85,6 +85,48 @@ public sealed record CoverPalette(PaletteColor Background, PaletteColor Deep, Pa
         return new CoverPalette(background, Darken(background, 0.08f), accent);
     }
 
+    /// <summary>
+    /// The colours that make up a cover, most frequent first (instrucción del usuario, 2026-12-14: suggestions for the
+    /// record's colour): up to <paramref name="count"/> colours, each clearly different from those before it.
+    /// </summary>
+    public static IReadOnlyList<PaletteColor> Swatches(ReadOnlySpan<byte> rgba, int width, int height, int count = 8)
+    {
+        var found = new List<PaletteColor>();
+        if (width <= 0 || height <= 0 || rgba.Length < width * height * 4 || count <= 0)
+            return found;
+        int step = Math.Max(1, (int)Math.Sqrt(width * (double)height / 4000));
+        var buckets = new Dictionary<int, (int Count, float R, float G, float B)>();
+        for (int y = 0; y < height; y += step)
+        {
+            for (int x = 0; x < width; x += step)
+            {
+                int at = (y * width + x) * 4;
+                if (rgba[at + 3] < 128)
+                    continue;
+                // 3-bit buckets gather the shades of one colour.
+                int key = (rgba[at] >> 5) << 6 | (rgba[at + 1] >> 5) << 3 | rgba[at + 2] >> 5;
+                var bucket = buckets.GetValueOrDefault(key);
+                buckets[key] = (bucket.Count + 1, bucket.R + rgba[at] / 255f, bucket.G + rgba[at + 1] / 255f, bucket.B + rgba[at + 2] / 255f);
+            }
+        }
+        // Several passes: first only colours far apart, then closer ones, so a cover of few colours still gives several.
+        var ordered = buckets.Values.OrderByDescending(bucket => bucket.Count).Select(bucket => new PaletteColor(bucket.R / bucket.Count, bucket.G / bucket.Count, bucket.B / bucket.Count)).ToList();
+        foreach (float apart in new[] { 0.28f, 0.16f, 0.08f })
+        {
+            foreach (var color in ordered)
+            {
+                if (found.Count >= count)
+                    return found;
+                if (found.All(other => Distance(other, color) >= apart))
+                    found.Add(color);
+            }
+        }
+        return found;
+    }
+
+    private static float Distance(PaletteColor a, PaletteColor b) =>
+        MathF.Sqrt((a.R - b.R) * (a.R - b.R) + (a.G - b.G) * (a.G - b.G) + (a.B - b.B) * (a.B - b.B));
+
     private static PaletteColor Darken(PaletteColor color, float target)
     {
         float light = Math.Max(0.001f, color.Luminance);

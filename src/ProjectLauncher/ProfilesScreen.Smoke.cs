@@ -4395,6 +4395,56 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(!FindChildrenIn<Button>(deckCard).Any(Lit) && deckCard.Visible && Title().Text == lights.Title && _music.Queue.Shuffle == shuffleBefore,
                 "Back from the controls returns to the songs, still on the turntable");
+            // User's instruction (2026-12-14): the card on the turntable takes the room on its right, lower down, with
+            // Change record colour beside Inspect record.
+            SetInputKind(InputKind.Keyboard);
+            await Frame();
+            Require(InfoButton("ShelfVinylColor").IsVisibleInTree() && !InfoButton("ShelfVinylColor").Disabled && InfoButton("ShelfInspect").IsVisibleInTree()
+                && Title().Size.X > 260 && deckCard.GetGlobalRect().End.Y > browser.GetGlobalRect().End.Y - 200,
+                $"the turntable's card is wider and lower, with the colour button ({Title().Size}, {deckCard.GetGlobalRect()})");
+            SetInputKind(InputKind.Controller, device);
+            // After a few seconds without input every card and hint fades out; any input brings them back.
+            _lastInputMs = 0;
+            await Until(() => info.Modulate.A < 0.05f && deckCard.Modulate.A < 0.05f && songsCard.Modulate.A < 0.05f && _hintBar.Modulate.A < 0.05f,
+                "at the turntable the cards and hints hide after a while without input");
+            _lastInputMs = Time.GetTicksMsec();
+            await Until(() => info.Modulate.A > 0.95f && deckCard.Modulate.A > 0.95f && _hintBar.Modulate.A > 0.95f, "and come back with any input");
+            // The record's colour changes live, while it turns, from HEX or from the cover's colours; closing without
+            // Apply puts it back, Apply keeps it.
+            var disc = (StandardMaterial3D)Node("ShelfPlatter").GetNode<Node3D>("VinylRecord").GetNode<MeshInstance3D>("RecordDisc").MaterialOverride;
+            var ownColor = disc.AlbedoColor;
+            PopupPanel OpenColor()
+            {
+                ShowVinylColor(lights, info);
+                return (PopupPanel)_windowLayer.Active!;
+            }
+            var colorWindow = OpenColor();
+            await Frame();
+            var hexField = FindChildrenIn<LineEdit>(colorWindow).Single(field => field.Name == "VinylColorHex");
+            hexField.Text = "#00FF00";
+            hexField.EmitSignal(LineEdit.SignalName.TextChanged, hexField.Text);
+            float spun = Node("ShelfPlatter").Rotation.Y;
+            for (int wait = 0; wait < 6; wait++)
+                await Frame();
+            Require(colorWindow.Name == "VinylColor" && disc.AlbedoColor.IsEqualApprox(new Color("#00ff00")) && !Mathf.IsEqualApprox(spun, Node("ShelfPlatter").Rotation.Y) && !_backdropShown
+                && colorWindow.Position.X <= 24, "a HEX colour paints the spinning record at once, the window at the side without dimming the room");
+            var swatch = FindChildrenIn<Button>(colorWindow).First(button => button.Name.ToString().StartsWith("VinylColorSwatch", StringComparison.Ordinal));
+            swatch.EmitSignal(BaseButton.SignalName.Pressed);
+            Require(disc.AlbedoColor.IsEqualApprox(new Color(swatch.TooltipText)) && hexField.Text == swatch.TooltipText, "a colour of the cover paints the record too");
+            colorWindow.Hide();
+            await Frame();
+            Require(disc.AlbedoColor.IsEqualApprox(ownColor), "closing without Apply gives the record back its colour");
+            colorWindow = OpenColor();
+            await Frame();
+            hexField = FindChildrenIn<LineEdit>(colorWindow).Single(field => field.Name == "VinylColorHex");
+            hexField.Text = "#3366CC";
+            hexField.EmitSignal(LineEdit.SignalName.TextChanged, hexField.Text);
+            FindChildrenIn<Button>(colorWindow).Single(button => button.Name == "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
+            Require(disc.AlbedoColor.IsEqualApprox(new Color("#3366cc")) && _database.Music.GetPreferences(profile.Id).VinylColors[lights.Id] == "3366cc",
+                "Apply keeps the record's colour");
+            _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { VinylColors = [] });
+            PaintAlbumRecords(lights.Id, null);
             // 2026-12-13: new art for the album playing reaches the player at once (the turntable and the mini player read it
             // from there), instead of the copy read when the song started.
             string vinylArt = Path.Combine(_dataDirectory, "cache", "smoke-vinyl-art.png");

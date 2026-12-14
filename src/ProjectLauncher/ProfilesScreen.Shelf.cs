@@ -194,8 +194,11 @@ public partial class ProfilesScreen
         var playButton = new Button { Name = "ShelfPlay", Text = T("Jugar", "Play"), FocusMode = FocusModeEnum.None };
         var inspectButton = new Button { Name = "ShelfInspect", Text = T("Inspeccionar caja", "Inspect box"), FocusMode = FocusModeEnum.None };
         var videosButton = new Button { Name = "ShelfVideos", Text = T("Vídeos", "Videos"), FocusMode = FocusModeEnum.None };
+        // User's instruction (2026-12-14): beside Inspect record, the record's colour.
+        var colorButton = new Button { Name = "ShelfVinylColor", Text = T("Cambiar color de vinilo", "Change record colour"), FocusMode = FocusModeEnum.None, Visible = false };
         actions.AddChild(playButton);
         actions.AddChild(inspectButton);
+        actions.AddChild(colorButton);
         actions.AddChild(videosButton);
         actions.Visible = !preview;
 
@@ -442,6 +445,38 @@ public partial class ProfilesScreen
             lighting.Apply(preferences, display.HighContrast);
             RefreshWidgets();
         };
+        // User's instruction (2026-12-14): at the turntable, after a few seconds without the keyboard, the mouse or the
+        // controller every card and hint fades out, leaving the record alone; any input brings them back at once.
+        if (!preview)
+        {
+            var idleClock = new Godot.Timer { Name = "ShelfIdleClock", WaitTime = 0.2, Autostart = true };
+            stage.AddChild(idleClock);
+            bool hidden = false;
+            Tween? idleFade = null;
+            idleClock.Timeout += () =>
+            {
+                bool idle = inRecords && mode == ShelfMode.Browse && records.Row == ShelfRecords.Turntable && _windowLayer.Count == 0
+                    && Time.GetTicksMsec() - _lastInputMs > ShelfIdleSeconds * 1000;
+                if (idle == hidden)
+                    return;
+                hidden = idle;
+                idleFade?.Kill();
+                float alpha = idle ? 0 : 1;
+                double seconds = UniversalMotion.Scaled(idle ? 0.6 : 0.18, display.ReduceMotion);
+                Control[] faded = [panel, deckPanel, trackPanel, notes, _hintBar];
+                if (seconds <= 0)
+                {
+                    foreach (var control in faded)
+                        control.Modulate = new Color(control.Modulate, alpha);
+                    return;
+                }
+                idleFade = stage.CreateTween().SetParallel();
+                foreach (var control in faded)
+                    idleFade.TweenProperty(control, "modulate:a", alpha, seconds);
+            };
+            // The hints belong to the shell: they come back whatever happens to the Shelf.
+            stage.TreeExiting += () => _hintBar.Modulate = Colors.White;
+        }
 
         Vector2? dragOrigin = null;
         Vector2 dragTravel = Vector2.Zero;
@@ -611,6 +646,7 @@ public partial class ProfilesScreen
         }
         playButton.Pressed += () => { surface.GrabFocus(); Play(); };
         inspectButton.Pressed += () => { surface.GrabFocus(); Inspect(); };
+        colorButton.Pressed += () => { surface.GrabFocus(); ChangeVinylColor(colorButton); };
         videosButton.Pressed += () => { surface.GrabFocus(); OpenVideos(surface); };
         if (!preview)
         {
@@ -1165,6 +1201,9 @@ public partial class ProfilesScreen
             hint.Visible = hint.Text.Length > 0;
             var slot = Selected();
             inspectButton.Visible = videosButton.Visible = playButton.Visible = true;
+            colorButton.Visible = false;
+            foreach (var label in new[] { title, platformLabel, facts })
+                label.CustomMinimumSize = new Vector2(260, 0);
             deckPanel.Visible = false;
             if (!inRecords || mode != ShelfMode.Browse || preview)
                 trackPanel.Visible = false;
@@ -1318,6 +1357,8 @@ public partial class ProfilesScreen
             }
             inspectButton.Text = T("Inspeccionar vinilo", "Inspect record");
             inspectButton.Disabled = album is null;
+            colorButton.Visible = !preview;
+            colorButton.Disabled = album is null;
             // The records have no videos: that button belongs to the games.
             videosButton.Visible = false;
             // On the turntable the transport card replaces the Play button.
@@ -1325,6 +1366,12 @@ public partial class ProfilesScreen
             playButton.Visible = !deck;
             if (!deck)
                 deckCursor = -1;
+            // User's instruction (2026-12-14): on the turntable the card takes the room on its right, so its text wraps
+            // less and the card is lower, and it stands near the bottom: the sleeve behind it stays in view.
+            Vector2 side = Project(records.Anchor()) + new Vector2(18, 0);
+            float textWidth = deck ? Math.Clamp(stage.Size.X - Math.Max(8, side.X) - 16 - 30, 260, 620) : 260;
+            foreach (var label in new[] { title, platformLabel, facts })
+                label.CustomMinimumSize = new Vector2(textWidth, 0);
             panel.ResetSize();
             deckPanel.Visible = deck;
             float below = 0;
@@ -1334,7 +1381,9 @@ public partial class ProfilesScreen
                 deckPanel.Size = new Vector2(Math.Max(panel.Size.X, deckPanel.GetCombinedMinimumSize().X), deckPanel.GetCombinedMinimumSize().Y);
                 below = 8 + deckPanel.Size.Y;
             }
-            Vector2 anchor = Project(records.Anchor()) + new Vector2(18, -(panel.Size.Y + below) / 2);
+            Vector2 anchor = side + new Vector2(0, -(panel.Size.Y + below) / 2);
+            if (deck)
+                anchor.Y = stage.Size.Y - panel.Size.Y - below - 110;
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - Math.Max(panel.Size.X, deckPanel.Size.X) - 8)),
                 Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - below - 8)));
             panel.Visible = mode != ShelfMode.Decorate;
@@ -2046,6 +2095,17 @@ public partial class ProfilesScreen
                 if (IsInstanceValid(surface) && surface.IsInsideTree())
                     Reload(key, slot.Game.Id);
             });
+        }
+
+        // User's instruction (2026-12-14): the colour of the record on the turntable or of the selected sleeve.
+        void ChangeVinylColor(Control opener)
+        {
+            if (inRecords && !preview && mode == ShelfMode.Browse && (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
+                ShowVinylColor(album, opener, () =>
+                {
+                    if (IsInstanceValid(surface) && surface.IsInsideTree())
+                        surface.GrabFocus();
+                });
         }
 
         void OpenDetails()

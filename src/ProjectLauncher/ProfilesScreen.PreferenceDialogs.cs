@@ -12,6 +12,8 @@ public partial class ProfilesScreen
         ScrollContainer Scroll, VBoxContainer Body, HBoxContainer Actions, Button Apply, Button Cancel);
 
     private const string WindowMaximumMeta = "universal_maximum";
+    /// <summary>A window that stands at the left side instead of the centre, so the scene behind it stays in view.</summary>
+    private const string WindowSideMeta = "universal_side";
 
     /// <param name="over">
     /// A window that stays open under this one (a secondary window, R1). Without it, a window opened while another is
@@ -193,7 +195,10 @@ public partial class ProfilesScreen
         dialog.SetMeta(WindowMaximumMeta, maximum);
         var viewport = GetWindow().Size;
         var size = new Vector2I(Mathf.Clamp(viewport.X - 24, 1, maximum.X), Mathf.Clamp(viewport.Y - 24, 1, maximum.Y));
-        dialog.PopupOnParent(new Rect2I((viewport - size) / 2, size));
+        var origin = (viewport - size) / 2;
+        if (dialog.HasMeta(WindowSideMeta))
+            origin.X = Math.Min(24, Math.Max(0, viewport.X - size.X));
+        dialog.PopupOnParent(new Rect2I(origin, size));
         initialFocus.GrabFocus();
         // The size of wrapped text is known once laid out at the final width: the window then shrinks to its content.
         Callable.From(() => FitWindow(dialog)).CallDeferred();
@@ -225,6 +230,8 @@ public partial class ProfilesScreen
         int height = Mathf.Clamp((int)Math.Ceiling(needed), 1, Math.Min(viewport.Y - 24, Math.Max(maximum.Y, (int)chrome + 60)));
         var size = new Vector2I(width, height);
         var position = (viewport - size) / 2;
+        if (dialog.HasMeta(WindowSideMeta))
+            position.X = Math.Min(24, Math.Max(0, viewport.X - size.X));
         if (dialog.Size != size || dialog.Position != position)
         {
             dialog.Size = size;
@@ -458,7 +465,7 @@ public partial class ProfilesScreen
     private static readonly HashSet<string> LiveWindows =
     [
         "ShelfLighting", "ShelfRoom", "ShelfCabinet", "ShelfTelevision", "XmbAppearance", "XmbPresentation", "XmbGamePresentation",
-        "AppearancePreview", "InterfacePreview"
+        "AppearancePreview", "InterfacePreview", "VinylColor"
     ];
 
     private void InitializeBackdrop()

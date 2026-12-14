@@ -1382,6 +1382,11 @@ public partial class ProfilesScreen
                 if (CurrentAlbum() is not null)
                 {
                     actions.Add((T("Inspeccionar vinilo", "Inspect record"), Inspect));
+                    actions.Add((T("Cambiar color de vinilo", "Change record colour"), () =>
+                    {
+                        if (CurrentAlbum() is { } album)
+                            ShowVinylColor(album, opener);
+                    }));
                     actions.Add((T("Abrir en Música", "Open in Music"), OpenDetails));
                 }
                 actions.Add((T("Preferencias de música…", "Music preferences…"), () => ShowMusicPreferences(profileId, opener, () =>

@@ -254,7 +254,7 @@ public partial class ProfilesScreen
         var favoriteTracks = _database.Music.FavoriteTracks(profileId);
         IReadOnlyDictionary<long, int> streaming = new Dictionary<long, int>();
 
-        Button play = null!, shuffle = null!, enqueue = null!, toPlaylist = null!, favorite = null!, edit = null!, editTrack = null!, inspect = null!,
+        Button play = null!, shuffle = null!, enqueue = null!, toPlaylist = null!, favorite = null!, edit = null!, editTrack = null!, inspect = null!, vinylColor = null!,
             download = null!, downloadTrack = null!, removeDownload = null!, remove = null!, renamePlaylist = null!, playlistImage = null!, removeSong = null!,
             moveUp = null!, moveDown = null!;
         Button Action(string name, string icon, string text, Action pressed, bool primary = false)
@@ -335,6 +335,11 @@ public partial class ProfilesScreen
         {
             if (open?.Album is { } album)
                 ShowVinylInspection(profile, album, inspect);
+        });
+        vinylColor = Action("MusicVinylColor", "palette", T("Cambiar color de vinilo", "Change record colour"), () =>
+        {
+            if (open?.Album is { } album)
+                ShowVinylColor(album, vinylColor);
         });
         renamePlaylist = Action("MusicRenamePlaylist", "text", T("Renombrar…", "Rename…"), () =>
         {
@@ -810,7 +815,7 @@ public partial class ProfilesScreen
             play.Disabled = shuffle.Disabled = enqueue.Disabled = toPlaylist.Disabled = !songs;
             favorite.Visible = album || songs;
             favorite.Text = FavoriteTextFor();
-            edit.Visible = inspect.Visible = album;
+            edit.Visible = inspect.Visible = vinylColor.Visible = album;
             download.Visible = album && shown.Any(item => YouTubeLinks.IsStream(item.Path));
             downloadTrack.Visible = song is not null && YouTubeLinks.IsStream(song.Path);
             removeDownload.Visible = song is not null && !YouTubeLinks.IsStream(song.Path) && _database.Music.TrackSource(song.Id) is not null;

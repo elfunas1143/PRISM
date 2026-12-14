@@ -119,6 +119,11 @@ public sealed record MusicPreferences
     public ShelfSurface Cabinet { get; init; } = new("2f2a26", ShelfMaterial.Wood);
     /// <summary>The turntable model on the cabinet (R9).</summary>
     public TurntableStyle Turntable { get; init; } = TurntableStyle.Classic;
+    /// <summary>
+    /// The colour chosen for each album's record (instrucción del usuario, 2026-12-14), as six hexadecimal digits by
+    /// album id; an album without one keeps the colour taken from its cover or its record art.
+    /// </summary>
+    public Dictionary<long, string> VinylColors { get; init; } = [];
 
     public static MusicPreferences Default { get; } = new();
 
@@ -129,7 +134,22 @@ public sealed record MusicPreferences
             || color.Length != 6 || !int.TryParse(color, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out _)
             || !Enum.IsDefined(Cabinet.Material) || Cabinet.Texture is { Length: 0 or > 200 })
             throw new ArgumentException("Invalid music preferences.");
-        return this with { Cabinet = Cabinet with { Color = color } };
+        var vinyls = new Dictionary<long, string>();
+        foreach (var (album, value) in VinylColors ?? [])
+        {
+            string hex = NormalizeHex(value) ?? throw new ArgumentException("Invalid record colour.");
+            vinyls[album] = hex;
+        }
+        return this with { Cabinet = Cabinet with { Color = color }, VinylColors = vinyls };
+    }
+
+    /// <summary>Six lowercase hexadecimal digits from «#RRGGBB», «RRGGBB» or «#RGB»; null when it is not a colour.</summary>
+    public static string? NormalizeHex(string? value)
+    {
+        string hex = value?.Trim().TrimStart('#').ToLowerInvariant() ?? "";
+        if (hex.Length == 3)
+            hex = string.Concat(hex.Select(digit => new string(digit, 2)));
+        return hex.Length == 6 && hex.All(Uri.IsHexDigit) ? hex : null;
     }
 }
 

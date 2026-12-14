@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-14): banda sonora externa, páginas de importación y tornamesa.** La banda sonora externa elige el tipo de obra (Videojuego, Película, Serie, Anime, Otra obra; `WikidataGameReleases.SuggestWorksAsync`/`IsWork`), con aviso centrado e imagen (portada de Wikipedia o Commons). Cada opción de Importación manual es una página estilo PS5 (`ShowImport`, `ShowStoreImport`, `PageFormField`). Las canciones de la tornamesa del Librero dan la vuelta. Antes: imagen del juego, Volver a los menús anteriores de YouTube, información emergente sin oscurecer (`IsTooltip`).
+- **Última tarea (2026-12-14): tornamesa del Librero.** La tarjeta del álbum ocupa el espacio a su derecha y se apoya cerca del pie (`RenderRecordsPanel`); tras 5 s sin entrada se desvanecen tarjetas e indicaciones (`ShelfIdleClock`, `ShelfIdleSeconds`). «Cambiar color de vinilo» (`ProfilesScreen.VinylColor.cs`: HEX, colores de la portada con `CoverPalette.Swatches`, vista en vivo con `PaintRecord`/`PaintAlbumRecords`, ventana lateral `WindowSideMeta` sin desenfoque) en el panel, las opciones del vinilo, Música y la XMB; se guarda en `MusicPreferences.VinylColors`. Antes: banda sonora externa, páginas de importación estilo PS5.
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-41866d68/ProjectLauncher.exe`.
 - **Sin verificar:**
@@ -17,7 +17,6 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - `VideoTests` y `SoundtrackTests`: 36 de 36; la regresión con mando pasa.
-  - La regresión con mando pasa.
+  - `MusicTests`: 21 de 21; la regresión con mando pasa (incluye tarjeta, inactividad y color en vivo); capturas `records` revisadas.
   - Sigue el cierre `0xC0000409` del controlador AMD.
 - **Siguiente tarea:** esperar los errores o cambios que comunique el usuario.

@@ -28,6 +28,8 @@ public partial class ProfilesScreen
 
     /// <summary>Seconds without input before the player's controls fade away over the television, the XMB or full screen.</summary>
     private const double VideoControlsHideSeconds = 3;
+    /// <summary>Seconds without input before the Shelf's turntable hides its cards and hints (2026-12-14).</summary>
+    private const double ShelfIdleSeconds = 5;
     /// <summary>When the user last pressed or moved anything, for the player's controls.</summary>
     private ulong _lastInputMs;
 

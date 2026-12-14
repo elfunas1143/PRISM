@@ -37,6 +37,8 @@ public partial class ProfilesScreen
             current ? _music.Toggle : play);
         Item("VinylOptionsInspect", "inspect", T("Inspeccionar vinilo", "Inspect record"), () => ShowVinylInspection(profile, album, context.Surface),
             T("Funda, disco y etiqueta en 3D", "Sleeve, record and label in 3D"));
+        Item("VinylOptionsColor", "palette", T("Cambiar color de vinilo", "Change record colour"), () => ShowVinylColor(album, context.Surface),
+            T("Color HEX o colores de la portada, visto al momento", "HEX colour or the colours of the cover, seen at once"));
         // The images come back to the cabinet as it is, not to the games: the cabinet is rebuilt with them.
         var here = context with { ReturnToSelection = () => refresh };
         Item("VinylOptionsImages", "image", T("Imágenes del vinilo", "Record images"), () => ShowAlbumResources(here, album, context.Surface),

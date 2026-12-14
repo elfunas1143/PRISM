@@ -52,34 +52,62 @@ public partial class ProfilesScreen
         // Without record art, the vinyl takes a deep tone of the cover; black in high contrast.
         var pressing = contrast ? Colors.Black : recordArt is not null ? new Color("0d0d0f") : ToColor(palette.Deep, 1).Lerp(ToColor(palette.Accent, 1), 0.18f).Darkened(0.35f);
         record.SetMeta("pressing", pressing);
+        record.SetMeta("album", album.Id);
         using (var disc = new CylinderMesh { TopRadius = RecordRadius, BottomRadius = RecordRadius, Height = 0.02f, RadialSegments = 96 })
-        using (var vinyl = new StandardMaterial3D { AlbedoColor = pressing, Roughness = 0.28f, Metallic = 0.2f })
-            record.AddChild(new MeshInstance3D { Name = "RecordDisc", Mesh = disc, MaterialOverride = vinyl, RotationDegrees = new Vector3(90, 0, 0) });
-        if (recordArt is not null && CircularLabel(recordArt) is { } face)
+            record.AddChild(new MeshInstance3D { Name = "RecordDisc", Mesh = disc, MaterialOverride = new StandardMaterial3D { AlbedoColor = pressing, Roughness = 0.28f, Metallic = 0.2f },
+                RotationDegrees = new Vector3(90, 0, 0) });
+        var front = recordArt is null ? null : CircularLabel(recordArt);
+        bool art = front is not null;
+        if (front is not null)
         {
             // The record art shows the whole record, label included, in its original colours.
-            Quad(record, "RecordArtFront", face, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, 0.011f), Vector3.Zero, true);
-            Quad(record, "RecordArtBack", face, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, -0.011f), new Vector3(0, 180, 0), true);
+            Quad(record, "RecordArtFront", front, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, 0.011f), Vector3.Zero, true);
+            Quad(record, "RecordArtBack", front, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, -0.011f), new Vector3(0, 180, 0), true);
         }
-        else
+        // The grooves and the designed label are always built: a record with its art wears them only with a colour
+        // chosen by the user, which replaces the art (instrucción del usuario, 2026-12-14).
+        if (!contrast)
         {
-            if (!contrast)
-            {
-                Quad(record, "RecordGrooves", Grooves, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, 0.0105f), Vector3.Zero, true);
-                Quad(record, "RecordGroovesBack", Grooves, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, -0.0105f), new Vector3(0, 180, 0), true);
-            }
-            var label = GeneratedLabel(contrast ? Colors.White : ToColor(palette.Accent, 1), contrast ? Colors.Black : ToColor(palette.Background, 1));
-            Quad(record, "RecordLabelFront", label, new Vector2(LabelRadius * 2, LabelRadius * 2), new Vector3(0, 0, 0.011f), Vector3.Zero, true);
-            Quad(record, "RecordLabelBack", label, new Vector2(LabelRadius * 2, LabelRadius * 2), new Vector3(0, 0, -0.011f), new Vector3(0, 180, 0), true);
+            Quad(record, "RecordGrooves", Grooves, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, 0.0105f), Vector3.Zero, true);
+            Quad(record, "RecordGroovesBack", Grooves, new Vector2(RecordRadius * 2, RecordRadius * 2), new Vector3(0, 0, -0.0105f), new Vector3(0, 180, 0), true);
         }
+        var label = GeneratedLabel(contrast ? Colors.White : ToColor(palette.Accent, 1), contrast ? Colors.Black : ToColor(palette.Background, 1));
+        Quad(record, "RecordLabelFront", label, new Vector2(LabelRadius * 2, LabelRadius * 2), new Vector3(0, 0, 0.011f), Vector3.Zero, true);
+        Quad(record, "RecordLabelBack", label, new Vector2(LabelRadius * 2, LabelRadius * 2), new Vector3(0, 0, -0.011f), new Vector3(0, 180, 0), true);
         record.AddChild(new Label3D
         {
             Name = "RecordLabelTitle", Text = album.Title, PixelSize = 0.0012f, FontSize = 32, OutlineSize = 4, Modulate = Colors.White,
             OutlineModulate = new Color(0, 0, 0, 0.6f), Position = new Vector3(0, -LabelRadius * 0.55f, 0.013f), Shaded = false, DoubleSided = false,
-            Width = LabelRadius * 1.4f / 0.0012f, AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = recordArt is null
+            Width = LabelRadius * 1.4f / 0.0012f, AutowrapMode = TextServer.AutowrapMode.WordSmart
         });
+        record.SetMeta("art", art);
+        PaintRecord(record, VinylColorOf(album.Id));
         // The record waits inside the sleeve and slides out of its open side.
         return new VinylModel(root, sleeve, record, new Vector3(SleeveSize * 0.78f, 0, 0));
+    }
+
+    /// <summary>The colour the active profile chose for an album's record, or null for its own colour.</summary>
+    private Color? VinylColorOf(long albumId) =>
+        _store.GetActiveProfile() is { } profile && _database.Music.GetPreferences(profile.Id).VinylColors.TryGetValue(albumId, out var hex)
+            ? new Color("#" + hex) : null;
+
+    /// <summary>
+    /// Paints a record in place, even while it turns on the platter: a chosen colour presses it in that colour with its
+    /// grooves and label (over any record art); null gives it back its own look.
+    /// </summary>
+    private static void PaintRecord(Node3D record, Color? color)
+    {
+        if (!GodotObject.IsInstanceValid(record))
+            return;
+        bool art = record.HasMeta("art") && record.GetMeta("art").AsBool() && color is null;
+        if (record.GetNodeOrNull<MeshInstance3D>("RecordDisc")?.MaterialOverride is StandardMaterial3D vinyl)
+            vinyl.AlbedoColor = color ?? record.GetMeta("pressing", new Color("0d0d0f")).AsColor();
+        foreach (string name in new[] { "RecordArtFront", "RecordArtBack" })
+            if (record.GetNodeOrNull<Node3D>(name) is { } node)
+                node.Visible = art;
+        foreach (string name in new[] { "RecordGrooves", "RecordGroovesBack", "RecordLabelFront", "RecordLabelBack", "RecordLabelTitle" })
+            if (record.GetNodeOrNull<Node3D>(name) is { } node)
+                node.Visible = !art;
     }
 
     private static ImageTexture? _grooves;
