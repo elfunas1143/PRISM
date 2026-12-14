@@ -4428,12 +4428,18 @@ public partial class ProfilesScreen
                 await Frame();
             Require(colorWindow.Name == "VinylColor" && disc.AlbedoColor.IsEqualApprox(new Color("#00ff00")) && !Mathf.IsEqualApprox(spun, Node("ShelfPlatter").Rotation.Y) && !_backdropShown
                 && colorWindow.Position.X <= 24, "a HEX colour paints the spinning record at once, the window at the side without dimming the room");
+            Require(!songsCard.Visible, "the songs step aside while the colour is chosen");
+            var anyColor = FindChildrenIn<ColorPicker>(colorWindow).Single(picker => picker.Name == "VinylColorPicker");
+            Require(anyColor.Color.IsEqualApprox(new Color("#00ff00")), "the picker follows the HEX colour");
+            anyColor.Color = new Color("#ff8000");
+            anyColor.EmitSignal(ColorPicker.SignalName.ColorChanged, anyColor.Color);
+            Require(disc.AlbedoColor.IsEqualApprox(new Color("#ff8000")) && hexField.Text == "#FF8000", "the picker paints any colour and writes its HEX");
             var swatch = FindChildrenIn<Button>(colorWindow).First(button => button.Name.ToString().StartsWith("VinylColorSwatch", StringComparison.Ordinal));
             swatch.EmitSignal(BaseButton.SignalName.Pressed);
             Require(disc.AlbedoColor.IsEqualApprox(new Color(swatch.TooltipText)) && hexField.Text == swatch.TooltipText, "a colour of the cover paints the record too");
             colorWindow.Hide();
             await Frame();
-            Require(disc.AlbedoColor.IsEqualApprox(ownColor), "closing without Apply gives the record back its colour");
+            Require(disc.AlbedoColor.IsEqualApprox(ownColor) && songsCard.Visible, "closing without Apply gives the record back its colour and the songs return");
             colorWindow = OpenColor();
             await Frame();
             hexField = FindChildrenIn<LineEdit>(colorWindow).Single(field => field.Name == "VinylColorHex");

@@ -43,6 +43,15 @@ public partial class ProfilesScreen
         var status = new Label { Name = "VinylColorStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         status.AddThemeFontSizeOverride("font_size", Math.Max(12, (Theme?.DefaultFontSize ?? 16) - 3));
         body.AddChild(status);
+        // User's instruction (2026-12-14): a picker for any colour, besides HEX and the cover's colours.
+        var picker = new ColorPicker
+        {
+            Name = "VinylColorPicker", EditAlpha = false, PresetsVisible = false, CanAddSwatches = false, ColorModesVisible = false,
+            HexVisible = false, SamplerVisible = false, SlidersVisible = false, PickerShape = ColorPicker.PickerShapeType.HsvRectangle,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        body.AddChild(new Label { Text = T("Cualquier color", "Any colour") });
+        body.AddChild(picker);
 
         var swatches = VinylSwatches(album);
         body.AddChild(new Label
@@ -90,9 +99,18 @@ public partial class ProfilesScreen
         route.Add(cancel);
         route.Add(apply);
 
-        void Choose(string? value)
+        picker.ColorChanged += color =>
+        {
+            string value = color.ToHtml(false).ToLowerInvariant();
+            hex.Text = "#" + value.ToUpperInvariant();
+            Choose(value, fromPicker: true);
+        };
+
+        void Choose(string? value, bool fromPicker = false)
         {
             chosen = value;
+            if (!fromPicker)
+                picker.Color = value is null ? OwnPressing(album.Id) : new Color("#" + value);
             sample.Color = value is null ? new Color(0, 0, 0, 0) : new Color("#" + value);
             status.Text = value is null ? T("Color propio del álbum", "The album's own colour") : "#" + value.ToUpperInvariant();
             PaintAlbumRecords(album.Id, value is null ? null : new Color("#" + value));
@@ -126,15 +144,26 @@ public partial class ProfilesScreen
             dialog.Hide();
             changed?.Invoke();
         };
+        // User's instruction (2026-12-14): the songs of the turntable step aside while the colour is chosen.
+        var songs = GetTree().Root.FindChildren("ShelfRecordTracksPanel", "Control", true, false).OfType<Control>().Where(card => card.Visible).ToList();
+        foreach (var card in songs)
+            card.Visible = false;
         // Closed without Apply: the records go back to the colour they had.
         dialog.PopupHide += () =>
         {
+            foreach (var card in songs.Where(IsInstanceValid))
+                card.Visible = true;
             if (!applied)
                 PaintAlbumRecords(album.Id, before is null ? null : new Color("#" + before));
         };
         SetFocusCycle(route);
-        OpenPreferencesDialog(dialog, new Vector2I(460, 560), grid.GetChildCount() > 0 ? (Control)grid.GetChild(0) : hex);
+        OpenPreferencesDialog(dialog, new Vector2I(460, 900), grid.GetChildCount() > 0 ? (Control)grid.GetChild(0) : hex);
     }
+
+    /// <summary>The colour an album's record has without a chosen one, read from a record on screen.</summary>
+    private Color OwnPressing(long albumId) => GetTree().Root.FindChildren("VinylRecord", "Node3D", true, false).OfType<Node3D>()
+        .FirstOrDefault(record => record.GetMeta("album", 0L).AsInt64() == albumId) is { } found
+            ? found.GetMeta("pressing", new Color("0d0d0f")).AsColor() : new Color("0d0d0f");
 
     /// <summary>Paints every record of the album now in the scene: the one on the turntable, in the inspection or in the XMB.</summary>
     private void PaintAlbumRecords(long albumId, Color? color)

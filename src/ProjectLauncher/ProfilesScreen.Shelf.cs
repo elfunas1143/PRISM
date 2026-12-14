@@ -1458,7 +1458,8 @@ public partial class ProfilesScreen
         // The songs of the album on the turntable, in the card on the left, with the cursor and the song playing.
         void RenderTracks(MusicAlbum? album)
         {
-            trackPanel.Visible = album is not null;
+            // While the record's colour is chosen the songs stay aside (2026-12-14).
+            trackPanel.Visible = album is not null && _windowLayer.Active?.Name != "VinylColor";
             if (album is null)
                 return;
             var songs = _database.Music.Tracks(album.Id);
