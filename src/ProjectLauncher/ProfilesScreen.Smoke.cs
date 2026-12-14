@@ -3947,6 +3947,51 @@ public partial class ProfilesScreen
             Require(Player() is null && Math.Abs(CameraGoal(camera).X - gameX) < 0.01f && FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single().HasFocus(),
                 "and the camera returns to the selected game");
 
+            // 2026-12-14: at the television Confirm opens the trailers of every game in a panel on the right; Confirm plays
+            // one on the television, and the button after the last one chooses a game to search; Back returns to the list.
+            ShowShelf(profile, game.Platform, game.Id);
+            await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
+            ItemList TrailerList() => FindChildrenIn<ItemList>(_interfaceBrowser!).Single(list => list.Name == "ShelfTelevisionTrailerList");
+            PanelContainer TrailerPanel() => FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfTelevisionTrailers");
+            Rect2 StageRect() => FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "ShelfStage").GetGlobalRect();
+            var libraryGames = _library.ListAll(profile.Id).Select(entry => entry.Id).ToHashSet();
+            int trailerCount = _database.Videos.All().Count(video => libraryGames.Contains(video.GameId));
+            await Tap(JoyButton.LeftShoulder);
+            Require(!TrailerPanel().Visible, "the television's trailers wait for Confirm");
+            await Tap((JoyButton)_controls.Confirm);
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            Require(TrailerPanel().Visible && trailerCount >= 2 && TrailerList().ItemCount == trailerCount && TrailerList().IsSelected(0)
+                && TrailerPanel().GetGlobalRect().End.X > StageRect().End.X - 40 && TrailerPanel().GetGlobalRect().Position.X > StageRect().Position.X + StageRect().Size.X * 0.4f
+                && !FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
+                $"Confirm at the television opens every trailer in a panel on the right ({TrailerList().ItemCount} of {trailerCount}, {TrailerPanel().GetGlobalRect()} in {StageRect()})");
+            await Tap(JoyButton.DpadDown);
+            Require(TrailerList().IsSelected(1), "down goes to the next trailer");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _video.FramesShown >= 2);
+            await Frame();
+            Require(((ShaderMaterial)FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen").MaterialOverride)
+                .GetShaderParameter("has_picture").AsBool() && !TrailerPanel().Visible, "Confirm plays the trailer on the television, and the panel steps aside");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(Player() is null && TrailerPanel().Visible && TrailerList().IsSelected(1), "when the player closes the list is back on the same trailer");
+            for (int step = 0; step < trailerCount; step++)
+                await Tap(JoyButton.DpadDown);
+            Require(TrailerList().GetSelectedItems().Length == 0 && FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfTelevisionAddTrailer")
+                .HasThemeStyleboxOverride("normal"), "after the last trailer the cursor is on Add a trailer");
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(FindChildrenIn<ItemList>(SmokeScreen).SingleOrDefault(list => list.Name == "TrailerGames") is { ItemCount: > 0 } trailerGames
+                && trailerGames.GetItemText(0).StartsWith(game.Title, StringComparison.Ordinal) && trailerGames.IsSelected(0),
+                "Add a trailer chooses the game first, the one selected in the bookcase on top");
+            await Tap((JoyButton)_controls.Back);
+            await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && TrailerPanel().Visible && TrailerList().ItemCount == trailerCount,
+                "going back returns to the television with its trailers");
+            await Tap((JoyButton)_controls.Back);
+            Require(!TrailerPanel().Visible && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfSelectedTitle").Text == T("Televisor", "Television"),
+                "Back closes the trailers and stays at the television");
+            await Tap((JoyButton)_controls.Back);
+
             // The television's style and effects.
             await ShelfOption("Televisor…", "Television…");
             var look = Dialog("ShelfTelevisionLook");

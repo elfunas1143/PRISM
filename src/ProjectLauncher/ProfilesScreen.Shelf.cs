@@ -32,11 +32,12 @@ public partial class ProfilesScreen
     private Func<bool>? _shelfCancelMode;
 
     /// <summary>Opens the Shelf on <paramref name="initialShelf"/> (a shelf key or name) and <paramref name="initialGame"/>.</summary>
-    private void ShowShelf(LauncherProfile active, string? initialShelf = null, long initialGame = 0)
+    /// <paramref name="trailers"/> opens it facing the television with its list of trailers.
+    private void ShowShelf(LauncherProfile active, string? initialShelf = null, long initialGame = 0, bool trailers = false)
     {
         active = FreshProfile(active);
         var browser = BeginInterface(active, "ShelfBrowser", LauncherInterface.Shelf);
-        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialShelf, initialGame);
+        Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialShelf, initialGame, trailers);
         var exit = _back;
         _back = () =>
         {
@@ -53,7 +54,7 @@ public partial class ProfilesScreen
     private string OptionsShortcut() => ShortcutHint(ShortcutAction.ViewOptions);
 
     private Control BuildShelf(VBoxContainer browser, LauncherProfile? profile, DisplayPreferences display, bool preview,
-        string? initialShelf = null, long initialGame = 0)
+        string? initialShelf = null, long initialGame = 0, bool openTrailers = false)
     {
         long profileId = profile?.Id ?? 0;
         var preferences = preview ? ShelfPreferences.Default : _database.Shelves.GetPreferences(profileId);
@@ -223,6 +224,43 @@ public partial class ProfilesScreen
             trackList.AddThemeStyleboxOverride("selected_focus", chosen);
         }
         trackColumn.AddChild(trackList);
+
+        // User's instruction (2026-12-14): Confirm at the television opens a panel on the right with every trailer added
+        // to the games, the last one added first, and a button that adds one more (choose a game, then search). Up and
+        // down go through them, Confirm plays the one chosen on the television and Back closes the panel.
+        var trailerPanel = new PanelContainer { Name = "ShelfTelevisionTrailers", Visible = false, MouseFilter = MouseFilterEnum.Stop };
+        trailerPanel.AddThemeStyleboxOverride("panel", panel.GetThemeStylebox("panel"));
+        stage.AddChild(trailerPanel);
+        var trailerColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        trailerColumn.AddThemeConstantOverride("separation", 8);
+        trailerPanel.AddChild(trailerColumn);
+        var trailerHeading = new Label { Name = "ShelfTelevisionTrailersTitle", Text = T("Tráilers", "Trailers") };
+        trailerHeading.AddThemeFontSizeOverride("font_size", Theme.DefaultFontSize + 4);
+        trailerColumn.AddChild(trailerHeading);
+        var trailerEmpty = new Label { Name = "ShelfTelevisionTrailersEmpty", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(240, 0),
+            Text = T("Todavía no has añadido tráilers a tus juegos. Añade uno con el botón de abajo.", "You have not added trailers to your games yet. Add one with the button below.") };
+        trailerColumn.AddChild(trailerEmpty);
+        var trailerList = new ItemList { Name = "ShelfTelevisionTrailerList", FocusMode = FocusModeEnum.None, AutoHeight = false, SelectMode = ItemList.SelectModeEnum.Single,
+            SizeFlagsVertical = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, FixedIconSize = new Vector2I(96, 54),
+            MouseDefaultCursorShape = CursorShape.PointingHand, AccessibilityName = T("Tráilers", "Trailers") };
+        trailerList.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        trailerList.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        var trailerChosen = (StyleBox)trackList.GetThemeStylebox("selected").Duplicate();
+        trailerList.AddThemeStyleboxOverride("selected", trailerChosen);
+        trailerList.AddThemeStyleboxOverride("selected_focus", trailerChosen);
+        trailerColumn.AddChild(trailerList);
+        var trailerDetail = new Label { Name = "ShelfTelevisionTrailerDetail", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(240, 0) };
+        trailerDetail.AddThemeFontSizeOverride("font_size", Math.Max(12, Theme.DefaultFontSize - 2));
+        trailerDetail.AddThemeColorOverride("font_color", display.HighContrast ? Colors.White : new Color("d9b77a"));
+        trailerColumn.AddChild(trailerDetail);
+        var addTrailer = new Button { Name = "ShelfTelevisionAddTrailer", Text = T("Añadir tráiler…", "Add a trailer…"), FocusMode = FocusModeEnum.None,
+            Icon = UniversalIcons.Get("plus", Math.Max(16, Theme.DefaultFontSize)), Alignment = HorizontalAlignment.Left };
+        trailerColumn.AddChild(addTrailer);
+        bool trailersOpen = false;
+        // The cursor goes through the trailers and, after the last one, the add button.
+        int trailerCursor = 0;
+        var trailers = new List<(GameVideo Video, GameEntry Game)>();
+        Tween? trailerSlide = null;
         // The song under the cursor of the list; it follows the song playing until the user moves it.
         int trackCursor = 0;
         long cursorTrack = 0, lastPlaying = 0;
@@ -538,7 +576,26 @@ public partial class ProfilesScreen
         };
 
         surface.Resized += Render;
+        // Back from adding a trailer the Shelf opens facing the television, with its trailers.
+        if (openTrailers && !preview && television is not null)
+            atTelevision = true;
         Render();
+        if (openTrailers && !preview)
+            OpenTrailers();
+        trailerList.ItemClicked += (index, _, button) =>
+        {
+            if (button != (long)MouseButton.Left)
+                return;
+            trailerCursor = (int)index;
+            surface.GrabFocus();
+            ChooseTrailer();
+        };
+        addTrailer.Pressed += () =>
+        {
+            trailerCursor = trailers.Count;
+            surface.GrabFocus();
+            ChooseTrailer();
+        };
         if (!preview)
         {
             void Follow()
@@ -560,7 +617,13 @@ public partial class ProfilesScreen
             _inspect = Inspect;
             _shelfCancelMode = () =>
             {
-                // Back at the television returns to the bookcase.
+                // Back on the trailers closes their panel; at the television, it returns to the bookcase.
+                if (IsInstanceValid(surface) && trailersOpen && !watching)
+                {
+                    trailersOpen = false;
+                    Render();
+                    return true;
+                }
                 if (IsInstanceValid(surface) && mode == ShelfMode.Browse && atTelevision && !watching)
                 {
                     SetZone(1);
@@ -1105,6 +1168,9 @@ public partial class ProfilesScreen
             deckPanel.Visible = false;
             if (!inRecords || mode != ShelfMode.Browse || preview)
                 trackPanel.Visible = false;
+            if (!atTelevision || mode != ShelfMode.Browse || preview)
+                trailersOpen = false;
+            trailerPanel.Visible = trailersOpen && !watching;
             if (!inRecords && !atTelevision || mode != ShelfMode.Browse || preview)
             {
                 recordHints.Visible = false;
@@ -1413,29 +1479,39 @@ public partial class ProfilesScreen
                 _music.Play([.. songs.Select(song => song.Id)], trackCursor);
         }
 
-        // The television as a zone of its own: it plays the trailers of the game selected in the bookcase.
+        // The television as a zone of its own: Confirm opens the panel of trailers on the right.
         void RenderTelevisionPanel()
         {
-            var game = Selected()?.Game;
-            int count = game is null || samples ? 0 : _database.Videos.List(game.Id).Count;
             bool controller = _lastInput == InputKind.Controller;
             string confirm = controller ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Confirm) : "Enter";
             string back = controller ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Back) : "Esc";
+            if (trailersOpen)
+            {
+                Chips(
+                [
+                    new("↑↓", T("Elegir", "Choose"), null),
+                    new(confirm, trailerCursor < trailers.Count ? T("Reproducir", "Play") : T("Añadir tráiler", "Add a trailer"), null),
+                    new(back, T("Cerrar los tráilers", "Close the trailers"), null)
+                ]);
+                panel.Visible = false;
+                RenderTrailers();
+                return;
+            }
             Chips(
             [
-                new(confirm, T("Ver tráilers", "Watch trailers"), null),
+                new(confirm, T("Tráilers", "Trailers"), null),
                 new(HintKey(ShortcutAction.ViewOptions), T("Opciones del televisor", "Television options"), null),
                 new(back, T("Volver al librero", "Back to the bookcase"), null),
                 new(ZoneKeys(), T("Tele · librero · vinilos", "TV · bookcase · records"), null)
             ]);
+            int count = samples ? 0 : TrailerCount();
             actions.Visible = true;
             title.Text = T("Televisor", "Television");
             platformLabel.Text = TelevisionName(_database.GetVideoPreferences(profileId).Television, T);
-            facts.Text = game is null ? T("Elige un juego en el librero para ver sus tráilers.", "Choose a game in the bookcase to watch its trailers.")
-                : count > 0 ? T($"{game.Title} · {count} vídeo(s)", $"{game.Title} · {count} video(s)")
-                : T($"{game.Title} · sin vídeos todavía", $"{game.Title} · no videos yet");
-            playButton.Text = T("Ver tráilers", "Watch trailers");
-            playButton.Disabled = game is null || samples;
+            facts.Text = count > 0 ? T($"{count} tráiler(s) en tus juegos", $"{count} trailer(s) in your games")
+                : T("Sin tráilers todavía: ábrelos para añadir uno.", "No trailers yet: open them to add one.");
+            playButton.Text = T("Tráilers", "Trailers");
+            playButton.Disabled = samples;
             inspectButton.Visible = false;
             videosButton.Visible = false;
             panel.ResetSize();
@@ -1444,6 +1520,102 @@ public partial class ProfilesScreen
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
                 Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
             panel.Visible = !watching;
+        }
+
+        // The trailers of the games in the library, the one added last first.
+        int TrailerCount()
+        {
+            var games = _library.ListAll(profileId).Select(game => game.Id).ToHashSet();
+            return _database.Videos.All().Count(video => games.Contains(video.GameId));
+        }
+
+        void LoadTrailers()
+        {
+            var games = _library.ListAll(profileId).ToDictionary(game => game.Id);
+            trailers.Clear();
+            foreach (var video in _database.Videos.All())
+                if (games.TryGetValue(video.GameId, out var game))
+                    trailers.Add((video, game));
+            trailerList.Clear();
+            var placeholder = UniversalIcons.Get("video", 54);
+            foreach (var (video, game) in trailers)
+            {
+                int index = trailerList.AddItem(video.Title, VideoThumbnail(video.Thumbnail) ?? placeholder);
+                trailerList.SetItemTooltip(index, $"{game.Title} · {VideoLine(video)}");
+            }
+            trailerCursor = Math.Clamp(trailerCursor, 0, trailers.Count);
+        }
+
+        void OpenTrailers()
+        {
+            if (preview || samples || television is null || mode != ShelfMode.Browse || watching)
+                return;
+            atTelevision = true;
+            inRecords = false;
+            trailerCursor = 0;
+            LoadTrailers();
+            trailersOpen = true;
+            Render();
+            // It slides in from the right, like the universal menu.
+            trailerSlide?.Kill();
+            trailerSlide = null;
+            if (!display.ReduceMotion && stage.Size.X > 0)
+            {
+                var goal = trailerPanel.Position;
+                trailerPanel.Position = new Vector2(stage.Size.X, goal.Y);
+                trailerSlide = trailerPanel.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+                trailerSlide.TweenProperty(trailerPanel, "position:x", goal.X, 0.25);
+            }
+        }
+
+        void RenderTrailers()
+        {
+            trailerEmpty.Visible = trailers.Count == 0;
+            trailerList.Visible = trailers.Count > 0;
+            if (trailerCursor < trailers.Count)
+            {
+                if (!trailerList.IsSelected(trailerCursor))
+                    trailerList.Select(trailerCursor);
+                trailerList.EnsureCurrentIsVisible();
+                var (video, game) = trailers[trailerCursor];
+                var parts = new List<string> { game.Title, VideoKindName(video.Kind) };
+                if (video.DurationMs > 0)
+                    parts.Add(MusicTime(video.DurationMs));
+                parts.Add(VideoWhere(video));
+                trailerDetail.Text = string.Join(" · ", parts);
+                addTrailer.RemoveThemeStyleboxOverride("normal");
+            }
+            else
+            {
+                trailerList.DeselectAll();
+                trailerDetail.Text = T("Elige un juego y busca su tráiler en YouTube.", "Choose a game and find its trailer on YouTube.");
+                addTrailer.AddThemeStyleboxOverride("normal", trailerChosen);
+            }
+            trailerDetail.Visible = trailerDetail.Text.Length > 0;
+            float width = Math.Min(Math.Max(320, stage.Size.X * 0.34f), Math.Max(200, stage.Size.X - 32));
+            float height = Math.Max(160, stage.Size.Y - 16 - 110);
+            trailerPanel.Size = new Vector2(width, height);
+            var place = new Vector2(stage.Size.X - width - 16, 16);
+            if (trailerSlide is null || !trailerSlide.IsRunning())
+                trailerPanel.Position = place;
+            else
+                trailerPanel.Position = new Vector2(trailerPanel.Position.X, place.Y);
+        }
+
+        // Confirm on the trailers: the one under the cursor plays on the television; on the button, a new one is added.
+        void ChooseTrailer()
+        {
+            if (!trailersOpen || watching)
+                return;
+            if (trailerCursor < trailers.Count)
+            {
+                WatchVideo(trailers[trailerCursor].Video);
+                return;
+            }
+            // Choose the game, search and add; going back returns to the television with the list, the new one first.
+            string? key = rows.Count > 0 ? rows[row].Key : null;
+            var selected = Selected()?.Game;
+            ShowTrailerGamePicker(profile!, selected, () => ShowShelf(profile!, key, selected?.Id ?? 0, trailers: true));
         }
 
         // The camera to a zone (and a zoom) while an options window edits it; EndAim puts back where the user was.
@@ -1628,10 +1800,10 @@ public partial class ProfilesScreen
 
         void Horizontal(int step)
         {
-            // From the television, right returns to the bookcase.
+            // From the television, right returns to the bookcase (not while its trailers are open).
             if (atTelevision)
             {
-                if (step > 0)
+                if (step > 0 && !trailersOpen)
                     SetZone(1);
                 return;
             }
@@ -1690,6 +1862,12 @@ public partial class ProfilesScreen
 
         void Vertical(int step)
         {
+            if (trailersOpen)
+            {
+                trailerCursor = Math.Clamp(trailerCursor + step, 0, trailers.Count);
+                Render();
+                return;
+            }
             if (atTelevision)
                 return;
             if (inRecords)
@@ -1745,10 +1923,13 @@ public partial class ProfilesScreen
 
         void Pick(Vector2 local)
         {
-            // A click while facing the television returns to the bookcase.
+            // A click while facing the television closes its trailers, or returns to the bookcase.
             if (atTelevision)
             {
-                atTelevision = false;
+                if (trailersOpen)
+                    trailersOpen = false;
+                else
+                    atTelevision = false;
                 Render();
                 return;
             }
@@ -1812,7 +1993,10 @@ public partial class ProfilesScreen
         {
             if (atTelevision && !preview && mode == ShelfMode.Browse)
             {
-                OpenVideos(surface);
+                if (trailersOpen)
+                    ChooseTrailer();
+                else
+                    OpenTrailers();
                 return;
             }
             if (inRecords && !preview && mode == ShelfMode.Browse)

@@ -478,6 +478,95 @@ public partial class ProfilesScreen
 
     // ---- Search --------------------------------------------------------------------------------------------------
 
+    /// <summary>
+    /// The Shelf television's "Add a trailer": chooses the game of the library (filtered as the user types, the game
+    /// selected in the bookcase first) and opens its YouTube search. Back, here or after adding, runs <paramref name="returnTo"/>.
+    /// </summary>
+    private void ShowTrailerGamePicker(LauncherProfile active, GameEntry? selected, Action returnTo)
+    {
+        ClearScreen();
+        _interfaceShortcut = true;
+        _back = returnTo;
+        AddHeading(T("Añadir un tráiler", "Add a trailer"));
+        _content.AddChild(new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = T("Elige el juego: se buscarán sus tráilers en YouTube para que elijas cuáles añadir.",
+                "Choose the game: its trailers are searched on YouTube so you can choose which to add.")
+        });
+        var row = new HBoxContainer();
+        _content.AddChild(row);
+        var query = new LineEdit { Name = "TrailerGameQuery", SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            PlaceholderText = T("Filtrar por nombre o consola", "Filter by name or console"), AccessibilityName = T("Filtrar juegos", "Filter games") };
+        row.AddChild(query);
+        row.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
+        var status = new Label { Name = "TrailerGameStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _content.AddChild(status);
+        var list = new ItemList { Name = "TrailerGames", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 260),
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, AccessibilityName = T("Juegos", "Games") };
+        _content.AddChild(list);
+        var shown = new List<GameEntry>();
+        Button choose = AddButton(T("Buscar sus tráilers", "Find its trailers"), () => Choose());
+        choose.Name = "TrailerGameChoose";
+        Button back = AddButton(T("Volver", "Back"), () => _back!());
+        back.Name = "TrailerGameBack";
+
+        var counts = _database.Videos.Counts();
+        var games = _library.ListAll(active.Id).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(game => game.Platform, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (selected is not null && games.FindIndex(game => game.Id == selected.Id) is int at and > 0)
+        {
+            var first = games[at];
+            games.RemoveAt(at);
+            games.Insert(0, first);
+        }
+        query.TextChanged += _ => Filter();
+        query.TextSubmitted += _ =>
+        {
+            if (list.ItemCount == 0)
+                return;
+            list.Select(0);
+            list.GrabFocus();
+        };
+        list.ItemActivated += _ => Choose();
+        Filter();
+        if (list.ItemCount > 0)
+            list.GrabFocus();
+        else
+            query.GrabFocus();
+        return;
+
+        void Filter()
+        {
+            string text = SoundtrackQueries.Normalize(query.Text);
+            shown.Clear();
+            shown.AddRange(text.Length == 0 ? games : games.Where(game =>
+                SoundtrackQueries.Normalize(game.Title + " " + game.Platform).Contains(text, StringComparison.Ordinal)));
+            list.Clear();
+            foreach (var game in shown)
+            {
+                string line = game.Title + (game.Platform.Trim().Length > 0 ? " · " + game.Platform.Trim() : "");
+                if (counts.TryGetValue(game.Id, out int count))
+                    line += T($" · {count} vídeo(s)", $" · {count} video(s)");
+                list.AddItem(line);
+            }
+            if (list.ItemCount > 0)
+                list.Select(0);
+            status.Text = games.Count == 0 ? T("Tu biblioteca no tiene juegos todavía.", "Your library has no games yet.")
+                : shown.Count == 0 ? T("Ningún juego coincide.", "No game matches.")
+                : T($"{shown.Count} juego(s).", $"{shown.Count} game(s).");
+            choose.Disabled = shown.Count == 0;
+        }
+
+        void Choose()
+        {
+            int[] picked = list.GetSelectedItems();
+            if (picked.Length == 0 || picked[0] >= shown.Count)
+                return;
+            ShowVideoSearch(active, shown[picked[0]], returnTo);
+        }
+    }
+
     private void ShowVideoSearch(LauncherProfile active, GameEntry game, Action returnTo)
     {
         ClearScreen();

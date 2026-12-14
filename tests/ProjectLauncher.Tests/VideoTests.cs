@@ -155,6 +155,8 @@ public sealed class VideoTests : IDisposable
         long shared = videos.Add(games["Chrono Cross"], "Trailer", VideoKind.Trailer, "youtube:AAAAAAAAAAA");
         Assert.True(videos.Get(shared)!.Offline);
         Assert.Equal(new Dictionary<long, int> { [games["Chrono Trigger"]] = 2, [games["Chrono Cross"]] = 1 }, videos.Counts());
+        // The Shelf television lists every game's videos, the one added last first.
+        Assert.Equal([shared, making, trailer], videos.All().Select(video => video.Id));
 
         // Removing it from one game keeps the files the other still uses; a local file is never handed back.
         Assert.Empty(videos.Remove(trailer));

@@ -91,6 +91,9 @@ public sealed class GameVideoStore
 
     public IReadOnlyList<GameVideo> List(long gameId) => Read("WHERE game_id=$game ORDER BY kind, added, id", ("$game", gameId));
 
+    /// <summary>Every video of every game, the most recently added first (the Shelf television's list).</summary>
+    public IReadOnlyList<GameVideo> All() => Read("ORDER BY added DESC, id DESC");
+
     /// <summary>The games that have videos, with how many, for the XMB video category.</summary>
     public IReadOnlyDictionary<long, int> Counts()
     {
