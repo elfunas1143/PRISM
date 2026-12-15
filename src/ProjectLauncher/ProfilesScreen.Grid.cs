@@ -38,8 +38,9 @@ public partial class ProfilesScreen
                 _gridEditing = false;
                 long current = surface?.SelectedSlot is int slot ? surface.GameAt(slot) ?? 0 : 0;
                 long currentFolder = surface?.SelectedSlot is int at ? surface.FolderAt(at) ?? 0 : 0;
+                int widgetSlot = surface?.SelectedSlot is int widgetAt && surface.WidgetAt(widgetAt) is not null ? widgetAt : -1;
                 _gridSounds?.Play(GridSounds.Cue.Back);
-                ShowGrid(active, -1, current, selectedFolder: currentFolder);
+                ShowGrid(active, -1, current, selectedFolder: currentFolder, slot: widgetSlot);
                 return;
             }
             if (folder != 0)
@@ -405,7 +406,7 @@ public partial class ProfilesScreen
             else if (surface.FolderAt(slot) is { } folderId && byFolder.TryGetValue(folderId, out var cellFolder))
             {
                 title.Text = cellFolder.Name;
-                caption.Text = FolderCaption(profile!, cellFolder);
+                caption.Text = FolderCaption(cellFolder, GamesOf(cellFolder).Count);
                 pendingFolder = cellFolder;
             }
             else if (surface.WidgetAt(slot) is { } widgetId && byWidget.TryGetValue(widgetId, out var widget))
@@ -933,8 +934,9 @@ public partial class ProfilesScreen
             _gridEditing = true;
             sounds.Play(GridSounds.Cue.Open);
             long game = SelectedGame();
-            long currentFolder = surface.SelectedSlot is int at ? surface.FolderAt(at) ?? 0 : 0;
-            ShowGrid(profile!, -1, game, selectedFolder: game == 0 ? currentFolder : 0);
+            int at = surface.SelectedSlot ?? lastSlot;
+            long currentFolder = surface.FolderAt(at) ?? 0;
+            ShowGrid(profile!, -1, game, selectedFolder: game == 0 ? currentFolder : 0, slot: surface.WidgetAt(at) is not null ? at : -1);
         }
 
         void ResetLayout(Control opener) => ConfirmDataChange(T("¿Restablecer el diseño?", "Reset the layout?"),
@@ -958,8 +960,11 @@ public partial class ProfilesScreen
         {
             // Back in the Grid after the panel: the same selection.
             long keep = SelectedGame();
+            int keepAt = surface.SelectedSlot ?? lastSlot;
+            int keepWidget = surface.WidgetAt(keepAt) is not null ? keepAt : -1;
+            long keepFolder = surface.FolderAt(keepAt) ?? 0;
             ShowGridEditPanel(profile!, opener ?? surface, new GridEditHooks(
-                Reopen: () => ShowGrid(profile!, -1, keep, folder: openFolder?.Id ?? 0),
+                Reopen: () => ShowGrid(profile!, -1, keep, folder: openFolder?.Id ?? 0, selectedFolder: keepFolder, slot: keepWidget),
                 NewFolder: from => ShowGridFolderEditor(profile!, null, from, freeLayout ? PlacedArrangement() : null, null,
                     id => ShowGrid(profile!, -1, 0, selectedFolder: id)),
                 Collection: from => ShowGridCollection(profile!, from, () => ShowGrid(profile!)),
@@ -967,7 +972,7 @@ public partial class ProfilesScreen
                 {
                     _gridEditing = true;
                     sounds.Play(GridSounds.Cue.Open);
-                    ShowGrid(profile!, -1, keep);
+                    ShowGrid(profile!, -1, keep, selectedFolder: keepFolder, slot: keepWidget);
                 },
                 AddWidget: () =>
                 {

@@ -53,6 +53,7 @@ public partial class GridTile : Control
     public bool ShowIndicators { get; set; } = true;
     public bool Held { get; set; }
     public bool Editing { get; set; }
+    public bool RemoveBadge { get; set; }
     /// <summary>Where the tile is gliding to while editing (the others make room for the one being moved).</summary>
     public Vector2? Goal { get; set; }
     /// <summary>A phase of its own, so the tiles of edit mode do not tremble in step.</summary>
@@ -90,7 +91,7 @@ public partial class GridTile : Control
         Lines = [];
         Caption = "";
         Thumbnails = [];
-        Favorite = NotInstalled = Held = false;
+        Favorite = NotInstalled = Held = RemoveBadge = false;
         Status = GameStatus.Pending;
         Ink = Colors.White;
         _frames = [];
@@ -379,11 +380,21 @@ public partial class GridTile : Control
 
     private void DrawBadges()
     {
-        if (Kind != GridTileKind.Game || !ShowIndicators)
+        if (Kind != GridTileKind.Game || (!ShowIndicators && !RemoveBadge))
             return;
         float side = Mathf.Min(Size.X, Size.Y);
         float badge = Mathf.Clamp(side * 0.17f, 14, 40);
         float inset = Mathf.Max(4, side * 0.05f);
+        if (RemoveBadge)
+        {
+            var center = new Vector2(Size.X - inset - badge / 2, inset + badge / 2);
+            _badges.DrawCircle(center, badge / 2, Colors.White, antialiased: true);
+            float arm = badge * 0.22f;
+            var red = new Color("d62743");
+            _badges.DrawLine(center - new Vector2(arm, arm), center + new Vector2(arm, arm), red, badge * 0.12f, true);
+            _badges.DrawLine(center - new Vector2(arm, -arm), center + new Vector2(arm, -arm), red, badge * 0.12f, true);
+            return;
+        }
         if (Favorite)
             Badge(new Vector2(inset, inset), "heart", new Color("ff5c8a"));
         if (NotInstalled)

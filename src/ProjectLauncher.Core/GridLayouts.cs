@@ -355,6 +355,45 @@ public sealed class GridLayouts
             throw new KeyNotFoundException();
     }
 
+    /// <summary>Removes a game from the profile's folder and inserts it before the saved cells, keeping their gaps.</summary>
+    public bool TryRemoveFromFolderToFront(long profileId, long folderId, long gameId)
+    {
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var command = new SqliteCommand("""
+            DELETE FROM grid_folder_games WHERE folder_id=$folder AND game_id=$game
+                AND EXISTS (SELECT 1 FROM grid_folders WHERE id=$folder AND profile_id=$profile AND automatic=0);
+            """, connection, transaction);
+        command.Parameters.AddWithValue("$folder", folderId);
+        command.Parameters.AddWithValue("$game", gameId);
+        command.Parameters.AddWithValue("$profile", profileId);
+        if (command.ExecuteNonQuery() != 1)
+            return false;
+
+        command.CommandText = "DELETE FROM grid_cells WHERE profile_id=$profile AND game_id=$game;";
+        command.ExecuteNonQuery();
+        command.CommandText = "SELECT slot FROM grid_cells WHERE profile_id=$profile ORDER BY slot DESC;";
+        var slots = new List<int>();
+        using (var reader = command.ExecuteReader())
+            while (reader.Read())
+                slots.Add(reader.GetInt32(0));
+        if (slots.Count > 0 && slots[0] >= SlotLimit)
+            return false;
+
+        // Move from the end so a row never collides with the unique slot of the next row.
+        command.CommandText = "UPDATE grid_cells SET slot=slot+1 WHERE profile_id=$profile AND slot=$slot;";
+        var slot = command.Parameters.Add("$slot", SqliteType.Integer);
+        foreach (int from in slots)
+        {
+            slot.Value = from;
+            command.ExecuteNonQuery();
+        }
+        command.CommandText = "INSERT INTO grid_cells(profile_id, slot, game_id) VALUES($profile, 0, $game);";
+        command.ExecuteNonQuery();
+        transaction.Commit();
+        return true;
+    }
+
     /// <summary>The games a folder shows: the ones put in it, or the ones its filter matches.</summary>
     public IReadOnlyList<GameEntry> FolderGames(long profileId, GridFolder folder)
     {

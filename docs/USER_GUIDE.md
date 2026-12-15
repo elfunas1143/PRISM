@@ -83,10 +83,13 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - Los huecos que dejes se conservan.
   - Opciones del juego (Y / O) abre el menú del modo edición: Añadir widget, Nueva carpeta, Nueva colección, insertar o quitar huecos, editar o quitar un widget, sacar de la carpeta, Restablecer diseño y Terminar edición.
   - Atrás suelta lo que llevas y, otra vez, termina la edición.
+  - Puedes pasar de página mientras llevas un elemento. Al entrar o salir de edición sobre un widget, queda seleccionado.
 - **Carpetas:** guardan los juegos que metas; muestran miniaturas o una imagen tuya.
+  - En la ventana de una carpeta, pulsa **Sacar de la carpeta** y elige un juego marcado con una cruz roja. Saldrá en la primera casilla de la Cuadrícula. Pulsa **Atrás** para terminar.
 - **Colecciones:** la Cuadrícula muestra todos los juegos o una colección (las mismas del Librero y la XMB). Una colección puede tener un filtro y además cualquier juego que añadas: con **Añadir juegos**, desde Opciones del juego › Organizar › Añadir a una colección… o, en modo edición, llevando un juego atenuado entre los de la colección. Un juego nunca se repite.
   - Pulsa **Esc** o **Atrás** en el mando para volver a **Todos los juegos** desde la colección.
 - **Widgets y accesos directos:** reloj, último juego, tiempo jugado, imagen o GIF, una aplicación o música (álbum o lista). El editor muestra una vista previa a la derecha y permite cambiar el tamaño; al confirmar, colocas el widget donde quieras.
+  - En un widget de música, pulsa **Elegir…** para seleccionar un álbum o una lista en su propia ventana.
 - **Tráileres:** con la presentación arriba, el botón **Tráiler** bajo el logotipo lo reproduce dentro de ella (pulsa arriba desde la primera fila para llegar a él). Con la cuadrícula completa, desde Opciones del juego › Vídeos, en una ventana.
 - **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).
 

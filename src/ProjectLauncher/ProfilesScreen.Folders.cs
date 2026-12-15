@@ -13,12 +13,12 @@ public partial class ProfilesScreen
         return ImageTexture.CreateFromImage(image);
     }
 
-    private string FolderCaption(LauncherProfile profile, GridFolder folder)
+    private string FolderCaption(GridFolder folder, int count)
     {
-        int count = _database.GridLayouts.FolderGames(profile.Id, folder).Count;
+        string quantity = count == 1 ? T("1 juego", "1 game") : T($"{count} juegos", $"{count} games");
         return folder.Automatic
-            ? T($"Carpeta automática · {count} juegos · {CollectionSummary(folder.Filter!)}", $"Automatic folder · {count} games · {CollectionSummary(folder.Filter!)}")
-            : T($"Carpeta · {count} juegos", $"Folder · {count} games");
+            ? T($"Carpeta automática · {quantity} · {CollectionSummary(folder.Filter!)}", $"Automatic folder · {quantity} · {CollectionSummary(folder.Filter!)}")
+            : T($"Carpeta · {quantity}", $"Folder · {quantity}");
     }
 
     /// <summary>
@@ -119,42 +119,39 @@ public partial class ProfilesScreen
         close.Text = T("Cerrar", "Close");
         cancel.Hide();
         close.Pressed += dialog.Hide;
-        var caption = new Label { Text = FolderCaption(profile, folder), AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var caption = new Label { Text = FolderCaption(folder, games.Count), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(caption);
         // The folder keeps the Grid's look inside the window: its background colours and rounded icons.
         var appearance = preferences.Appearance;
         var viewport = GetViewportRect().Size;
         var frame = new PanelContainer { Name = "GridFolderFrame", Visible = games.Count > 0 };
-        var frameBox = new StyleBoxFlat { BgColor = new Color(appearance.Color), AntiAliasing = true };
-        if (!profile.Settings.Display.HighContrast)
-            frameBox.BgColor = appearance.Background == GridBackgroundKind.Solid ? new Color(appearance.Color)
-                : new Color(appearance.Color).Lerp(new Color(appearance.Color2), 0.4f);
-        else
-            frameBox.BgColor = new Color("eef2f8");
-        frameBox.SetCornerRadiusAll(22);
+        var background = appearance.Background == GridBackgroundKind.Solid ? new Color(appearance.Color)
+            : new Color(appearance.Color).Lerp(new Color(appearance.Color2), 0.4f);
+        var frameBox = GridKit.Box(profile.Settings.Display.HighContrast ? new Color("eef2f8")
+            : new Color("eef2f8").Lerp(background, 0.24f), 22, 0, null, 0, 0);
         frame.AddThemeStyleboxOverride("panel", frameBox);
         var surface = new GridSurface
         {
-            Name = "GridFolderTiles", AccessibilityName = folder.Name, CustomMinimumSize = new Vector2(Mathf.Min(viewport.X * 0.6f - 120, 1100), Mathf.Clamp(viewport.Y * 0.45f, 240, 620)),
+            Name = "GridFolderTiles", AccessibilityName = folder.Name,
             IconScale = Mathf.Clamp(viewport.Y / 1080f, 0.55f, 2.4f) * 0.8f, TileFont = GridFont(), ReduceMotion = profile.Settings.Display.ReduceMotion,
             Indicators = appearance.Indicators, Sounds = appearance.Sounds && _controls.Sounds ? GridServices().Sounds : null
         };
         frame.AddChild(surface);
         body.AddChild(frame);
-        if (games.Count == 0)
-            body.AddChild(new Label
-            {
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = folder.Automatic ? T("Ningún juego coincide con el filtro de la carpeta.", "No game matches the folder filter.")
-                    : T("La carpeta está vacía. En la cuadrícula, usa Opciones → Mover a carpeta, o en Editar diseño suelta un juego sobre ella.",
-                        "The folder is empty. In the grid, use Options → Move to folder, or drop a game on it in Edit layout.")
-            });
+        var empty = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            Text = folder.Automatic ? T("Ningún juego coincide con el filtro de la carpeta.", "No game matches the folder filter.")
+                : T("La carpeta está vacía.", "The folder is empty.")
+        };
+        body.AddChild(empty);
         var status = AddLaunchStatus(body);
         Button? takeOut = null;
         if (!folder.Automatic && games.Count > 0)
         {
             takeOut = new Button { Name = "GridFolderTakeOut", Text = T("Sacar de la carpeta", "Take out of the folder") };
-            body.AddChild(takeOut);
+            folderWindow.Actions.AddChild(takeOut);
+            folderWindow.Actions.MoveChild(takeOut, 0);
         }
         var byId = games.ToDictionary(game => game.Id);
         var icons = _database.GridLayouts.GameIcons(profile.Id);
@@ -163,32 +160,50 @@ public partial class ProfilesScreen
             if (byId.TryGetValue(cell.Id, out var game))
                 BindGameTile(tile, game, profile, appearance, icons);
         };
-        surface.Configure(games.Select(game => (GridSurface.Tile?)new GridSurface.Tile(game.Id, game.Title)).ToArray(),
-            GridNavigation.Vertical, preferences.TileSize, editing: false);
+        ConfigureTiles();
         int lastSlot = 0;
         surface.Focused += slot => lastSlot = slot;
         surface.Activated += slot =>
         {
-            if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game))
+            if (surface.GameAt(slot) is not { } id || !byId.TryGetValue(id, out var game))
+                return;
+            if (!surface.Removing)
+            {
                 PlayGame(profile, game, GetViewport().GuiGetFocusOwner() ?? surface, status, () => { });
+                return;
+            }
+            if (!_database.GridLayouts.TryRemoveFromFolderToFront(profile.Id, folder.Id, id))
+            {
+                status.Text = T("No se pudo sacar el juego de la carpeta.", "The game could not be taken out of the folder.");
+                return;
+            }
+            surface.Sounds?.Play(GridSounds.Cue.Confirm);
+            games = _database.GridLayouts.FolderGames(profile.Id, folder);
+            byId.Remove(id);
+            ShowGrid(profile, selected: id);
+            ConfigureTiles();
+            lastSlot = Math.Min(slot, games.Count - 1);
+            SetRemoving(games.Count > 0);
+            FitWindow(dialog);
         };
         surface.EdgeReached += side =>
         {
             if (side == GridSurface.Side.Down)
-                (takeOut ?? close).GrabFocus();
+                (takeOut is { Visible: true } ? takeOut : close).GrabFocus();
         };
         if (takeOut is not null)
         {
-            takeOut.Pressed += () =>
+            takeOut.Pressed += () => SetRemoving(!surface.Removing);
+            takeOut.FocusNeighborRight = takeOut.FocusNext = takeOut.GetPathTo(close);
+            close.FocusNeighborLeft = close.FocusPrevious = close.GetPathTo(takeOut);
+            dialog.PopupWindow = false;
+            _windowBack[dialog.GetInstanceId()] = () =>
             {
-                if (surface.GameAt(lastSlot) is not { } id)
-                    return;
-                _database.GridLayouts.RemoveFromFolder(folder.Id, id);
-                dialog.Hide();
-                OpenGridFolder(profile, folder, opener);
+                if (!surface.Removing)
+                    return false;
+                SetRemoving(false);
+                return true;
             };
-            takeOut.FocusNeighborBottom = takeOut.FocusNext = takeOut.GetPathTo(close);
-            close.FocusNeighborTop = close.FocusPrevious = close.GetPathTo(takeOut);
             takeOut.GuiInput += input =>
             {
                 if (!input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true) || games.Count == 0)
@@ -199,15 +214,41 @@ public partial class ProfilesScreen
         }
         close.GuiInput += input =>
         {
-            if (takeOut is not null || !input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true) || games.Count == 0)
+            if (!input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true) || games.Count == 0)
                 return;
             close.AcceptEvent();
             surface.FocusSlot(lastSlot);
         };
-        // The window is as wide as the folder's grid, so its icons are never cut at the right edge.
-        var tiles = surface.CustomMinimumSize;
-        OpenPreferencesDialog(dialog, new Vector2I(Math.Max(760, (int)tiles.X + 120), Math.Max(560, (int)tiles.Y + 260)),
+        OpenPreferencesDialog(dialog, new Vector2I(Math.Max(760, (int)(viewport.X * 0.6f)), Math.Max(320, (int)(viewport.Y * 0.7f))),
             games.Count > 0 ? surface.TileFor(0)! : close);
+
+        void ConfigureTiles()
+        {
+            float side = GridTileSizes.NominalSide(preferences.TileSize) * surface.IconScale;
+            int columns = Math.Max(1, (int)((Math.Max(760, viewport.X * 0.6f) - 120) / (side * 1.17f)));
+            int rows = (games.Count + columns - 1) / columns;
+            surface.CustomMinimumSize = new Vector2(0, Mathf.Clamp(rows * side * 1.17f + 55, 140, Mathf.Max(140, viewport.Y * 0.5f)));
+            surface.Configure(games.Select(game => (GridSurface.Tile?)new GridSurface.Tile(game.Id, game.Title)).ToArray(),
+                GridNavigation.Vertical, preferences.TileSize, editing: false);
+            frame.Visible = games.Count > 0;
+            empty.Visible = games.Count == 0;
+        }
+
+        void SetRemoving(bool removing)
+        {
+            surface.SetRemoving(removing);
+            caption.Text = removing ? T("Elige un juego para sacarlo de la carpeta.", "Choose a game to take it out of the folder.")
+                : FolderCaption(folder, games.Count);
+            if (takeOut is not null)
+            {
+                takeOut.Visible = games.Count > 0;
+                takeOut.Text = removing ? T("Terminar", "Done") : T("Sacar de la carpeta", "Take out of the folder");
+            }
+            if (games.Count > 0)
+                surface.FocusSlot(lastSlot);
+            else
+                close.GrabFocus();
+        }
     }
 
     private void ShowMoveToFolder(LauncherProfile profile, GameEntry game, IReadOnlyList<GridFolder> folders, Control? opener, Action moved)

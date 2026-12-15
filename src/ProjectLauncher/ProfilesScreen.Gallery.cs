@@ -101,6 +101,36 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-editing-changes-only"))
+            {
+                Look(look => look with { FolderOpen = GridFolderOpen.Window, Background = GridBackgroundKind.Gradient,
+                    Color = "9c586f", Color2 = "305c9e" });
+                Show("Hades");
+                await Settle(8);
+                ShowGridWidgetEditor(profile, null, _gridSurface, [], null, _ => { });
+                if (_windowLayer.Active is not { } editor)
+                    throw new InvalidOperationException("The Grid widget editor did not open.");
+                ((Button)editor.FindChild("GridWidgetKindImage", true, false)).EmitSignal(BaseButton.SignalName.Pressed);
+                _gridWidgetEditorFile?.Invoke(Path.Combine(art, "753640", "hero.jpg"));
+                ((GridStepper)editor.FindChild("GridWidgetSize", true, false)).Choose(GridWidget.Sizes(GridWidgetKind.Image).Count - 1);
+                await Shot("widget-preview");
+                CloseAllWindows();
+
+                long folderId = layouts.CreateFolder(profile.Id, "Aventura", null, GridFolderOpen.Window);
+                foreach (string title in new[] { "Hades", "Outer Wilds", "Celeste" })
+                    layouts.AddToFolder(profile.Id, folderId, Id(title));
+                ShowGrid(profile, selectedFolder: folderId);
+                await Settle(8);
+                OpenGridFolder(profile, layouts.Folders(profile.Id).Single(folder => folder.Id == folderId), _gridSurface);
+                if (_windowLayer.Active?.FindChild("GridFolderTakeOut", true, false) is not Button takeOut)
+                    throw new InvalidOperationException("The Grid folder window did not open.");
+                takeOut.EmitSignal(BaseButton.SignalName.Pressed);
+                await Shot("folder-removal");
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             // 1–3: the presentation on top and the full grid.
             Look(_ => GridAppearance.Default, GridTileSize.Medium, GridNavigation.Horizontal);
             Show("Hades");

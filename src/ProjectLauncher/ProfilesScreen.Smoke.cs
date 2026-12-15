@@ -1286,6 +1286,11 @@ public partial class ProfilesScreen
             tiles.FocusSlot(0);
             await Tap((JoyButton)_controls.Confirm);
             Require(tiles.Holding == 0, "Confirm picks up a game");
+            Require(tiles.Pages >= 2, "the edit fixture spans multiple pages");
+            tiles.SelectPage(1);
+            await Until(() => tiles.TileNode(0) is { Held: true } heldTile && tiles.GetGlobalRect().Intersects(heldTile.GetGlobalRect()),
+                "a carried game stays visible on another page after the original slot leaves the viewport");
+            tiles.FocusSlot(0);
             await Tap(JoyButton.DpadRight);
             await Tap(JoyButton.DpadRight);
             await Tap((JoyButton)_controls.Confirm);
@@ -1427,12 +1432,17 @@ public partial class ProfilesScreen
             var takeOut = FindChildrenIn<Button>(view).Single(button => button.Name == "GridFolderTakeOut");
             Require(takeOut.HasFocus(), "down from the folder games reaches Take out");
             await Tap((JoyButton)_controls.Confirm);
-            await Frame();
-            Require(layouts.FolderGames(profile.Id, manual).Count == 0, "Take out returns the game to the grid");
-            var reopened = AllPopups().Single(panel => panel.Visible
-                && FindChildrenIn<GridSurface>(panel).Any(surface => surface.Name == "GridFolderTiles"));
+            Require(inside.Removing && inside.ContainsFocus && inside.TileNode(0) is { RemoveBadge: true }
+                && layouts.FolderGames(profile.Id, manual).Count == 1, "Take out marks the games and waits for a choice");
             await Tap((JoyButton)_controls.Back);
-            Require(!IsInstanceValid(reopened) || !reopened.Visible, "Back closes the folder window");
+            Require(view.Visible && !inside.Removing && layouts.FolderGames(profile.Id, manual).Count == 1, "Back cancels removal without moving a game");
+            await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(layouts.FolderGames(profile.Id, manual).Count == 0 && GridTiles().GameAt(0) == gameId,
+                "choosing a marked game returns it to the first slot of the main grid");
+            await Tap((JoyButton)_controls.Back);
+            Require(!IsInstanceValid(view) || !view.Visible, "Back closes the folder window");
 
             // Edit mode: a game dropped on a manual folder goes inside.
             ShowGrid(profile, -1, 0, selectedFolder: manual.Id);
@@ -1511,7 +1521,7 @@ public partial class ProfilesScreen
             File.WriteAllBytes(gif, Convert.FromBase64String(
                 "R0lGODlhAgACAIEAAP8AAAD/AAAA/wAAACH5BAQKAAAALAAAAAACAAIAAAIDRBgUACH5BAQKAAAALAAAAAACAAIAAAIDlCgVADs="));
             // 2026-12-15: the widget editor, from the edit-mode menu: choose, preview, confirm and place it.
-            async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null)
+            async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null, string? album = null)
             {
                 if (!_gridEditing)
                 {
@@ -1526,6 +1536,16 @@ public partial class ProfilesScreen
                 choice.GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
+                if (album is not null)
+                {
+                    InWindow<Button>(dialog, "GridWidgetMusicChoose").GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    var picker = Dialog("GridWidgetMusicPicker");
+                    Require(picker.Visible && dialog.Visible, "the music widget opens a separate picker over its editor");
+                    FindChildrenIn<GridChoiceRow>(picker).Single(row => row.TooltipText == album).GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    await Until(() => _windowLayer.Active == dialog, "choosing the album returns to the widget editor");
+                }
                 if (image is not null)
                 {
                     FindChildrenIn<Button>(dialog).Single(button => button.Name == "GridWidgetBrowse").GrabFocus();
@@ -1534,6 +1554,12 @@ public partial class ProfilesScreen
                     browser.Hide();
                     _gridWidgetEditorFile?.Invoke(image);
                     await Frame();
+                    var size = InWindow<GridStepper>(dialog, "GridWidgetSize");
+                    size.Choose(GridWidget.Sizes(kind).Count - 1);
+                    var holder = InWindow<Control>(dialog, "GridWidgetPreview");
+                    var tile = FindChildrenIn<GridTile>(dialog).Single();
+                    Require(holder.GetGlobalRect().Encloses(tile.GetGlobalRect()), "the largest widget preview fits inside its fixed panel");
+                    size.Choose(0);
                 }
                 FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
@@ -1593,6 +1619,11 @@ public partial class ProfilesScreen
             Require(clock is { Width: 2, Height: 1 } && wide is not null && wide.Size.X > surface.TileSide * 1.9f && Mathf.IsEqualApprox(wide.Size.Y, surface.TileSide),
                 $"a widget can take two cells and is drawn across them (widget {clock.Width}x{clock.Height}, slot {wideSlot}, tile {wide?.Size}, side {surface.TileSide})");
             surface.FocusSlot(wideSlot);
+            await PressKey(GridEditKey);
+            Require(GridTiles().Editing && GridTiles().FocusedSlot is int widgetSlot && GridTiles().WidgetAt(widgetSlot) == clock.Id,
+                "entering edit mode keeps the focused widget selected");
+            await PressKey(Key.Escape);
+            surface = GridTiles();
             var wideRect = surface.Plan.Rects[surface.Plan.Slots.ToList().IndexOf(wideSlot)];
             if (wideRect.X > 0 && surface.Plan.ItemAt(wideRect.X - 1, wideRect.Y) >= 0)
             {
@@ -1640,6 +1671,17 @@ public partial class ProfilesScreen
                 "confirming an application shortcut tries to open it and reports the result");
             layouts.DeleteWidget(profile.Id, shortcut.Id);
             _database.Apps.Remove(appId);
+
+            string audio = Path.Combine(directory, "grid-widget-album.wav");
+            SyntheticVideo.WriteWav(audio, seconds: 1);
+            const string albumTitle = "Grid widget album";
+            long albumId = _database.Music.Import(new MusicAlbumProposal(directory, albumTitle, "Grid fixture", "", "", MusicKind.Album,
+                [new MusicTrackProposal(audio, "Fixture", "Grid fixture", 1, 1, 1000)], null, null, null, null), MusicKind.Album);
+            await AddWidget(GridWidgetKind.Music, album: albumTitle);
+            var music = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Music);
+            Require(music.TargetId("album") == albumId, "the music widget saves the album chosen in its own window");
+            layouts.DeleteWidget(profile.Id, music.Id);
+            _database.Music.DeleteAlbum(albumId);
 
             await AddWidget(GridWidgetKind.PlayTime);
             var playTime = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.PlayTime);

@@ -24,28 +24,37 @@ public partial class ProfilesScreen
         var placeable = PlaceablePackageResources();
         var kinds = Enum.GetValues<GridWidgetKind>().ToList();
         var apps = _database.Apps.List();
-        var musicTargets = _database.Music.Albums().Select(album => ($"album:{album.Id}", T("Álbum: ", "Album: ") + album.Title))
-            .Concat(_database.Music.Playlists(profile.Id).Select(list => ($"playlist:{list.Id}", T("Lista: ", "Playlist: ") + list.Name))).ToList();
+        var musicTargets = _database.Music.Albums().Select(album => (Key: $"album:{album.Id}", Title: album.Title, Detail: album.Artist, Album: true))
+            .Concat(_database.Music.Playlists(profile.Id).Select(list => (Key: $"playlist:{list.Id}", Title: list.Name,
+                Detail: T($"{list.TrackCount} pistas", $"{list.TrackCount} tracks"), Album: false))).ToList();
 
         var kind = existing?.Kind ?? GridWidgetKind.Clock;
         var size = existing is null ? (1, 1) : (existing.Width, existing.Height);
-        int targetIndex = 0;
+        int targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
         if (existing?.Target is { } currentTarget)
             targetIndex = existing.Kind == GridWidgetKind.App
                 ? Math.Max(0, apps.ToList().FindIndex(app => $"app:{app.Id}" == currentTarget))
-                : Math.Max(0, musicTargets.FindIndex(target => target.Item1 == currentTarget));
+                : musicTargets.FindIndex(target => target.Key == currentTarget);
         string? imagePath = null;
         int packageIndex = -1;
 
         var columns = new HBoxContainer { Name = "GridWidgetColumns", SizeFlagsVertical = SizeFlags.ExpandFill };
         columns.AddThemeConstantOverride("separation", 22);
+        window.Scroll.VerticalScrollMode = ScrollContainer.ScrollMode.Disabled;
+        window.Scroll.FollowFocus = false;
         body.AddChild(columns);
-        var settings = new VBoxContainer { Name = "GridWidgetSettings", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.1f };
+        var settingsScroll = new ScrollContainer { Name = "GridWidgetSettingsScroll", SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsStretchRatio = 1.1f, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        columns.AddChild(settingsScroll);
+        var settings = new VBoxContainer { Name = "GridWidgetSettings", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         settings.AddThemeConstantOverride("separation", 12);
-        columns.AddChild(settings);
+        settingsScroll.AddChild(settings);
 
         // The preview: the Grid's own background with the widget drawn by the same code as on the Grid.
-        var stage = new PanelContainer { Name = "GridWidgetStage", SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(420, 380) };
+        var viewport = GetViewportRect().Size;
+        var stage = new PanelContainer { Name = "GridWidgetStage", SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            CustomMinimumSize = new Vector2(Mathf.Min(420, viewport.X * 0.37f), Mathf.Clamp(viewport.Y - 190, 140, 520)),
+            ClipChildren = ClipChildrenMode.AndDraw };
         var stageBox = GridKit.Box(new Color("#" + appearance.Color), 26, 0, null, 0, 6);
         stage.AddThemeStyleboxOverride("panel", stageBox);
         columns.AddChild(stage);
@@ -56,15 +65,19 @@ public partial class ProfilesScreen
                 : appearance with { ImageMode = GridBackgroundImage.None }
         };
         stage.AddChild(backdrop);
+        var stagePadding = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
+        foreach (string edge in new[] { "left", "right", "top", "bottom" })
+            stagePadding.AddThemeConstantOverride($"margin_{edge}", 16);
+        stage.AddChild(stagePadding);
         var stageInside = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         stageInside.AddThemeConstantOverride("separation", 10);
-        stage.AddChild(stageInside);
+        stagePadding.AddChild(stageInside);
         var previewLabel = new Label
         {
             Text = T("Vista previa", "Preview"), HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore
         };
         previewLabel.AddThemeFontOverride("font", GridFont(800));
-        bool darkStage = new Color("#" + appearance.Color).Lerp(new Color("#" + appearance.Color2), 0.5f).Luminance < 0.5f;
+        bool darkStage = backdrop.Dark;
         previewLabel.AddThemeColorOverride("font_color", darkStage ? Colors.White : GridKit.Ink);
         stageInside.AddChild(previewLabel);
         var holder = new Control { Name = "GridWidgetPreview", SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -87,12 +100,13 @@ public partial class ProfilesScreen
                 string? destination = kind switch
                 {
                     GridWidgetKind.App when apps.Count > 0 => $"app:{apps[targetIndex].Id}",
-                    GridWidgetKind.Music when musicTargets.Count > 0 => musicTargets[targetIndex].Item1,
+                    GridWidgetKind.Music when targetIndex >= 0 => musicTargets[targetIndex].Key,
                     _ => null
                 };
                 if (kind is GridWidgetKind.App or GridWidgetKind.Music && destination is null)
                 {
                     status.Text = kind == GridWidgetKind.App ? T("Añade antes una aplicación desde el menú universal → Aplicaciones.", "Add an application first from the universal menu → Applications.")
+                        : musicTargets.Count > 0 ? T("Elige un álbum o una lista.", "Choose an album or playlist.")
                         : T("Añade antes música desde el menú universal → Música.", "Add music first from the universal menu → Music.");
                     return;
                 }
@@ -196,7 +210,7 @@ public partial class ProfilesScreen
                         return;
                     kind = picked.Kind;
                     packageIndex = picked.Package;
-                    targetIndex = 0;
+                    targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
                     imagePath = null;
                     size = GridWidget.Sizes(kind)[0];
                     _gridSounds?.Play(GridSounds.Cue.Move);
@@ -211,19 +225,28 @@ public partial class ProfilesScreen
             // What it shows: an application, an album or playlist, or an image of the user's.
             if (kind is GridWidgetKind.App or GridWidgetKind.Music)
             {
-                string[] targets = kind == GridWidgetKind.App ? apps.Select(app => app.Name).ToArray() : musicTargets.Select(target => target.Item2).ToArray();
                 var targetCard = Card("GridWidgetTargetCard");
-                if (targets.Length == 0)
+                if (kind == GridWidgetKind.App ? apps.Count == 0 : musicTargets.Count == 0)
                     targetCard.AddChild(GridOptionHeading(kind == GridWidgetKind.App ? T("Sin aplicaciones", "No applications") : T("Sin música", "No music"),
                         kind == GridWidgetKind.App ? T("Añade antes una aplicación desde el menú universal → Aplicaciones.", "Add an application first from the universal menu → Applications.")
                             : T("Añade antes música desde el menú universal → Música.", "Add music first from the universal menu → Music.")));
-                else
-                    rows.Add([StepperRow(targetCard, "GridWidgetTarget", kind == GridWidgetKind.App ? T("Aplicación", "Application") : T("Música", "Music"), null,
-                        targets, Math.Min(targetIndex, targets.Length - 1), index =>
+                else if (kind == GridWidgetKind.App)
+                    rows.Add([StepperRow(targetCard, "GridWidgetTarget", T("Aplicación", "Application"), null,
+                        apps.Select(app => app.Name).ToArray(), targetIndex, index =>
                         {
                             targetIndex = index;
                             Preview();
                         })]);
+                else
+                {
+                    var row = new HBoxContainer();
+                    targetCard.AddChild(row);
+                    row.AddChild(GridOptionHeading(T("Música", "Music"), targetIndex >= 0 ? musicTargets[targetIndex].Title : null));
+                    var choose = new Button { Name = "GridWidgetMusicChoose", Text = T("Elegir…", "Choose…"), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                    choose.Pressed += () => ChooseMusic(choose);
+                    row.AddChild(choose);
+                    rows.Add([choose]);
+                }
             }
             if (kind == GridWidgetKind.Image && packageIndex < 0)
             {
@@ -273,7 +296,7 @@ public partial class ProfilesScreen
             string? target = kind switch
             {
                 GridWidgetKind.App when apps.Count > 0 => $"app:{apps[Math.Min(targetIndex, apps.Count - 1)].Id}",
-                GridWidgetKind.Music when musicTargets.Count > 0 => musicTargets[Math.Min(targetIndex, musicTargets.Count - 1)].Item1,
+                GridWidgetKind.Music when targetIndex >= 0 => musicTargets[targetIndex].Key,
                 _ => null
             };
             var widget = new GridWidget(existing?.Id ?? 0, kind, packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Media, size.Item1, size.Item2, target);
@@ -297,18 +320,42 @@ public partial class ProfilesScreen
             if (!IsInstanceValid(holder))
                 return;
             var area = holder.Size;
-            float cellSide = Mathf.Min((area.X - 40) / Math.Max(3, size.Item1), (area.Y - 20) / Math.Max(2, size.Item2));
-            cellSide = Mathf.Clamp(cellSide, 60, 200);
+            float width = size.Item1 + (size.Item1 - 1) * 0.12f;
+            float height = size.Item2 + (size.Item2 - 1) * 0.12f;
+            float cellSide = Mathf.Clamp(Mathf.Min((area.X - 24) / Math.Max(3, width), (area.Y - 24) / Math.Max(2, height)), 0, 200);
             float gap = cellSide * 0.12f;
             var tileSize = new Vector2(size.Item1 * cellSide + (size.Item1 - 1) * gap, size.Item2 * cellSide + (size.Item2 - 1) * gap);
             var goal = (area - tileSize) / 2;
             tile.Size = tileSize;
             tile.PivotOffset = tileSize / 2;
-            if (_display.ReduceMotion || tile.Position == Vector2.Zero)
-                tile.Position = goal;
-            else
-                tile.CreateTween().TweenProperty(tile, "position", goal, 0.18).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            tile.Position = goal;
             tile.Refresh();
+        }
+
+        void ChooseMusic(Control opener)
+        {
+            var picker = CreateGridWindow("GridWidgetMusicPicker", T("Elegir música", "Choose music"), opener);
+            picker.Apply.Hide();
+            var choices = new List<Control>();
+            foreach (var group in musicTargets.Select((target, index) => (target, index)).GroupBy(item => item.target.Album))
+            {
+                picker.Body.AddChild(GridOptionHeading(group.Key ? T("Álbumes", "Albums") : T("Listas", "Playlists")));
+                foreach (var (target, index) in group)
+                {
+                    var choice = new GridChoiceRow($"GridWidgetMusic{index}", target.Title, target.Detail, index == targetIndex, GridFont(800), GridFont());
+                    choice.Pressed += () =>
+                    {
+                        targetIndex = index;
+                        status.Text = "";
+                        picker.Dialog.Hide();
+                        Build("GridWidgetMusicChoose");
+                    };
+                    picker.Body.AddChild(choice);
+                    choices.Add(choice);
+                }
+            }
+            SetFocusRows(picker.Cancel, [.. choices.Select(choice => (IEnumerable<Control?>)[choice]), [picker.Cancel]]);
+            OpenPreferencesDialog(picker.Dialog, new Vector2I(640, 620), choices.ElementAtOrDefault(targetIndex) ?? choices[0]);
         }
 
         VBoxContainer Card(string name)
@@ -326,7 +373,8 @@ public partial class ProfilesScreen
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 16);
             row.AddChild(GridOptionHeading(title, description));
-            var stepper = new GridStepper(name, values, index) { AccessibilityName = title, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            var stepper = new GridStepper(name, values, index) { AccessibilityName = title, SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                CustomMinimumSize = new Vector2(Mathf.Clamp(viewport.X * 0.18f, 120, 220), 0) };
             stepper.Changed += changed;
             row.AddChild(stepper);
             card.AddChild(row);
