@@ -34,7 +34,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | Sistema | Clases .NET (`-Filter`) | Comprobación en la regresión con mando (`ProfilesScreen.Smoke.cs`) |
 | --- | --- | --- |
 | Datos, perfiles, respaldos | `DataLocationTests`, `ProfileStoreTests`, `SettingsAndBackupTests` | selector de perfiles, asistente, respaldos |
-| Avatares de personajes | `CharacterAvatarTests` (catálogo real: cantidad, categorías, archivos únicos, peso, cobertura de Hololive, persistencia por perfil, catálogo dañado) | asistente: abrir, mover, Atrás sin cambios, elegir y guardar; galería `PhysicalGallery.ps1 -Set avatars` |
+| Avatares de personajes | `CharacterAvatarTests` (catálogo real: cantidad, categorías, archivos únicos, peso, cobertura de Hololive, persistencia por perfil, catálogo dañado) | asistente: abrir, recorrer las 18 filas, cargar la última al llegar, Atrás sin cambios, elegir y guardar; galería `PhysicalGallery.ps1 -Set avatars` |
 | Biblioteca y metadatos | `LibraryStoreTests`, `LibraryBrowsingTests`, `MetadataTests`, `CollectionTests` | biblioteca, ficha, edición |
 | Tiendas y ejecución | `SteamTests`, `EpicTests`, `LaunchTests`, `EmulatorTests` | lanzamiento y regreso |
 | Cuadrícula | `GridRedesignTests` | Cuadrícula, carpetas, widgets |

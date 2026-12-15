@@ -6388,10 +6388,10 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Avatares de personajes", "Character avatars");
             var characters = Dialog("CharacterAvatars");
             var catalog = Characters;
-            Require(catalog.Avatars.Count >= 290 && catalog.Categories.Count == 13, $"the installed catalogue is found ({catalog.Avatars.Count} avatars, {catalog.Categories.Count} rows)");
+            Require(catalog.Avatars.Count == 500 && catalog.Categories.Count == 18, $"the installed catalogue is found ({catalog.Avatars.Count} avatars, {catalog.Categories.Count} rows)");
             var rows = FindChildrenIn<ScrollContainer>(characters).Where(row => row.Name.ToString().StartsWith("CharacterRow_", StringComparison.Ordinal)).ToList();
             List<Button> Tiles(ScrollContainer row) => [.. FindChildrenIn<Button>(row).Where(tile => tile.Name.ToString().StartsWith("Character_", StringComparison.Ordinal))];
-            Require(rows.Count == 13 && !FindChildrenIn<LineEdit>(characters).Any() && !FindChildrenIn<OptionButton>(characters).Any()
+            Require(rows.Count == catalog.Categories.Count && !FindChildrenIn<LineEdit>(characters).Any() && !FindChildrenIn<OptionButton>(characters).Any()
                 && rows.Sum(row => Tiles(row).Count) >= catalog.Avatars.Count, "one row per category, every avatar, no search box nor filters");
             Require(Tiles(rows[0])[0].HasFocus(), $"the screen opens on the first avatar (focus on {characters.GuiGetFocusOwner()?.Name})");
             Require(HintText.Contains(T("Categoría", "Category"), StringComparison.Ordinal) && HintText.Contains(T("Volver", "Back"), StringComparison.Ordinal),
@@ -6406,6 +6406,12 @@ public partial class ProfilesScreen
             Require(Tiles(rows[0]).Any(tile => tile.HasFocus()), "up goes back to the category above");
             await Until(() => FindChildrenIn<TextureRect>(rows[0]).Any(picture => picture.Texture is not null), "the pictures on screen are loaded");
             Require(FindChildrenIn<TextureRect>(rows[^1]).All(picture => picture.Texture is null), "the pictures far below are not loaded yet");
+            for (int row = 1; row < rows.Count; row++)
+            {
+                await Tap(JoyButton.DpadDown);
+                Require(Tiles(rows[row]).Any(tile => tile.HasFocus()), $"the controller reaches {catalog.Categories[row].Key}");
+            }
+            await Until(() => FindChildrenIn<TextureRect>(rows[^1]).Any(picture => picture.Texture is not null), "the last category loads on demand");
             await Tap((JoyButton)_controls.Back);
             Require((!IsInstanceValid(characters) || !characters.Visible) && preview.Texture == before, "Back leaves the screen and keeps the avatar");
             await FocusAndConfirm("Avatares de personajes", "Character avatars");

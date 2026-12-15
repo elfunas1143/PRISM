@@ -24,7 +24,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | `scripts/` | Setup, Build, Test, Package, Installer y pruebas reales (ver [TESTING.md](TESTING.md)). |
 | `installer/` | `ProjectLauncher.iss` (Inno Setup, por usuario). |
 | `avatars/` | Avatares de personajes incluidos: `catalog.json` (categorías en orden y cada avatar con id, nombre, categorías, imagen y origen) e `images/<id>.webp`. Se copia junto al ejecutable (`Package.ps1`); en desarrollo se lee desde la raíz. |
-| `tools/avatars/` | `build_avatars.py`: descarga (API de MediaWiki), recorta (detector de caras), comprime a WebP y escribe el catálogo a partir de `sources.json`. Solo para desarrollo (Python 3, Pillow, numpy, opencv-python-headless 4.x). |
+| `tools/avatars/` | `build_avatars.py`: descarga (URL directa o API de MediaWiki), recorta (encuadre individual en la fuente o detector de caras), comprime a WebP y escribe el catálogo a partir de `sources.json`. Solo para desarrollo (Python 3, Pillow, numpy, opencv-python-headless 4.x). |
 | `licenses/`, `THIRD_PARTY_NOTICES.md` | Licencias de terceros (se copian al portable). |
 
 `ProfilesScreen` es el nodo raíz que construye todas las pantallas por código (no hay escenas por pantalla). Cada interfaz se construye con `BeginInterface` y vuelve con `_back`; las ventanas pasan por la capa común `WindowLayer`.

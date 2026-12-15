@@ -2,7 +2,7 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The character avatars (instrucción del usuario, 2026-12-12): some 300 pictures installed with the launcher (the
+/// The character avatars (instrucción del usuario, 2026-12-12): pictures installed with the launcher (the
 /// avatars folder, read through <see cref="CharacterAvatarCatalog"/>), chosen in a screen of their own laid out like the
 /// profile avatar pickers of streaming services: one row per category, the name above it, up and down between rows,
 /// left and right along a row. Choosing one applies it and goes back; Back keeps the avatar the profile had. Pictures

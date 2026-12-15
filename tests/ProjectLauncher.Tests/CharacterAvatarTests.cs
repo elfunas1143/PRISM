@@ -17,16 +17,18 @@ public sealed class CharacterAvatarTests : IDisposable
     }
 
     [Fact]
-    public void TheInstalledCatalogueHasAboutThreeHundredPicturesInEveryCategory()
+    public void TheInstalledCatalogueHasFiveHundredPicturesAcrossEighteenCategories()
     {
         var catalog = CharacterAvatarCatalog.Load(Installed());
-        Assert.InRange(catalog.Avatars.Count, 290, 320);
-        Assert.Equal(["playstation", "xbox", "nintendo", "persona", "crash", "chainsawman", "hololive", "bijou", "marvel", "dc", "silenthill", "daftpunk", "history"],
+        Assert.Equal(500, catalog.Avatars.Count);
+        Assert.Equal(["playstation", "xbox", "nintendo", "persona", "crash", "chainsawman", "hololive", "bijou", "marvel", "dc",
+            "silenthill", "daftpunk", "history", "anime", "games", "hoyo", "vtubers", "cartoons"],
             catalog.Categories.Select(category => category.Key));
         foreach (var category in catalog.Categories)
             Assert.True(catalog.In(category.Key).Count() >= 5, category.Key);
         // Every picture exists once (none repeated), within the size budget, and every key fits a profile.
         var files = catalog.Avatars.Select(catalog.ImagePath).ToList();
+        Assert.Equal(files.Count, Directory.GetFiles(Path.Combine(Installed(), "images"), "*.webp").Length);
         Assert.Equal(files.Count, files.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(catalog.Avatars, avatar => Assert.True(ProfileAvatar.IsPresetKey(avatar.PresetKey), avatar.Id));
         long bytes = files.Sum(file => new FileInfo(file).Length);
