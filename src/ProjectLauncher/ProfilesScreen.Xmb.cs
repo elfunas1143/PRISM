@@ -380,7 +380,10 @@ public partial class ProfilesScreen
             {
                 surface.GrabFocus();
                 if (categoryShown[slot] >= 0 && categoryShown[slot] != category)
+                {
+                    sounds?.Play(XmbSoundCue.Category);
                     SelectCategory(categoryShown[slot]);
+                }
                 else
                     categoryButtons[slot].SetPressedNoSignal(true);
             };
@@ -397,7 +400,10 @@ public partial class ProfilesScreen
                 if (itemShown[slot] == current)
                     OpenGame();
                 else
+                {
+                    sounds?.Play(XmbSoundCue.Cursor);
                     SelectGame(itemShown[slot]);
+                }
             };
         }
         var tree = GetTree();

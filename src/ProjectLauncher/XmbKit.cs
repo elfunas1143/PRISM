@@ -248,7 +248,8 @@ public partial class XmbSounds : Node
 
     public void Play(XmbSoundCue cue)
     {
-        if (!Enabled || !IsInsideTree())
+        // The controls checkbox governs confirmations and returns. Movement follows the Interface bus.
+        if (!IsInsideTree() || (!Enabled && cue is not (XmbSoundCue.Cursor or XmbSoundCue.Category)))
             return;
         if (cue is XmbSoundCue.Cursor or XmbSoundCue.Category)
         {
@@ -264,6 +265,8 @@ public partial class XmbSounds : Node
         SoundPacks.Prepare(player, _db);
         string name = cue switch { XmbSoundCue.Cursor or XmbSoundCue.Category => "move", XmbSoundCue.Options => "open", _ => cue.ToString().ToLowerInvariant() };
         player.Stream = Original ? _streams[cue] : SoundPacks.Custom("xmb", name) ?? _streams[cue];
+        if (cue is XmbSoundCue.Cursor or XmbSoundCue.Category && player.Stream is AudioStreamOggVorbis)
+            player.VolumeDb += 10;
         player.Play();
         LastCue = cue;
     }

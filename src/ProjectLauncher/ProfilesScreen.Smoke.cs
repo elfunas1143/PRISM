@@ -2065,7 +2065,7 @@ public partial class ProfilesScreen
             _store.UpdateSettings(profile.Id, previous with { Display = new DisplayPreferences(100, false, false, 60) });
             profile = _store.GetActiveProfile()!;
             var regularControls = _controls;
-            ApplyControls(_controls with { Sounds = true });
+            ApplyControls(_controls with { Sounds = false });
             var windows = _library.ListByPlatform("Windows").Single();
             ShowXmb(profile);
             await Settle();
@@ -2078,7 +2078,7 @@ public partial class ProfilesScreen
                 && clock.GetGlobalRect().Position.Y <= area.Position.Y + area.Size.Y * 0.2f, $"the date and time sit at the top right ({clock.Text})");
             Require(FindChildrenIn<Control>(_interfaceBrowser!).All(node => node is not PanelContainer panel || panel.Name == "XmbNavigation"),
                 "the XMB has no panels besides its own surface");
-            Require(_xmbSounds is { Enabled: true }, "the XMB sounds follow the profile's sound setting");
+            Require(_xmbSounds is { Enabled: false }, "confirmation sounds are switched off for the navigation test");
 
             // The selection stays in place: the items and the categories slide under it.
             var title = Named("XmbSelectedTitle");
@@ -2090,6 +2090,8 @@ public partial class ProfilesScreen
             Require(title.GetGlobalRect().Position.DistanceTo(place) < 2, $"the selected item stays in place ({place} → {title.GetGlobalRect().Position})");
             await Tap(JoyButton.DpadRight);
             Require(_xmbSounds.LastCue == XmbSoundCue.Category, "changing category plays its sound");
+            ApplyControls(_controls with { Sounds = true });
+            _xmbSounds.Enabled = true;
             await Settle();
             Require(SelectedCategory().GetGlobalRect().GetCenter().DistanceTo(categoryPlace) < 2
                 && Named("XmbCategoryName").Text == SelectedCategory().TooltipText, "the selected category stays in place and is the only one named");
