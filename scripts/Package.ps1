@@ -31,6 +31,14 @@ try {
     # Third-party notices and license texts go next to the program; the engine writes its own licenses.
     Copy-Item -LiteralPath (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.md') -Destination $export
     Copy-Item -Recurse -LiteralPath (Join-Path $ProjectRoot 'licenses') -Destination $export
+    # Local personal effects only. Never include them in a public distribution.
+    $personal = Join-Path $BuildRoot 'personal-xmb'
+    if (Test-Path -LiteralPath $personal -PathType Container) {
+        $target = New-Item -ItemType Directory -Path (Join-Path $export 'personal-xmb')
+        foreach ($effect in 'cursor.ogg', 'confirm.ogg', 'back.ogg') {
+            Copy-Item -LiteralPath (Join-Path $personal $effect) -Destination $target.FullName
+        }
+    }
     # The character avatars (catalog.json and its WebP pictures) ship next to the program, apart from the user's data,
     # so they work offline from the first start and clearing caches never removes them. The controller check below
     # opens them from here.

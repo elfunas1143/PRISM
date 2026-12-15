@@ -76,7 +76,7 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 
 - Fondo de ondas animado de color personalizable; el color cambia según el mes y se oscurece de noche (T, D-R6-01); temas prediseñados y personalizados. Sin botones rectangulares, tarjetas ni paneles innecesarios.
 - Categorías horizontales por plataforma o colección con **logotipos originales** de las consolas (U, autorizados para uso personal; no sustituirlos por texto). Solo se ven los iconos de las categorías no seleccionadas. Selección fija mientras se desplazan los elementos.
-- Reloj y fecha arriba a la derecha; controles abajo. Sonidos clásicos de PS3 (U, D-PLAN-02; el usuario los importa, mientras tanto tonos propios).
+- Reloj y fecha arriba a la derecha; controles abajo. El portable personal usa por defecto los efectos de PS3 para mover, confirmar y volver. Cambiar de categoría usa mover, opciones e inicio usan confirmar y los errores usan volver. Se controlan desde el audio general, sin opción de sonidos en la XMB. Se conservan las importaciones anteriores y los paquetes personalizados.
 - Tras 3 s sobre un juego: fondo, logotipo, caja 3D girando a la derecha, datos y música asociada. Animación de lanzamiento inspirada en PS3 y selección conservada al volver.
 - Música: una categoría «Música» con carpetas Bandas sonoras, Álbumes y Playlists (T, D-R10-01). Reproductor musical de PS3 sobre el visualizador (T, D-R10-03). Visualizadores inspirados en PS3 y reproductores de los 2000, elegibles o alternos, **exclusivos de la XMB** (U).
 - Tráilers como fondo de la interfaz, con pantalla completa.

@@ -196,9 +196,7 @@ public static class XmbKit
 }
 
 /// <summary>
-/// The XMB navigation sounds (R6-09): the user's imported copies of the original PS3 sounds when there are any
-/// (D-PLAN-02), or soft synthesised ones in their spirit. They follow the XMB switch and volume and the profile's sound
-/// setting.
+/// Personal PS3 navigation effects follow the global interface audio settings.
 /// </summary>
 public partial class XmbSounds : Node
 {
@@ -211,6 +209,11 @@ public partial class XmbSounds : Node
     public bool Original { get; private set; }
     public XmbSoundCue? LastCue { get; private set; }
     private readonly float _db;
+
+    internal int LoadedCount { get; }
+    internal static string PersonalFolder => OS.HasFeature("editor")
+        ? Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "build", "personal-xmb"))
+        : Path.Combine(Path.GetDirectoryName(OS.GetExecutablePath())!, "personal-xmb");
 
     public XmbSounds(string folder, int volume)
     {
@@ -226,6 +229,10 @@ public partial class XmbSounds : Node
             if (Load(file) is { } stream)
                 own[cue] = stream;
         Original = own.Count > 0;
+        foreach (var (cue, file) in XmbSoundFiles.Installed(PersonalFolder))
+            if (!own.ContainsKey(cue) && Load(file) is { } effect)
+                own[cue] = effect;
+        LoadedCount = own.Count;
         // A missing original borrows its closest sibling before falling back to the synthesised set.
         (XmbSoundCue Cue, XmbSoundCue Like)[] borrow =
         [

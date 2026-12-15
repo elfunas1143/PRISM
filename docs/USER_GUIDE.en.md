@@ -120,7 +120,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Options menu (Triangle / Y):** opens a band on the right. Its first entry, **Game options…**, opens the game's options. Back closes it.
 - **Theme and appearance…:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave colour, background, brightness and your own image.
 - **Category logos…:** downloads the original platform logos from Wikimedia Commons (for your own installation only), or lets you pick your own image for each category. They also appear on the Shelf's plaques.
-- **XMB sounds…:** turns the sounds on or off and sets their volume. To use your own copies of the original PS3 sounds, import them from a folder (for example `snd_cursor.wav` or `snd_decide.wav`). Without them, the XMB uses its own sounds.
+- The personal portable build uses PS3 navigation sounds by default. Adjust their volume in the general interface audio settings.
 - **Play:** the icon grows and the screen darkens while the game starts. When you come back, the same game is still selected.
 - **Download icon:** marks store games that are not installed.
 - **Music:** one category with three folders: Soundtracks, Albums and Playlists ("Favourite songs" and "Downloaded" first). Confirm opens a folder, an album or a playlist; Back goes up a level. After a few seconds on an album, its sleeve and record appear in 3D.

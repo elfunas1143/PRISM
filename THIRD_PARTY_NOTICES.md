@@ -32,6 +32,7 @@ La herramienta de desarrollo `tools/avatars/` (no incluida en el portable) usa e
 | --- | --- | --- |
 | yt-dlp | Unlicense (dominio público · public domain) | <https://github.com/yt-dlp/yt-dlp> (versión oficial, SHA-256 comprobado · official release, SHA-256 checked) |
 | Deno | MIT | <https://github.com/denoland/deno> (versión oficial, SHA-256 comprobado · official release, SHA-256 checked) |
+| Efectos de navegación de PS3 · PS3 navigation sounds | Sony Interactive Entertainment · Solo para uso personal · Personal use only | [MaXMB](https://github.com/MaxiBono/MaXMB/tree/abf0b81ccff022c2dea10a86e3ab32f9ebc8ec8f/content/Sound%20Effects/Original%20Sounds) |
 | Logotipos originales de plataformas (XMB) · Original platform logos (XMB) | Dominio público según Wikimedia Commons (PD-textlogo), salvo Xbox Series (CC BY-SA 4.0); marcas de sus propietarios · Public domain per Wikimedia Commons (PD-textlogo), except Xbox Series (CC BY-SA 4.0); trademarks of their owners | <https://commons.wikimedia.org> — solo para la instalación personal; ver `docs/redesign/LICENSING.md` · personal installation only |
 
 ## Contenido de los usuarios · User content

@@ -58,11 +58,9 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 ## 2. Sonidos originales de PS3
 
 - **Autorización:** el usuario quiere los sonidos originales de PS3 en su instalación personal, con la misma autorización que los logotipos (D-PLAN-02).
-- **Origen:** el programa **no descarga ni incluye** los sonidos originales. Son de Sony Interactive Entertainment y forman parte del firmware de PS3 (`system_plugin.rco`); no hay una fuente pública con licencia de la que obtenerlos. El usuario importa sus propias copias desde una carpeta (Triángulo → «Sonidos de la XMB…» → «Importar sonidos originales»). Se copian a `sounds/xmb` dentro de sus datos, nunca a Git ni al paquete.
-- **Reconocimiento:** por el nombre del archivo (`snd_cursor`, `snd_decide`, `snd_cancel`, `snd_option`, `snd_system_ok`, `snd_system_ng`, `snd_category…`, o nombres simples como `move`, `confirm`, `back`), en WAV, OGG o MP3 de hasta 10 MB (`XmbSoundFiles`).
-- **Sin ellos:** la XMB usa sonidos propios sintetizados al arrancar (`XmbSounds`), originales del proyecto.
-- **Consideraciones antes de publicar:** los sonidos originales son obras protegidas de Sony. No pueden incluirse en un paquete público ni ofrecerse para descarga; la función de importación solo debe usarse con copias que el usuario tenga derecho a usar.
-
+- Los efectos de Sony Interactive Entertainment proceden de [MaXMB, Original Sounds](https://github.com/MaxiBono/MaXMB/tree/abf0b81ccff022c2dea10a86e3ab32f9ebc8ec8f/content/Sound%20Effects/Original%20Sounds). Se usan cursor.ogg, enter.ogg (como confirm.ogg) y back.ogg. La atribución procede del repositorio y no se ha contrastado con el firmware.
+- Solo para uso personal. Los audios quedan fuera de Git en build/personal-xmb. Package.ps1 los copia junto al ejecutable cuando existe esa carpeta. El launcher no los descarga. Mantiene las importaciones anteriores de sounds/xmb y usa tonos propios si faltan los recursos.
+- Antes de distribuir, excluir personal-xmb de la compilación y revisar permisos. No se ha acreditado licencia de redistribución.
 ## 3. Tipografía
 
 M PLUS 1p (SIL Open Font License 1.1) sí se incluye en el programa. Licencia en `licenses/OFL-1.1-MPLUS1p.txt`; registrada en `THIRD_PARTY_NOTICES.md` y `docs/DEPENDENCIES.md`. La OFL permite incluirla y redistribuirla con el programa; no permite venderla por separado.

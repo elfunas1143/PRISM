@@ -332,9 +332,9 @@ public partial class ProfilesScreen
         XmbSounds? sounds = null;
         if (!preview)
         {
-            sounds = new XmbSounds(XmbSoundFiles.Folder(_dataDirectory), preferences.SoundVolume)
+            sounds = new XmbSounds(XmbSoundFiles.Folder(_dataDirectory), 80)
             {
-                Enabled = preferences.Sounds && _controls.Sounds
+                Enabled = _controls.Sounds
             };
             surface.AddChild(sounds);
             _xmbSounds = sounds;
@@ -1375,7 +1375,6 @@ public partial class ProfilesScreen
             var looks = new (string, Action)[]
             {
                 (T("Tema y apariencia…", "Theme and appearance…"), () => ShowXmbAppearance(profileId, preferences, display, opener, ReturnToSelection())),
-                (T("Sonidos de la XMB…", "XMB sounds…"), () => ShowXmbSounds(profileId, preferences, opener, ReturnToSelection()))
             };
             if (InMusic())
             {

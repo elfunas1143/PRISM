@@ -120,7 +120,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Menú de opciones (Triángulo / Y):** abre una banda a la derecha. Su primera entrada, **Opciones del juego…**, abre las opciones del juego. Atrás la cierra.
 - **Tema y apariencia…:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas, el fondo, el brillo y una imagen propia.
 - **Logotipos de las categorías…:** descarga los logotipos originales de las plataformas desde Wikimedia Commons (solo para tu instalación), o elige una imagen propia para cada categoría. También aparecen en las placas del Librero.
-- **Sonidos de la XMB…:** activa o desactiva los sonidos y ajusta su volumen. Para usar tus copias de los sonidos originales de PS3, impórtalas desde una carpeta (por ejemplo, `snd_cursor.wav` o `snd_decide.wav`). Si no hay ninguna, se usan sonidos propios.
+- El portable personal usa los sonidos de navegación de PS3 de forma predeterminada. Ajusta el volumen en la configuración general de audio de la interfaz.
 - **Jugar:** el icono crece y la pantalla se oscurece mientras el juego se inicia. Al volver, sigue seleccionado el mismo juego.
 - **Icono de descarga:** marca los juegos de tienda que no están instalados.
 - **Música:** una categoría con tres carpetas: Bandas sonoras, Álbumes y Playlists (primero «Canciones favoritas» y «Descargadas»). Confirmar entra en una carpeta, en un álbum o en una playlist; Atrás sube un nivel. Tras unos segundos en un álbum aparecen su funda y su vinilo en 3D.

@@ -2078,7 +2078,7 @@ public partial class ProfilesScreen
                 && clock.GetGlobalRect().Position.Y <= area.Position.Y + area.Size.Y * 0.2f, $"the date and time sit at the top right ({clock.Text})");
             Require(FindChildrenIn<Control>(_interfaceBrowser!).All(node => node is not PanelContainer panel || panel.Name == "XmbNavigation"),
                 "the XMB has no panels besides its own surface");
-            Require(_xmbSounds is { Enabled: true }, "the XMB sounds follow its switch and the profile's sound setting");
+            Require(_xmbSounds is { Enabled: true }, "the XMB sounds follow the profile's sound setting");
 
             // The selection stays in place: the items and the categories slide under it.
             var title = Named("XmbSelectedTitle");
@@ -2129,20 +2129,8 @@ public partial class ProfilesScreen
                 "a preset theme and the brightness apply to the waves");
             Require(Named("XmbSelectedTitle").Text == windows.Title, "changing the theme keeps the selection");
 
-            // Sounds: the switch and the volume are saved; the user's original copies are imported by name.
-            await XmbOption("Sonidos de la XMB…", "XMB sounds…");
-            dialog = Dialog("XmbSoundSettings");
-            string originals = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "ps3-sounds");
-            Directory.CreateDirectory(originals);
-            File.Copy(Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "theme.wav"), Path.Combine(originals, "snd_cursor.wav"), overwrite: true);
-            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "XmbSoundsFolder").Text = originals;
-            FindChildrenIn<Button>(dialog).Single(button => button.Name == "XmbSoundsImport").EmitSignal(BaseButton.SignalName.Pressed);
-            Require(XmbSoundFiles.Installed(XmbSoundFiles.Folder(_dataDirectory)).ContainsKey(XmbSoundCue.Cursor)
-                && FindChildrenIn<Label>(dialog).Single(label => label.Name == "XmbSoundsInstalled").Text.Length > 0, "the original sounds are imported from a folder");
-            FindChildrenIn<HSlider>(dialog).Single(slider => slider.Name == "XmbSoundVolume").Value = 40;
-            await Apply(dialog);
-            Require(_database.Xmb.GetPreferences(profile.Id).SoundVolume == 40 && _xmbSounds is { Original: true }, "the XMB plays the imported originals");
-            XmbSoundFiles.Clear(XmbSoundFiles.Folder(_dataDirectory));
+            Require(_xmbSounds!.LoadedCount == XmbSoundFiles.Installed(XmbSounds.PersonalFolder).Count,
+                "Godot decodes every installed personal XMB effect before fallback");
 
             // Logos: a category with a logo shows it, in white, instead of its glyph.
             string fixture = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "fixture.png");

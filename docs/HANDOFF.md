@@ -2,9 +2,9 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-15): avatares de personajes.** 500 WebP en 18 filas, 14,09 MiB. Se conservaron las 307 claves anteriores (197 fuentes nuevas y 110 recortes nuevos del original) y se añadieron 193 imágenes. Encuadres en tools/avatars/sources.json. Hololive usa 76 imágenes de la web oficial de COVER (PNG o WebP) y 10 ilustraciones de otras fuentes, incluidas las de integrantes retiradas. La colección de Bijou sigue separada y comparte un retrato.
+- **Última tarea (2026-12-15)** XMB sin menú de sonidos. Tres efectos de navegación de MaXMB en build/personal-xmb, fuera de Git. Package.ps1 los copia al portable personal. Ver LICENSING.md antes de distribuir.
 - **Estado:** etapa de revisión y correcciones.
-- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-8dafbc8b/ProjectLauncher.exe`.
+- **Cambios sin terminar:** ninguno. El portable verificado está en `build/portable-dc60019d/ProjectLauncher.exe`.
 - **Sin verificar:**
   - Captura `pages` con red real: Akira (Película) muestra su póster. Wikimedia puede limitar ráfagas de peticiones (429); la imagen reintenta una vez.
   - `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform` falla también antes de estos cambios.
@@ -17,6 +17,6 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - CharacterAvatarTests 4/4, motor y regresión con mando simulado en desarrollo y portable correctos. Se recorren las 18 filas. Verificadas 500 imágenes decodificables e idénticas en el portable. Tres capturas revisadas en build/screenshots/avatars500. Sin prueba manual con mando físico.
+  - XmbTests y AudioAndNotificationTests 11/11, motor y mando simulado correctos en desarrollo y portable. Godot decodifica los tres OGG y sus hashes coinciden en el portable. Sin escucha ni mando físico.
   - Sigue el cierre `0xC0000409` del controlador AMD.
-- **Siguiente tarea:** esperar los errores o cambios que comunique el usuario.
+- **Siguiente tarea** El rediseño de edición de las tres interfaces espera aprobación del usuario.
