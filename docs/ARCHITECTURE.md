@@ -63,7 +63,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 
 | Interfaz | Archivos |
 | --- | --- |
-| Cuadrícula | `ProfilesScreen.Grid.cs`, `GridOptions.cs`, `GridArt.cs`, `Folders.cs`, `Widgets.cs`, `Collections.cs`; `GridSurface.cs` (superficie dibujada y virtualizada), `GridTile.cs`, `GridVisuals.cs`; núcleo `GridLayouts.cs`, `GridGeometry.cs`, `GridAppearance.cs`, `GridMedia.cs`, `GameCollections.cs` |
+| Cuadrícula | `ProfilesScreen.Grid.cs`, `GridEditPanel.cs` (panel «Editar interfaz» por categorías), `GridWindows.cs` (ventanas con el estilo de la Cuadrícula: menú, color HEX), `GridWidgetEditor.cs` (editor de widgets con vista previa), `GridOptions.cs` (icono de un juego), `GridArt.cs`, `Folders.cs`, `Widgets.cs`, `Collections.cs`; `GridKit.cs` (tema y controles propios: selector ◀ ▶, tarjetas con vista previa, muestras, filas de elección), `GridSurface.cs` (superficie dibujada y virtualizada; modo edición con inserción animada), `GridTile.cs`, `GridVisuals.cs`; núcleo `GridLayouts.cs`, `GridGeometry.cs`, `GridAppearance.cs`, `GridMedia.cs`, `GameCollections.cs` |
 | Librero 3D | `ProfilesScreen.Shelf.cs` (cámara, caja flotante, panel), `ShelfRoom.cs` (habitación), `ShelfRecords.cs` (vinilos), `ShelfTurntables.cs`, `ShelfTelevision.cs`; núcleo `ShelfStore.cs`, `ShelfLayout.cs`, `ShelfRoomPresets.cs` |
 | XMB | `ProfilesScreen.Xmb.cs` (navegación, presentación, reproductor), `XmbOptions.cs` (menú lateral), `XmbMusic.cs` (visualizadores), `XmbKit.cs` (tipografía, sonidos, ondas); núcleo `XmbStore.cs`, `PlatformLogos.cs` |
 

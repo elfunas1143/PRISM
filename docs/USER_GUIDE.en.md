@@ -71,19 +71,22 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 ### Grid
 
 - **Browsing:** square icons, with the selection shown by a glowing outline. Hold a direction to move fast. The top shows the selected game (picture, logo and details) or, on the full grid, its name in a pill.
-- **Menu › Grid options › Customise the Grid:**
-  - layout (presentation on top or full grid) and the height of the presentation;
-  - five icon sizes; horizontal, vertical or page scrolling;
-  - a colour, gradient, your own picture or the selected game's picture as the background;
-  - icon format (automatic, full picture or logo over a background) and its background;
-  - how folders open, how trailers are shown, sounds and indicators.
-- **A game's icon:** Game options › Organise › Icon in the Grid… sets its format and background.
-- **Edit layout:**
-  - place items anywhere and leave gaps, which are kept;
-  - Confirm picks an item up and drops it on another cell (over another item they swap; over a folder, the game goes in);
-  - with the mouse, drag it; Back ends editing.
-- **Folders:** manual, or automatic by filter; with thumbnails, your own picture or a platform's colour; they open inside the grid, in a window or full screen.
-- **Widgets and shortcuts:** clock, last game, play time, picture or GIF, an application or music (album or playlist). Some come in several sizes.
+- **Menu › Edit interface:** the menu closes and a panel appears on the left, over the Grid. Change category with LB and RB (Page Up and Page Down); left and right change values with ◀ ▶. Every change shows at once; **Save** keeps it and **Discard** puts everything back. Back with changes asks what to do.
+  - **Layout:** presentation on top or full grid (with previews); presentation height (only with the presentation); icon size (XS, S, M, L, XL); horizontal, vertical or page scrolling.
+  - **Background:** Theme (pick a swatch), Gradient (two colours) or Solid colour (one). Colours are chosen in a window with a HEX code, a picker and suggested colours. **Use an image as background:** none, your own picture (Browse…) or the selected game's; the picture is tinted with the background colours. **Dot pattern:** soft dots over the colour (not shown with a picture).
+  - **Icons:** Automatic format (the game's icon; with transparency, the Grid's background shows through), Full image or Logo (the logo over a screenshot of the game); indicators and navigation sounds.
+  - **Folders and collections:** how every folder opens (inside the grid, in a window or full screen), New folder and Collection.
+  - **Layout and widgets:** Edit layout, Add widget and Reset layout.
+- **A game's icon:** Game options › Organise › Icon in the Grid… sets its format.
+- **Edit mode:** hold Start (Tab on the keyboard) over the Grid, or choose Edit layout. A short press still opens the menu.
+  - Icons wiggle. Confirm lifts an item; as you move it, the others make room to show where it will go. Confirm drops it; over a folder, the game goes in. With the mouse, drag it.
+  - Gaps you leave are kept.
+  - Game options (Y / O) opens the edit-mode menu: Add widget, New folder, New collection, insert or remove gaps, edit or remove a widget, take out of the folder, Reset layout and Finish editing.
+  - Back drops what you carry and, again, ends editing.
+- **Folders:** hold the games you put in them; they show thumbnails or your own picture.
+- **Collections:** the Grid shows every game or one collection (the same as the Shelf and the XMB). A collection can have a filter and also any game you add: with **Add games**, from Game options › Organise › Add to a collection…, or in edit mode by bringing a faded game among the collection's. A game is never repeated.
+- **Widgets and shortcuts:** clock, last game, play time, picture or GIF, an application or music (album or playlist). The editor shows a preview on the right and lets you change the size; once confirmed, you place the widget wherever you like.
+- **Trailers:** with the presentation on top, the **Trailer** button under the logo plays it inside it (press up from the first row to reach it). On the full grid, from Game options › Videos, in a window.
 - **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).
 
 ### Shelf
@@ -186,7 +189,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Downloading:** YouTube videos can be downloaded to watch offline.
 - **Opening them:** from the game's options (Y / O) › **Videos**, with each one's thumbnail, title and duration. They never play by themselves.
 - **Where they play:**
-  - Grid: in the presentation on top, in a window or full screen.
+  - Grid: inside the presentation on top (Trailer button) or, on the full grid, in a window.
   - Shelf: on the television, with the controls in a panel beside it.
   - XMB: as the background, behind the menu, or full screen.
 - **While a video plays:** the music pauses. Over the television, the XMB or full screen, the controls hide after 3 seconds and come back when you press anything.
@@ -203,7 +206,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     3. Applications.
     4. Search.
     5. Switch interface.
-    6. Interface options: those of the active interface (for example, Grid options), including its folders, collections and order.
+    6. Edit interface: the active interface's options. In the Grid it opens its panel by categories; in the Shelf and the XMB, their list of options.
     7. Quick settings: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor and Windows settings.
     8. Downloads.
     9. User and settings: opens **Settings** full screen (see below).

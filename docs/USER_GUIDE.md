@@ -71,19 +71,22 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 ### Cuadrícula
 
 - **Navegar:** iconos cuadrados con la selección resaltada por un contorno luminoso. Mantén una dirección para avanzar rápido. Arriba se muestra la presentación del juego seleccionado (imagen, logotipo y datos) o, en la cuadrícula completa, su nombre en una píldora.
-- **Menú › Opciones de Cuadrícula › Personalizar Cuadrícula:**
-  - distribución (presentación superior o cuadrícula completa) y altura de la presentación;
-  - cinco tamaños de icono; desplazamiento horizontal, vertical o por páginas;
-  - fondo de color, degradado, imagen propia o imagen del juego seleccionado;
-  - formato de los iconos (automático, imagen completa o logotipo sobre fondo) y su fondo;
-  - apertura de las carpetas, forma de mostrar los tráilers, sonidos e indicadores.
-- **Icono de un juego:** Opciones del juego › Organizar › Icono en la Cuadrícula… elige su formato y fondo.
-- **Editar diseño:**
-  - coloca los elementos donde quieras y deja huecos, que se conservan;
-  - Confirmar toma un elemento y lo suelta en otra celda (sobre otro se intercambian; sobre una carpeta, el juego entra en ella);
-  - con el ratón se arrastra; Atrás termina la edición.
-- **Carpetas:** manuales o automáticas por filtro; con miniaturas, una imagen propia o el color de una plataforma; se abren dentro de la cuadrícula, en una ventana o a pantalla completa.
-- **Widgets y accesos directos:** reloj, último juego, tiempo jugado, imagen o GIF, una aplicación o música (álbum o lista). Algunos admiten varios tamaños.
+- **Menú › Editar interfaz:** se cierra el menú y aparece un panel a la izquierda, sobre la Cuadrícula. Cambia de categoría con LB y RB (Re Pág y Av Pág); izquierda y derecha cambian los valores con ◀ ▶. Cada cambio se ve al momento; **Guardar** lo conserva y **Descartar** lo deja todo como estaba. Si pulsas Atrás con cambios, te pregunta qué hacer.
+  - **Distribución:** presentación arriba o cuadrícula completa (con vista previa); altura de la presentación (solo con presentación); tamaño de los iconos (XS, S, M, L, XL); desplazamiento horizontal, vertical o por páginas.
+  - **Fondo:** Tema (elige una muestra), Degradado (dos colores) o Color sólido (uno). Los colores se eligen en una ventana con código HEX, selector y colores sugeridos. **Usar imagen como fondo:** ninguna, una imagen tuya (Explorar…) o la del juego seleccionado; la imagen se tiñe con los colores del fondo. **Trama de puntos:** puntitos suaves sobre el color (no se ven con imagen).
+  - **Iconos:** formato Automático (el icono del juego; si tiene transparencia, se ve el fondo de la Cuadrícula), Imagen completa o Logotipo (el logotipo sobre una captura del juego); indicadores y sonidos de navegación.
+  - **Carpetas y colecciones:** cómo se abren todas las carpetas (dentro de la cuadrícula, en una ventana o a pantalla completa), Nueva carpeta y Colección.
+  - **Diseño y widgets:** Editar diseño, Añadir widget y Restablecer diseño.
+- **Icono de un juego:** Opciones del juego › Organizar › Icono en la Cuadrícula… elige su formato.
+- **Modo edición:** mantén pulsado Start (Tab en el teclado) sobre la Cuadrícula, o elige Editar diseño. Una pulsación corta sigue abriendo el menú.
+  - Los iconos tiemblan. Confirmar levanta un elemento; al moverlo, los demás se apartan para enseñar dónde quedará. Confirmar lo suelta; sobre una carpeta, el juego entra en ella. Con el ratón se arrastra.
+  - Los huecos que dejes se conservan.
+  - Opciones del juego (Y / O) abre el menú del modo edición: Añadir widget, Nueva carpeta, Nueva colección, insertar o quitar huecos, editar o quitar un widget, sacar de la carpeta, Restablecer diseño y Terminar edición.
+  - Atrás suelta lo que llevas y, otra vez, termina la edición.
+- **Carpetas:** guardan los juegos que metas; muestran miniaturas o una imagen tuya.
+- **Colecciones:** la Cuadrícula muestra todos los juegos o una colección (las mismas del Librero y la XMB). Una colección puede tener un filtro y además cualquier juego que añadas: con **Añadir juegos**, desde Opciones del juego › Organizar › Añadir a una colección… o, en modo edición, llevando un juego atenuado entre los de la colección. Un juego nunca se repite.
+- **Widgets y accesos directos:** reloj, último juego, tiempo jugado, imagen o GIF, una aplicación o música (álbum o lista). El editor muestra una vista previa a la derecha y permite cambiar el tamaño; al confirmar, colocas el widget donde quieras.
+- **Tráileres:** con la presentación arriba, el botón **Tráiler** bajo el logotipo lo reproduce dentro de ella (pulsa arriba desde la primera fila para llegar a él). Con la cuadrícula completa, desde Opciones del juego › Vídeos, en una ventana.
 - **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).
 
 ### Librero
@@ -186,7 +189,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 - **Descargar:** los vídeos de YouTube se pueden descargar para verlos sin conexión.
 - **Cómo se abren:** desde las opciones del juego (Y / O) › **Vídeos**, con la miniatura, el título y la duración de cada uno. Nunca se reproducen solos.
 - **Dónde se ven:**
-  - Cuadrícula: en la presentación de arriba, en una ventana o a pantalla completa.
+  - Cuadrícula: dentro de la presentación de arriba (botón Tráiler) o, con la cuadrícula completa, en una ventana.
   - Librero: en el televisor, con los controles en un panel a su lado.
   - XMB: como fondo, detrás del menú, o a pantalla completa.
 - **Durante el vídeo:** la música se pausa. Sobre el televisor, la XMB o la pantalla completa, los controles se ocultan a los 3 segundos y vuelven al tocar cualquier botón.
@@ -203,7 +206,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     3. Aplicaciones.
     4. Buscar.
     5. Cambiar de interfaz.
-    6. Opciones de interfaz: las de la interfaz activa (por ejemplo, Opciones de Cuadrícula), incluidas sus carpetas, colecciones y orden.
+    6. Editar interfaz: las opciones de la interfaz activa. En la Cuadrícula abre su panel por categorías; en el Librero y la XMB, su lista de opciones.
     7. Ajustes rápidos: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor y ajustes de Windows.
     8. Descargas.
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
