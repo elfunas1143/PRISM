@@ -44,6 +44,14 @@ public partial class ProfilesScreen : CenterContainer
         // While a window is open nothing reaches the interface underneath.
         if (_windowLayer.Count > 0)
             return;
+        if (input is InputEventKey { Pressed: true, Echo: false } key && LauncherInput.ShortcutKey(key) == (long)GridEditKey
+            && !LauncherInput.IsShortcutKey(input) && FrontInterface() is { Type: LauncherInterface.Grid }
+            && !MiniPlayerFocused && !_gridEditing && _gridHoldStart is { } editGrid)
+        {
+            GetViewport().SetInputAsHandled();
+            editGrid();
+            return;
+        }
         if (input.IsActionPressed("launcher_view_options") && _viewOptions is { } showOptions)
         {
             GetViewport().SetInputAsHandled();

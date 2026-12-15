@@ -19,6 +19,8 @@ public partial class ProfilesScreen
         var collections = _database.Collections;
         var original = collections.GetGridPreferences(profile.Id);
         var draft = original;
+        string? customBackground = original.Appearance.BackgroundImage;
+        bool waitingForBackgroundImage = false;
         var window = CreateGridWindow("GridEditInterface", T("Editar interfaz", "Edit interface"), opener, live: true, side: true);
         var dialog = window.Dialog;
         var body = window.Body;
@@ -335,20 +337,21 @@ public partial class ProfilesScreen
                     var image = StepperRow(imageCard, "GridEditImage", T("Usar imagen como fondo", "Use an image as background"),
                         T("La imagen se tiñe con los colores del fondo elegido arriba.", "The image is tinted with the background colours chosen above."),
                         [T("Ninguna", "None"), T("Imagen personalizada", "Custom image"), T("Imagen del juego seleccionado", "Selected game's image")],
-                        Array.IndexOf(images, a.ImageMode), index =>
+                        Array.IndexOf(images, waitingForBackgroundImage ? GridBackgroundImage.Custom : a.ImageMode), index =>
                         {
-                            // A custom image needs a file first: the browser opens and the choice waits for it.
-                            if (images[index] == GridBackgroundImage.Custom && draft.Appearance.BackgroundImage is null && original.Appearance.BackgroundImage is null)
+                            var mode = images[index];
+                            waitingForBackgroundImage = mode == GridBackgroundImage.Custom &&
+                                (customBackground is null || _database.GridMedia.PathOf(customBackground) is null);
+                            if (waitingForBackgroundImage)
                             {
                                 Build("GridEditImage");
-                                BrowseImage();
                                 return;
                             }
-                            Appearance(look => look with { ImageMode = images[index], BackgroundImage = images[index] == GridBackgroundImage.Custom ? look.BackgroundImage ?? original.Appearance.BackgroundImage : look.BackgroundImage },
+                            Appearance(look => look with { ImageMode = mode, BackgroundImage = mode == GridBackgroundImage.Custom ? customBackground : null },
                                 "GridEditImage", rebuild: true);
                         });
                     rows.Add([image]);
-                    if (a.ImageMode == GridBackgroundImage.Custom)
+                    if (waitingForBackgroundImage || a.ImageMode == GridBackgroundImage.Custom)
                     {
                         var browse = new Button { Name = "GridEditImageBrowse", Text = T("Explorar…", "Browse…"), SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
                         browse.Pressed += BrowseImage;
@@ -408,8 +411,8 @@ public partial class ProfilesScreen
                 {
                     var key = HintKey(ShortcutAction.Universal);
                     rows.Add([Action(Card("GridEditLayoutCard"), "GridEditLayout", T("Editar diseño", "Edit layout"),
-                        T($"Mueve juegos, carpetas y widgets donde quieras. También: mantén {key} sobre la Cuadrícula.",
-                            $"Move games, folders and widgets wherever you like. Also: hold {key} over the Grid."), _ => Away(hooks.EditLayout))]);
+                        T($"Mueve juegos, carpetas y widgets. Pulsa F4 o mantén {key} sobre la Cuadrícula.",
+                            $"Move games, folders and widgets. Press F4 or hold {key} over the Grid."), _ => Away(hooks.EditLayout))]);
                     rows.Add([Action(Card("GridEditWidgetCard"), "GridEditWidget", T("Añadir widget", "Add widget"),
                         T("Elige un widget, ajústalo con su vista previa y colócalo en la Cuadrícula.", "Choose a widget, adjust it with its preview and place it on the Grid."),
                         _ => Away(hooks.AddWidget))]);
@@ -436,8 +439,17 @@ public partial class ProfilesScreen
                 {
                     try
                     {
-                        string media = _database.GridMedia.Import(path);
-                        Appearance(look => look with { ImageMode = GridBackgroundImage.Custom, BackgroundImage = media }, "GridEditImage", rebuild: true);
+                        if (new FileInfo(path).Length is 0 or > GridMedia.SizeLimit)
+                            throw new InvalidDataException("Unsupported background image size.");
+                        string extension = Path.GetExtension(path).ToLowerInvariant();
+                        byte[] bytes = File.ReadAllBytes(path);
+                        using var decoded = DecodePresentationImage(new PresentationImage(extension, bytes));
+                        if (decoded is null)
+                            throw new InvalidDataException("The background image could not be decoded.");
+                        customBackground = _database.GridMedia.ImportBytes(bytes, extension);
+                        waitingForBackgroundImage = false;
+                        _gridArt?.Forget("grid-background:" + customBackground);
+                        Appearance(look => look with { ImageMode = GridBackgroundImage.Custom, BackgroundImage = customBackground }, "GridEditImage", rebuild: true);
                     }
                     catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
                     {

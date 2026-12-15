@@ -10,6 +10,7 @@ using ProjectLauncher.Core;
 public partial class ProfilesScreen
 {
     private bool _gridEditing;
+    private const Key GridEditKey = Key.F4;
     /// <summary>A widget just made in the widget editor, lifted on the next Grid so it can be placed (2026-12-15).</summary>
     private long _gridLiftWidget;
     /// <summary>Opens the widget editor from the Grid on screen (the panel's «Añadir widget» after it closes).</summary>
@@ -45,6 +46,13 @@ public partial class ProfilesScreen
             {
                 _gridSounds?.Play(GridSounds.Cue.Back);
                 ShowGrid(active, -1, 0, selectedFolder: folder);
+                return;
+            }
+            if (_database.Collections.GetGridPreferences(active.Id).CollectionId is not null)
+            {
+                SetGridCollection(active.Id, null);
+                _gridSounds?.Play(GridSounds.Cue.Back);
+                ShowGrid(active, selected: surface?.SelectedSlot is int slot ? surface.GameAt(slot) ?? 0 : 0);
                 return;
             }
             exit?.Invoke();
@@ -121,10 +129,10 @@ public partial class ProfilesScreen
             backdrop.Appearance = appearance with { Background = GridBackgroundKind.Solid, Color = "000000", Color2 = "000000", Dots = false };
         var ink = dark ? Colors.White : new Color("26304a");
         var inkSoft = dark ? new Color(1, 1, 1, 0.72f) : new Color("5d6782");
-        if (appearance.ImageMode == GridBackgroundImage.Custom && appearance.BackgroundImage is { } custom)
-            art.Request("media:" + custom, () => LoadGridMediaImage(custom, 2560), texture =>
+        if (!highContrast && appearance.ImageMode == GridBackgroundImage.Custom && appearance.BackgroundImage is { } custom)
+            art.Request("grid-background:" + custom, () => LoadGridMediaImage(custom, 2560), texture =>
             {
-                if (IsInstanceValid(backdrop))
+                if (IsInstanceValid(backdrop) && backdrop.IsInsideTree())
                     backdrop.Show(texture);
             });
 
@@ -459,9 +467,13 @@ public partial class ProfilesScreen
                     if (!IsInstanceValid(hero) || pending?.Id != game.Id)
                         return;
                     hero.Show(texture);
-                    if (appearance.ImageMode == GridBackgroundImage.Game)
-                        backdrop.Show(texture);
                 });
+                if (!highContrast && appearance.ImageMode == GridBackgroundImage.Game)
+                    RequestGameArt(profile, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover, ResourceKind.Icon], 1920, (texture, _) =>
+                    {
+                        if (IsInstanceValid(backdrop) && backdrop.IsInsideTree() && pending?.Id == game.Id)
+                            backdrop.Show(texture);
+                    });
                 RequestGameArt(profile, game.Id, [ResourceKind.Logo], 1024, (texture, _) =>
                 {
                     if (!IsInstanceValid(logo) || pending?.Id != game.Id)

@@ -335,7 +335,7 @@ public partial class GridBackdrop : Control
         var first = new Color(Appearance.Color);
         var second = Appearance.Background == GridBackgroundKind.Solid ? first : new Color(Appearance.Color2);
         DrawPolygon([area.Position, new Vector2(area.End.X, 0), area.End, new Vector2(0, area.End.Y)], [first, first, second, second]);
-        bool picture = Appearance.ImageMode != GridBackgroundImage.None;
+        bool picture = Appearance.ImageMode != GridBackgroundImage.None && (_current is not null || _previous is not null && _blend < 1);
         if (picture)
         {
             // The image is tinted by the background colours (top to bottom), so the icons and text stay readable.

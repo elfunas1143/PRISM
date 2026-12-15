@@ -893,12 +893,20 @@ public partial class ProfilesScreen
                 await Close();
 
             // Edit mode inside a collection shows the rest of the library faded, to bring games in.
-            _gridEditing = true;
-            ShowGrid(profile);
-            await Frame();
+            GridTiles().GrabFocus();
+            await PressKey(GridEditKey);
             Require(GridTiles().TileCount == total && GridTiles().Editing, "edit mode in a collection shows the whole library");
-            _gridEditing = false;
+            await PressKey(Key.Escape);
+            Require(!GridTiles().Editing && _database.Collections.GetGridPreferences(profile.Id).CollectionId == windows,
+                "Escape ends edit mode before leaving the collection");
+            await PressKey(Key.Escape);
+            Require(_database.Collections.GetGridPreferences(profile.Id).CollectionId is null && GridTiles().TileCount == total,
+                "Escape returns directly to all games");
 
+            dialog = await OpenCollection();
+            FindChildrenIn<GridChoiceRow>(dialog).Single(row => row.Name == $"GridCollection{windows}").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Close();
             dialog = await OpenCollection();
             FindChildrenIn<GridChoiceRow>(dialog).Single(row => row.Name == "GridCollectionAll").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
@@ -1211,29 +1219,49 @@ public partial class ProfilesScreen
                 image.Fill(new Color("4f7ad0"));
                 image.SavePng(picture);
             }
-            // A custom image opens the file browser first; the chosen file is copied to managed storage.
+            // Passing through Custom never interrupts the selector. Browse imports the actual file and previews it.
             var imagePanel = await OpenGridPanel();
             PanelCategory(imagePanel, "Background");
-            FindChildrenIn<GridStepper>(imagePanel).Single(item => item.Name == "GridEditImage").Step(1);
+            GridStepper ImageStepper() => InWindow<GridStepper>(imagePanel, "GridEditImage");
+            ImageStepper().Step(1);
+            Require(_windowLayer.Active == imagePanel && InWindow<Button>(imagePanel, "GridEditImageBrowse").Visible,
+                "custom background reveals Browse without opening another window");
+            ImageStepper().Step(1);
+            Require(Backdrop().Appearance.ImageMode == GridBackgroundImage.Game, "game background can be reached without browsing");
+            ImageStepper().Step(-1);
+            InWindow<Button>(imagePanel, "GridEditImageBrowse").EmitSignal(BaseButton.SignalName.Pressed);
             await Until(() => AllPopups().Any(panel => panel.Name == "GridEditImageBrowser" && panel.Visible), "a custom background image opens the file browser");
-            AllPopups().Single(panel => panel.Name == "GridEditImageBrowser" && panel.Visible).Hide();
+            var imageBrowser = Dialog("GridEditImageBrowser");
             await Frame();
+            string drive = Path.GetPathRoot(picture)!;
+            string driveTitle = FileBrowsing.Drives().Single(entry => entry.Path == drive).Name;
+            void OpenBrowserRow(string title) => FindChildrenIn<UniversalRow>(imageBrowser)
+                .Single(row => row.Title.Equals(title, StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
+            OpenBrowserRow(driveTitle);
+            foreach (string part in Path.GetRelativePath(drive, Path.GetDirectoryName(picture)!).Split(Path.DirectorySeparatorChar))
+                OpenBrowserRow(part);
+            OpenBrowserRow(Path.GetFileName(picture));
+            Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.ImageMode == GridBackgroundImage.Custom,
+                "choosing a valid file switches the background to the custom image");
+            await Until(() => _windowLayer.Active == imagePanel && Backdrop().Picture is not null && Backdrop().Appearance.ImageMode == GridBackgroundImage.Custom,
+                "the imported custom image appears before saving");
             FindChildrenIn<Button>(imagePanel).Single(button => button.Name == "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await Frame();
-            string media = _database.GridMedia.Import(picture);
-            _database.Collections.SaveGridPreferences(profile.Id, _database.Collections.GetGridPreferences(profile.Id) with
-            {
-                Appearance = _database.Collections.GetGridPreferences(profile.Id).Appearance with { ImageMode = GridBackgroundImage.Custom, BackgroundImage = media }
-            });
             ShowGrid(profile);
             await Frame();
             var custom = _database.Collections.GetGridPreferences(profile.Id).Appearance;
             Require(custom.ImageMode == GridBackgroundImage.Custom && custom.BackgroundImage is { } stored && _database.GridMedia.PathOf(stored) is not null,
                 "a custom background image is kept in managed storage");
             await Until(() => Backdrop().Picture is not null, "the custom background image is shown");
+            var coverOnly = _database.Collections.List(profile.Id, GameFilter.All).First(game =>
+                !_database.Resources.List(game.Id).Any(resource => resource.Kind is ResourceKind.Background or ResourceKind.Screenshot or ResourceKind.Card or ResourceKind.FrontCover));
+            _database.Resources.Import(coverOnly.Id, ResourceKind.FrontCover, picture);
+            ShowGrid(profile, selected: coverOnly.Id);
+            await Frame();
             await SetGridView(dialog => Pick(dialog, "GridBackgroundImage", (int)GridBackgroundImage.Game));
-            Require(Backdrop().Appearance.ImageMode == GridBackgroundImage.Game, "the selected game's image can be the background");
+            await Until(() => Backdrop().Appearance.ImageMode == GridBackgroundImage.Game && Backdrop().Picture is not null,
+                "a game with only a cover can provide the background");
+            _database.Resources.Remove(coverOnly.Id, ResourceKind.FrontCover, 0);
             await SetGridView(dialog =>
             {
                 Pick(dialog, "GridBackgroundImage", (int)GridBackgroundImage.None);

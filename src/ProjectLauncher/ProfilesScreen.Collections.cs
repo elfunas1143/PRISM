@@ -3,6 +3,12 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
+    private void SetGridCollection(long profileId, long? collectionId) =>
+        _database.Collections.SaveGridPreferences(profileId, _database.Collections.GetGridPreferences(profileId) with
+        {
+            CollectionId = collectionId, Collection = GameFilter.All
+        });
+
     /// <summary>
     /// The Grid's collection (2026-12-15): all games or one of the named collections shared with the Shelf and the XMB.
     /// A collection can combine a filter with games added by hand, never twice the same game.
@@ -67,10 +73,7 @@ public partial class ProfilesScreen
 
         void Choose(long? collectionId)
         {
-            _database.Collections.SaveGridPreferences(profile.Id, _database.Collections.GetGridPreferences(profile.Id) with
-            {
-                CollectionId = collectionId, Collection = GameFilter.All
-            });
+            SetGridCollection(profile.Id, collectionId);
             dialog.Hide();
             applied();
         }

@@ -78,13 +78,14 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Folders and collections:** how every folder opens (inside the grid, in a window or full screen), New folder and Collection.
   - **Layout and widgets:** Edit layout, Add widget and Reset layout.
 - **A game's icon:** Game options › Organise › Icon in the Grid… sets its format.
-- **Edit mode:** hold Start (Tab on the keyboard) over the Grid, or choose Edit layout. A short press still opens the menu.
+- **Edit mode.** Press **F4** in the Grid, hold Start (Tab on the keyboard), or choose Edit layout. A short press of Start or Tab opens the menu.
   - Icons wiggle. Confirm lifts an item; as you move it, the others make room to show where it will go. Confirm drops it; over a folder, the game goes in. With the mouse, drag it.
   - Gaps you leave are kept.
   - Game options (Y / O) opens the edit-mode menu: Add widget, New folder, New collection, insert or remove gaps, edit or remove a widget, take out of the folder, Reset layout and Finish editing.
   - Back drops what you carry and, again, ends editing.
 - **Folders:** hold the games you put in them; they show thumbnails or your own picture.
 - **Collections:** the Grid shows every game or one collection (the same as the Shelf and the XMB). A collection can have a filter and also any game you add: with **Add games**, from Game options › Organise › Add to a collection…, or in edit mode by bringing a faded game among the collection's. A game is never repeated.
+  - Press **Esc** or **Back** on the controller to return to **All games** from a collection.
 - **Widgets and shortcuts:** clock, last game, play time, picture or GIF, an application or music (album or playlist). The editor shows a preview on the right and lets you change the size; once confirmed, you place the widget wherever you like.
 - **Trailers:** with the presentation on top, the **Trailer** button under the logo plays it inside it (press up from the first row to reach it). On the full grid, from Game options › Videos, in a window.
 - **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).
