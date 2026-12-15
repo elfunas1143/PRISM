@@ -101,6 +101,32 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-title-and-selection-only"))
+            {
+                Look(look => look with { Distribution = GridDistribution.Presentation, ImageMode = GridBackgroundImage.Game });
+                Show("Hollow Knight");
+                await Shot("presentacion-con-logo", () =>
+                {
+                    if (_interfaceBrowser?.FindChild("GridPresentationLogo", true, false) is not TextureRect { Visible: true, Texture: not null }
+                        || _interfaceBrowser.FindChild("GridSelectionTitle", true, false) is not Label { Visible: false })
+                        throw new InvalidOperationException("The Grid presentation must show the logo in place of the title.");
+                });
+
+                ShowSettings(profile);
+                var settings = _settingsView!;
+                var categories = settings.Categories.GetChildren().OfType<UniversalRow>().ToArray();
+                foreach (var row in categories)
+                    row.GrabFocus();
+                await Shot("ajustes-una-categoria", () =>
+                {
+                    if (settings.Category != "SettingsSystem" || categories.SingleOrDefault(row => row.ButtonPressed)?.Name != "SettingsSystem")
+                        throw new InvalidOperationException("Only the last Settings category should remain highlighted.");
+                });
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-widget-images-only"))
             {
                 string data = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;

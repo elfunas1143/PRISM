@@ -214,8 +214,8 @@ public partial class ProfilesScreen
     {
         var entry = view.All.First(item => item.Name == category);
         view.Category = category;
-        if (view.Categories.GetNodeOrNull<UniversalRow>(category) is { } categoryRow)
-            categoryRow.SetPressedNoSignal(true);
+        foreach (var row in view.Categories.GetChildren().OfType<UniversalRow>())
+            row.SetPressedNoSignal(row.Name == category);
         view.Title.Text = entry.Title;
         view.Caption.Text = entry.Description;
         foreach (Node child in view.Options.GetChildren())

@@ -167,8 +167,10 @@ public partial class ProfilesScreen
         void ShowTab(string key)
         {
             foreach (var (name, page) in pageByKey)
+            {
                 page.Visible = name == key;
-            tabByKey[key].SetPressedNoSignal(true);
+                tabByKey[name].SetPressedNoSignal(name == key);
+            }
             scroll.ScrollVertical = 0;
         }
         _detailsSelectTab = ShowTab;

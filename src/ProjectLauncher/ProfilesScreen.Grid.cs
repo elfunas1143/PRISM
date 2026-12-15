@@ -276,7 +276,7 @@ public partial class ProfilesScreen
                 float height = Mathf.Round(size.Y * appearance.PresentationHeight / 100f);
                 hero.Position = Vector2.Zero;
                 hero.Size = new Vector2(size.X, height + 40 * unit);
-                // Logo, name and details on the left, aligned with the grid's first column.
+                // The logo or title sits above the details, aligned with the grid's first column.
                 float width = Mathf.Min(size.X * 0.46f, 980 * unit);
                 logo.CustomMinimumSize = new Vector2(width * 0.82f, Mathf.Clamp(height * 0.42f, 40, 320 * unit));
                 title.AddThemeFontSizeOverride("font_size", (int)Mathf.Clamp(Mathf.Max(text * 1.6f, 44 * unit), 18, 120));
@@ -388,9 +388,17 @@ public partial class ProfilesScreen
         GameEntry? pending = null;
         GridFolder? pendingFolder = null;
         int lastSlot = -1;
+        void ShowPresentationLogo(Texture2D? texture)
+        {
+            logo.Texture = texture;
+            logo.Visible = texture is not null;
+            title.Visible = texture is null;
+        }
+
         void ShowSelection(int slot)
         {
             lastSlot = slot;
+            long? previousGame = pending?.Id;
             pending = null;
             pendingFolder = null;
             chips.GetChildren().ToList().ForEach(child =>
@@ -420,6 +428,8 @@ public partial class ProfilesScreen
                 title.Text = T("Hueco libre", "Empty cell");
                 caption.Text = surface.Holding is null ? "" : T("Confirma para mover aquí", "Confirm to move it here");
             }
+            if (presentationShown && previousGame != pending?.Id)
+                ShowPresentationLogo(null);
             // Screen readers name the selected cell.
             surface.AccessibilityName = caption.Text.Length > 0 ? $"{title.Text}, {caption.Text}" : title.Text;
             if (!presentationShown)
@@ -484,20 +494,18 @@ public partial class ProfilesScreen
                             hero.Show(texture);
                     });
                 }
-                RequestGameArt(profile, game.Id, [ResourceKind.Logo], 1024, (texture, _) =>
-                {
-                    if (!IsInstanceValid(logo) || pending?.Id != game.Id)
-                        return;
-                    logo.Texture = texture;
-                    logo.Visible = texture is not null && presentationShown;
-                    Arrange();
-                });
+                if (presentationShown)
+                    RequestGameArt(profile, game.Id, [ResourceKind.Logo], 1024, (texture, _) =>
+                    {
+                        if (!IsInstanceValid(logo) || !logo.IsInsideTree() || pending?.Id != game.Id)
+                            return;
+                        ShowPresentationLogo(texture);
+                        Arrange();
+                    });
             }
             else
             {
                 hero.Show(null);
-                logo.Texture = null;
-                logo.Visible = false;
                 if (appearance.ImageMode == GridBackgroundImage.Game)
                     backdrop.Show(null);
                 if (pendingFolder is { } shownFolder && GamesOf(shownFolder).FirstOrDefault() is { } firstGame)
@@ -523,7 +531,10 @@ public partial class ProfilesScreen
             if (index < expandedGames.Count)
             {
                 var game = expandedGames[index];
+                if (presentationShown && pending?.Id != game.Id)
+                    ShowPresentationLogo(null);
                 title.Text = game.Title;
+                surface.AccessibilityName = $"{game.Title}, {game.Platform}";
                 pending = game;
                 pendingFolder = null;
                 chips.GetChildren().ToList().ForEach(child =>

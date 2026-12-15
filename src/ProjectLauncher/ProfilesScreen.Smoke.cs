@@ -183,6 +183,15 @@ public partial class ProfilesScreen
                 "confirming a game opens its details with the 3D box");
             var playButton = FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "PlayGame");
             Require(playButton.HasFocus() && playButton.Text is "Jugar" or "Play", "the game details open with Play focused");
+            var detailsTabs = FindChildrenIn<Button>(SmokeScreen).Where(button => button.Name.ToString().StartsWith("DetailsTab")).ToArray();
+            detailsTabs[0].GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            Require(detailsTabs[1].HasFocus() && detailsTabs.Where(tab => tab.ButtonPressed).SequenceEqual([detailsTabs[1]]),
+                "moving to the metadata tab releases the previous game details tab");
+            await Tap(JoyButton.DpadLeft);
+            Require(detailsTabs[0].HasFocus() && detailsTabs.Where(tab => tab.ButtonPressed).SequenceEqual([detailsTabs[0]]),
+                "returning to General leaves only General selected");
+            playButton.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             var launchStatus = FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "LaunchStatus");
             Require(launchStatus.Text.Contains("programa de Windows") || launchStatus.Text.Contains("Windows program"),
@@ -1505,6 +1514,7 @@ public partial class ProfilesScreen
             string droppedTitle = _database.Library.ListAll(profile.Id).Single(game => game.Id == dropped).Title;
             Require(tiles.FolderExpanded && tiles.FocusedBand == 0 && FindChildrenIn<Control>(tiles).Any(control => control.Name == "GridFolderBand" && control.Visible)
                 && GridTitle() == droppedTitle, "an inline folder expands inside the grid with its first game selected");
+            Require(tiles.AccessibilityName.Contains(droppedTitle), "an expanded folder announces the selected game to screen readers");
             Require(FrontInterface()!.SelectedGame()?.Id == dropped, "the shortcuts act on the game selected inside the expanded folder");
             await Tap((JoyButton)_controls.Back);
             Require(!tiles.FolderExpanded && tiles.FolderAt(tiles.FocusedSlot ?? -1) == manual.Id, "Back collapses the folder and selects it again");
@@ -1840,6 +1850,21 @@ public partial class ProfilesScreen
             _database.Resources.Import(pictured.Id, ResourceKind.Icon, Png("icon.png", new Color("e0503c"), 256, 256));
             _database.Resources.Import(logoOnly.Id, ResourceKind.Logo, Png("logo.png", new Color("ffffff"), 400, 160, transparent: true));
             _library.SavePersonalDetails(profile.Id, bare.Id, new PersonalGameDetails(Favorite: true, Status: GameStatus.Completed));
+            var preferences = _database.Collections.GetGridPreferences(profile.Id);
+            _database.Collections.SaveGridPreferences(profile.Id, preferences with
+            {
+                Appearance = preferences.Appearance with { Distribution = GridDistribution.Presentation }
+            });
+            ShowGrid(profile, -1, logoOnly.Id);
+            var presentationLogo = (TextureRect)GridNode("GridPresentationLogo");
+            var presentationTitle = (Label)GridNode("GridSelectionTitle");
+            await Until(() => presentationLogo.Visible && presentationLogo.Texture is not null, "the current game's logo loads in the presentation");
+            Require(!presentationTitle.Visible && GridTiles().AccessibilityName.Contains(logoOnly.Title),
+                "the logo replaces the visible title and the game remains named for screen readers");
+            GridTiles().FocusSlot(GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game && tile.Id == bare.Id));
+            Require(!presentationLogo.Visible && presentationTitle.Visible && presentationTitle.Text == bare.Title,
+                "moving to a game without a logo restores its title immediately");
+            _database.Collections.SaveGridPreferences(profile.Id, preferences);
             ShowGrid(profile, -1, pictured.Id);
             await Frame();
             GridTile? Tile(long game) => GridTiles().TileNode(GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game && tile.Id == game));
@@ -7128,6 +7153,8 @@ public partial class ProfilesScreen
                     await Tap(JoyButton.DpadDown);
                 await Until(() => GetViewport().GuiGetFocusOwner()?.Name == expected[index] && _settingsView!.Category == expected[index], $"down selects {expected[index]}");
                 await Frame();
+                Require(SettingsRows("categories").Where(row => row.ButtonPressed).Select(row => row.Name.ToString()).SequenceEqual([expected[index]]),
+                    $"only the current Settings category {expected[index]} remains selected");
                 var options = SettingsRows("options").Where(row => !row.IsQueuedForDeletion()).ToArray();
                 Require(options.Length > 0 && options.All(row => !string.IsNullOrWhiteSpace(row.Description)) && Stacked(options)
                     && _settingsView!.Title.Text == SettingsRows("categories")[index].Title, $"{expected[index]} shows its options, each with a description");
