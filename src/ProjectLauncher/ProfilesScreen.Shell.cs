@@ -350,6 +350,13 @@ public partial class ProfilesScreen
             if (MiniPlayerShown)
                 hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), EnterMiniPlayer));
             hints.Add(new(HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => OpenSearch(context)));
+            if (context.Type == LauncherInterface.Grid && _gridHoldStart is { } editGrid
+                && (controller ? context.Surface.HasFocus() : GridEditKeyAvailable))
+            {
+                string menuButton = HintKey(ShortcutAction.Universal);
+                string editKey = controller ? T($"Mantén {menuButton}", $"Hold {menuButton}") : LauncherInput.KeyName(GridEditKey);
+                hints.Add(new(editKey, T("Modo edición", "Edit mode"), editGrid));
+            }
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () => ShowUniversalMenu(context.Profile, context.Surface)));
             return hints;
         }

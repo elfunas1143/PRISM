@@ -131,6 +131,32 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-widget-placement-only"))
+            {
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Presentation, PresentationHeight = 44,
+                    Background = GridBackgroundKind.Gradient, Color = "9c586f", Color2 = "305c9e" }, GridTileSize.Medium, GridNavigation.Pages);
+                long widget = layouts.CreateWidget(profile.Id, GridWidgetKind.Image, Path.Combine(art, "753640", "hero.jpg"), [null], 0);
+                layouts.ResizeWidget(profile.Id, widget, 3, 2);
+                Show("Hades");
+                SetInputKind(InputKind.Controller);
+                await Shot("controller-edit-hint");
+
+                _gridEditing = true;
+                ShowGrid(profile, slot: 0);
+                await Settle(8);
+                var surface = _gridSurface!;
+                surface.Lift(0);
+                surface.SelectPage(1);
+                await Shot("large-widget-next-page", () =>
+                {
+                    if (surface.Page != 1 || surface.TileNode(0) is not { Held: true } held || !surface.GetGlobalRect().Encloses(held.GetGlobalRect()))
+                        throw new InvalidOperationException("The large widget is not fully visible on the next page.");
+                });
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             // 1–3: the presentation on top and the full grid.
             Look(_ => GridAppearance.Default, GridTileSize.Medium, GridNavigation.Horizontal);
             Show("Hades");

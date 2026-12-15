@@ -476,6 +476,7 @@ public partial class ProfilesScreen
             await CheckGridPagination();
             await CheckGridCollection();
             await CheckGridLayout();
+            await CheckPagedWidgetFootprint();
             await CheckGridPanel();
             await CheckGridFolders();
             await CheckGridWidgets();
@@ -1337,6 +1338,13 @@ public partial class ProfilesScreen
             tiles.FocusSlot(2);
             await Tap(JoyButton.DpadLeft);
             Require(tiles.FocusedSlot == 0, "outside the editor the selection skips the gap");
+            string editHint = T("Modo edición", "Edit mode");
+            string holdHint = T("Mantén", "Hold");
+            Require(HintText.Contains($"{holdHint} {HintKey(ShortcutAction.Universal)} {editHint}", StringComparison.Ordinal),
+                "the Grid footer shows the assigned hold button for edit mode when using the controller");
+            await PressKey(Key.Shift);
+            Require(HintText.Contains($"F4 {editHint}", StringComparison.Ordinal) && !HintText.Contains(holdHint, StringComparison.Ordinal),
+                "using the keyboard shows F4 in the Grid footer");
 
             // Holding the universal button on the Grid enters edit mode; a short press still opens the menu.
             var universal = LauncherInput.Button(ShortcutAction.Universal);
@@ -1510,6 +1518,45 @@ public partial class ProfilesScreen
             layouts.Reset(profile.Id);
             ShowGrid(profile);
             await Frame();
+        }
+
+        async Task CheckPagedWidgetFootprint()
+        {
+            var surface = new GridSurface { Size = new Vector2(880, 535), ReduceMotion = true };
+            GetTree().Root.AddChild(surface);
+            try
+            {
+                var slots = new GridSurface.Tile?[16];
+                slots[0] = new GridSurface.Tile(1, "Widget", Widget: true, Width: 3, Height: 2);
+                slots[12] = new GridSurface.Tile(2, "Blocks the first destination");
+                surface.Configure(slots, GridNavigation.Pages, GridTileSize.Medium, editing: true);
+                surface.GrabFocus();
+                surface.Lift(0);
+                await Frame();
+                Require(surface.Rows == 2 && surface.Columns == 4, "the placement fixture has two rows and four columns per page");
+                await Tap(JoyButton.DpadRight);
+                Require(surface.Page == 1 && surface.SelectedCell == 9 && surface.Holding == 0,
+                    "the next page skips an empty anchor with a game under the widget footprint");
+                await Tap(JoyButton.DpadDown);
+                await Tap(JoyButton.DpadUp);
+                Require(surface.SelectedCell == 9 && surface.TileNode(0) is { Held: true } held && surface.GetGlobalRect().Encloses(held.GetGlobalRect()),
+                    "a two-row widget stays fully visible and cannot move to the lower row of a two-row page");
+                await Tap(JoyButton.DpadRight);
+                Require(surface.Page == 2 && surface.SelectedCell == 16, "the widget skips the right edge and reaches the blank page");
+                await Tap(JoyButton.DpadLeft);
+                Require(surface.Page == 1 && surface.SelectedCell == 9, "returning from the right skips anchors that cross the page edge");
+                int? dropped = null;
+                surface.MoveRequested += (_, cell) => dropped = cell;
+                await Tap((JoyButton)_controls.Confirm);
+                Require(dropped == 9 && surface.PlacementAfterMove(0, 9)?.Any(cell => cell.Slot == 0 && cell.Cell == 9) == true,
+                    "the destination shown while carrying is also valid when dropping the widget");
+            }
+            finally
+            {
+                surface.QueueFree();
+                await Frame();
+                GridTiles().GrabFocus();
+            }
         }
 
         async Task CheckGridWidgets()

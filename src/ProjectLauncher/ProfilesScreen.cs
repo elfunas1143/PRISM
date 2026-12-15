@@ -45,7 +45,7 @@ public partial class ProfilesScreen : CenterContainer
         if (_windowLayer.Count > 0)
             return;
         if (input is InputEventKey { Pressed: true, Echo: false } key && LauncherInput.ShortcutKey(key) == (long)GridEditKey
-            && !LauncherInput.IsShortcutKey(input) && FrontInterface() is { Type: LauncherInterface.Grid }
+            && GridEditKeyAvailable && FrontInterface() is { Type: LauncherInterface.Grid }
             && !MiniPlayerFocused && !_gridEditing && _gridHoldStart is { } editGrid)
         {
             GetViewport().SetInputAsHandled();

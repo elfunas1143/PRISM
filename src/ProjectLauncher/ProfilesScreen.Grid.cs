@@ -11,6 +11,7 @@ public partial class ProfilesScreen
 {
     private bool _gridEditing;
     private const Key GridEditKey = Key.F4;
+    private static bool GridEditKeyAvailable => LauncherInput.Shortcuts.Values.All(shortcut => shortcut.Key != (long)GridEditKey);
     /// <summary>A widget just made in the widget editor, lifted on the next Grid so it can be placed (2026-12-15).</summary>
     private long _gridLiftWidget;
     /// <summary>Opens the widget editor from the Grid on screen (the panel's «Añadir widget» after it closes).</summary>

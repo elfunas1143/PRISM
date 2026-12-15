@@ -83,7 +83,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - Gaps you leave are kept.
   - Game options (Y / O) opens the edit-mode menu: Add widget, New folder, New collection, insert or remove gaps, edit or remove a widget, take out of the folder, Reset layout and Finish editing.
   - Back drops what you carry and, again, ends editing.
-  - You can turn pages while carrying an item. Entering or leaving edit mode on a widget keeps it selected.
+  - You can turn pages while carrying an item. When carrying a large widget, the selection skips positions where the whole widget will not fit. Entering or leaving edit mode on a widget keeps it selected.
+  - The Grid footer shows **F4** or the button to hold when using a controller.
 - **Folders:** hold the games you put in them; they show thumbnails or your own picture.
   - In a folder window, press **Take out of the folder** and choose a game marked with a red cross. It goes to the first slot in the Grid. Press **Back** when done.
 - **Collections:** the Grid shows every game or one collection (the same as the Shelf and the XMB). A collection can have a filter and also any game you add: with **Add games**, from Game options › Organise › Add to a collection…, or in edit mode by bringing a faded game among the collection's. A game is never repeated.
