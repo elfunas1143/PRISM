@@ -142,11 +142,6 @@ public partial class ProfilesScreen
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (_shortcutCapture == null && DesignInput(input))
-        {
-            GetViewport().SetInputAsHandled();
-            return;
-        }
         CaptureShortcut(input);
         // Tab opens the universal menu, but the interface would take it first to move the focus: with no window open,
         // a shortcut on a focus key acts here, before the focus moves. Inside windows Tab keeps moving the focus.
@@ -217,7 +212,6 @@ public partial class ProfilesScreen
 
     public override void _Process(double delta)
     {
-        PollDesign(delta);
         RepeatHeldDirection(delta);
         PollHints(delta);
         PollMiniPlayer(delta);

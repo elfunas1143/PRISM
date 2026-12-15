@@ -43,7 +43,6 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | Sistema | Archivos |
 | --- | --- |
 | Raíz, arranque, atajos globales | `ProfilesScreen.cs` (`_UnhandledInput`, `_Ready`), `Main.cs`, `ProfilesScreen.Shell.cs` |
-| Edición directa | `ProfilesScreen.Design.cs` coordina la entrada, las herramientas y la vista previa. `ProfilesScreen.DesignGrid.cs`, `ProfilesScreen.DesignShelf.cs` y `ProfilesScreen.DesignXmb.cs` aplican ajustes por interfaz. `InterfaceDesign.cs` contiene las propiedades, la escritura atómica y el historial. `DesignGrid.cs` ordena las celdas por identificador. Los ajustes se superponen a las preferencias en `designs/<perfil>/<interfaz>/current.json` y las copias se guardan en `saved/`. |
 | Capa de ventanas (orden, foco, entrada) | `WindowLayer.cs` |
 | Estilo universal | `LauncherStyles.cs` (`UniversalTheme`, `StyleScope`), `UniversalKit.cs` (iconos SVG, fondo desenfocado, selección), `UniversalRow.cs`, `UniversalChart.cs`, `ProfilesScreen.UniversalPage.cs` (páginas a toda la ventana) |
 | Ventanas universales | `ProfilesScreen.PreferenceDialogs.cs` (`CreateUniversalWindow`, `OpenFullScreenWindow`, `_windowBack`), `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`) |

@@ -68,16 +68,6 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 
 In all three interfaces, **Confirm** starts the selected game, **Game options** (Y / O) opens its details, resources and settings, **Inspect** (X / I) shows its box in 3D and **Search** (View / Ctrl+F) opens the search over the interface: games, music and applications with their pictures. Choosing a game returns to the interface with that game selected; Back leaves it as it was.
 
-### Editing the interface
-
-Press **F4**, hold the controller's **Options** button or click the pencil beside **Edit**. You can also use the interface options menu. Tap F4 or Options again to switch between the tools and the scene. Scroll for additional tools on smaller displays.
-
-- Use − and + to adjust a value. Press its name to reset it. Advanced options include textures and additional controls.
-- In **Grid**, choose **Organize**, enter the scene and drag a tile or press Confirm to pick it up and again to drop it. Back cancels a move. Use the music shortcut to mark several items. Hold one game over another and drop it to group them. Free placement uses the complete library. Icon sizes affect gaps and page capacity.
-- In **Shelf** and **XMB**, choose **Move** and use the arrows or mouse wheel. Confirm places the item and Back cancels. Explore the room using arrows, Q/E or the shoulder buttons and drag to rotate the camera.
-- Hold **Inspect** to compare. Use **Undo** and **Redo** or Ctrl+Z and Ctrl+Y. Press a key to leave the clean preview.
-- **Save** keeps changes for this profile. **Discard** restores the initial design. **My designs** lets you save named copies, load them and import or export JSON settings. External images must remain at their original paths and game IDs refer to your local library.
-
 ### Grid
 
 - **Browsing:** square icons, with the selection shown by a glowing outline. Hold a direction to move fast. The top shows the selected game (picture, logo and details) or, on the full grid, its name in a pill.

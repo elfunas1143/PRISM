@@ -18,7 +18,7 @@ public partial class ProfilesScreen
 
     private string FolderCaption(LauncherProfile profile, GridFolder folder)
     {
-        int count = DesignFolderGames(profile.Id, folder).Count;
+        int count = _database.GridLayouts.FolderGames(profile.Id, folder).Count;
         return folder.Automatic
             ? T($"Carpeta automática · {count} juegos · {CollectionSummary(folder.Filter!)}", $"Automatic folder · {count} games · {CollectionSummary(folder.Filter!)}")
             : T($"Carpeta · {count} juegos", $"Folder · {count} games");
@@ -144,7 +144,7 @@ public partial class ProfilesScreen
             return;
         }
         var preferences = _database.Collections.GetGridPreferences(profile.Id);
-        var games = DesignFolderGames(profile.Id, folder);
+        var games = _database.GridLayouts.FolderGames(profile.Id, folder);
         var (dialog, body, close, cancel) = CreatePreferencesDialog("GridFolderView", folder.Name, opener);
         close.Text = T("Cerrar", "Close");
         cancel.Hide();
@@ -168,9 +168,6 @@ public partial class ProfilesScreen
             IconScale = Mathf.Clamp(viewport.Y / 1080f, 0.55f, 2.4f) * 0.8f, TileFont = GridFont(), ReduceMotion = profile.Settings.Display.ReduceMotion,
             Indicators = appearance.Indicators, Sounds = appearance.Sounds && _controls.Sounds ? GridServices().Sounds : null
         };
-        var styleKey="tile.f"+folder.Id+".";
-        if(_design.ContainsKey(styleKey+"columns"))surface.ColumnsOverride=_design.Number(styleKey+"columns",2,1,4);
-        if(_design.On(styleKey+"animation"))surface.ReduceMotion=true;
         frame.AddChild(surface);
         body.AddChild(frame);
         if (games.Count == 0)
@@ -215,7 +212,7 @@ public partial class ProfilesScreen
             {
                 if (surface.GameAt(lastSlot) is not { } id)
                     return;
-                TakeOutOfDesignFolder(folder.Id,id);
+                _database.GridLayouts.RemoveFromFolder(folder.Id, id);
                 dialog.Hide();
                 OpenGridFolder(profile, folder, opener);
             };

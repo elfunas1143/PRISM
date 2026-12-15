@@ -58,36 +58,15 @@ public partial class ProfilesScreen
         var preferences = preview || profile is null
             ? new GridPreferences(GameFilter.All)
             : _database.Collections.GetGridPreferences(profile.Id);
-        var design = preview ? new InterfaceDesign() : _design;
-        if(!preview && Designing)
-        {
-            preferences=preferences with {Collection=GameFilter.All};
-            folder=0;
-        }
         var appearance = preferences.Appearance;
-        if(design.Count>0)
-        {
-            preferences=preferences with { Navigation=(GridNavigation)design.Number("grid.mode",(int)preferences.Navigation,0,2),
-                TileSize=GridTileSizes.Ordered[design.Number("grid.size",Array.IndexOf(GridTileSizes.Ordered,preferences.TileSize),0,4)] };
-            appearance=appearance with {
-                Distribution=design.On("hero.full",appearance.Distribution==GridDistribution.Full)?GridDistribution.Full:GridDistribution.Presentation,
-                PresentationHeight=design.Number("hero.height",appearance.PresentationHeight,25,65),
-                Background=(GridBackgroundKind)design.Number("bg.kind",(int)appearance.Background,0,3),
-                Color=Tint("bg.first",appearance.Color).ToHtml(false),Color2=Tint("bg.last",appearance.Color2).ToHtml(false),
-                Dots=design.On("bg.dots",appearance.Dots),Indicators=design.On("grid.indicators",appearance.Indicators)};
-        }
         bool reduce = profile?.Settings.Display.ReduceMotion ?? _display.ReduceMotion;
         bool highContrast = profile?.Settings.Display.HighContrast ?? false;
         sounds.Enabled = !preview && appearance.Sounds && _controls.Sounds;
         IReadOnlyList<GridFolder> folders = preview || profile is null ? [] : _database.GridLayouts.Folders(profile.Id);
-        if(!preview)
-            folders=folders.Concat(design.ListOf("folders").Distinct().Where(id=>long.TryParse(id,out var n)&&n<0)
-                .Select(id=>new GridFolder(long.Parse(id),design.Text("label.f"+id),null,GridFolderOpen.Inline)))
-                .Select(f=>f with {Open=(GridFolderOpen)design.Number("tile.f"+f.Id+".open",(int)f.Open,0,2)}).ToArray();
         var openFolder = folders.FirstOrDefault(item => item.Id == folder);
         IReadOnlyList<GameEntry> matching = preview || profile is null
             ? _library.ListPage().Entries
-            : openFolder is not null ? DesignFolderGames(profile.Id, openFolder)
+            : openFolder is not null ? _database.GridLayouts.FolderGames(profile.Id, openFolder)
             : _database.Collections.List(profile.Id, preferences.Collection);
         bool filtered = !preferences.Collection.IsEmpty && openFolder is null;
         bool samples = preview && matching.Count == 0;
@@ -100,17 +79,9 @@ public partial class ProfilesScreen
         bool freeLayout = !preview && profile is not null && !filtered && openFolder is null;
         if (!freeLayout)
             _gridEditing = false;
-        bool editing = freeLayout && _gridEditing && !_cleanPreview && !_comparing;
+        bool editing = freeLayout && _gridEditing;
         IReadOnlyList<GridItem?> arrangement = freeLayout ? _database.GridLayouts.Arrange(profile!.Id, games) : games.Select(GridItem.Of).ToArray();
-        if(freeLayout && design.Count>0)
-        {
-            var destinations=folders.Where(f=>!f.Automatic).Select(f=>"f"+f.Id).ToHashSet();
-            var source=arrangement.Select(item=>item?.Game is {} g && destinations.Contains(design.Text("folder.g"+g.Id))?null:item)
-                .Concat(folders.Where(f=>f.Id<0).Select(GridItem.Of)).Concat(ExtraWidgets().Select(GridItem.Of)).ToArray();
-            arrangement=DesignGrid.Arrange(design,source);
-        }
-        if(!preview)_designCells=arrangement;
-        var manualFolders = folders.Where(item => item.Id>0 && !item.Automatic).ToArray();
+        var manualFolders = folders.Where(item => !item.Automatic).ToArray();
         var icons = preview || profile is null ? new Dictionary<long, GridGameIcon>() : _database.GridLayouts.GameIcons(profile.Id);
         bool hasItems = arrangement.Any(item => item is not null);
         bool presentationShown = appearance.Distribution == GridDistribution.Presentation;
@@ -127,7 +98,7 @@ public partial class ProfilesScreen
             backdrop.Appearance = appearance with { Background = GridBackgroundKind.Solid, Color = "000000", Color2 = "000000", Dots = false };
         var ink = dark ? Colors.White : new Color("26304a");
         var inkSoft = dark ? new Color(1, 1, 1, 0.72f) : new Color("5d6782");
-        if (appearance.Background == GridBackgroundKind.Image && appearance.BackgroundImage is { } custom && !design.ContainsKey("bg.image"))
+        if (appearance.Background == GridBackgroundKind.Image && appearance.BackgroundImage is { } custom)
             art.Request("media:" + custom, () => LoadGridMediaImage(custom, 2560), texture =>
             {
                 if (IsInstanceValid(backdrop))
@@ -146,11 +117,7 @@ public partial class ProfilesScreen
             Name = "GridPresentationLogo", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             Visible = false, MouseFilter = MouseFilterEnum.Ignore
         };
-        var logoSlot=new Control {MouseFilter=MouseFilterEnum.Ignore};
-        details.AddChild(logoSlot);
-        logoSlot.AddChild(logo);
-        logo.VisibilityChanged+=()=>logoSlot.Visible=logo.Visible;
-        logoSlot.Visible=false;
+        details.AddChild(logo);
         var title = new Label { Name = "GridSelectionTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2,
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
         title.AddThemeFontOverride("font", font);
@@ -215,7 +182,7 @@ public partial class ProfilesScreen
         };
         editHint.AddThemeColorOverride("font_color", Colors.White);
         editPill.AddChild(editHint);
-        editPill.Visible = editing && !Designing;
+        editPill.Visible = editing;
         root.AddChild(editPill);
         var empty = new Label
         {
@@ -263,15 +230,6 @@ public partial class ProfilesScreen
                 title.AddThemeFontSizeOverride("font_size", (int)Mathf.Clamp(Mathf.Max(text * 1.6f, 44 * unit), 18, 120));
                 details.Position = new Vector2(margin, Mathf.Max(70 * unit, height * 0.16f));
                 details.Size = new Vector2(width, height - details.Position.Y - 12 * unit);
-                if(design.ContainsKey("hero.details.x"))details.Position=details.Position with { X=size.X*design.Scale("hero.details.x") };
-                if(design.ContainsKey("hero.details.y"))details.Position=details.Position with { Y=height*design.Scale("hero.details.y") };
-                details.Scale=Vector2.One*design.Scale("hero.details.size");
-                details.Modulate=Colors.White with { A=design.On("hero.details.hide")?0:1 };
-                logoSlot.CustomMinimumSize=logo.CustomMinimumSize;
-                logo.Size=logo.CustomMinimumSize;
-                logo.Position=new Vector2(size.X*design.Scale("hero.logo.x",0),height*design.Scale("hero.logo.y",0));
-                logo.Scale=Vector2.One*design.Scale("hero.logo.size");
-                logo.SelfModulate=Colors.White with {A=design.On("hero.logo.hide")?0:1};
                 details.AddThemeConstantOverride("separation", (int)(10 * unit));
                 foreach (var chip in chips.GetChildren().OfType<Control>())
                     chip.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
@@ -331,7 +289,7 @@ public partial class ProfilesScreen
         IReadOnlyList<GameEntry> GamesOf(GridFolder item)
         {
             if (!folderGames.TryGetValue(item.Id, out var list))
-                folderGames[item.Id] = list = profile is null ? [] : DesignFolderGames(profile.Id, item);
+                folderGames[item.Id] = list = profile is null ? [] : _database.GridLayouts.FolderGames(profile.Id, item);
             return list;
         }
         var widgetMedia = new Dictionary<long, (Texture2D[] Frames, float[] Delays)?>();
@@ -343,54 +301,25 @@ public partial class ProfilesScreen
                     BindFolderTile(tile, cellFolder, profile!, GamesOf(cellFolder));
                     break;
                 case GridTileKind.Widget when byWidget.TryGetValue(cell.Id, out var widget):
-                    if(widget.Id<0 && design.Text("app.w"+widget.Id)=="" && design.Text("kind.w"+widget.Id) is not ("0" or "3" or "6"))
-                        DesignWidget(tile,widget,profile!,games);
-                    else BindWidgetTile(tile, widget, profile!, widgetMedia);
+                    BindWidgetTile(tile, widget, profile!, widgetMedia);
                     break;
                 default:
                     if (byId.TryGetValue(cell.Id, out var game))
                         BindGameTile(tile, game, profile, appearance, icons, samples);
                     break;
             }
-            tile.Marked=Designing && _marked.Contains(tile.DesignId);
-            string prefix="tile."+tile.DesignId+".";
-            if(design.ContainsKey(prefix+"fill")){tile.Fill=tile.Fill2=Tint(prefix+"fill","254765");}
-            if(design.ContainsKey(prefix+"end")){tile.Gradient=true;tile.Fill2=Tint(prefix+"end","1d2537");}
-            if(design.On(prefix+"plain")){tile.Picture=tile.LogoBackdrop=null;}
-            if(DesignImage(design.Text(prefix+"cover")) is {} image){tile.Picture=image;tile.Logo=null;}
         };
-        surface.Design=design;
-        if(Designing)surface.MovePreview=MoveCells;
-        surface.PageChanged+=ShowPage;
-        void ShowPage(int index)
-        {
-            if(highContrast)return;
-            string prefix="page."+index+".";
-            if(design.ContainsKey(prefix+"name")){scopePill.Visible=true;scope.Text=design.Text(prefix+"name");}
-            else if(!filtered && openFolder==null)scopePill.Visible=false;
-            if(design.ContainsKey("bg.image") || design.Keys.Any(k=>k.EndsWith(".image",StringComparison.Ordinal)))
-            {
-                var image=DesignImage(design.Text(prefix+"image",appearance.Background==GridBackgroundKind.Image?design.Text("bg.image"):""));
-                backdrop.Appearance=image==null?appearance:appearance with {Background=GridBackgroundKind.Image};
-                backdrop.Show(image);
-            }
-        }
-        if(design.Count>0)ShowPage(0);
         surface.Configure(arrangement.Select(item => item is null ? null
                 : item.Folder is { } cellFolder ? new GridSurface.Tile(cellFolder.Id, cellFolder.Name, Folder: true)
                 : item.Widget is { } widget ? new GridSurface.Tile(widget.Id, WidgetText(profile!, widget), Widget: true,
                     Image: widget.Kind == GridWidgetKind.Image, Width: widget.Width, Height: widget.Height)
-                : new GridSurface.Tile(item.Game!.Id, item.Game.Title)).Select((tile,index)=>{
-                    if(tile==null || design.Count==0)return tile;
-                    string prefix="tile."+DesignGrid.Key(arrangement[index])+".";
-                    return tile with { Width=design.Number(prefix+"w",tile.Width,1,4), Height=design.Number(prefix+"h",tile.Height,1,4) };
-                }).ToArray(),
+                : new GridSurface.Tile(item.Game!.Id, item.Game.Title)).ToArray(),
             preferences.Navigation, preferences.TileSize, editing);
-        var clockTimer = new Godot.Timer { Name = "GridClockTimer", WaitTime = design.ContainsKey("widgets") ? 5 : 15, Autostart = true };
+        var clockTimer = new Godot.Timer { Name = "GridClockTimer", WaitTime = 15, Autostart = true };
         void Tick()
         {
             clock.Text = DateTime.Now.ToString("t", PlayCulture()) + "  ·  " + DateTime.Now.ToString("ddd d MMM", PlayCulture());
-            if (byWidget.Values.Any(widget => widget.Kind == GridWidgetKind.Clock || widget.Id<0))
+            if (byWidget.Values.Any(widget => widget.Kind == GridWidgetKind.Clock))
                 surface.RefreshWidgets();
         }
         clockTimer.Timeout += () =>
@@ -558,19 +487,13 @@ public partial class ProfilesScreen
 
         void OpenFolder(GridFolder item, Control opener)
         {
-            string prefix="tile.f"+item.Id+".";
-            var open = (GridFolderOpen)design.Number(prefix+"open",(int)item.Open,0,2);
+            var open = item.Open;
             if (open == GridFolderOpen.Inline)
             {
                 expanded = item;
                 expandedGames = GamesOf(item);
                 foreach (var game in expandedGames)
                     byId.TryAdd(game.Id, game);
-                if(!reduce && design.ContainsKey(prefix+"animation") && design.Text(prefix+"animation")=="0")
-                {
-                    surface.Modulate=Colors.White with {A=0.35f};
-                    surface.CreateTween().TweenProperty(surface,"modulate:a",1f,0.18);
-                }
                 surface.ExpandFolder(surface.SlotOf(tile => tile.Folder && tile.Id == item.Id),
                     expandedGames.Select(game => new GridSurface.Tile(game.Id, game.Title)).ToArray());
                 return;
@@ -582,7 +505,7 @@ public partial class ProfilesScreen
         // ---- Launching, with the game's logo for a moment ----
         void LaunchFromGrid(GameEntry game)
         {
-            if (Designing || samples || profile is null)
+            if (samples || profile is null)
                 return;
             sounds.Play(GridSounds.Cue.Launch);
             var opener = GetViewport().GuiGetFocusOwner() ?? surface;
@@ -612,7 +535,7 @@ public partial class ProfilesScreen
             initialTile = surface;
             Callable.From(() =>
             {
-                if (!IsInstanceValid(surface) || !surface.IsInsideTree())
+                if (!IsInstanceValid(surface))
                     return;
                 if (page > 0 && selected == 0 && selectedFolder == 0)
                     surface.SelectPage(page);
@@ -620,8 +543,6 @@ public partial class ProfilesScreen
                     surface.Select(initialSlot);
                 if (surface.SelectedSlot is int slot)
                     ShowSelection(slot);
-                if (Designing && !_colourOpen && _tools is { } && !_onCanvas && !_comparing && !_cleanPreview && _section is "tiles" or "pages" or "widgets")
-                    DrawTools();
             }).CallDeferred();
             if (initialSlot >= 0)
             {
@@ -695,7 +616,6 @@ public partial class ProfilesScreen
                 _viewOptions = _interfaceOptions;
             surface.Activated += slot =>
             {
-                if(Designing)return;
                 if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game))
                     LaunchFromGrid(game);
                 else if (surface.FolderAt(slot) is { } folderId && byFolder.TryGetValue(folderId, out var cellFolder))
@@ -710,11 +630,6 @@ public partial class ProfilesScreen
                 long movedWidget = surface.WidgetAt(fromSlot) ?? 0;
                 var (tx, ty) = surface.Plan.CellOf(toCell);
                 int target = surface.Plan.ItemAt(tx, ty);
-                if(Designing)
-                {
-                    MoveDesignCell(fromSlot,toCell,target<0?-1:surface.Plan.Slots[target],surface.LongDrop);
-                    return;
-                }
                 // A game dropped on a manual folder goes inside it.
                 if (moved != 0 && target >= 0 && surface.FolderAt(surface.Plan.Slots[target]) is { } into && byFolder.TryGetValue(into, out var intoFolder)
                     && !intoFolder.Automatic)
@@ -748,22 +663,6 @@ public partial class ProfilesScreen
 
         void ActivateWidget(GridWidget widget)
         {
-            if(widget.Id<0)
-            {
-                if(surface.SelectedSlot is int selectedSlot && surface.TileNode(selectedSlot)?.LinkedGame is {} linked){LaunchFromGrid(linked);return;}
-                if(design.Text("kind.w"+widget.Id)=="13")
-                {
-                    var path=design.Text("directory.w"+widget.Id);
-                    if(Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\") && Directory.Exists(path))OS.ShellOpen(path);
-                    return;
-                }
-                if(design.Text("kind.w"+widget.Id)=="7")
-                {
-                    if(_music.Active)_music.Toggle();else ShowMusicQuickMenu(profile!);
-                    surface.RefreshWidgets();
-                    return;
-                }
-            }
             switch (widget.Kind)
             {
                 case GridWidgetKind.PlayTime:
@@ -810,9 +709,7 @@ public partial class ProfilesScreen
                         });
                         Reopen(SelectedGame());
                     }));
-            if (focusedFolder is {Id:<0} extra)
-                actions.Insert(0,(T("Abrir carpeta","Open folder"),()=>OpenFolder(extra,opener)));
-            if (focusedFolder is {Id:>0})
+            if (focusedFolder is not null)
             {
                 actions.Insert(0, (T("Abrir carpeta", "Open folder"), () => OpenFolder(focusedFolder, opener)));
                 actions.Add((T("Editar carpeta", "Edit folder"), () => ShowGridFolderEditor(profile!, focusedFolder, opener, null, null,
@@ -826,7 +723,7 @@ public partial class ProfilesScreen
                         ShowGrid(profile!);
                     })));
             }
-            if (focusedWidget is {Id:>0})
+            if (focusedWidget is not null)
             {
                 var sizes = GridWidget.Sizes(focusedWidget.Kind);
                 if (sizes.Count > 1)
@@ -850,13 +747,13 @@ public partial class ProfilesScreen
             if (openFolder is { Automatic: false } && focusedGame is not null)
                 organize.Add((T("Sacar de la carpeta", "Take out of the folder"), () =>
                 {
-                    TakeOutOfDesignFolder(openFolder.Id, focusedGame.Id);
+                    _database.GridLayouts.RemoveFromFolder(openFolder.Id, focusedGame.Id);
                     ShowGrid(profile!, -1, 0, folder: openFolder.Id);
                 }));
             if (expanded is { Automatic: false } inline && focusedGame is not null && surface.FolderExpanded)
                 organize.Add((T("Sacar de la carpeta", "Take out of the folder"), () =>
                 {
-                    TakeOutOfDesignFolder(inline.Id, focusedGame.Id);
+                    _database.GridLayouts.RemoveFromFolder(inline.Id, focusedGame.Id);
                     ShowGrid(profile!, -1, focusedGame.Id);
                 }));
             if (openFolder is not null)
@@ -897,7 +794,6 @@ public partial class ProfilesScreen
             else if (freeLayout && hasItems)
                 actions.Add((T("Editar diseño", "Edit layout"), () =>
                 {
-                    if(design.ContainsKey("layout") || design.ContainsKey("folders") || design.ContainsKey("widgets")){BeginDesign();return;}
                     _gridEditing = true;
                     sounds.Play(GridSounds.Cue.Open);
                     long game = SelectedGame();
@@ -912,8 +808,6 @@ public partial class ProfilesScreen
         {
             if (!freeLayout || profile is null)
                 return arrangement;
-            if(design.ContainsKey("widgets") || design.ContainsKey("folders") || design.ContainsKey("layout"))
-                return _database.GridLayouts.Arrange(profile.Id,games);
             var placed = surface.PlacedCells();
             if (placed.All(cell => cell.Slot == cell.Cell))
                 return arrangement;

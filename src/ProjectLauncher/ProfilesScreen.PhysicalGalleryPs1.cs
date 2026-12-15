@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "design")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "design" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -907,28 +907,6 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- 2026-12-14: the screens redesigned as PS5-style pages ----
-                if (set == "design")
-                {
-                    prefix="design";
-                    CloseAllWindows();
-                    foreach(var type in new[]{LauncherInterface.Grid,LauncherInterface.Shelf,LauncherInterface.Xmb})
-                    {
-                        if(type==LauncherInterface.Grid)ShowGrid(profile);
-                        if(type==LauncherInterface.Shelf)ShowShelf(profile);
-                        if(type==LauncherInterface.Xmb)ShowXmb(profile);
-                        await Wait(0.6);
-                        BeginDesign();
-                        if(!Designing)throw new InvalidOperationException("Editor unavailable");
-                        _section=type switch {LauncherInterface.Grid=>"",LauncherInterface.Shelf=>"light",_=>"waves"};
-                        if(type==LauncherInterface.Shelf)ChangeDesign("LED",d=>d["light.led"]="1");
-                        DrawTools();
-                        await Shot(type.ToString(),1.4);
-                        FinishDesign(false);
-                    }
-                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
-                    GetTree().Quit();
-                    return;
-                }
                 if (set == "pages")
                 {
                     prefix = "pages";

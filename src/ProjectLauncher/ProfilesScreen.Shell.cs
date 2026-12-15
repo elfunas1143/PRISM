@@ -56,7 +56,6 @@ public partial class ProfilesScreen
     /// <param name="type">The interface, for its own style; null for a full-window section with the universal style (music).</param>
     private VBoxContainer BeginInterface(LauncherProfile active, string name, LauncherInterface? type, StyleScope? scope = null)
     {
-        if (type is { } target) LoadDesign(active.Id,target);
         _language = active.Settings.Language;
         ApplyAppearance(active.Settings.Display);
         ClearScreen();
@@ -120,10 +119,6 @@ public partial class ProfilesScreen
             FinishMenuClose(menu);
         _interface = null;
         _interfaceOptions = null;
-        _designRows=[];
-        _designRow=null;
-        _designCells=[];
-        _holdEdit=-1;
         _style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
         RenderingServer.SetDefaultClearColor(_display.HighContrast ? Colors.Black : _style.Background);
     }
@@ -328,30 +323,6 @@ public partial class ProfilesScreen
                 hints.Add(new(back, T("Volver", "Back"), LeaveMiniPlayer));
                 return hints;
             }
-            if (Designing)
-            {
-                if (_comparing)
-                    hints.Add(new(back,T("Volver al diseño","Return to design"),()=>{_comparing=false;_pendingPreview=PreviewDesign;}));
-                if (!_comparing && !_cleanPreview)
-                {
-                    if(_moveOrigin>=0)
-                    {
-                        bool horizontal=context.Type==LauncherInterface.Xmb?_moveRow:!_moveRow;
-                        hints.Add(new(horizontal?"← →":"↑ ↓",T("Mover","Move"),null));
-                        hints.Add(new(confirm,T("Colocar","Place"),()=>{_moveOrigin=-1;_onCanvas=false;_pendingPreview=PreviewDesign;}));
-                        hints.Add(new(back,T("Cancelar","Cancel"),()=>{_history!.Select(_moveOrigin);_moveOrigin=-1;_onCanvas=false;_pendingPreview=PreviewDesign;}));
-                        return hints;
-                    }
-                    hints.Add(new(EditHint,_onCanvas?T("Herramientas","Tools"):T("Vista previa","Preview"),()=>{_onCanvas=!_onCanvas;DrawTools();}));
-                    if(_onCanvas && context.Type==LauncherInterface.Grid)
-                        hints.Add(new(HintKey(ShortcutAction.Music),T("Marcar","Mark")+" · "+_marked.Count,null));
-                    if(_onCanvas && context.Type==LauncherInterface.Grid)
-                        hints.Add(new(confirm,T("Tomar / colocar","Pick up / place"),null));
-                    hints.Add(new(HintKey(ShortcutAction.Inspect),T("Comparar","Compare"),()=>{_comparing=true;_pendingPreview=PreviewDesign;}));
-                    hints.Add(new(back,T("Volver","Back"),null));
-                }
-                return hints;
-            }
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));
@@ -361,7 +332,6 @@ public partial class ProfilesScreen
                 hints.Add(new(HintKey(ShortcutAction.ViewOptions), T("Opciones", "Options"), () => options(context.Surface)));
             if (MiniPlayerShown)
                 hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), EnterMiniPlayer));
-            hints.Add(new(EditHint,T("Editar","Edit"),BeginDesign));
             hints.Add(new(HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => OpenSearch(context)));
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () => ShowUniversalMenu(context.Profile, context.Surface)));
             return hints;
@@ -425,16 +395,6 @@ public partial class ProfilesScreen
         }
         item.AddChild(key);
         item.AddChild(text);
-        if(hint.Text is "Editar" or "Edit")
-        {
-            var pencil=new Control {CustomMinimumSize=new Vector2(18,18),MouseFilter=MouseFilterEnum.Ignore};
-            pencil.Draw+=()=>{
-                var center=pencil.Size/2;
-                pencil.DrawLine(center+new Vector2(-4,4),center+new Vector2(6,-6),style.HintKey,4,true);
-                pencil.DrawColoredPolygon([center+new Vector2(-7,7),center+new Vector2(-6,3),center+new Vector2(-3,6)],style.HintKey);
-            };
-            item.AddChild(pencil);
-        }
         if (hint.Run is { } run)
             item.GuiInput += input =>
             {

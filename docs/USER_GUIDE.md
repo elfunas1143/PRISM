@@ -68,16 +68,6 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 
 En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / Ctrl+F) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
 
-### Editar la interfaz
-
-Pulsa **F4**, mantén **Opciones** en el mando o haz clic en el lápiz de **Editar**. También puedes entrar desde las opciones de la interfaz. Vuelve a pulsar F4 o el botón de Opciones para pasar de las herramientas a la escena y volver. En una pantalla pequeña, desplázate por la lista para ver todas las herramientas.
-
-- Elige una sección y usa − y + para ajustar un valor. Pulsa el nombre del valor para restablecerlo. Las opciones avanzadas incluyen texturas y controles adicionales.
-- En **Cuadrícula**, elige **Organizar**, entra en la escena y arrastra una tarjeta o pulsa Confirmar para tomarla y volver a colocarla. Atrás cancela el movimiento. Usa el atajo de música para marcar varias. Mantén una sobre otra y suéltala para agruparlas. El diseño libre se edita sobre la biblioteca completa. Los huecos y el espacio de cada página dependen del tamaño de los iconos.
-- En **Librero** y **XMB**, elige **Mover** y usa las flechas o la rueda del ratón. Confirma para colocar o pulsa Atrás para cancelar. En la cámara de exploración usa las flechas, Q/E o los botones superiores y arrastra con el ratón para girar.
-- Mantén **Inspeccionar** para comparar. Usa **Deshacer** y **Rehacer** o Ctrl+Z y Ctrl+Y. En **Vista limpia**, pulsa una tecla para volver.
-- **Guardar** conserva los cambios para el perfil activo. **Descartar** recupera el diseño inicial. En **Mis diseños** puedes guardar copias con nombre, cargarlas e importar o exportar ajustes JSON. Las imágenes externas deben permanecer en sus rutas y los juegos se identifican por su biblioteca local.
-
 ### Cuadrícula
 
 - **Navegar:** iconos cuadrados con la selección resaltada por un contorno luminoso. Mantén una dirección para avanzar rápido. Arriba se muestra la presentación del juego seleccionado (imagen, logotipo y datos) o, en la cuadrícula completa, su nombre en una píldora.

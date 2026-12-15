@@ -55,15 +55,6 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 - Las opciones de cada interfaz se abren en el menú universal sobre la interfaz a la que afectan (T, D-R12-03).
 - Opciones del contenido comunitario completamente ocultas (U). No eliminar configuraciones funcionales.
 
-## Edición directa de las interfaces (2026-12-15)
-
-F4, mantener Opciones durante 0,55 s o pulsar el lápiz en las indicaciones abre las herramientas. El menú universal conserva «Editar interfaz». Una pulsación breve de Opciones conserva su función. El editor permite cambiar la tecla y sigue la asignación del botón de Opciones. En ventanas compactas las herramientas ocupan un panel. Al seleccionar en la escena se ocultan. Confirmar no inicia juegos mientras se edita.
-
-- Los cambios se previsualizan en la interfaz. Guardar conserva el diseño por perfil e interfaz. Descartar vuelve al estado de entrada. El historial admite deshacer, rehacer y comparación manteniendo Inspeccionar. Las copias con nombre y la exportación JSON se realizan explícitamente. Las rutas de imágenes y los identificadores de biblioteca siguen siendo locales.
-- Cuadrícula. La organización se aplica a la biblioteca completa. El desplazamiento inserta, con alternativa de intercambio, huecos, marcado múltiple, bloqueo y agrupación. Las páginas dependen del tamaño y del espacio visible. Se pueden ajustar los iconos, carpetas, widgets, fondo y presentación superior.
-- Librero. El editor permite mover estantes y juegos, elegir lomo, portada o pila, personalizar habitación, luces, muebles y placas, colocar objetos y explorar con una cámara temporal. El alto contraste conserva la geometría de los LED y omite la iluminación de color.
-- XMB. Categorías y orden personalizables, temas, ondas, partículas, tipografía, reloj, calendario, fondo y visualizadores. La presentación individual hereda de la categoría y esta del diseño general. El movimiento suena por el bus de interfaz aunque estén apagados los sonidos de confirmación y regreso. No hay sección de sonidos de la XMB.
-
 ## Cuadrícula (iiSU y Cocoon Frontend; R3)
 
 - Referencia principal iiSU, complementaria Cocoon. Distribución A: presentación superior de altura ajustable (imagen panorámica, logotipo, nombre, metadatos) + cuadrícula; B: cuadrícula completa con el nombre discreto del seleccionado.

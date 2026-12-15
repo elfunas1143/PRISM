@@ -6,7 +6,7 @@ namespace ProjectLauncher.Core;
 /// </summary>
 /// <param name="Thickness">Along the shelf: the spine width of a box, or the cover width of a booklet.</param>
 /// <param name="Depth">Into the shelf: the cover width of a box, or the thickness of a booklet.</param>
-public sealed record ShelfSlot(GameEntry Game, PhysicalAssignment Assignment, float X, float Thickness, float Height, float Depth, bool FaceOut = false, float Lift = 0, bool Stacked = false)
+public sealed record ShelfSlot(GameEntry Game, PhysicalAssignment Assignment, float X, float Thickness, float Height, float Depth, bool FaceOut = false)
 {
     public float Center => X + Thickness / 2;
 }
@@ -21,7 +21,7 @@ public sealed record ShelfLayout(IReadOnlyList<ShelfLine> Lines, float Width, fl
 {
     public const float Gap = 2, Margin = 40, MinimumWidth = 800, Clearance = 35, MinimumRowHeight = 190, MinimumDepth = 150, BackSpace = 30;
 
-    public static ShelfLayout Build(IReadOnlyList<ShelfRow> rows, IReadOnlyDictionary<long, PhysicalAssignment> assignments, InterfaceDesign? design = null)
+    public static ShelfLayout Build(IReadOnlyList<ShelfRow> rows, IReadOnlyDictionary<long, PhysicalAssignment> assignments)
     {
         var lines = new List<ShelfLine>(rows.Count);
         float tallest = MinimumRowHeight, deepest = MinimumDepth, longest = 0;
@@ -29,29 +29,16 @@ public sealed record ShelfLayout(IReadOnlyList<ShelfLine> Lines, float Width, fl
         {
             var slots = new List<ShelfSlot>(row.Games.Count);
             float x = Margin;
-            float stackHeight = 0, stackStart = 0;
             foreach (var game in row.Games)
             {
                 var assignment = assignments[game.Id];
                 var format = assignment.Format;
-                int pose=design?.Number("pose."+game.Id,0,0,2)??0;
-                bool faceOut = format.Template == PhysicalTemplate.CodeCard || pose==1;
-                float gap=design?.Number("case.gap",2,0,50)??Gap;
-                if(pose==2 && !faceOut)
-                {
-                    if(stackHeight==0 || stackHeight+format.Depth>MinimumRowHeight){stackHeight=0;stackStart=x;}
-                    slots.Add(new ShelfSlot(game,assignment,stackStart,format.Height,format.Depth,format.Width,false,stackHeight,true));
-                    stackHeight+=format.Depth+1;
-                    x=Math.Max(x,stackStart+format.Height+gap);
-                    deepest=Math.Max(deepest,format.Width);
-                    continue;
-                }
-                stackHeight=0;
+                bool faceOut = format.Template == PhysicalTemplate.CodeCard;
                 var slot = faceOut
                     ? new ShelfSlot(game, assignment, x, format.Width, format.Height, format.Depth, true)
                     : new ShelfSlot(game, assignment, x, format.Depth, format.Height, format.Width);
                 slots.Add(slot);
-                x += slot.Thickness + gap;
+                x += slot.Thickness + Gap;
                 tallest = Math.Max(tallest, format.Height);
                 deepest = Math.Max(deepest, slot.Depth);
             }
@@ -59,8 +46,7 @@ public sealed record ShelfLayout(IReadOnlyList<ShelfLine> Lines, float Width, fl
             longest = Math.Max(longest, length);
             lines.Add(new ShelfLine(row, slots, length));
         }
-        return new ShelfLayout(lines, Math.Max(design?.Number("case.width",800,800,5000)??MinimumWidth, longest + 2 * Margin),
-            tallest + (design?.Number("case.clearance",35,10,250)??Clearance), deepest + BackSpace);
+        return new ShelfLayout(lines, Math.Max(MinimumWidth, longest + 2 * Margin), tallest + Clearance, deepest + BackSpace);
     }
 
     /// <summary>The slot under <paramref name="x"/>, or the nearest one within <paramref name="tolerance"/>, or -1.</summary>

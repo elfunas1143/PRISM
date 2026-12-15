@@ -18,51 +18,6 @@ public partial class GridSurface : Control
         public GridTileKind Kind => Folder ? GridTileKind.Folder : Widget ? GridTileKind.Widget : GridTileKind.Game;
     }
 
-    internal int ColumnsOverride {get;set;}
-    internal InterfaceDesign Design { get; set; } = new();
-    internal Func<int,int,string[]>? MovePreview {get;set;}
-    internal bool LongDrop => _hoverTarget>=0 && Time.GetTicksMsec()-_hoverTime>=650;
-    private int _hoverTarget=-1;
-    private ulong _hoverTime, _edgeTime;
-    private readonly ColorRect _origin = new() {Color=new Color(0.4f,0.8f,1,0.28f),Visible=false,MouseFilter=MouseFilterEnum.Ignore};
-    private readonly Dictionary<GridTile,Tween> _slides=[];
-    private static string KeyOf(Tile? tile)=>tile==null?"-":(tile.Folder?"f":tile.Widget?"w":"g")+tile.Id;
-    private void PreviewMove(int target)
-    {
-        if(MovePreview==null || Holding is not int from || target<0)return;
-        if(_hoverTarget==target)return;
-        _hoverTarget=target;
-        _hoverTime=Time.GetTicksMsec();
-        var order=MovePreview(from,target);
-        var map=_slots.OfType<Tile>().ToDictionary(KeyOf);
-        var plan=new GridPlan(order.Select(id=>map.TryGetValue(id,out var t)?(ValueTuple<int,int>?)(t.Width,t.Height):null).ToArray(),
-            _plan.LineLength,_plan.Horizontal,_plan.PageLines);
-        var positions=Enumerable.Range(0,plan.Count).ToDictionary(i=>order[plan.Slots[i]],i=>CellRect(plan.Rects[i]));
-        foreach(var tile in _active.Values.Where(t=>t.Item>=0))
-        {
-            if(!positions.TryGetValue(tile.DesignId,out var rect))continue;
-            if(tile.Slot==from)
-            {
-                _origin.Position=CellRect(_plan.Rects[tile.Item]).Position;_origin.Size=tile.Size;_origin.Visible=true;
-                _content.MoveChild(tile,-1);
-                if(_dragItem>=0)continue;
-            }
-            if(_slides.Remove(tile,out var old))old.Kill();
-            if(ReduceMotion)tile.Position=rect.Position;
-            else
-            {
-                var tween=tile.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-                tween.TweenProperty(tile,"position",rect.Position,0.14);
-                _slides[tile]=tween;
-            }
-        }
-    }
-    private void ClearPreview()
-    {
-        foreach(var tween in _slides.Values)tween.Kill();
-        _slides.Clear();_origin.Visible=false;_hoverTarget=-1;
-    }
-
     private const double RepeatDelay = 0.34;
     private const double RepeatStart = 0.085;
     private const double RepeatFastest = 0.045;
@@ -135,7 +90,7 @@ public partial class GridSurface : Control
     public int TileCount => Plan.Count;
     public IReadOnlyList<string> TileTitles => Enumerable.Range(0, Plan.Count).Select(item => _slots[_plan.Slots[item]]!.Title).ToArray();
     public int Page => _mode != GridNavigation.Pages ? 0 : _item >= 0 && _item < Plan.Count ? _plan.PageOf(_plan.Rects[_item]) : _pageOfCell;
-    public int Pages => _mode == GridNavigation.Pages ? Math.Max(Math.Max(Plan.Pages,Design.Number("pageCount",1,1,100)), Editing ? _plan.Pages + (_plan.Lines % Math.Max(1, _pageLines) == 0 ? 1 : 0) : 1) : 1;
+    public int Pages => _mode == GridNavigation.Pages ? Math.Max(Plan.Pages, Editing ? _plan.Pages + (_plan.Lines % Math.Max(1, _pageLines) == 0 ? 1 : 0) : 1) : 1;
     public int PageTileCount => _mode == GridNavigation.Pages ? Plan.Rects.Count(rect => _plan.PageOf(rect) == Page) : TileCount;
     public int Columns => _mode == GridNavigation.Horizontal ? Math.Max(1, Plan.Lines) : Plan.LineLength;
     public int Rows => _mode == GridNavigation.Horizontal ? Plan.LineLength : _mode == GridNavigation.Pages ? _pageLines : Math.Max(1, Plan.Lines);
@@ -174,7 +129,6 @@ public partial class GridSurface : Control
         MouseFilter = MouseFilterEnum.Stop;
         AddChild(_content);
         _bandBack.Draw += DrawBand;
-        _content.AddChild(_origin);
         _content.AddChild(_bandBack);
         _content.AddChild(_glow);
         Resized += () => _dirty = true;
@@ -237,9 +191,7 @@ public partial class GridSurface : Control
     {
         Relayout();
         int item = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _mode == GridNavigation.Pages && _plan.PageOf(_plan.Rects[index]) == page, -1);
-        if(item<0 && Editing && page>=0 && page<Pages && _mode==GridNavigation.Pages)
-            SetCursor(-1,page*_plan.LineLength*_pageLines,animate:false);
-        else SetCursor(item >= 0 ? item : _plan.Count > 0 ? 0 : -1, -1, animate: false);
+        SetCursor(item >= 0 ? item : _plan.Count > 0 ? 0 : -1, -1, animate: false);
     }
 
     public long? GameAt(int slot) => TileAt(slot) is { Kind: GridTileKind.Game } tile ? tile.Id : null;
@@ -351,7 +303,6 @@ public partial class GridSurface : Control
             return false;
         Holding = null;
         _dragItem = -1;
-        ClearPreview();Sync();
         RefreshHeld();
         Sounds?.Play(GridSounds.Cue.Back);
         return true;
@@ -361,9 +312,8 @@ public partial class GridSurface : Control
     {
         Holding = null;
         RefreshHeld();
-        if (from != to || MovePreview!=null)
+        if (from != to)
             MoveRequested?.Invoke(from, to);
-        ClearPreview();Sync();
     }
 
     /// <summary>Opens a folder inside the grid: its contents appear below it (beside it when scrolling sideways).</summary>
@@ -423,26 +373,6 @@ public partial class GridSurface : Control
             _scroll = Mathf.Abs(_scrollTarget - _scroll) < 0.6f ? _scrollTarget : Mathf.Lerp(_scroll, _scrollTarget, step);
             ApplyScroll();
         }
-        if(_dragItem>=0 && _mode!=GridNavigation.Pages && MovePreview!=null)
-        {
-            Vector2 pos=GetLocalMousePosition();
-            bool across=_mode==GridNavigation.Horizontal;
-            float v=across?pos.X:pos.Y, end=across?Size.X:Size.Y;
-            float speed=v<36?-1:v>end-36?1:0;
-            _scrollTarget=Mathf.Clamp(_scrollTarget+speed*Step*5*(float)delta,0,MaxScroll());
-            if(_active.TryGetValue(_dragItem,out var movingTile))movingTile.Position=pos-_content.Position-movingTile.Size/2;
-        }
-        if(_dragItem>=0 && _mode==GridNavigation.Pages && Time.GetTicksMsec()>_edgeTime)
-        {
-            var pointer=GetLocalMousePosition();
-            int direction=pointer.X<28?-1:pointer.X>Size.X-28?1:0;
-            if(direction!=0 && Page+direction>=0 && Page+direction<Pages)
-            {
-                _edgeTime=Time.GetTicksMsec()+550;
-                SelectPage(Page+direction);
-            }
-            if(_active.TryGetValue(_dragItem,out var moving))moving.Position=pointer-_content.Position-moving.Size/2;
-        }
         RepeatHeld(delta);
     }
 
@@ -461,7 +391,7 @@ public partial class GridSurface : Control
             return;
         _dirty = false;
         float nominal = GridTileSizes.NominalSide(_size) * Mathf.Clamp(IconScale, 0.55f, 2.4f);
-        _gap = Mathf.Round(nominal * Design.Scale("grid.gap",17));
+        _gap = Mathf.Round(nominal * 0.17f);
         float glowRoom = Mathf.Clamp(nominal * 0.1f, 10, 30);
         _pad = new Vector2(Mathf.Round(Mathf.Max(glowRoom + 8, Size.X * 0.035f)), Mathf.Round(glowRoom + 6));
         bool horizontal = _mode == GridNavigation.Horizontal;
@@ -470,7 +400,6 @@ public partial class GridSurface : Control
             _pad.Y += Mathf.Round(Mathf.Max(18, nominal * 0.14f));
         float across = horizontal ? Size.Y - _pad.Y * 2 : Size.X - _pad.X * 2;
         int line = Math.Max(1, (int)((across + _gap) / (nominal + _gap)));
-        if(ColumnsOverride>0 && !horizontal)line=ColumnsOverride;
         _side = Mathf.Max(8, Mathf.Floor((across - _gap * (line - 1)) / line));
         if (horizontal)
             _side = Mathf.Min(_side, nominal * 1.2f);
@@ -640,10 +569,8 @@ public partial class GridSurface : Control
                     if (_plan.ItemAt(x, y) < 0 && view.Intersects(CellRect(new GridRect(x, y, 1, 1))))
                         wanted.Add(-1 - _plan.CellIndex(x, y));
                 }
-        if(Holding is int held && MovePreview!=null && _plan.Slots.ToList().IndexOf(held) is int heldIndex && heldIndex>=0)wanted.Add(heldIndex);
         foreach (var key in _active.Keys.Where(key => !wanted.Contains(key)).ToList())
         {
-            if(_slides.Remove(_active[key],out var slide))slide.Kill();
             Release(_active[key]);
             _active.Remove(key);
         }
@@ -669,7 +596,7 @@ public partial class GridSurface : Control
             }
             var rect = key >= 0 ? CellRect(_plan.Rects[key]) : key <= -1000000 ? BandCellRect(-1000000 - key)
                 : CellRect(new GridRect(_plan.CellOf(-1 - key).X, _plan.CellOf(-1 - key).Y, 1, 1));
-            if ((!_slides.ContainsKey(tile) || Holding==null) && (tile.Position != rect.Position || tile.Size != rect.Size))
+            if (tile.Position != rect.Position || tile.Size != rect.Size)
             {
                 tile.Position = rect.Position;
                 tile.Size = rect.Size;
@@ -768,9 +695,7 @@ public partial class GridSurface : Control
         else if (_cell >= 0)
             EnsureVisibleRect(CellRect(new GridRect(_plan.CellOf(_cell).X, _plan.CellOf(_cell).Y, 1, 1)), !animate);
         Sync();
-        PlaceGlow(animate && Design.Text("grid.motion")!="1");
-        if(Design.Text("grid.motion")=="2" && !ReduceMotion)foreach(var tile in _active.Values){tile.PivotOffset=tile.Size/2;tile.Scale=tile.Item==_item?Vector2.One*1.06f:Vector2.One;}
-        if(Holding!=null)PreviewMove(SelectedCell??-1);
+        PlaceGlow(animate);
         if (changed && HasFocus())
             Announce();
     }
@@ -943,7 +868,6 @@ public partial class GridSurface : Control
         }
         else if (_item >= 0)
         {
-            if(Design.On("lock."+KeyOf(_slots[slot.Value])))return;
             Holding = slot;
             RefreshHeld();
             Sounds?.Play(GridSounds.Cue.Confirm);
@@ -1003,15 +927,11 @@ public partial class GridSurface : Control
             case InputEventMouseMotion motion when _pressAt is { } start && Editing && _dragItem < 0 && _item >= 0
                 && motion.Position.DistanceTo(start) > 8:
                 // Dragging a cell while editing carries it with the pointer.
-                if(Design.On("lock."+KeyOf(_slots[_plan.Slots[_item]])))break;
-                _edgeTime=Time.GetTicksMsec()+400;
                 _dragItem = _item;
                 Holding = _plan.Slots[_item];
                 RefreshHeld();
                 break;
             case InputEventMouseMotion motion when _dragItem >= 0 && _active.TryGetValue(_dragItem, out var dragged):
-                var (hover,empty,_)=HitTest(motion.Position);
-                PreviewMove(hover>=0?CellOfItem(hover):empty);
                 dragged.Position = motion.Position - (_content.Position) - dragged.Size / 2;
                 _content.MoveChild(dragged, -1);
                 break;
@@ -1073,12 +993,6 @@ public partial class GridSurface : Control
                     if (CellRect(new GridRect(_plan.CellOf(cell).X, _plan.CellOf(cell).Y, 1, 1)).HasPoint(point))
                         return (-1, cell, -1);
                 }
-        if(Editing && MovePreview!=null && Holding!=null)
-        {
-            // A drop on the separator inserts at the closest neighbouring anchor.
-            foreach(var key in _active.Keys.Where(k=>k>=0 && k<_plan.Count && k!=_dragItem))
-                if(CellRect(_plan.Rects[key]).Grow(_gap/2+1).HasPoint(point))return(key,-1,-1);
-        }
         return (-1, -1, -1);
     }
 
@@ -1125,11 +1039,10 @@ public partial class GridSurface : Control
         _dirty = true;
         if (item == from || (item < 0 && cell < 0))
         {
-            ClearPreview();RefreshHeld();Relayout();
+            Relayout();
             return;
         }
         MoveRequested?.Invoke(fromSlot, item >= 0 ? CellOfItem(item) : cell);
-        ClearPreview();RefreshHeld();Sync();
     }
 
     // ---- Page dots ----

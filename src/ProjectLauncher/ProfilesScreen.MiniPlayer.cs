@@ -104,7 +104,7 @@ public partial class ProfilesScreen
         if (_miniPlayer is not { } panel || !IsInstanceValid(panel))
             return;
         var context = FrontInterface();
-        bool show = !Designing && context is not null && _music.Active && context.HidesMiniPlayer?.Invoke() != true;
+        bool show = context is not null && _music.Active && context.HidesMiniPlayer?.Invoke() != true;
         if (!show && MiniPlayerFocused)
             LeaveMiniPlayer();
         if (panel.Visible != show)

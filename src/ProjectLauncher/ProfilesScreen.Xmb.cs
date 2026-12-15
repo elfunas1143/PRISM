@@ -55,8 +55,6 @@ public partial class ProfilesScreen
             categories = [new ShelfRow(XmbEmptyGamesKey, T("Juegos", "Games"), null, [])];
         if (!preview && profile is not null)
             categories = [.. categories, .. XmbExtraCategories(profileId, musicAlbums, xmbVideos)];
-        var design = preview ? new InterfaceDesign() : _design;
-        if (!preview) categories = DesignRows(categories,true);
         var logos = preview ? new Dictionary<string, string>() : _database.Shelves.Logos();
         // Where the Music category stands: its top (the folders), a folder's albums or playlists, or their songs.
         long musicFolder = 0, openAlbum = 0, openPlaylist = 0;
@@ -71,23 +69,14 @@ public partial class ProfilesScreen
         surface.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         Label? launchStatus = null;
         var (waveHex, backHex) = XmbThemes.Colors(preferences, DateTime.Now);
-        bool night = DateTime.Now.Hour is < 7 or >= 19;
-        Color waveColor = Color.FromString(design.Text("waves.tint"),new Color(waveHex));
-        waveColor = Color.FromString(design.Text("clock.month"+DateTime.Now.Month),waveColor);
-        if (night) waveColor=Color.FromString(design.Text("clock.tint"),waveColor);
         var waves = new ColorRect { Name = "XmbWaves", MouseFilter = MouseFilterEnum.Ignore };
         using (var shader = new Shader { Code = XmbKit.WavesShader })
         using (var material = new ShaderMaterial { Shader = shader })
         {
-            material.SetShaderParameter("motion", reduceMotion ? 0f : design.Scale("waves.speed"));
-            foreach(var key in new[]{"amplitude","density","spark","radius","drift"})
-                material.SetShaderParameter(key,design.Scale("waves."+key));
-            material.SetShaderParameter("thickness",design.Scale("waves.width"));
-            material.SetShaderParameter("opacity",design.Scale("waves.alpha"));
-            material.SetShaderParameter("count",(float)design.Number("waves.count",3,0,3));
+            material.SetShaderParameter("motion", reduceMotion ? 0f : 1f);
             material.SetShaderParameter("contrast", display.HighContrast ? 1f : 0f);
-            material.SetShaderParameter("brightness", preferences.Brightness / 100f * design.Scale(night?"clock.night":"clock.day"));
-            material.SetShaderParameter("wave", waveColor);
+            material.SetShaderParameter("brightness", preferences.Brightness / 100f);
+            material.SetShaderParameter("wave", new Color("#" + waveHex));
             material.SetShaderParameter("base_color", new Color("#" + backHex));
             waves.Material = material;
         }
@@ -104,13 +93,12 @@ public partial class ProfilesScreen
             custom.Visible = true;
         }
         surface.AddChild(custom);
-        var defaultImage = DesignImage(design.Text("bg.all")) ?? custom.Texture;
         var visualizer = new ColorRect { Name = "XmbVisualizer", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         var visualizerMaterial = new ShaderMaterial();
         using (var shader = new Shader { Code = XmbVisualizerShader })
             visualizerMaterial.Shader = shader;
-        visualizerMaterial.SetShaderParameter("motion", reduceMotion ? 0f : design.Scale("visual.speed"));
-        visualizerMaterial.SetShaderParameter("tint", display.HighContrast ? Colors.Yellow : Color.FromString(design.Text("visual.tint"),waveColor));
+        visualizerMaterial.SetShaderParameter("motion", reduceMotion ? 0f : 1f);
+        visualizerMaterial.SetShaderParameter("tint", display.HighContrast ? Colors.Yellow : new Color("#" + waveHex));
         visualizerMaterial.SetShaderParameter("base_color", display.HighContrast ? Colors.Black : new Color("#" + backHex));
         visualizer.Material = visualizerMaterial;
         surface.AddChild(visualizer);
@@ -379,22 +367,6 @@ public partial class ProfilesScreen
             category = Math.Max(0, holding);
         }
         int current = 0;
-        if (!preview) _designRow = ()=>categories.Count>0?categories[category]:null;
-        var show = new InterfaceDesign();
-        string ClockText() => design.ContainsKey("clock.date") || design.ContainsKey("clock.short")
-            ? DateTime.Now.ToString((design.On("clock.date",true)?"d/M  ":"")+(design.On("clock.short")?"h:mm tt":"HH:mm"))
-            : XmbKit.Clock(DateTime.Now,_language==LauncherLanguage.Spanish);
-        if(!display.HighContrast && design.Keys.Any(k=>k.StartsWith("bar.")))
-        {
-            var family=design.Number("bar.family",0,0,3);
-            var font=family==0?null:new SystemFont {FontNames=[new[]{"","Segoe UI","Georgia","Consolas"}[family]]};
-            foreach(var text in FindChildrenIn<Label>(layer))
-            {
-                if(font!=null)text.AddThemeFontOverride("font",font);
-                if(design.ContainsKey("bar.text"))text.AddThemeColorOverride("font_color",Tint("bar.text","ffffff"));
-                if(design.ContainsKey("bar.shadow"))text.AddThemeColorOverride("font_shadow_color",Tint("bar.shadow","00000099"));
-            }
-        }
         // Where the bar and the column are drawn, easing towards the selection; the selection itself never moves.
         float categoryScroll = category, itemScroll = 0, columnFade = 1, launchZoom = 1;
         var icons = new Dictionary<string, Texture2D?>();
@@ -614,7 +586,7 @@ public partial class ProfilesScreen
             SetVisualizer(musicSettings.Visualizer, save: false);
             UpdatePlayer();
         }
-        clockLabel.Text = ClockText();
+        clockLabel.Text = XmbKit.Clock(DateTime.Now, _language == LauncherLanguage.Spanish);
         return surface;
 
         bool InMusic() => categories.Count > 0 && categories[category].Key == XmbMusicKey;
@@ -788,7 +760,7 @@ public partial class ProfilesScreen
         {
             if (!IsInstanceValid(surface))
                 return;
-            clockLabel.Text = ClockText();
+            clockLabel.Text = XmbKit.Clock(DateTime.Now, _language == LauncherLanguage.Spanish);
             bool active = _music.Active;
             // The player line is the mini player's now; it remains under the PS3 player, where the mini player steps aside.
             nowPlaying.Visible = active && playerShown && InMusic();
@@ -856,12 +828,6 @@ public partial class ProfilesScreen
             if (Math.Abs(index - category) > 1 || reduceMotion)
                 categoryScroll = reduceMotion ? index : index + Math.Sign(category - index) * 0.5f;
             category = index;
-            if (!display.HighContrast)
-            {
-                custom.Texture=DesignImage(design.Text("bg."+categories[index].Key))??defaultImage;
-                custom.Visible=custom.Texture!=null;
-                ((ShaderMaterial)waves.Material).SetShaderParameter("base_color",Color.FromString(design.Text("bg.color."+categories[index].Key),Color.FromString(design.Text("waves.back"),new Color(backHex))));
-            }
             musicFolder = openAlbum = openPlaylist = 0;
             games = categories[category].Games;
             columnFade = reduceMotion ? 1 : 0;
@@ -877,13 +843,6 @@ public partial class ProfilesScreen
             else if (Math.Abs(index - current) > 1)
                 itemScroll = index + Math.Sign(current - index) * 0.5f;
             current = index;
-            show.Clear();
-            if (design.Count>0)
-            {
-                foreach(string prefix in new[]{"show.all.","show."+categories[category].Key+".","show."+(games.Count>0?games[index].Id:0)+"."})
-                    foreach(var pair in design.Where(p=>p.Key.StartsWith(prefix,StringComparison.Ordinal)))
-                        show[pair.Key[prefix.Length..]]=pair.Value;
-            }
             Arrange();
             var game = games.Count > 0 ? games[current] : null;
             art.Visible = false;
@@ -904,7 +863,7 @@ public partial class ProfilesScreen
                 art.Visible = art.Texture is not null;
                 visualizer.Visible = _music.Playing;
                 if (album is not null)
-                    timer.Start(Designing && _section=="show"?0.05:Math.Max(0.05,show.Number("delay",(int)XmbPresentationDelay,0,15)));
+                    timer.Start(XmbPresentationDelay);
                 return;
             }
             visualizer.Visible = false;
@@ -928,7 +887,7 @@ public partial class ProfilesScreen
                 : T($"Colección · {shown.Name}", $"Collection · {shown.Name}");
             // Every new selection starts its own three seconds; the previous presentation never carries over.
             if (game is not null)
-                timer.Start(Designing && _section=="show"?0.05:Math.Max(0.05,show.Number("delay",(int)XmbPresentationDelay,0,15)));
+                timer.Start(XmbPresentationDelay);
         }
 
         // The layout of the bar and the column for the current scroll positions, in proportion to the screen.
@@ -939,9 +898,9 @@ public partial class ProfilesScreen
                 return;
             float scale = Math.Max(1f, Theme.DefaultFontSize / 16f);
             float u = Math.Min(size.Y / 720f, size.X / 1100f);
-            float anchorX = size.X * design.Scale("bar.x",22), barY = size.Y * design.Scale("bar.y",25);
-            float iconSide = 64 * u * design.Scale("bar.icons"), step = Math.Max(iconSide * 1.9f, 136 * u) * design.Scale("bar.horizontal");
-            int Font(float points) => Math.Max(10, (int)Math.Round(points * u * scale * design.Scale("bar.font")));
+            float anchorX = size.X * 0.22f, barY = size.Y * 0.25f;
+            float iconSide = 64 * u, step = Math.Max(iconSide * 1.9f, 136 * u);
+            int Font(float points) => Math.Max(10, (int)Math.Round(points * u * scale));
             // The bar: earlier categories to the left, later ones to the right of the fixed selection.
             for (int slot = 0; slot < categoryButtons.Length; slot++)
                 categoryShown[slot] = -1;
@@ -986,9 +945,9 @@ public partial class ProfilesScreen
             categoryName.Modulate = new Color(1, 1, 1, columnFade);
 
             // The column: the selection just under the bar, the rest below; earlier items fold up above the bar.
-            float selectedY = barY + 128 * u, belowY = selectedY + 112 * u, itemStep = 74 * u * design.Scale("bar.vertical"), aboveY = barY - 100 * u;
-            var big = new Vector2(168, 92) * u * launchZoom * design.Scale("bar.icons");
-            var small = new Vector2(104, 58) * u * design.Scale("bar.icons");
+            float selectedY = barY + 128 * u, belowY = selectedY + 112 * u, itemStep = 74 * u, aboveY = barY - 100 * u;
+            var big = new Vector2(168, 92) * u * launchZoom;
+            var small = new Vector2(104, 58) * u;
             column.Position = new Vector2(0, barY + iconSide * 0.9f);
             column.Size = new Vector2(size.X, Math.Max(1, size.Y - column.Position.Y));
             for (int slot = 0; slot < ItemSlots; slot++)
@@ -1059,21 +1018,17 @@ public partial class ProfilesScreen
 
             // The right side and the corners.
             // Under the bar on the right: the logo stays above the bar, by the clock; the case and the data below it.
-            stage.Position = size * new Vector2(show.Scale("case.x",60),show.ContainsKey("case.y")?show.Scale("case.y"):0.34f);
-            stage.Scale=Vector2.One*show.Scale("case.size");
+            stage.Position = new Vector2(size.X * 0.6f, size.Y * 0.34f);
             stage.Size = new Vector2(size.X * 0.36f, size.Y * 0.44f);
-            gameLogo.Position = size * new Vector2(show.Scale("logo.x",62),show.ContainsKey("logo.y")?show.Scale("logo.y"):0.075f);
-            gameLogo.Scale=Vector2.One*show.Scale("logo.size");
+            gameLogo.Position = new Vector2(size.X * 0.62f, size.Y * 0.075f);
             gameLogo.Size = new Vector2(size.X * 0.32f, size.Y * 0.11f);
-            info.Position = size * new Vector2(show.Scale("info.x",58),show.ContainsKey("info.y")?show.Scale("info.y"):0.79f);
-            info.Scale=Vector2.One*show.Scale("info.size");
+            info.Position = new Vector2(size.X * 0.58f, size.Y * 0.79f);
             info.Size = new Vector2(size.X * 0.4f, size.Y * 0.18f);
             XmbKit.FontSize(infoTitle, Font(22));
             foreach (var label in new[] { infoLine, infoRating, infoStatus })
                 XmbKit.FontSize(label, Font(16));
             XmbKit.FontSize(clockLabel, Font(19));
-            clockLabel.Visible=!design.On("clock.hide");
-            clockLabel.Position = new Vector2(size.X * design.Scale("clock.x",60), size.Y * (design.ContainsKey("clock.y")?design.Scale("clock.y"):0.025f));
+            clockLabel.Position = new Vector2(size.X * 0.6f, size.Y * 0.025f);
             clockLabel.Size = new Vector2(size.X * 0.37f, Font(19) * 1.5f);
             foreach (string side in new[] { "left", "right" })
                 player.AddThemeConstantOverride($"margin_{side}", (int)(size.X * 0.06f));
@@ -1106,7 +1061,7 @@ public partial class ProfilesScreen
             if (!IsInstanceValid(surface) || !surface.IsInsideTree())
                 return;
             double delta = GetProcessDeltaTime();
-            float ease = reduceMotion ? 1 : 1 - Mathf.Exp(-(float)delta * 14 * design.Scale("bar.speed"));
+            float ease = reduceMotion ? 1 : 1 - Mathf.Exp(-(float)delta * 14);
             categoryScroll += (category - categoryScroll) * ease;
             itemScroll += (current - itemScroll) * ease;
             columnFade += (1 - columnFade) * (reduceMotion ? 1 : 1 - Mathf.Exp(-(float)delta * 9));
@@ -1138,22 +1093,12 @@ public partial class ProfilesScreen
                 return;
             }
             background.Texture = XmbPresentationBackground(game);
-            if(show.Number("blur",0)>0 && background.Texture is {} source)
-            {
-                using var img=source.GetImage();
-                if(img!=null && !img.IsEmpty())
-                {
-                    int w=1024/(1+show.Number("blur",0,0,10)*2);
-                    img.Resize(w,Math.Max(1,img.GetHeight()*w/img.GetWidth()));
-                    background.Texture=ImageTexture.CreateFromImage(img);
-                }
-            }
-            Reveal(background, show.Scale("image",55));
+            Reveal(background, 0.55f);
             if (preview || profile is null)
                 return;
             using (var logo = Art(game, ResourceKind.Logo))
                 gameLogo.Texture = logo;
-            gameLogo.Visible = gameLogo.Texture is not null && !show.On("logo.hide");
+            gameLogo.Visible = gameLogo.Texture is not null;
             var details = _database.Metadata.GetDetails(game.Id);
             string year = details.ReleaseYear.Length > 0 ? details.ReleaseYear : details.ReleaseDate.Length >= 4 ? details.ReleaseDate[..4] : "";
             infoTitle.Text = game.Title;
@@ -1161,13 +1106,13 @@ public partial class ProfilesScreen
             infoRating.Text = details.ExternalRatings.Split(['\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
             infoRating.Visible = infoRating.Text.Length > 0;
             infoStatus.Text = XmbStatus(game);
-            info.Visible = !show.On("info.hide");
+            info.Visible = true;
             Reveal(info, 1);
             Reveal(gameLogo, 1);
-            if (preferences.Music && !Designing)
+            if (preferences.Music)
                 PlayMusic(game);
             var representation = _database.Xmb.Effective(profileId, game.Id);
-            if (representation == XmbRepresentation.None || show.On("case.hide"))
+            if (representation == XmbRepresentation.None)
                 return;
             var assignment = _database.PhysicalFormats.Assign(game);
             if (representation == XmbRepresentation.Booklet)
@@ -1185,7 +1130,7 @@ public partial class ProfilesScreen
             }
             item.Modulate = item.Modulate with { A = 0 };
             reveal = surface.CreateTween();
-            reveal.TweenProperty(item, "modulate:a", alpha, show.Scale("fade",50)).SetTrans(Tween.TransitionType.Sine);
+            reveal.TweenProperty(item, "modulate:a", alpha, 0.5).SetTrans(Tween.TransitionType.Sine);
         }
 
         void ShowModel(Vector3 size)
@@ -1198,15 +1143,15 @@ public partial class ProfilesScreen
             if (reduceMotion)
             {
                 turntable.Position = Vector3.Zero;
-                turntable.RotationDegrees = new Vector3(show.Number("angle",0,-60,60), -20, 0);
+                turntable.RotationDegrees = new Vector3(0, -20, 0);
                 return;
             }
             // The model enters from the right turning towards the viewer, then keeps turning slowly until inspected.
             turntable.Position = new Vector3(distance * 0.55f, 0, 0);
-            turntable.RotationDegrees = new Vector3(show.Number("angle",0,-60,60), -110, 0);
+            turntable.RotationDegrees = new Vector3(0, -110, 0);
             entrance = surface.CreateTween().SetParallel();
             entrance.TweenProperty(turntable, "position", Vector3.Zero, 0.9).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            entrance.TweenProperty(turntable, "rotation_degrees", new Vector3(show.Number("angle",0,-60,60), -20, 0), 0.9).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            entrance.TweenProperty(turntable, "rotation_degrees", new Vector3(0, -20, 0), 0.9).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
             entrance.Chain().TweenCallback(Callable.From(() => spinning = true));
         }
 
@@ -1241,13 +1186,13 @@ public partial class ProfilesScreen
         void Spin(double delta)
         {
             if (spinning && view.Visible && IsInstanceValid(turntable))
-                turntable.RotateY(Mathf.DegToRad(XmbSpinDegrees) * (float)delta * show.Scale("spin"));
+                turntable.RotateY(Mathf.DegToRad(XmbSpinDegrees) * (float)delta);
             if (!IsInstanceValid(visualizer) || !visualizer.Visible)
                 return;
             // Reduced motion keeps a still picture instead of following the music.
             var heard = reduceMotion ? null : _music.Spectrum(VisualizerBands);
             for (int band = 0; band < VisualizerBands; band++)
-                levels[band] = heard is null ? 0.3f : Math.Max(heard[band]*design.Scale("visual.strength"), levels[band] * 0.86f);
+                levels[band] = heard is null ? 0.3f : Math.Max(heard[band], levels[band] * 0.86f);
             visualizerMaterial.SetShaderParameter("bands", levels);
             float aspect = visualizer.Size.Y > 0 ? visualizer.Size.X / visualizer.Size.Y : 1.78f;
             visualizerMaterial.SetShaderParameter("aspect", aspect);
@@ -1286,7 +1231,6 @@ public partial class ProfilesScreen
 
         void OpenGame()
         {
-            if(Designing) return;
             if (!preview && CurrentVideo() is { } watched)
             {
                 sounds?.Play(XmbSoundCue.Confirm);
@@ -1313,7 +1257,7 @@ public partial class ProfilesScreen
                         StopPresentation();
                         _music.Play([.. games.Select(track => track.Id)], current);
                         ShowPlayer(true);
-                        timer.Start(Designing && _section=="show"?0.05:Math.Max(0.05,show.Number("delay",(int)XmbPresentationDelay,0,15)));
+                        timer.Start(XmbPresentationDelay);
                         break;
                 }
                 return;
@@ -1501,7 +1445,6 @@ public partial class ProfilesScreen
         // The category's icon: its original logo in white when the user has one (R6-03), its family's glyph otherwise.
         Texture2D CategoryTexture(ShelfRow row)
         {
-            if (DesignImage(design.Text("icon."+row.Key)) is {} customIcon) return customIcon;
             if (!display.HighContrast && logos.TryGetValue(row.Key, out var media) && XmbLogo(media) is { } logo)
                 return logo;
             return XmbIcon(CategoryIcon(row));
@@ -1516,7 +1459,6 @@ public partial class ProfilesScreen
                 return cached;
             if (icons.Count > 400)
                 icons.Clear();
-            if (DesignImage(design.Text("gameIcon."+item.Id)) is {} chosenIcon) return icons[key]=chosenIcon;
             Texture2D? texture = null;
             if (InMusic())
             {

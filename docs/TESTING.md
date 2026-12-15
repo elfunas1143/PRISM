@@ -27,7 +27,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `ProvidersLive.ps1 [-Filter X]` | Pruebas `Category=Live` contra Commons, MusicBrainz/CAA, LaunchBox (descarga ~110 MB), Bing y respuestas sin clave de SteamGridDB, Discogs y ScreenScraper. `-Filter MusicArtworkLiveTests`: arte musical real (MusicBrainz/CAA, iTunes, Deezer, TheAudioDB, álbum inexistente y claves incorrectas de Discogs y Fanart.tv); tarda varios minutos si MusicBrainz está saturado. |
 | `ConsoleLive.ps1 -Portable <exe>` | Modo consola real (oculta la barra de tareas). |
 | `Benchmark.ps1` | Rendimiento con bibliotecas sintéticas de 500 y 5000 juegos; informe en `build/benchmark-*.json` (referencia en `build/r17-baseline`). |
-| `GridGallery.ps1` / `PhysicalGallery.ps1 -Set <conjunto>` | Capturas con biblioteca aislada en `build/screenshots/<conjunto>`. Requieren el arte de `build/grid-gallery-art` (lo descarga `GridGallery.ps1`). Conjuntos: `ps1`, `formats`, `shelf`, `xmb`, `resources`, `music`, `records`, `xmbmusic`, `tv`, `settings`, `library`, `downloads`, `profiles`, `sounds`, `graphics`, `final`, `pages`, `design`. |
+| `GridGallery.ps1` / `PhysicalGallery.ps1 -Set <conjunto>` | Capturas con biblioteca aislada en `build/screenshots/<conjunto>`. Requieren el arte de `build/grid-gallery-art` (lo descarga `GridGallery.ps1`). Conjuntos: `ps1`, `formats`, `shelf`, `xmb`, `resources`, `music`, `records`, `xmbmusic`, `tv`, `settings`, `library`, `downloads`, `profiles`, `sounds`, `graphics`, `final`, `pages`. |
 
 ## Pruebas por sistema
 
@@ -37,7 +37,6 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | Avatares de personajes | `CharacterAvatarTests` (catálogo real: cantidad, categorías, archivos únicos, peso, cobertura de Hololive, persistencia por perfil, catálogo dañado) | asistente: abrir, recorrer las 18 filas, cargar la última al llegar, Atrás sin cambios, elegir y guardar; galería `PhysicalGallery.ps1 -Set avatars` |
 | Biblioteca y metadatos | `LibraryStoreTests`, `LibraryBrowsingTests`, `MetadataTests`, `CollectionTests` | biblioteca, ficha, edición |
 | Tiendas y ejecución | `SteamTests`, `EpicTests`, `LaunchTests`, `EmulatorTests` | lanzamiento y regreso |
-| Edición directa | `InterfaceDesignTests` | Entrada F4 y pulsación larga, vista previa, navegación, movimiento, historial, descarte y señal de audio de la XMB |
 | Cuadrícula | `GridRedesignTests` | Cuadrícula, carpetas, widgets |
 | Librero | `ShelfTests` | Librero, caja flotante, habitación |
 | XMB | `XmbTests` | XMB, menú lateral, música de la XMB |
