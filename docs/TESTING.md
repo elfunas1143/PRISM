@@ -31,6 +31,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -BackgroundBlendOnly` | Dos capturas del degradado en la Cuadrícula con presentación, una con imagen personalizada y otra con el fondo del juego. |
 | `GridGallery.ps1 -EditingChangesOnly` | Dos capturas en ventana real, de la vista previa de un widget de imagen y del modo para sacar juegos de una carpeta. |
 | `GridGallery.ps1 -WidgetPlacementOnly` | Dos capturas en ventana real, del indicador de edición con mando y de un widget grande levantado en la página siguiente. |
+| `GridGallery.ps1 -PanelAndScrollingOnly` | Dos capturas en ventana real, del panel de edición en la esquina superior derecha y de los iconos completos al desplazar la Cuadrícula. |
 
 ## Pruebas por sistema
 

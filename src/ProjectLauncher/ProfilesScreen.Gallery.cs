@@ -157,6 +157,27 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-panel-and-scrolling-only"))
+            {
+                SetInputKind(InputKind.Keyboard);
+                Look(_ => GridAppearance.Default, GridTileSize.Medium, GridNavigation.Horizontal);
+                Show("Hades");
+                await Settle(8);
+                _gridSurface!._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true });
+                await Settle(8);
+                FrontInterface()?.EditInterface?.Invoke(null);
+                await Shot("edit-panel-top-right");
+
+                Look(_ => GridAppearance.Default, GridTileSize.Medium, GridNavigation.Vertical);
+                Show("Hades");
+                await Settle(8);
+                _gridSurface!._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true });
+                await Shot("vertical-scroll-whole-icons");
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             // 1–3: the presentation on top and the full grid.
             Look(_ => GridAppearance.Default, GridTileSize.Medium, GridNavigation.Horizontal);
             Show("Hades");

@@ -14,6 +14,7 @@ public partial class ProfilesScreen
     private const string WindowMaximumMeta = "universal_maximum";
     /// <summary>A window that stands at the left side instead of the centre, so the scene behind it stays in view.</summary>
     private const string WindowSideMeta = "universal_side";
+    private const string WindowTopRightMeta = "universal_top_right";
 
     /// <param name="over">
     /// A window that stays open under this one (a secondary window, R1). Without it, a window opened while another is
@@ -195,10 +196,7 @@ public partial class ProfilesScreen
         dialog.SetMeta(WindowMaximumMeta, maximum);
         var viewport = GetWindow().Size;
         var size = new Vector2I(Mathf.Clamp(viewport.X - 24, 1, maximum.X), Mathf.Clamp(viewport.Y - 24, 1, maximum.Y));
-        var origin = (viewport - size) / 2;
-        if (dialog.HasMeta(WindowSideMeta))
-            origin.X = Math.Min(24, Math.Max(0, viewport.X - size.X));
-        dialog.PopupOnParent(new Rect2I(origin, size));
+        dialog.PopupOnParent(new Rect2I(PreferencesOrigin(dialog, viewport - size), size));
         initialFocus.GrabFocus();
         // The size of wrapped text is known once laid out at the final width: the window then shrinks to its content.
         Callable.From(() => FitWindow(dialog)).CallDeferred();
@@ -229,14 +227,21 @@ public partial class ProfilesScreen
         float needed = chrome + parts.Body.GetCombinedMinimumSize().Y;
         int height = Mathf.Clamp((int)Math.Ceiling(needed), 1, Math.Min(viewport.Y - 24, Math.Max(maximum.Y, (int)chrome + 60)));
         var size = new Vector2I(width, height);
-        var position = (viewport - size) / 2;
-        if (dialog.HasMeta(WindowSideMeta))
-            position.X = Math.Min(24, Math.Max(0, viewport.X - size.X));
+        var position = PreferencesOrigin(dialog, viewport - size);
         if (dialog.Size != size || dialog.Position != position)
         {
             dialog.Size = size;
             dialog.Position = position;
         }
+    }
+
+    private static Vector2I PreferencesOrigin(Window dialog, Vector2I space)
+    {
+        if (dialog.HasMeta(WindowTopRightMeta))
+            return new Vector2I(Math.Max(0, space.X - 24), Mathf.Clamp(space.Y, 0, 24));
+        if (dialog.HasMeta(WindowSideMeta))
+            return new Vector2I(Mathf.Clamp(space.X, 0, 24), space.Y / 2);
+        return space / 2;
     }
 
     /// <summary>Widths given for the reference text size grow with larger text, so nothing is cut at 4K or large text.</summary>

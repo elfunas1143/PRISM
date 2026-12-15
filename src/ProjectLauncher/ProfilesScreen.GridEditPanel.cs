@@ -2,8 +2,7 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// «Editar interfaz» of the Grid (instrucción del usuario, 2026-12-15): a panel at the left centre over the Grid, in
-/// the Grid's own look, with the options in categories that LB and RB (Page Up and Page Down) go through. Every change
+/// «Editar interfaz» of the Grid: a panel at the top right with categories selected using LB and RB or Q and E. Every change
 /// shows on the Grid at once; Guardar keeps it and Descartar puts everything back as it was when the panel opened.
 /// </summary>
 public partial class ProfilesScreen
@@ -21,8 +20,9 @@ public partial class ProfilesScreen
         var draft = original;
         string? customBackground = original.Appearance.BackgroundImage;
         bool waitingForBackgroundImage = false;
-        var window = CreateGridWindow("GridEditInterface", T("Editar interfaz", "Edit interface"), opener, live: true, side: true);
+        var window = CreateGridWindow("GridEditInterface", T("Editar interfaz", "Edit interface"), opener, live: true);
         var dialog = window.Dialog;
+        dialog.SetMeta(WindowTopRightMeta, true);
         var body = window.Body;
         window.Apply.Text = T("Guardar", "Save");
         window.Cancel.Text = T("Descartar", "Discard");
@@ -82,8 +82,8 @@ public partial class ProfilesScreen
         void PaintTabs()
         {
             bool controller = _lastInput == InputKind.Controller;
-            leftBadge.Text = controller ? LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols()) : T("Re Pág", "PgUp");
-            rightBadge.Text = controller ? LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols()) : T("Av Pág", "PgDn");
+            leftBadge.Text = controller ? LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols()) : "Q";
+            rightBadge.Text = controller ? LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols()) : "E";
             for (int index = 0; index < tabs.Count; index++)
             {
                 bool on = categories[index] == category;
@@ -99,13 +99,16 @@ public partial class ProfilesScreen
             }
         }
 
+        InputKindChanged += PaintTabs;
+        dialog.TreeExiting += () => InputKindChanged -= PaintTabs;
+
         _windowHints[dialog.GetInstanceId()] = () =>
         {
             bool controller = _lastInput == InputKind.Controller;
             var symbols = CurrentSymbols();
             return
             [
-                new(controller ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols)} {LauncherInput.ButtonName(JoyButton.RightShoulder, symbols)}" : T("Re Pág Av Pág", "PgUp PgDn"),
+                new(controller ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols)} {LauncherInput.ButtonName(JoyButton.RightShoulder, symbols)}" : "Q E",
                     T("Categoría", "Category"), () => Select(categories[((int)category + 1) % categories.Length])),
                 new(controller ? "◀ ▶" : "← →", T("Cambiar", "Change"), null),
                 new(controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter", T("Elegir", "Choose"), null),
@@ -119,8 +122,8 @@ public partial class ProfilesScreen
             {
                 InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } => -1,
                 InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } => 1,
-                InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pageup } => -1,
-                InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pagedown } => 1,
+                InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.Q } => -1,
+                InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.E } => 1,
                 _ => 0
             };
             if (step == 0 || dialog.GuiGetFocusOwner() is LineEdit)

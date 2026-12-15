@@ -71,7 +71,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 ### Grid
 
 - **Browsing:** square icons, with the selection shown by a glowing outline. Hold a direction to move fast. The top shows the selected game (picture, logo and details) or, on the full grid, its name in a pill.
-- **Menu › Edit interface:** the menu closes and a panel appears on the left, over the Grid. Change category with LB and RB (Page Up and Page Down); left and right change values with ◀ ▶. Every change shows at once; **Save** keeps it and **Discard** puts everything back. Back with changes asks what to do.
+- **Menu › Edit interface.** The panel opens in the top-right corner of the Grid. Switch categories with **Q** and **E** or the controller's **LB** and **RB**. Use ◀ ▶ to change values. Changes appear immediately. **Save** keeps them and **Discard** restores the previous values. Pressing Back with changes asks what to do.
   - **Layout:** presentation on top or full grid (with previews); presentation height (only with the presentation); icon size (XS, S, M, L, XL); horizontal, vertical or page scrolling.
   - **Background:** Theme (pick a swatch), Gradient (two colours) or Solid colour (one). Colours are chosen in a window with a HEX code, a picker and suggested colours. **Use an image as background:** none, your own picture (Browse…) or the selected game's; the picture is tinted with the background colours. **Dot pattern:** soft dots over the colour (not shown with a picture).
   - **Icons:** Automatic format (the game's icon; with transparency, the Grid's background shows through), Full image or Logo (the logo over a screenshot of the game); indicators and navigation sounds.

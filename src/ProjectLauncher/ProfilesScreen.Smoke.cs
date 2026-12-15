@@ -1037,6 +1037,8 @@ public partial class ProfilesScreen
             var before = _database.Collections.GetGridPreferences(profile.Id);
             var dialog = await OpenGridPanel();
             Require(_menu is null || _menu.Closing, "Edit interface closes the side menu");
+            await Until(() => dialog.Position == new Vector2I(GetWindow().Size.X - dialog.Size.X - 24, 24),
+                "Edit interface is anchored at the top right");
             Button Tab(string category) => FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridEditTab{category}");
             Require(Tab("Layout").ButtonPressed && FindChildrenIn<GridPreviewCard>(dialog).Count(card => card.Name.ToString().StartsWith("GridEditDistribution")) == 2,
                 "the panel starts at Layout with two preview cards");
@@ -1048,6 +1050,11 @@ public partial class ProfilesScreen
             await Tap(JoyButton.LeftShoulder);
             Require(Tab("Design").ButtonPressed, "the categories wrap around");
             await Tap(JoyButton.RightShoulder);
+            await PressKey(Key.E);
+            Require(Tab("Background").ButtonPressed && InWindow<Label>(dialog, "GridEditTabsPrevious").Text == "Q"
+                && InWindow<Label>(dialog, "GridEditTabsNext").Text == "E", "E changes category and the tabs show Q and E");
+            await PressKey(Key.Q);
+            Require(Tab("Layout").ButtonPressed, "Q returns to the previous category");
             var size = FindChildrenIn<GridStepper>(dialog).Single(item => item.Name == "GridEditTileSize");
             size.GrabFocus();
             int sizeBefore = size.Index;
@@ -1108,6 +1115,27 @@ public partial class ProfilesScreen
 
         async Task CheckGridLayout()
         {
+            var probe = new GridSurface { Size = new Vector2(780, 515), ReduceMotion = true };
+            GetTree().Root.AddChild(probe);
+            try
+            {
+                var cells = Enumerable.Range(1, 48).Select(id => (GridSurface.Tile?)new GridSurface.Tile(id, $"Game {id}")).ToArray();
+                foreach (var mode in new[] { GridNavigation.Horizontal, GridNavigation.Vertical })
+                {
+                    probe.Configure(cells, mode, GridTileSize.Medium, editing: false);
+                    probe._GuiInput(new InputEventMouseButton { ButtonIndex = MouseButton.WheelDown, Pressed = true });
+                    await Frame();
+                    var view = probe.GetGlobalRect();
+                    var edge = probe.VisibleTiles.Where(tile => view.Intersects(tile.GetGlobalRect()) && !view.Encloses(tile.GetGlobalRect())).ToList();
+                    Require(edge.Count > 0 && edge.All(tile => !tile.Visible) && probe.VisibleTiles.Any(tile => tile.Visible),
+                        $"{mode} scrolling hides partial icons while keeping complete icons visible");
+                }
+            }
+            finally
+            {
+                probe.QueueFree();
+                await Frame();
+            }
             var profile = _store.GetActiveProfile()!;
             int total = _database.Collections.List(profile.Id, GameFilter.All).Count;
 

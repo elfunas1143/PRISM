@@ -525,6 +525,9 @@ public partial class GridSurface : Control
         RepeatHeld(delta);
         if (Editing || Removing)
             Glide(delta);
+        if (_mode != GridNavigation.Pages)
+            _glow.Visible = HasFocus() && (_bandFolder >= 0 ? _bandSelected >= 0 : SelectedSlot is not null)
+                && FitsScrollView(_glow.GetRect().Grow(-_glow.Glow));
     }
 
     /// <summary>Edit mode: the tiles tremble softly, glide to where they would go, and the held one rises above the rest.</summary>
@@ -551,7 +554,31 @@ public partial class GridSurface : Control
             }
             tile.Rotation = ReduceMotion || held ? 0 : Mathf.Sin((float)_time * 7.5f + tile.Wobble) * 0.022f;
             float scale = held && !ReduceMotion && !snapWidget ? 1.12f : key == _hoverFolder ? 1.14f : 1;
+            if (held && _mode != GridNavigation.Pages)
+            {
+                int axis = _mode == GridNavigation.Horizontal ? 0 : 1;
+                scale = Mathf.Min(scale, Size[axis] / Mathf.Max(1, tile.Size[axis]));
+            }
             tile.Scale = tile.Scale.Lerp(new Vector2(scale, scale), step);
+            if (_mode != GridNavigation.Pages)
+            {
+                Rect2 painted = tile.GetTransform() * new Rect2(Vector2.Zero, tile.Size);
+                if (held)
+                {
+                    int axis = _mode == GridNavigation.Horizontal ? 0 : 1;
+                    float offset = _content.Position[axis];
+                    float min = -painted.Position[axis] - offset;
+                    float max = Size[axis] - painted.End[axis] - offset;
+                    if (min <= max)
+                    {
+                        var correction = Vector2.Zero;
+                        correction[axis] = Mathf.Clamp(0, min, max);
+                        tile.Position += correction;
+                        painted.Position += correction;
+                    }
+                }
+                tile.Visible = FitsScrollView(painted);
+            }
         }
     }
 
@@ -582,6 +609,13 @@ public partial class GridSurface : Control
         _side = Mathf.Max(8, Mathf.Floor((across - _gap * (line - 1)) / line));
         if (horizontal)
             _side = Mathf.Min(_side, nominal * 1.2f);
+        if (!paged)
+        {
+            int span = _slots.Where(tile => tile is not null).Select(tile => horizontal ? tile!.Width : tile!.Height).DefaultIfEmpty(1).Max();
+            int axis = horizontal ? 0 : 1;
+            float available = Size[axis] - (_pad[axis] * 2 + (span - 1) * _gap);
+            _side = Mathf.Max(8, Mathf.Min(_side, Mathf.Floor(available / span)));
+        }
         _pageLines = paged ? Math.Max(1, (int)Mathf.Max(1, (Size.Y - _pad.Y * 2 + _gap) / (_side + _gap))) : 0;
         if (paged && _pageLines == 1 && Size.Y - _pad.Y * 2 < _side)
             _side = Mathf.Max(40, Size.Y - _pad.Y * 2);
@@ -726,6 +760,15 @@ public partial class GridSurface : Control
         return original with { X = cursor.X, Y = cursor.Y };
     }
 
+    private bool FitsScrollView(Rect2 rect)
+    {
+        if (_mode == GridNavigation.Pages)
+            return true;
+        int axis = _mode == GridNavigation.Horizontal ? 0 : 1;
+        float offset = _content.Position[axis];
+        return rect.Position[axis] + offset >= -0.01f && rect.End[axis] + offset <= Size[axis] + 0.01f;
+    }
+
     /// <summary>Creates tiles for what is on screen and frees the rest.</summary>
     private void Sync()
     {
@@ -812,8 +855,8 @@ public partial class GridSurface : Control
             }
             var rect = key >= 0 ? CellRect(DisplayRect(key)) : key <= -1000000 ? BandCellRect(-1000000 - key)
                 : CellRect(new GridRect(_plan.CellOf(-1 - key).X, _plan.CellOf(-1 - key).Y, 1, 1));
-            if (key is < 0 and > -1000000)
-                tile.Visible = !previewOccupied.Contains(_plan.CellOf(-1 - key));
+            bool coveredGap = key is < 0 and > -1000000 && previewOccupied.Contains(_plan.CellOf(-1 - key));
+            tile.Visible = !coveredGap && FitsScrollView(rect);
             if (Editing && key >= 0)
             {
                 int slot = _plan.Slots[key];
@@ -1273,17 +1316,22 @@ public partial class GridSurface : Control
         var point = position - _content.Position;
         if (_bandFolder >= 0)
             for (int index = 0; index < _band.Count; index++)
-                if (BandCellRect(index).HasPoint(point))
+            {
+                var bounds = BandCellRect(index);
+                if (bounds.HasPoint(point) && FitsScrollView(bounds))
                     return (-1, -1, index);
+            }
         foreach (var (key, tile) in _active)
-            if (key >= 0 && key < _plan.Count && CellRect(_plan.Rects[key]).HasPoint(point))
+            if (key >= 0 && key < _plan.Count && tile.Visible && CellRect(_plan.Rects[key]).HasPoint(point))
                 return (key, -1, -1);
         if (Editing)
             foreach (var (key, _) in _active)
                 if (key < 0 && key > -1000000)
                 {
                     int cell = -1 - key;
-                    if (CellRect(new GridRect(_plan.CellOf(cell).X, _plan.CellOf(cell).Y, 1, 1)).HasPoint(point))
+                    var (x, y) = _plan.CellOf(cell);
+                    var bounds = CellRect(new GridRect(x, y, 1, 1));
+                    if (bounds.HasPoint(point) && FitsScrollView(bounds))
                         return (-1, cell, -1);
                 }
         return (-1, -1, -1);
