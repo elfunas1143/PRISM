@@ -28,6 +28,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `ConsoleLive.ps1 -Portable <exe>` | Modo consola real (oculta la barra de tareas). |
 | `Benchmark.ps1` | Rendimiento con bibliotecas sintéticas de 500 y 5000 juegos; informe en `build/benchmark-*.json` (referencia en `build/r17-baseline`). |
 | `GridGallery.ps1` / `PhysicalGallery.ps1 -Set <conjunto>` | Capturas con biblioteca aislada en `build/screenshots/<conjunto>`. Requieren el arte de `build/grid-gallery-art` (lo descarga `GridGallery.ps1`). Conjuntos: `ps1`, `formats`, `shelf`, `xmb`, `resources`, `music`, `records`, `xmbmusic`, `tv`, `settings`, `library`, `downloads`, `profiles`, `sounds`, `graphics`, `final`, `pages`. |
+| `GridGallery.ps1 -BackgroundBlendOnly` | Dos capturas del degradado en la Cuadrícula con presentación, una con imagen personalizada y otra con el fondo del juego. |
 
 ## Pruebas por sistema
 

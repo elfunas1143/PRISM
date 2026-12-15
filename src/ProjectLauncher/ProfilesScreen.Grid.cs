@@ -136,7 +136,10 @@ public partial class ProfilesScreen
                     backdrop.Show(texture);
             });
 
+        bool imageBackground = !highContrast && appearance.ImageMode != GridBackgroundImage.None;
+        bool gameBackground = imageBackground && appearance.ImageMode == GridBackgroundImage.Game;
         var hero = new GridHero { Name = "GridPresentation", Visible = presentationShown && hasItems, ReduceMotion = reduce,
+            BlendIntoImageBackground = imageBackground,
             Fade = new Color(appearance.Color).Lerp(new Color(appearance.Color2), appearance.PresentationHeight / 100f), Dark = dark };
         if (highContrast)
             hero.Fade = Colors.Black;
@@ -462,18 +465,23 @@ public partial class ProfilesScreen
                 }
                 if (samples)
                     return;
-                RequestGameArt(profile, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card], 1920, (texture, _) =>
+                if (gameBackground)
                 {
-                    if (!IsInstanceValid(hero) || pending?.Id != game.Id)
-                        return;
-                    hero.Show(texture);
-                });
-                if (!highContrast && appearance.ImageMode == GridBackgroundImage.Game)
+                    hero.Show(null);
                     RequestGameArt(profile, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover, ResourceKind.Icon], 1920, (texture, _) =>
                     {
                         if (IsInstanceValid(backdrop) && backdrop.IsInsideTree() && pending?.Id == game.Id)
                             backdrop.Show(texture);
                     });
+                }
+                else
+                {
+                    RequestGameArt(profile, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card], 1920, (texture, _) =>
+                    {
+                        if (IsInstanceValid(hero) && hero.IsInsideTree() && pending?.Id == game.Id)
+                            hero.Show(texture);
+                    });
+                }
                 RequestGameArt(profile, game.Id, [ResourceKind.Logo], 1024, (texture, _) =>
                 {
                     if (!IsInstanceValid(logo) || pending?.Id != game.Id)
@@ -1097,6 +1105,7 @@ public partial class GridHero : Control
 
     /// <summary>The background colour the picture fades into.</summary>
     public Color Fade { get; set; } = new("eef2f8");
+    public bool BlendIntoImageBackground { get; set; }
     public bool Dark { get; set; }
     /// <summary>Covers the whole area without the side wash (the launch curtain).</summary>
     public bool Full { get; set; }
@@ -1136,6 +1145,11 @@ public partial class GridHero : Control
     public override void _Draw()
     {
         var area = new Rect2(Vector2.Zero, Size);
+        if (BlendIntoImageBackground && !Full)
+        {
+            DrawOverBackgroundImage(area);
+            return;
+        }
         if (Full)
             DrawRect(area, Fade);
         if (_previous is not null && _blend < 1)
@@ -1158,5 +1172,42 @@ public partial class GridHero : Control
         // A light veil at the top keeps the clock and the pills readable.
         DrawPolygon([Vector2.Zero, new Vector2(Size.X, 0), new Vector2(Size.X, Size.Y * 0.18f), new Vector2(0, Size.Y * 0.18f)],
             [new Color(Fade, 0.45f), new Color(Fade, 0.45f), clear, clear]);
+    }
+
+    private void DrawOverBackgroundImage(Rect2 area)
+    {
+        if (area.Size.X <= 0 || area.Size.Y <= 0)
+            return;
+
+        float fadeStart = area.Size.Y * 0.5f;
+        if (_previous is not null && _blend < 1)
+            DrawFadingPicture(_previous, area, fadeStart, 1 - _blend);
+        if (_current is not null)
+            DrawFadingPicture(_current, area, fadeStart, _blend);
+
+        // Give the text a soft tint that disappears completely by the end of the presentation.
+        var tint = new Color(Fade, 0.72f);
+        var clear = new Color(Fade, 0);
+        float wash = area.Size.X * 0.62f;
+        DrawPolygon([Vector2.Zero, new Vector2(wash, 0), new Vector2(wash, fadeStart), new Vector2(0, fadeStart)],
+            [tint, clear, clear, tint]);
+        DrawPolygon([new Vector2(0, fadeStart), new Vector2(wash, fadeStart), new Vector2(0, area.Size.Y)],
+            [tint, clear, clear]);
+    }
+
+    private void DrawFadingPicture(Texture2D texture, Rect2 area, float fadeStart, float opacity)
+    {
+        var source = GridTile.Cover(texture, area.Size);
+        float sourceSplit = source.Position.Y + source.Size.Y * (fadeStart / area.Size.Y);
+        var tint = new Color(1, 1, 1, opacity);
+        DrawTextureRectRegion(texture, new Rect2(0, 0, area.Size.X, fadeStart),
+            new Rect2(source.Position, new Vector2(source.Size.X, sourceSplit - source.Position.Y)), tint);
+
+        var textureSize = texture.GetSize();
+        Vector2 start = new Vector2(source.Position.X, sourceSplit) / textureSize;
+        Vector2 end = source.End / textureSize;
+        var transparent = new Color(tint, 0);
+        DrawPolygon([new Vector2(0, fadeStart), new Vector2(area.Size.X, fadeStart), area.End, new Vector2(0, area.Size.Y)],
+            [tint, tint, transparent, transparent], [start, new Vector2(end.X, start.Y), end, new Vector2(start.X, end.Y)], texture);
     }
 }

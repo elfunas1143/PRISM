@@ -46,9 +46,10 @@ public partial class ProfilesScreen
                 while (clock.Elapsed.TotalSeconds < 2.2)
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             }
-            async Task Shot(string name)
+            async Task Shot(string name, Action? validate = null)
             {
                 await Settle();
+                validate?.Invoke();
                 using var image = GetViewport().GetTexture().GetImage();
                 // JPEG at high quality: the captures are photographs of artwork, ten times smaller than PNG.
                 image.SaveJpg(Path.Combine(output, name + ".jpg"), 0.9f);
@@ -69,6 +70,35 @@ public partial class ProfilesScreen
                 CloseAllWindows();
                 _gridEditing = false;
                 ShowGrid(profile, -1, title.Length > 0 ? Id(title) : 0, slot: slot);
+            }
+
+            async Task CaptureImageBackgrounds()
+            {
+                void CheckLayers(bool separatePresentation)
+                {
+                    if (_interfaceBrowser?.FindChild("GridBackdrop", true, false) is not GridBackdrop { Picture: not null }
+                        || _interfaceBrowser.FindChild("GridPresentation", true, false) is not GridHero { Visible: true, BlendIntoImageBackground: true } presentation
+                        || (presentation.Picture is not null) != separatePresentation)
+                        throw new InvalidOperationException("The expected Grid background and presentation artwork did not load.");
+                }
+
+                string picture = _database.GridMedia.Import(Path.Combine(art, "753640", "hero.jpg"));
+                Look(look => look with { Background = GridBackgroundKind.Gradient, Color = "9c586f", Color2 = "305c9e",
+                    ImageMode = GridBackgroundImage.Custom, BackgroundImage = picture, Distribution = GridDistribution.Presentation, PresentationHeight = 44 },
+                    GridTileSize.Medium, GridNavigation.Pages);
+                Show("Hades");
+                await Shot("r3-18-custom-background", () => CheckLayers(separatePresentation: true));
+                Look(look => look with { ImageMode = GridBackgroundImage.Game, BackgroundImage = null });
+                Show("Cyberpunk 2077");
+                await Shot("r3-19-game-background", () => CheckLayers(separatePresentation: false));
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--grid-background-blend-only"))
+            {
+                await CaptureImageBackgrounds();
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
             }
 
             // 1–3: the presentation on top and the full grid.
@@ -194,13 +224,7 @@ public partial class ProfilesScreen
             await Shot("r3-17-game-options");
 
             // 18–19: a custom picture behind the Grid, and the selected game's own artwork.
-            string picture = _database.GridMedia.Import(Path.Combine(art, "753640", "hero.jpg"));
-            Look(look => look with { ImageMode = GridBackgroundImage.Custom, BackgroundImage = picture, Distribution = GridDistribution.Full });
-            Show("Outer Wilds");
-            await Shot("r3-18-custom-background");
-            Look(look => look with { ImageMode = GridBackgroundImage.Game, BackgroundImage = null });
-            Show("Cyberpunk 2077");
-            await Shot("r3-19-game-background");
+            await CaptureImageBackgrounds();
 
             // 20: a large library (2 000 more games over the same artwork) on vertical scrolling.
             layouts.Reset(profile.Id);

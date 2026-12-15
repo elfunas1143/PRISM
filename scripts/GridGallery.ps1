@@ -1,7 +1,8 @@
 param(
     [string]$Output = '',
     [int]$Width = 1920,
-    [int]$Height = 1080
+    [int]$Height = 1080,
+    [switch]$BackgroundBlendOnly
 )
 # R3: capturas de la Cuadrícula con una biblioteca de prueba aislada y juegos reconocibles.
 # El arte promocional público de Steam (cabecera, héroe, logotipo y cápsula) se descarga una vez a
@@ -10,6 +11,7 @@ param(
 . "$PSScriptRoot/Common.ps1"
 & "$PSScriptRoot/Build.ps1"
 if (!$Output) { $Output = Join-Path $ProjectRoot 'build/screenshots/grid' }
+$Output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 New-Item -ItemType Directory -Force $Output | Out-Null
 $art = Join-Path $BuildRoot 'grid-gallery-art'
 New-Item -ItemType Directory -Force $art | Out-Null
@@ -48,6 +50,7 @@ try {
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ('grid-gallery-' + [Guid]::NewGuid().ToString('N'))
     $log = Join-Path $BuildRoot 'grid-gallery.log'
     $arguments = @('--path', $LauncherRoot, '--resolution', "${Width}x$Height", '--log-file', $log, '--', '--grid-gallery', $art, $Output)
+    if ($BackgroundBlendOnly) { $arguments += '--grid-background-blend-only' }
     Invoke-Checked $Godot $arguments
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_GALLERY_OK' -Quiet)) { throw 'No se generaron las capturas de la Cuadrícula.' }
     Write-Output "Capturas en $Output"
