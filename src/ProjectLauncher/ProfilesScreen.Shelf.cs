@@ -58,6 +58,12 @@ public partial class ProfilesScreen
     {
         long profileId = profile?.Id ?? 0;
         var preferences = preview ? ShelfPreferences.Default : _database.Shelves.GetPreferences(profileId);
+        var design=preview?new InterfaceDesign():_design;
+        if(design.Count>0)preferences=preferences with {
+            LightIntensity=design.Scale("light.main",(int)(preferences.LightIntensity*100)),
+            LightTemperature=design.Number("light.temperature",preferences.LightTemperature,2500,8000),
+            Shadows=design.On("light.shadows",preferences.Shadows)};
+        float board=design.Scale("case.board",22);
         IReadOnlyList<ShelfRow> rows = [];
         ShelfLayout layout = null!;
         bool samples = false;
@@ -511,6 +517,23 @@ public partial class ProfilesScreen
 
         surface.GuiInput += input =>
         {
+            if(Designing && _onCanvas && _freeCamera)
+            {
+                surface.AcceptEvent();
+                if(input is InputEventMouseMotion m && m.ButtonMask.HasFlag(MouseButtonMask.Left))
+                    _cameraAngles+=new Vector3(-m.Relative.Y,-m.Relative.X,0)*0.12f;
+                else if(input.IsActionPressed("ui_left",true)) _cameraOffset.X-=0.7f;
+                else if(input.IsActionPressed("ui_right",true)) _cameraOffset.X+=0.7f;
+                else if(input.IsActionPressed("ui_up",true)) _cameraOffset.Y+=0.7f;
+                else if(input.IsActionPressed("ui_down",true)) _cameraOffset.Y-=0.7f;
+                else if(input is InputEventJoypadButton {Pressed:true,ButtonIndex:JoyButton.LeftShoulder} or InputEventKey {Pressed:true, Keycode:Key.Q} or InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.WheelDown})_cameraOffset.Z+=1;
+                else if(input is InputEventJoypadButton {Pressed:true,ButtonIndex:JoyButton.RightShoulder} or InputEventKey {Pressed:true, Keycode:Key.E} or InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.WheelUp})_cameraOffset.Z-=1;
+                else if(input is InputEventJoypadMotion {Axis:JoyAxis.RightX or JoyAxis.RightY} stick && Math.Abs(stick.AxisValue)>0.2f)
+                    _cameraAngles-=(stick.Axis==JoyAxis.RightX?Vector3.Up:Vector3.Right)*stick.AxisValue*3;
+                else return;
+                Render();
+                return;
+            }
             if (mode == ShelfMode.Decorate)
             {
                 if (Decorate(input))
@@ -727,6 +750,7 @@ public partial class ProfilesScreen
                         _interfaceOptions?.Invoke(target);
                 }
             };
+            _designRow=()=>rows.Count>row && row>=0?rows[row]:null;
             RegisterInterface(context);
         }
         return surface;
@@ -749,7 +773,12 @@ public partial class ProfilesScreen
             else
             {
                 rows = _database.Shelves.Rows(profileId);
-                layout = ShelfLayout.Build(rows, _database.PhysicalFormats.AssignMany(rows.SelectMany(item => item.Games).DistinctBy(game => game.Id).ToArray()));
+                if(!preview)
+                {
+                    int extra=design.Number("case.extra",0,0,12);
+                    rows=DesignRows([..rows,..Enumerable.Range(1,extra).Select(i=>new ShelfRow("extra:"+i,T("Estante ","Shelf ")+i,null,[]))],false);
+                }
+                layout = ShelfLayout.Build(rows, _database.PhysicalFormats.AssignMany(rows.SelectMany(item => item.Games).DistinctBy(game => game.Id).ToArray()),design);
             }
             decorations = preview ? [] : _database.Shelves.Decorations(profileId);
             logos = preview ? new Dictionary<string, string>() : _database.Shelves.Logos();
@@ -788,7 +817,7 @@ public partial class ProfilesScreen
         ShelfSlot? Selected() => rows.Count > 0 && column >= 0 && column < layout.Lines[row].Slots.Count ? layout.Lines[row].Slots[column] : null;
 
         float Units(float millimetres) => millimetres * ShelfMm;
-        float Pitch() => Units(layout.RowHeight) + ShelfBoard;
+        float Pitch() => Units(layout.RowHeight) + board;
         float Rest(int line) => ShelfBaseHeight + (Math.Max(1, rows.Count) - 1 - line) * Pitch();
         float Top() => ShelfBaseHeight + Math.Max(1, rows.Count) * Pitch();
         float Width() => Units(layout.Width);
@@ -816,8 +845,9 @@ public partial class ProfilesScreen
             // later phases (R9, R11).
             var dark = PhysicalMaterial(new Color("111216"), display.HighContrast, 0.35f);
             var videoLook = preview ? VideoPreferences.Default : _database.GetVideoPreferences(profileId);
+            videoLook=videoLook with {Television=(TelevisionStyle)design.Number("media.tv",(int)videoLook.Television,0,4)};
             television = new ShelfTelevision(room, videoLook, display.HighContrast, display.ReduceMotion,
-                ShelfSurfaceMaterial(videoLook.Stand, display.HighContrast, "a4a4a4", 2.5f), back, preview ? null : LoadPackageModel("tv"));
+                !preview && design.Keys.Any(k=>k.StartsWith("media.stand"))?DesignMaterial("media.stand",videoLook.Stand.Color):ShelfSurfaceMaterial(videoLook.Stand, display.HighContrast, "a4a4a4", 2.5f), back, preview ? null : LoadPackageModel("tv"));
             if (preview)
             {
                 var cabinet = ShelfBox(room, "ShelfMusicCabinet", new Vector3(8f, 9f, 4f), new Vector3(width + 5f, 4.5f, back + 2.2f), furniture);
@@ -826,8 +856,8 @@ public partial class ProfilesScreen
             }
             else
                 records.Build(room, new Vector3(width + 5f, 4.5f, back + 2.2f),
-                    ShelfSurfaceMaterial(_database.Music.GetPreferences(profileId).Cabinet, display.HighContrast, "a4a4a4", 2.5f),
-                    _database.Music.GetPreferences(profileId).Turntable);
+                    design.Keys.Any(k=>k.StartsWith("media.cabinet"))?DesignMaterial("media.cabinet","2f2a26"):ShelfSurfaceMaterial(_database.Music.GetPreferences(profileId).Cabinet, display.HighContrast, "a4a4a4", 2.5f),
+                    (TurntableStyle)design.Number("media.deck",(int)_database.Music.GetPreferences(profileId).Turntable,0,2));
             BuildShelfProps(room, frame, look, display.HighContrast);
             // A brass plaque with the shelf's name and logo is screwed to each board's front edge, repeated along long
             // shelves so one is always in view. They are built once with the room; the renderer culls those out of view.
@@ -837,11 +867,13 @@ public partial class ProfilesScreen
             {
                 string plaqueText = rows[line].Name + (rows[line].Collection is { } collection
                     ? collection.Automatic ? T(" · colección automática", " · automatic collection") : T(" · colección", " · collection") : "");
-                var plaqueLogo = ShelfLogo(rows[line].Key);
+                var plaqueLogo = DesignImage(design.Text("case.logo."+rows[line].Key))??ShelfLogo(rows[line].Key);
                 for (int repeat = 0; repeat == 0 || repeat * ShelfPlaqueRepeat + 0.5f <= width - 4f; repeat++)
                     ShelfPlaque(plaques, repeat == 0 ? $"ShelfName{line}" : $"ShelfName{line}-{repeat}", plaqueText, plaqueLogo,
-                        new Vector3(repeat * ShelfPlaqueRepeat + 0.5f, Rest(line) - ShelfBoard / 2, depth / 2 + 0.013f), display.HighContrast);
+                        new Vector3(repeat * ShelfPlaqueRepeat + 0.5f, Rest(line) - board / 2, depth / 2 + 0.013f), display.HighContrast);
             }
+            if(!preview && design.Count>0)
+                DressRoom(room,frame,Rest,rows.Count,board,display.HighContrast);
             lighting.Room = new Aabb(new Vector3(left, 0, back), new Vector3(right - left, ceiling, 16f));
         }
 
@@ -969,6 +1001,26 @@ public partial class ProfilesScreen
                 float planeZ = (watching || atTelevision) && television is not null ? television.Center.Z + television.Body.Z / 2 : inRecords ? records.Front : front;
                 goal = new Transform3D(Basis.Identity, new Vector3(x, y, planeZ + distance));
             }
+            if(!watching && !atTelevision && !inRecords && !preview)
+            {
+                var origin=goal.Origin;
+                origin.Z+=distance*(design.Scale("camera.distance")-1);
+                origin.Y+=design.Number("camera.y",0,-150,150)/10f;
+                origin.X+=design.Number("camera.x",0,-250,250)/10f;
+                var angles=new Vector3(design.Number("camera.tilt",0,-75,75),design.Number("camera.pan",0,-90,90),0);
+                if(_freeCamera && Designing)
+                {
+                    origin+=_cameraOffset;
+                    origin=origin.Clamp(new Vector3(left,0.3f,1),new Vector3(right,Ceiling()-0.3f,54));
+                    angles+=_cameraAngles;
+                }
+                if(EditScene && _section is "objects" or "light" or "background" or "media" or "case")
+                {
+                    origin=new Vector3(Width()/2,Top()/2,Math.Max(Top()*2.7f,Width()*1.6f)+(_section=="media"?28:8));
+                    angles=Vector3.Zero;
+                }
+                goal=new Transform3D(Basis.FromEuler(angles*(Mathf.Pi/180)),origin);
+            }
             cameraMove?.Kill();
             cameraMove = null;
             bool glide = cameraPlaced && !display.ReduceMotion && !preview && camera.IsInsideTree() && camera.Transform.Origin.DistanceTo(goal.Origin) > 0.01f;
@@ -1000,6 +1052,13 @@ public partial class ProfilesScreen
             float cullLeft = glide ? Math.Min(x, from.X) - spanWidth : x - halfWidth * reach, cullRight = glide ? Math.Max(x, from.X) + spanWidth : x + halfWidth * reach;
             float cullBottom = glide ? Math.Min(y, from.Y) - spanHeight : y - halfHeight * reach, cullTop = glide ? Math.Max(y, from.Y) + spanHeight : y + halfHeight * reach;
 
+            if(Designing || design.Keys.Any(k=>k.StartsWith("camera.")))
+            {
+                float range=Math.Max(halfWidth,camera.Position.Z*0.6f);
+                cullLeft=Math.Min(cullLeft,camera.Position.X-range);
+                cullRight=Math.Max(cullRight,camera.Position.X+range);
+                cullBottom=0;cullTop=Top();
+            }
             var accent = PhysicalMaterial(display.HighContrast ? new Color("ffff38") : new Color("f3ae65"), false, 0.6f);
             for (int line = 0; line < rows.Count; line++)
             {
@@ -1010,14 +1069,19 @@ public partial class ProfilesScreen
                 for (int index = first; index <= last; index++)
                 {
                     var slot = layout.Lines[line].Slots[index];
-                    bool selected = line == row && index == column && mode != ShelfMode.MoveShelf && !inRecords;
+                    bool selected = (!EditScene || _section=="books") && line == row && index == column && mode != ShelfMode.MoveShelf && !inRecords;
                     float boxDepth = Units(slot.Depth);
                     // R5: the selected box comes fully out of the shelf; once its case floats in front, the spine hides.
                     float z = Depth() / 2 - 0.05f - boxDepth / 2 + (selected ? boxDepth + 0.15f : 0);
                     bool hidden = selected && floatingShown && floatingGame == slot.Game.Id;
                     bool dim = AvailabilityOf(slot.Game) is GameAvailability.NotInstalled or GameAvailability.MissingFile;
                     var shellSize = new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth);
-                    var shellPosition = new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2, z);
+                    var shellPosition = new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2 + Units(slot.Lift), z);
+                    if(selected && EditScene && _moveOrigin>=0)
+                    {
+                        var ghost=new StandardMaterial3D {Transparency=BaseMaterial3D.TransparencyEnum.Alpha,AlbedoColor=new Color(1,0.75f,0.3f,0.45f),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded};
+                        ShelfBox(rack,"Placement",shellSize, shellPosition-Vector3.Back*(boxDepth+0.15f),ghost);
+                    }
                     var shellMaterial = selected && mode == ShelfMode.MoveGame ? accent : BoxMaterial(slot.Assignment, slot.Game, display.HighContrast);
                     var artMaterial = Art(slot.Game, slot.FaceOut ? ResourceKind.FrontCover : ResourceKind.Spine);
                     string artKey = $"{slot.FaceOut}:{artMaterial?.GetInstanceId() ?? 0}:{dim}";
@@ -1049,10 +1113,10 @@ public partial class ProfilesScreen
                     // The visible face takes its art, or stays empty when there is none.
                     if (artMaterial is not null)
                     {
-                        using var quad = new QuadMesh { Size = new Vector2(Units(slot.Thickness), Units(slot.Height)) };
+                        using var quad = new QuadMesh { Size = slot.Stacked?new Vector2(Units(slot.Height), Units(slot.Thickness)):new Vector2(Units(slot.Thickness), Units(slot.Height)) };
                         box.AddChild(new MeshInstance3D
                         {
-                            Name = slot.FaceOut ? "ShelfCover" : "ShelfSpine", Mesh = quad, Position = new Vector3(0, 0, boxDepth / 2 + 0.002f),
+                            Name = slot.FaceOut ? "ShelfCover" : "ShelfSpine", Mesh = quad, RotationDegrees = new Vector3(0,0,slot.Stacked?90:0), Position = new Vector3(0, 0, boxDepth / 2 + 0.002f),
                             MaterialOverride = artMaterial, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
                         });
                     }
@@ -1119,7 +1183,7 @@ public partial class ProfilesScreen
 
         void UpdateFloating()
         {
-            long id = FloatingSlot()?.Game.Id ?? 0;
+            long id = EditScene?0:FloatingSlot()?.Game.Id ?? 0;
             if (id == floatingGame)
             {
                 // The shelf may have moved under the case (zoom, reorder): it keeps floating at its place.
@@ -1289,7 +1353,7 @@ public partial class ProfilesScreen
                 : Project((floatingShown ? FloatPosition(slot, row) : SpinePosition(slot, row)) + new Vector3(halfCase, 0, 0)) + new Vector2(24, -panel.Size.Y / 2);
             panel.Position = new Vector2(Clamp(anchor.X, 8, Math.Max(8, stage.Size.X - panel.Size.X - 8)),
                 Clamp(anchor.Y, 8, Math.Max(8, stage.Size.Y - panel.Size.Y - 8)));
-            panel.Visible = mode != ShelfMode.Decorate && !watching;
+            panel.Visible = !Designing && mode != ShelfMode.Decorate && !watching;
         }
 
         void OpenVideos(Control opener)
@@ -1971,7 +2035,7 @@ public partial class ProfilesScreen
             if (zoom == (int)preferences.Zoom)
                 return;
             preferences = preferences with { Zoom = (ShelfZoom)zoom };
-            if (!preview)
+            if (!preview && !Designing)
                 _database.Shelves.SavePreferences(profileId, preferences);
             Render();
         }
@@ -1990,6 +2054,31 @@ public partial class ProfilesScreen
             }
             Vector3 start = camera.ProjectRayOrigin(local);
             Vector3 direction = camera.ProjectRayNormal(local);
+            if(EditScene && _onCanvas && _section=="objects" && _objectId.Length>0 && Math.Abs(direction.Z)>0.001f)
+            {
+                string p="object."+_objectId+".";
+                if(design.On(p+"locked"))return;
+                Vector3 hit=start+direction*((Depth()/2-start.Z)/direction.Z);
+                int nearest=Enumerable.Range(0,Math.Max(1,rows.Count)).OrderBy(i=>Math.Abs(Rest(i)-hit.Y)).First();
+                var walls=Walls();
+                int place=hit.Y<1.5f?2:hit.X>=0 && hit.X<=Width() && hit.Y<Top()?0:hit.X<0 && hit.Y<8?3:hit.X>Width() && hit.Y<11?4:1;
+                float x=place switch {0=>hit.X/Width(),3=>(hit.X+ShelfTvZone)/7+0.5f,4=>(hit.X-Width()-1)/8,_=>(hit.X-walls.Left)/(walls.Right-walls.Left)};
+                ChangeDesign(T("Colocar","Place"),d=>{
+                    d[p+"surface"]=place.ToString();
+                    d[p+"x"]=Math.Clamp((int)Math.Round(x*100),0,100).ToString();
+                    d[p+"row"]=(nearest+1).ToString();
+                    d[p+"y"]=place==1?Math.Clamp((int)((hit.Y-Top()*0.75f)*10),0,200).ToString():"0";
+                });
+                return;
+            }
+            if(EditScene && _onCanvas && _section=="background")
+            {
+                _onCanvas=false;
+                _designMessage=direction.Y< -0.08f?T("Suelo","Floor"):T("Paredes","Walls");
+                _focusTool=direction.Y< -0.08f?3:1;
+                DrawTools();
+                return;
+            }
             if (!preview && mode == ShelfMode.Browse && records.Pick(start, direction) is var (recordRow, recordColumn))
             {
                 if (inRecords && records.Row == recordRow && (recordRow == ShelfRecords.Turntable || records.Column == recordColumn))
@@ -2029,7 +2118,14 @@ public partial class ProfilesScreen
                     if (point.Y < rest || point.Y > rest + Units(layout.RowHeight))
                         continue;
                     int index = layout.SlotAt(line, point.X / ShelfMm);
-                    if (index < 0 || point.Y > rest + Units(layout.Lines[line].Slots[index].Height))
+                    if(index>=0 && layout.Lines[line].Slots[index].Stacked)
+                    {
+                        var stack=layout.Lines[line].Slots;
+                        index=Enumerable.Range(0,stack.Count).FirstOrDefault(i=>stack[i].Stacked && point.X>=Units(stack[i].X)
+                            && point.X<=Units(stack[i].X+stack[i].Thickness) && point.Y>=rest+Units(stack[i].Lift)
+                            && point.Y<=rest+Units(stack[i].Lift+stack[i].Height),-1);
+                    }
+                    if (index < 0 || point.Y > rest + Units(layout.Lines[line].Slots[index].Height+layout.Lines[line].Slots[index].Lift))
                         continue;
                     if (line == row && index == column)
                         Play();
@@ -2046,6 +2142,7 @@ public partial class ProfilesScreen
 
         void Play()
         {
+            if (Designing)return;
             if (atTelevision && !preview && mode == ShelfMode.Browse)
             {
                 if (trailersOpen)

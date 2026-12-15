@@ -27,6 +27,12 @@ public partial class GridTile : Control
     public long? GameId { get; private set; }
     public long? FolderId { get; private set; }
     public long? WidgetId { get; private set; }
+    public GameEntry? LinkedGame {get;set;}
+    public bool Marked {get;set;}
+    public bool Analogue {get;set;}
+    public string DesignId => GameId is {} g?"g"+g:FolderId is {} f?"f"+f:WidgetId is {} w?"w"+w:"-";
+    private string Prefix => "tile."+DesignId+".";
+    private int Setting(string key,int initial,int max=100)=>Surface?.Design.Number(Prefix+key,initial,0,max)??initial;
     public string Title { get; set; } = "";
     public bool Occupied => Kind != GridTileKind.Gap;
 
@@ -73,6 +79,8 @@ public partial class GridTile : Control
         Item = item;
         Slot = slot;
         Kind = kind;
+        LinkedGame=null;
+        Marked=Analogue=false;
         GameId = kind == GridTileKind.Game ? id : null;
         FolderId = kind == GridTileKind.Folder ? id : null;
         WidgetId = kind == GridTileKind.Widget ? id : null;
@@ -132,8 +140,8 @@ public partial class GridTile : Control
         _face.QueueRedraw();
     }
 
-    private float FrameWidth => Kind == GridTileKind.Gap ? 0 : Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.028f, 2, 7);
-    private float Radius => Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.11f, 6, 34);
+    private float FrameWidth => Kind == GridTileKind.Gap ? 0 : Mathf.Clamp(Mathf.Min(Size.X, Size.Y)*Setting("border",3)/100f,0,16);
+    private float Radius => Mathf.Min(Size.X, Size.Y)*Setting("radius",11,50)/100f;
 
     private void Layout()
     {
@@ -190,7 +198,7 @@ public partial class GridTile : Control
         }
         var shadow = new StyleBoxFlat
         {
-            BgColor = Colors.White, ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : 10,
+            BgColor = Color.FromString(Surface?.Design.Text(Prefix+"frame")??"",Colors.White), ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : Setting("shadow",10,32),
             ShadowOffset = new Vector2(0, Held ? 10 : 4), AntiAliasing = true
         };
         shadow.SetCornerRadiusAll((int)Radius);
@@ -221,7 +229,7 @@ public partial class GridTile : Control
         if (Logo is not null)
         {
             // The logo keeps its proportions inside a comfortable margin.
-            var inner = area.Grow(-area.Size.X * 0.12f);
+            var inner = area.Grow(-Math.Min(area.Size.X,area.Size.Y)*(0.5f-Setting("logo",100,125)*0.0038f));
             _face.DrawTextureRect(Logo, Fit(Logo, inner), false, dim);
             return;
         }
@@ -310,6 +318,17 @@ public partial class GridTile : Control
 
     private void DrawWidget(Rect2 area)
     {
+        if(Analogue)
+        {
+            DrawFill(area,Colors.White);
+            var centre=area.GetCenter();
+            float r=Math.Min(area.Size.X,area.Size.Y)*0.42f;
+            _face.DrawCircle(centre,r,Colors.White,false,2,true);
+            var now=DateTime.Now;
+            foreach(var (angle,length) in new[]{((now.Hour+now.Minute/60f)/12f,0.56f),(now.Minute/60f,0.84f)})
+                _face.DrawLine(centre,centre+Vector2.Up.Rotated(angle*Mathf.Tau)*r*length,Colors.White,3,true);
+            return;
+        }
         if (Picture is not null && Lines.Length == 0)
         {
             _face.DrawTextureRectRegion(Picture, area, Cover(Picture, area.Size));
@@ -365,6 +384,12 @@ public partial class GridTile : Control
 
     private void DrawBadges()
     {
+        if(Marked)
+        {
+            var at=new Vector2(Size.X-22,Size.Y-22);
+            _badges.DrawCircle(at,15,new Color("0a9f90"));
+            _badges.DrawPolyline([at+new Vector2(-7,0),at+new Vector2(-2,5),at+new Vector2(8,-6)],Colors.White,3,true);
+        }
         if (Kind != GridTileKind.Game || !ShowIndicators)
             return;
         float side = Mathf.Min(Size.X, Size.Y);

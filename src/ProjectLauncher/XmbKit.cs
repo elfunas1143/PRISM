@@ -158,11 +158,20 @@ public static class XmbKit
         shader_type canvas_item;
         uniform float motion = 1.0;
         uniform float contrast = 0.0;
+        uniform float amplitude = 1.0;
+        uniform float thickness = 1.0;
+        uniform float opacity = 1.0;
+        uniform float count = 3.0;
+        uniform float density = 1.0;
+        uniform float radius = 1.0;
+        uniform float spark = 1.0;
+        uniform float drift = 1.0;
         uniform float brightness = 1.0;
         uniform vec4 wave : source_color = vec4(0.37, 0.77, 0.91, 1.0);
         uniform vec4 base_color : source_color = vec4(0.043, 0.114, 0.18, 1.0);
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float ribbon(vec2 uv, float t, float centre, float amp, float freq, float speed, float phase, float width) {
+            amp *= amplitude; width *= max(thickness,0.05);
             float c = centre + sin(uv.x * freq + t * speed + phase) * amp + sin(uv.x * freq * 0.47 - t * speed * 0.6 + phase * 1.7) * amp * 0.6;
             float w = width * (0.75 + 0.35 * sin(uv.x * freq * 0.8 + t * speed * 0.7 + phase));
             float d = (uv.y - c) / w;
@@ -178,16 +187,17 @@ public static class XmbKit
             vec3 middle = min(base_color.rgb * 1.25 * brightness + 0.015, vec3(1.0));
             vec3 base = mix(top, middle, smoothstep(0.0, 0.75, uv.y));
             base = mix(base, base_color.rgb * 0.7 * brightness, smoothstep(0.75, 1.0, uv.y));
-            float light = ribbon(uv, t, 0.58, 0.07, 3.1, 0.23, 0.0, 0.07)
-                + ribbon(uv, t, 0.62, 0.05, 2.3, 0.17, 2.1, 0.10) * 0.8
-                + ribbon(uv, t, 0.55, 0.09, 1.7, 0.11, 4.2, 0.05) * 0.7;
+            float light = step(1.0,count) * ribbon(uv, t, 0.58, 0.07, 3.1, 0.23, 0.0, 0.07)
+                + step(2.0,count) * ribbon(uv, t, 0.62, 0.05, 2.3, 0.17, 2.1, 0.10) * 0.8
+                + step(3.0,count) * ribbon(uv, t, 0.55, 0.09, 1.7, 0.11, 4.2, 0.05) * 0.7;
+            light *= opacity;
             light *= 0.6 + 0.4 * smoothstep(0.0, 0.35, uv.x) * smoothstep(1.0, 0.7, uv.x) + 0.2;
             // Sparkles: a tiny soft dot in a few cells, twinkling slowly.
             vec2 grid = uv * vec2(90.0, 50.0);
             vec2 cell = floor(grid);
             vec2 spot = vec2(hash(cell + 7.0), hash(cell + 11.0)) * 0.6 + 0.2;
-            float dot_ = exp(-pow(length((fract(grid) - spot) * vec2(1.0, 0.56)) * 9.0, 2.0));
-            float star = step(0.993, hash(cell)) * dot_ * (0.5 + 0.5 * sin(t * 1.3 + hash(cell + 3.0) * 6.28));
+            float dot_ = exp(-pow(length((fract(grid) - spot) * vec2(1.0, 0.56)) * 9.0 / max(radius,0.05), 2.0));
+            float star = spark * step(1.0-0.007*density, hash(cell)) * dot_ * (0.5 + 0.5 * sin(t * drift * 1.3 + hash(cell + 3.0) * 6.28));
             float near = exp(-pow((uv.y - 0.58) * 6.0, 2.0));
             vec3 colour = base + wave.rgb * light + vec3(star * near * 0.35);
             COLOR = vec4(mix(colour, vec3(0.0), contrast), 1.0);

@@ -557,6 +557,7 @@ public partial class ProfilesScreen
         var entries = new List<MenuEntry>();
         if (FrontInterface() is { InterfaceActions: { } actions } context)
         {
+            entries.Add(new("DesignMode","options",T("Editar interfaz","Edit interface"),MenuStep.Close,_=>BeginDesign()));
             int index = 0;
             foreach (var action in actions(context.Surface).Interface)
             {

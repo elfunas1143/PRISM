@@ -214,7 +214,7 @@ public partial class ProfilesScreen
         tile.Favorite = game.Personal.Favorite;
         tile.Status = game.Personal.Status;
         tile.NotInstalled = game.Availability == GameAvailability.NotInstalled;
-        if (sample)
+        if (sample || _design.On("tile.g"+id+".plain") || _design.ContainsKey("tile.g"+id+".cover"))
             return;
         icons.TryGetValue(id, out var own);
         // A game's own choice wins; Auto follows the Grid's default format.
@@ -315,6 +315,7 @@ public partial class ProfilesScreen
     {
         int item = tile.Item;
         long id = folder.Id;
+        if(_design.ContainsKey("tile.f"+id+".cover"))return;
         bool Current() => IsInstanceValid(tile) && tile.Item == item && tile.FolderId == id;
         tile.Glyph = UniversalIcons.Get("folder", 64);
         tile.Fill = new Color("e9eef6");

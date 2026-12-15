@@ -490,6 +490,7 @@ public partial class ProfilesScreen
             await CheckStrayBackdrop();
             await CheckYouTubeMusic();
             await CheckShelf();
+            await CheckDesignTools();
             await CheckGameSoundtracks();
             await CheckYouTubeImportChoices();
             await CheckResourceManagerR7();
@@ -2058,6 +2059,122 @@ public partial class ProfilesScreen
             }
         }
 
+        async Task CheckDesignTools()
+        {
+            var active=_store.GetActiveProfile()!;
+            var restore=_interface?.ReturnToSelection();
+            var previousDisplay=active.Settings;
+            _store.UpdateSettings(active.Id,previousDisplay with {Display=previousDisplay.Display with {HighContrast=false}});
+            active=_store.GetActiveProfile()!;
+            foreach(var type in new[]{LauncherInterface.Grid,LauncherInterface.Xmb,LauncherInterface.Shelf})
+            {
+                if(type==LauncherInterface.Grid)ShowGrid(active);
+                if(type==LauncherInterface.Xmb)ShowXmb(active);
+                if(type==LauncherInterface.Shelf)ShowShelf(active);
+                await Frame(); await Frame();
+                await PressKey(Key.F4);
+                Require(Designing && _tools?.GetChildCount()==1,$"{type} opens its editor with F4");
+                var before=_design.Count;
+                await Tap(JoyButton.DpadDown);
+                await Tap((JoyButton)_controls.Confirm);
+                Require(_section.Length>0 && !_onCanvas,$"{type} reaches a tool group with the controller");
+                string setting=type switch {LauncherInterface.Grid=>"grid.gap",LauncherInterface.Xmb=>"waves.count",_=>"light.led"};
+                ChangeDesign(setting,d=>d[setting]="1");
+                await Frame(); await Frame();
+                Require(_design.On(setting),"the active preview receives edits");
+                if(type==LauncherInterface.Shelf)
+                    Require(FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Any(m=>m.Name=="LED0"),"the preview lights up shelf strips");
+                if(type==LauncherInterface.Xmb)
+                {
+                    var waves=FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(n=>n.Name=="XmbWaves");
+                    Require(((ShaderMaterial)waves.Material).GetShaderParameter("count").AsSingle()==1,"the live wave count changes");
+                }
+                await PressKey(Key.Z,true);
+                Require(_design.Count==before,"undo restores the initial design");
+                await PressKey(Key.Y,true);
+                Require(_design.On(setting),"redo restores the change");
+                if(type==LauncherInterface.Grid)
+                {
+                    Require(_gridSurface is {Editing:true,TileCount:>1},"the direct grid editor exposes movable games");
+                }
+                if(type==LauncherInterface.Grid && _gridSurface is {Editing:true,TileCount:>1} grid)
+                {
+                    _section="organize";
+                    _onCanvas=true;
+                    DrawTools();
+                    grid.Select(grid.Plan.Slots[0]);
+                    await Tap((JoyButton)_controls.Confirm);
+                    Require(grid.Holding!=null,"the editor picks up a tile");
+                    grid.Select(grid.Plan.Slots[1]);
+                    await Tap((JoyButton)_controls.Confirm);
+                    Require(_design.ContainsKey("layout") && !_gameRunning,"placing changes the draft without launching");
+                }
+                if(type!=LauncherInterface.Grid && _designRows.Count>1)
+                {
+                    _section=type==LauncherInterface.Xmb?"categories":"books";
+                    DrawTools();
+                    _toolRoute[1].GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    Require(_moveOrigin>=0,"the controller picks up a category or shelf");
+                    await Tap(type==LauncherInterface.Xmb?JoyButton.DpadRight:JoyButton.DpadDown);
+                    await Tap((JoyButton)_controls.Back);
+                    Require(_moveOrigin<0 && !_design.ContainsKey("rows"),"Back cancels the shelf or category move");
+                }
+                foreach(string tab in type switch
+                {
+                    LauncherInterface.Grid=>new[]{"pages","tiles","widgets","grid","hero"},
+                    LauncherInterface.Xmb=>new[]{"categories","bar","waves","clock","show","visual"},
+                    _=>new[]{"books","case","light","objects","camera","media"}
+                })
+                {
+                    _onCanvas=false;
+                    _section=tab;
+                    DrawTools();
+                    await Frame();
+                    Require(_toolRoute.Count>6,$"{type} builds its {tab} tools");
+                }
+                FinishDesign(false);
+                await Frame();
+                Require(!Designing && _design.Count==before,"discard leaves no changes");
+                if(type==LauncherInterface.Grid)
+                {
+                    BeginDesign();
+                    ChangeDesign("saved",d=>{d["grid.gap"]="19";d["overview"]="1";});
+                    await Frame();await Frame();
+                    _section="pages";
+                    DrawTools();
+                    await Frame();
+                    FinishDesign(true);
+                    await Frame();
+                    ShowXmb(active);
+                    Require(!_design.ContainsKey("grid.gap"),"XMB keeps its own design");
+                    ShowGrid(active);
+                    await Frame();
+                    Require(_design.Text("grid.gap")=="19","the saved grid survives an interface switch");
+                    BeginDesign();
+                    ChangeDesign("reset",d=>{d.Remove("overview");d.Remove("grid.gap");});
+                    FinishDesign(true);
+                    await Frame();
+                }
+            }
+            _store.UpdateSettings(active.Id,previousDisplay with {Display=previousDisplay.Display with {HighContrast=true}});
+            ShowShelf(active);
+            await Frame();
+            Input.ParseInputEvent(new InputEventJoypadButton{Device=device,ButtonIndex=LauncherInput.Button(ShortcutAction.ViewOptions),Pressed=true});
+            Input.FlushBufferedEvents();
+            await Until(()=>Designing,"holding Options opens design tools");
+            Input.ParseInputEvent(new InputEventJoypadButton{Device=device,ButtonIndex=LauncherInput.Button(ShortcutAction.ViewOptions),Pressed=false});
+            Input.FlushBufferedEvents();
+            ChangeDesign("LED",d=>d["light.led"]="1");
+            await Frame();await Frame();
+            Require(_display.HighContrast && FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Any(m=>m.Name=="LED0"),
+                "high contrast preserves the physical LED strips");
+            FinishDesign(false);
+            _store.UpdateSettings(active.Id,previousDisplay);
+            restore?.Invoke();
+            await Frame();
+        }
+
         async Task CheckXmbR6()
         {
             var profile = _store.GetActiveProfile()!;
@@ -2084,9 +2201,17 @@ public partial class ProfilesScreen
             var title = Named("XmbSelectedTitle");
             var place = title.GetGlobalRect().Position;
             var categoryPlace = SelectedCategory().GetGlobalRect().GetCenter();
+            int soundBus=AudioServer.GetBusIndex(SoundPacks.Bus);
+            using var navigationAudio=new AudioEffectCapture {BufferLength=1};
+            int effect=AudioServer.GetBusEffectCount(soundBus);
+            AudioServer.AddBusEffect(soundBus,navigationAudio);
             await Tap(JoyButton.DpadDown);
             Require(_xmbSounds!.LastCue == XmbSoundCue.Cursor && title.Text == "Test game 01", "moving down the column plays the cursor sound");
             await Settle();
+            float cursorPeak=navigationAudio.GetBuffer(navigationAudio.GetFramesAvailable()).Select(v=>Math.Max(Math.Abs(v.X),Math.Abs(v.Y))).DefaultIfEmpty().Max();
+            AudioServer.RemoveBusEffect(soundBus,effect);
+            GD.Print($"XMB navigation peak: {cursorPeak:0.0000}");
+            Require(cursorPeak>0.001f,"XMB navigation emits non-silent samples on the interface bus");
             Require(title.GetGlobalRect().Position.DistanceTo(place) < 2, $"the selected item stays in place ({place} → {title.GetGlobalRect().Position})");
             await Tap(JoyButton.DpadRight);
             Require(_xmbSounds.LastCue == XmbSoundCue.Category, "changing category plays its sound");
