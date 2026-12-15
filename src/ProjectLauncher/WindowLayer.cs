@@ -47,6 +47,18 @@ public sealed class WindowLayer
     /// <summary>Names the control a window is opened from, before it is shown.</summary>
     public void Declare(Window window, Control? opener) => _declaredOpeners[window.GetInstanceId()] = opener;
 
+    /// <summary>
+    /// The screen underneath was rebuilt while windows stayed open (a live preview): windows whose opener went with it
+    /// return the focus to <paramref name="replacement"/> instead.
+    /// </summary>
+    public void Retarget(Control replacement)
+    {
+        Prune();
+        for (int index = 0; index < _open.Count; index++)
+            if (_open[index].Opener is not { } opener || !GodotObject.IsInstanceValid(opener) || opener.IsQueuedForDeletion() || !opener.IsInsideTree())
+                _open[index] = _open[index] with { Opener = replacement };
+    }
+
     /// <summary>A window became visible; <paramref name="focused"/> is used when no opener was declared.</summary>
     public void Opened(Window window, Control? focused)
     {

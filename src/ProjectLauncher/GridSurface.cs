@@ -12,8 +12,12 @@ public partial class GridSurface : Control
 {
     public enum Side { Up, Down, Left, Right }
 
-    /// <summary>A game, folder or widget cell. <paramref name="Image"/> marks widgets that show a picture.</summary>
-    public sealed record Tile(long Id, string Title, bool Folder = false, bool Widget = false, bool Image = false, int Width = 1, int Height = 1)
+    /// <summary>
+    /// A game, folder or widget cell. <paramref name="Image"/> marks widgets that show a picture; <paramref name="Faded"/>
+    /// a game outside the collection shown while editing, so it can be put in.
+    /// </summary>
+    public sealed record Tile(long Id, string Title, bool Folder = false, bool Widget = false, bool Image = false, int Width = 1, int Height = 1,
+        bool Faded = false)
     {
         public GridTileKind Kind => Folder ? GridTileKind.Folder : Widget ? GridTileKind.Widget : GridTileKind.Game;
     }
@@ -53,6 +57,11 @@ public partial class GridSurface : Control
     private int _bandSelected = -1;
     private int _bandLine;
     private int _bandLines;
+    // Edit mode (2026-12-15, as on a phone): where every item would go if the one held were dropped at the selection,
+    // and the folder it would go into.
+    private Dictionary<int, GridRect>? _preview;
+    private int _hoverFolder = -1;
+    private double _time;
 
     public event Action<int>? Focused;
     public event Action<int>? Activated;
@@ -77,7 +86,20 @@ public partial class GridSurface : Control
 
     public bool Editing { get; private set; }
     /// <summary>The slot picked up for moving with the controller, if any.</summary>
-    public int? Holding { get; private set; }
+    /// <summary>The item lifted in the edit mode; <see cref="HoldingChanged"/> tells when one is lifted or put down.</summary>
+    public int? Holding
+    {
+        get => _holding;
+        private set
+        {
+            if (_holding == value)
+                return;
+            _holding = value;
+            HoldingChanged?.Invoke();
+        }
+    }
+    private int? _holding;
+    public event Action? HoldingChanged;
     public GridNavigation Mode => _mode;
     public GridPlan Plan
     {
@@ -169,6 +191,18 @@ public partial class GridSurface : Control
             Announce();
     }
 
+    /// <summary>Edit mode: lifts the item in <paramref name="slot"/> as if Confirm had taken it (a new widget to place).</summary>
+    public void Lift(int slot)
+    {
+        if (!Editing)
+            return;
+        Select(slot);
+        if (_item < 0 || _plan.Slots[_item] != slot)
+            return;
+        Holding = slot;
+        UpdatePreview();
+    }
+
     /// <summary>Selects a slot without taking the focus; returns the control to focus.</summary>
     public Control? TileFor(int slot)
     {
@@ -197,6 +231,13 @@ public partial class GridSurface : Control
     public long? GameAt(int slot) => TileAt(slot) is { Kind: GridTileKind.Game } tile ? tile.Id : null;
     public long? FolderAt(int slot) => TileAt(slot) is { Folder: true } tile ? tile.Id : null;
     public long? WidgetAt(int slot) => TileAt(slot) is { Widget: true } tile ? tile.Id : null;
+    public int? SlotOfWidget(long id)
+    {
+        for (int slot = 0; slot < _slots.Count; slot++)
+            if (_slots[slot] is { Widget: true } tile && tile.Id == id)
+                return slot;
+        return null;
+    }
 
     private Tile? TileAt(int slot) => slot >= 0 && slot < _slots.Count ? _slots[slot] : null;
 
@@ -254,12 +295,13 @@ public partial class GridSurface : Control
     }
 
     /// <summary>
-    /// The placement after moving the item in <paramref name="fromSlot"/> to the cell <paramref name="toCell"/>: an item
-    /// already there swaps places with it when both fit. Null when the move does not fit.
+    /// The placement after moving the item in <paramref name="fromSlot"/> to the cell <paramref name="toCell"/>. Over
+    /// another item it is inserted there and the following items move along, as on a phone (2026-12-15); a free cell or
+    /// a gap just takes it. Null when it does not fit.
     /// </summary>
     public IReadOnlyList<(int Slot, int Cell)>? PlacementAfterMove(int fromSlot, int toCell)
     {
-        var placed = PlacedCells().ToDictionary(cell => cell.Slot, cell => cell.Cell);
+        Relayout();
         int moving = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _plan.Slots[index] == fromSlot, -1);
         if (moving < 0 || toCell < 0)
             return null;
@@ -268,13 +310,10 @@ public partial class GridSurface : Control
         if (other == moving)
             return null;
         if (other >= 0)
-        {
-            // Swap anchors.
-            placed[fromSlot] = _plan.CellIndex(_plan.Rects[other].X, _plan.Rects[other].Y);
-            placed[_plan.Slots[other]] = _plan.CellIndex(_plan.Rects[moving].X, _plan.Rects[moving].Y);
-        }
-        else
-            placed[fromSlot] = toCell;
+            return InsertionPlan(fromSlot, _plan.Slots[other]) is { } inserted
+                ? inserted.Select(pair => (pair.Key, CellIndexOf(pair.Value))).ToArray() : null;
+        var placed = PlacedCells().ToDictionary(cell => cell.Slot, cell => cell.Cell);
+        placed[fromSlot] = toCell;
         // Check that nothing overlaps or leaves the line or the page.
         var taken = new HashSet<(int, int)>();
         foreach (var (slot, cell) in placed)
@@ -297,13 +336,61 @@ public partial class GridSurface : Control
         return placed.Select(pair => (pair.Key, pair.Value)).ToArray();
     }
 
+    private int CellIndexOf(GridRect rect) => _plan.CellIndex(rect.X, rect.Y);
+
+    /// <summary>
+    /// Where every item goes when the one in <paramref name="fromSlot"/> takes the place of the one in
+    /// <paramref name="targetSlot"/> and the items between move one place along (gaps stay where they are).
+    /// </summary>
+    private Dictionary<int, GridRect>? InsertionPlan(int fromSlot, int targetSlot)
+    {
+        if (fromSlot == targetSlot)
+            return null;
+        // The order of the items; gaps keep their own positions.
+        var entries = Enumerable.Range(0, _slots.Count).Select(slot => _slots[slot] is null ? -1 : slot).ToList();
+        var items = entries.Where(entry => entry >= 0).ToList();
+        int from = items.IndexOf(fromSlot), to = items.IndexOf(targetSlot);
+        if (from < 0 || to < 0)
+            return null;
+        items.RemoveAt(from);
+        items.Insert(to, fromSlot);
+        int next = 0;
+        for (int index = 0; index < entries.Count; index++)
+            if (entries[index] >= 0)
+                entries[index] = items[next++];
+        var plan = new GridPlan(entries.Select(entry => entry < 0 ? ((int, int)?)null : (_slots[entry]!.Width, _slots[entry]!.Height)).ToArray(),
+            _plan.LineLength, _mode == GridNavigation.Horizontal, _pageLines);
+        var result = new Dictionary<int, GridRect>();
+        for (int item = 0; item < plan.Count; item++)
+            result[entries[plan.Slots[item]]] = plan.Rects[item];
+        return result;
+    }
+
+    /// <summary>While an item is held, shows where the others would move, or the folder it would go into.</summary>
+    private void UpdatePreview()
+    {
+        _preview = null;
+        _hoverFolder = -1;
+        if (Holding is int held && _item >= 0 && _plan.Slots[_item] != held)
+        {
+            var target = _slots[_plan.Slots[_item]];
+            var carried = _slots[held];
+            if (target is { Folder: true } && carried is { Kind: GridTileKind.Game })
+                _hoverFolder = _item;
+            else if (target is not null && carried is not null)
+                _preview = InsertionPlan(held, _plan.Slots[_item]);
+        }
+        Sync();
+        RefreshHeld();
+    }
+
     public bool CancelHold()
     {
         if (Holding is null)
             return false;
         Holding = null;
         _dragItem = -1;
-        RefreshHeld();
+        UpdatePreview();
         Sounds?.Play(GridSounds.Cue.Back);
         return true;
     }
@@ -311,6 +398,8 @@ public partial class GridSurface : Control
     public void RequestMove(int from, int to)
     {
         Holding = null;
+        _preview = null;
+        _hoverFolder = -1;
         RefreshHeld();
         if (from != to)
             MoveRequested?.Invoke(from, to);
@@ -374,6 +463,27 @@ public partial class GridSurface : Control
             ApplyScroll();
         }
         RepeatHeld(delta);
+        if (Editing)
+            Glide(delta);
+    }
+
+    /// <summary>Edit mode: the tiles tremble softly, glide to where they would go, and the held one rises above the rest.</summary>
+    private void Glide(double delta)
+    {
+        _time += delta;
+        float step = ReduceMotion ? 1 : Mathf.Min(1, (float)delta * 14);
+        foreach (var (key, tile) in _active)
+        {
+            if (key < 0 || key >= _plan.Count || !tile.Occupied)
+                continue;
+            if (tile.Goal is { } goal && key != _dragItem && tile.Position != goal)
+                tile.Position = tile.Position.DistanceTo(goal) < 0.5f ? goal : tile.Position.Lerp(goal, step);
+            tile.PivotOffset = tile.Size / 2;
+            bool held = Holding == _plan.Slots[key];
+            tile.Rotation = ReduceMotion || held ? 0 : Mathf.Sin((float)_time * 7.5f + tile.Wobble) * 0.022f;
+            float scale = held && !ReduceMotion ? 1.12f : key == _hoverFolder ? 1.14f : 1;
+            tile.Scale = tile.Scale.Lerp(new Vector2(scale, scale), step);
+        }
     }
 
     private void ApplyScroll()
@@ -596,18 +706,39 @@ public partial class GridSurface : Control
             }
             var rect = key >= 0 ? CellRect(_plan.Rects[key]) : key <= -1000000 ? BandCellRect(-1000000 - key)
                 : CellRect(new GridRect(_plan.CellOf(-1 - key).X, _plan.CellOf(-1 - key).Y, 1, 1));
-            if (tile.Position != rect.Position || tile.Size != rect.Size)
+            if (Editing && key >= 0)
+            {
+                // The held item sits on the selected cell; the others on the cell they would take.
+                int slot = _plan.Slots[key];
+                if (Holding == slot && _item >= 0)
+                    rect = new Rect2(CellRect(_plan.Rects[_item]).Position, rect.Size);
+                else if (_preview is not null && _preview.TryGetValue(slot, out var moved))
+                    rect = CellRect(moved);
+                bool fresh = tile.Goal is null;
+                tile.Goal = rect.Position;
+                tile.Size = rect.Size;
+                if (fresh)
+                {
+                    tile.Position = rect.Position;
+                    tile.Wobble = slot * 1.7f;
+                }
+            }
+            else if (tile.Position != rect.Position || tile.Size != rect.Size)
             {
                 tile.Position = rect.Position;
                 tile.Size = rect.Size;
             }
             bool covered = _bandFolder >= 0 && _mode == GridNavigation.Pages && key >= 0 && key != _bandFolder;
-            tile.Modulate = _bandFolder >= 0 && key >= 0 && key != _bandFolder ? new Color(1, 1, 1, covered ? 0.12f : 0.45f) : Colors.White;
+            bool faded = key >= 0 && _slots[_plan.Slots[key]] is { Faded: true };
+            tile.Modulate = _bandFolder >= 0 && key >= 0 && key != _bandFolder ? new Color(1, 1, 1, covered ? 0.12f : 0.45f)
+                : faded && Holding != _plan.Slots[key] ? new Color(1, 1, 1, 0.38f) : Colors.White;
         }
         _content.MoveChild(_bandBack, 0);
         foreach (var key in _active.Keys.Where(key => key <= -1000000))
             _content.MoveChild(_active[key], -1);
         _content.MoveChild(_glow, -1);
+        if (Holding is int lifted && _active.Values.FirstOrDefault(tile => tile.Item >= 0 && tile.Slot == lifted && tile.Occupied) is { } up)
+            _content.MoveChild(up, -1);
         if (_dragItem >= 0 && _active.TryGetValue(_dragItem, out var dragged))
             _content.MoveChild(dragged, -1);
     }
@@ -640,6 +771,9 @@ public partial class GridSurface : Control
         tile.Visible = false;
         tile.Item = -1;
         tile.Held = false;
+        tile.Goal = null;
+        tile.Rotation = 0;
+        tile.Scale = Vector2.One;
         _free.Push(tile);
     }
 
@@ -648,7 +782,8 @@ public partial class GridSurface : Control
         foreach (var tile in _active.Values.Where(tile => tile.Item >= 0))
         {
             tile.Held = Holding == tile.Slot;
-            tile.Scale = tile.Held && !ReduceMotion ? new Vector2(1.06f, 1.06f) : Vector2.One;
+            if (!Editing)
+                tile.Scale = Vector2.One;
             tile.PivotOffset = tile.Size / 2;
             tile.Refresh();
         }
@@ -694,7 +829,10 @@ public partial class GridSurface : Control
             EnsureVisible(_item, instant: !animate);
         else if (_cell >= 0)
             EnsureVisibleRect(CellRect(new GridRect(_plan.CellOf(_cell).X, _plan.CellOf(_cell).Y, 1, 1)), !animate);
-        Sync();
+        if (Holding is not null)
+            UpdatePreview();
+        else
+            Sync();
         PlaceGlow(animate);
         if (changed && HasFocus())
             Announce();
@@ -869,7 +1007,7 @@ public partial class GridSurface : Control
         else if (_item >= 0)
         {
             Holding = slot;
-            RefreshHeld();
+            UpdatePreview();
             Sounds?.Play(GridSounds.Cue.Confirm);
         }
     }
@@ -926,14 +1064,17 @@ public partial class GridSurface : Control
                 break;
             case InputEventMouseMotion motion when _pressAt is { } start && Editing && _dragItem < 0 && _item >= 0
                 && motion.Position.DistanceTo(start) > 8:
-                // Dragging a cell while editing carries it with the pointer.
+                // Dragging a cell while editing carries it with the pointer; the others make room where it hovers.
                 _dragItem = _item;
                 Holding = _plan.Slots[_item];
-                RefreshHeld();
+                UpdatePreview();
                 break;
             case InputEventMouseMotion motion when _dragItem >= 0 && _active.TryGetValue(_dragItem, out var dragged):
                 dragged.Position = motion.Position - (_content.Position) - dragged.Size / 2;
                 _content.MoveChild(dragged, -1);
+                var (hovered, hoveredCell, _) = HitTest(motion.Position);
+                if (hovered >= 0 ? hovered != _item : hoveredCell >= 0 && hoveredCell != _cell)
+                    SetCursor(hovered, hoveredCell, animate: true);
                 break;
         }
     }

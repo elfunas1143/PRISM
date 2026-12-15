@@ -3,9 +3,6 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private const int FolderManual = 0;
-    private const int FolderAutomatic = 1;
-
     private static ImageTexture CreateFolderIcon()
     {
         using var image = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
@@ -24,85 +21,67 @@ public partial class ProfilesScreen
             : T($"Carpeta · {count} juegos", $"Folder · {count} games");
     }
 
-    /// <summary>Creates or edits a folder. A new folder takes <paramref name="slot"/> when that cell is free.</summary>
+    /// <summary>
+    /// Creates or edits a folder (2026-12-15: every folder is manual and opens as the Grid says): its name and whether it
+    /// shows thumbnails of its games or an image of its own. A new folder takes <paramref name="slot"/> when that cell is free.
+    /// </summary>
     private void ShowGridFolderEditor(LauncherProfile profile, GridFolder? existing, Control? opener,
         IReadOnlyList<GridItem?>? arrangement, int? slot, Action<long> saved)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("GridFolderEditor",
-            existing is null ? T("Nueva carpeta", "New folder") : T("Editar carpeta", "Edit folder"), opener);
+        var window = CreateGridWindow("GridFolderEditor", existing is null ? T("Nueva carpeta", "New folder") : T("Editar carpeta", "Edit folder"), opener);
+        var (dialog, body, apply, cancel) = (window.Dialog, window.Body, window.Apply, window.Cancel);
         apply.Text = T("Guardar", "Save");
-        body.AddChild(new Label { Text = T("Nombre", "Name") });
+        body.AddThemeConstantOverride("separation", 12);
+        body.AddChild(GridOptionHeading(T("Nombre", "Name")));
         var name = new LineEdit { Name = "GridFolderName", Text = existing?.Name ?? "", MaxLength = GridLayouts.FolderNameLimit,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = T("Por ejemplo: Favoritos", "For example: Favourites") };
         var nameRow = new HBoxContainer();
+        nameRow.AddThemeConstantOverride("separation", 8);
         nameRow.AddChild(name);
         var keyboard = TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish);
         nameRow.AddChild(keyboard);
         body.AddChild(nameRow);
-        var kind = new OptionButton { Name = "GridFolderKind", AccessibilityName = T("Tipo", "Type") };
-        kind.AddItem(T("Manual: contiene los juegos que metas en ella", "Manual: holds the games you put in it"), FolderManual);
-        kind.AddItem(T("Automática: muestra los juegos de un filtro", "Automatic: shows the games of a filter"), FolderAutomatic);
-        kind.Select(existing?.Automatic == true ? 1 : 0);
-        body.AddChild(kind);
-        var open = new OptionButton { Name = "GridFolderOpen", AccessibilityName = T("Al abrirla", "When opened") };
-        open.AddItem(T("Abrir expandida dentro de la cuadrícula", "Open expanded inside the grid"), (int)GridFolderOpen.Inline);
-        open.AddItem(T("Abrir en ventana", "Open in a window"), (int)GridFolderOpen.Window);
-        open.AddItem(T("Abrir a pantalla completa", "Open full screen"), (int)GridFolderOpen.FullScreen);
-        var defaultOpen = _database.Collections.GetGridPreferences(profile.Id).Appearance.FolderOpen;
-        open.Select(open.GetItemIndex((int)(existing?.Open ?? defaultOpen)));
-        body.AddChild(open);
-        var look = new OptionButton { Name = "GridFolderLook", AccessibilityName = T("Aspecto", "Look") };
-        look.AddItem(T("Aspecto: miniaturas de sus juegos", "Look: thumbnails of its games"), (int)GridFolderLook.Thumbnails);
-        look.AddItem(T("Aspecto: imagen propia", "Look: own image"), (int)GridFolderLook.Image);
-        look.AddItem(T("Aspecto: carpeta de consola", "Look: console folder"), (int)GridFolderLook.Platform);
-        look.Select(look.GetItemIndex((int)(existing?.Look ?? GridFolderLook.Thumbnails)));
-        body.AddChild(look);
+        // The console look of earlier folders is shown as thumbnails.
+        bool ownImage = existing?.Look == GridFolderLook.Image;
+        var lookRow = new HBoxContainer();
+        lookRow.AddThemeConstantOverride("separation", 16);
+        lookRow.AddChild(GridOptionHeading(T("Aspecto", "Look"), T("Miniaturas de sus juegos o una imagen tuya.", "Thumbnails of its games or an image of yours.")));
+        var look = new GridStepper("GridFolderLook", [T("Miniaturas", "Thumbnails"), T("Imagen propia", "Own image")], ownImage ? 1 : 0)
+        {
+            AccessibilityName = T("Aspecto", "Look"), SizeFlagsVertical = SizeFlags.ShrinkCenter
+        };
+        lookRow.AddChild(look);
+        body.AddChild(lookRow);
         var lookImage = new LineEdit
         {
             Name = "GridFolderImage", SizeFlagsHorizontal = SizeFlags.ExpandFill, AccessibilityName = T("Imagen de la carpeta", "Folder image"),
             PlaceholderText = existing?.Image is null ? T("Ruta de la imagen", "Image path") : T("Imagen actual (elige otra para cambiarla)", "Current image (choose another to change it)")
         };
-        body.AddChild(lookImage);
+        var imageRow = new HBoxContainer();
+        imageRow.AddThemeConstantOverride("separation", 8);
+        imageRow.AddChild(lookImage);
         var lookBrowse = new Button { Name = "GridFolderBrowse", Text = T("Explorar…", "Browse…") };
         lookBrowse.Pressed += () => SelectPath(lookImage, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
-        body.AddChild(lookBrowse);
-        var platforms = _database.Library.ListAll(profile.Id).Select(game => game.Platform).Where(value => value.Length > 0).Distinct().Order().ToList();
-        var lookPlatform = new OptionButton { Name = "GridFolderPlatform", AccessibilityName = T("Consola", "Console") };
-        foreach (var platform in platforms.DefaultIfEmpty("Windows"))
-            lookPlatform.AddItem(platform);
-        int platformIndex = existing?.Platform is { } chosenPlatform ? platforms.IndexOf(chosenPlatform) : -1;
-        lookPlatform.Select(Math.Max(0, platformIndex));
-        body.AddChild(lookPlatform);
-        var filterBox = new VBoxContainer { Name = "GridFolderFilter" };
-        body.AddChild(filterBox);
-        var editor = AddFilterEditor(filterBox, existing?.Filter ?? GameFilter.All, "Folder");
-        var status = new Label { Name = "GridFolderStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        imageRow.AddChild(lookBrowse);
+        body.AddChild(imageRow);
+        var status = new Label { Name = "GridFolderStatus", ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
-        if (existing is { Automatic: false })
-            body.AddChild(new Label
-            {
-                Text = T("Si la conviertes en automática, sus juegos volverán a la cuadrícula.", "If you make it automatic, its games return to the grid."),
-                AutowrapMode = TextServer.AutowrapMode.WordSmart
-            });
-        kind.ItemSelected += _ => Refresh();
-        look.ItemSelected += _ => Refresh();
+        look.Changed += _ => Refresh();
         apply.Pressed += () =>
         {
-            GameFilter? filter = kind.GetSelectedId() == FolderAutomatic ? editor.Read() : null;
             try
             {
                 long id = existing?.Id ?? 0;
-                var openMode = (GridFolderOpen)open.GetSelectedId();
+                var openMode = _database.Collections.GetGridPreferences(profile.Id).Appearance.FolderOpen;
                 if (existing is null)
-                    id = _database.GridLayouts.CreateFolder(profile.Id, name.Text, filter, openMode, arrangement, slot);
+                    id = _database.GridLayouts.CreateFolder(profile.Id, name.Text, null, openMode, arrangement, slot);
                 else
-                    _database.GridLayouts.UpdateFolder(profile.Id, existing.Id, name.Text, filter, openMode);
-                var chosenLook = (GridFolderLook)look.GetSelectedId();
+                    _database.GridLayouts.UpdateFolder(profile.Id, existing.Id, name.Text, null, openMode);
+                var chosenLook = look.Index == 1 ? GridFolderLook.Image : GridFolderLook.Thumbnails;
                 string? image = chosenLook == GridFolderLook.Image ? lookImage.Text.Trim().Length > 0 ? lookImage.Text.Trim() : existing?.Image : null;
                 if (chosenLook == GridFolderLook.Image && image is null)
                     chosenLook = GridFolderLook.Thumbnails;
-                _database.GridLayouts.SetFolderLook(profile.Id, id, chosenLook, image,
-                    chosenLook == GridFolderLook.Platform ? lookPlatform.GetItemText(lookPlatform.Selected) : null);
+                _database.GridLayouts.SetFolderLook(profile.Id, id, chosenLook, image);
                 dialog.Hide();
                 saved(id);
             }
@@ -116,36 +95,27 @@ public partial class ProfilesScreen
             }
         };
         Refresh();
-        OpenPreferencesDialog(dialog, new Vector2I(580, 680), name);
+        OpenPreferencesDialog(dialog, new Vector2I(580, 520), name);
 
         void Refresh()
         {
-            filterBox.Visible = kind.GetSelectedId() == FolderAutomatic;
-            lookImage.Visible = lookBrowse.Visible = look.GetSelectedId() == (int)GridFolderLook.Image;
-            lookPlatform.Visible = look.GetSelectedId() == (int)GridFolderLook.Platform;
-            var lookFields = new List<BaseButton> { look };
-            if (lookBrowse.Visible)
-                lookFields.Add(lookBrowse);
-            if (lookPlatform.Visible)
-                lookFields.Add(lookPlatform);
-            BaseButton[] fields = filterBox.Visible ? [keyboard, kind, open, .. lookFields, .. editor.Fields] : [keyboard, kind, open, .. lookFields];
-            SetPreferencesFocus(apply, cancel, fields);
-            name.FocusNeighborBottom = name.FocusNext = name.GetPathTo(kind);
-            name.FocusNeighborRight = name.GetPathTo(keyboard);
-            kind.FocusNeighborTop = kind.FocusPrevious = kind.GetPathTo(name);
+            imageRow.Visible = look.Index == 1;
+            SetFocusRows(apply, [name, keyboard], [look], imageRow.Visible ? [lookImage, lookBrowse] : [], [cancel, apply]);
         }
     }
 
+    /// <summary>Opens a folder in a window or full screen, as the Grid opens every folder (2026-12-15).</summary>
     private void OpenGridFolder(LauncherProfile profile, GridFolder folder, Control? opener)
     {
-        if (folder.FullScreen)
+        var preferences = _database.Collections.GetGridPreferences(profile.Id);
+        if (preferences.Appearance.FolderOpen == GridFolderOpen.FullScreen)
         {
             ShowGrid(profile, -1, 0, folder: folder.Id);
             return;
         }
-        var preferences = _database.Collections.GetGridPreferences(profile.Id);
         var games = _database.GridLayouts.FolderGames(profile.Id, folder);
-        var (dialog, body, close, cancel) = CreatePreferencesDialog("GridFolderView", folder.Name, opener);
+        var folderWindow = CreateGridWindow("GridFolderView", folder.Name, opener);
+        var (dialog, body, close, cancel) = (folderWindow.Dialog, folderWindow.Body, folderWindow.Apply, folderWindow.Cancel);
         close.Text = T("Cerrar", "Close");
         cancel.Hide();
         close.Pressed += dialog.Hide;
@@ -156,8 +126,9 @@ public partial class ProfilesScreen
         var viewport = GetViewportRect().Size;
         var frame = new PanelContainer { Name = "GridFolderFrame", Visible = games.Count > 0 };
         var frameBox = new StyleBoxFlat { BgColor = new Color(appearance.Color), AntiAliasing = true };
-        if (appearance.Background is GridBackgroundKind.Gradient or GridBackgroundKind.Solid && !profile.Settings.Display.HighContrast)
-            frameBox.BgColor = new Color(appearance.Color).Lerp(new Color(appearance.Color2), 0.4f);
+        if (!profile.Settings.Display.HighContrast)
+            frameBox.BgColor = appearance.Background == GridBackgroundKind.Solid ? new Color(appearance.Color)
+                : new Color(appearance.Color).Lerp(new Color(appearance.Color2), 0.4f);
         else
             frameBox.BgColor = new Color("eef2f8");
         frameBox.SetCornerRadiusAll(22);

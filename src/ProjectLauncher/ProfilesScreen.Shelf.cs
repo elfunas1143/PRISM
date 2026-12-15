@@ -2233,10 +2233,10 @@ public partial class ProfilesScreen
                 organize.Add((T("Mover juego", "Move game"), () => StartMode(ShelfMode.MoveGame)));
             if (rows.Count > 1)
                 actions.Add((T("Mover estante", "Move shelf"), () => StartMode(ShelfMode.MoveShelf)));
-            var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic && item.Id != current?.Collection?.Id).ToArray();
+            var manual = _database.UserCollections.List(profileId).Where(item => item.Id != current?.Collection?.Id).ToArray();
             if (slot is not null && manual.Length > 0)
                 organize.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, slot.Game, manual, () => Reload(rows[row].Key, slot.Game.Id))));
-            if (slot is not null && current?.Collection is { Automatic: false } from)
+            if (slot is not null && current?.Collection is { } from && _database.UserCollections.AddedGames(from.Id).Contains(slot.Game.Id))
                 organize.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
                 {
                     _database.UserCollections.Remove(from.Id, slot.Game.Id);
@@ -2645,9 +2645,16 @@ public partial class ProfilesScreen
             choice.AddItem(collection.Name);
         choice.Select(0);
         body.AddChild(choice);
+        var status = new Label { Name = "ShelfCollectionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        body.AddChild(status);
         apply.Pressed += () =>
         {
-            _database.UserCollections.Add(profileId, manual[choice.Selected].Id, game.Id);
+            // A collection never holds the same game twice, whether by its filter or by hand.
+            if (!_database.UserCollections.Add(profileId, manual[choice.Selected].Id, game.Id))
+            {
+                status.Text = T("Ese juego ya está en la colección.", "That game is already in the collection.");
+                return;
+            }
             dialog.Hide();
             added();
         };
@@ -2669,8 +2676,8 @@ public partial class ProfilesScreen
         nameRow.AddChild(keyboard);
         body.AddChild(nameRow);
         var kind = new OptionButton { Name = "ShelfCollectionKind", AccessibilityName = T("Tipo", "Type") };
-        kind.AddItem(T("Manual: contiene los juegos que añadas", "Manual: holds the games you add"));
-        kind.AddItem(T("Automática: muestra los juegos de un filtro", "Automatic: shows the games of a filter"));
+        kind.AddItem(T("Solo los juegos que añadas", "Only the games you add"));
+        kind.AddItem(T("Un filtro y los juegos que añadas", "A filter and the games you add"));
         kind.Select(existing?.Automatic == true ? 1 : 0);
         body.AddChild(kind);
         var filterBox = new VBoxContainer { Name = "ShelfCollectionFilter" };
@@ -2678,12 +2685,6 @@ public partial class ProfilesScreen
         var editor = AddFilterEditor(filterBox, existing?.Filter ?? GameFilter.All, "ShelfCollection");
         var status = new Label { Name = "ShelfCollectionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
-        if (existing is { Automatic: false })
-            body.AddChild(new Label
-            {
-                Text = T("Si la conviertes en automática, se olvidarán los juegos añadidos a mano.", "If you make it automatic, the games added by hand are forgotten."),
-                AutowrapMode = TextServer.AutowrapMode.WordSmart
-            });
         kind.ItemSelected += _ => Refresh();
         apply.Pressed += () =>
         {

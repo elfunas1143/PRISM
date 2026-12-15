@@ -1424,10 +1424,10 @@ public partial class ProfilesScreen
                 actions.Add((T("Logotipos de las categorías…", "Category logos…"), () => ShowXmbLogos(profileId, shown, categories, opener, ReturnToSelection())));
             if (game is not null)
                 organize.Add((T("Presentación de este juego…", "This game's presentation…"), () => ShowXmbGamePresentation(profileId, preferences, opener, game, ReturnToSelection())));
-            var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic && item.Id != shown?.Collection?.Id).ToArray();
+            var manual = _database.UserCollections.List(profileId).Where(item => item.Id != shown?.Collection?.Id).ToArray();
             if (game is not null && manual.Length > 0)
                 organize.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, game, manual, () => Reload(key, game.Id))));
-            if (game is not null && shown?.Collection is { Automatic: false } from)
+            if (game is not null && shown?.Collection is { } from && _database.UserCollections.AddedGames(from.Id).Contains(game.Id))
                 organize.Add((T("Quitar de esta colección", "Remove from this collection"), () =>
                 {
                     _database.UserCollections.Remove(from.Id, game.Id);

@@ -67,6 +67,12 @@ public partial class ProfilesScreen
             return null;
         if (package && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             return RenderPackageWidget(name, path);
+        return LoadMediaFile(path, reduceMotion);
+    }
+
+    /// <summary>Loads an image or GIF file (the widget editor's preview reads the chosen file before it is copied).</summary>
+    private static (Texture2D[] Frames, float[] Delays)? LoadMediaFile(string path, bool reduceMotion)
+    {
         try
         {
             byte[] bytes = File.ReadAllBytes(path);
@@ -110,103 +116,6 @@ public partial class ProfilesScreen
             int side = Math.Max(image.GetWidth(), image.GetHeight());
             if (side > WidgetIconLimit)
                 image.Resize(Math.Max(1, image.GetWidth() * WidgetIconLimit / side), Math.Max(1, image.GetHeight() * WidgetIconLimit / side));
-        }
-    }
-
-    private void ShowAddWidget(LauncherProfile profile, Control? opener, IReadOnlyList<GridItem?> arrangement, int? slot, Action<long> added)
-    {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("GridWidgetAdd", T("Añadir widget", "Add widget"), opener);
-        apply.Text = T("Añadir", "Add");
-        var kind = new OptionButton { Name = "GridWidgetKind", AccessibilityName = T("Widget", "Widget") };
-        foreach (var value in Enum.GetValues<GridWidgetKind>())
-            kind.AddItem(WidgetName(value), (int)value);
-        // Widgets and decorations of installed packages.
-        const int PackageItem = 100;
-        var placeable = PlaceablePackageResources();
-        var packageChoice = new OptionButton { Name = "GridWidgetPackage", AccessibilityName = T("Contenido comunitario", "Community content") };
-        foreach (var (text, _) in placeable)
-            packageChoice.AddItem(text);
-        if (placeable.Count > 0)
-        {
-            kind.AddItem(T("Del contenido comunitario", "From community content"), PackageItem);
-            packageChoice.Select(0);
-        }
-        kind.Select(0);
-        body.AddChild(kind);
-        body.AddChild(packageChoice);
-        // Shortcuts: an external application, or an album or playlist of the music library.
-        var apps = _database.Apps.List();
-        var musicTargets = _database.Music.Albums().Select(album => ($"album:{album.Id}", T("Álbum: ", "Album: ") + album.Title))
-            .Concat(_database.Music.Playlists(profile.Id).Select(list => ($"playlist:{list.Id}", T("Lista: ", "Playlist: ") + list.Name))).ToList();
-        var target = new OptionButton { Name = "GridWidgetTarget", AccessibilityName = T("Destino", "Target") };
-        body.AddChild(target);
-        var imageBox = new VBoxContainer { Name = "GridWidgetImageBox" };
-        body.AddChild(imageBox);
-        imageBox.AddChild(new Label { Text = T("Archivo PNG, JPEG, WebP, BMP o GIF (hasta 20 MB)", "PNG, JPEG, WebP, BMP or GIF file (up to 20 MB)") });
-        var path = new LineEdit { Name = "GridWidgetImage", SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            AccessibilityName = T("Ruta de la imagen o GIF", "Image or GIF path"), PlaceholderText = T("Ruta de la imagen o GIF", "Image or GIF path") };
-        imageBox.AddChild(path);
-        var browse = new Button { Name = "GridWidgetBrowse", Text = T("Explorar…", "Browse…") };
-        browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
-        imageBox.AddChild(browse);
-        var status = new Label { Name = "GridWidgetStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        kind.ItemSelected += _ => Refresh();
-        apply.Pressed += () =>
-        {
-            bool fromPackage = kind.GetSelectedId() == PackageItem;
-            var chosen = fromPackage ? GridWidgetKind.Image : (GridWidgetKind)kind.GetSelectedId();
-            try
-            {
-                string? media = fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null;
-                string? destination = chosen switch
-                {
-                    GridWidgetKind.App when apps.Count > 0 => $"app:{apps[target.Selected].Id}",
-                    GridWidgetKind.Music when musicTargets.Count > 0 => musicTargets[target.Selected].Item1,
-                    _ => null
-                };
-                if (chosen is GridWidgetKind.App or GridWidgetKind.Music && destination is null)
-                {
-                    status.Text = chosen == GridWidgetKind.App ? T("Añade antes una aplicación desde el menú universal → Aplicaciones.", "Add an application first from the universal menu → Applications.")
-                        : T("Añade antes música desde el menú universal → Música.", "Add music first from the universal menu → Music.");
-                    return;
-                }
-                long id = _database.GridLayouts.CreateWidget(profile.Id, chosen, media, arrangement, slot, destination);
-                dialog.Hide();
-                added(id);
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
-            {
-                status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
-                    : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
-            }
-        };
-        Refresh();
-        OpenPreferencesDialog(dialog, new Vector2I(520, 360), kind);
-
-        void Refresh()
-        {
-            imageBox.Visible = kind.GetSelectedId() == (int)GridWidgetKind.Image;
-            packageChoice.Visible = kind.GetSelectedId() == PackageItem;
-            int selectedKind = kind.GetSelectedId();
-            target.Clear();
-            if (selectedKind == (int)GridWidgetKind.App)
-                foreach (var app in apps)
-                    target.AddItem(app.Name);
-            else if (selectedKind == (int)GridWidgetKind.Music)
-                foreach (var (_, text) in musicTargets)
-                    target.AddItem(text);
-            target.Visible = target.ItemCount > 0;
-            if (target.Visible)
-                target.Select(0);
-            SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : packageChoice.Visible ? [kind, packageChoice] : target.Visible ? [kind, target] : [kind]);
-            if (imageBox.Visible)
-            {
-                kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);
-                path.FocusNeighborTop = path.FocusPrevious = path.GetPathTo(kind);
-                path.FocusNeighborBottom = path.FocusNext = path.GetPathTo(browse);
-                browse.FocusNeighborTop = browse.FocusPrevious = browse.GetPathTo(path);
-            }
         }
     }
 }

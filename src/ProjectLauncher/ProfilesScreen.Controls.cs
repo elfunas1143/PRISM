@@ -143,11 +143,64 @@ public partial class ProfilesScreen
             return;
         }
         CaptureShortcut(input);
+        if (_shortcutCapture is null && GridHoldInput(input))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         // Tab opens the universal menu, but the interface would take it first to move the focus: with no window open,
         // a shortcut on a focus key acts here, before the focus moves. Inside windows Tab keeps moving the focus.
         if (_shortcutCapture is null && !GetViewport().IsInputHandled() && _windowLayer.Count == 0
             && (input.IsActionPressed("ui_focus_next") || input.IsActionPressed("ui_focus_prev")) && LauncherInput.IsShortcutKey(input))
             _UnhandledInput(input);
+    }
+
+    // --- Holding the universal button on the Grid (2026-12-15) ----------------------------------------------------
+
+    /// <summary>How long the universal button is held on the Grid to enter edit mode, as on a phone.</summary>
+    private const double GridHoldTime = 0.55;
+    /// <summary>Enters the Grid's edit mode; null when the Grid on screen cannot be edited.</summary>
+    private Action? _gridHoldStart;
+    private bool _gridHoldPending;
+    private double _gridHeld;
+
+    /// <summary>
+    /// On the Grid the universal button opens the menu when released quickly and enters edit mode when held. Returns
+    /// true for the events it takes.
+    /// </summary>
+    private bool GridHoldInput(InputEvent input)
+    {
+        bool universal = input.IsAction("launcher_universal") && input is not InputEventMouse;
+        if (!universal)
+            return false;
+        if (_gridHoldPending)
+        {
+            if (input.IsEcho() || input.IsPressed())
+                return true;
+            // Released before the time: the menu, as always.
+            _gridHoldPending = false;
+            if (_store.GetActiveProfile() is { } user && _back is not null && _windowLayer.Count == 0 && !UniversalMenuOpen)
+                ShowUniversalMenu(user, GetViewport().GuiGetFocusOwner());
+            return true;
+        }
+        if (!input.IsPressed() || input.IsEcho() || _gridHoldStart is null || _windowLayer.Count > 0 || UniversalMenuOpen
+            || _gridSurface is not { } surface || !IsInstanceValid(surface) || !surface.HasFocus() || surface.Editing)
+            return false;
+        _gridHoldPending = true;
+        _gridHeld = 0;
+        return true;
+    }
+
+    private void GridHoldTick(double delta)
+    {
+        if (!_gridHoldPending)
+            return;
+        _gridHeld += delta;
+        if (_gridHeld < GridHoldTime)
+            return;
+        _gridHoldPending = false;
+        if (_gridHoldStart is { } start && _windowLayer.Count == 0)
+            start();
     }
 
     // --- Held directions ------------------------------------------------------------------------------------------
@@ -213,6 +266,7 @@ public partial class ProfilesScreen
     public override void _Process(double delta)
     {
         RepeatHeldDirection(delta);
+        GridHoldTick(delta);
         PollHints(delta);
         PollMiniPlayer(delta);
         SyncBackdrop();

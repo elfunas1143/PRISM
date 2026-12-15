@@ -31,6 +31,9 @@ public partial class ProfilesScreen
         /// </summary>
         public Func<Control, InterfaceActionSet>? InterfaceActions { get; init; }
 
+        /// <summary>The interface's own «Editar interfaz» panel, opened over it from the universal menu (the Grid, 2026-12-15).</summary>
+        public Action<Control?>? EditInterface { get; init; }
+
         /// <summary>The interface's own options menu for Y, when it has one (the XMB's PS3 side menu, R6).</summary>
         public Action<Control?>? Options { get; init; }
 
@@ -119,6 +122,9 @@ public partial class ProfilesScreen
             FinishMenuClose(menu);
         _interface = null;
         _interfaceOptions = null;
+        _gridHoldStart = null;
+        _gridHoldPending = false;
+        _gridOpenWidgetEditor = null;
         _style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
         RenderingServer.SetDefaultClearColor(_display.HighContrast ? Colors.Black : _style.Background);
     }
@@ -307,6 +313,8 @@ public partial class ProfilesScreen
                 return hints;
             if (_characterWindow is { } characters && characters == window)
                 return CharacterAvatarHints(confirm, back, characters);
+            if (_windowHints.TryGetValue(window.GetInstanceId(), out var own))
+                return own();
             hints.Add(new(confirm, T("Seleccionar", "Select"), null));
             hints.Add(new(back, T("Cerrar", "Close"), window.Hide));
             return hints;
@@ -321,6 +329,15 @@ public partial class ProfilesScreen
             {
                 hints.Add(new(confirm, T("Seleccionar", "Select"), null));
                 hints.Add(new(back, T("Volver", "Back"), LeaveMiniPlayer));
+                return hints;
+            }
+            // The Grid's edit mode: Confirm lifts and drops, Options opens the edit menu, Back ends it.
+            if (_gridEditing && _gridSurface is { } editing && IsInstanceValid(editing) && editing.IsVisibleInTree())
+            {
+                hints.Add(new(confirm, editing.Holding is null ? T("Levantar", "Lift") : T("Soltar", "Drop"), null));
+                if (_viewOptions is { } editMenu)
+                    hints.Add(new(HintKey(ShortcutAction.ViewOptions), T("Añadir y editar", "Add and edit"), () => editMenu(context.Surface)));
+                hints.Add(new(back, editing.Holding is null ? T("Terminar", "Done") : T("Cancelar", "Cancel"), null));
                 return hints;
             }
             var game = context.SelectedGame();

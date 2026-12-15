@@ -159,45 +159,6 @@ public partial class ProfilesScreen
         return (Color.FromHsv(hue, 0.42f, 0.86f), Color.FromHsv((hue + 0.08f) % 1, 0.58f, 0.66f));
     }
 
-    private static readonly (string Spanish, string English, string First, string Second)[] GridPalettes =
-    [
-        ("Nube", "Cloud", "f3f5fa", "dfe6f1"),
-        ("Cielo", "Sky", "eaf5ff", "c8e2fb"),
-        ("Menta", "Mint", "ebf8f2", "cdeedf"),
-        ("Melocotón", "Peach", "fff2ea", "ffd8c4"),
-        ("Lavanda", "Lavender", "f2edff", "dcd1fb"),
-        ("Grafito", "Graphite", "2c313c", "15181f"),
-        ("Noche", "Night", "1e2a45", "0c111f"),
-        ("Bosque", "Forest", "21403a", "0e1f1b")
-    ];
-
-    private static readonly (string Spanish, string English, string First, string Second)[] LogoPalettes =
-    [
-        ("Azul", "Blue", "3a4a6b", "1d2537"),
-        ("Rojo", "Red", "e25555", "952433"),
-        ("Verde", "Green", "41b07f", "1f6b4a"),
-        ("Morado", "Purple", "8366dd", "45318f"),
-        ("Naranja", "Orange", "f39745", "c4561d"),
-        ("Blanco", "White", "ffffff", "e6ebf2"),
-        ("Negro", "Black", "2d2d31", "0f0f12")
-    ];
-
-    /// <summary>Colours for a console-style folder, by platform family.</summary>
-    private static (Color, Color) PlatformColors(string platform)
-    {
-        string key = platform.ToLowerInvariant();
-        (string, string) pair = key switch
-        {
-            _ when key.Contains("playstation") || key.Contains("ps") && key.Length <= 4 => ("2f6fdc", "1b3f8f"),
-            _ when key.Contains("xbox") => ("3aa34a", "1d6b2a"),
-            _ when key.Contains("nintendo") || key.Contains("switch") || key.Contains("wii") || key.Contains("game boy") || key.Contains("snes") || key.Contains("nes") => ("e4483f", "a61f2c"),
-            _ when key.Contains("sega") || key.Contains("genesis") || key.Contains("mega drive") || key.Contains("dreamcast") || key.Contains("saturn") => ("2a62c4", "15367a"),
-            _ when key.Contains("windows") || key.Contains("pc") || key.Contains("steam") => ("3a7bd5", "2a4d8f"),
-            _ => ("6b7a99", "3b4560")
-        };
-        return (new Color(pair.Item1), new Color(pair.Item2));
-    }
-
     /// <summary>Fills a game tile: style, artwork, indicators and placeholder.</summary>
     private void BindGameTile(GridTile tile, GameEntry game, LauncherProfile? profile, GridAppearance appearance,
         IReadOnlyDictionary<long, GridGameIcon> icons, bool sample = false)
@@ -219,11 +180,19 @@ public partial class ProfilesScreen
         icons.TryGetValue(id, out var own);
         // A game's own choice wins; Auto follows the Grid's default format.
         var style = own?.Style is { } chosen && chosen != GridIconStyle.Auto ? chosen : appearance.IconStyle;
-        var background = own?.Background ?? appearance.LogoBackground;
         int limit = IconLimit(tile.Size.X > 0 ? tile.Size.X : 180);
         bool Current() => IsInstanceValid(tile) && tile.Item == item && tile.GameId == id;
 
-        void Picture(ResourceKind[] kinds, Action? none = null) => RequestGameArt(profile, id, kinds, limit, (texture, _) =>
+        // The Grid's own background behind an icon with transparency or a logo without artwork (2026-12-15).
+        void GridFill()
+        {
+            tile.Fill = new Color(appearance.Color);
+            tile.Fill2 = appearance.Background == GridBackgroundKind.Solid ? tile.Fill : new Color(appearance.Color2);
+            tile.Gradient = appearance.Background != GridBackgroundKind.Solid;
+            tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.62f ? new Color("27304a") : Colors.White;
+        }
+
+        void Picture(ResourceKind[] kinds, Action? none = null, bool overGrid = false) => RequestGameArt(profile, id, kinds, limit, (texture, _) =>
         {
             if (!Current())
                 return;
@@ -232,15 +201,17 @@ public partial class ProfilesScreen
                 none?.Invoke();
                 return;
             }
+            if (overGrid)
+                GridFill();
+            tile.PictureOverFill = overGrid;
             tile.Picture = texture;
             tile.Logo = null;
             tile.Refresh();
         });
 
-        // The logo over a background. Automatic icons put it over the game's own wide artwork, as Cocoon does.
-        void LogoOver(Action? none, bool overArtwork = false)
+        // The logo over a screenshot of the game (2026-12-15); without one, its wide artwork, then the Grid's background.
+        void LogoOver(Action? none)
         {
-            ApplyBackground(tile, background, Current);
             RequestGameArt(profile, id, [ResourceKind.Logo], 640, (texture, _) =>
             {
                 if (!Current())
@@ -250,18 +221,18 @@ public partial class ProfilesScreen
                     none?.Invoke();
                     return;
                 }
+                GridFill();
                 tile.Logo = texture;
                 tile.Picture = null;
                 tile.Refresh();
-                if (overArtwork)
-                    RequestGameArt(profile, id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card], 768, (art, _) =>
-                    {
-                        if (!Current() || art is null)
-                            return;
-                        tile.LogoBackdrop = art;
-                        tile.Scrim = 0.3f;
-                        tile.Refresh();
-                    });
+                RequestGameArt(profile, id, [ResourceKind.Screenshot, ResourceKind.Background, ResourceKind.Card], 768, (art, _) =>
+                {
+                    if (!Current() || art is null)
+                        return;
+                    tile.LogoBackdrop = art;
+                    tile.Scrim = 0.3f;
+                    tile.Refresh();
+                });
             });
         }
 
@@ -271,11 +242,21 @@ public partial class ProfilesScreen
                 Picture([ResourceKind.Icon, ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Background, ResourceKind.Screenshot]);
                 break;
             case GridIconStyle.Logo:
-                // Without a logo the name is written over the chosen background.
+                // Without a logo the name is written over the screenshot or the Grid's background.
                 LogoOver(() =>
                 {
+                    GridFill();
                     tile.Lines = [game.Title];
                     tile.Refresh();
+                    RequestGameArt(profile, id, [ResourceKind.Screenshot, ResourceKind.Background], 768, (art, _) =>
+                    {
+                        if (!Current() || art is null)
+                            return;
+                        tile.LogoBackdrop = art;
+                        tile.Scrim = 0.45f;
+                        tile.Ink = Colors.White;
+                        tile.Refresh();
+                    });
                 });
                 break;
             default:
@@ -288,29 +269,12 @@ public partial class ProfilesScreen
                     tile.LogoBackdrop = null;
                     tile.Refresh();
                     Picture([ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Background, ResourceKind.Screenshot]);
-                }, overArtwork: true));
+                }), overGrid: true);
                 break;
         }
     }
 
-    private void ApplyBackground(GridTile tile, GridIconBackground background, Func<bool> current)
-    {
-        tile.Fill = new Color(background.Color);
-        tile.Fill2 = new Color(background.Color2);
-        tile.Gradient = background.Kind != GridIconBackgroundKind.Solid;
-        tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.62f ? new Color("27304a") : Colors.White;
-        if (background is { Kind: GridIconBackgroundKind.Image, Image: { } media } && _gridArt is not null)
-            _gridArt.Request("media:" + media, () => LoadGridMediaImage(media, 768), texture =>
-            {
-                if (!current())
-                    return;
-                tile.LogoBackdrop = texture;
-                tile.Refresh();
-            });
-        tile.Refresh();
-    }
-
-    /// <summary>Fills a folder tile with miniatures, its own image or a console look.</summary>
+    /// <summary>Fills a folder tile with miniatures or its own image (the console look of earlier folders shows miniatures).</summary>
     private void BindFolderTile(GridTile tile, GridFolder folder, LauncherProfile profile, IReadOnlyList<GameEntry> contents)
     {
         int item = tile.Item;
@@ -333,14 +297,6 @@ public partial class ProfilesScreen
                     tile.Picture = texture;
                     tile.Refresh();
                 });
-                break;
-            case GridFolderLook.Platform:
-                var (first, second) = PlatformColors(folder.Platform ?? folder.Name);
-                tile.Fill = first;
-                tile.Fill2 = second;
-                tile.Ink = Colors.White;
-                tile.Lines = [folder.Platform is { Length: > 0 } platform ? platform : folder.Name];
-                tile.Caption = folder.Name;
                 break;
             default:
                 var thumbnails = new Texture2D?[Math.Min(4, contents.Count)];

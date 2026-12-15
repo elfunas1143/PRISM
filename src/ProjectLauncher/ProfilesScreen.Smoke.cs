@@ -282,14 +282,14 @@ public partial class ProfilesScreen
                 "Y opens the options of the game on the focused tile");
             await Tap(JoyButton.B);
             Require(!AllPopups().Any(panel => panel.Visible) && gridTiles.ContainsFocus, "Back closes the game options and returns to the tile");
-            await MenuTo("UniversalInterfaceOptions", "InterfaceOption1");
+            await SetGridView(panel => PickOption(panel, "GridDistribution", (int)GridDistribution.Full));
             gridTiles = FindChildrenIn<GridSurface>(_interfaceBrowser!).Single();
             Require(!FindChildrenIn<GridHero>(_interfaceBrowser!).Single().Visible && gridTiles.ContainsFocus
                 && _database.Collections.GetGridPreferences(profile.Id).Appearance.Distribution == GridDistribution.Full,
-                "the controller can switch to the full grid and return focus to it");
+                $"the controller can switch to the full grid and return focus to it (hero {FindChildrenIn<GridHero>(_interfaceBrowser!).Single().Visible}, focus {GetViewport().GuiGetFocusOwner()?.Name}, distribution {_database.Collections.GetGridPreferences(profile.Id).Appearance.Distribution}, windows {string.Join(",", AllPopups().Where(panel => panel.Visible).Select(panel => panel.Name))})");
             await Tap(JoyButton.A);
             Require(LaunchStatusText().Contains("programa de Windows") || LaunchStatusText().Contains("Windows program"),
-                "confirming a grid tile launches the game and reports a file that cannot run");
+                $"confirming a grid tile launches the game and reports a file that cannot run (status \"{LaunchStatusText()}\", focus {GetViewport().GuiGetFocusOwner()?.Name}, windows {_windowLayer.Count} {string.Join(",", AllPopups().Where(panel => panel.Visible).Select(panel => panel.Name))}, selected {FrontInterface()?.SelectedGame()?.Title})");
             Require(gridTiles.ContainsFocus && _interfaceBrowser is not null, "Grid keeps the selection after a failed launch");
             await OpenInterfaceDetails();
             Require(FindChildrenIn<Label>(SmokeScreen).Any(label => label.Text == imported.Title), "the Grid Details button opens the actual game details");
@@ -476,6 +476,7 @@ public partial class ProfilesScreen
             await CheckGridPagination();
             await CheckGridCollection();
             await CheckGridLayout();
+            await CheckGridPanel();
             await CheckGridFolders();
             await CheckGridWidgets();
             await CheckGridIcons();
@@ -731,6 +732,18 @@ public partial class ProfilesScreen
             }
             Require(actions.Interface.Any(action => action.Text == text),
                 $"the interface offers \"{text}\" (it has: {string.Join(", ", actions.Interface.Select(action => action.Text))})");
+            if (context.Type == LauncherInterface.Grid)
+            {
+                // 2026-12-15: the Grid's own actions are in its menu (Y on a folder, a widget or an empty cell, and in edit mode).
+                _interfaceOptions!(context.Surface);
+                var menu = Dialog("GridContextMenu");
+                var entry = FindChildrenIn<Button>(menu).Single(button => button.AccessibilityName == text);
+                entry.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                await Frame();
+                return;
+            }
             await Tap(LauncherInput.Button(ShortcutAction.Universal));
             await PressMenuRow("UniversalInterfaceOptions");
             await Until(() => MenuRows().Any(row => row.Title == text), $"the interface options show {text}");
@@ -818,73 +831,266 @@ public partial class ProfilesScreen
             Require(tiles.FocusedSlot == other.Slot, "a mouse click selects a cell");
         }
 
+        // 2026-12-15: the Grid shows all games or a named collection, which takes any game (never twice).
         async Task CheckGridCollection()
         {
             var profile = _store.GetActiveProfile()!;
+            int total = _database.Collections.List(profile.Id, GameFilter.All).Count;
+            long windows = _database.UserCollections.Create(profile.Id, "Smoke Windows", new GameFilter { Platforms = ["Windows"] });
             async Task<PopupPanel> OpenCollection()
             {
-                await GridOption("Colección", "Collection");
-                var dialog = AllPopups().Single(panel => panel.Name == "GridCollection" && panel.Visible);
-                Require(FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "CollectionPlatform").HasFocus(),
-                    "the collection dialog opens with the platform focused");
-                return dialog;
+                var panel = await OpenGridPanel();
+                PanelCategory(panel, "Folders");
+                FindChildrenIn<Button>(panel).Single(button => button.Name == "GridEditCollection").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => AllPopups().Any(window => window.Name == "GridCollection" && window.Visible), "Collection opens from the panel");
+                return AllPopups().Single(window => window.Name == "GridCollection" && window.Visible);
+            }
+            async Task Close()
+            {
+                await Frame();
+                foreach (var panel in AllPopups().Where(window => window.Name == "GridEditInterface" && window.Visible).ToList())
+                    FindChildrenIn<Button>(panel).Single(button => button.Name == "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                Require(_windowLayer.Count == 0, $"the panel closes after the collection ({string.Join(",", AllPopups().Where(window => window.Visible).Select(window => window.Name))})");
             }
 
             var dialog = await OpenCollection();
-            var platform = FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "CollectionPlatform");
-            platform.Select(Enumerable.Range(0, platform.ItemCount).Single(index => platform.GetItemText(index) == "Windows"));
-            var expected = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Windows"] });
-            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            FindChildrenIn<GridChoiceRow>(dialog).Single(row => row.Name == $"GridCollection{windows}").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await Frame();
+            await Close();
+            var expected = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Windows"] });
             var tiles = GridTiles();
             Require(expected.Count > 0 && tiles.TileTitles.SequenceEqual(expected.Select(game => game.Title))
-                && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridCollection").Text.Contains("Windows"),
+                && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridCollection").Text.Contains("Smoke Windows"),
                 "the Grid shows only the chosen collection and names it");
-            Require(_database.Collections.GetGridPreferences(profile.Id).Collection.Platforms.SequenceEqual(["Windows"]),
-                "the collection is saved for the profile");
+            Require(_database.Collections.GetGridPreferences(profile.Id).CollectionId == windows, "the collection is saved for the profile");
+
+            // Any game can be added, even outside the filter; the ones already inside are not offered.
+            dialog = await OpenCollection();
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "GridCollectionAdd").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var adding = Dialog("GridCollectionGames");
+            var offered = FindChildrenIn<CheckButton>(adding).ToList();
+            Require(offered.Count == total - expected.Count, "only games outside the collection are offered");
+            if (offered.Count > 0)
+            {
+                offered[0].GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                InWindow<Button>(adding, "Apply").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                for (int wait = 0; wait < 10 && !AllPopups().Any(window => window.Name == "GridCollection" && window.Visible); wait++)
+                    await Frame();
+                Require(AllPopups().Any(window => window.Name == "GridCollection" && window.Visible),
+                    $"the collection window comes back (open: {string.Join(",", AllPopups().Where(window => window.Visible).Select(window => window.Name))}, added {_database.UserCollections.AddedGames(windows).Count})");
+                AllPopups().Single(window => window.Name == "GridCollection" && window.Visible).Hide();
+                await Close();
+                Require(GridTiles().TileCount == expected.Count + 1 && _database.UserCollections.AddedGames(windows).Count == 1,
+                    "a game outside the filter is added to the collection");
+            }
+            else
+                await Close();
+
+            // Edit mode inside a collection shows the rest of the library faded, to bring games in.
+            _gridEditing = true;
+            ShowGrid(profile);
+            await Frame();
+            Require(GridTiles().TileCount == total && GridTiles().Editing, "edit mode in a collection shows the whole library");
+            _gridEditing = false;
 
             dialog = await OpenCollection();
-            FindChildrenIn<CheckBox>(dialog).Single(check => check.Name == "CollectionFavorites").ButtonPressed = true;
-            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            FindChildrenIn<GridChoiceRow>(dialog).Single(row => row.Name == "GridCollectionAll").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await Frame();
-            bool anyFavorite = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Windows"], FavoritesOnly = true }).Count > 0;
-            Require(anyFavorite || FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridEmpty").Visible,
-                "an empty combination explains how to change the collection");
-
-            dialog = await OpenCollection();
-            var clear = FindChildrenIn<Button>(dialog).Single(button => button.Name == "CollectionClear");
-            clear.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
-            await Frame();
-            Require(_database.Collections.GetGridPreferences(profile.Id).Collection.IsEmpty
-                && GridTiles().TileCount == _database.Collections.List(profile.Id, GameFilter.All).Count,
+            await Close();
+            Require(_database.Collections.GetGridPreferences(profile.Id).CollectionId is null && GridTiles().TileCount == total,
                 "All games restores the full library from the controller");
+            _database.UserCollections.Delete(profile.Id, windows);
         }
 
-        // R3: the Grid's own options, its two distributions, five icon sizes, three scrolling modes and four backgrounds.
+        // 2026-12-15: «Editar interfaz» of the Grid, a panel by categories (LB/RB) over the Grid, saved with Guardar.
+        async Task<PopupPanel> OpenGridPanel()
+        {
+            if (!GridTiles().ContainsFocus)
+                GridTiles().GrabFocus();
+            await MenuTo("UniversalInterfaceOptions");
+            await Until(() => AllPopups().Any(panel => panel.Name == "GridEditInterface" && panel.Visible), "Edit interface opens the Grid's panel");
+            return AllPopups().Single(panel => panel.Name == "GridEditInterface" && panel.Visible);
+        }
+
+        async Task ClosePanel()
+        {
+            await Frame();
+            foreach (var panel in AllPopups().Where(window => window.Name == "GridEditInterface" && window.Visible).ToList())
+                FindChildrenIn<Button>(panel).Single(button => button.Name == "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
+        }
+
         async Task SetGridView(Action<PopupPanel> change)
         {
-            await GridOption("Personalizar Cuadrícula", "Customise the Grid");
-            var dialog = AllPopups().Single(panel => panel.Name == "GridView" && panel.Visible);
-            Require(FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "GridDistribution").HasFocus(),
-                "the Grid options open with the distribution focused");
+            var dialog = await OpenGridPanel();
             change(dialog);
-            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Frame();
+            var save = FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply");
+            save.GrabFocus();
+            Require(save.HasFocus() && dialog.HasFocus(), $"Guardar takes the focus in the panel (button {save.HasFocus()}, window {dialog.HasFocus()}, active {_windowLayer.Active?.Name})");
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             await Frame();
+            Require(!IsInstanceValid(dialog) || !dialog.Visible, "Guardar closes the panel");
+        }
+
+        void PanelCategory(PopupPanel dialog, string category)
+        {
+            var tab = FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridEditTab{category}");
+            if (!tab.ButtonPressed)
+                tab.EmitSignal(BaseButton.SignalName.Pressed);
+        }
+
+        void PanelStep(PopupPanel dialog, string name, int index)
+        {
+            var stepper = FindChildrenIn<GridStepper>(dialog).Single(item => item.Name == name && item.IsVisibleInTree());
+            stepper.Choose(index);
+            Require(FindChildrenIn<GridStepper>(dialog).Single(item => item.Name == name && item.IsVisibleInTree()).Index == index, $"the panel's {name} reaches {index}");
+        }
+
+        void PanelPress(PopupPanel dialog, string name) =>
+            FindChildrenIn<BaseButton>(dialog).Single(button => button.Name == name && button.IsVisibleInTree()).EmitSignal(BaseButton.SignalName.Pressed);
+
+        void PanelToggle(PopupPanel dialog, string category, string name, bool on)
+        {
+            PanelCategory(dialog, category);
+            var toggle = FindChildrenIn<CheckButton>(dialog).Single(check => check.Name == name);
+            toggle.ButtonPressed = on;
         }
 
         void Pick(PopupPanel dialog, string name, int id) => PickOption(dialog, name, id);
         void PickOption(PopupPanel dialog, string name, int id)
         {
-            var choice = FindChildrenIn<OptionButton>(dialog).Single(option => option.Name == name);
-            choice.Select(choice.GetItemIndex(id));
-            choice.EmitSignal(OptionButton.SignalName.ItemSelected, choice.Selected);
+            if (dialog.Name != "GridEditInterface")
+            {
+                var choice = FindChildrenIn<OptionButton>(dialog).Single(option => option.Name == name);
+                choice.Select(choice.GetItemIndex(id));
+                choice.EmitSignal(OptionButton.SignalName.ItemSelected, choice.Selected);
+                return;
+            }
+            switch (name)
+            {
+                case "GridDistribution":
+                    PanelCategory(dialog, "Layout");
+                    var card = FindChildrenIn<GridPreviewCard>(dialog).Single(item => item.Name == (id == (int)GridDistribution.Presentation ? "GridEditDistribution0" : "GridEditDistribution1"));
+                    card.EmitSignal(BaseButton.SignalName.Pressed);
+                    break;
+                case "GridPresentationHeight":
+                    PanelCategory(dialog, "Layout");
+                    PanelStep(dialog, "GridEditHeight", (id - GridAppearance.MinimumPresentation) / 5);
+                    break;
+                case "GridTileSize":
+                    PanelCategory(dialog, "Layout");
+                    PanelStep(dialog, "GridEditTileSize", Array.IndexOf(GridTileSizes.Ordered, (GridTileSize)id));
+                    break;
+                case "GridNavigation":
+                    PanelCategory(dialog, "Layout");
+                    PanelStep(dialog, "GridEditNavigation", Array.IndexOf([GridNavigation.Pages, GridNavigation.Horizontal, GridNavigation.Vertical], (GridNavigation)id));
+                    break;
+                case "GridBackground":
+                    PanelCategory(dialog, "Background");
+                    PanelStep(dialog, "GridEditBackground", Array.IndexOf([GridBackgroundKind.Theme, GridBackgroundKind.Gradient, GridBackgroundKind.Solid], (GridBackgroundKind)id));
+                    break;
+                case "GridPalette":
+                    PanelCategory(dialog, "Background");
+                    PanelPress(dialog, $"GridEditTheme{id}");
+                    break;
+                case "GridBackgroundImage":
+                    PanelCategory(dialog, "Background");
+                    PanelStep(dialog, "GridEditImage", id);
+                    break;
+                case "GridIconStyle":
+                    PanelCategory(dialog, "Icons");
+                    PanelStep(dialog, "GridEditIconStyle", Array.IndexOf([GridIconStyle.Auto, GridIconStyle.Image, GridIconStyle.Logo], (GridIconStyle)id));
+                    break;
+                case "GridFolderOpen":
+                    PanelCategory(dialog, "Folders");
+                    var opening = FindChildrenIn<GridPreviewCard>(dialog).Single(item => item.Name == $"GridEditFolderOpen{Array.IndexOf([GridFolderOpen.Inline, GridFolderOpen.Window, GridFolderOpen.FullScreen], (GridFolderOpen)id)}");
+                    if (!opening.Chosen)
+                        opening.EmitSignal(BaseButton.SignalName.Pressed);
+                    break;
+                default:
+                    Require(false, $"the panel has {name}");
+                    break;
+            }
+        }
+
+        // The panel by controller: LB/RB change the category, left/right change a value, Back asks to save or discard.
+        async Task CheckGridPanel()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var before = _database.Collections.GetGridPreferences(profile.Id);
+            var dialog = await OpenGridPanel();
+            Require(_menu is null || _menu.Closing, "Edit interface closes the side menu");
+            Button Tab(string category) => FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridEditTab{category}");
+            Require(Tab("Layout").ButtonPressed && FindChildrenIn<GridPreviewCard>(dialog).Count(card => card.Name.ToString().StartsWith("GridEditDistribution")) == 2,
+                "the panel starts at Layout with two preview cards");
+            await Tap(JoyButton.RightShoulder);
+            Require(Tab("Background").ButtonPressed && FindChildrenIn<GridStepper>(dialog).Any(item => item.Name == "GridEditBackground"),
+                "RB moves to the next category");
+            await Tap(JoyButton.LeftShoulder);
+            Require(Tab("Layout").ButtonPressed, "LB moves back");
+            await Tap(JoyButton.LeftShoulder);
+            Require(Tab("Design").ButtonPressed, "the categories wrap around");
+            await Tap(JoyButton.RightShoulder);
+            var size = FindChildrenIn<GridStepper>(dialog).Single(item => item.Name == "GridEditTileSize");
+            size.GrabFocus();
+            int sizeBefore = size.Index;
+            await Tap(sizeBefore < 4 ? JoyButton.DpadRight : JoyButton.DpadLeft);
+            var changed = _database.Collections.GetGridPreferences(profile.Id);
+            Require(changed.TileSize != before.TileSize && GridTiles().TileSide > 0, "right on the size changes it at once on the Grid");
+            // Back with changes: Guardar, Descartar or keep editing; Descartar puts everything back.
+            await Frame();
+            Require(IsInstanceValid(dialog) && dialog.Visible, $"the panel stays open after a change (open: {string.Join(",", AllPopups().Where(window => window.Visible).Select(window => window.Name))})");
+            string focusBefore = dialog.GuiGetFocusOwner()?.Name ?? "none";
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(AllPopups().Any(window => window.Name == "GridEditLeave" && window.Visible),
+                $"Back with changes asks what to do (open: {string.Join(",", AllPopups().Where(window => window.Visible).Select(window => window.Name))}, focus before {focusBefore}, size {_database.Collections.GetGridPreferences(profile.Id).TileSize})");
+            var leave = Dialog("GridEditLeave");
+            FindChildrenIn<Button>(leave).Single(button => button.AccessibilityName == T("Descartar", "Discard")).GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            await Frame();
+            Require(_database.Collections.GetGridPreferences(profile.Id).TileSize == before.TileSize && (!IsInstanceValid(dialog) || !dialog.Visible), "Descartar leaves the Grid as it was");
+            // The presentation height is only offered with the presentation.
+            dialog = await OpenGridPanel();
+            PickOption(dialog, "GridDistribution", (int)GridDistribution.Full);
+            Require(!FindChildrenIn<GridStepper>(dialog).Any(item => item.Name == "GridEditHeight" && item.IsVisibleInTree()), "the height is hidden with the full grid");
+            PickOption(dialog, "GridDistribution", (int)GridDistribution.Presentation);
+            Require(FindChildrenIn<GridStepper>(dialog).Any(item => item.Name == "GridEditHeight" && item.IsVisibleInTree()), "and shown with the presentation");
+            await Frame();
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Cancel").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(_database.Collections.GetGridPreferences(profile.Id).Appearance == before.Appearance, "the Descartar button restores the appearance");
+            // A custom colour for a gradient, from the HEX window.
+            dialog = await OpenGridPanel();
+            PickOption(dialog, "GridBackground", (int)GridBackgroundKind.Gradient);
+            PanelPress(dialog, "GridEditColour1");
+            var colour = Dialog("GridColor");
+            var hex = FindChildrenIn<LineEdit>(colour).Single(field => field.Name == "GridColorHex");
+            hex.Text = "#123456";
+            hex.EmitSignal(LineEdit.SignalName.TextChanged, hex.Text);
+            await Frame();
+            InWindow<Button>(colour, "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(_database.Collections.GetGridPreferences(profile.Id).Appearance is { Background: GridBackgroundKind.Gradient, Color: "123456" },
+                "a gradient takes any colour written in HEX");
+            FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.Color == "123456", "Guardar keeps the change");
+            _database.Collections.SaveGridPreferences(profile.Id, before);
+            ShowGrid(profile);
+            await Frame();
         }
 
         Control GridNode(string name) => FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == name);
@@ -994,32 +1200,44 @@ public partial class ProfilesScreen
             Require(Backdrop().Appearance.Background == GridBackgroundKind.Solid && Backdrop().Size == GridNode("GridRoot").Size, "a solid background covers the whole Grid");
             await SetGridView(dialog =>
             {
-                Pick(dialog, "GridBackground", (int)GridBackgroundKind.Gradient);
+                Pick(dialog, "GridBackground", (int)GridBackgroundKind.Theme);
                 Pick(dialog, "GridPalette", 6);
             });
-            Require(Backdrop().Appearance is { Background: GridBackgroundKind.Gradient, Color: "1e2a45" } && Backdrop().Dark,
-                "a dark gradient background is applied and the Grid switches to light text");
+            Require(Backdrop().Appearance is { Background: GridBackgroundKind.Theme, Color: "1e2a45" } && Backdrop().Dark,
+                "a dark theme is applied and the Grid switches to light text");
             string picture = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "grid background.png");
             using (var image = Image.CreateEmpty(64, 36, false, Image.Format.Rgba8))
             {
                 image.Fill(new Color("4f7ad0"));
                 image.SavePng(picture);
             }
-            await SetGridView(dialog =>
+            // A custom image opens the file browser first; the chosen file is copied to managed storage.
+            var imagePanel = await OpenGridPanel();
+            PanelCategory(imagePanel, "Background");
+            FindChildrenIn<GridStepper>(imagePanel).Single(item => item.Name == "GridEditImage").Step(1);
+            await Until(() => AllPopups().Any(panel => panel.Name == "GridEditImageBrowser" && panel.Visible), "a custom background image opens the file browser");
+            AllPopups().Single(panel => panel.Name == "GridEditImageBrowser" && panel.Visible).Hide();
+            await Frame();
+            FindChildrenIn<Button>(imagePanel).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            string media = _database.GridMedia.Import(picture);
+            _database.Collections.SaveGridPreferences(profile.Id, _database.Collections.GetGridPreferences(profile.Id) with
             {
-                Pick(dialog, "GridBackground", (int)GridBackgroundKind.Image);
-                FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "GridBackgroundImage").Text = picture;
+                Appearance = _database.Collections.GetGridPreferences(profile.Id).Appearance with { ImageMode = GridBackgroundImage.Custom, BackgroundImage = media }
             });
+            ShowGrid(profile);
+            await Frame();
             var custom = _database.Collections.GetGridPreferences(profile.Id).Appearance;
-            Require(custom.Background == GridBackgroundKind.Image && custom.BackgroundImage is { } media && _database.GridMedia.PathOf(media) is not null,
-                "a custom background image is copied to managed storage");
+            Require(custom.ImageMode == GridBackgroundImage.Custom && custom.BackgroundImage is { } stored && _database.GridMedia.PathOf(stored) is not null,
+                "a custom background image is kept in managed storage");
             await Until(() => Backdrop().Picture is not null, "the custom background image is shown");
-            await SetGridView(dialog => Pick(dialog, "GridBackground", (int)GridBackgroundKind.Game));
-            Require(Backdrop().Appearance.Background == GridBackgroundKind.Game, "the selected game's image can be the background");
+            await SetGridView(dialog => Pick(dialog, "GridBackgroundImage", (int)GridBackgroundImage.Game));
+            Require(Backdrop().Appearance.ImageMode == GridBackgroundImage.Game, "the selected game's image can be the background");
             await SetGridView(dialog =>
             {
+                Pick(dialog, "GridBackgroundImage", (int)GridBackgroundImage.None);
                 Pick(dialog, "GridBackground", (int)GridBackgroundKind.Gradient);
-                Pick(dialog, "GridPalette", 0);
             });
             Require(_database.GridMedia.PathOf(custom.BackgroundImage!) is null, "an unused background image is deleted from managed storage");
             _store.UpdateSettings(profile.Id, profile.Settings with { Display = contrast });
@@ -1045,8 +1263,9 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             var swapped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
-            Require(swapped[2]?.Game?.Id == first[0]!.Game!.Id && swapped[0]?.Game?.Id == first[2]!.Game!.Id && GridTiles().FocusedSlot == 2,
-                "dropping on an occupied cell swaps the games and keeps the moved one selected");
+            Require(swapped[2]?.Game?.Id == first[0]!.Game!.Id && swapped[0]?.Game?.Id == first[1]!.Game!.Id && swapped[1]?.Game?.Id == first[2]!.Game!.Id
+                && GridTiles().FocusedSlot == 2,
+                "dropping on another game puts it in that place and the games between move along, as on a phone");
 
             await GridOption("Insertar hueco aquí", "Insert gap here");
             var gapped = _database.GridLayouts.Arrange(profile.Id, _database.Collections.List(profile.Id, GameFilter.All));
@@ -1085,6 +1304,31 @@ public partial class ProfilesScreen
             tiles.FocusSlot(2);
             await Tap(JoyButton.DpadLeft);
             Require(tiles.FocusedSlot == 0, "outside the editor the selection skips the gap");
+
+            // Holding the universal button on the Grid enters edit mode; a short press still opens the menu.
+            var universal = LauncherInput.Button(ShortcutAction.Universal);
+            Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = universal, Pressed = true });
+            Input.FlushBufferedEvents();
+            await ToSignal(GetTree().CreateTimer(GridHoldTime + 0.2), SceneTreeTimer.SignalName.Timeout);
+            Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = universal, Pressed = false });
+            Input.FlushBufferedEvents();
+            await Frame();
+            await Frame();
+            Require(_gridEditing && GridTiles().Editing && _menu is null, "holding the universal button enters edit mode without opening the menu");
+            tiles = GridTiles();
+            tiles.FocusSlot(0);
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadRight);
+            await Frame();
+            var lifted = tiles.TileNode(0);
+            Require(tiles.Holding == 0 && lifted is not null && lifted.Held, "Confirm lifts the icon to move it");
+            await Tap((JoyButton)_controls.Back);
+            await Tap((JoyButton)_controls.Back);
+            Require(!_gridEditing, "Back drops it and leaves edit mode");
+            await Tap(universal);
+            await Until(() => UniversalMenuOpen, "a short press of the universal button still opens the menu");
+            FinishMenuClose(_menu!);
+            await Frame();
             _database.GridLayouts.Reset(profile.Id);
             ShowGrid(profile);
             await Frame();
@@ -1096,11 +1340,15 @@ public partial class ProfilesScreen
             var layouts = _database.GridLayouts;
             async Task<PopupPanel> NewFolder(string name)
             {
-                await GridOption("Nueva carpeta", "New folder");
-                var editor = AllPopups().Single(panel => panel.Name == "GridFolderEditor" && panel.Visible);
+                var panel = await OpenGridPanel();
+                PanelCategory(panel, "Folders");
+                FindChildrenIn<Button>(panel).Single(button => button.Name == "GridEditNewFolder").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => AllPopups().Any(window => window.Name == "GridFolderEditor" && window.Visible), "New folder opens from the panel");
+                var editor = AllPopups().Single(window => window.Name == "GridFolderEditor" && window.Visible);
                 var field = FindChildrenIn<LineEdit>(editor).Single(edit => edit.Name == "GridFolderName");
-                Require(field.HasFocus() && !FindChildrenIn<VBoxContainer>(editor).Single(box => box.Name == "GridFolderFilter").Visible,
-                    "a new folder starts as manual with its name focused");
+                Require(field.HasFocus() && !FindChildrenIn<Control>(editor).Any(control => control.Name == "GridFolderKind" || control.Name == "GridFolderOpen"),
+                    "a new folder asks only for its name and look");
                 field.Text = name;
                 return editor;
             }
@@ -1109,6 +1357,9 @@ public partial class ProfilesScreen
                 FindChildrenIn<Button>(editor).Single(button => button.Name == "Apply").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
+                // Back to the Grid: the panel underneath is closed with nothing to save.
+                if (!IsInstanceValid(editor) || !editor.Visible)
+                    await ClosePanel();
             }
             int SlotOfFolder(long id) => GridTiles().SlotOf(tile => tile.Folder && tile.Id == id);
 
@@ -1119,12 +1370,13 @@ public partial class ProfilesScreen
             Require(editor.Visible && FindChildrenIn<Label>(editor).Single(label => label.Name == "GridFolderStatus").Text.Length > 0 && layouts.Folders(profile.Id).Count == 0,
                 "a folder needs a name");
             editor.Hide();
+            await ClosePanel();
+            await SetGridView(panel => PickOption(panel, "GridFolderOpen", (int)GridFolderOpen.Window));
             editor = await NewFolder("Smoke folder");
-            Pick(editor, "GridFolderOpen", (int)GridFolderOpen.Window);
             await Save(editor);
             var manual = layouts.Folders(profile.Id).Single();
-            Require(!manual.Automatic && manual.Open == GridFolderOpen.Window && GridTiles().FolderAt(GridTiles().FocusedSlot ?? -1) == manual.Id,
-                "the controller creates a manual folder that opens in a window and selects it");
+            Require(!manual.Automatic && GridTiles().FolderAt(GridTiles().FocusedSlot ?? -1) == manual.Id,
+                "the controller creates a manual folder and selects it");
 
             GridTiles().FocusSlot(GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game));
             long gameId = GridTiles().GameAt(GridTiles().FocusedSlot!.Value)!.Value;
@@ -1170,7 +1422,7 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
 
             // Expanded inside the grid: its games appear in a band below it; Back closes it with the folder selected.
-            layouts.UpdateFolder(profile.Id, manual.Id, manual.Name, null, GridFolderOpen.Inline);
+            await SetGridView(panel => PickOption(panel, "GridFolderOpen", (int)GridFolderOpen.Inline));
             ShowGrid(profile, -1, 0, selectedFolder: manual.Id);
             await Frame();
             await Frame();
@@ -1183,35 +1435,33 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(!tiles.FolderExpanded && tiles.FolderAt(tiles.FocusedSlot ?? -1) == manual.Id, "Back collapses the folder and selects it again");
 
-            // Looks: a console-style folder.
+            // Folders of earlier versions: an automatic one becomes manual with the games it showed; the console look
+            // shows thumbnails; every folder opens as the Grid says (here full screen).
             layouts.SetFolderLook(profile.Id, manual.Id, GridFolderLook.Platform, platform: "Cloud");
-            ShowGrid(profile, -1, 0, selectedFolder: manual.Id);
+            // A game already in another folder stays there.
+            var alreadyFiled = layouts.FolderGames(profile.Id, layouts.Folders(profile.Id).Single(item => item.Id == manual.Id)).Select(item => item.Id).ToHashSet();
+            var expected = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Cloud"] }).Where(item => !alreadyFiled.Contains(item.Id)).ToList();
+            long cloudId = layouts.CreateFolder(profile.Id, "Smoke cloud", new GameFilter { Platforms = ["Cloud"] }, GridFolderOpen.Window);
+            await SetGridView(panel => PickOption(panel, "GridFolderOpen", (int)GridFolderOpen.FullScreen));
+            ShowGrid(profile, -1, 0, selectedFolder: cloudId);
             await Frame();
             await Frame();
+            var cloud = layouts.Folders(profile.Id).Single(item => item.Id == cloudId);
             var cell = GridTiles().TileNode(SlotOfFolder(manual.Id));
-            Require(cell is not null && cell.Lines.SequenceEqual(["Cloud"]), "a console-style folder shows its console");
-
-            editor = await NewFolder("Smoke cloud");
-            var kind = FindChildrenIn<OptionButton>(editor).Single(choice => choice.Name == "GridFolderKind");
-            kind.Select(1);
-            kind.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
-            var platform = FindChildrenIn<OptionButton>(editor).Single(choice => choice.Name == "FolderPlatform");
-            Require(platform.IsVisibleInTree(), "an automatic folder shows the filter");
-            platform.Select(Enumerable.Range(0, platform.ItemCount).Single(index => platform.GetItemText(index) == "Cloud"));
-            Pick(editor, "GridFolderOpen", (int)GridFolderOpen.FullScreen);
-            await Save(editor);
-            var cloud = layouts.Folders(profile.Id).Single(item => item.Name == "Smoke cloud");
-            Require(cloud is { Automatic: true, FullScreen: true } && GridTiles().FolderAt(GridTiles().FocusedSlot ?? -1) == cloud.Id,
-                "the controller creates an automatic full-screen folder");
+            Require(!cloud.Automatic && layouts.FolderGames(profile.Id, cloud).Select(item => item.Id).Order().SequenceEqual(expected.Select(item => item.Id).Order())
+                && cell is not null && !cell.Lines.SequenceEqual(["Cloud"]),
+                $"an automatic folder becomes manual with its games and a console look shows its games (automatic {cloud.Automatic}, games {layouts.FolderGames(profile.Id, cloud).Count}/{expected.Count}, lines {string.Join("|", cell?.Lines ?? [])})");
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
-            var expected = _database.Collections.List(profile.Id, new GameFilter { Platforms = ["Cloud"] });
-            Require(GridTiles().TileTitles.SequenceEqual(expected.Select(item => item.Title))
+            Require(GridTiles().TileTitles.Order().SequenceEqual(expected.Select(item => item.Title).Order())
                 && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridCollection").Text.Contains("Smoke cloud"),
-                "a full-screen folder shows the games of its filter");
+                "a folder opens full screen when the Grid says so");
             await Tap((JoyButton)_controls.Back);
             await Frame();
             Require(GridTiles().FolderAt(GridTiles().FocusedSlot ?? -1) == cloud.Id, "Back returns to the grid with the folder selected");
+            await SetGridView(panel => PickOption(panel, "GridFolderOpen", (int)GridFolderOpen.Inline));
+            ShowGrid(profile, -1, 0, selectedFolder: cloudId);
+            await Frame();
 
             await GridOption("Eliminar carpeta", "Delete folder");
             InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();
@@ -1232,23 +1482,49 @@ public partial class ProfilesScreen
             string gif = Path.Combine(directory, "widget fixture.gif");
             File.WriteAllBytes(gif, Convert.FromBase64String(
                 "R0lGODlhAgACAIEAAP8AAAD/AAAA/wAAACH5BAQKAAAALAAAAAACAAIAAAIDRBgUACH5BAQKAAAALAAAAAACAAIAAAIDlCgVADs="));
+            // 2026-12-15: the widget editor, from the edit-mode menu: choose, preview, confirm and place it.
             async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null)
             {
-                await GridOption("Añadir widget o acceso directo", "Add a widget or shortcut");
-                var dialog = AllPopups().Single(panel => panel.Name == "GridWidgetAdd" && panel.Visible);
-                var choice = FindChildrenIn<OptionButton>(dialog).Single(option => option.Name == "GridWidgetKind");
-                Require(choice.HasFocus(), "the widget dialog opens with the widget type focused");
-                choice.Select(choice.GetItemIndex((int)kind));
-                choice.EmitSignal(OptionButton.SignalName.ItemSelected, choice.Selected);
+                if (!_gridEditing)
+                {
+                    _gridEditing = true;
+                    ShowGrid(profile);
+                    await Frame();
+                }
+                await GridOption("Añadir widget", "Add widget");
+                var dialog = AllPopups().Single(panel => panel.Name == "GridWidgetEditor" && panel.Visible);
+                var choice = FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridWidgetKind{kind}");
+                Require(FindChildrenIn<GridTile>(dialog).Single().Kind == GridTileKind.Widget, "the widget editor shows a live preview");
+                choice.GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
                 if (image is not null)
-                    FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "GridWidgetImage").Text = image;
+                {
+                    FindChildrenIn<Button>(dialog).Single(button => button.Name == "GridWidgetBrowse").GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    var browser = AllPopups().Single(panel => panel.Name == "GridWidgetImageBrowser" && panel.Visible);
+                    browser.Hide();
+                    _gridWidgetEditorFile?.Invoke(image);
+                    await Frame();
+                }
                 FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
+                await Frame();
+                if (!IsInstanceValid(dialog) || !dialog.Visible)
+                {
+                    // Placed where the user likes: the new widget is lifted; Confirm drops it.
+                    Require(GridTiles().Holding is int held && GridTiles().WidgetAt(held) is not null, "a confirmed widget returns to the Grid lifted to be placed");
+                    await Tap((JoyButton)_controls.Confirm);
+                    await Frame();
+                    await Tap((JoyButton)_controls.Back);
+                    await Frame();
+                }
                 return dialog;
             }
             async Task ShowWidget(long id)
             {
+                _gridEditing = false;
                 ShowGrid(profile);
                 await Frame();
                 await Frame();
@@ -1265,15 +1541,29 @@ public partial class ProfilesScreen
             Require(clock.Kind == GridWidgetKind.Clock && GridTiles().WidgetAt(GridTiles().FocusedSlot ?? -1) == clock.Id
                 && clockTile is not null && clockTile.Lines.Any(line => line.Contains(':')) && GridTitle() == T("Reloj", "Clock"),
                 "the controller adds a clock widget that shows the time");
-            // A wide widget takes two cells of the modular grid.
-            await GridOption("Tamaño del widget: 2×1", "Widget size: 2×1");
+            // A wide widget takes two cells of the modular grid: the editor changes its size.
+            await GridOption("Editar widget", "Edit widget");
+            var resize = AllPopups().Single(panel => panel.Name == "GridWidgetEditor" && panel.Visible);
+            var sizeStepper = FindChildrenIn<GridStepper>(resize).Single(item => item.Name == "GridWidgetSize");
+            sizeStepper.GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            Require(FindChildrenIn<GridTile>(resize).Single().Size.X > FindChildrenIn<GridTile>(resize).Single().Size.Y * 1.5f, "the preview grows with the size");
+            InWindow<Button>(resize, "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            ShowGrid(profile);
             await Frame();
             clock = layouts.Widgets(profile.Id).Single();
+            long clockId = clock.Id;
+            // Shown again from the top, the widget may lie below the visible rows: the Grid scrolls to it.
+            GridTiles().FocusSlot(GridTiles().SlotOf(tile => tile.Widget && tile.Id == clockId));
+            for (int wait = 0; wait < 20 && GridTiles().TileNode(GridTiles().SlotOf(tile => tile.Widget && tile.Id == clockId)) is null; wait++)
+                await Frame();
             var surface = GridTiles();
             int wideSlot = surface.SlotOf(tile => tile.Widget && tile.Id == clock.Id);
             var wide = surface.TileNode(wideSlot);
             Require(clock is { Width: 2, Height: 1 } && wide is not null && wide.Size.X > surface.TileSide * 1.9f && Mathf.IsEqualApprox(wide.Size.Y, surface.TileSide),
-                "a widget can take two cells and is drawn across them");
+                $"a widget can take two cells and is drawn across them (widget {clock.Width}x{clock.Height}, slot {wideSlot}, tile {wide?.Size}, side {surface.TileSide})");
             surface.FocusSlot(wideSlot);
             var wideRect = surface.Plan.Rects[surface.Plan.Slots.ToList().IndexOf(wideSlot)];
             if (wideRect.X > 0 && surface.Plan.ItemAt(wideRect.X - 1, wideRect.Y) >= 0)
@@ -1286,8 +1576,8 @@ public partial class ProfilesScreen
             }
 
             var rejected = await AddWidget(GridWidgetKind.Image, Path.Combine(directory, "launcher.sqlite"));
-            Require(rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0
-                && layouts.Widgets(profile.Id).Count == 1, "the widget dialog rejects a file that is not an image");
+            Require(IsInstanceValid(rejected) && rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0
+                && layouts.Widgets(profile.Id).Count == 1, "the widget editor rejects a file that is not an image");
             rejected.Hide();
             await AddWidget(GridWidgetKind.Image, gif);
             var image = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Image);
@@ -1307,7 +1597,7 @@ public partial class ProfilesScreen
             if (_database.Apps.List().Count == 0)
             {
                 var noApp = await AddWidget(GridWidgetKind.App);
-                Require(noApp.Visible && FindChildrenIn<Label>(noApp).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0
+                Require(IsInstanceValid(noApp) && noApp.Visible && FindChildrenIn<Label>(noApp).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0
                     && layouts.Widgets(profile.Id).All(widget => widget.Kind != GridWidgetKind.App), "an application shortcut needs an application");
                 noApp.Hide();
             }
@@ -1332,6 +1622,7 @@ public partial class ProfilesScreen
 
             await ShowWidget(clock.Id);
             await GridOption("Quitar widget", "Remove widget");
+            _gridEditing = false;
             Require(layouts.Widgets(profile.Id).All(widget => widget.Id != clock.Id), "Options removes the selected widget");
             layouts.DeleteWidget(profile.Id, image.Id);
             layouts.DeleteWidget(profile.Id, playTime.Id);
@@ -1386,15 +1677,18 @@ public partial class ProfilesScreen
             GridTiles().FocusSlot(GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game && tile.Id == pictured.Id));
             await GridOption("Icono en la Cuadrícula…", "Icon in the Grid…");
             var dialog = Dialog("GridGameIcon");
-            Pick(dialog, "GridGameIconStyle", (int)GridIconStyle.Logo);
-            Pick(dialog, "GridGameIconColours", 1);
+            var iconStyle = FindChildrenIn<GridStepper>(dialog).Single(item => item.Name == "GridGameIconStyle");
+            iconStyle.GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
             InWindow<Button>(dialog, "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             await Frame();
-            Require(_database.GridLayouts.GameIcons(profile.Id).TryGetValue(pictured.Id, out var own) && own is { Style: GridIconStyle.Logo, Background.Color: "e25555" }
-                && Tile(pictured.Id) is { Picture: null } logoTile && logoTile.Fill == new Color("e25555"),
-                "a game's own icon format and background are saved and drawn");
+            var gridColour = new Color(_database.Collections.GetGridPreferences(profile.Id).Appearance.Color);
+            Require(_database.GridLayouts.GameIcons(profile.Id).TryGetValue(pictured.Id, out var own) && own is { Style: GridIconStyle.Logo }
+                && Tile(pictured.Id) is { Picture: null } logoTile && logoTile.Fill == gridColour,
+                "a game's own icon format is saved and, without a logo or screenshot, sits on the Grid's background");
             _database.GridLayouts.SetGameIcon(profile.Id, pictured.Id, GridIconStyle.Auto, null);
 
             // The Grid-wide format and the indicators.
@@ -1403,10 +1697,10 @@ public partial class ProfilesScreen
             await SetGridView(choice =>
             {
                 Pick(choice, "GridIconStyle", (int)GridIconStyle.Auto);
-                FindChildrenIn<CheckBox>(choice).Single(check => check.Name == "GridIndicators").ButtonPressed = false;
+                PanelToggle(choice, "Icons", "GridEditIndicators", false);
             });
             Require(Tile(bare.Id) is { ShowIndicators: false }, "the indicators can be hidden");
-            await SetGridView(choice => FindChildrenIn<CheckBox>(choice).Single(check => check.Name == "GridIndicators").ButtonPressed = true);
+            await SetGridView(choice => PanelToggle(choice, "Icons", "GridEditIndicators", true));
             _library.SavePersonalDetails(profile.Id, bare.Id, new PersonalGameDetails());
             _database.Resources.Remove(pictured.Id, ResourceKind.Icon, 0);
             _database.Resources.Remove(logoOnly.Id, ResourceKind.Logo, 0);
@@ -3231,15 +3525,17 @@ public partial class ProfilesScreen
             ShowGrid(profile, 0);
             await Frame();
             await Frame();
-            await GridOption("Añadir widget o acceso directo", "Add a widget or shortcut");
-            var gridAdd = Dialog("GridWidgetAdd");
-            var gridKind = FindChildrenIn<OptionButton>(gridAdd).Single(option => option.Name == "GridWidgetKind");
-            gridKind.Select(gridKind.GetItemIndex(100));
-            gridKind.EmitSignal(OptionButton.SignalName.ItemSelected, gridKind.Selected);
-            var gridPackage = FindChildrenIn<OptionButton>(gridAdd).Single(option => option.Name == "GridWidgetPackage");
-            Require(gridPackage.Visible, "the grid offers the package widgets");
-            gridPackage.Select(1);
+            _gridEditing = true;
+            ShowGrid(profile, 0);
+            await Frame();
+            await GridOption("Añadir widget", "Add widget");
+            var gridAdd = Dialog("GridWidgetEditor");
+            var gridPackage = FindChildrenIn<Button>(gridAdd).SingleOrDefault(button => button.Name == "GridWidgetPackage1");
+            Require(gridPackage is not null, "the grid offers the package widgets");
+            gridPackage!.EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
             await Apply(gridAdd);
+            _gridEditing = false;
             var gridWidget = _database.GridLayouts.Widgets(profile.Id).Single(widget => widget.Media?.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal) == true);
             Require(gridWidget.Media!.EndsWith("player-card.json", StringComparison.Ordinal), "the player card widget is added to the grid");
 
@@ -3849,15 +4145,15 @@ public partial class ProfilesScreen
             Require(Player() is null && _interfaceBrowser is not null && FindChildrenIn<GridSurface>(_interfaceBrowser).Single().ContainsFocus,
                 "closing the video returns to the selected game in the Grid");
 
-            // The Grid's other two trailer modes: inside the presentation on top and full screen. None starts by itself.
-            await SetGridView(choice =>
-            {
-                PickOption(choice, "GridDistribution", (int)GridDistribution.Presentation);
-                PickOption(choice, "GridTrailerMode", (int)GridTrailerMode.Presentation);
-            });
+            // With the presentation on top, the «Tráiler» button under the logo plays it inside the presentation (2026-12-15).
+            await SetGridView(choice => PickOption(choice, "GridDistribution", (int)GridDistribution.Presentation));
+            ShowGrid(profile, -1, game.Id);
+            await Frame();
+            await Frame();
             Require(Player() is null && !_video.Active, "selecting a game never starts its trailer");
-            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-            InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
+            var trailerButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "GridTrailerButton");
+            Require(trailerButton.IsVisibleInTree(), "a game with trailers shows the Trailer button under its logo");
+            trailerButton.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await PickVideo();
             await Until(() => _video.FramesShown >= 2);
@@ -3866,20 +4162,10 @@ public partial class ProfilesScreen
             // The frame takes the presentation's place and width; at the 640 px test window its controls make it a little taller.
             Require(embedded.Position.DistanceTo(hero.Position) < 2 && Math.Abs(embedded.Size.X - hero.Size.X) < 2 && embedded.Size.Y < hero.Size.Y * 1.25f
                 && !InPlayer<ColorRect>("VideoBackdrop").Visible,
-                $"the trailer can replace the presentation on top (frame {embedded}, presentation {hero})");
+                $"the trailer plays in place of the presentation on top (frame {embedded}, presentation {hero})");
             await Tap((JoyButton)_controls.Back);
             await Frame();
-            await SetGridView(choice => PickOption(choice, "GridTrailerMode", (int)GridTrailerMode.FullScreen));
-            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-            InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            await PickVideo();
-            await Until(() => _video.FramesShown >= 2);
-            Require(InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the trailer can open full screen");
-            await Tap((JoyButton)_controls.Back);
-            await Frame();
-            Require(Player() is null && FindChildrenIn<GridSurface>(_interfaceBrowser!).Single().ContainsFocus, "and returns to the Grid");
-            await SetGridView(choice => PickOption(choice, "GridTrailerMode", (int)GridTrailerMode.Window));
+            Require(Player() is null, "and Back closes it");
 
             // The launch curtain shows the game's logo or name over the whole Grid, never blocks input and goes away.
             var curtainRoot = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "GridRoot");
@@ -3905,9 +4191,9 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadRight);
             Require(gridSounds.LastCue is GridSounds.Cue.Move or GridSounds.Cue.Edge, $"moving in the Grid plays its sound ({gridSounds.LastCue})");
             gridSounds.Enabled = soundsBefore;
-            await SetGridView(choice => FindChildrenIn<CheckBox>(choice).Single(check => check.Name == "GridSoundsEnabled").ButtonPressed = false);
+            await SetGridView(choice => PanelToggle(choice, "Icons", "GridEditSounds", false));
             Require(!_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds && !_gridSounds!.Enabled, "the Grid sounds can be switched off");
-            await SetGridView(choice => FindChildrenIn<CheckBox>(choice).Single(check => check.Name == "GridSoundsEnabled").ButtonPressed = true);
+            await SetGridView(choice => PanelToggle(choice, "Icons", "GridEditSounds", true));
             Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds, "and on again");
 
             // XMB: a videos category; R11: the video becomes the XMB's background, behind its menu.

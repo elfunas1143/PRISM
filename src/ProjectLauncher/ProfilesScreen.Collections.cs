@@ -3,26 +3,150 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    /// <summary>Chooses the Grid collection: one value per criterion, combined so that games must match all of them.</summary>
+    /// <summary>
+    /// The Grid's collection (2026-12-15): all games or one of the named collections shared with the Shelf and the XMB.
+    /// A collection can combine a filter with games added by hand, never twice the same game.
+    /// </summary>
     private void ShowGridCollection(LauncherProfile profile, Control? opener, Action applied)
     {
-        var collections = _database.Collections;
-        var preferences = collections.GetGridPreferences(profile.Id);
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("GridCollection", T("Colección", "Collection"), opener);
-        body.AddChild(new Label
+        var preferences = _database.Collections.GetGridPreferences(profile.Id);
+        var named = _database.UserCollections.List(profile.Id);
+        var current = preferences.CollectionId is long id ? named.FirstOrDefault(item => item.Id == id) : null;
+        var window = CreateGridWindow("GridCollection", T("Colección", "Collection"), opener);
+        var (dialog, body, apply, cancel) = (window.Dialog, window.Body, window.Apply, window.Cancel);
+        apply.Hide();
+        cancel.Text = T("Cerrar", "Close");
+        body.AddThemeConstantOverride("separation", 12);
+        var rows = new List<IEnumerable<Control?>>();
+        var library = _database.Library.ListAll(profile.Id);
+
+        var chooseCard = Card("GridCollectionChooseCard");
+        chooseCard.AddChild(GridOptionHeading(T("Mostrar en la Cuadrícula", "Show on the Grid"),
+            T("Las colecciones se comparten con el Librero y la XMB.", "Collections are shared with the Shelf and the XMB.")));
+        var choices = new List<Control> { Choice("GridCollectionAll", T("Todos los juegos", "All games"), library.Count, current is null, null) };
+        foreach (var collection in named)
+            choices.Add(Choice($"GridCollection{collection.Id}", collection.Name, _database.UserCollections.Games(profile.Id, collection, library).Count,
+                current?.Id == collection.Id, collection));
+        foreach (var choice in choices)
+            rows.Add([choice]);
+
+        var manageCard = Card("GridCollectionManageCard");
+        manageCard.AddChild(GridOptionHeading(current is null ? T("Colecciones", "Collections") : current.Name,
+            current is null ? T("Crea una para agrupar juegos con un nombre.", "Create one to group games under a name.")
+                : T("Añade cualquier juego aunque no cumpla su filtro.", "Add any game even if it does not match its filter.")));
+        var buttons = new HFlowContainer();
+        buttons.AddThemeConstantOverride("h_separation", 10);
+        buttons.AddThemeConstantOverride("v_separation", 10);
+        manageCard.AddChild(buttons);
+        var manage = new List<Control>();
+        Button Action(string name, string text, Action run)
         {
-            Text = T("Combina criterios: se muestran los juegos que cumplen todos.", "Combine criteria: games that match all of them are shown."),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        });
-        var editor = AddFilterEditor(body, preferences.Collection, "Collection");
-        apply.Pressed += () =>
+            var button = new Button { Name = name, Text = text };
+            button.Pressed += run;
+            buttons.AddChild(button);
+            manage.Add(button);
+            return button;
+        }
+        Action("GridCollectionNew", T("Nueva colección", "New collection"), () => ShowCollectionEditor(profile.Id, dialog.GuiGetFocusOwner() ?? cancel, null, created =>
         {
-            collections.SaveGridPreferences(profile.Id, preferences with { Collection = editor.Read() });
+            Choose(created);
+        }));
+        if (current is not null)
+        {
+            Action("GridCollectionAdd", T("Añadir juegos", "Add games"), () => ShowGridCollectionGames(profile, current, adding: true, dialog.GuiGetFocusOwner(), Reopen));
+            if (_database.UserCollections.AddedGames(current.Id).Count > 0)
+                Action("GridCollectionRemove", T("Quitar juegos añadidos", "Remove added games"),
+                    () => ShowGridCollectionGames(profile, current, adding: false, dialog.GuiGetFocusOwner(), Reopen));
+            Action("GridCollectionEdit", T("Nombre y filtro", "Name and filter"), () => ShowCollectionEditor(profile.Id, dialog.GuiGetFocusOwner() ?? cancel, current,
+                _ => Reopen()));
+        }
+        rows.Add(manage);
+        rows.Add([cancel]);
+        SetFocusRows(cancel, [.. rows]);
+        OpenPreferencesDialog(dialog, new Vector2I(620, 760), choices.FirstOrDefault(choice => choice is GridChoiceRow { Chosen: true }) ?? choices[0]);
+
+        void Choose(long? collectionId)
+        {
+            _database.Collections.SaveGridPreferences(profile.Id, _database.Collections.GetGridPreferences(profile.Id) with
+            {
+                CollectionId = collectionId, Collection = GameFilter.All
+            });
             dialog.Hide();
             applied();
+        }
+
+        void Reopen()
+        {
+            applied();
+            // The window being replaced gives up its name, so the new one keeps it.
+            dialog.Name = "GridCollectionClosing";
+            dialog.Hide();
+            Callable.From(() => ShowGridCollection(profile, opener, applied)).CallDeferred();
+        }
+
+        Control Choice(string name, string title, int count, bool chosen, UserCollection? collection)
+        {
+            var row = new GridChoiceRow(name, title, T($"{count} juegos", $"{count} games") + (collection?.Filter is not null ? T(" · con filtro", " · with a filter") : ""),
+                chosen, GridFont(800), GridFont());
+            row.Pressed += () => Choose(collection?.Id);
+            chooseCard.AddChild(row);
+            return row;
+        }
+
+        VBoxContainer Card(string name)
+        {
+            var card = GridKit.CardBox(name);
+            var inside = new VBoxContainer { Name = "Inside" };
+            inside.AddThemeConstantOverride("separation", 8);
+            card.AddChild(inside);
+            body.AddChild(card);
+            return inside;
+        }
+    }
+
+    /// <summary>
+    /// Adds games of the library to a collection (any game, even outside its filter, never twice), or removes the ones
+    /// added by hand.
+    /// </summary>
+    private void ShowGridCollectionGames(LauncherProfile profile, UserCollection collection, bool adding, Control? opener, Action done)
+    {
+        var library = _database.Library.ListAll(profile.Id);
+        var inside = _database.UserCollections.Games(profile.Id, collection, library).Select(game => game.Id).ToHashSet();
+        var added = _database.UserCollections.AddedGames(collection.Id).ToHashSet();
+        var games = adding ? library.Where(game => !inside.Contains(game.Id)).ToList() : library.Where(game => added.Contains(game.Id)).ToList();
+        var window = CreateGridWindow("GridCollectionGames", adding ? T($"Añadir a «{collection.Name}»", $"Add to \"{collection.Name}\"")
+            : T($"Quitar de «{collection.Name}»", $"Remove from \"{collection.Name}\""), opener);
+        var (dialog, body, apply, cancel) = (window.Dialog, window.Body, window.Apply, window.Cancel);
+        apply.Text = adding ? T("Añadir", "Add") : T("Quitar", "Remove");
+        body.AddChild(GridOptionHeading(adding ? T("Elige los juegos", "Choose the games") : T("Juegos añadidos a mano", "Games added by hand"),
+            games.Count == 0 ? adding ? T("Todos los juegos ya están en la colección.", "Every game is already in the collection.") : T("No hay juegos añadidos a mano.", "There are no games added by hand.")
+                : adding ? T("Los que ya están en la colección no aparecen.", "Those already in the collection are not listed.") : null));
+        var checks = new List<CheckButton>();
+        foreach (var game in games)
+        {
+            var check = new CheckButton { Name = $"GridCollectionGame{game.Id}", Text = game.Title, AccessibilityName = game.Title,
+                ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+            body.AddChild(check);
+            checks.Add(check);
+        }
+        apply.Pressed += () =>
+        {
+            for (int index = 0; index < games.Count; index++)
+            {
+                if (!checks[index].ButtonPressed)
+                    continue;
+                if (adding)
+                    _database.UserCollections.Add(profile.Id, collection.Id, games[index].Id);
+                else
+                    _database.UserCollections.Remove(collection.Id, games[index].Id);
+            }
+            dialog.Hide();
+            done();
         };
-        SetPreferencesFocus(apply, cancel, editor.Fields);
-        OpenPreferencesDialog(dialog, new Vector2I(560, 640), editor.Fields[0]);
+        var focusRows = checks.Select(check => (IEnumerable<Control?>)new Control?[] { check }).ToList();
+        focusRows.Add([cancel, apply]);
+        SetFocusRows(apply, [.. focusRows]);
+        OpenPreferencesDialog(dialog, new Vector2I(600, 760), checks.Count > 0 ? checks[0] : cancel);
     }
 
     /// <summary>

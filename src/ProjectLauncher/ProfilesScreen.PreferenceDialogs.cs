@@ -513,7 +513,7 @@ public partial class ProfilesScreen
     /// backdrop itself as it slides away, and must not bring it back).
     /// </summary>
     private bool BackdropWanted(Window? active) =>
-        active is not null && !LiveWindows.Contains(active.Name) && !(_menu is { Closing: true } closing && active == closing.Dialog);
+        active is not null && !LiveWindows.Contains(active.Name) && !active.HasMeta(WindowLiveMeta) && !(_menu is { Closing: true } closing && active == closing.Dialog);
 
     /// <summary>
     /// The backdrop is updated when a window shows or hides; a window can also leave with the screen it belonged to

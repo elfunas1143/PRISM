@@ -36,6 +36,8 @@ public partial class GridTile : Control
     public Texture2D? LogoBackdrop { get; set; }
     /// <summary>A dark veil over a picture backdrop, so a logo on top of the game's own artwork stays readable.</summary>
     public float Scrim { get; set; }
+    /// <summary>The picture goes over <see cref="Fill"/>: an icon with transparency shows the Grid's background through it.</summary>
+    public bool PictureOverFill { get; set; }
     public Color Fill { get; set; } = new("3a4a6b");
     public Color Fill2 { get; set; } = new("1d2537");
     public bool Gradient { get; set; } = true;
@@ -51,6 +53,10 @@ public partial class GridTile : Control
     public bool ShowIndicators { get; set; } = true;
     public bool Held { get; set; }
     public bool Editing { get; set; }
+    /// <summary>Where the tile is gliding to while editing (the others make room for the one being moved).</summary>
+    public Vector2? Goal { get; set; }
+    /// <summary>A phase of its own, so the tiles of edit mode do not tremble in step.</summary>
+    public float Wobble { get; set; }
     public Font? Font { get; set; }
 
     public bool Animated => _frames.Length > 1;
@@ -79,6 +85,7 @@ public partial class GridTile : Control
         Title = title;
         Name = kind == GridTileKind.Gap ? $"GridGap{slot}" : $"GridTile{slot}";
         Picture = Logo = LogoBackdrop = Glyph = null;
+        PictureOverFill = false;
         Scrim = 0;
         Lines = [];
         Caption = "";
@@ -214,6 +221,13 @@ public partial class GridTile : Control
         }
         if (Picture is not null && Logo is null)
         {
+            if (PictureOverFill)
+            {
+                // An icon keeps its proportions over the Grid's background, so transparency shows the background.
+                DrawFill(area, dim);
+                _face.DrawTextureRect(Picture, Fit(Picture, area), false, dim);
+                return;
+            }
             _face.DrawTextureRectRegion(Picture, area, Cover(Picture, area.Size), dim);
             return;
         }

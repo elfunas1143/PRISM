@@ -498,8 +498,12 @@ public partial class ProfilesScreen
             Sub("UniversalInterface", "interfaces", T("Cambiar de interfaz", "Switch interface"), "interfaces",
                 type is { } shown ? T($"Ahora: {InterfaceName(shown)}", $"Now: {InterfaceName(shown)}") : null)
         };
-        if (type is { } current)
-            entries.Add(Sub("UniversalInterfaceOptions", "options", T($"Opciones de {InterfaceName(current)}", $"{InterfaceName(current)} options"), "options",
+        // 2026-12-15: «Editar interfaz». An interface with a panel of its own (the Grid) opens it over itself and the menu closes.
+        if (type is not null && FrontInterface() is { EditInterface: { } edit })
+            entries.Add(new("UniversalInterfaceOptions", "options", T("Editar interfaz", "Edit interface"), MenuStep.Close, _ => edit(null),
+                T("Distribución, fondo, iconos, carpetas y widgets", "Layout, background, icons, folders and widgets")));
+        else if (type is not null)
+            entries.Add(Sub("UniversalInterfaceOptions", "options", T("Editar interfaz", "Edit interface"), "options",
                 T("Distribución, organización y personalización", "Layout, organisation and customisation")));
         entries.Add(Sub("UniversalQuick", "quick", T("Ajustes rápidos", "Quick settings"), "quick", T("Audio, rendimiento, monitor y Windows", "Audio, performance, monitor and Windows")));
         // Suspended by the user in the redesign (R0): only with LauncherFeatures.CommunityContent on.
@@ -564,7 +568,7 @@ public partial class ProfilesScreen
                 entries.Add(new($"InterfaceOption{index++}", "options", action.Text, MenuStep.Close, _ => run()));
             }
         }
-        return new MenuPage("options", T($"Opciones de {InterfaceName(type)}", $"{InterfaceName(type)} options"), entries,
+        return new MenuPage("options", T("Editar interfaz", "Edit interface"), entries,
             T("Se aplican a la interfaz activa", "They apply to the active interface"),
             T("Vuelve a la interfaz para ver sus opciones.", "Go back to the interface to see its options."));
     }

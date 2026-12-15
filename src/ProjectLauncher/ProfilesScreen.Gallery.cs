@@ -86,13 +86,8 @@ public partial class ProfilesScreen
             Look(look => look with { PresentationHeight = 44, IconStyle = GridIconStyle.Image });
             Show("Celeste");
             await Shot("r3-04-full-images");
-            Look(look => look with
-            {
-                IconStyle = GridIconStyle.Logo,
-                LogoBackground = new GridIconBackground(GridIconBackgroundKind.Gradient, "263a6b", "6a3d9a")
-            });
-            layouts.SetGameIcon(profile.Id, Id("Cuphead"), GridIconStyle.Logo, new GridIconBackground(GridIconBackgroundKind.Solid, "f4d9a6", "f4d9a6"));
-            layouts.SetGameIcon(profile.Id, Id("Stardew Valley"), GridIconStyle.Logo, new GridIconBackground(GridIconBackgroundKind.Gradient, "7cc576", "2f7d4f"));
+            Look(look => look with { IconStyle = GridIconStyle.Logo });
+            layouts.SetGameIcon(profile.Id, Id("Cuphead"), GridIconStyle.Image, null);
             Show("Cuphead");
             await Shot("r3-05-logos-custom-backgrounds");
             Look(look => look with { IconStyle = GridIconStyle.Auto });
@@ -171,8 +166,24 @@ public partial class ProfilesScreen
             // 15–17: the Grid's options, the universal menu and a game's options.
             Show("Hades");
             await Settle(10);
-            ShowGridView(profile, _gridSurface, () => { });
-            await Shot("r3-15-grid-options");
+            FrontInterface()?.EditInterface?.Invoke(null);
+            await Shot("r3-15-edit-interface");
+            CloseAllWindows();
+            Show("Hades");
+            await Settle(10);
+            FrontInterface()?.EditInterface?.Invoke(null);
+            await Settle(4);
+            if (_windowLayer.Active?.FindChild("GridEditTabBackground", true, false) is Button backgroundTab)
+                backgroundTab.EmitSignal(BaseButton.SignalName.Pressed);
+            await Shot("r3-15b-edit-interface-background");
+            CloseAllWindows();
+            // The widget editor: settings on the left, the live preview on the right.
+            Show("Hades");
+            await Settle(10);
+            ShowGridWidgetEditor(profile, null, _gridSurface!, [], null, _ => { });
+            await Settle(6);
+            await Shot("r3-15c-widget-editor");
+            CloseAllWindows();
             Show("Hades");
             await Settle(10);
             ShowUniversalMenu(profile, _gridSurface);
@@ -184,10 +195,10 @@ public partial class ProfilesScreen
 
             // 18–19: a custom picture behind the Grid, and the selected game's own artwork.
             string picture = _database.GridMedia.Import(Path.Combine(art, "753640", "hero.jpg"));
-            Look(look => look with { Background = GridBackgroundKind.Image, BackgroundImage = picture, Distribution = GridDistribution.Full });
+            Look(look => look with { ImageMode = GridBackgroundImage.Custom, BackgroundImage = picture, Distribution = GridDistribution.Full });
             Show("Outer Wilds");
             await Shot("r3-18-custom-background");
-            Look(look => look with { Background = GridBackgroundKind.Game, BackgroundImage = null });
+            Look(look => look with { ImageMode = GridBackgroundImage.Game, BackgroundImage = null });
             Show("Cyberpunk 2077");
             await Shot("r3-19-game-background");
 

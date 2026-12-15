@@ -10,6 +10,10 @@ using ProjectLauncher.Core;
 public partial class ProfilesScreen
 {
     private bool _gridEditing;
+    /// <summary>A widget just made in the widget editor, lifted on the next Grid so it can be placed (2026-12-15).</summary>
+    private long _gridLiftWidget;
+    /// <summary>Opens the widget editor from the Grid on screen (the panel's «Añadir widget» after it closes).</summary>
+    private Action? _gridOpenWidgetEditor;
     private GridSurface? _gridSurface;
 
     /// <summary>Opens the Grid with <paramref name="selected"/> (or a folder) selected.</summary>
@@ -46,7 +50,12 @@ public partial class ProfilesScreen
             exit?.Invoke();
         };
         Control? focus = firstFocus ?? WindowLayer.FirstFocusable(browser);
-        focus?.GrabFocus();
+        // Rebuilt under a window that previews on it (Editar interfaz), the window keeps the focus; it returns to the
+        // Grid when the window closes.
+        if (_windowLayer.Count == 0)
+            focus?.GrabFocus();
+        else if (focus is not null)
+            _windowLayer.Retarget(focus);
         ScheduleInterfaceTutorial(active, LauncherInterface.Grid, browser, focus ?? browser, "GridTutorial", InterfaceTutorialText(LauncherInterface.Grid));
     }
 
@@ -55,6 +64,12 @@ public partial class ProfilesScreen
     {
         var (art, sounds) = GridServices();
         art.CancelPending();
+        if (!preview && profile is not null)
+        {
+            // 2026-12-15: every folder is manual and the Grid shows a named collection; earlier data is brought along.
+            _database.GridLayouts.ConvertAutomaticFolders(profile.Id);
+            _database.Collections.AdoptGridFilter(profile.Id, T("Colección de la Cuadrícula", "Grid collection"));
+        }
         var preferences = preview || profile is null
             ? new GridPreferences(GameFilter.All)
             : _database.Collections.GetGridPreferences(profile.Id);
@@ -64,11 +79,14 @@ public partial class ProfilesScreen
         sounds.Enabled = !preview && appearance.Sounds && _controls.Sounds;
         IReadOnlyList<GridFolder> folders = preview || profile is null ? [] : _database.GridLayouts.Folders(profile.Id);
         var openFolder = folders.FirstOrDefault(item => item.Id == folder);
+        var collection = preview || profile is null || preferences.CollectionId is not long collectionId ? null
+            : _database.UserCollections.Get(profile.Id, collectionId);
         IReadOnlyList<GameEntry> matching = preview || profile is null
             ? _library.ListPage().Entries
             : openFolder is not null ? _database.GridLayouts.FolderGames(profile.Id, openFolder)
-            : _database.Collections.List(profile.Id, preferences.Collection);
-        bool filtered = !preferences.Collection.IsEmpty && openFolder is null;
+            : collection is not null ? _database.UserCollections.Games(profile.Id, collection)
+            : _database.Collections.List(profile.Id, GameFilter.All);
+        bool filtered = collection is not null && openFolder is null;
         bool samples = preview && matching.Count == 0;
         IReadOnlyList<GameEntry> games = samples
             ? [new(-1, GameSource.Windows, "", T("Carrera nocturna", "Night race"), "Windows", ""),
@@ -77,9 +95,14 @@ public partial class ProfilesScreen
             : matching;
         // The free layout belongs to the whole library; a collection or a folder is shown in its own order.
         bool freeLayout = !preview && profile is not null && !filtered && openFolder is null;
-        if (!freeLayout)
+        // In a collection, edit mode shows the rest of the library faded after it, to drag any game in (2026-12-15).
+        bool collectionLayout = !preview && profile is not null && filtered;
+        if (!freeLayout && !collectionLayout)
             _gridEditing = false;
-        bool editing = freeLayout && _gridEditing;
+        bool editing = (freeLayout || collectionLayout) && _gridEditing;
+        var members = games.Select(game => game.Id).ToHashSet();
+        if (editing && collectionLayout)
+            games = [.. games, .. _database.Library.ListAll(profile!.Id).Where(game => !members.Contains(game.Id))];
         IReadOnlyList<GridItem?> arrangement = freeLayout ? _database.GridLayouts.Arrange(profile!.Id, games) : games.Select(GridItem.Of).ToArray();
         var manualFolders = folders.Where(item => !item.Automatic).ToArray();
         var icons = preview || profile is null ? new Dictionary<long, GridGameIcon>() : _database.GridLayouts.GameIcons(profile.Id);
@@ -98,7 +121,7 @@ public partial class ProfilesScreen
             backdrop.Appearance = appearance with { Background = GridBackgroundKind.Solid, Color = "000000", Color2 = "000000", Dots = false };
         var ink = dark ? Colors.White : new Color("26304a");
         var inkSoft = dark ? new Color(1, 1, 1, 0.72f) : new Color("5d6782");
-        if (appearance.Background == GridBackgroundKind.Image && appearance.BackgroundImage is { } custom)
+        if (appearance.ImageMode == GridBackgroundImage.Custom && appearance.BackgroundImage is { } custom)
             art.Request("media:" + custom, () => LoadGridMediaImage(custom, 2560), texture =>
             {
                 if (IsInstanceValid(backdrop))
@@ -125,6 +148,19 @@ public partial class ProfilesScreen
         details.AddChild(title);
         var chips = new HFlowContainer { Name = "GridPresentationChips", MouseFilter = MouseFilterEnum.Ignore };
         details.AddChild(chips);
+        // With the presentation, the trailer plays inside it from its own button (2026-12-15); up from the first row reaches it.
+        var trailerButton = new Button
+        {
+            Name = "GridTrailerButton", Text = "▶  " + T("Tráiler", "Trailer"), Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
+            AccessibilityName = T("Ver el tráiler", "Watch the trailer")
+        };
+        trailerButton.AddThemeFontOverride("font", GridFont(800));
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+            trailerButton.AddThemeStyleboxOverride(state, GridKit.Box(state.Contains("hover") ? GridKit.Accent.Lightened(0.1f) : GridKit.Accent, 30, 0, null, 8, 6));
+        trailerButton.AddThemeStyleboxOverride("focus", GridKit.Focus(30, 8));
+        foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
+            trailerButton.AddThemeColorOverride(colour, Colors.White);
+        details.AddChild(trailerButton);
         var caption = new Label { Name = "GridSelectionCaption", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
 
         // Distribution B: the selected name in a small pill at the top; the grid takes the rest.
@@ -166,7 +202,7 @@ public partial class ProfilesScreen
         {
             // No overrun trimming: it would let the pill shrink to nothing. Long names are shortened instead.
             Name = "GridCollection", MouseFilter = MouseFilterEnum.Ignore,
-            Text = Shorten(openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name : T("Colección: ", "Collection: ") + CollectionSummary(preferences.Collection), 64)
+            Text = Shorten(openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name : T("Colección: ", "Collection: ") + (collection?.Name ?? ""), 64)
         };
         scope.AddThemeFontOverride("font", GridFont(600));
         scope.AddThemeColorOverride("font_color", ink);
@@ -177,8 +213,11 @@ public partial class ProfilesScreen
         var editHint = new Label
         {
             Name = "GridEditHint", MouseFilter = MouseFilterEnum.Ignore, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center,
-            Text = T("Modo de edición · Confirmar toma y suelta (sobre otro, se intercambian) · Opciones: huecos, carpetas, widgets y tamaños · Atrás termina",
-                "Edit mode · Confirm picks up and drops (on another, they swap) · Options: gaps, folders, widgets and sizes · Back finishes")
+            Text = collectionLayout
+                ? T("Modo edición · Lleva un juego atenuado a la colección para añadirlo · Opciones: widgets, carpetas y colecciones · Atrás termina",
+                    "Edit mode · Bring a faded game into the collection to add it · Options: widgets, folders and collections · Back finishes")
+                : T("Modo edición · Confirmar levanta y suelta · Sobre una carpeta, entra en ella · Opciones: widgets, carpetas y colecciones · Atrás termina",
+                    "Edit mode · Confirm lifts and drops · Over a folder, it goes in · Options: widgets, folders and collections · Back finishes")
         };
         editHint.AddThemeColorOverride("font_color", Colors.White);
         editPill.AddChild(editHint);
@@ -188,8 +227,8 @@ public partial class ProfilesScreen
         {
             Name = "GridEmpty", Visible = !hasItems && !editing, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center,
             Text = openFolder is not null ? T("La carpeta no tiene juegos. Atrás vuelve a la cuadrícula.", "The folder has no games. Back returns to the grid.")
-                : filtered ? T("Ningún juego coincide con la colección. Cámbiala desde el menú universal → Opciones de Cuadrícula → Colección.",
-                "No game matches the collection. Change it from the universal menu → Grid options → Collection.")
+                : filtered ? T("La colección no tiene juegos. Cámbiala o añade juegos desde el menú universal → Editar interfaz → Carpetas y colecciones.",
+                "The collection has no games. Change it or add games from the universal menu → Edit interface → Folders and collections.")
                 : T("Importa juegos desde el menú universal → Biblioteca.", "Import games from the universal menu → Library.")
         };
         empty.AddThemeFontOverride("font", font);
@@ -313,7 +352,7 @@ public partial class ProfilesScreen
                 : item.Folder is { } cellFolder ? new GridSurface.Tile(cellFolder.Id, cellFolder.Name, Folder: true)
                 : item.Widget is { } widget ? new GridSurface.Tile(widget.Id, WidgetText(profile!, widget), Widget: true,
                     Image: widget.Kind == GridWidgetKind.Image, Width: widget.Width, Height: widget.Height)
-                : new GridSurface.Tile(item.Game!.Id, item.Game.Title)).ToArray(),
+                : new GridSurface.Tile(item.Game!.Id, item.Game.Title, Faded: collectionLayout && editing && !members.Contains(item.Game.Id))).ToArray(),
             preferences.Navigation, preferences.TileSize, editing);
         var clockTimer = new Godot.Timer { Name = "GridClockTimer", WaitTime = 15, Autostart = true };
         void Tick()
@@ -396,6 +435,7 @@ public partial class ProfilesScreen
 
         debounce.Timeout += () =>
         {
+            trailerButton.Visible = presentationShown && !samples && profile is not null && pending is { } shown && _database.Videos.List(shown.Id).Count > 0;
             if (pending is { } game)
             {
                 if (!samples && profile is not null)
@@ -419,7 +459,7 @@ public partial class ProfilesScreen
                     if (!IsInstanceValid(hero) || pending?.Id != game.Id)
                         return;
                     hero.Show(texture);
-                    if (appearance.Background == GridBackgroundKind.Game)
+                    if (appearance.ImageMode == GridBackgroundImage.Game)
                         backdrop.Show(texture);
                 });
                 RequestGameArt(profile, game.Id, [ResourceKind.Logo], 1024, (texture, _) =>
@@ -436,7 +476,7 @@ public partial class ProfilesScreen
                 hero.Show(null);
                 logo.Texture = null;
                 logo.Visible = false;
-                if (appearance.Background == GridBackgroundKind.Game)
+                if (appearance.ImageMode == GridBackgroundImage.Game)
                     backdrop.Show(null);
                 if (pendingFolder is { } shownFolder && GamesOf(shownFolder).FirstOrDefault() is { } firstGame)
                     RequestGameArt(profile, firstGame.Id, [ResourceKind.Background, ResourceKind.Screenshot], 1920, (texture, _) =>
@@ -487,7 +527,7 @@ public partial class ProfilesScreen
 
         void OpenFolder(GridFolder item, Control opener)
         {
-            var open = item.Open;
+            var open = appearance.FolderOpen;
             if (open == GridFolderOpen.Inline)
             {
                 expanded = item;
@@ -568,26 +608,38 @@ public partial class ProfilesScreen
         {
             _inspect = Inspect;
             Func<Control, InterfaceActionSet> gridActions = opener => GridActions(opener);
+            // The trailer plays inside the presentation when it is shown, otherwise in a window (2026-12-15).
             void GridVideos(Control opener)
             {
                 if (!byId.TryGetValue(SelectedGame(), out var watched))
                     return;
-                var mode = appearance.Trailer;
-                if (mode == GridTrailerMode.Presentation && !(presentationShown && hero.Visible))
-                    mode = GridTrailerMode.Window;
-                ShowVideoPicker(profile!, watched, opener, video => PlayVideo(profile!, video,
-                        mode switch
-                        {
-                            GridTrailerMode.FullScreen => VideoSurface.FullScreen,
-                            GridTrailerMode.Presentation => VideoSurface.Embedded,
-                            _ => VideoSurface.Window
-                        }, opener,
-                        region: mode == GridTrailerMode.Presentation ? () => hero.GetGlobalRect() : null),
+                bool inside = presentationShown && hero.Visible;
+                ShowVideoPicker(profile!, watched, opener, video => PlayVideo(profile!, video, inside ? VideoSurface.Embedded : VideoSurface.Window, opener,
+                        region: inside ? () => hero.GetGlobalRect() : null),
                     () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)));
             }
+            trailerButton.Pressed += () => GridVideos(trailerButton);
+            trailerButton.FocusNeighborBottom = trailerButton.GetPathTo(surface);
+            trailerButton.FocusNeighborTop = trailerButton.FocusNeighborLeft = trailerButton.FocusNeighborRight = new NodePath(".");
+            trailerButton.GuiInput += input =>
+            {
+                if (input.IsActionPressed("ui_down") || input.IsActionPressed("ui_cancel"))
+                {
+                    trailerButton.AcceptEvent();
+                    surface.GrabFocus();
+                }
+            };
+            surface.EdgeReached += side =>
+            {
+                if (side == GridSurface.Side.Up && trailerButton.IsVisibleInTree() && !surface.Editing && !surface.FolderExpanded)
+                {
+                    sounds.Play(GridSounds.Cue.Move);
+                    trailerButton.GrabFocus();
+                }
+            };
             // On a light background the control hints turn dark, so they stay readable over the Grid.
             // Over a picture they keep the light text with a shadow, which reads over light and dark images alike.
-            if (appearance.Background is GridBackgroundKind.Image or GridBackgroundKind.Game && !highContrast)
+            if (appearance.ImageMode != GridBackgroundImage.None && !highContrast)
                 _style = _style with { HintShadow = true, HintBackground = new Color(0, 0, 0, 0.45f) };
             else if (!dark)
                 _style = _style with { Text = new Color("#2b3448"), TextDim = new Color("#5b667c"), HintKey = new Color("#2b3448"),
@@ -609,11 +661,28 @@ public partial class ProfilesScreen
                         LaunchFromGrid(game);
                 },
                 Videos = GridVideos,
-                InterfaceActions = gridActions
+                InterfaceActions = gridActions,
+                EditInterface = EditInterface
             });
-            // While the layout is edited, the options shortcut goes straight to the editing tools.
+            // Y: a game opens its options; a folder, a widget or an empty cell, and anything in edit mode, the Grid's menu.
+            _interfaceOptions = GridMenu;
             if (editing)
-                _viewOptions = _interfaceOptions;
+                _viewOptions = GridMenu;
+            _gridOpenWidgetEditor = freeLayout ? () => AddWidget(surface) : null;
+            _gridHoldStart = freeLayout || collectionLayout ? StartEditing : null;
+            if (editing && _gridLiftWidget != 0)
+            {
+                long lift = _gridLiftWidget;
+                _gridLiftWidget = 0;
+                Callable.From(() =>
+                {
+                    if (IsInstanceValid(surface) && surface.SlotOfWidget(lift) is int liftSlot)
+                    {
+                        surface.Lift(liftSlot);
+                        surface.GrabFocus();
+                    }
+                }).CallDeferred();
+            }
             surface.Activated += slot =>
             {
                 if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game))
@@ -623,8 +692,34 @@ public partial class ProfilesScreen
                 else if (surface.WidgetAt(slot) is { } widgetId && byWidget.TryGetValue(widgetId, out var widget))
                     ActivateWidget(widget);
             };
+            surface.HoldingChanged += RefreshInputHints;
             surface.MoveRequested += (fromSlot, toCell) =>
             {
+                if (collectionLayout)
+                {
+                    // In a collection a faded game brought among its games goes in; a hand-added one taken out to the
+                    // faded games leaves it (2026-12-15).
+                    long game = surface.GameAt(fromSlot) ?? 0;
+                    var (cx, cy) = surface.Plan.CellOf(toCell);
+                    int onto = surface.Plan.ItemAt(cx, cy);
+                    long ontoGame = onto >= 0 ? surface.GameAt(surface.Plan.Slots[onto]) ?? 0 : 0;
+                    bool landsInside = ontoGame != 0 ? members.Contains(ontoGame) : onto < 0 && members.Count == 0;
+                    if (game != 0 && !members.Contains(game) && landsInside && collection is not null)
+                    {
+                        _database.UserCollections.Add(profile!.Id, collection.Id, game);
+                        sounds.Play(GridSounds.Cue.Confirm);
+                    }
+                    else if (game != 0 && members.Contains(game) && ontoGame != 0 && !members.Contains(ontoGame) && collection is not null
+                        && _database.UserCollections.AddedGames(collection.Id).Contains(game))
+                    {
+                        _database.UserCollections.Remove(collection.Id, game);
+                        sounds.Play(GridSounds.Cue.Back);
+                    }
+                    else
+                        sounds.Play(GridSounds.Cue.Edge);
+                    ShowGrid(profile!, -1, game);
+                    return;
+                }
                 long moved = surface.GameAt(fromSlot) ?? 0;
                 long movedFolder = surface.FolderAt(fromSlot) ?? 0;
                 long movedWidget = surface.WidgetAt(fromSlot) ?? 0;
@@ -690,33 +785,58 @@ public partial class ProfilesScreen
             }
         }
 
+        // The organisation of the selected game, for its game options. The Grid's own options are «Editar interfaz».
         InterfaceActionSet GridActions(Control opener)
         {
-            var actions = new List<(string Text, Action Run)>();
             var organize = new List<(string Text, Action Run)>();
+            var focusedGame = byId.GetValueOrDefault(SelectedGame());
+            if (focusedGame is not null && members.Contains(focusedGame.Id))
+                organize.Add((T("Icono en la Cuadrícula…", "Icon in the Grid…"), () => ShowGridGameIcon(profile!, focusedGame, opener, () => Reopen(focusedGame.Id))));
+            if (TakeOut(focusedGame) is { } takeOut)
+                organize.Add((T("Sacar de la carpeta", "Take out of the folder"), takeOut));
+            if (freeLayout && focusedGame is not null && manualFolders.Length > 0 && !surface.FolderExpanded)
+                organize.Add((T("Mover a carpeta", "Move to folder"), () => ShowMoveToFolder(profile!, focusedGame, manualFolders, opener,
+                    () => ShowGrid(profile!))));
+            var own = GridMenuEntries().Select(entry => (entry.Text, entry.Run)).ToList();
+            return new InterfaceActionSet(own, organize);
+        }
+
+        Action? TakeOut(GameEntry? game)
+        {
+            if (game is null)
+                return null;
+            if (openFolder is not null)
+                return () =>
+                {
+                    _database.GridLayouts.RemoveFromFolder(openFolder.Id, game.Id);
+                    ShowGrid(profile!, -1, 0, folder: openFolder.Id);
+                };
+            if (expanded is { } inline && surface.FolderExpanded)
+                return () =>
+                {
+                    _database.GridLayouts.RemoveFromFolder(inline.Id, game.Id);
+                    ShowGrid(profile!, -1, game.Id);
+                };
+            return null;
+        }
+
+        // Y on a folder, a widget or an empty cell, and in edit mode: the Grid's own menu in its look (2026-12-15).
+        List<(string Text, string? Description, Action Run)> GridMenuEntries()
+        {
+            var entries = new List<(string Text, string? Description, Action Run)>();
             int? focusedSlot = surface.SelectedSlot ?? (lastSlot >= 0 ? lastSlot : null);
             var focusedFolder = focusedSlot is int folderSlot && surface.FolderAt(folderSlot) is { } folderId ? byFolder.GetValueOrDefault(folderId) : null;
-            var focusedGame = byId.GetValueOrDefault(SelectedGame());
             var focusedWidget = focusedSlot is int widgetSlot && surface.WidgetAt(widgetSlot) is { } widgetId ? byWidget.GetValueOrDefault(widgetId) : null;
-            actions.Add((T("Personalizar Cuadrícula", "Customise the Grid"), () => ShowGridView(profile!, opener, () => Reopen(SelectedGame()))));
-            if (hasItems)
-                actions.Add((presentationShown ? T("Cambiar a cuadrícula completa", "Switch to the full grid") : T("Mostrar la presentación superior", "Show the presentation on top"),
-                    () =>
-                    {
-                        _database.Collections.SaveGridPreferences(profile!.Id, preferences with
-                        {
-                            Appearance = appearance with { Distribution = presentationShown ? GridDistribution.Full : GridDistribution.Presentation }
-                        });
-                        Reopen(SelectedGame());
-                    }));
+            var focusedGame = byId.GetValueOrDefault(SelectedGame());
+            var opener = (Control)surface;
+            if (!editing && focusedFolder is not null)
+                entries.Add((T("Abrir carpeta", "Open folder"), null, () => OpenFolder(focusedFolder, opener)));
             if (focusedFolder is not null)
             {
-                actions.Insert(0, (T("Abrir carpeta", "Open folder"), () => OpenFolder(focusedFolder, opener)));
-                actions.Add((T("Editar carpeta", "Edit folder"), () => ShowGridFolderEditor(profile!, focusedFolder, opener, null, null,
+                entries.Add((T("Editar carpeta", "Edit folder"), T("Nombre y aspecto.", "Name and look."), () => ShowGridFolderEditor(profile!, focusedFolder, opener, null, null,
                     _ => ShowGrid(profile!, -1, 0, selectedFolder: focusedFolder.Id))));
-                actions.Add((T("Eliminar carpeta", "Delete folder"), () => ConfirmDataChange(T("¿Eliminar la carpeta?", "Delete the folder?"),
-                    focusedFolder.Automatic ? T("Los juegos no se modifican.", "Games are not changed.")
-                        : T("Sus juegos volverán a la cuadrícula.", "Its games return to the grid."),
+                entries.Add((T("Eliminar carpeta", "Delete folder"), T("Sus juegos vuelven a la cuadrícula.", "Its games return to the grid."), () => ConfirmDataChange(
+                    T("¿Eliminar la carpeta?", "Delete the folder?"), T("Sus juegos volverán a la cuadrícula.", "Its games return to the grid."),
                     T("Eliminar", "Delete"), () =>
                     {
                         _database.GridLayouts.DeleteFolder(profile!.Id, focusedFolder.Id);
@@ -725,82 +845,126 @@ public partial class ProfilesScreen
             }
             if (focusedWidget is not null)
             {
-                var sizes = GridWidget.Sizes(focusedWidget.Kind);
-                if (sizes.Count > 1)
-                {
-                    int current = Math.Max(0, sizes.ToList().IndexOf((focusedWidget.Width, focusedWidget.Height)));
-                    var next = sizes[(current + 1) % sizes.Count];
-                    actions.Add((T($"Tamaño del widget: {next.Width}×{next.Height}", $"Widget size: {next.Width}×{next.Height}"), () =>
-                    {
-                        _database.GridLayouts.ResizeWidget(profile!.Id, focusedWidget.Id, next.Width, next.Height);
-                        ShowGrid(profile!, slot: focusedSlot ?? -1);
-                    }));
-                }
-                actions.Add((T("Quitar widget", "Remove widget"), () =>
+                entries.Add((T("Editar widget", "Edit widget"), T("Su contenido y su tamaño, con vista previa.", "Its content and size, with a preview."),
+                    () => ShowGridWidgetEditor(profile!, focusedWidget, opener, PlacedArrangement(), null, id => ShowGrid(profile!, slot: focusedSlot ?? -1))));
+                entries.Add((T("Quitar widget", "Remove widget"), null, () =>
                 {
                     _database.GridLayouts.DeleteWidget(profile!.Id, focusedWidget.Id);
                     ShowGrid(profile!);
                 }));
             }
-            if (focusedGame is not null)
-                organize.Add((T("Icono en la Cuadrícula…", "Icon in the Grid…"), () => ShowGridGameIcon(profile!, focusedGame, opener, () => Reopen(focusedGame.Id))));
-            if (openFolder is { Automatic: false } && focusedGame is not null)
-                organize.Add((T("Sacar de la carpeta", "Take out of the folder"), () =>
-                {
-                    _database.GridLayouts.RemoveFromFolder(openFolder.Id, focusedGame.Id);
-                    ShowGrid(profile!, -1, 0, folder: openFolder.Id);
-                }));
-            if (expanded is { Automatic: false } inline && focusedGame is not null && surface.FolderExpanded)
-                organize.Add((T("Sacar de la carpeta", "Take out of the folder"), () =>
-                {
-                    _database.GridLayouts.RemoveFromFolder(inline.Id, focusedGame.Id);
-                    ShowGrid(profile!, -1, focusedGame.Id);
-                }));
-            if (openFolder is not null)
-                actions.Add((T("Volver a la cuadrícula", "Back to the grid"), () => ShowGrid(profile!, -1, 0, selectedFolder: openFolder.Id)));
-            if (freeLayout)
-            {
-                if (focusedGame is not null && manualFolders.Length > 0 && !surface.FolderExpanded)
-                    organize.Add((T("Mover a carpeta", "Move to folder"), () => ShowMoveToFolder(profile!, focusedGame, manualFolders, opener,
-                        () => ShowGrid(profile!))));
-                actions.Add((T("Añadir widget o acceso directo", "Add a widget or shortcut"), () => ShowAddWidget(profile!, opener, PlacedArrangement(),
-                    editing ? surface.SelectedCell : null, id => ShowGrid(profile!))));
-                actions.Add((T("Nueva carpeta", "New folder"), () => ShowGridFolderEditor(profile!, null, opener, PlacedArrangement(),
-                    editing ? surface.SelectedCell : null, id => ShowGrid(profile!, -1, 0, selectedFolder: id))));
-            }
-            if (openFolder is null)
-                actions.Add((T("Colección", "Collection"), () => ShowGridCollection(profile!, opener, () => ShowGrid(profile!))));
+            if (editing && TakeOut(focusedGame) is { } takeOut)
+                entries.Add((T("Sacar de la carpeta", "Take out of the folder"), null, takeOut));
             if (editing)
             {
+                if (freeLayout)
+                {
+                    entries.Add((T("Añadir widget", "Add widget"), T("Elige uno, ajústalo y colócalo donde quieras.", "Choose one, adjust it and place it wherever you like."),
+                        () => AddWidget(opener)));
+                    entries.Add((T("Nueva carpeta", "New folder"), T("Se crea en la casilla seleccionada.", "It is created in the selected cell."), () => ShowGridFolderEditor(profile!, null, opener,
+                        PlacedArrangement(), surface.SelectedCell, id => ShowGrid(profile!, -1, 0, selectedFolder: id))));
+                }
+                entries.Add((T("Nueva colección", "New collection"), T("Agrupa juegos con un nombre; la Cuadrícula pasa a mostrarla.", "Groups games under a name; the Grid then shows it."),
+                    () => ShowCollectionEditor(profile!.Id, opener, null, id =>
+                    {
+                        _database.Collections.SaveGridPreferences(profile.Id, _database.Collections.GetGridPreferences(profile.Id) with { CollectionId = id });
+                        ShowGrid(profile);
+                    })));
                 int? cell = surface.SelectedCell;
-                if (cell is int at)
-                    actions.Add((T("Insertar hueco aquí", "Insert gap here"), () => EditLayout(placed => _database.GridLayouts.InsertGap(profile!.Id, placed, at), at)));
-                if (cell is int gap && surface.SelectedSlot is int selectedSlot && surface.GameAt(selectedSlot) is null && surface.FolderAt(selectedSlot) is null
+                if (freeLayout && cell is int at && focusedSlot is int occupied && (surface.GameAt(occupied) ?? surface.FolderAt(occupied) ?? surface.WidgetAt(occupied)) is not null)
+                    entries.Add((T("Insertar hueco aquí", "Insert gap here"), T("Lo de aquí en adelante se desplaza un sitio.", "Everything from here moves along one place."),
+                        () => EditLayout(placed => _database.GridLayouts.InsertGap(profile!.Id, placed, at), at)));
+                if (freeLayout && cell is int gap && focusedSlot is int selectedSlot && surface.GameAt(selectedSlot) is null && surface.FolderAt(selectedSlot) is null
                     && surface.WidgetAt(selectedSlot) is null)
-                    actions.Add((T("Quitar este hueco", "Remove this gap"), () => EditLayout(placed =>
+                    entries.Add((T("Quitar este hueco", "Remove this gap"), null, () => EditLayout(placed =>
                     {
                         if (gap < placed.Count && placed[gap] is null)
                             _database.GridLayouts.RemoveGap(profile!.Id, placed, gap);
                     }, gap)));
-                actions.Add((T("Restablecer diseño", "Reset layout"), () => ConfirmDataChange(T("¿Restablecer el diseño?", "Reset the layout?"),
-                    T("Los juegos volverán al orden alfabético y se quitarán los huecos.", "Games return to alphabetical order and gaps are removed."),
-                    T("Restablecer", "Reset"), () => EditLayout(_ => _database.GridLayouts.Reset(profile!.Id), 0))));
-                actions.Add((T("Terminar edición", "Finish editing"), () =>
+                if (freeLayout)
+                    entries.Add((T("Restablecer diseño", "Reset layout"), T("Orden alfabético y sin huecos.", "Alphabetical order and no gaps."), () => ResetLayout(opener)));
+                entries.Add((T("Terminar edición", "Finish editing"), null, () =>
                 {
                     _gridEditing = false;
                     ShowGrid(profile!, -1, SelectedGame());
                 }));
+                return entries;
             }
-            else if (freeLayout && hasItems)
-                actions.Add((T("Editar diseño", "Edit layout"), () =>
+            if (openFolder is not null)
+                entries.Add((T("Volver a la cuadrícula", "Back to the grid"), null, () => ShowGrid(profile!, -1, 0, selectedFolder: openFolder.Id)));
+            entries.Add((T("Editar interfaz", "Edit interface"), T("Distribución, fondo, iconos, carpetas y widgets.", "Layout, background, icons, folders and widgets."),
+                () => EditInterface(opener)));
+            if ((freeLayout || collectionLayout) && hasItems)
+                entries.Add((T("Editar diseño", "Edit layout"), T("Mueve juegos, carpetas y widgets.", "Move games, folders and widgets."), StartEditing));
+            return entries;
+        }
+
+        void GridMenu(Control? opener)
+        {
+            var entries = GridMenuEntries();
+            if (entries.Count > 0)
+                ShowGridMenu("GridContextMenu", editing ? T("Modo edición", "Edit mode") : T("Cuadrícula", "Grid"), entries, opener ?? surface);
+        }
+
+        void StartEditing()
+        {
+            if (!(freeLayout || collectionLayout) || editing)
+                return;
+            _gridEditing = true;
+            sounds.Play(GridSounds.Cue.Open);
+            long game = SelectedGame();
+            long currentFolder = surface.SelectedSlot is int at ? surface.FolderAt(at) ?? 0 : 0;
+            ShowGrid(profile!, -1, game, selectedFolder: game == 0 ? currentFolder : 0);
+        }
+
+        void ResetLayout(Control opener) => ConfirmDataChange(T("¿Restablecer el diseño?", "Reset the layout?"),
+            T("Los juegos volverán al orden alfabético y se quitarán los huecos.", "Games return to alphabetical order and gaps are removed."),
+            T("Restablecer", "Reset"), () => EditLayout(_ => _database.GridLayouts.Reset(profile!.Id), 0));
+
+        // The new widget goes to the selected cell, or the first free one, and is lifted to be placed (2026-12-15).
+        void AddWidget(Control opener)
+        {
+            var placedNow = PlacedArrangement();
+            int? at = editing ? surface.SelectedCell : null;
+            ShowGridWidgetEditor(profile!, null, opener, placedNow, at, id =>
+            {
+                _gridEditing = true;
+                _gridLiftWidget = id;
+                ShowGrid(profile!);
+            });
+        }
+
+        void EditInterface(Control? opener)
+        {
+            // Back in the Grid after the panel: the same selection.
+            long keep = SelectedGame();
+            ShowGridEditPanel(profile!, opener ?? surface, new GridEditHooks(
+                Reopen: () => ShowGrid(profile!, -1, keep, folder: openFolder?.Id ?? 0),
+                NewFolder: from => ShowGridFolderEditor(profile!, null, from, freeLayout ? PlacedArrangement() : null, null,
+                    id => ShowGrid(profile!, -1, 0, selectedFolder: id)),
+                Collection: from => ShowGridCollection(profile!, from, () => ShowGrid(profile!)),
+                EditLayout: () =>
                 {
                     _gridEditing = true;
                     sounds.Play(GridSounds.Cue.Open);
-                    long game = SelectedGame();
-                    long currentFolder = surface.SelectedSlot is int at ? surface.FolderAt(at) ?? 0 : 0;
-                    ShowGrid(profile!, -1, game, selectedFolder: game == 0 ? currentFolder : 0);
-                }));
-            return new InterfaceActionSet(actions, organize);
+                    ShowGrid(profile!, -1, keep);
+                },
+                AddWidget: () =>
+                {
+                    _gridEditing = true;
+                    ShowGrid(profile!, -1, keep);
+                    if (_gridOpenWidgetEditor is { } open)
+                        open();
+                },
+                ResetLayout: from => ConfirmDataChange(T("¿Restablecer el diseño?", "Reset the layout?"),
+                    T("Los juegos volverán al orden alfabético y se quitarán los huecos.", "Games return to alphabetical order and gaps are removed."),
+                    T("Restablecer", "Reset"), () =>
+                    {
+                        _database.GridLayouts.Reset(profile!.Id);
+                        ShowGrid(profile!, -1, keep);
+                    }),
+                CollectionName: () => _database.Collections.GetGridPreferences(profile!.Id).CollectionId is long chosen
+                    && _database.UserCollections.Get(profile!.Id, chosen) is { } named ? named.Name : T("Todos los juegos", "All games")));
         }
 
         // The layout exactly as seen, saved before an edit, so slots and on-screen cells are the same.

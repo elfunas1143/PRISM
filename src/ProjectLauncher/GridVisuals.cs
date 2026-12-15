@@ -282,8 +282,9 @@ public partial class GridSounds : Node
 }
 
 /// <summary>
-/// The Grid background (R3): a colour or a gradient with an optional soft dot pattern, a picture, or the selected game's
-/// artwork washed towards the background colour so icons and text keep their contrast. Pictures cross-fade.
+/// The Grid background: a theme, a gradient or a solid colour with an optional soft dot pattern. An image (the user's
+/// own or the selected game's artwork) can go over it, tinted by those colours (2026-12-15) so icons and text keep their
+/// contrast. Pictures cross-fade.
 /// </summary>
 public partial class GridBackdrop : Control
 {
@@ -303,8 +304,8 @@ public partial class GridBackdrop : Control
     }
 
     /// <summary>Whether the background is dark, so text drawn on it should be light.</summary>
-    public bool Dark => Appearance.Background is GridBackgroundKind.Solid or GridBackgroundKind.Gradient
-        && (new Color(Appearance.Color).Luminance + new Color(Appearance.Color2).Luminance) / 2 < 0.45f;
+    public bool Dark => (Appearance.Background == GridBackgroundKind.Solid ? new Color(Appearance.Color).Luminance
+        : (new Color(Appearance.Color).Luminance + new Color(Appearance.Color2).Luminance) / 2) < 0.45f;
 
     public void Show(Texture2D? picture)
     {
@@ -334,16 +335,17 @@ public partial class GridBackdrop : Control
         var first = new Color(Appearance.Color);
         var second = Appearance.Background == GridBackgroundKind.Solid ? first : new Color(Appearance.Color2);
         DrawPolygon([area.Position, new Vector2(area.End.X, 0), area.End, new Vector2(0, area.End.Y)], [first, first, second, second]);
-        bool picture = Appearance.Background is GridBackgroundKind.Image or GridBackgroundKind.Game;
+        bool picture = Appearance.ImageMode != GridBackgroundImage.None;
         if (picture)
         {
-            // The game's artwork is washed so the light icons and dark text stay readable over any image.
-            float wash = Appearance.Background == GridBackgroundKind.Game ? 0.42f : 0.18f;
+            // The image is tinted by the background colours (top to bottom), so the icons and text stay readable.
+            float wash = Appearance.ImageMode == GridBackgroundImage.Game ? 0.42f : 0.2f;
             if (_previous is not null && _blend < 1)
                 DrawTextureRectRegion(_previous, area, GridTile.Cover(_previous, area.Size), new Color(1, 1, 1, 1 - _blend));
             if (_current is not null)
                 DrawTextureRectRegion(_current, area, GridTile.Cover(_current, area.Size), new Color(1, 1, 1, _blend));
-            DrawRect(area, new Color(first, wash));
+            DrawPolygon([area.Position, new Vector2(area.End.X, 0), area.End, new Vector2(0, area.End.Y)],
+                [new Color(first, wash), new Color(first, wash), new Color(second, wash + 0.12f), new Color(second, wash + 0.12f)]);
         }
         else if (Appearance.Dots)
         {

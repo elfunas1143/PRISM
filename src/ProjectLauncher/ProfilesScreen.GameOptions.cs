@@ -102,9 +102,10 @@ public partial class ProfilesScreen
         {
             var opener = GetViewport().GuiGetFocusOwner() ?? context.Surface;
             var reopen = context.ReturnToSelection();
-            var manual = _database.UserCollections.List(profileId).Where(item => !item.Automatic).ToArray();
-            if (manual.Length > 0)
-                ShowAddToCollection(profileId, opener, game, manual, reopen);
+            // Any collection takes any game, even outside its filter, never twice (2026-12-15).
+            var all = _database.UserCollections.List(profileId).ToArray();
+            if (all.Length > 0)
+                ShowAddToCollection(profileId, opener, game, all, reopen);
             else
                 ShowCollectionEditor(profileId, opener, null, id =>
                 {
