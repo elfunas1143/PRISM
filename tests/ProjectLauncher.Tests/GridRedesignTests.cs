@@ -98,10 +98,9 @@ public sealed class GridRedesignTests : IDisposable
         long other = database.Profiles.CreateAndActivate("Other", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid));
         var appearance = new GridAppearance
         {
-            Distribution = GridDistribution.Full, PresentationHeight = 90, Background = GridBackgroundKind.Game, Color = "#ABCDEF",
-            Color2 = "nope", BackgroundImage = "../escape.png", IconStyle = GridIconStyle.Logo, FolderOpen = GridFolderOpen.FullScreen,
-            Trailer = GridTrailerMode.Window, Sounds = false, Dots = false,
-            LogoBackground = new GridIconBackground(GridIconBackgroundKind.Solid, "112233", "445566")
+            Distribution = GridDistribution.Full, PresentationHeight = 90, Background = GridBackgroundKind.Gradient, Color = "#ABCDEF",
+            Color2 = "nope", ImageMode = GridBackgroundImage.Custom, BackgroundImage = "../escape.png", IconStyle = GridIconStyle.Logo,
+            FolderOpen = GridFolderOpen.FullScreen, Sounds = false, Dots = false
         };
         foreach (var size in GridTileSizes.Ordered)
         {
@@ -111,14 +110,69 @@ public sealed class GridRedesignTests : IDisposable
         var saved = database.Collections.GetGridPreferences(profile).Appearance;
         Assert.Equal(GridDistribution.Full, saved.Distribution);
         Assert.Equal(GridAppearance.MaximumPresentation, saved.PresentationHeight);
-        Assert.Equal(("abcdef", "dfe6f1", null), (saved.Color, saved.Color2, saved.BackgroundImage));
-        Assert.Equal((GridIconStyle.Logo, GridFolderOpen.FullScreen, GridTrailerMode.Window, false, false),
-            (saved.IconStyle, saved.FolderOpen, saved.Trailer, saved.Sounds, saved.Dots));
-        Assert.Equal(GridIconBackgroundKind.Solid, saved.LogoBackground.Kind);
+        // An image that is not a managed file is no image at all.
+        Assert.Equal(("abcdef", "dfe6f1", GridBackgroundImage.None, null), (saved.Color, saved.Color2, saved.ImageMode, saved.BackgroundImage));
+        Assert.Equal((GridIconStyle.Logo, GridFolderOpen.FullScreen, false, false), (saved.IconStyle, saved.FolderOpen, saved.Sounds, saved.Dots));
         Assert.Equal(GridAppearance.Default, database.Collections.GetGridPreferences(other).Appearance);
         Assert.Equal(GridAppearance.Default, GridAppearance.FromJson("{ not json"));
         Assert.Equal(GridDistribution.Presentation, GridAppearance.FromJson("{\"Distribution\":\"Unknown\"}").Distribution);
         Assert.True(GridTileSizes.Ordered.Select(GridTileSizes.NominalSide).SequenceEqual(GridTileSizes.Ordered.Select(GridTileSizes.NominalSide).Order()));
+    }
+
+    [Fact]
+    public void AppearanceSavedBefore20261215IsReadWithItsImageAndWithoutTheRemovedOptions()
+    {
+        string media = new string('a', 64) + ".png";
+        // The game's image was a kind of background over a theme; the logo background and trailers are gone.
+        var game = GridAppearance.FromJson("""
+            {"Background":"Game","Color":"1e2a45","Color2":"0c111f","LogoBackground":{"Kind":"Solid","Color":"112233"},"Trailer":"Window"}
+            """);
+        Assert.Equal((GridBackgroundKind.Theme, GridBackgroundImage.Game, "1e2a45"), (game.Background, game.ImageMode, game.Color));
+        var custom = GridAppearance.FromJson($$"""{"Background":"Image","Color":"123456","Color2":"654321","BackgroundImage":"{{media}}"}""");
+        Assert.Equal((GridBackgroundKind.Gradient, GridBackgroundImage.Custom, media), (custom.Background, custom.ImageMode, custom.BackgroundImage));
+        // A theme with colours that are not a theme falls back to the first one; free colours stay with a gradient.
+        Assert.Equal(GridThemes.All[0].First, GridAppearance.FromJson("""{"Background":"Theme","Color":"123456"}""").Color);
+        Assert.Equal("123456", GridAppearance.FromJson("""{"Background":"Solid","Color":"123456"}""").Color);
+        Assert.Equal(GridBackgroundKind.Theme, GridAppearance.Default.Background);
+    }
+
+    [Fact]
+    public void AutomaticFoldersBecomeManualWithTheGamesTheyShowAndTheOldFilterBecomesANamedCollection()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        long Add(string title, string platform)
+        {
+            string path = Path.Combine(_temp.FullName, title + ".cue");
+            File.WriteAllText(path, "");
+            database.Library.Import(new GameImport(GameSource.Rom, path, platform, Title: title));
+            return database.Library.ListAll(profile).Single(game => game.Title == title).Id;
+        }
+        long alpha = Add("Alpha", "PlayStation"), beta = Add("Beta", "PlayStation"), gamma = Add("Gamma", "Windows");
+        var layouts = database.GridLayouts;
+        long manual = layouts.CreateFolder(profile, "Mine", null, GridFolderOpen.Window);
+        layouts.AddToFolder(profile, manual, alpha);
+        long automatic = layouts.CreateFolder(profile, "PlayStation", new GameFilter { Platforms = ["PlayStation"] }, GridFolderOpen.Window);
+        Assert.Equal(1, layouts.ConvertAutomaticFolders(profile));
+        Assert.Equal(0, layouts.ConvertAutomaticFolders(profile));
+        var converted = layouts.Folders(profile).Single(folder => folder.Id == automatic);
+        Assert.False(converted.Automatic);
+        // Alpha stays in the folder it was put in; Beta goes into the converted folder and leaves the main layout.
+        Assert.Equal([beta], layouts.FolderGames(profile, converted).Select(game => game.Id));
+        Assert.Equal(["Mine", "PlayStation", "Gamma"], layouts.Arrange(profile, database.Library.ListAll(profile)).Select(item => item?.Title));
+
+        database.Collections.SaveGridPreferences(profile, new GridPreferences(new GameFilter { Platforms = ["Windows"] }));
+        database.UserCollections.Create(profile, "Colección de la Cuadrícula", null);
+        Assert.True(database.Collections.AdoptGridFilter(profile, "Colección de la Cuadrícula"));
+        Assert.False(database.Collections.AdoptGridFilter(profile, "Colección de la Cuadrícula"));
+        var preferences = database.Collections.GetGridPreferences(profile);
+        Assert.True(preferences.Collection.IsEmpty);
+        var adopted = database.UserCollections.Get(profile, preferences.CollectionId!.Value)!;
+        Assert.Equal("Colección de la Cuadrícula 2", adopted.Name);
+        Assert.Equal([gamma], database.UserCollections.Games(profile, adopted).Select(game => game.Id));
+        // A deleted collection leaves the Grid showing every game.
+        database.UserCollections.Delete(profile, adopted.Id);
+        Assert.Null(database.Collections.GetGridPreferences(profile).CollectionId);
     }
 
     [Fact]

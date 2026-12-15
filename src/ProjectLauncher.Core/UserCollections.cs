@@ -5,7 +5,8 @@ namespace ProjectLauncher.Core;
 
 /// <summary>
 /// A named collection of a profile. Manual collections hold the games the user adds; automatic ones (with a filter)
-/// update themselves from the library. Shelf shows each one as a shelf and XMB as a category.
+/// update themselves from the library and also keep the games the user adds by hand (2026-12-15). Shelf shows each one
+/// as a shelf, XMB as a category and the Grid as the games it shows.
 /// </summary>
 public sealed record UserCollection(long Id, string Name, GameFilter? Filter)
 {
@@ -66,7 +67,7 @@ public sealed class UserCollections
         return id;
     }
 
-    /// <summary>Renames a collection or changes its type. Turning a manual collection automatic forgets its games.</summary>
+    /// <summary>Renames a collection or changes its filter. The games added by hand stay.</summary>
     public void Update(long profileId, long collectionId, string name, GameFilter? filter)
     {
         name = ValidName(name);
@@ -87,11 +88,6 @@ public sealed class UserCollections
         {
             throw new InvalidCollectionNameException("duplicate");
         }
-        if (filter is not null)
-        {
-            command.CommandText = "DELETE FROM user_collection_games WHERE collection_id=$id;";
-            command.ExecuteNonQuery();
-        }
         transaction.Commit();
     }
 
@@ -111,11 +107,16 @@ public sealed class UserCollections
         transaction.Commit();
     }
 
-    /// <summary>Adds a game at the end of a manual collection. Adding it twice keeps one entry.</summary>
-    public void Add(long profileId, long collectionId, long gameId)
+    /// <summary>
+    /// Adds a game at the end of a collection of the profile, even one whose filter does not match it. A game already in
+    /// the collection (added before or matched by its filter) is not added again: the result says whether it was added.
+    /// </summary>
+    public bool Add(long profileId, long collectionId, long gameId)
     {
-        if (Get(profileId, collectionId) is not { Automatic: false })
-            throw new InvalidOperationException("Only manual collections of the profile receive games.");
+        if (Get(profileId, collectionId) is not { } collection)
+            throw new InvalidOperationException("Only collections of the profile receive games.");
+        if (collection.Filter is { } filter && _database.Collections.List(profileId, filter).Any(game => game.Id == gameId))
+            return false;
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
             INSERT OR IGNORE INTO user_collection_games(collection_id, game_id, position)
@@ -123,7 +124,20 @@ public sealed class UserCollections
             """, connection);
         command.Parameters.AddWithValue("$id", collectionId);
         command.Parameters.AddWithValue("$game", gameId);
-        command.ExecuteNonQuery();
+        return command.ExecuteNonQuery() == 1;
+    }
+
+    /// <summary>The games added by hand to a collection, in the order they were added.</summary>
+    public IReadOnlyList<long> AddedGames(long collectionId)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("SELECT game_id FROM user_collection_games WHERE collection_id=$id ORDER BY position, game_id;", connection);
+        command.Parameters.AddWithValue("$id", collectionId);
+        using var reader = command.ExecuteReader();
+        var games = new List<long>();
+        while (reader.Read())
+            games.Add(reader.GetInt64(0));
+        return games;
     }
 
     public void Remove(long collectionId, long gameId)
@@ -135,23 +149,23 @@ public sealed class UserCollections
         command.ExecuteNonQuery();
     }
 
-    /// <summary>The games of a collection: manual ones in the order they were added, automatic ones from their filter.</summary>
+    /// <summary>
+    /// The games of a collection: the ones its filter matches (if it has one), then the ones added by hand in the order
+    /// they were added, each game once.
+    /// </summary>
     public IReadOnlyList<GameEntry> Games(long profileId, UserCollection collection, IReadOnlyList<GameEntry>? library = null)
     {
-        if (collection.Filter is { } filter)
-            return _database.Collections.List(profileId, filter);
-        var all = (library ?? _database.Library.ListAll(profileId)).ToDictionary(game => game.Id);
-        using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT game_id FROM user_collection_games WHERE collection_id=$id ORDER BY position, game_id;", connection);
-        command.Parameters.AddWithValue("$id", collection.Id);
-        using var reader = command.ExecuteReader();
-        var games = new List<GameEntry>();
-        while (reader.Read())
-        {
-            if (all.TryGetValue(reader.GetInt64(0), out var game))
+        var all = library ?? _database.Library.ListAll(profileId);
+        var byId = all.ToDictionary(game => game.Id);
+        var games = collection.Filter is { } filter ? _database.Collections.List(profileId, filter).ToList() : [];
+        var seen = games.Select(game => game.Id).ToHashSet();
+        int matched = games.Count;
+        foreach (long id in AddedGames(collection.Id))
+            if (seen.Add(id) && byId.TryGetValue(id, out var game))
                 games.Add(game);
-        }
-        return games;
+        // Games added by hand join the filter's games in title order, as one collection.
+        return matched == 0 || matched == games.Count ? games
+            : [.. games.OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(game => game.Id)];
     }
 
     private static string ValidName(string name)

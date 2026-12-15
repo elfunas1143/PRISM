@@ -7,20 +7,24 @@ namespace ProjectLauncher.Core;
 /// <summary>The two Grid distributions: a presentation of the selected game above the grid, or the grid alone.</summary>
 public enum GridDistribution { Presentation = 0, Full = 1 }
 
-public enum GridBackgroundKind { Solid = 0, Gradient = 1, Image = 2, Game = 3 }
+/// <summary>
+/// The colour behind the Grid: one of the themes, a gradient of two free colours or one solid colour. Image and Game are
+/// the values saved before 2026-12-15 and are read as <see cref="GridBackgroundImage"/>.
+/// </summary>
+public enum GridBackgroundKind { Solid = 0, Gradient = 1, Image = 2, Game = 3, Theme = 4 }
 
-/// <summary>How a game icon is drawn: the best available artwork, the full image, or the logo over a background.</summary>
+/// <summary>An image over the background colour: none, the user's own image or the selected game's artwork.</summary>
+public enum GridBackgroundImage { None = 0, Custom = 1, Game = 2 }
+
+/// <summary>How a game icon is drawn: the best available artwork, the full image, or the logo over the game's screenshot.</summary>
 public enum GridIconStyle { Auto = 0, Image = 1, Logo = 2 }
 
 public enum GridIconBackgroundKind { Solid = 0, Gradient = 1, Image = 2 }
 
-/// <summary>Where a trailer started from the Grid plays.</summary>
-public enum GridTrailerMode { Presentation = 0, Window = 1, FullScreen = 2 }
-
 /// <summary>How a folder opens: expanded inside the grid, in a floating window, or full screen.</summary>
 public enum GridFolderOpen { Inline = 0, Window = 1, FullScreen = 2 }
 
-/// <summary>How a folder cell looks: thumbnails of its games, a custom image, or a console-style folder.</summary>
+/// <summary>How a folder cell looks: thumbnails of its games or a custom image. Platform is an old value, shown as thumbnails.</summary>
 public enum GridFolderLook { Thumbnails = 0, Image = 1, Platform = 2 }
 
 public static class GridTileSizes
@@ -65,34 +69,51 @@ public sealed record GridAppearance
     public GridDistribution Distribution { get; init; } = GridDistribution.Presentation;
     /// <summary>Height of the presentation, as a percentage of the window.</summary>
     public int PresentationHeight { get; init; } = 44;
-    public GridBackgroundKind Background { get; init; } = GridBackgroundKind.Gradient;
+    public GridBackgroundKind Background { get; init; } = GridBackgroundKind.Theme;
     public string Color { get; init; } = "f3f5fa";
     public string Color2 { get; init; } = "dfe6f1";
+    /// <summary>An image over the background; its colours tint it.</summary>
+    public GridBackgroundImage ImageMode { get; init; } = GridBackgroundImage.None;
     public string? BackgroundImage { get; init; }
     /// <summary>A soft dot pattern over colour and gradient backgrounds, as in handheld console menus.</summary>
     public bool Dots { get; init; } = true;
     public GridIconStyle IconStyle { get; init; } = GridIconStyle.Auto;
-    public GridIconBackground LogoBackground { get; init; } = new();
+    /// <summary>How every folder opens.</summary>
     public GridFolderOpen FolderOpen { get; init; } = GridFolderOpen.Inline;
-    public GridTrailerMode Trailer { get; init; } = GridTrailerMode.Presentation;
     public bool Sounds { get; init; } = true;
     public bool Indicators { get; init; } = true;
 
     public static GridAppearance Default { get; } = new();
 
-    public GridAppearance Validated() => this with
+    public GridAppearance Validated()
     {
-        Distribution = Enum.IsDefined(Distribution) ? Distribution : GridDistribution.Presentation,
-        PresentationHeight = Math.Clamp(PresentationHeight, MinimumPresentation, MaximumPresentation),
-        Background = Enum.IsDefined(Background) ? Background : GridBackgroundKind.Gradient,
-        Color = GridColors.Valid(Color, "f3f5fa"),
-        Color2 = GridColors.Valid(Color2, "dfe6f1"),
-        BackgroundImage = GridColors.IsMediaName(BackgroundImage) ? BackgroundImage : null,
-        IconStyle = Enum.IsDefined(IconStyle) ? IconStyle : GridIconStyle.Auto,
-        LogoBackground = (LogoBackground ?? new()).Validated(),
-        FolderOpen = Enum.IsDefined(FolderOpen) ? FolderOpen : GridFolderOpen.Inline,
-        Trailer = Enum.IsDefined(Trailer) ? Trailer : GridTrailerMode.Presentation
-    };
+        var background = Enum.IsDefined(Background) ? Background : GridBackgroundKind.Theme;
+        var image = Enum.IsDefined(ImageMode) ? ImageMode : GridBackgroundImage.None;
+        string color = GridColors.Valid(Color, "f3f5fa"), color2 = GridColors.Valid(Color2, "dfe6f1");
+        // Before 2026-12-15 an image was a kind of background: it becomes the image over the same colours.
+        if (background is GridBackgroundKind.Image or GridBackgroundKind.Game)
+        {
+            image = background == GridBackgroundKind.Image ? GridBackgroundImage.Custom : GridBackgroundImage.Game;
+            background = GridThemes.IndexOf(color, color2) >= 0 ? GridBackgroundKind.Theme : GridBackgroundKind.Gradient;
+        }
+        string? media = GridColors.IsMediaName(BackgroundImage) ? BackgroundImage : null;
+        if (image == GridBackgroundImage.Custom && media is null)
+            image = GridBackgroundImage.None;
+        if (background == GridBackgroundKind.Theme && GridThemes.IndexOf(color, color2) < 0)
+            (color, color2) = (GridThemes.All[0].First, GridThemes.All[0].Second);
+        return this with
+        {
+            Distribution = Enum.IsDefined(Distribution) ? Distribution : GridDistribution.Presentation,
+            PresentationHeight = Math.Clamp(PresentationHeight, MinimumPresentation, MaximumPresentation),
+            Background = background,
+            Color = color,
+            Color2 = color2,
+            ImageMode = image,
+            BackgroundImage = image == GridBackgroundImage.Custom ? media : null,
+            IconStyle = Enum.IsDefined(IconStyle) ? IconStyle : GridIconStyle.Auto,
+            FolderOpen = Enum.IsDefined(FolderOpen) ? FolderOpen : GridFolderOpen.Inline
+        };
+    }
 
     private static readonly JsonSerializerOptions Options = new() { Converters = { new JsonStringEnumConverter() } };
 
@@ -131,6 +152,24 @@ public sealed record GridAppearance
 
 /// <summary>The icon chosen for one game in a profile's Grid.</summary>
 public sealed record GridGameIcon(long GameId, GridIconStyle Style, GridIconBackground? Background);
+
+/// <summary>The background themes of the Grid: two colours each, drawn as a soft gradient.</summary>
+public static class GridThemes
+{
+    public static readonly (string Spanish, string English, string First, string Second)[] All =
+    [
+        ("Nube", "Cloud", "f3f5fa", "dfe6f1"),
+        ("Cielo", "Sky", "eaf5ff", "c8e2fb"),
+        ("Menta", "Mint", "ebf8f2", "cdeedf"),
+        ("Melocotón", "Peach", "fff2ea", "ffd8c4"),
+        ("Lavanda", "Lavender", "f2edff", "dcd1fb"),
+        ("Grafito", "Graphite", "2c313c", "15181f"),
+        ("Noche", "Night", "1e2a45", "0c111f"),
+        ("Bosque", "Forest", "21403a", "0e1f1b")
+    ];
+
+    public static int IndexOf(string first, string second) => Array.FindIndex(All, theme => theme.First == first && theme.Second == second);
+}
 
 public static class GridColors
 {

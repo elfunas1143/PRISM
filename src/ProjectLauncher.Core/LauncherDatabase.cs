@@ -712,6 +712,10 @@ public sealed class LauncherDatabase
             position INTEGER NOT NULL,
             PRIMARY KEY(art, provider)
         );
+        """,
+        // Edit the interface (2026-12-15): the Grid shows a named collection (or every game when it is NULL).
+        """
+        ALTER TABLE grid_preferences ADD COLUMN collection_id INTEGER REFERENCES user_collections(id) ON DELETE SET NULL;
         """
     ];
 

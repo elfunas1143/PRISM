@@ -264,6 +264,45 @@ public sealed class GridLayouts
         _database.GridMedia.PruneUnused();
     }
 
+    /// <summary>
+    /// Since 2026-12-15 every folder is manual: an automatic folder keeps the games its filter matches now (those not
+    /// already in another folder) and stops following the filter. Returns how many folders changed.
+    /// </summary>
+    public int ConvertAutomaticFolders(long profileId)
+    {
+        var automatic = Folders(profileId).Where(folder => folder.Automatic).ToArray();
+        if (automatic.Length == 0)
+            return 0;
+        var contents = automatic.ToDictionary(folder => folder.Id, folder => FolderGames(profileId, folder).Select(game => game.Id).ToArray());
+        var filed = FiledGames(profileId);
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        foreach (var folder in automatic)
+        {
+            using (var update = new SqliteCommand("UPDATE grid_folders SET automatic=0, filter=NULL WHERE id=$id AND profile_id=$profile;", connection, transaction))
+            {
+                update.Parameters.AddWithValue("$id", folder.Id);
+                update.Parameters.AddWithValue("$profile", profileId);
+                update.ExecuteNonQuery();
+            }
+            int position = 0;
+            foreach (long game in contents[folder.Id].Where(filed.Add))
+            {
+                using var insert = new SqliteCommand("""
+                    DELETE FROM grid_cells WHERE profile_id=$profile AND game_id=$game;
+                    INSERT INTO grid_folder_games(folder_id, game_id, position) VALUES($folder, $game, $position);
+                    """, connection, transaction);
+                insert.Parameters.AddWithValue("$profile", profileId);
+                insert.Parameters.AddWithValue("$folder", folder.Id);
+                insert.Parameters.AddWithValue("$game", game);
+                insert.Parameters.AddWithValue("$position", position++);
+                insert.ExecuteNonQuery();
+            }
+        }
+        transaction.Commit();
+        return automatic.Length;
+    }
+
     /// <summary>Deletes a folder. The games of a manual folder return to the main layout after the last cell.</summary>
     public void DeleteFolder(long profileId, long folderId)
     {
@@ -457,6 +496,26 @@ public sealed class GridLayouts
             Save(profileId, slots);
         }
         return id;
+    }
+
+    /// <summary>
+    /// Changes what a widget shows (the widget editor, 2026-12-15): the target of a shortcut, or a new image for an
+    /// image widget (a managed copy is taken; null keeps the current one). The kind does not change.
+    /// </summary>
+    public void UpdateWidget(long profileId, long widgetId, string? target, string? image)
+    {
+        var widget = Widgets(profileId).FirstOrDefault(item => item.Id == widgetId) ?? throw new KeyNotFoundException();
+        if ((widget.Kind is GridWidgetKind.App or GridWidgetKind.Music) != (target is not null) || target is { Length: > 100 }
+            || image is not null && widget.Kind != GridWidgetKind.Image)
+            throw new ArgumentException("Invalid widget.", nameof(target));
+        string? media = image is null ? widget.Media : _database.Packages.StoreMedia(image);
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("UPDATE grid_widgets SET target=$target, media=$media WHERE id=$id AND profile_id=$profile;", connection);
+        command.Parameters.AddWithValue("$id", widgetId);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$target", (object?)target ?? DBNull.Value);
+        command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
+        command.ExecuteNonQuery();
     }
 
     /// <summary>Changes the number of cells a widget takes; only the sizes its kind allows.</summary>

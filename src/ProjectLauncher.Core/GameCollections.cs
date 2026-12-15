@@ -59,10 +59,15 @@ public sealed record GameFilter
 public sealed record CollectionValues(IReadOnlyList<string> Platforms, IReadOnlyList<string> Genres,
     IReadOnlyList<string> Franchises, IReadOnlyList<string> Tags, IReadOnlyList<GameSource> Sources);
 
+/// <summary>
+/// The Grid of a profile. <see cref="CollectionId"/> is the named collection it shows (null: every game);
+/// <see cref="Collection"/> is the unnamed filter used before 2026-12-15, adopted by <see cref="GameCollections.AdoptGridFilter"/>.
+/// </summary>
 public sealed record GridPreferences(GameFilter Collection, GridNavigation Navigation = GridNavigation.Pages,
     GridTileSize TileSize = GridTileSize.Medium)
 {
     public GridAppearance Appearance { get; init; } = GridAppearance.Default;
+    public long? CollectionId { get; init; }
 }
 
 public sealed class GameCollections
@@ -113,7 +118,7 @@ public sealed class GameCollections
     public GridPreferences GetGridPreferences(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT collection, navigation, tile_size, appearance FROM grid_preferences WHERE profile_id=$profile;", connection);
+        using var command = new SqliteCommand("SELECT collection, navigation, tile_size, appearance, collection_id FROM grid_preferences WHERE profile_id=$profile;", connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         if (!reader.Read())
@@ -130,7 +135,10 @@ public sealed class GameCollections
         var navigation = (GridNavigation)reader.GetInt32(1);
         var size = (GridTileSize)reader.GetInt32(2);
         return new GridPreferences(collection, Enum.IsDefined(navigation) ? navigation : GridNavigation.Pages,
-            Enum.IsDefined(size) ? size : GridTileSize.Medium) { Appearance = GridAppearance.FromJson(reader.GetString(3)) };
+            Enum.IsDefined(size) ? size : GridTileSize.Medium)
+        {
+            Appearance = GridAppearance.FromJson(reader.GetString(3)), CollectionId = reader.IsDBNull(4) ? null : reader.GetInt64(4)
+        };
     }
 
     public void SaveGridPreferences(long profileId, GridPreferences preferences)
@@ -139,17 +147,44 @@ public sealed class GameCollections
             throw new ArgumentOutOfRangeException(nameof(preferences));
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            INSERT INTO grid_preferences(profile_id, collection, navigation, tile_size, appearance)
-            VALUES($profile, $collection, $navigation, $size, $appearance)
+            INSERT INTO grid_preferences(profile_id, collection, navigation, tile_size, appearance, collection_id)
+            VALUES($profile, $collection, $navigation, $size, $appearance,
+                (SELECT id FROM user_collections WHERE id=$collectionId AND profile_id=$profile))
             ON CONFLICT(profile_id) DO UPDATE SET collection=excluded.collection, navigation=excluded.navigation, tile_size=excluded.tile_size,
-                appearance=excluded.appearance;
+                appearance=excluded.appearance, collection_id=excluded.collection_id;
             """, connection);
         command.Parameters.AddWithValue("$profile", profileId);
         command.Parameters.AddWithValue("$collection", preferences.Collection.ToJson());
         command.Parameters.AddWithValue("$navigation", (int)preferences.Navigation);
         command.Parameters.AddWithValue("$size", (int)preferences.TileSize);
         command.Parameters.AddWithValue("$appearance", (preferences.Appearance ?? GridAppearance.Default).ToJson());
+        command.Parameters.AddWithValue("$collectionId", (object?)preferences.CollectionId ?? DBNull.Value);
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Turns the unnamed filter the Grid used before 2026-12-15 into a named collection («Colección de la Cuadrícula»)
+    /// and shows it. Returns whether something changed; a Grid already showing a named collection is left alone.
+    /// </summary>
+    public bool AdoptGridFilter(long profileId, string name)
+    {
+        var preferences = GetGridPreferences(profileId);
+        if (preferences.Collection.IsEmpty)
+            return false;
+        long id = 0;
+        if (preferences.CollectionId is null)
+            for (int attempt = 1; id == 0; attempt++)
+            {
+                try
+                {
+                    id = _database.UserCollections.Create(profileId, attempt == 1 ? name : $"{name} {attempt}", preferences.Collection);
+                }
+                catch (InvalidCollectionNameException error) when (error.Message.StartsWith("duplicate", StringComparison.Ordinal) && attempt < 50)
+                {
+                }
+            }
+        SaveGridPreferences(profileId, preferences with { Collection = GameFilter.All, CollectionId = preferences.CollectionId ?? id });
+        return true;
     }
 
     public static IEnumerable<string> Split(string value) =>

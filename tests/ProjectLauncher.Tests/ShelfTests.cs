@@ -22,11 +22,16 @@ public sealed class ShelfTests : IDisposable
         long automatic = database.UserCollections.Create(profile, "Carreras", new GameFilter { Genres = ["Racing"] });
         Assert.Throws<InvalidCollectionNameException>(() => database.UserCollections.Create(profile, "favoritos", null));
         Assert.Throws<InvalidCollectionNameException>(() => database.UserCollections.Create(profile, "  ", null));
-        database.UserCollections.Add(profile, favorites, games["Gamma"]);
-        database.UserCollections.Add(profile, favorites, games["Alpha"]);
-        database.UserCollections.Add(profile, favorites, games["Alpha"]);
-        Assert.Throws<InvalidOperationException>(() => database.UserCollections.Add(profile, automatic, games["Alpha"]));
+        Assert.True(database.UserCollections.Add(profile, favorites, games["Gamma"]));
+        Assert.True(database.UserCollections.Add(profile, favorites, games["Alpha"]));
+        Assert.False(database.UserCollections.Add(profile, favorites, games["Alpha"]));
+        // A collection with a filter also takes games by hand, never one it already shows.
+        Assert.False(database.UserCollections.Add(profile, automatic, games["Beta"]));
+        Assert.True(database.UserCollections.Add(profile, automatic, games["Alpha"]));
+        Assert.Throws<InvalidOperationException>(() => database.UserCollections.Add(profile, 9999, games["Alpha"]));
         Assert.Equal(["PlayStation", "Windows", "Carreras", "Favoritos"], Names());
+        Assert.Equal(["Alpha", "Beta"], Titles("Carreras"));
+        database.UserCollections.Remove(automatic, games["Alpha"]);
         Assert.Equal(["Beta"], Titles("Carreras"));
         // Under the automatic title order a manual collection is still shown by title.
         Assert.Equal(["Alpha", "Gamma"], Titles("Favoritos"));
@@ -53,12 +58,12 @@ public sealed class ShelfTests : IDisposable
         database.UserCollections.Delete(profile, favorites);
         Assert.Equal(["PlayStation", "Windows", "Carreras", "Nueva"], Names());
 
-        // Turning a manual collection automatic forgets its games.
+        // Giving a collection a filter keeps the games added by hand.
         long manual = database.UserCollections.Create(profile, "Mezcla", null);
         database.UserCollections.Add(profile, manual, games["Delta"]);
         database.UserCollections.Update(profile, manual, "Mezcla", new GameFilter { Platforms = ["Windows"] });
         database.UserCollections.Update(profile, manual, "Mezcla", null);
-        Assert.Empty(shelves.Rows(profile).Single(row => row.Name == "Mezcla").Games);
+        Assert.Equal(["Delta"], Titles("Mezcla"));
 
         // Each profile keeps its own shelves.
         long other = database.Profiles.CreateAndActivate("Other", new(LauncherLanguage.English, LauncherInterface.Shelf, LauncherInterface.Shelf));
