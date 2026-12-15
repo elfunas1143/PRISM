@@ -786,7 +786,7 @@ public partial class ProfilesScreen
                     sounds.Play(GridSounds.Cue.Open);
                     ShowStatistics(profile!);
                     break;
-                case GridWidgetKind.LastGame when _database.Sessions.History(profile!.Id, limit: 1).FirstOrDefault() is { } last
+                case GridWidgetKind.LastGame when _database.Sessions.History(profile!.Id, limit: 1, libraryOnly: true).FirstOrDefault() is { } last
                     && _database.Library.ListAll(profile.Id).FirstOrDefault(game => game.Id == last.GameId) is { } lastGame:
                     LaunchFromGrid(lastGame);
                     break;

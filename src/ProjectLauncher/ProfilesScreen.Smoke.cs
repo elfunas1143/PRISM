@@ -7257,7 +7257,7 @@ public partial class ProfilesScreen
                 .Select(button => button.Name.ToString())];
             // Organise is there for every game, even in a Grid without folders: adding to a collection works everywhere.
             Require(rows.SequenceEqual(new[] { "GameOptionsPlay", "GameOptionsInspect", "GameOptionsDetails", "GameOptionsResources", "GameOptionsVideos",
-                    "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsOrganize", "GameOptionsSettings", "GameOptionsRemove" }),
+                    "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsOrganize", "GameOptionsSettings", "GameOptionsHide", "GameOptionsRemove" }),
                 $"the game options offer the approved actions in order ({string.Join(", ", rows)})");
             Require(FindChildrenIn<Label>(window).Any(label => label.Text == "Options fixture")
                 && !FindChildrenIn<Button>(window).Any(button => button.Text.Contains(T("Buscar", "Search"), StringComparison.Ordinal)
@@ -7294,12 +7294,25 @@ public partial class ProfilesScreen
             await Until(() => _windowLayer.Count == 0, "Back closes the game options");
             Require(GetViewport().GuiGetFocusOwner() == focus && Present(), "the selection is restored and nothing was removed");
             await PressKey(Key.O);
+            InWindow<Button>(Dialog("GameOptions"), "GameOptionsHide").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!Present(), "hiding omits the game from the current profile");
+            await MenuTo("UniversalLibrary", "LibraryShowHidden");
+            await Until(() => Present(), "the library menu switch shows hidden games again");
+            ShowGrid(profile, selected: game.Id);
+            await Frame();
+            await PressKey(Key.O);
             InWindow<Button>(Dialog("GameOptions"), "GameOptionsRemove").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            InWindow<Button>(Dialog("GameRemoveConfirm"), "Apply").GrabFocus();
+            confirm = Dialog("GameRemoveConfirm");
+            InWindow<CheckBox>(confirm, "GameRemoveExclude").ButtonPressed = true;
+            InWindow<Button>(confirm, "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => _windowLayer.Count == 0, "the removal closes its windows");
             Require(!Present(), "confirming removes the game from the library");
+            Require(_library.Exclusions().Any(entry => entry.Title == game.Title), "the selected exclusion is saved with the removal");
+            _library.RemoveExclusion(_library.Exclusions().Single(entry => entry.Title == game.Title));
+            _library.SetShowHidden(profile.Id, false);
             // A notice: title, brief message, details on request.
             ShowNotice("SmokeNotice", NoticeKind.Error, "Smoke", "Brief", "Technical details", null);
             var notice = Dialog("SmokeNotice");

@@ -60,10 +60,26 @@ public sealed class SteamLibrary(LauncherDatabase database)
         }
     }
 
-    private SteamImportResult Apply(SteamScan scan, bool? autoRefresh)
+    public void CheckKnownInstallations()
+    {
+        lock (_refreshLock)
+            if (GetSettings() is { } settings)
+                Apply(SteamScanner.Scan(settings.ClientFolder), autoRefresh: null, onlyKnown: true);
+    }
+
+    public SteamScan Detect(string folder) => FilterExcluded(SteamScanner.Scan(folder), database.Library.Exclusions());
+
+    private static SteamScan FilterExcluded(SteamScan scan, IEnumerable<GameExclusion> exclusions)
+    {
+        var excluded = exclusions.Where(game => game.Source == GameSource.Steam).Select(game => game.Identity).ToHashSet(StringComparer.Ordinal);
+        return scan with { Games = scan.Games.Where(game => !excluded.Contains(game.AppId.ToString(CultureInfo.InvariantCulture))).ToArray() };
+    }
+
+    private SteamImportResult Apply(SteamScan scan, bool? autoRefresh, bool onlyKnown = false)
     {
         using var connection = database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
+        scan = FilterExcluded(scan, LibraryStore.ReadExclusions(connection, transaction));
         var profile = MetadataStore.ReadMode(connection, transaction) == MetadataMode.Automatic
             ? ProfileStore.GetActiveProfile(connection, transaction) : null;
         var previous = new Dictionary<uint, string?>();
@@ -98,6 +114,8 @@ public sealed class SteamLibrary(LauncherDatabase database)
                     UpdatePath(game.AppId, game.Folder);
                 continue;
             }
+            if (onlyKnown)
+                continue;
             string normalizedTitle = LibraryStore.Shorten(game.Title);
             reference.Value = "steam://rungameid/" + game.AppId.ToString(CultureInfo.InvariantCulture);
             title.Value = normalizedTitle;

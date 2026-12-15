@@ -14,7 +14,8 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 - No se eliminan funcionalidades para simplificar. Español e inglés en todo texto visible. Windows 10 (1809+) y 11. El usuario nunca reconstruye su biblioteca ni reconfigura por un cambio.
 - Resoluciones de 720p a 4K, ultrapanorámicas, ventana redimensionable, pantalla completa y sin bordes, con escalado automático.
 - Confirmar lanza el juego directamente en las tres interfaces; la ficha se abre con su propio botón.
-- Un juego no instalado se atenúa y muestra icono de descarga.
+- En cada inicio se comprueban los juegos importados. Si falta un archivo de un juego local y su unidad está accesible, el juego y sus imágenes propias salen de la biblioteca. Su historial y tiempo de juego siguen disponibles en Estadísticas. Steam y Epic conservan la ficha, muestran el estado de instalación y abren la instalación en la tienda correspondiente al ejecutar un juego ausente. La detección solo añade juegos instalados.
+- Las opciones del juego permiten ocultarlo para el perfil o eliminarlo de la biblioteca. «Ver juegos ocultos» se activa desde Biblioteca de juegos en el menú lateral. Al eliminar, se puede excluir la identidad del juego de futuras detecciones e importaciones. La lista de exclusión permite volver a admitirlo.
 - Cambio de interfaz desde el menú universal, instantáneo, sin reiniciar y conservando música, descargas y ajustes; vuelve al inicio de la nueva interfaz (R16). Al volver de un juego se conservan interfaz y selección.
 - **Suspendidos (U, D-R0-01, D-R0-02):** contenido comunitario (accesos, opciones y procesos ocultos; el código se conserva) y monitorización de rendimiento para el usuario. La importación manual de recursos propios sí se mantiene. No reactivar sin decisión expresa.
 

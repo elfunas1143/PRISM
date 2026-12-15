@@ -178,6 +178,15 @@ public partial class ProfilesScreen : CenterContainer
             _database.Sessions.CloseInterrupted();
             _store = _database.Profiles;
             _library = _database.Library;
+            foreach (Action check in new Action[] { () => _library.RetireMissingLocalGames(),
+                _database.Steam.CheckKnownInstallations, _database.Epic.CheckKnownInstallations })
+            {
+                try { check(); }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException or ArgumentException)
+                {
+                    GD.PushWarning($"Library startup check unavailable ({error.GetType().Name}).");
+                }
+            }
             _music = new LauncherMusic { Name = "LauncherMusic" };
             AddChild(_music);
             _music.Initialize(_database, () => _store.GetActiveProfile()?.Id);

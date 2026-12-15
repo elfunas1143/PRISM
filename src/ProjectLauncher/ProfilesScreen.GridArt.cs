@@ -344,7 +344,7 @@ public partial class ProfilesScreen
                 tile.Title = string.Join("\n", tile.Lines);
                 break;
             case GridWidgetKind.LastGame:
-                var last = _database.Sessions.History(profile.Id, limit: 1).FirstOrDefault();
+                var last = _database.Sessions.History(profile.Id, limit: 1, libraryOnly: true).FirstOrDefault();
                 tile.Fill = new Color("7c6cf0");
                 tile.Fill2 = new Color("4c3cc0");
                 tile.Glyph = UniversalIcons.Get("play", 64);

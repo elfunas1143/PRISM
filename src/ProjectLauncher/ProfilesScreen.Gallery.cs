@@ -178,6 +178,26 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-library-visibility-only"))
+            {
+                Show("Hades");
+                await Settle(8);
+                var context = FrontInterface()!;
+                ShowGameOptions(context, context.SelectedGame()!, context.Surface);
+                var options = _windowLayer.Active!;
+                ((Button)options.FindChild("GameOptionsRemove", true, false)).EmitSignal(BaseButton.SignalName.Pressed);
+                await Shot("game-remove-exclusion");
+                CloseAllWindows();
+
+                Show("Hades");
+                await Settle(8);
+                ShowUniversalMenu(profile, _gridSurface, "library");
+                await Shot("library-hidden-switch");
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             // 1–3: the presentation on top and the full grid.
             Look(_ => GridAppearance.Default, GridTileSize.Medium, GridNavigation.Horizontal);
             Show("Hades");

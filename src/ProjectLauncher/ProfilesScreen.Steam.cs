@@ -79,13 +79,13 @@ public partial class ProfilesScreen
                 string[] titles;
                 if (steam)
                 {
-                    SteamScan result = await Task.Run(() => SteamScanner.Scan(selected));
+                    SteamScan result = await Task.Run(() => _database.Steam.Detect(selected));
                     titles = result.Games.Select(game => game.Title).ToArray();
                     status.Text = Describe(titles.Length, result.OtherApps, result.Unclassified, result.Complete);
                 }
                 else
                 {
-                    epicReview = await Task.Run(() => EpicScanner.Scan(selected));
+                    epicReview = await Task.Run(() => _database.Epic.Detect(selected));
                     titles = epicReview.Games.Select(game => game.Title).ToArray();
                     status.Text = Describe(titles.Length, epicReview.OtherApps, epicReview.Unreadable, epicReview.Complete);
                 }

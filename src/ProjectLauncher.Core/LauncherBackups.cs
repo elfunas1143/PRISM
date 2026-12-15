@@ -131,6 +131,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM resource_storage_settings;
             DELETE FROM steam_scan_settings;
             DELETE FROM epic_scan_settings;
+            DELETE FROM game_exclusions;
             DELETE FROM game_media;
             DELETE FROM media_objects;
             DELETE FROM games;

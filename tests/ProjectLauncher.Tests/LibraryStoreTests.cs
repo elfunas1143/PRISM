@@ -10,6 +10,34 @@ public sealed class LibraryStoreTests : IDisposable
     private string Database => Path.Combine(_directory.FullName, "launcher.sqlite");
 
     [Fact]
+    public void StartupRetirementRemovesLocalArtworkButKeepsHistoryAndIdentity()
+    {
+        var database = new LauncherDatabase(Database);
+        long profile = database.Profiles.CreateAndActivate("Test", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid));
+        string path = Fixture("Missing.exe");
+        var input = new GameImport(GameSource.Windows, path, "Windows");
+        database.Library.Import(input);
+        long game = Assert.Single(database.Library.ListAll(profile)).Id;
+        database.Resources.Import(game, ResourceKind.FrontCover, Fixture("Cover.png"));
+        var now = DateTimeOffset.UtcNow;
+        long session = database.Sessions.Begin(profile, game, now);
+        database.Sessions.Observe(session, new(now, now.AddMinutes(4)));
+        database.Sessions.Close(session);
+        File.Delete(path);
+
+        Assert.Equal(1, database.Library.RetireMissingLocalGames());
+        Assert.Empty(database.Library.ListAll(profile));
+        Assert.Empty(database.Resources.List(game));
+        Assert.Equal(0, database.Resources.Usage().UniqueFiles);
+        Assert.Equal(TimeSpan.FromMinutes(4), Assert.Single(database.Sessions.History(profile)).Duration);
+        Assert.Equal(TimeSpan.FromMinutes(4), Assert.Single(database.Sessions.ByPlatform(profile)).Observed);
+        Assert.Equal(0, database.Library.RetireMissingLocalGames());
+        Fixture("Missing.exe");
+        Assert.Equal(1, database.Library.Import(input).Added);
+        Assert.Equal(game, Assert.Single(database.Library.ListAll(profile)).Id);
+    }
+
+    [Fact]
     public void ExistingProfilesSurviveSchemaUpgradeAndSeeSharedLibrary()
     {
         using (var oldDatabase = new SqliteConnection($"Data Source={Database};Pooling=False"))

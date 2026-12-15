@@ -10,7 +10,8 @@ public partial class ProfilesScreen
     private enum NoticeKind { Information, Warning, Error }
 
     /// <param name="destructive">Removes or loses something: the action reads in red and Cancel is selected.</param>
-    private void ShowConfirm(string name, string title, string message, string action, Action confirmed, Control? opener, bool destructive = true)
+    private void ShowConfirm(string name, string title, string message, string action, Action confirmed, Control? opener, bool destructive = true,
+        CheckBox? choice = null)
     {
         var window = CreateUniversalWindow(name, title, opener);
         window.Header.AddChild(new TextureRect
@@ -40,7 +41,13 @@ public partial class ProfilesScreen
             window.Dialog.Hide();
             confirmed();
         };
-        SetPreferencesFocus(window.Apply, window.Cancel);
+        if (choice is not null)
+        {
+            window.Body.AddChild(choice);
+            SetFocusRows(window.Cancel, [choice], [window.Cancel, window.Apply]);
+        }
+        else
+            SetPreferencesFocus(window.Apply, window.Cancel);
         OpenPreferencesDialog(window.Dialog, new Vector2I(520, 320), destructive ? window.Cancel : window.Apply);
     }
 

@@ -23,7 +23,7 @@ public partial class ProfilesScreen
                 var now = DateTime.Now;
                 return $"{now.ToString("t", PlayCulture())}\n{now.ToString("ddd d MMM", PlayCulture())}";
             case GridWidgetKind.LastGame:
-                var last = _database.Sessions.History(profile.Id, limit: 1).FirstOrDefault();
+                var last = _database.Sessions.History(profile.Id, limit: 1, libraryOnly: true).FirstOrDefault();
                 return last is null ? $"{WidgetName(widget.Kind)}\n{T("Todavía no hay partidas", "No sessions yet")}"
                     : $"{WidgetName(widget.Kind)}\n{last.Title}";
             case GridWidgetKind.PlayTime:

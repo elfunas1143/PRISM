@@ -70,6 +70,21 @@ public sealed class EpicTests : IDisposable
         Assert.Equal(install, restored.InstallPath);
         database.Epic.DisableAutoRefresh();
         Assert.False(database.Epic.RefreshIfEnabled());
+        File.Delete(manifest);
+        database.Epic.CheckKnownInstallations();
+        var missing = Assert.Single(database.Library.ListPage().Entries);
+        Assert.Equal(entry.Id, missing.Id);
+        Assert.Equal(GameAvailability.NotInstalled, missing.Availability);
+        Assert.True(GameLauncher.Plan(missing) is
+        {
+            Action: LaunchAction.Install,
+            Target: "com.epicgames.launcher://apps/fixture%3Ac1%3ABase?action=install",
+            Observable: false
+        });
+        database.Library.Remove(entry.Id, exclude: true);
+        Write("base", install);
+        Assert.Empty(database.Epic.Detect(Manifests).Games);
+        Assert.Equal(0, database.Epic.Import(EpicScanner.Scan(Manifests), false).Added);
     }
 
     private string MakeInstall(string name)

@@ -77,6 +77,12 @@ public partial class ProfilesScreen
                 T($"Su lugar en {InterfaceName(context.Type)}", $"Its place in {InterfaceName(context.Type)}"), keepOpen: true, RowTrail.Submenu);
         Item("GameOptionsSettings", "settings", T("Ajustes del videojuego", "Game settings"), row => ShowGameSettings(context, game, row),
             T("Título, metadatos, región del arte y emulador", "Title, metadata, artwork region and emulator"), keepOpen: true, RowTrail.Submenu);
+        bool hidden = _library.IsHidden(profile.Id, game.Id);
+        Item("GameOptionsHide", "options", hidden ? T("Volver a mostrar juego", "Show game again") : T("Ocultar juego", "Hide game"), _ =>
+        {
+            _library.SetHidden(profile.Id, game.Id, !hidden);
+            context.ReturnToSelection()();
+        });
         var remove = Item("GameOptionsRemove", "trash", T("Eliminar de la biblioteca", "Remove from the library"),
             row => ConfirmRemoveGame(context, game, row), T("No desinstala el juego", "Does not uninstall the game"), keepOpen: true);
         remove.Destructive = true;
@@ -238,19 +244,17 @@ public partial class ProfilesScreen
 
     private void ConfirmRemoveGame(InterfaceContext context, GameEntry game, Control opener)
     {
-        string store = game.Source is GameSource.Steam or GameSource.Epic
-            ? T($" Si vuelves a importar {SourceName(game.Source)}, el juego volverá a aparecer.", $" Importing {SourceName(game.Source)} again brings it back.")
-            : "";
+        var exclude = new CheckBox { Name = "GameRemoveExclude", Text = T("Excluir de futuras detecciones e importaciones", "Exclude from future scans and imports") };
         ShowConfirm("GameRemoveConfirm", T("¿Eliminar de la biblioteca?", "Remove from the library?"),
             T($"«{game.Title}» se quitará de Project Launcher con su ficha, recursos, vídeos, estadísticas y posición en las interfaces. "
-              + $"El juego no se desinstala y sus archivos no se tocan.{store}",
+              + "El juego no se desinstala y sus archivos no se tocan.",
               $"\"{game.Title}\" will be removed from Project Launcher with its details, resources, videos, statistics and place in the interfaces. "
-              + $"The game is not uninstalled and its files are not touched.{store}"),
+              + "The game is not uninstalled and its files are not touched."),
             T("Eliminar", "Remove"), () =>
             {
                 try
                 {
-                    _library.Remove(game.Id);
+                    _library.Remove(game.Id, exclude.ButtonPressed);
                     GD.Print($"Game removed from the library: {game.Id}.");
                 }
                 catch (Exception error) when (error is KeyNotFoundException or Microsoft.Data.Sqlite.SqliteException)
@@ -263,7 +267,34 @@ public partial class ProfilesScreen
                 CloseAllWindows();
                 // The interface reloads without the game; its neighbour takes the selection.
                 context.ReturnToSelection()();
-            }, opener);
+            }, opener, choice: exclude);
+    }
+
+    private void ShowGameExclusions(Control opener)
+    {
+        var window = CreateUniversalWindow("GameExclusions", T("Lista de exclusión", "Exclusion list"), opener);
+        window.Apply.Hide();
+        window.Cancel.Text = T("Cerrar", "Close");
+        var rows = new List<Control>();
+        foreach (var game in _library.Exclusions())
+        {
+            var row = new UniversalRow("GameExclusion", "gamepad", game.Title, SourceName(game.Source));
+            row.Pressed += () => ShowConfirm("GameExclusionConfirm", T("¿Quitar de la lista de exclusión?", "Remove from the exclusion list?"),
+                T("El juego podrá volver a aparecer al detectarlo o importarlo.", "The game can appear again when scanned or imported."),
+                T("Quitar exclusión", "Remove exclusion"), () =>
+                {
+                    _library.RemoveExclusion(game);
+                    window.Dialog.Hide();
+                    Callable.From(() => { if (WindowLayer.CanTakeFocus(opener)) ShowGameExclusions(opener); }).CallDeferred();
+                }, row, destructive: false);
+            window.Body.AddChild(row);
+            rows.Add(row);
+        }
+        if (rows.Count == 0)
+            window.Body.AddChild(new Label { Text = T("No hay juegos excluidos.", "No games are excluded.") });
+        rows.Add(window.Cancel);
+        SetFocusCycle(rows);
+        OpenPreferencesDialog(window.Dialog, new Vector2I(580, 620), rows[0]);
     }
 
     /// <summary>Closes every universal window (the innermost first), back to the interface.</summary>

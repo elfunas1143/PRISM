@@ -32,8 +32,9 @@ public sealed class EpicLibrary(LauncherDatabase database)
     {
         lock (_refreshLock)
         {
-            var scan = EpicScanner.Scan(reviewed.ManifestsFolder);
-            if (reviewed.Complete != scan.Complete || !reviewed.Games.SequenceEqual(scan.Games))
+            var scan = Detect(reviewed.ManifestsFolder);
+            var visibleReview = FilterExcluded(reviewed, database.Library.Exclusions());
+            if (reviewed.Complete != scan.Complete || !visibleReview.Games.SequenceEqual(scan.Games))
                 throw new EpicScanChangedException();
             return Apply(scan, autoRefresh);
         }
@@ -50,10 +51,26 @@ public sealed class EpicLibrary(LauncherDatabase database)
         }
     }
 
-    private EpicImportResult Apply(EpicScan scan, bool? autoRefresh)
+    public void CheckKnownInstallations()
+    {
+        lock (_refreshLock)
+            if (GetSettings() is { } settings)
+                Apply(EpicScanner.Scan(settings.ManifestsFolder), autoRefresh: null, onlyKnown: true);
+    }
+
+    public EpicScan Detect(string folder) => FilterExcluded(EpicScanner.Scan(folder), database.Library.Exclusions());
+
+    private static EpicScan FilterExcluded(EpicScan scan, IEnumerable<GameExclusion> exclusions)
+    {
+        var excluded = exclusions.Where(game => game.Source == GameSource.Epic).Select(game => game.Identity).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return scan with { Games = scan.Games.Where(game => !excluded.Contains(game.ProductKey)).ToArray() };
+    }
+
+    private EpicImportResult Apply(EpicScan scan, bool? autoRefresh, bool onlyKnown = false)
     {
         using var connection = database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
+        scan = FilterExcluded(scan, LibraryStore.ReadExclusions(connection, transaction));
         var profile = MetadataStore.ReadMode(connection, transaction) == MetadataMode.Automatic
             ? ProfileStore.GetActiveProfile(connection, transaction) : null;
         var previous = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
@@ -86,6 +103,8 @@ public sealed class EpicLibrary(LauncherDatabase database)
                     UpdatePath(game.ProductKey, game.Folder);
                 continue;
             }
+            if (onlyKnown)
+                continue;
             string reference = "epic:" + game.ProductKey;
             location.Value = reference;
             locationKey.Value = reference.ToUpperInvariant();

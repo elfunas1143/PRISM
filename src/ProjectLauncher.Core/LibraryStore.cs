@@ -27,6 +27,7 @@ public sealed record GameImport(GameSource Source, string Location, string Platf
 public sealed record ImportResult(int Added, int AlreadyPresent);
 
 public sealed record GamePage(IReadOnlyList<GameEntry> Entries, bool HasMore);
+public sealed record GameExclusion(GameSource Source, string Identity, string Title);
 
 public sealed class LibraryStore
 {
@@ -85,7 +86,8 @@ public sealed class LibraryStore
             FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
             LEFT JOIN epic_installations e ON e.game_id=g.id
             LEFT JOIN profile_game_preferences p ON p.game_id=g.id AND p.profile_id=$profile
-            WHERE instr(title_key, $search) > 0
+            WHERE g.archived=0 AND (coalesce(p.hidden,0)=0 OR EXISTS (SELECT 1 FROM hidden_game_views WHERE profile_id=$profile))
+              AND instr(title_key, $search) > 0
               AND ($source IS NULL OR $source = CASE WHEN s.app_id IS NOT NULL THEN 4 WHEN e.product_key IS NOT NULL THEN 5 ELSE g.source END)
               AND ($favorite=0 OR p.favorite=1)
               AND ($status IS NULL OR coalesce(p.status, 0)=$status)
@@ -146,6 +148,7 @@ public sealed class LibraryStore
             FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
             LEFT JOIN epic_installations e ON e.game_id=g.id
             LEFT JOIN profile_game_preferences p ON p.game_id=g.id AND p.profile_id=$profile
+            WHERE g.archived=0 AND (coalesce(p.hidden,0)=0 OR EXISTS (SELECT 1 FROM hidden_game_views WHERE profile_id=$profile))
             ORDER BY title_key, g.id;
             """, connection);
         command.Parameters.AddWithValue("$profile", profileId);
@@ -159,7 +162,7 @@ public sealed class LibraryStore
             SELECT g.id, g.source, g.location, g.title, g.platform, g.edition, s.app_id, coalesce(s.install_path,e.install_path), e.product_key
             FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
             LEFT JOIN epic_installations e ON e.game_id=g.id
-            WHERE platform_key=$platform ORDER BY title_key, g.id;
+            WHERE g.archived=0 AND platform_key=$platform ORDER BY title_key, g.id;
             """, connection);
         command.Parameters.AddWithValue("$platform", Fold(platform.Trim()));
         return ReadEntries(command);
@@ -205,13 +208,159 @@ public sealed class LibraryStore
     /// folders and shelves go with it (every table refers to the game with ON DELETE CASCADE). Nothing is uninstalled:
     /// the game's files, its store and its own installation are not touched.
     /// </summary>
-    public void Remove(long id)
+    public void Remove(long id, bool exclude = false)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("DELETE FROM games WHERE id=$id;", connection);
+        using var transaction = connection.BeginTransaction(deferred: false);
+        if (exclude)
+        {
+            using var exclusion = new SqliteCommand("""
+                INSERT OR REPLACE INTO game_exclusions(source, identity, title)
+                SELECT CASE WHEN s.app_id IS NOT NULL THEN 4 WHEN e.product_key IS NOT NULL THEN 5 ELSE g.source END,
+                    coalesce(CAST(s.app_id AS TEXT), e.product_key, g.location_key), g.title
+                FROM games g LEFT JOIN steam_installations s ON s.game_id=g.id
+                LEFT JOIN epic_installations e ON e.game_id=g.id WHERE g.id=$id;
+                """, connection, transaction);
+            exclusion.Parameters.AddWithValue("$id", id);
+            exclusion.ExecuteNonQuery();
+        }
+        using var command = new SqliteCommand("DELETE FROM games WHERE id=$id;", connection, transaction);
         command.Parameters.AddWithValue("$id", id);
         if (command.ExecuteNonQuery() != 1)
             throw new KeyNotFoundException();
+        transaction.Commit();
+        _database.Resources.PruneAfterWrite();
+    }
+
+    public bool IsHidden(long profileId, long id) => ReadFlag(profileId, id,
+        "SELECT hidden FROM profile_game_preferences WHERE profile_id=$profile AND game_id=$game;");
+
+    public bool ShowHidden(long profileId) => ReadFlag(profileId, 0,
+        "SELECT 1 FROM hidden_game_views WHERE profile_id=$profile;");
+
+    private bool ReadFlag(long profileId, long id, string sql)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand(sql, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        if (id != 0)
+            command.Parameters.AddWithValue("$game", id);
+        return command.ExecuteScalar() is 1L;
+    }
+
+    public void SetHidden(long profileId, long id, bool hidden)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            INSERT INTO profile_game_preferences(profile_id, game_id, favorite, status, hidden) VALUES($profile,$game,0,0,$hidden)
+            ON CONFLICT(profile_id,game_id) DO UPDATE SET hidden=excluded.hidden;
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$game", id);
+        command.Parameters.AddWithValue("$hidden", hidden);
+        command.ExecuteNonQuery();
+    }
+
+    public void SetShowHidden(long profileId, bool show)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand(show ? "INSERT OR IGNORE INTO hidden_game_views VALUES($profile);"
+            : "DELETE FROM hidden_game_views WHERE profile_id=$profile;", connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<GameExclusion> Exclusions()
+    {
+        using var connection = _database.Open();
+        return ReadExclusions(connection);
+    }
+
+    internal static List<GameExclusion> ReadExclusions(SqliteConnection connection, SqliteTransaction? transaction = null)
+    {
+        using var command = new SqliteCommand("SELECT source, identity, title FROM game_exclusions ORDER BY title;", connection, transaction);
+        using var reader = command.ExecuteReader();
+        var exclusions = new List<GameExclusion>();
+        while (reader.Read())
+            exclusions.Add(new((GameSource)reader.GetInt32(0), reader.GetString(1), reader.GetString(2)));
+        return exclusions;
+    }
+
+    public void RemoveExclusion(GameExclusion game)
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("DELETE FROM game_exclusions WHERE source=$source AND identity=$identity;", connection);
+        command.Parameters.AddWithValue("$source", (int)game.Source);
+        command.Parameters.AddWithValue("$identity", game.Identity);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Retires missing local files, keeping their identity and sessions available to Statistics and reimport.</summary>
+    public int RetireMissingLocalGames()
+    {
+        using var connection = _database.Open();
+        var missing = new List<(long Id, string Path)>();
+        using (var query = new SqliteCommand("SELECT id, location FROM games WHERE archived=0 AND source IN (1,2);", connection))
+        using (var reader = query.ExecuteReader())
+            while (reader.Read())
+            {
+                string path = reader.GetString(1);
+                if (IsMissingLocalFile(path))
+                    missing.Add((reader.GetInt64(0), path));
+            }
+        if (missing.Count == 0)
+            return 0;
+
+        using var transaction = connection.BeginTransaction(deferred: false);
+        using var retire = new SqliteCommand("""
+            UPDATE games SET archived=1 WHERE id=$id AND location=$path AND archived=0;
+            """, connection, transaction);
+        using var clear = new SqliteCommand("""
+            DELETE FROM game_media WHERE game_id=$id AND kind NOT IN ($music,$manual);
+            DELETE FROM game_media_edits WHERE game_id=$id;
+            DELETE FROM grid_game_icons WHERE game_id=$id;
+            DELETE FROM resource_downloads WHERE game_id=$id;
+            DELETE FROM metadata_requests WHERE game_id=$id;
+            """, connection, transaction);
+        var idParameter = retire.Parameters.Add("$id", SqliteType.Integer);
+        var pathParameter = retire.Parameters.Add("$path", SqliteType.Text);
+        var clearId = clear.Parameters.Add("$id", SqliteType.Integer);
+        clear.Parameters.AddWithValue("$music", (int)ResourceKind.Music);
+        clear.Parameters.AddWithValue("$manual", (int)ResourceKind.Manual);
+        int retired = 0;
+        foreach (var (id, path) in missing)
+        {
+            if (!IsMissingLocalFile(path))
+                continue;
+            idParameter.Value = clearId.Value = id;
+            pathParameter.Value = path;
+            if (retire.ExecuteNonQuery() == 0)
+                continue;
+            clear.ExecuteNonQuery();
+            retired++;
+        }
+        transaction.Commit();
+        if (retired > 0)
+        {
+            _database.Resources.PruneAfterWrite();
+            _database.GridMedia.PruneUnused();
+        }
+        return retired;
+    }
+
+    private static bool IsMissingLocalFile(string path)
+    {
+        try
+        {
+            if (Path.GetPathRoot(path) is not { } root || !Directory.Exists(root))
+                return false;
+            File.GetAttributes(path);
+            return false;
+        }
+        catch (FileNotFoundException) { return true; }
+        catch (DirectoryNotFoundException) { return Directory.Exists(Path.GetPathRoot(path)); }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
 
     public IReadOnlyList<string> ListPlatforms()
@@ -220,7 +369,7 @@ public sealed class LibraryStore
     public IReadOnlyList<(string Name, int Count)> CountByPlatform()
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT min(platform), count(*) FROM games GROUP BY platform_key ORDER BY platform_key;", connection);
+        using var command = new SqliteCommand("SELECT min(platform), count(*) FROM games WHERE archived=0 GROUP BY platform_key ORDER BY platform_key;", connection);
         using var reader = command.ExecuteReader();
         var platforms = new List<(string Name, int Count)>();
         while (reader.Read())
@@ -238,14 +387,17 @@ public sealed class LibraryStore
         using var command = new SqliteCommand("""
             INSERT INTO games (source, location, location_key, title, title_key, platform, platform_key, edition, edition_key)
             VALUES ($source, $location, $locationKey, $title, $titleKey, $platform, $platformKey, $edition, $editionKey)
-            ON CONFLICT(source, location_key, platform_key, edition_key) DO NOTHING
+            ON CONFLICT(source, location_key, platform_key, edition_key) DO UPDATE SET archived=0 WHERE games.archived=1
             RETURNING id;
             """, connection, transaction);
         int added = 0;
         int existing = 0;
+        var excluded = ReadExclusions(connection, transaction).Select(game => (game.Source, game.Identity.ToUpperInvariant())).ToHashSet();
         foreach (GameImport input in imports)
         {
             var (location, locationKey, defaultTitle) = ValidateLocation(input);
+            if (excluded.Contains((input.Source, locationKey.ToUpperInvariant())))
+                continue;
             string title = NormalizeRequired(string.IsNullOrWhiteSpace(input.Title) ? defaultTitle : input.Title, nameof(input.Title));
             string platform = input.Source == GameSource.Windows ? "Windows" : NormalizeRequired(input.Platform, nameof(input.Platform));
             string edition = input.Edition.Trim();

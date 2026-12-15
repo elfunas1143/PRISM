@@ -28,6 +28,8 @@ Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (180
 **Tutoriales:** la primera vez que abres cada interfaz aparece su tutorial sobre la propia interfaz. Te pide hacer cada cosa (moverte, inspeccionar, abrir las opciones, buscar y abrir el menú universal), te muestra el botón o la tecla del dispositivo que usas y espera a que lo hagas. Atrás lo omite. Se repite en **Ajustes › Interfaces › Tutorial de …**.
 
 2. Añade tus juegos en **Biblioteca de juegos**: archivos y accesos directos, carpetas de ROM, enlaces, y los juegos instalados de **Steam** y **Epic Games**. Al importar ROM eliges la consola de una lista y el launcher ya sabe qué archivos buscar; **Otra plataforma…** permite escribir cualquier otra.
+   - Al iniciar, los juegos locales cuyo archivo haya desaparecido salen de la biblioteca junto con sus imágenes propias. Las partidas y el tiempo jugado siguen en **Estadísticas**. Steam y Epic conservan sus fichas y abren la instalación en su tienda cuando lanzas un juego ausente.
+   - **Ocultar juego** se puede revertir desde **Menú › Biblioteca de juegos › Ver juegos ocultos**. Al eliminar un juego puedes excluirlo de futuras detecciones e importaciones. Desde **Lista de exclusión** puedes quitar esa exclusión.
 3. Para jugar ROM, añade tus emuladores ya instalados en **Menú universal › Usuario y configuración › Emuladores**.
    - Elige un **perfil** (DuckStation, PCSX2, Dolphin…) y luego su ejecutable: el nombre, los argumentos y las consolas se rellenan solos.
    - `{rom}` en los argumentos es la ruta del juego.

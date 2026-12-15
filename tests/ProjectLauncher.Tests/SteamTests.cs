@@ -74,6 +74,8 @@ public sealed class SteamTests : IDisposable
         Manifest(extra, 61, "Another game", "Another");
         Assert.False(reopened.Steam.RefreshIfEnabled());
         Assert.Single(reopened.Library.ListPage().Entries);
+        reopened.Steam.CheckKnownInstallations();
+        Assert.Single(reopened.Library.ListPage().Entries);
         Assert.Equal(1, reopened.Steam.Import(main, false).Added);
         Assert.Equal(2, reopened.Library.ListPage().Entries.Count);
     }

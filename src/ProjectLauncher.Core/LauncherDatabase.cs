@@ -716,6 +716,17 @@ public sealed class LauncherDatabase
         // Edit the interface (2026-12-15): the Grid shows a named collection (or every game when it is NULL).
         """
         ALTER TABLE grid_preferences ADD COLUMN collection_id INTEGER REFERENCES user_collections(id) ON DELETE SET NULL;
+        """,
+        """
+        ALTER TABLE games ADD COLUMN archived INTEGER NOT NULL DEFAULT 0 CHECK(archived IN (0,1));
+        ALTER TABLE profile_game_preferences ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK(hidden IN (0,1));
+        CREATE TABLE hidden_game_views (profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE);
+        CREATE TABLE game_exclusions (
+            source INTEGER NOT NULL,
+            identity TEXT NOT NULL COLLATE NOCASE,
+            title TEXT NOT NULL,
+            PRIMARY KEY(source, identity)
+        );
         """
     ];
 

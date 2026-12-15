@@ -92,19 +92,22 @@ public sealed class GameSessions
     }
 
     /// <summary>Most recent launches first, for one game or for the whole profile.</summary>
-    public IReadOnlyList<SessionRecord> History(long profileId, long? gameId = null, int limit = 50)
+    public IReadOnlyList<SessionRecord> History(long profileId, long? gameId = null, int limit = 50, bool libraryOnly = false)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
             SELECT s.game_id, g.title, g.platform, s.launched_at, s.observed_until - s.observed_from
             FROM game_sessions s JOIN games g ON g.id=s.game_id
+            LEFT JOIN profile_game_preferences p ON p.game_id=g.id AND p.profile_id=$profile
             WHERE s.profile_id=$profile AND ($game IS NULL OR s.game_id=$game)
+              AND ($libraryOnly=0 OR (g.archived=0 AND (coalesce(p.hidden,0)=0 OR EXISTS (SELECT 1 FROM hidden_game_views WHERE profile_id=$profile))))
             ORDER BY s.launched_at DESC, s.id DESC LIMIT $limit;
             """, connection);
         command.Parameters.AddWithValue("$profile", profileId);
         command.Parameters.AddWithValue("$game", (object?)gameId ?? DBNull.Value);
         command.Parameters.AddWithValue("$limit", limit);
+        command.Parameters.AddWithValue("$libraryOnly", libraryOnly);
         using var reader = command.ExecuteReader();
         var records = new List<SessionRecord>();
         while (reader.Read())

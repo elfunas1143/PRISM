@@ -32,6 +32,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -EditingChangesOnly` | Dos capturas en ventana real, de la vista previa de un widget de imagen y del modo para sacar juegos de una carpeta. |
 | `GridGallery.ps1 -WidgetPlacementOnly` | Dos capturas en ventana real, del indicador de edición con mando y de un widget grande levantado en la página siguiente. |
 | `GridGallery.ps1 -PanelAndScrollingOnly` | Dos capturas en ventana real, del panel de edición en la esquina superior derecha y de los iconos completos al desplazar la Cuadrícula. |
+| `GridGallery.ps1 -LibraryVisibilityOnly` | Dos capturas en ventana real, de la confirmación para eliminar o excluir un juego y del interruptor de juegos ocultos. |
 
 ## Pruebas por sistema
 

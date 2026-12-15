@@ -540,12 +540,19 @@ public partial class ProfilesScreen
     private MenuPage LibraryPage(LauncherProfile profile)
     {
         var back = ReturnFromMenu(profile);
+        bool hidden = _library.ShowHidden(profile.Id);
         var entries = new List<MenuEntry>
         {
             new("LibraryManage", "library", T("Administrar biblioteca", "Manage library"), MenuStep.Screen, _ => ShowLibrary(profile, returnTo: back),
                 T("Lista, filtros, ficha y recursos de cada juego", "List, filters, details and resources of each game")),
             new("LibraryImport", "import", T("Añadir o importar juegos", "Add or import games"), MenuStep.Screen, _ => ShowImportMenu(back),
                 T("Steam, Epic, carpetas, ROM y archivos", "Steam, Epic, folders, ROMs and files")),
+            new("LibraryShowHidden", "options", T("Ver juegos ocultos", "Show hidden games"), MenuStep.Screen, _ =>
+            {
+                _library.SetShowHidden(profile.Id, !hidden);
+                back();
+            }, hidden ? T("Activado", "On") : T("Desactivado", "Off")) { Current = hidden },
+            new("LibraryExclusions", "settings", T("Lista de exclusión", "Exclusion list"), MenuStep.Window, ShowGameExclusions),
             new("LibraryMetadataReview", "document", T("Revisar metadatos en lote", "Review metadata in batch"), MenuStep.Screen, _ => ShowMetadataBatch(back)),
             new("LibraryMetadataEdit", "text", T("Editar metadatos en lote", "Edit metadata in batch"), MenuStep.Screen, _ => ShowBulkMetadataEdit(back)),
             new("LibraryStatistics", "stats", T("Estadísticas", "Statistics"), MenuStep.Screen, _ => ShowStatistics(profile),
