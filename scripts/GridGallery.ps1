@@ -4,6 +4,7 @@ param(
     [int]$Height = 1080,
     [switch]$BackgroundBlendOnly,
     [switch]$EditingChangesOnly,
+    [switch]$WidgetImagesOnly,
     [switch]$WidgetPlacementOnly,
     [switch]$PanelAndScrollingOnly,
     [switch]$LibraryVisibilityOnly
@@ -33,7 +34,8 @@ $games = [ordered]@{
 }
 $files = @{ 'header.jpg' = 'header.jpg'; 'library_hero.jpg' = 'hero.jpg'; 'logo.png' = 'logo.png'; 'library_600x900.jpg' = 'capsule.jpg' }
 $ProgressPreference = 'SilentlyContinue'
-foreach ($id in $games.Keys) {
+$artIds = if (!$WidgetImagesOnly) { $games.Keys } # The widget image fixtures are created locally.
+foreach ($id in $artIds) {
     $folder = Join-Path $art $id
     New-Item -ItemType Directory -Force $folder | Out-Null
     Set-Content -LiteralPath (Join-Path $folder 'title.txt') -Value $games[$id] -Encoding utf8
@@ -56,6 +58,7 @@ try {
     $arguments = @('--path', $LauncherRoot, '--resolution', "${Width}x$Height", '--log-file', $log, '--', '--grid-gallery', $art, $Output)
     if ($BackgroundBlendOnly) { $arguments += '--grid-background-blend-only' }
     if ($EditingChangesOnly) { $arguments += '--grid-editing-changes-only' }
+    if ($WidgetImagesOnly) { $arguments += '--grid-widget-images-only' }
     if ($WidgetPlacementOnly) { $arguments += '--grid-widget-placement-only' }
     if ($PanelAndScrollingOnly) { $arguments += '--grid-panel-and-scrolling-only' }
     if ($LibraryVisibilityOnly) { $arguments += '--grid-library-visibility-only' }

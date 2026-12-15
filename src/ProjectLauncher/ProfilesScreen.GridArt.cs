@@ -99,14 +99,7 @@ public partial class ProfilesScreen
                 loaded = Error.Ok;
             }
             else
-                loaded = Path.GetExtension(path).ToLowerInvariant() switch
-                {
-                    ".png" => image.LoadPngFromBuffer(bytes),
-                    ".jpg" => image.LoadJpgFromBuffer(bytes),
-                    ".webp" => image.LoadWebpFromBuffer(bytes),
-                    ".bmp" => image.LoadBmpFromBuffer(bytes),
-                    _ => Error.FileUnrecognized
-                };
+                loaded = DecodeGridStill(image, bytes, Path.GetExtension(path).ToLowerInvariant());
             if (loaded != Error.Ok || image.IsEmpty())
             {
                 image.Dispose();
@@ -183,15 +176,6 @@ public partial class ProfilesScreen
         int limit = IconLimit(tile.Size.X > 0 ? tile.Size.X : 180);
         bool Current() => IsInstanceValid(tile) && tile.Item == item && tile.GameId == id;
 
-        // The Grid's own background behind an icon with transparency or a logo without artwork (2026-12-15).
-        void GridFill()
-        {
-            tile.Fill = new Color(appearance.Color);
-            tile.Fill2 = appearance.Background == GridBackgroundKind.Solid ? tile.Fill : new Color(appearance.Color2);
-            tile.Gradient = appearance.Background != GridBackgroundKind.Solid;
-            tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.62f ? new Color("27304a") : Colors.White;
-        }
-
         void Picture(ResourceKind[] kinds, Action? none = null, bool overGrid = false) => RequestGameArt(profile, id, kinds, limit, (texture, _) =>
         {
             if (!Current())
@@ -202,7 +186,7 @@ public partial class ProfilesScreen
                 return;
             }
             if (overGrid)
-                GridFill();
+                ApplyGridTileFill(tile, appearance);
             tile.PictureOverFill = overGrid;
             tile.Picture = texture;
             tile.Logo = null;
@@ -221,7 +205,7 @@ public partial class ProfilesScreen
                     none?.Invoke();
                     return;
                 }
-                GridFill();
+                ApplyGridTileFill(tile, appearance);
                 tile.Logo = texture;
                 tile.Picture = null;
                 tile.Refresh();
@@ -245,7 +229,7 @@ public partial class ProfilesScreen
                 // Without a logo the name is written over the screenshot or the Grid's background.
                 LogoOver(() =>
                 {
-                    GridFill();
+                    ApplyGridTileFill(tile, appearance);
                     tile.Lines = [game.Title];
                     tile.Refresh();
                     RequestGameArt(profile, id, [ResourceKind.Screenshot, ResourceKind.Background], 768, (art, _) =>
@@ -318,8 +302,17 @@ public partial class ProfilesScreen
         tile.Refresh();
     }
 
+    private static void ApplyGridTileFill(GridTile tile, GridAppearance appearance)
+    {
+        tile.Fill = new Color(appearance.Color);
+        tile.Fill2 = appearance.Background == GridBackgroundKind.Solid ? tile.Fill : new Color(appearance.Color2);
+        tile.Gradient = appearance.Background != GridBackgroundKind.Solid;
+        tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.62f ? new Color("27304a") : Colors.White;
+    }
+
     /// <summary>Fills a widget tile: clock, last game, time played, picture, application or music shortcut.</summary>
-    private void BindWidgetTile(GridTile tile, GridWidget widget, LauncherProfile profile, Dictionary<long, (Texture2D[] Frames, float[] Delays)?> media)
+    private void BindWidgetTile(GridTile tile, GridWidget widget, LauncherProfile profile, GridAppearance appearance,
+        Dictionary<long, GridWidgetMedia?> media)
     {
         int item = tile.Item;
         bool Current() => IsInstanceValid(tile) && tile.Item == item && tile.WidgetId == widget.Id;
@@ -401,9 +394,14 @@ public partial class ProfilesScreen
                 tile.Fill = new Color("e9eef6");
                 tile.Fill2 = new Color("cfd9e8");
                 if (!media.TryGetValue(widget.Id, out var frames))
-                    media[widget.Id] = frames = LoadGridMedia(widget.Media, profile.Settings.Display.ReduceMotion);
+                    media[widget.Id] = frames = LoadManagedMedia(widget.Media, profile.Settings.Display.ReduceMotion, widgetQuality: true);
                 if (frames is { } loaded)
+                {
+                    tile.PictureOverFill = loaded.Transparent;
+                    if (loaded.Transparent)
+                        ApplyGridTileFill(tile, appearance);
                     tile.Animate(loaded.Frames, loaded.Delays);
+                }
                 break;
         }
         tile.Refresh();

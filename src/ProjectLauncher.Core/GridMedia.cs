@@ -10,7 +10,7 @@ namespace ProjectLauncher.Core;
 public sealed class GridMedia
 {
     public const long SizeLimit = 20L * 1024 * 1024;
-    public static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"];
+    public static readonly string[] Extensions = [".png", ".jpg", ".jpeg", ".jpe", ".jfif", ".webp", ".bmp", ".gif", ".svg", ".tga"];
     private readonly LauncherDatabase _database;
 
     internal GridMedia(LauncherDatabase database) => _database = database;
@@ -42,7 +42,7 @@ public sealed class GridMedia
             throw new InvalidDataException("Unsupported image size.");
         if (extension == ".gif")
             GifDecoder.Decode(bytes);
-        string name = Convert.ToHexStringLower(SHA256.HashData(bytes)) + (extension == ".jpeg" ? ".jpg" : extension);
+        string name = Convert.ToHexStringLower(SHA256.HashData(bytes)) + (extension is ".jpeg" or ".jpe" or ".jfif" ? ".jpg" : extension);
         Directory.CreateDirectory(Folder);
         string target = Path.Combine(Folder, name);
         if (!File.Exists(target))

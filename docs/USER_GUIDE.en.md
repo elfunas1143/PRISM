@@ -92,6 +92,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Collections:** the Grid shows every game or one collection (the same as the Shelf and the XMB). A collection can have a filter and also any game you add: with **Add games**, from Game options › Organise › Add to a collection…, or in edit mode by bringing a faded game among the collection's. A game is never repeated.
   - Press **Esc** or **Back** on the controller to return to **All games** from a collection.
 - **Widgets and shortcuts:** clock, last game, play time, picture or GIF, an application or music (album or playlist). The editor shows a preview on the right and lets you change the size; once confirmed, you place the widget wherever you like.
+  - You can choose PNG, JPEG, WebP, BMP, GIF, SVG, and TGA files up to 20 MB. A transparent picture or GIF fits inside the widget and shows the Grid background through it.
   - In a music widget, press **Choose…** to pick an album or playlist in its own window.
 - **Trailers:** with the presentation on top, the **Trailer** button under the logo plays it inside it (press up from the first row to reach it). On the full grid, from Game options › Videos, in a window.
 - **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).

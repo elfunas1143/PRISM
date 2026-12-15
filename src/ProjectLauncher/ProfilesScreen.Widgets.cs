@@ -3,7 +3,9 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private const int WidgetIconLimit = 256;
+    private const int WidgetImageLimit = 2048;
+    private const int WidgetAnimationPixelBudget = 16 * 1024 * 1024;
+    private sealed record GridWidgetMedia(Texture2D[] Frames, float[] Delays, bool Transparent = false);
 
     private string WidgetName(GridWidgetKind kind) => kind switch
     {
@@ -54,7 +56,10 @@ public partial class ProfilesScreen
     /// Loads a managed Grid image. A GIF returns all its frames and their durations, or only the first frame when the
     /// profile reduces motion.
     /// </summary>
-    private (Texture2D[] Frames, float[] Delays)? LoadGridMedia(string? name, bool reduceMotion)
+    private (Texture2D[] Frames, float[] Delays)? LoadGridMedia(string? name, bool reduceMotion) =>
+        LoadManagedMedia(name, reduceMotion, widgetQuality: false) is { } loaded ? (loaded.Frames, loaded.Delays) : null;
+
+    private GridWidgetMedia? LoadManagedMedia(string? name, bool reduceMotion, bool widgetQuality)
     {
         if (name is null)
             return null;
@@ -66,56 +71,80 @@ public partial class ProfilesScreen
         if ((package ? _database.Packages.Resolve(name) : _database.GridMedia.PathOf(name)) is not { } path)
             return null;
         if (package && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-            return RenderPackageWidget(name, path);
-        return LoadMediaFile(path, reduceMotion);
-    }
-
-    /// <summary>Loads an image or GIF file (the widget editor's preview reads the chosen file before it is copied).</summary>
-    private static (Texture2D[] Frames, float[] Delays)? LoadMediaFile(string path, bool reduceMotion)
-    {
+            return RenderPackageWidget(name, path) is { } rendered ? new(rendered.Frames, rendered.Delays) : null;
         try
         {
-            byte[] bytes = File.ReadAllBytes(path);
-            if (GifDecoder.IsGif(bytes))
-            {
-                var animation = GifDecoder.Decode(bytes);
-                int count = reduceMotion ? 1 : animation.Frames.Count;
-                var frames = new Texture2D[count];
-                var delays = new float[count];
-                for (int index = 0; index < count; index++)
-                {
-                    using var frame = Image.CreateFromData(animation.Width, animation.Height, false, Image.Format.Rgba8, animation.Frames[index].Rgba);
-                    Shrink(frame);
-                    frames[index] = ImageTexture.CreateFromImage(frame);
-                    delays[index] = Math.Max(0.02f, animation.Frames[index].DelayMilliseconds / 1000f);
-                }
-                return (frames, delays);
-            }
-            using var image = new Image();
-            var loaded = Path.GetExtension(path).ToLowerInvariant() switch
-            {
-                ".png" => image.LoadPngFromBuffer(bytes),
-                ".jpg" => image.LoadJpgFromBuffer(bytes),
-                ".webp" => image.LoadWebpFromBuffer(bytes),
-                ".bmp" => image.LoadBmpFromBuffer(bytes),
-                _ => Error.FileUnrecognized
-            };
-            if (loaded != Error.Ok)
-                return null;
-            Shrink(image);
-            return ([ImageTexture.CreateFromImage(image)], [1f]);
+            return DecodeGridMedia(File.ReadAllBytes(path), Path.GetExtension(path).ToLowerInvariant(), reduceMotion, widgetQuality);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
         {
             GD.PushWarning($"Grid image unavailable ({error.GetType().Name}).");
             return null;
         }
 
-        static void Shrink(Image image)
+    }
+
+    private static GridWidgetMedia? DecodeGridMedia(byte[] bytes, string extension, bool reduceMotion, bool widgetQuality)
+    {
+        int limit = widgetQuality ? WidgetImageLimit : 256;
+        if (GifDecoder.IsGif(bytes))
         {
-            int side = Math.Max(image.GetWidth(), image.GetHeight());
-            if (side > WidgetIconLimit)
-                image.Resize(Math.Max(1, image.GetWidth() * WidgetIconLimit / side), Math.Max(1, image.GetHeight() * WidgetIconLimit / side));
+            var animation = GifDecoder.Decode(bytes);
+            int count = reduceMotion ? 1 : animation.Frames.Count;
+            if (widgetQuality)
+            {
+                // Bound the total texture size of long animations and keep the same fit for every frame.
+                double pixels = (double)animation.Width * animation.Height * count;
+                if (pixels > WidgetAnimationPixelBudget)
+                    limit = Math.Min(limit, (int)(Math.Max(animation.Width, animation.Height) * Math.Sqrt(WidgetAnimationPixelBudget / pixels)));
+            }
+            var frames = new Texture2D[count];
+            var delays = new float[count];
+            bool transparent = false;
+            for (int index = 0; index < count; index++)
+            {
+                var source = animation.Frames[index];
+                using var frame = Image.CreateFromData(animation.Width, animation.Height, false, Image.Format.Rgba8, source.Rgba);
+                transparent |= widgetQuality && !transparent && frame.DetectAlpha() != Image.AlphaMode.None;
+                frames[index] = MakeTexture(frame);
+                delays[index] = Math.Max(0.02f, source.DelayMilliseconds / 1000f);
+            }
+            return new(frames, delays, transparent);
+        }
+
+        using var image = new Image();
+        if (DecodeGridStill(image, bytes, extension) != Error.Ok || image.IsEmpty())
+            return null;
+        if (widgetQuality && extension == ".svg")
+        {
+            using var scaled = new Image();
+            float scale = (float)limit / Math.Max(image.GetWidth(), image.GetHeight());
+            if (scaled.LoadSvgFromBuffer(bytes, scale) == Error.Ok && !scaled.IsEmpty())
+                return new([MakeTexture(scaled)], [1f], scaled.DetectAlpha() != Image.AlphaMode.None);
+        }
+        bool hasAlpha = widgetQuality && image.DetectAlpha() != Image.AlphaMode.None;
+        return new([MakeTexture(image)], [1f], hasAlpha);
+
+        Texture2D MakeTexture(Image source)
+        {
+            int side = Math.Max(source.GetWidth(), source.GetHeight());
+            if (side > limit)
+                source.Resize(Math.Max(1, source.GetWidth() * limit / side), Math.Max(1, source.GetHeight() * limit / side),
+                    widgetQuality ? Image.Interpolation.Lanczos : Image.Interpolation.Bilinear);
+            if (widgetQuality)
+                source.GenerateMipmaps();
+            return ImageTexture.CreateFromImage(source);
         }
     }
+
+    private static Error DecodeGridStill(Image image, byte[] bytes, string extension) => extension switch
+    {
+        ".png" => image.LoadPngFromBuffer(bytes),
+        ".jpg" or ".jpeg" or ".jpe" or ".jfif" => image.LoadJpgFromBuffer(bytes),
+        ".webp" => image.LoadWebpFromBuffer(bytes),
+        ".bmp" => image.LoadBmpFromBuffer(bytes),
+        ".svg" => image.LoadSvgFromBuffer(bytes),
+        ".tga" => image.LoadTgaFromBuffer(bytes),
+        _ => Error.FileUnrecognized
+    };
 }

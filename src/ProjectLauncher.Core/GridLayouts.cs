@@ -510,7 +510,7 @@ public sealed class GridLayouts
         if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null)
             || (kind is GridWidgetKind.App or GridWidgetKind.Music) != (target is not null) || target is { Length: > 100 })
             throw new ArgumentException("Invalid widget.", nameof(kind));
-        string? media = image is null ? null : _database.Packages.StoreMedia(image);
+        string? media = image is null ? null : StoreWidgetMedia(image);
         long id;
         using (var connection = _database.Open())
         using (var command = new SqliteCommand("INSERT INTO grid_widgets(profile_id, kind, media, target) VALUES($profile, $kind, $media, $target) RETURNING id;",
@@ -547,7 +547,7 @@ public sealed class GridLayouts
         if ((widget.Kind is GridWidgetKind.App or GridWidgetKind.Music) != (target is not null) || target is { Length: > 100 }
             || image is not null && widget.Kind != GridWidgetKind.Image)
             throw new ArgumentException("Invalid widget.", nameof(target));
-        string? media = image is null ? widget.Media : _database.Packages.StoreMedia(image);
+        string? media = image is null ? widget.Media : StoreWidgetMedia(image);
         using var connection = _database.Open();
         using var command = new SqliteCommand("UPDATE grid_widgets SET target=$target, media=$media WHERE id=$id AND profile_id=$profile;", connection);
         command.Parameters.AddWithValue("$id", widgetId);
@@ -556,6 +556,9 @@ public sealed class GridLayouts
         command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
         command.ExecuteNonQuery();
     }
+
+    private string StoreWidgetMedia(string image) =>
+        GridColors.IsMediaName(image) && _database.GridMedia.PathOf(image) is not null ? image : _database.Packages.StoreMedia(image);
 
     /// <summary>Changes the number of cells a widget takes; only the sizes its kind allows.</summary>
     public void ResizeWidget(long profileId, long widgetId, int width, int height)

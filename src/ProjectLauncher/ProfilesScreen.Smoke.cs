@@ -1593,8 +1593,29 @@ public partial class ProfilesScreen
             var layouts = _database.GridLayouts;
             string directory = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
             string gif = Path.Combine(directory, "widget fixture.gif");
-            File.WriteAllBytes(gif, Convert.FromBase64String(
-                "R0lGODlhAgACAIEAAP8AAAD/AAAA/wAAACH5BAQKAAAALAAAAAACAAIAAAIDRBgUACH5BAQKAAAALAAAAAACAAIAAAIDlCgVADs="));
+            var gifBytes = Convert.FromBase64String(
+                "R0lGODlhAgACAIEAAP8AAAD/AAAA/wAAACH5BAQKAAAALAAAAAACAAIAAAIDRBgUACH5BAQKAAAALAAAAAACAAIAAAIDlCgVADs=");
+            // Mark palette index 0 transparent in the first frame and index 2 in the second.
+            gifBytes[28] |= 1;
+            gifBytes[52] |= 1;
+            gifBytes[55] = 2;
+            File.WriteAllBytes(gif, gifBytes);
+            string jpeg = Path.Combine(directory, "widget fixture.JPEG");
+            using (var picture = Image.CreateEmpty(1600, 900, false, Image.Format.Rgb8))
+            {
+                picture.Fill(new Color("3068a0"));
+                Require(picture.SaveJpg(jpeg) == Error.Ok, "the JPEG widget fixture is written");
+            }
+            string svg = Path.Combine(directory, "widget fixture.svg");
+            File.WriteAllText(svg, """
+                <svg xmlns="http://www.w3.org/2000/svg" width="64" height="32">
+                    <circle cx="32" cy="16" r="16" fill="#3068a0"/>
+                </svg>
+                """);
+            string tga = Path.Combine(directory, "widget fixture.tga");
+            File.WriteAllBytes(tga, [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 24, 0x20, 0, 0, 255, 0, 255, 0]);
+            string corrupt = Path.Combine(directory, "widget invalid.jpeg");
+            File.WriteAllText(corrupt, "invalid JPEG");
             // 2026-12-15: the widget editor, from the edit-mode menu: choose, preview, confirm and place it.
             async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null, string? album = null)
             {
@@ -1634,6 +1655,14 @@ public partial class ProfilesScreen
                     var holder = InWindow<Control>(dialog, "GridWidgetPreview");
                     var tile = FindChildrenIn<GridTile>(dialog).Single();
                     Require(holder.GetGlobalRect().Encloses(tile.GetGlobalRect()), "the largest widget preview fits inside its fixed panel");
+                    if (image == jpeg)
+                        Require(tile.Picture?.GetWidth() == 1600 && !tile.PictureOverFill, "the widget previews a .JPEG at full resolution with its opaque cover");
+                    if (image == svg)
+                        Require(tile.Picture?.GetWidth() == 2048 && tile.PictureOverFill, "the SVG preview rasterizes at widget resolution and uses the Grid fill");
+                    if (image == tga)
+                        Require(tile.Picture?.GetWidth() == 2 && !tile.PictureOverFill, "the widget previews an opaque TGA");
+                    if (image == gif)
+                        Require(tile.Picture is not null && tile.PictureOverFill, "an animated GIF with transparency previews over the Grid fill");
                     size.Choose(0);
                 }
                 FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
@@ -1709,16 +1738,29 @@ public partial class ProfilesScreen
                 Require(surface.FocusedSlot == wideSlot, "right from the cell before a wide widget selects the widget");
             }
 
-            var rejected = await AddWidget(GridWidgetKind.Image, Path.Combine(directory, "launcher.sqlite"));
+            var rejected = await AddWidget(GridWidgetKind.Image, corrupt);
             Require(IsInstanceValid(rejected) && rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0
                 && layouts.Widgets(profile.Id).Count == 1, "the widget editor rejects a file that is not an image");
             rejected.Hide();
+            foreach (var (path, extension, width, transparent) in new[] { (jpeg, ".jpg", 1600, false), (svg, ".svg", 2048, true), (tga, ".tga", 2, false) })
+            {
+                await AddWidget(GridWidgetKind.Image, path);
+                var placed = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Image);
+                await ShowWidget(placed.Id);
+                var tile = GridTiles().TileNode(GridTiles().FocusedSlot ?? -1);
+                Require(placed.Media!.EndsWith(extension) && tile?.Picture?.GetWidth() == width && tile.PictureOverFill == transparent,
+                    $"the placed {extension} widget reloads with the same resolution and fit");
+                if (transparent)
+                    Require(tile!.Fill == new Color(_database.Collections.GetGridPreferences(profile.Id).Appearance.Color), "transparent art uses the current Grid color");
+                layouts.DeleteWidget(profile.Id, placed.Id);
+            }
             await AddWidget(GridWidgetKind.Image, gif);
             var image = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Image);
             await ShowWidget(image.Id);
             bool reduced = profile.Settings.Display.ReduceMotion;
             Require(image.Media!.EndsWith(".gif") && _database.GridMedia.PathOf(image.Media) is not null
-                && GridTiles().AnimatedAt(GridTiles().FocusedSlot ?? -1) == !reduced, "a GIF widget is copied to managed storage and follows Reduce motion");
+                && GridTiles().TileNode(GridTiles().FocusedSlot ?? -1) is { PictureOverFill: true }
+                && GridTiles().AnimatedAt(GridTiles().FocusedSlot ?? -1) == !reduced, "a transparent GIF uses the Grid fill and follows Reduce motion");
             _store.UpdateSettings(profile.Id, profile.Settings with { Display = profile.Settings.Display with { ReduceMotion = !reduced } });
             profile = _store.GetActiveProfile()!;
             await ShowWidget(image.Id);

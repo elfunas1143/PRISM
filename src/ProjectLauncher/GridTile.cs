@@ -87,6 +87,7 @@ public partial class GridTile : Control
         Name = kind == GridTileKind.Gap ? $"GridGap{slot}" : $"GridTile{slot}";
         Picture = Logo = LogoBackdrop = Glyph = null;
         PictureOverFill = false;
+        _face.TextureFilter = TextureFilterEnum.ParentNode;
         Scrim = 0;
         Lines = [];
         Caption = "";
@@ -103,6 +104,7 @@ public partial class GridTile : Control
     /// <summary>Shows an animation by swapping the picture with the timing of each frame.</summary>
     public void Animate(Texture2D[] frames, float[] delays)
     {
+        _face.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         _frames = frames;
         _delays = delays;
         _frame = 0;
@@ -225,8 +227,7 @@ public partial class GridTile : Control
             if (PictureOverFill)
             {
                 // An icon keeps its proportions over the Grid's background, so transparency shows the background.
-                DrawFill(area, dim);
-                _face.DrawTextureRect(Picture, Fit(Picture, area), false, dim);
+                DrawFittedPicture(Picture, area, dim);
                 return;
             }
             _face.DrawTextureRectRegion(Picture, area, Cover(Picture, area.Size), dim);
@@ -241,6 +242,12 @@ public partial class GridTile : Control
             return;
         }
         DrawText(area, Lines.Length > 0 ? Lines : [Title], Caption);
+    }
+
+    private void DrawFittedPicture(Texture2D picture, Rect2 area, Color modulate)
+    {
+        DrawFill(area, modulate);
+        _face.DrawTextureRect(picture, Fit(picture, area), false, modulate);
     }
 
     private void DrawFill(Rect2 area, Color modulate)
@@ -327,7 +334,10 @@ public partial class GridTile : Control
     {
         if (Picture is not null && Lines.Length == 0)
         {
-            _face.DrawTextureRectRegion(Picture, area, Cover(Picture, area.Size));
+            if (PictureOverFill)
+                DrawFittedPicture(Picture, area, Colors.White);
+            else
+                _face.DrawTextureRectRegion(Picture, area, Cover(Picture, area.Size));
             return;
         }
         if (Picture is not null)

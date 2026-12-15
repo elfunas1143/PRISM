@@ -344,7 +344,7 @@ public partial class ProfilesScreen
                 folderGames[item.Id] = list = profile is null ? [] : _database.GridLayouts.FolderGames(profile.Id, item);
             return list;
         }
-        var widgetMedia = new Dictionary<long, (Texture2D[] Frames, float[] Delays)?>();
+        var widgetMedia = new Dictionary<long, GridWidgetMedia?>();
         surface.Binder = (tile, cell) =>
         {
             switch (cell.Kind)
@@ -353,7 +353,7 @@ public partial class ProfilesScreen
                     BindFolderTile(tile, cellFolder, profile!, GamesOf(cellFolder));
                     break;
                 case GridTileKind.Widget when byWidget.TryGetValue(cell.Id, out var widget):
-                    BindWidgetTile(tile, widget, profile!, widgetMedia);
+                    BindWidgetTile(tile, widget, profile!, appearance, widgetMedia);
                     break;
                 default:
                     if (byId.TryGetValue(cell.Id, out var game))

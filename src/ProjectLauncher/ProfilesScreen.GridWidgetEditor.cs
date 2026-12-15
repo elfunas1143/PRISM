@@ -36,6 +36,10 @@ public partial class ProfilesScreen
                 ? Math.Max(0, apps.ToList().FindIndex(app => $"app:{app.Id}" == currentTarget))
                 : musicTargets.FindIndex(target => target.Key == currentTarget);
         string? imagePath = null;
+        byte[]? imageBytes = null;
+        GridWidgetMedia? imagePreview = null;
+        string imageFormats = T("PNG, JPEG (JPG, JPE, JFIF), WebP, BMP, GIF, SVG o TGA de hasta 20 MB.",
+            "PNG, JPEG (JPG, JPE, JFIF), WebP, BMP, GIF, SVG or TGA up to 20 MB.");
         int packageIndex = -1;
 
         var columns = new HBoxContainer { Name = "GridWidgetColumns", SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -110,7 +114,11 @@ public partial class ProfilesScreen
                         : T("Añade antes música desde el menú universal → Música.", "Add music first from the universal menu → Music.");
                     return;
                 }
-                string? media = fromPackage ? placeable[packageIndex].Media : kind == GridWidgetKind.Image ? imagePath : null;
+                if (imagePath is not null && imagePreview is null)
+                    return;
+                string? media = fromPackage ? placeable[packageIndex].Media
+                    : imagePath is not null && imageBytes is not null ? _database.GridMedia.ImportBytes(imageBytes, System.IO.Path.GetExtension(imagePath))
+                    : null;
                 if (existing is null && kind == GridWidgetKind.Image && media is null)
                 {
                     status.Text = T("Elige primero una imagen o un GIF.", "Choose an image or a GIF first.");
@@ -135,7 +143,7 @@ public partial class ProfilesScreen
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
             {
                 status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
-                    : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
+                    : T("No se pudo guardar la imagen.", "The image could not be saved.");
             }
         };
 
@@ -144,7 +152,28 @@ public partial class ProfilesScreen
             if (!IsInstanceValid(settings))
                 return;
             imagePath = path;
+            imageBytes = null;
+            imagePreview = null;
             status.Text = "";
+            try
+            {
+                string extension = System.IO.Path.GetExtension(path).ToLowerInvariant();
+                if (!GridMedia.Extensions.Contains(extension))
+                    throw new InvalidDataException();
+                using var file = File.OpenRead(path);
+                if (file.Length is 0 or > GridMedia.SizeLimit)
+                    throw new InvalidDataException();
+                var bytes = new byte[(int)file.Length];
+                file.ReadExactly(bytes);
+                imagePreview = DecodeGridMedia(bytes, extension, profile.Settings.Display.ReduceMotion, widgetQuality: true)
+                    ?? throw new InvalidDataException();
+                imageBytes = bytes;
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or OverflowException)
+            {
+                status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
+                    : T("No se pudo abrir la imagen. ", "The image could not be opened. ") + imageFormats;
+            }
             Build("GridWidgetBrowse");
         };
         dialog.PopupHide += () => _gridWidgetEditorFile = null;
@@ -212,6 +241,9 @@ public partial class ProfilesScreen
                     packageIndex = picked.Package;
                     targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
                     imagePath = null;
+                    imageBytes = null;
+                    imagePreview = null;
+                    status.Text = "";
                     size = GridWidget.Sizes(kind)[0];
                     _gridSounds?.Play(GridSounds.Cue.Move);
                     Build(button.Name);
@@ -256,10 +288,10 @@ public partial class ProfilesScreen
                 row.AddChild(GridOptionHeading(T("Imagen o GIF", "Image or GIF"),
                     imagePath is { } chosenPath ? System.IO.Path.GetFileName(chosenPath)
                         : existing is not null ? T("Se conserva la actual si no eliges otra.", "The current one is kept unless you choose another.")
-                        : T("PNG, JPEG, WebP, BMP o GIF de hasta 20 MB.", "PNG, JPEG, WebP, BMP or GIF up to 20 MB.")));
+                        : imageFormats));
                 var browse = new Button { Name = "GridWidgetBrowse", Text = T("Explorar…", "Browse…"), SizeFlagsVertical = SizeFlags.ShrinkCenter };
                 browse.Pressed += () => ShowFileBrowser("GridWidgetImageBrowser", T("Elegir una imagen o un GIF", "Choose an image or a GIF"), browse,
-                    FileBrowserMode.OpenFile, [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"], null, null, path => _gridWidgetEditorFile?.Invoke(path));
+                    FileBrowserMode.OpenFile, GridMedia.Extensions, null, null, path => _gridWidgetEditorFile?.Invoke(path));
                 row.AddChild(browse);
                 imageCard.AddChild(row);
                 rows.Add([browse]);
@@ -301,13 +333,14 @@ public partial class ProfilesScreen
             };
             var widget = new GridWidget(existing?.Id ?? 0, kind, packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Media, size.Item1, size.Item2, target);
             tile.Bind(0, 0, GridTileKind.Widget, widget.Id, WidgetName(kind));
-            var media = new Dictionary<long, (Texture2D[] Frames, float[] Delays)?>();
-            if (kind == GridWidgetKind.Image && imagePath is not null)
-                media[widget.Id] = LoadMediaFile(imagePath, profile.Settings.Display.ReduceMotion);
-            BindWidgetTile(tile, widget, profile, media);
-            if (kind == GridWidgetKind.Image && imagePath is null && widget.Media is null)
+            var media = new Dictionary<long, GridWidgetMedia?>();
+            if (imagePreview is not null)
+                media[widget.Id] = imagePreview;
+            BindWidgetTile(tile, widget, profile, appearance, media);
+            if (kind == GridWidgetKind.Image && tile.Picture is null)
             {
-                tile.Lines = [T("Imagen o GIF", "Image or GIF"), T("Elige un archivo", "Choose a file")];
+                tile.Lines = [T("Imagen o GIF", "Image or GIF"), imagePath is null
+                    ? T("Elige un archivo", "Choose a file") : T("Imagen no disponible", "Image unavailable")];
                 tile.Ink = GridKit.Ink;
             }
             sizeCaption.Text = T($"{size.Item1} × {size.Item2} casillas", $"{size.Item1} × {size.Item2} cells");

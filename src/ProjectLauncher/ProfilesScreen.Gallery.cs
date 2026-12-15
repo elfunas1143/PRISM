@@ -101,6 +101,55 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-widget-images-only"))
+            {
+                string data = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;
+                string svg = Path.Combine(data, "Órbitas.svg");
+                string jpeg = Path.Combine(data, "Órbitas.jpeg");
+                File.WriteAllText(svg, """
+                    <svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+                      <ellipse cx="480" cy="270" rx="410" ry="128" fill="none" stroke="#42bddb" stroke-width="9" transform="rotate(-21 480 270)"/>
+                      <ellipse cx="480" cy="270" rx="350" ry="112" fill="none" stroke="#8065d3" stroke-width="6" transform="rotate(26 480 270)"/>
+                      <circle cx="480" cy="270" r="140" fill="#1c3462"/>
+                      <path d="M349 225 Q480 329 611 225 M349 315 Q480 414 610 315" fill="none" stroke="#41d7e8" stroke-width="14"/>
+                      <circle cx="750" cy="121" r="28" fill="#ffad74"/>
+                      <circle cx="200" cy="162" r="14" fill="#f6bc61"/>
+                    </svg>
+                    """);
+                using var transparent = new Image();
+                using var opaque = Image.CreateEmpty(1920, 1080, false, Image.Format.Rgba8);
+                if (transparent.LoadSvgFromString(File.ReadAllText(svg), 2f) != Error.Ok)
+                    throw new InvalidOperationException("The widget image fixture could not be rasterized.");
+                opaque.Fill(new Color("151e38"));
+                opaque.BlendRect(transparent, new Rect2I(Vector2I.Zero, opaque.GetSize()), Vector2I.Zero);
+                if (opaque.SaveJpg(jpeg, 0.95f) != Error.Ok)
+                    throw new InvalidOperationException("The JPEG widget fixture could not be saved.");
+
+                Look(_ => GridAppearance.Default with { Background = GridBackgroundKind.Gradient, Color = "e0efff", Color2 = "e9d8ff" });
+                Show("");
+                await Settle(8);
+                ShowGridWidgetEditor(profile, null, _gridSurface, [], null, _ => { });
+                var editor = _windowLayer.Active ?? throw new InvalidOperationException("The Grid widget editor did not open.");
+                ((Button)editor.FindChild("GridWidgetKindImage", true, false)).EmitSignal(BaseButton.SignalName.Pressed);
+                ((GridStepper)editor.FindChild("GridWidgetSize", true, false)).Choose(GridWidget.Sizes(GridWidgetKind.Image).Count - 1);
+                var tile = FindChildrenIn<GridTile>(editor).Single();
+                _gridWidgetEditorFile?.Invoke(jpeg);
+                await Shot("widget-jpeg", () =>
+                {
+                    if (tile.Picture?.GetWidth() != 1920 || tile.PictureOverFill)
+                        throw new InvalidOperationException("The editor did not show the full-resolution JPEG preview.");
+                });
+                _gridWidgetEditorFile?.Invoke(svg);
+                await Shot("widget-transparente", () =>
+                {
+                    if (tile.Picture?.GetWidth() != 2048 || !tile.PictureOverFill)
+                        throw new InvalidOperationException("The editor did not show the transparent SVG over the Grid fill.");
+                });
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-editing-changes-only"))
             {
                 Look(look => look with { FolderOpen = GridFolderOpen.Window, Background = GridBackgroundKind.Gradient,
