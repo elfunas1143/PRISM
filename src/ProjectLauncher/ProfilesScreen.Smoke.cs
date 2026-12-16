@@ -1755,8 +1755,8 @@ public partial class ProfilesScreen
             InWindow<GridStepper>(resize, "GridTheme_variant").Choose(2);
             await Frame();
             Require(InWindow<GridStepper>(resize, "GridTheme_daypart").IsVisibleInTree()
-                && resize.FindChild("GridTheme_water", true, false) is null,
-                "the SEES calendar shows the time-of-day control without water effects");
+                && resize.FindChild("GridTheme_water", true, false) is null && resize.FindChild("GridTheme_auto", true, false) is null,
+                "the SEES calendar shows the time-of-day label option and only offers manual design selection");
             InWindow<GridStepper>(resize, "GridClockStyle").Choose((int)GridClockStyle.Vertical);
             await Frame();
             Require(resize.FindChild("GridClockSeconds", true, false) is null && resize.FindChild("GridClockTypeface", true, false) is GridStepper,
@@ -1842,6 +1842,7 @@ public partial class ProfilesScreen
             await Frame();
             Require(InWindow<GridStepper>(themeEditor, "GridTheme_variant").HasFocus()
                 && themeEditor.FindChild("GridTheme_numbers", true, false) is null
+                && themeEditor.FindChild("GridTheme_auto", true, false) is null
                 && InWindow<GridStepper>(themeEditor, "GridTheme_glow").IsVisibleInTree(),
                 "the analog save point keeps focus and exposes only its compatible choices");
             InWindow<GridStepper>(themeEditor, "GridTheme_glow").Choose(2);

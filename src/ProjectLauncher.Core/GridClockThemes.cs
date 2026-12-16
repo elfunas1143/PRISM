@@ -7,6 +7,12 @@ public enum GridClockTheme { DarkHour, Fog, Jewel }
 /// <summary>Decoration settings shared by the two editors, stored separately for each clock and theme.</summary>
 public sealed record GridClockThemes
 {
+    private static readonly HashSet<string> RetiredOptions =
+    [
+        "DarkHour.auto", "DarkHour.start", "DarkHour.end", "Fog.auto", "Fog.start", "Fog.end",
+        "Jewel.dayCharacters", "Jewel.outfit", "Jewel.expression"
+    ];
+
     public Dictionary<string, string> Values { get; init; } = new(StringComparer.Ordinal);
 
     public GridClockThemeOptions For(GridClockTheme theme) => new(this, theme);
@@ -18,7 +24,7 @@ public sealed record GridClockThemes
 
     internal GridClockThemes Normalized() => this with
     {
-        Values = Values?.Where(pair => pair.Key.Length <= 64 && pair.Value is { Length: <= 16 }).Take(128)
+        Values = Values?.Where(pair => !RetiredOptions.Contains(pair.Key) && pair.Key.Length <= 64 && pair.Value is { Length: <= 16 }).Take(128)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) ?? new(StringComparer.Ordinal)
     };
 }
@@ -26,20 +32,7 @@ public sealed record GridClockThemes
 public readonly record struct GridClockThemeOptions(GridClockThemes Store, GridClockTheme Theme)
 {
     public int Selected => Choice("variant", 0, 3);
-    public bool Scheduled => Theme != GridClockTheme.Jewel && Enabled("auto", false);
     public bool Radio => Theme == GridClockTheme.Fog && Enabled("radio", false);
-    public int Start => Choice("start", Theme == GridClockTheme.Fog ? 1320 : 0, 1439);
-    public int End => Choice("end", Theme == GridClockTheme.Fog ? 360 : 60, 1439);
-
-    public int Variant(DateTime now) => Scheduled && InPeriod(now) ? 1 : Selected;
-
-    public bool InPeriod(DateTime now)
-    {
-        int start = Start;
-        int end = End;
-        int minute = now.Hour * 60 + now.Minute;
-        return start != end && (start < end ? minute >= start && minute < end : minute >= start || minute < end);
-    }
 
     public bool Enabled(string key, bool fallback = true) => bool.TryParse(Value(key), out bool value) ? value : fallback;
     public int Choice(string key, int fallback, int maximum) => int.TryParse(Value(key), CultureInfo.InvariantCulture, out int value)

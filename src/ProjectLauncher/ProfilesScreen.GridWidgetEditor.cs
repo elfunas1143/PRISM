@@ -294,7 +294,7 @@ public partial class ProfilesScreen
                     (name, title, values, index, change) =>
                     {
                         var stepper = StepperRow(themeCard, name, title, null, values, index, change);
-                        stepper.Wraps = name.Contains("Time_", StringComparison.Ordinal) || name == "GridTheme_variant";
+                        stepper.Wraps = name == "GridTheme_variant";
                         rows.Add([stepper]);
                     },
                     (name, title, initial, change) => rows.Add([ColourRow(themeCard, name, title, initial, change)]),

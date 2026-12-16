@@ -235,11 +235,9 @@ public partial class ProfilesScreen
             if (OS.GetCmdlineUserArgs().Contains("--grid-clock-characters-only"))
             {
                 if (!GridClockCharacterArt.HasCompleteTransparentSet())
-                    throw new InvalidOperationException("The eight local clock illustrations need an alpha channel.");
-                if (GridClockCharacterArt.Biboo(2, false, true, true) != GridClockCharacterArt.Sleepy ||
-                    GridClockCharacterArt.Biboo(3, false, true, false) == GridClockCharacterArt.Sleepy ||
-                    GridClockCharacterArt.Pebble(0, false, false, false) == GridClockCharacterArt.Pebble(1, false, false, false))
-                    throw new InvalidOperationException("The day/night and independent Pebble cutouts did not resolve.");
+                    throw new InvalidOperationException("The five local clock illustrations need an alpha channel.");
+                if (GridClockCharacterArt.Pebble(0, false) == GridClockCharacterArt.Pebble(1, false))
+                    throw new InvalidOperationException("The independent Pebble cutouts did not resolve.");
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
                 var widgets = new List<long>();
                 for (int index = 0; index < 4; index++)
@@ -267,6 +265,9 @@ public partial class ProfilesScreen
                     var illustrated = layouts.Widgets(profile.Id).Single(widget => widget.Id == id);
                     ShowGridWidgetEditor(profile, illustrated, _gridSurface, layouts.Arrange(profile.Id, []), null, _ => { });
                     var editor = _windowLayer.Active ?? throw new InvalidOperationException("The clock editor did not open.");
+                    if (new[] { "GridTheme_dayCharacters", "GridTheme_outfit", "GridTheme_expression" }
+                        .Any(name => editor.FindChild(name, true, false) is not null))
+                        throw new InvalidOperationException("The editor still shows retired Biboo controls.");
                     var sizes = (GridStepper)editor.FindChild("GridWidgetSize", true, false);
                     for (int index = 0; index < GridWidget.Sizes(illustrated.Kind).Count; index++)
                     {

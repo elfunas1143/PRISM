@@ -49,7 +49,6 @@ public partial class ProfilesScreen
                     Toggle("water", T("Partículas y efectos acuáticos", "Particles and water effects"));
                 if (!analog && design == 2)
                     Toggle("daypart", T("Mostrar momento del día", "Show time of day"));
-                Schedule(T("Hora oscura automática", "Automatic Dark Hour"), allowManual: design == 1);
                 break;
             case GridClockTheme.Fog:
                 if (analog)
@@ -75,7 +74,6 @@ public partial class ProfilesScreen
                 }
                 if (design == 3)
                     Choice("glow", T("Resplandor rojo", "Red glow"), 1, levels);
-                Schedule(T("Otro Mundo por la noche", "Otherworld at night"));
                 Toggle("radio", T("Estática de radio", "Radio static"), false);
                 break;
             case GridClockTheme.Jewel:
@@ -95,14 +93,7 @@ public partial class ProfilesScreen
                 Toggle("sparkles", T("Destellos de cristal", "Crystal sparkles"));
                 Choice("glow", T("Intensidad del resplandor", "Glow intensity"), 1, levels);
                 if (design is 1 or 2)
-                {
                     Toggle("characters", T("Animar personajes", "Animate characters"));
-                    Toggle("dayCharacters", T("Comportamiento según la hora", "Time-dependent behaviour"));
-                    Choice("outfit", T("Paleta del atuendo", "Outfit palette"), 0, [T("Original", "Original"), "Idol"]);
-                }
-                if (design == 1)
-                    Choice("expression", T("Expresión de Bijou", "Bijou expression"), 0,
-                        [T("Chibi", "Chibi"), T("Simplificada", "Simplified"), T("Alegre", "Joyful"), T("Soñolienta", "Sleepy")]);
                 if (design == 2)
                 {
                     Choice("pebbles", T("Cantidad de Pebbles", "Pebble count"), analog ? 0 : 2,
@@ -111,29 +102,6 @@ public partial class ProfilesScreen
                         Toggle("reactions", T("Reacción al paso de las manecillas", "React to passing hands"));
                 }
                 break;
-        }
-
-        void Schedule(string label, bool allowManual = false)
-        {
-            Toggle("auto", label, false, rebuild: true);
-            if (options.Scheduled || allowManual)
-            {
-                Time("start", T("Inicio", "Start"), options.Start);
-                Time("end", T("Fin", "End"), options.End);
-            }
-        }
-
-        void Time(string key, string label, int at)
-        {
-            string name = "GridThemeTime_" + key;
-            int fallback = key == "start" ? (options.Theme == GridClockTheme.Fog ? 1320 : 0)
-                : (options.Theme == GridClockTheme.Fog ? 360 : 60);
-            step(name + "Hour", label + T(" · hora", " · hour"), TimeValues(24), at / 60,
-                hour => Set(hour * 60 + read().Choice(key, fallback, 1439) % 60));
-            step(name + "Minute", label + T(" · minuto", " · minute"), TimeValues(60), at % 60,
-                minute => Set(read().Choice(key, fallback, 1439) / 60 * 60 + minute));
-            void Set(int value) => change(read().Set(key, value.ToString(CultureInfo.InvariantCulture)), null);
-            static string[] TimeValues(int count) => Enumerable.Range(0, count).Select(value => value.ToString("00", CultureInfo.InvariantCulture)).ToArray();
         }
 
         void Choice(string key, string label, int fallback, string[] values, bool rebuild = false)

@@ -20,7 +20,7 @@ try {
     $process = Start-Process $exe -ArgumentList ('--headless --quit-after 120 --log-file "{0}" -- --engine-smoke --check-clock-art' -f $log) -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'El ejecutable no terminó la comprobación.' }
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_CLOCK_ART_OK' -Quiet)) {
-        throw 'El ejecutable exportado no pudo cargar los ocho PNG de los relojes.'
+        throw 'El ejecutable exportado no pudo cargar los cinco PNG de los relojes.'
     }
     if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_ENGINE_OK' -Quiet)) {
         throw 'El ejecutable exportado no pasó la comprobación.'

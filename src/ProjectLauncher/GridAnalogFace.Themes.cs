@@ -8,7 +8,7 @@ internal sealed partial class GridAnalogFace
 
     private void DrawTheme(Control face, Rect2 area, Font font, GridClockThemeOptions theme)
     {
-        int variant = preview ? theme.Selected : theme.Variant(_time);
+        int variant = theme.Selected;
         var art = new GridClockThemeArt(face, area, theme, _time, variant, reduceMotion, analogFace: true);
         art.Background(true);
         Rect2 dialArea = theme.Theme == GridClockTheme.Fog && variant == 3

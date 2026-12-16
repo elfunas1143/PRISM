@@ -4,13 +4,12 @@ Registro de origen y condiciones de los recursos de terceros de la XMB y la Cuad
 
 ## Ilustraciones locales de Biboo Clock y Pebble Clock
 
-El launcher de desarrollo lee los recortes PNG de `build/personal-clock-art`. El empaquetado personal copia los ocho archivos a `personal-clock-art` junto al ejecutable del portable. El instalador conserva esa carpeta. Los recortes quedan fuera de Git y las imágenes conservan la autoría de sus respectivos creadores.
+El launcher de desarrollo lee los recortes PNG de `build/personal-clock-art`. El empaquetado personal copia los cinco archivos a `personal-clock-art` junto al ejecutable del portable. El instalador conserva esa carpeta. Los recortes quedan fuera de Git y las imágenes conservan la autoría de sus respectivos creadores.
 
 - `biboo-chibi.png` procede de la imagen pública de [TheCatrizable en DeviantArt](https://www.deviantart.com/thecatrizable/art/Chibi-Hololive-Advent-Koseki-bijou-1122346773).
-- `biboo-sleep.png` procede de la [ilustración soñolienta indicada en X](https://pbs.twimg.com/media/GLBbOSobsAAdctt.jpg).
-- `biboo-joy.png`, `pebble-party-a.png` y `pebble-party-b.png` proceden de la [ilustración alegre indicada en Safebooru](https://safebooru.org/images/4619/ca4dcf04964b0e47151e50df12890f14c900781a.jpg).
+- `pebble-party-a.png` y `pebble-party-b.png` proceden de la [ilustración alegre indicada en Safebooru](https://safebooru.org/images/4619/ca4dcf04964b0e47151e50df12890f14c900781a.jpg).
 - `pebble-official.png` procede de la [imagen de producto de GeekJack](https://shop.geekjack.net/cdn/shop/files/COk7lQ94vaS84byt.jpg?v=1713135045).
-- `biboo-simple.png` y `pebble-simple.png` proceden de la [ilustración simplificada indicada en Safebooru](https://safebooru.org/images/4397/3a215efd18d6618f67fb53be6b2119096153e4cd.jpg).
+- `pebble-simple.png` procede de la [ilustración simplificada indicada en Safebooru](https://safebooru.org/images/4397/3a215efd18d6618f67fb53be6b2119096153e4cd.jpg).
 
 ## 1. Logotipos originales de las plataformas
 

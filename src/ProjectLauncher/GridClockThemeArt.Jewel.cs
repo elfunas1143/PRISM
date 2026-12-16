@@ -99,29 +99,17 @@ internal sealed partial class GridClockThemeArt
 
     public void Bijou(Vector2 at, float size)
     {
-        int expression = options.Choice("expression", 0, 3);
-        bool day = options.Enabled("dayCharacters");
-        bool moving = options.Enabled("characters") && _motion > 0;
-        bool idol = options.Choice("outfit", 0, 1) == 1;
-        if (day && DayPart == 1 && moving && Mathf.Sin(_motion * 0.43f) > 0.84f)
-            expression = 2;
-        if (moving)
-            at.Y += Mathf.Sin(_motion * (day && DayPart < 2 ? 1.35f : 2.85f)) * 0.015f;
-        string art = GridClockCharacterArt.Biboo(expression, idol, day, DayPart == 0);
-        Character(art, at, new Vector2(1.24f, 1.40f) * size);
-        if (day && DayPart == 0)
-            Glint(at + new Vector2(size * _side / area.Size.X * 0.58f, -size * _side / area.Size.Y * 0.44f),
-                size * 0.12f, new Color("fff7fd"));
+        if (options.Enabled("characters"))
+            at.Y += Mathf.Sin(_motion * 2.85f) * 0.015f;
+        Character(GridClockCharacterArt.Chibi, at, new Vector2(1.24f, 1.40f) * size);
     }
 
     public void Pebble(Vector2 at, float size, int index, bool reaction = false)
     {
         bool moving = options.Enabled("characters") && _motion > 0;
-        bool sleep = options.Enabled("dayCharacters") && DayPart == 0;
-        bool idol = options.Choice("outfit", 0, 1) == 1;
         if (moving)
             at.Y -= (reaction ? 0.06f : 0.010f) * Mathf.Abs(Mathf.Sin(_motion * (reaction ? 6.5f : 2.8f) + index));
-        Character(GridClockCharacterArt.Pebble(index, idol, sleep, reaction), at, new Vector2(1.18f, 1.0f) * size);
+        Character(GridClockCharacterArt.Pebble(index, reaction), at, new Vector2(1.18f, 1.0f) * size);
     }
 
     private void Character(string name, Vector2 at, Vector2 size)

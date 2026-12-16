@@ -3,7 +3,7 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>The live face shared by a placed clock and the widget editor.</summary>
-internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool reduceMotion, bool preview = false)
+internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool reduceMotion)
 {
     private static readonly int[] Segments = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
     private static readonly Color LedGreen = new("65ff67");
@@ -40,9 +40,8 @@ internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool
             if (digital.Theme is { } theme)
             {
                 var options = digital.Themes.For(theme);
-                int variant = preview ? options.Selected : options.Variant(now);
                 long frame = now.Ticks / (TimeSpan.TicksPerSecond / 24);
-                redraw |= frame != _themeFrame && GridClockThemeArt.IsAnimated(options, variant);
+                redraw |= frame != _themeFrame && GridClockThemeArt.IsAnimated(options, options.Selected);
                 _themeFrame = frame;
             }
         }
@@ -59,8 +58,7 @@ internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool
         if (digital.Theme is { } theme)
         {
             var options = digital.Themes.For(theme);
-            int variant = preview ? options.Selected : options.Variant(_time);
-            new GridClockThemeArt(face, area, options, _time, variant, reduceMotion).Digital(font, culture, digits, period);
+            new GridClockThemeArt(face, area, options, _time, options.Selected, reduceMotion).Digital(font, culture, digits, period);
             return;
         }
         bool light = digital.Style switch

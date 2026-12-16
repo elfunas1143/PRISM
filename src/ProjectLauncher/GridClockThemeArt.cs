@@ -129,8 +129,6 @@ internal sealed partial class GridClockThemeArt(Control face, Rect2 area, GridCl
             else
                 Label(font, date, x, dateY, width, 0.101f, ink);
         }
-        if (options.Theme == GridClockTheme.DarkHour && variant == 1 && options.InPeriod(now))
-            Label(font, spanish ? "HORA OSCURA" : "DARK HOUR", 0.5f, 0.82f, 0.78f, 0.09f, new Color("c1ea87"));
     }
 
     public void AnalogDate(Font font, CultureInfo culture, Color ink) =>

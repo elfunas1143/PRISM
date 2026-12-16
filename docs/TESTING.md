@@ -21,7 +21,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `Test.ps1 -NoController` | Solo las pruebas .NET. |
 | `Test.ps1` | Batería .NET completa (excepto `Category=Live`) y regresión sin ventana. |
 | `Test.ps1 -Desktop` | Además, regresión en ventana real y comprobación de Windows y WebView2 (`tools/WindowsProbe`). `-ControllerTimeoutMinutes` (30 por defecto) corta un bloqueo. |
-| `Package.ps1` | Exporta el portable a `build/portable-<hash>` y comprueba el arranque, el motor, la carga de los ocho PNG de los relojes y la regresión con mando sobre el propio ejecutable. |
+| `Package.ps1` | Exporta el portable a `build/portable-<hash>` y comprueba el arranque, el motor, la carga de los cinco PNG de los relojes y la regresión con mando sobre el propio ejecutable. |
 | `Installer.ps1` / `InstallerTest.ps1` | Compila el instalador y lo instala, actualiza y desinstala **de verdad** para el usuario. |
 | `YouTubeLive.ps1` | Música y vídeo contra YouTube real (contenido CC BY). |
 | `ProvidersLive.ps1 [-Filter X]` | Pruebas `Category=Live` contra Commons, MusicBrainz/CAA, LaunchBox (descarga ~110 MB), Bing y respuestas sin clave de SteamGridDB, Discogs y ScreenScraper. `-Filter MusicArtworkLiveTests`: arte musical real (MusicBrainz/CAA, iTunes, Deezer, TheAudioDB, álbum inexistente y claves incorrectas de Discogs y Fanart.tv); tarda varios minutos si MusicBrainz está saturado. |
@@ -34,7 +34,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -WidgetClocksOnly` | Dos capturas en ventana real, de los seis relojes digitales y el analógico, y del editor circular. Incluye ejemplos del digital predeterminado en 2 × 1 con y sin fecha y del tipográfico vertical en 12 horas. |
 | `GridGallery.ps1 -AnalogClocksOnly` | Dos capturas en ventana real, de los 16 diseños analógicos y del editor Glassmorphism. Comprueba el envío del tic-tac al bus de la interfaz al activarlo. |
 | `GridGallery.ps1 -ClockThemesOnly` | Tres capturas en ventana real de Hora oscura, Niebla y Joya preciosa en ambos tipos de reloj y del editor Linterna. Comprueba la activación de la estática y su pausa durante la suspensión del renderizado. |
-| `GridGallery.ps1 -ClockCharactersOnly` | Dos capturas en ventana real y comprobación de las ocho texturas transparentes de `build/personal-clock-art`, su selección horaria y el ajuste de la vista previa en cada tamaño del widget. |
+| `GridGallery.ps1 -ClockCharactersOnly` | Dos capturas en ventana real y comprobación de las cinco texturas transparentes de `build/personal-clock-art`, los controles de Biboo y el ajuste de la vista previa en cada tamaño del widget. |
 | `GridGallery.ps1 -TitleAndSelectionOnly` | Dos capturas en ventana real, del logo sin título duplicado y de Ajustes tras recorrer sus categorías. Reutiliza el arte local de la galería. |
 | `GridGallery.ps1 -PresentationRowOnly` | Captura en ventana real del logotipo junto a la fila de datos y tráiler, con la caja girando debajo del reloj. |
 | `GridGallery.ps1 -CaseOptionOnly` | Captura en ventana real del interruptor «Cajas 3D» desactivado y comprobación del cambio en vivo. |

@@ -3,7 +3,7 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>Live drawing state for one analog widget. All measurements are proportional to its dial.</summary>
-internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInfo culture, bool reduceMotion, Action? tick, bool preview = false)
+internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInfo culture, bool reduceMotion, Action? tick)
 {
     private static readonly string[] Roman = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
     private static readonly string[] Metals = ["ddae58", "c1d1da", "c6805e", "dc9d99"];
@@ -51,8 +51,8 @@ internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInf
         _ => options.Theme is { } theme && AnimatedTheme(options.Themes.For(theme))
     });
 
-    private bool AnimatedTheme(GridClockThemeOptions theme) =>
-        GridClockThemeArt.IsAnimated(theme, preview ? theme.Selected : theme.Variant(_time), analog: true);
+    private static bool AnimatedTheme(GridClockThemeOptions theme) =>
+        GridClockThemeArt.IsAnimated(theme, theme.Selected, analog: true);
 
     public void Draw(Control face, Rect2 area, Font font)
     {
