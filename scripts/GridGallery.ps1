@@ -8,6 +8,7 @@ param(
     [switch]$WidgetSelectionOnly,
     [switch]$TitleAndSelectionOnly,
     [switch]$PresentationRowOnly,
+    [switch]$CaseOptionOnly,
     [switch]$WidgetPlacementOnly,
     [switch]$PanelAndScrollingOnly,
     [switch]$LibraryVisibilityOnly
@@ -37,7 +38,7 @@ $games = [ordered]@{
 }
 $files = @{ 'header.jpg' = 'header.jpg'; 'library_hero.jpg' = 'hero.jpg'; 'logo.png' = 'logo.png'; 'library_600x900.jpg' = 'capsule.jpg' }
 $ProgressPreference = 'SilentlyContinue'
-$artIds = if (!$WidgetImagesOnly -and !$WidgetSelectionOnly -and !$TitleAndSelectionOnly -and !$PresentationRowOnly) { $games.Keys }
+$artIds = if (!$WidgetImagesOnly -and !$WidgetSelectionOnly -and !$TitleAndSelectionOnly -and !$PresentationRowOnly -and !$CaseOptionOnly) { $games.Keys }
 foreach ($id in $artIds) {
     $folder = Join-Path $art $id
     New-Item -ItemType Directory -Force $folder | Out-Null
@@ -65,6 +66,7 @@ try {
     if ($WidgetSelectionOnly) { $arguments += '--grid-widget-selection-only' }
     if ($TitleAndSelectionOnly) { $arguments += '--grid-title-and-selection-only' }
     if ($PresentationRowOnly) { $arguments += '--grid-presentation-row-only' }
+    if ($CaseOptionOnly) { $arguments += '--grid-case-option-only' }
     if ($WidgetPlacementOnly) { $arguments += '--grid-widget-placement-only' }
     if ($PanelAndScrollingOnly) { $arguments += '--grid-panel-and-scrolling-only' }
     if ($LibraryVisibilityOnly) { $arguments += '--grid-library-visibility-only' }

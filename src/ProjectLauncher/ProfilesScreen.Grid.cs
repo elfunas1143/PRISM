@@ -178,7 +178,7 @@ public partial class ProfilesScreen
         foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
             trailerButton.AddThemeColorOverride(colour, Colors.White);
         metadataRow.AddChild(trailerButton);
-        var caseView = presentationShown && !preview && profile is not null
+        var caseView = presentationShown && appearance.ShowCases && !preview && profile is not null
             ? new PresentationTurntable("GridCase") { FocusMode = FocusModeEnum.None }
             : null;
         if (caseView is not null)

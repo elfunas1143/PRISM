@@ -1088,8 +1088,18 @@ public partial class ProfilesScreen
             dialog = await OpenGridPanel();
             PickOption(dialog, "GridDistribution", (int)GridDistribution.Full);
             Require(!FindChildrenIn<GridStepper>(dialog).Any(item => item.Name == "GridEditHeight" && item.IsVisibleInTree()), "the height is hidden with the full grid");
+            Require(!FindChildrenIn<CheckButton>(dialog).Any(item => item.Name == "GridEditShowCases" && item.IsVisibleInTree()), "the case option is hidden with the full grid");
             PickOption(dialog, "GridDistribution", (int)GridDistribution.Presentation);
             Require(FindChildrenIn<GridStepper>(dialog).Any(item => item.Name == "GridEditHeight" && item.IsVisibleInTree()), "and shown with the presentation");
+            var cases = InWindow<CheckButton>(dialog, "GridEditShowCases");
+            Require(cases.ButtonPressed, "the 3D case option is on by default");
+            await Until(() => _interfaceBrowser?.FindChild("GridCasePresentation", true, false) is not null, "the presentation creates the 3D stage");
+            await Frame(); // Let the rebuilt layout card finish restoring focus before moving to the toggle.
+            cases.GrabFocus();
+            Require(cases.HasFocus(), "the 3D case option can receive controller focus");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => !_database.Collections.GetGridPreferences(profile.Id).Appearance.ShowCases
+                && _interfaceBrowser?.FindChild("GridCasePresentation", true, false) is null, "turning off 3D cases removes the stage from the live preview");
             await Frame();
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "Cancel").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);

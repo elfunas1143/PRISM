@@ -33,6 +33,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -WidgetImagesOnly` | Dos capturas en ventana real, de la vista previa de un JPEG de 1920 píxeles y de un SVG transparente. Genera ambos archivos localmente. |
 | `GridGallery.ps1 -TitleAndSelectionOnly` | Dos capturas en ventana real, del logo sin título duplicado y de Ajustes tras recorrer sus categorías. Reutiliza el arte local de la galería. |
 | `GridGallery.ps1 -PresentationRowOnly` | Captura en ventana real del logotipo junto a la fila de datos y tráiler, con la caja girando debajo del reloj. |
+| `GridGallery.ps1 -CaseOptionOnly` | Captura en ventana real del interruptor «Cajas 3D» desactivado y comprobación del cambio en vivo. |
 | `GridGallery.ps1 -WidgetSelectionOnly` | Captura en ventana real de un widget seleccionado sin texto en la presentación. |
 | `GridGallery.ps1 -WidgetPlacementOnly` | Dos capturas en ventana real, del indicador de edición con mando y de un widget grande levantado en la página siguiente. |
 | `GridGallery.ps1 -PanelAndScrollingOnly` | Dos capturas en ventana real, del panel de edición en la esquina superior derecha y de los iconos completos al desplazar la Cuadrícula. |

@@ -276,6 +276,9 @@ public partial class ProfilesScreen
                         rows.Add([Stepper("GridEditHeight", T("Altura de la presentación", "Presentation height"), null,
                             heights.Select(value => $"{value} %").ToArray(), Math.Max(0, at),
                             index => Appearance(look => look with { PresentationHeight = heights[index] }))]);
+                        rows.Add([Toggle(Card("GridEditShowCasesCard"), "GridEditShowCases", T("Cajas 3D", "3D cases"),
+                            T("Muestra el modelo del juego debajo del reloj.", "Show the game's model below the clock."),
+                            a.ShowCases, on => Appearance(look => look with { ShowCases = on }))]);
                     }
                     var sizes = GridTileSizes.Ordered;
                     rows.Add([Stepper("GridEditTileSize", T("Tamaño de los iconos", "Icon size"), null, ["XS", "S", "M", "L", "XL"],

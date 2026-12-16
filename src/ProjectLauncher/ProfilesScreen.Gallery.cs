@@ -101,6 +101,28 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-case-option-only"))
+            {
+                Show("Hollow Knight");
+                await Settle(8);
+                if (_interfaceBrowser?.FindChild("GridCasePresentation", true, false) is not PresentationTurntable { Visible: true })
+                    throw new InvalidOperationException("The Grid case must appear with the default settings.");
+                FrontInterface()?.EditInterface?.Invoke(null);
+                var panel = _windowLayer.Active ?? throw new InvalidOperationException("The Grid edit panel did not open.");
+                var toggle = (CheckButton)panel.FindChild("GridEditShowCases", true, false);
+                toggle.GrabFocus();
+                toggle.ButtonPressed = false;
+                await Shot("cajas-3d-desactivadas", () =>
+                {
+                    if (toggle.ButtonPressed || !_windowLayer.Active!.Visible
+                        || _interfaceBrowser?.FindChild("GridCasePresentation", true, false) is not null)
+                        throw new InvalidOperationException("Disabling 3D cases must remove the stage from the live preview.");
+                });
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-presentation-row-only"))
             {
                 const string game = "Hogwarts Legacy";

@@ -100,7 +100,7 @@ public sealed class GridRedesignTests : IDisposable
         {
             Distribution = GridDistribution.Full, PresentationHeight = 90, Background = GridBackgroundKind.Gradient, Color = "#ABCDEF",
             Color2 = "nope", ImageMode = GridBackgroundImage.Custom, BackgroundImage = "../escape.png", IconStyle = GridIconStyle.Logo,
-            FolderOpen = GridFolderOpen.FullScreen, Sounds = false, Dots = false
+            FolderOpen = GridFolderOpen.FullScreen, Sounds = false, Dots = false, ShowCases = false
         };
         foreach (var size in GridTileSizes.Ordered)
         {
@@ -110,6 +110,8 @@ public sealed class GridRedesignTests : IDisposable
         var saved = database.Collections.GetGridPreferences(profile).Appearance;
         Assert.Equal(GridDistribution.Full, saved.Distribution);
         Assert.Equal(GridAppearance.MaximumPresentation, saved.PresentationHeight);
+        Assert.False(saved.ShowCases);
+        Assert.True(GridAppearance.FromJson("{\"PresentationHeight\":50}").ShowCases);
         // An image that is not a managed file is no image at all.
         Assert.Equal(("abcdef", "dfe6f1", GridBackgroundImage.None, null), (saved.Color, saved.Color2, saved.ImageMode, saved.BackgroundImage));
         Assert.Equal((GridIconStyle.Logo, GridFolderOpen.FullScreen, false, false), (saved.IconStyle, saved.FolderOpen, saved.Sounds, saved.Dots));

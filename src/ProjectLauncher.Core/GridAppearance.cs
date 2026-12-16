@@ -69,6 +69,7 @@ public sealed record GridAppearance
     public GridDistribution Distribution { get; init; } = GridDistribution.Presentation;
     /// <summary>Height of the presentation, as a percentage of the window.</summary>
     public int PresentationHeight { get; init; } = 44;
+    public bool ShowCases { get; init; } = true;
     public GridBackgroundKind Background { get; init; } = GridBackgroundKind.Theme;
     public string Color { get; init; } = "f3f5fa";
     public string Color2 { get; init; } = "dfe6f1";
