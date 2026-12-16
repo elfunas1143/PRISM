@@ -8,6 +8,7 @@ param(
     [switch]$WidgetClocksOnly,
     [switch]$AnalogClocksOnly,
     [switch]$ClockThemesOnly,
+    [switch]$ClockCharactersOnly,
     [switch]$WidgetSelectionOnly,
     [switch]$TitleAndSelectionOnly,
     [switch]$PresentationRowOnly,
@@ -41,7 +42,7 @@ $games = [ordered]@{
 }
 $files = @{ 'header.jpg' = 'header.jpg'; 'library_hero.jpg' = 'hero.jpg'; 'logo.png' = 'logo.png'; 'library_600x900.jpg' = 'capsule.jpg' }
 $ProgressPreference = 'SilentlyContinue'
-$artIds = if (!$WidgetImagesOnly -and !$WidgetClocksOnly -and !$AnalogClocksOnly -and !$ClockThemesOnly -and !$WidgetSelectionOnly -and !$TitleAndSelectionOnly -and !$PresentationRowOnly -and !$CaseOptionOnly) { $games.Keys }
+$artIds = if (!$WidgetImagesOnly -and !$WidgetClocksOnly -and !$AnalogClocksOnly -and !$ClockThemesOnly -and !$ClockCharactersOnly -and !$WidgetSelectionOnly -and !$TitleAndSelectionOnly -and !$PresentationRowOnly -and !$CaseOptionOnly) { $games.Keys }
 foreach ($id in $artIds) {
     $folder = Join-Path $art $id
     New-Item -ItemType Directory -Force $folder | Out-Null
@@ -69,6 +70,7 @@ try {
     if ($WidgetClocksOnly) { $arguments += '--grid-widget-clocks-only' }
     if ($AnalogClocksOnly) { $arguments += '--grid-analog-clocks-only' }
     if ($ClockThemesOnly) { $arguments += '--grid-clock-themes-only' }
+    if ($ClockCharactersOnly) { $arguments += '--grid-clock-characters-only' }
     if ($WidgetSelectionOnly) { $arguments += '--grid-widget-selection-only' }
     if ($TitleAndSelectionOnly) { $arguments += '--grid-title-and-selection-only' }
     if ($PresentationRowOnly) { $arguments += '--grid-presentation-row-only' }

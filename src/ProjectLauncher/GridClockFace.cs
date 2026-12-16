@@ -18,6 +18,7 @@ internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool
     public bool Default => digital.Style == GridClockStyle.Default;
     public bool HideDate => digital.HideDefaultDate;
     public bool Radio => digital.Theme is { } theme && digital.Themes.For(theme).Radio;
+    public bool CharacterArt => digital.Style == GridClockStyle.Jewel && digital.Themes.For(GridClockTheme.Jewel).Selected is 1 or 2;
     public string[] DefaultLines => HideDate ? [DisplayTime] : [_time.ToString("dddd d MMM", culture), DisplayTime];
     private string DisplayTime => digital.Use24Hour is null && !digital.HasSeconds
         ? _time.ToString("t", culture) : (digital.Digits(_time, culture) + " " + digital.Period(_time, culture)).TrimEnd();

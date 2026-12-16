@@ -115,6 +115,8 @@ public partial class GridTile : Control
     {
         _clock = clock;
         _clockRadio = clock.Radio ? radio : null;
+        if (clock.CharacterArt)
+            _face.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         if (clock.Default)
             Lines = clock.DefaultLines;
         SetProcess(true);
@@ -124,6 +126,8 @@ public partial class GridTile : Control
     {
         _analog = clock;
         _clockRadio = clock.Radio ? radio : null;
+        if (clock.CharacterArt)
+            _face.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         if (clock.Glass)
         {
             if (_glass is null)

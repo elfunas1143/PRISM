@@ -232,6 +232,63 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-clock-characters-only"))
+            {
+                foreach (string name in GridClockCharacterArt.Files)
+                {
+                    using var picture = GridClockCharacterArt.Texture(name)?.GetImage();
+                    if (picture is null || picture.IsEmpty() || picture.DetectAlpha() == Image.AlphaMode.None)
+                        throw new InvalidOperationException($"The local PNG needs an alpha channel: {name}.");
+                }
+                if (GridClockCharacterArt.Biboo(2, false, true, true) != GridClockCharacterArt.Sleepy ||
+                    GridClockCharacterArt.Biboo(3, false, true, false) == GridClockCharacterArt.Sleepy ||
+                    GridClockCharacterArt.Pebble(0, false, false, false) == GridClockCharacterArt.Pebble(1, false, false, false))
+                    throw new InvalidOperationException("The day/night and independent Pebble cutouts did not resolve.");
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
+                var widgets = new List<long>();
+                for (int index = 0; index < 4; index++)
+                {
+                    bool analog = index >= 2;
+                    var options = new GridClockThemes().For(GridClockTheme.Jewel).Set("variant", index % 2 == 0 ? "1" : "2");
+                    var slots = layouts.Arrange(profile.Id, []);
+                    long id = analog
+                        ? layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, arrangement: slots, slot: index,
+                            analog: new GridAnalogClock { Style = GridAnalogStyle.Jewel, Themes = options })
+                        : layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, arrangement: slots, slot: index,
+                            clock: new GridClock { Style = GridClockStyle.Jewel, Themes = options });
+                    widgets.Add(id);
+                }
+                Show("", slot: 0);
+                await Shot("biboo-y-pebbles", () =>
+                {
+                    if (_gridSurface is not { } surface ||
+                        widgets.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
+                        throw new InvalidOperationException("The illustrated digital and analog widgets are missing from the Grid.");
+                });
+                foreach (long id in new[] { widgets[0], widgets[2] })
+                {
+                    CloseAllWindows();
+                    var illustrated = layouts.Widgets(profile.Id).Single(widget => widget.Id == id);
+                    ShowGridWidgetEditor(profile, illustrated, _gridSurface, layouts.Arrange(profile.Id, []), null, _ => { });
+                    var editor = _windowLayer.Active ?? throw new InvalidOperationException("The clock editor did not open.");
+                    var sizes = (GridStepper)editor.FindChild("GridWidgetSize", true, false);
+                    for (int index = 0; index < GridWidget.Sizes(illustrated.Kind).Count; index++)
+                    {
+                        sizes.Choose(index);
+                        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                        var holder = (Control)editor.FindChild("GridWidgetPreview", true, false);
+                        var tile = FindChildrenIn<GridTile>(holder).Single();
+                        if (!holder.GetGlobalRect().Encloses(tile.GetGlobalRect()) || tile.Size.X <= 0 || tile.Size.Y <= 0)
+                            throw new InvalidOperationException("The illustrated clock preview exceeds the panel.");
+                    }
+                    if (illustrated.Kind == GridWidgetKind.AnalogClock)
+                        await Shot("biboo-analogico-editor");
+                }
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-clock-themes-only"))
             {
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);

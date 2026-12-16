@@ -102,7 +102,7 @@ public partial class ProfilesScreen
                 }
                 if (design == 1)
                     Choice("expression", T("Expresión de Bijou", "Bijou expression"), 0,
-                        [T("Sonrisa", "Smile"), T("Guiño", "Wink"), T("Sorpresa", "Surprise"), T("Relajada", "Relaxed")]);
+                        [T("Chibi", "Chibi"), T("Simplificada", "Simplified"), T("Alegre", "Joyful"), T("Soñolienta", "Sleepy")]);
                 if (design == 2)
                 {
                     Choice("pebbles", T("Cantidad de Pebbles", "Pebble count"), analog ? 0 : 2,

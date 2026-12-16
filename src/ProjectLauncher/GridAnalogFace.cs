@@ -17,6 +17,7 @@ internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInf
     public bool Glass => options.Style == GridAnalogStyle.Glass;
     public bool Transparent => Glass || options.Style == GridAnalogStyle.Holographic;
     public bool Radio => options.Theme is { } theme && options.Themes.For(theme).Radio;
+    public bool CharacterArt => options.Style == GridAnalogStyle.Jewel && options.Themes.For(GridClockTheme.Jewel).Selected is 1 or 2;
     public float Blur => options.Choice("blur", 2, 3) * 0.85f;
     public float GlassAlpha => 1 - options.Choice("opacity", 3, 5) * 0.2f;
     public Color GlassColour => Colour("face", "d8edff");
