@@ -312,7 +312,7 @@ public partial class ProfilesScreen
 
     /// <summary>Fills a widget tile: clock, last game, time played, picture, application or music shortcut.</summary>
     private void BindWidgetTile(GridTile tile, GridWidget widget, LauncherProfile profile, GridAppearance appearance,
-        Dictionary<long, GridWidgetMedia?> media)
+        Dictionary<long, GridWidgetMedia?> media, PopupPanel? preview = null)
     {
         int item = tile.Item;
         bool Current() => IsInstanceValid(tile) && tile.Item == item && tile.WidgetId == widget.Id;
@@ -329,7 +329,12 @@ public partial class ProfilesScreen
                 tile.SetClock(new GridClockFace(clock, PlayCulture(), profile.Settings.Display.ReduceMotion));
                 break;
             case GridWidgetKind.AnalogClock:
-                tile.SetClock(new GridClockFace(null, PlayCulture(), profile.Settings.Display.ReduceMotion));
+                var analog = widget.AnalogClock ?? new GridAnalogClock();
+                tile.SetAnalogClock(new GridAnalogFace(analog, PlayCulture(), profile.Settings.Display.ReduceMotion, () =>
+                {
+                    if (_windowLayer.Active == preview)
+                        _gridSounds?.PlayClock();
+                }));
                 break;
             case GridWidgetKind.PlayTime:
                 var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));

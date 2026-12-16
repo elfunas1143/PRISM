@@ -30,6 +30,7 @@ public partial class ProfilesScreen
 
         var kind = existing?.Kind ?? GridWidgetKind.Clock;
         var clock = existing?.Clock ?? new GridClock();
+        var analog = existing?.AnalogClock ?? new GridAnalogClock();
         var size = existing is null ? (1, 1) : (existing.Width, existing.Height);
         int targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
         if (existing?.Target is { } currentTarget)
@@ -129,12 +130,13 @@ public partial class ProfilesScreen
                 if (existing is null)
                 {
                     id = _database.GridLayouts.CreateWidget(profile.Id, kind, media, arrangement, cell, destination,
-                        clock: kind == GridWidgetKind.Clock ? clock : null);
+                        clock: kind == GridWidgetKind.Clock ? clock : null, analog: kind == GridWidgetKind.AnalogClock ? analog : null);
                 }
                 else
                 {
                     id = existing.Id;
-                    _database.GridLayouts.UpdateWidget(profile.Id, id, destination, media, clock: kind == GridWidgetKind.Clock ? clock : null);
+                    _database.GridLayouts.UpdateWidget(profile.Id, id, destination, media, clock: kind == GridWidgetKind.Clock ? clock : null,
+                        analog: kind == GridWidgetKind.AnalogClock ? analog : null);
                 }
                 if (GridWidget.Sizes(kind).Contains(size))
                     _database.GridLayouts.ResizeWidget(profile.Id, id, size.Item1, size.Item2);
@@ -258,6 +260,31 @@ public partial class ProfilesScreen
 
             if (kind == GridWidgetKind.Clock)
                 ClockOptions(rows);
+            if (kind == GridWidgetKind.AnalogClock)
+            {
+                var analogCard = Card("GridAnalogOptions");
+                AddGridAnalogOptions(() => analog,
+                    (name, title, values, index, change) =>
+                    {
+                        var stepper = StepperRow(analogCard, name, title, null, values, index, change);
+                        stepper.Wraps = name == "GridAnalogStyle" || name.StartsWith("GridAnalogTime", StringComparison.Ordinal);
+                        rows.Add([stepper]);
+                    },
+                    (name, title, initial, change) => rows.Add([ColourRow(analogCard, name, title, initial, change)]),
+                    updated =>
+                    {
+                        bool styleChanged = analog.Style != updated.Style;
+                        bool paletteChanged = analog.Style == GridAnalogStyle.Pixel && analog.Choice("palette", 0, 4) != updated.Choice("palette", 0, 4);
+                        bool deviceChanged = analog.Style == GridAnalogStyle.GameBoy && analog.Choice("design", 0, 4) != updated.Choice("design", 0, 4);
+                        analog = updated;
+                        if (styleChanged)
+                            Build("GridAnalogStyle");
+                        else if (paletteChanged || deviceChanged)
+                            Build(paletteChanged ? "GridAnalog_palette" : "GridAnalog_design");
+                        else
+                            Preview();
+                    });
+            }
 
             // What it shows: an application, an album or playlist, or an image of the user's.
             if (kind is GridWidgetKind.App or GridWidgetKind.Music)
@@ -381,30 +408,33 @@ public partial class ProfilesScreen
                 rows.Add([StepperRow(card, name, T("Fondo", "Background"), null, [T("Blanco", "White"), T("Negro", "Black")],
                     dark ? 1 : 0, index => Change(update(index == 1)))]);
 
-            void Colour(string name, string title, string initial, Func<string, GridClock> update)
+            void Colour(string name, string title, string initial, Func<string, GridClock> update) =>
+                rows.Add([ColourRow(card, name, title, initial, value => Change(update(value)))]);
+        }
+
+        GridSwatch ColourRow(VBoxContainer card, string name, string title, string initial, Action<string> change)
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 16);
+            row.AddChild(GridOptionHeading(title, null));
+            string selected = initial;
+            var swatch = new GridSwatch(name, new Color(selected), new Color(selected), "#" + selected.ToUpperInvariant())
             {
-                var row = new HBoxContainer();
-                row.AddThemeConstantOverride("separation", 16);
-                row.AddChild(GridOptionHeading(title, null));
-                string selected = initial;
-                var swatch = new GridSwatch(name, new Color(selected), new Color(selected), "#" + selected.ToUpperInvariant())
-                {
-                    AccessibilityName = title + " #" + selected.ToUpperInvariant(),
-                    CustomMinimumSize = new Vector2(126, 42),
-                    SizeFlagsVertical = SizeFlags.ShrinkCenter
-                };
-                swatch.Pressed += () => ShowGridColor(title, selected, swatch, value =>
-                {
-                    selected = value;
-                    swatch.SetColours(new Color(value), new Color(value));
-                    swatch.TooltipText = "#" + value.ToUpperInvariant();
-                    swatch.AccessibilityName = title + " " + swatch.TooltipText;
-                    Change(update(value));
-                });
-                row.AddChild(swatch);
-                card.AddChild(row);
-                rows.Add([swatch]);
-            }
+                AccessibilityName = title + " #" + selected.ToUpperInvariant(),
+                CustomMinimumSize = new Vector2(126, 42),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter
+            };
+            swatch.Pressed += () => ShowGridColor(title, selected, swatch, value =>
+            {
+                selected = value;
+                swatch.SetColours(new Color(value), new Color(value));
+                swatch.TooltipText = "#" + value.ToUpperInvariant();
+                swatch.AccessibilityName = title + " " + swatch.TooltipText;
+                change(value);
+            });
+            row.AddChild(swatch);
+            card.AddChild(row);
+            return swatch;
         }
 
         void Preview()
@@ -416,12 +446,12 @@ public partial class ProfilesScreen
                 _ => null
             };
             var widget = new GridWidget(existing?.Id ?? 0, kind, packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Media, size.Item1, size.Item2, target,
-                kind == GridWidgetKind.Clock ? clock : null);
+                kind == GridWidgetKind.Clock ? clock : null, kind == GridWidgetKind.AnalogClock ? analog : null);
             tile.Bind(0, 0, GridTileKind.Widget, widget.Id, WidgetName(kind));
             var media = new Dictionary<long, GridWidgetMedia?>();
             if (imagePreview is not null)
                 media[widget.Id] = imagePreview;
-            BindWidgetTile(tile, widget, profile, appearance, media);
+            BindWidgetTile(tile, widget, profile, appearance, media, preview: dialog);
             if (kind == GridWidgetKind.Image && tile.Picture is null)
             {
                 tile.Lines = [T("Imagen o GIF", "Image or GIF"), imagePath is null

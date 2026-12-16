@@ -5,7 +5,8 @@ Registro de origen y condiciones de los recursos de terceros que usa la XMB. **R
 ## 1. Logotipos originales de las plataformas
 
 - **Autorización:** el usuario autoriza expresamente los logotipos originales de las plataformas para su **instalación personal** y no quiere que se sustituyan por símbolos genéricos (R6, especificación 14).
-- **Origen:** Wikimedia Commons. El programa no incluye ningún logotipo. Se descargan solo cuando el usuario lo pide desde la XMB (Triángulo → «Logotipos de las categorías…» → «Descargar logotipos originales»), a sus datos (`shelf_logos`, almacén compartido con las placas del Librero).
+- **Origen de los logotipos de XMB y Librero:** Wikimedia Commons. Se descargan solo cuando el usuario lo pide desde la XMB (Triángulo → «Logotipos de las categorías…» → «Descargar logotipos originales»), a sus datos (`shelf_logos`, almacén compartido con las placas del Librero).
+- **Reloj PlayStation de la Cuadrícula:** incluye el pictograma monocromático de [Simple Icons 5.0.0](https://app.unpkg.com/simple-icons%405.0.0/files/icons/playstation.js) para la instalación personal. PlayStation es una marca de Sony Interactive Entertainment.
 - **Formato:** Commons dibuja el SVG original como PNG de 640 px (miniatura oficial). La XMB lo muestra en blanco, como los iconos de PS3, sin alterar su forma.
 - **Tabla:** `src/ProjectLauncher.Core/PlatformLogos.cs` (archivo de Commons, licencia indicada por Commons y alias de plataforma). Cada descarga registra en el registro técnico la página de origen.
 

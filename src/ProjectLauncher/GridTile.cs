@@ -12,6 +12,7 @@ public partial class GridTile : Control
 {
     private static readonly Dictionary<(int, int, int), ShaderMaterial> Masks = [];
     private static Shader? _mask;
+    private static Shader? _glassShader;
     private readonly Control _face = new() { Name = "Face", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Control _badges = new() { Name = "Badges", MouseFilter = MouseFilterEnum.Ignore };
     private Texture2D[] _frames = [];
@@ -19,6 +20,8 @@ public partial class GridTile : Control
     private int _frame;
     private double _elapsed;
     private GridClockFace? _clock;
+    private GridAnalogFace? _analog;
+    private ColorRect? _glass;
 
     public GridSurface? Surface { get; set; }
     /// <summary>The item index in the surface's plan, or -1 for an empty cell shown while editing.</summary>
@@ -73,7 +76,7 @@ public partial class GridTile : Control
         AddChild(_badges);
     }
 
-    public override void _Ready() => SetProcess(_frames.Length > 1 || _clock is not null);
+    public override void _Ready() => SetProcess(_frames.Length > 1 || _clock is not null || _analog is not null);
 
     /// <summary>Points the tile at an item; clears everything shown before, since tiles are reused.</summary>
     public void Bind(int item, int slot, GridTileKind kind, long id, string title)
@@ -99,6 +102,9 @@ public partial class GridTile : Control
         _frames = [];
         _delays = [];
         _clock = null;
+        _analog = null;
+        if (_glass is not null)
+            _glass.Hide();
         SetProcess(false);
         Refresh();
     }
@@ -109,6 +115,30 @@ public partial class GridTile : Control
         if (clock.Default)
             Lines = clock.DefaultLines;
         SetProcess(true);
+    }
+
+    internal void SetAnalogClock(GridAnalogFace clock)
+    {
+        _analog = clock;
+        if (clock.Glass)
+        {
+            if (_glass is null)
+            {
+                _glass = new ColorRect
+                {
+                    Name = "GridClockGlass", MouseFilter = MouseFilterEnum.Ignore,
+                    Material = new ShaderMaterial { Shader = GlassShader() }
+                };
+                AddChild(_glass);
+                MoveChild(_glass, 0);
+            }
+            var material = (ShaderMaterial)_glass.Material;
+            material.SetShaderParameter("tint", new Color(clock.GlassColour, clock.GlassAlpha));
+            material.SetShaderParameter("blur", clock.Blur);
+            _glass.Visible = clock.Blur > 0 || clock.GlassAlpha > 0;
+        }
+        SetProcess(true);
+        Refresh();
     }
 
     /// <summary>Shows an animation by swapping the picture with the timing of each frame.</summary>
@@ -140,6 +170,8 @@ public partial class GridTile : Control
 
     public override void _Process(double delta)
     {
+        if (_analog is { } analog && IsVisibleInTree() && analog.Tick())
+            _face.QueueRedraw();
         if (_clock is { } clock && IsVisibleInTree() && clock.Tick())
         {
             if (clock.Default)
@@ -166,9 +198,31 @@ public partial class GridTile : Control
         float frame = FrameWidth;
         _face.Position = new Vector2(frame, frame);
         _face.Size = (Size - new Vector2(frame, frame) * 2).Max(Vector2.One);
+        if (_glass is { Visible: true } glass)
+        {
+            float side = Mathf.Min(_face.Size.X, _face.Size.Y) * 0.92f;
+            glass.Size = new Vector2(side, side);
+            glass.Position = (Size - glass.Size) / 2;
+        }
         _badges.Size = Size;
         _face.Material = MaskFor(_face.Size, Mathf.Max(2, Radius - frame));
     }
+
+    private static Shader GlassShader() => _glassShader ??= new Shader
+    {
+        Code = """
+            shader_type canvas_item;
+            uniform sampler2D backdrop : hint_screen_texture, filter_linear_mipmap;
+            uniform vec4 tint : source_color;
+            uniform float blur;
+            void fragment() {
+                float d = length(UV - vec2(0.5));
+                float edge = 1.0 - smoothstep(0.489, 0.5, d);
+                vec3 background = textureLod(backdrop, SCREEN_UV, blur).rgb;
+                COLOR = vec4(mix(background, tint.rgb, tint.a), edge);
+            }
+            """
+    };
 
     /// <summary>One material per face size: all game icons of a layout share it.</summary>
     private static ShaderMaterial MaskFor(Vector2 size, float radius)
@@ -214,6 +268,8 @@ public partial class GridTile : Control
             DrawStyleBox(dash, rect.Grow(-4));
             return;
         }
+        if (_analog?.Transparent == true)
+            return;
         var shadow = new StyleBoxFlat
         {
             BgColor = Colors.White, ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : 10,
@@ -348,6 +404,11 @@ public partial class GridTile : Control
 
     private void DrawWidget(Rect2 area)
     {
+        if (_analog is { } analog)
+        {
+            analog.Draw(_face, area, Font ?? ThemeDB.FallbackFont);
+            return;
+        }
         if (_clock is { Default: false } clock)
         {
             clock.Draw(_face, area, Font ?? ThemeDB.FallbackFont);

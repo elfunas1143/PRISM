@@ -765,6 +765,9 @@ public sealed class LauncherDatabase
         CREATE INDEX grid_cells_game ON grid_cells(game_id);
         CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
         CREATE INDEX grid_cells_widget ON grid_cells(widget_id);
+        """,
+        """
+        ALTER TABLE grid_widgets ADD COLUMN analog_clock TEXT CHECK(analog_clock IS NULL OR kind = 7);
         """
     ];
 

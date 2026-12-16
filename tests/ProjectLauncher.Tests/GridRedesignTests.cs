@@ -286,6 +286,34 @@ public sealed class GridRedesignTests : IDisposable
     }
 
     [Fact]
+    public void AnalogClockKeepsTheOptionsOfEachStyleAndUsesLocalTransitions()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        var layouts = database.GridLayouts;
+        var classic = new GridAnalogClock { ShowSecondHand = false, Sweep = true, TickSound = true };
+        classic = classic.With("face", "bca807").With("rim", "false");
+        long widget = layouts.CreateWidget(profile, GridWidgetKind.AnalogClock, analog: classic);
+        var dayNight = (classic with { Style = GridAnalogStyle.DayNight }).With("night", "1380").With("dawn", "421");
+        layouts.UpdateWidget(profile, widget, null, null, analog: dayNight);
+
+        var saved = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile).Single().AnalogClock!;
+        Assert.Equal(GridAnalogStyle.DayNight, saved.Style);
+        Assert.False(saved.ShowSecondHand);
+        Assert.True(saved.Sweep);
+        Assert.True(saved.TickSound);
+        Assert.False(saved.SupportsDate);
+        Assert.True((saved with { Style = GridAnalogStyle.Elegant }).SupportsDate);
+        Assert.Equal("bca807", (saved with { Style = GridAnalogStyle.Classic }).Colour("face", "ffffff"));
+        Assert.False((saved with { Style = GridAnalogStyle.Classic }).Toggle("rim"));
+        Assert.Equal((3, 2, 1f), saved.Sky(new DateTime(2026, 12, 16, 0, 20, 0), true));
+        Assert.Equal((0, 3, 0.5f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), true));
+        Assert.Equal((0, 3, 1f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), false));
+        Assert.False(new GridAnalogClock().TickSound);
+        Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.Clock, analog: saved));
+    }
+
+    [Fact]
     public void PlacedLayoutAndIconsArePersisted()
     {
         var database = new LauncherDatabase(DatabasePath);

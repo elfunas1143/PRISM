@@ -232,6 +232,49 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-analog-clocks-only"))
+            {
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
+                var ids = new List<long>();
+                foreach (var style in Enum.GetValues<GridAnalogStyle>())
+                {
+                    var analogLook = new GridAnalogClock { Style = style, Sweep = true };
+                    if (style == GridAnalogStyle.Glass)
+                        analogLook = analogLook.With("opacity", "4").With("blur", "3");
+                    if (style == GridAnalogStyle.PlayStation)
+                        analogLook = analogLook.With("design", "2");
+                    ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: ids.Count,
+                        arrangement: layouts.Arrange(profile.Id, []), analog: analogLook));
+                }
+                Show("", slot: 0);
+                await Shot("relojes-analogicos", () =>
+                {
+                    if (_gridSurface is not { } surface ||
+                        ids.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
+                        throw new InvalidOperationException("The 16 analog styles did not all appear on the first page.");
+                });
+                var glass = layouts.Widgets(profile.Id).Single(widget => widget.AnalogClock?.Style == GridAnalogStyle.Glass);
+                ShowGridWidgetEditor(profile, glass, _gridSurface, layouts.Arrange(profile.Id, []), null, _ => { });
+                await Shot("reloj-analogico-editor", () =>
+                {
+                    if (_windowLayer.Active?.FindChild("GridAnalog_blur", true, false) is not GridStepper ||
+                        _windowLayer.Active.FindChild("GridClockGlass", true, false) is not ColorRect { Visible: true })
+                        throw new InvalidOperationException("The glass clock's blur preview did not appear.");
+                });
+                if (_windowLayer.Active?.FindChild("GridAnalogTick", true, false) is not GridStepper tick ||
+                    _gridSounds?.FindChild("GridClockTickPlayer", false, false) is not AudioStreamPlayer tickPlayer || tickPlayer.Stream is not null)
+                    throw new InvalidOperationException("The analog clock tick should start disabled.");
+                tick.Choose(1);
+                var tickWait = System.Diagnostics.Stopwatch.StartNew();
+                while (tickPlayer.Stream is null && tickWait.Elapsed.TotalSeconds < 3)
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (tickPlayer.Stream is not AudioStreamWav || tickPlayer.Bus != SoundPacks.Bus)
+                    throw new InvalidOperationException("The clock tick was not sent to the Interface audio bus.");
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-widget-clocks-only"))
             {
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);

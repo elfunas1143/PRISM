@@ -206,8 +206,11 @@ public partial class GridSounds : Node
 
     private readonly Dictionary<Cue, AudioStreamWav> _streams = [];
     private readonly AudioStreamPlayer[] _players = new AudioStreamPlayer[3];
+    private readonly AudioStreamPlayer _clockPlayer = new() { Name = "GridClockTickPlayer" };
+    private readonly AudioStreamWav[] _clockTones = [Tones([(870, 0.018)], 0.45), Tones([(690, 0.018)], 0.40)];
     private int _next;
     private ulong _lastMove;
+    private long _lastClockSecond = -1;
 
     public bool Enabled { get; set; } = true;
     public Cue? LastCue { get; private set; }
@@ -215,6 +218,7 @@ public partial class GridSounds : Node
     public GridSounds()
     {
         Name = "GridSounds";
+        AddChild(_clockPlayer);
         for (int index = 0; index < _players.Length; index++)
         {
             _players[index] = new AudioStreamPlayer { Name = $"GridSoundPlayer{index}", VolumeDb = -17 };
@@ -227,6 +231,17 @@ public partial class GridSounds : Node
         _streams[Cue.Open] = Tones([(784, 0.04), (1175, 0.04), (1568, 0.07)], 0.6);
         _streams[Cue.Launch] = Tones([(1047, 0.06), (1319, 0.06), (1568, 0.06), (2093, 0.16)], 0.7);
         _streams[Cue.Edge] = Tones([(330, 0.05)], 0.45);
+    }
+
+    public void PlayClock()
+    {
+        long second = DateTime.Now.Ticks / TimeSpan.TicksPerSecond;
+        if (!IsInsideTree() || second == _lastClockSecond)
+            return;
+        _lastClockSecond = second;
+        SoundPacks.Prepare(_clockPlayer, -18);
+        _clockPlayer.Stream = _clockTones[(int)(second % 2)];
+        _clockPlayer.Play();
     }
 
     public void Play(Cue cue)

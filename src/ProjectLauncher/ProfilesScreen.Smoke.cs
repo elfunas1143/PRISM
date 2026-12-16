@@ -1807,6 +1807,23 @@ public partial class ProfilesScreen
             await ShowWidget(analog.Id);
             Require(GridTiles().WidgetAt(GridTiles().FocusedSlot ?? -1) == analog.Id && GridTiles().AccessibilityName.Contains(WidgetName(analog.Kind)),
                 "the analog clock is a separate widget that can be added with the controller");
+            await GridOption("Editar widget", "Edit widget");
+            var analogEditor = Dialog("GridWidgetEditor");
+            InWindow<GridStepper>(analogEditor, "GridAnalogSecondHand").Choose(0);
+            InWindow<GridStepper>(analogEditor, "GridAnalogSweep").Choose(1);
+            InWindow<GridStepper>(analogEditor, "GridAnalogStyle").Choose((int)GridAnalogStyle.Elegant);
+            await Frame();
+            Require(InWindow<GridStepper>(analogEditor, "GridAnalogStyle").HasFocus()
+                && InWindow<GridStepper>(analogEditor, "GridAnalogDate").IsVisibleInTree(), "analog styles keep controller focus and expose a date only where supported");
+            InWindow<GridStepper>(analogEditor, "GridAnalogDate").Choose(0);
+            InWindow<GridStepper>(analogEditor, "GridAnalog_metal").Choose(2);
+            InWindow<GridStepper>(analogEditor, "GridAnalog_reflections").Choose(0);
+            InWindow<Button>(analogEditor, "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var savedAnalog = layouts.Widgets(profile.Id).Single(widget => widget.Id == analog.Id).AnalogClock;
+            Require(savedAnalog is { Style: GridAnalogStyle.Elegant, ShowSecondHand: false, Sweep: true, ShowDate: false, TickSound: false }
+                && savedAnalog.Choice("metal", 0, 3) == 2 && !savedAnalog.Toggle("reflections"),
+                "analog controller edits save the general and style-specific controls independently");
             layouts.DeleteWidget(profile.Id, analog.Id);
             var rejected = await AddWidget(GridWidgetKind.Image, corrupt);
             Require(IsInstanceValid(rejected) && rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0

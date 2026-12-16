@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-16)** La Cuadrícula ofrece reloj digital y analógico como widgets separados. Los relojes existentes conservan su sitio y el estilo original. El digital guarda seis estilos, formato, segundos y opciones propias por widget. El analógico tiene esfera clásica y tres agujas.
+- **Última tarea (2026-12-16)** El reloj analógico de la Cuadrícula ofrece 16 estilos con ajustes guardados por widget, segundero discreto o continuo, fecha en los estilos compatibles y tic-tac optativo. La migración conserva la posición de los relojes previos y aplica Clásico si faltan ajustes.
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar** Ninguno.
 - **Sin verificar:**
@@ -14,8 +14,8 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - Compilación de desarrollo correcta, 47/47 pruebas .NET de Cuadrícula, colecciones, Librero, perfiles, migración y respaldos. Pasaron la comprobación del motor y la regresión con mando simulado, incluida la creación del analógico y la edición del digital. Godot registró el aviso conocido `0xC0000409` al cerrar la regresión.
-  - `GridGallery.ps1 -WidgetClocksOnly` mostró los siete relojes y el editor circular en ventana real. Capturas en `build/screenshots/grid-clocks/`. El cambio final del dibujo de las tarjetas Flip se verificó en esa ventana.
+  - Compilación de desarrollo correcta, 48/48 pruebas .NET de Cuadrícula, colecciones, Librero, perfiles, migración y respaldos. Pasaron la comprobación del motor y el mando simulado con edición y persistencia del analógico. Godot registró el aviso conocido `0xC0000409` al cerrar la regresión.
+  - `GridGallery.ps1 -AnalogClocksOnly` mostró los 16 diseños, la vista previa de Glassmorphism y verificó que el tic-tac se envía al bus de la interfaz al activarlo. Capturas en `build/screenshots/grid-analog-clocks/`.
   - Portable aplazado por petición del usuario.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** Al reconstruir la Cuadrícula, Godot registró intentos de iniciar el temporizador de selección cuando ya estaba fuera del árbol. Por lectura del código, el panel escribe la vista previa en la base de datos antes de pulsar Guardar, por lo que un cierre forzado puede conservar cambios sin confirmar.

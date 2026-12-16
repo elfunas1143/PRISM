@@ -11,6 +11,7 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
     private static readonly Color FlipCard = new("414247");
     private static SystemFont? _serif;
     private static SystemFont? _mono;
+    internal static Font Monospace => _mono ??= new SystemFont { FontNames = ["Consolas", "Courier New"], FontWeight = 700 };
     private DateTime _time = DateTime.Now;
 
     public bool Default => digital?.Style == GridClockStyle.Default;
@@ -43,10 +44,7 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
         float side = Mathf.Min(area.Size.X, area.Size.Y);
         var center = area.GetCenter();
         if (digital is null)
-        {
-            DrawAnalog(face, area, font, side, center);
             return;
-        }
 
         string digits = digital.Digits(_time, culture);
         string period = digital.Period(_time, culture);
@@ -99,7 +97,7 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
                 Font type = digital.Typeface switch
                 {
                     GridClockTypeface.Serif => _serif ??= new SystemFont { FontNames = ["Georgia", "Times New Roman"], FontWeight = 700 },
-                    GridClockTypeface.Monospace => _mono ??= new SystemFont { FontNames = ["Consolas", "Courier New"], FontWeight = 700 },
+                    GridClockTypeface.Monospace => Monospace,
                     _ => font
                 };
                 Text(face, type, digits[..2], center - new Vector2(0, side * 0.23f), area.Size.X * 0.88f, side * 0.51f, ink);
@@ -182,37 +180,6 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
         Text(face, font, period, new Vector2(center.X, y + height + side * 0.105f), area.Size.X * 0.8f, side * 0.11f, LedGreen);
     }
 
-    private void DrawAnalog(Control face, Rect2 area, Font font, float side, Vector2 center)
-    {
-        Color ink = new("182438");
-        Color accent = new("267acc");
-        float radius = side * 0.43f;
-        face.DrawRect(area, new Color("e5edf8"));
-        face.DrawCircle(center, radius, new Color("b8c7dc"), antialiased: true);
-        face.DrawCircle(center, radius * 0.97f, Colors.White, antialiased: true);
-        for (int index = 0; index < 60; index++)
-        {
-            var direction = Direction(index / 60f);
-            bool hour = index % 5 == 0;
-            face.DrawLine(center + direction * radius * (hour ? 0.82f : 0.88f), center + direction * radius * 0.92f,
-                hour ? ink : new Color("8391a7"), Mathf.Max(1, radius * (hour ? 0.029f : 0.012f)), true);
-            if (hour)
-                Text(face, font, (index == 0 ? 12 : index / 5).ToString(CultureInfo.InvariantCulture), center + direction * radius * 0.70f,
-                    radius * 0.33f, radius * 0.22f, ink);
-        }
-        Hand((_time.Hour + _time.Minute / 60f) / 12, 0.48f, 0.061f, ink);
-        Hand((_time.Minute + _time.Second / 60f) / 60, 0.65f, 0.040f, ink);
-        Hand(_time.Second / 60f, 0.77f, 0.020f, accent);
-        face.DrawCircle(center, radius * 0.052f, accent, antialiased: true);
-
-        void Hand(float turn, float length, float width, Color color)
-        {
-            var direction = Direction(turn);
-            face.DrawLine(center - direction * radius * 0.08f, center + direction * radius * length, color, Mathf.Max(1, radius * width), true);
-        }
-        static Vector2 Direction(float turn) => Vector2.FromAngle(turn * Mathf.Tau - Mathf.Pi / 2);
-    }
-
     private static void DrawTime(Control face, Font font, string digits, string period, Vector2 center, float width, float size, Color ink)
     {
         if (period.Length > 0)
@@ -223,7 +190,7 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
         Text(face, font, digits, center, width, size, ink);
     }
 
-    private static void Text(Control face, Font font, string text, Vector2 center, float width, float height, Color ink)
+    internal static void Text(Control face, Font font, string text, Vector2 center, float width, float height, Color ink)
     {
         if (text.Length == 0)
             return;
