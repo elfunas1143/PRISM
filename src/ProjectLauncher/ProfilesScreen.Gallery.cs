@@ -232,6 +232,35 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-widget-clocks-only"))
+            {
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
+                var ids = new List<long>();
+                foreach (var style in Enum.GetValues<GridClockStyle>())
+                    ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: ids.Count, arrangement: Slots(),
+                        clock: new GridClock { Style = style, Use24Hour = true, ShowSeconds = style != GridClockStyle.Flip }));
+                ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: ids.Count, arrangement: Slots()));
+                Show("", slot: 0);
+                await Shot("relojes", () =>
+                {
+                    if (_gridSurface is not { } surface ||
+                        ids.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
+                        throw new InvalidOperationException("The clock widgets did not all appear on the first page.");
+                });
+                var circular = layouts.Widgets(profile.Id).Single(widget => widget.Clock?.Style == GridClockStyle.Circular);
+                ShowGridWidgetEditor(profile, circular, _gridSurface, Slots(), null, _ => { });
+                await Shot("reloj-circular-editor", () =>
+                {
+                    if (_windowLayer.Active?.FindChild("GridClockRingColor", true, false) is not GridSwatch)
+                        throw new InvalidOperationException("The circular clock's ring colour is missing from the editor.");
+                });
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+
+                IReadOnlyList<GridItem?> Slots() => layouts.Arrange(profile.Id, []);
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-editing-changes-only"))
             {
                 Look(look => look with { FolderOpen = GridFolderOpen.Window, Background = GridBackgroundKind.Gradient,

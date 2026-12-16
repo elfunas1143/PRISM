@@ -18,6 +18,7 @@ public partial class GridTile : Control
     private float[] _delays = [];
     private int _frame;
     private double _elapsed;
+    private GridClockFace? _clock;
 
     public GridSurface? Surface { get; set; }
     /// <summary>The item index in the surface's plan, or -1 for an empty cell shown while editing.</summary>
@@ -72,7 +73,7 @@ public partial class GridTile : Control
         AddChild(_badges);
     }
 
-    public override void _Ready() => SetProcess(_frames.Length > 1);
+    public override void _Ready() => SetProcess(_frames.Length > 1 || _clock is not null);
 
     /// <summary>Points the tile at an item; clears everything shown before, since tiles are reused.</summary>
     public void Bind(int item, int slot, GridTileKind kind, long id, string title)
@@ -97,8 +98,17 @@ public partial class GridTile : Control
         Ink = Colors.White;
         _frames = [];
         _delays = [];
+        _clock = null;
         SetProcess(false);
         Refresh();
+    }
+
+    internal void SetClock(GridClockFace clock)
+    {
+        _clock = clock;
+        if (clock.Default)
+            Lines = clock.DefaultLines;
+        SetProcess(true);
     }
 
     /// <summary>Shows an animation by swapping the picture with the timing of each frame.</summary>
@@ -130,6 +140,12 @@ public partial class GridTile : Control
 
     public override void _Process(double delta)
     {
+        if (_clock is { } clock && IsVisibleInTree() && clock.Tick())
+        {
+            if (clock.Default)
+                Lines = clock.DefaultLines;
+            _face.QueueRedraw();
+        }
         if (_frames.Length < 2)
             return;
         _elapsed += delta;
@@ -332,6 +348,11 @@ public partial class GridTile : Control
 
     private void DrawWidget(Rect2 area)
     {
+        if (_clock is { Default: false } clock)
+        {
+            clock.Draw(_face, area, Font ?? ThemeDB.FallbackFont);
+            return;
+        }
         if (Picture is not null && Lines.Length == 0)
         {
             if (PictureOverFill)
@@ -357,19 +378,20 @@ public partial class GridTile : Control
         float width = area.Size.X - unit * 0.2f;
         if (Glyph is not null && Picture is null)
         {
-            float glyph = unit * 0.26f;
+            float glyph = unit * (_clock?.HideDate == true ? 0.42f : 0.26f);
             _face.DrawTextureRect(Glyph, new Rect2(area.Position + new Vector2(unit * 0.1f, unit * 0.1f), new Vector2(glyph, glyph)), false,
                 new Color(Ink, 0.9f));
         }
         // Lines from the bottom: the last one is the main value (time, title), the first a small label.
-        for (int index = Lines.Length - 1; index >= 0; index--)
+        string[] lines = Lines;
+        for (int index = lines.Length - 1; index >= 0; index--)
         {
-            bool main = index == Lines.Length - 1;
+            bool main = index == lines.Length - 1;
             int size = (int)Mathf.Clamp(unit * (main ? 0.2f : 0.1f), 10, main ? 72 : 28);
             // A long main value (an application's name) gets smaller until it fits, then is cut with an ellipsis.
-            while (main && size > 14 && font.GetStringSize(Lines[index], HorizontalAlignment.Left, -1, size).X > width)
+            while (main && size > (_clock is null ? 14 : 10) && font.GetStringSize(lines[index], HorizontalAlignment.Left, -1, size).X > width)
                 size -= 2;
-            _face.DrawString(font, new Vector2(x, y), Fitted(font, Lines[index], width, size), HorizontalAlignment.Left, width, size,
+            _face.DrawString(font, new Vector2(x, y), Fitted(font, lines[index], width, size), HorizontalAlignment.Left, width, size,
                 main ? Ink : new Color(Ink, 0.8f));
             y -= size * 1.25f;
         }

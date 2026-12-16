@@ -75,6 +75,7 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal((GridFolderOpen.FullScreen, GridFolderLook.Thumbnails), (savedFolder.Open, savedFolder.Look));
         var savedWidget = Assert.Single(database.GridLayouts.Widgets(profile));
         Assert.Equal((widget, GridWidgetKind.Clock, 1, 1), (savedWidget.Id, savedWidget.Kind, savedWidget.Width, savedWidget.Height));
+        Assert.Null(savedWidget.Clock); // Existing clocks use the original face and locale's time format.
         var layout = database.GridLayouts.Arrange(profile, database.Library.ListAll(profile));
         Assert.Equal(folder, layout[0]?.Folder?.Id);
         Assert.Equal(widget, layout[1]?.Widget?.Id);
@@ -240,7 +241,7 @@ public sealed class GridRedesignTests : IDisposable
         long clock = layouts.CreateWidget(profile, GridWidgetKind.Clock);
         layouts.ResizeWidget(profile, clock, 2, 1);
         Assert.Equal((2, 1), layouts.Widgets(profile).Single().Width is var w ? (w, layouts.Widgets(profile).Single().Height) : default);
-        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.ResizeWidget(profile, clock, 2, 2));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.ResizeWidget(profile, clock, 3, 2));
         Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.App));
         long app = layouts.CreateWidget(profile, GridWidgetKind.App, target: "app:7");
         long music = layouts.CreateWidget(profile, GridWidgetKind.Music, target: "playlist:3");
@@ -248,6 +249,40 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal(7, widgets[app].TargetId("app"));
         Assert.Equal(3, widgets[music].TargetId("playlist"));
         Assert.Null(widgets[music].TargetId("album"));
+    }
+
+    [Fact]
+    public void DigitalClockSettingsRoundTripAndAnalogClocksAreIndependent()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        var layouts = database.GridLayouts;
+        var settings = new GridClock
+        {
+            Style = GridClockStyle.Circular, Use24Hour = false, ShowSeconds = true, CircularLight = true, RingColor = "a012cd",
+            DefaultColor = "123456", HideDefaultDate = true, MinimalDark = true, HideMinimalDate = true,
+            VerticalBackground = "111111", VerticalInk = "ffccee", Typeface = GridClockTypeface.Serif
+        };
+        long digital = layouts.CreateWidget(profile, GridWidgetKind.Clock, clock: settings);
+        long analog = layouts.CreateWidget(profile, GridWidgetKind.AnalogClock);
+        Assert.Throws<ArgumentException>(() => layouts.UpdateWidget(profile, analog, null, null, settings));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.ResizeWidget(profile, analog, 2, 1));
+        layouts.ResizeWidget(profile, analog, 2, 2);
+        Assert.Equal(settings, layouts.Widgets(profile).Single(widget => widget.Id == digital).Clock);
+
+        var vertical = settings with { Style = GridClockStyle.Vertical, Use24Hour = true };
+        layouts.UpdateWidget(profile, digital, null, null, vertical);
+        layouts.UpdateWidget(profile, digital, null, null);
+        var widgets = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile);
+        Assert.Equal(vertical, widgets.Single(widget => widget.Id == digital).Clock);
+        Assert.Equal(new GridWidget(analog, GridWidgetKind.AnalogClock, null, 2, 2), widgets.Single(widget => widget.Id == analog));
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+        var night = new DateTime(2026, 12, 16, 23, 4, 9);
+        Assert.Equal("11:04:09", settings.Digits(night, culture));
+        Assert.Equal("PM", settings.Period(night, culture));
+        Assert.Equal("23:04", vertical.Digits(night, culture));
+        Assert.Equal("", vertical.Period(night, culture));
+        Assert.Equal("12:04:09", settings.Digits(night.AddHours(1), culture));
     }
 
     [Fact]

@@ -22,13 +22,14 @@ public partial class ProfilesScreen
 
         // Widgets and decorations of community content stay hidden while it is suspended (R0).
         var placeable = PlaceablePackageResources();
-        var kinds = Enum.GetValues<GridWidgetKind>().ToList();
+        var kinds = Enum.GetValues<GridWidgetKind>().OrderBy(value => value == GridWidgetKind.AnalogClock ? (int)GridWidgetKind.Clock : (int)value);
         var apps = _database.Apps.List();
         var musicTargets = _database.Music.Albums().Select(album => (Key: $"album:{album.Id}", Title: album.Title, Detail: album.Artist, Album: true))
             .Concat(_database.Music.Playlists(profile.Id).Select(list => (Key: $"playlist:{list.Id}", Title: list.Name,
                 Detail: T($"{list.TrackCount} pistas", $"{list.TrackCount} tracks"), Album: false))).ToList();
 
         var kind = existing?.Kind ?? GridWidgetKind.Clock;
+        var clock = existing?.Clock ?? new GridClock();
         var size = existing is null ? (1, 1) : (existing.Width, existing.Height);
         int targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
         if (existing?.Target is { } currentTarget)
@@ -127,12 +128,13 @@ public partial class ProfilesScreen
                 long id;
                 if (existing is null)
                 {
-                    id = _database.GridLayouts.CreateWidget(profile.Id, kind, media, arrangement, cell, destination);
+                    id = _database.GridLayouts.CreateWidget(profile.Id, kind, media, arrangement, cell, destination,
+                        clock: kind == GridWidgetKind.Clock ? clock : null);
                 }
                 else
                 {
                     id = existing.Id;
-                    _database.GridLayouts.UpdateWidget(profile.Id, id, destination, media);
+                    _database.GridLayouts.UpdateWidget(profile.Id, id, destination, media, clock: kind == GridWidgetKind.Clock ? clock : null);
                 }
                 if (GridWidget.Sizes(kind).Contains(size))
                     _database.GridLayouts.ResizeWidget(profile.Id, id, size.Item1, size.Item2);
@@ -254,6 +256,9 @@ public partial class ProfilesScreen
             for (int index = 0; index < kindButtons.Count; index += 2)
                 rows.Add(kindButtons.Skip(index).Take(2));
 
+            if (kind == GridWidgetKind.Clock)
+                ClockOptions(rows);
+
             // What it shows: an application, an album or playlist, or an image of the user's.
             if (kind is GridWidgetKind.App or GridWidgetKind.Music)
             {
@@ -323,6 +328,85 @@ public partial class ProfilesScreen
                 }).CallDeferred();
         }
 
+        void ClockOptions(List<IEnumerable<Control?>> rows)
+        {
+            var card = Card("GridWidgetClockOptions");
+            rows.Add([StepperRow(card, "GridClockStyle", T("Estilo", "Style"), null,
+                [T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"),
+                    T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography")],
+                (int)clock.Style, index =>
+                {
+                    clock = clock with { Style = (GridClockStyle)index };
+                    Build("GridClockStyle");
+                })]);
+            rows.Add([StepperRow(card, "GridClockFormat", T("Formato de hora", "Time format"), null,
+                [T("12 horas", "12-hour"), T("24 horas", "24-hour")], clock.Is24Hour(PlayCulture()) ? 1 : 0,
+                index => Change(clock with { Use24Hour = index == 1 }))]);
+            if (clock.Style != GridClockStyle.Vertical)
+                Toggle("GridClockSeconds", T("Mostrar segundos", "Show seconds"), clock.ShowSeconds, show => clock with { ShowSeconds = show });
+
+            switch (clock.Style)
+            {
+                case GridClockStyle.Default:
+                    Toggle("GridClockDefaultDate", T("Mostrar fecha", "Show date"), !clock.HideDefaultDate, show => clock with { HideDefaultDate = !show });
+                    Colour("GridClockDefaultColor", T("Color del reloj", "Clock colour"), clock.DefaultColor, value => clock with { DefaultColor = value });
+                    break;
+                case GridClockStyle.Minimal:
+                    Toggle("GridClockMinimalDate", T("Mostrar fecha", "Show date"), !clock.HideMinimalDate, show => clock with { HideMinimalDate = !show });
+                    Background("GridClockMinimalBackground", clock.MinimalDark, dark => clock with { MinimalDark = dark });
+                    break;
+                case GridClockStyle.Circular:
+                    Background("GridClockCircularBackground", !clock.CircularLight, dark => clock with { CircularLight = !dark });
+                    Colour("GridClockRingColor", T("Color del círculo", "Ring colour"), clock.RingColor, value => clock with { RingColor = value });
+                    break;
+                case GridClockStyle.Vertical:
+                    Colour("GridClockVerticalBackground", T("Color de fondo", "Background colour"), clock.VerticalBackground, value => clock with { VerticalBackground = value });
+                    Colour("GridClockVerticalInk", T("Color de letra", "Text colour"), clock.VerticalInk, value => clock with { VerticalInk = value });
+                    rows.Add([StepperRow(card, "GridClockTypeface", T("Tipografía", "Typeface"), null,
+                        [T("Sin serifas", "Sans serif"), T("Con serifas", "Serif"), T("Monoespaciada", "Monospace")],
+                        (int)clock.Typeface, index => Change(clock with { Typeface = (GridClockTypeface)index }))]);
+                    break;
+            }
+
+            void Change(GridClock updated)
+            {
+                clock = updated;
+                Preview();
+            }
+
+            void Toggle(string name, string title, bool active, Func<bool, GridClock> update) =>
+                rows.Add([StepperRow(card, name, title, null, [T("No", "Off"), T("Sí", "On")], active ? 1 : 0, index => Change(update(index == 1)))]);
+
+            void Background(string name, bool dark, Func<bool, GridClock> update) =>
+                rows.Add([StepperRow(card, name, T("Fondo", "Background"), null, [T("Blanco", "White"), T("Negro", "Black")],
+                    dark ? 1 : 0, index => Change(update(index == 1)))]);
+
+            void Colour(string name, string title, string initial, Func<string, GridClock> update)
+            {
+                var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 16);
+                row.AddChild(GridOptionHeading(title, null));
+                string selected = initial;
+                var swatch = new GridSwatch(name, new Color(selected), new Color(selected), "#" + selected.ToUpperInvariant())
+                {
+                    AccessibilityName = title + " #" + selected.ToUpperInvariant(),
+                    CustomMinimumSize = new Vector2(126, 42),
+                    SizeFlagsVertical = SizeFlags.ShrinkCenter
+                };
+                swatch.Pressed += () => ShowGridColor(title, selected, swatch, value =>
+                {
+                    selected = value;
+                    swatch.SetColours(new Color(value), new Color(value));
+                    swatch.TooltipText = "#" + value.ToUpperInvariant();
+                    swatch.AccessibilityName = title + " " + swatch.TooltipText;
+                    Change(update(value));
+                });
+                row.AddChild(swatch);
+                card.AddChild(row);
+                rows.Add([swatch]);
+            }
+        }
+
         void Preview()
         {
             string? target = kind switch
@@ -331,7 +415,8 @@ public partial class ProfilesScreen
                 GridWidgetKind.Music when targetIndex >= 0 => musicTargets[targetIndex].Key,
                 _ => null
             };
-            var widget = new GridWidget(existing?.Id ?? 0, kind, packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Media, size.Item1, size.Item2, target);
+            var widget = new GridWidget(existing?.Id ?? 0, kind, packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Media, size.Item1, size.Item2, target,
+                kind == GridWidgetKind.Clock ? clock : null);
             tile.Bind(0, 0, GridTileKind.Widget, widget.Id, WidgetName(kind));
             var media = new Dictionary<long, GridWidgetMedia?>();
             if (imagePreview is not null)
@@ -416,7 +501,7 @@ public partial class ProfilesScreen
 
         static string Glyph(GridWidgetKind value) => value switch
         {
-            GridWidgetKind.Clock => "clock",
+            GridWidgetKind.Clock or GridWidgetKind.AnalogClock => "clock",
             GridWidgetKind.PlayTime => "hourglass",
             GridWidgetKind.LastGame => "play",
             GridWidgetKind.App => "apps",
@@ -427,6 +512,7 @@ public partial class ProfilesScreen
         static (Color, Color) KindColours(GridWidgetKind value) => value switch
         {
             GridWidgetKind.Clock => (new Color("3a8fe8"), new Color("3a6fe0")),
+            GridWidgetKind.AnalogClock => (new Color("48658e"), new Color("304567")),
             GridWidgetKind.PlayTime => (new Color("e9803f"), new Color("e0613a")),
             GridWidgetKind.LastGame => (new Color("6c5ce0"), new Color("4c3cc0")),
             GridWidgetKind.App => (new Color("4b5876"), new Color("27304a")),

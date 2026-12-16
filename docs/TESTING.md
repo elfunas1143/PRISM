@@ -31,6 +31,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -BackgroundBlendOnly` | Dos capturas del degradado en la Cuadrícula con presentación, una con imagen personalizada y otra con el fondo del juego. |
 | `GridGallery.ps1 -EditingChangesOnly` | Dos capturas en ventana real, de la vista previa de un widget de imagen y del modo para sacar juegos de una carpeta. |
 | `GridGallery.ps1 -WidgetImagesOnly` | Dos capturas en ventana real, de la vista previa de un JPEG de 1920 píxeles y de un SVG transparente. Genera ambos archivos localmente. |
+| `GridGallery.ps1 -WidgetClocksOnly` | Dos capturas en ventana real, de los seis relojes digitales y el analógico en la Cuadrícula, y del editor del estilo circular. |
 | `GridGallery.ps1 -TitleAndSelectionOnly` | Dos capturas en ventana real, del logo sin título duplicado y de Ajustes tras recorrer sus categorías. Reutiliza el arte local de la galería. |
 | `GridGallery.ps1 -PresentationRowOnly` | Captura en ventana real del logotipo junto a la fila de datos y tráiler, con la caja girando debajo del reloj. |
 | `GridGallery.ps1 -CaseOptionOnly` | Captura en ventana real del interruptor «Cajas 3D» desactivado y comprobación del cambio en vivo. |

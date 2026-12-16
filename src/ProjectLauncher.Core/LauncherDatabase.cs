@@ -727,6 +727,44 @@ public sealed class LauncherDatabase
             title TEXT NOT NULL,
             PRIMARY KEY(source, identity)
         );
+        """,
+        """
+        CREATE TABLE grid_widgets_v3 (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 7),
+            media TEXT,
+            width INTEGER NOT NULL DEFAULT 1 CHECK(width BETWEEN 1 AND 4),
+            height INTEGER NOT NULL DEFAULT 1 CHECK(height BETWEEN 1 AND 3),
+            target TEXT,
+            clock TEXT,
+            CHECK((kind = 4) = (media IS NOT NULL)),
+            CHECK((kind IN (5, 6)) = (target IS NOT NULL)),
+            CHECK(kind = 1 OR clock IS NULL)
+        );
+        INSERT INTO grid_widgets_v3(id, profile_id, kind, media, width, height, target)
+            SELECT id, profile_id, kind, media, width, height, target FROM grid_widgets;
+        CREATE TABLE grid_cells_v5 (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 999999),
+            game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+            folder_id INTEGER REFERENCES grid_folders(id) ON DELETE CASCADE,
+            widget_id INTEGER REFERENCES grid_widgets_v3(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, slot),
+            UNIQUE(profile_id, game_id),
+            UNIQUE(profile_id, folder_id),
+            UNIQUE(profile_id, widget_id),
+            CHECK((game_id IS NOT NULL) + (folder_id IS NOT NULL) + (widget_id IS NOT NULL) = 1)
+        );
+        INSERT INTO grid_cells_v5 SELECT profile_id, slot, game_id, folder_id, widget_id FROM grid_cells;
+        DROP TABLE grid_cells;
+        DROP TABLE grid_widgets;
+        ALTER TABLE grid_widgets_v3 RENAME TO grid_widgets;
+        ALTER TABLE grid_cells_v5 RENAME TO grid_cells;
+        CREATE INDEX grid_widgets_profile ON grid_widgets(profile_id);
+        CREATE INDEX grid_cells_game ON grid_cells(game_id);
+        CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
+        CREATE INDEX grid_cells_widget ON grid_cells(widget_id);
         """
     ];
 

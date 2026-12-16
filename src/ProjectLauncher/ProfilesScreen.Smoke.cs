@@ -1741,6 +1741,30 @@ public partial class ProfilesScreen
             // A wide widget takes two cells of the modular grid: the editor changes its size.
             await GridOption("Editar widget", "Edit widget");
             var resize = AllPopups().Single(panel => panel.Name == "GridWidgetEditor" && panel.Visible);
+            var clockStyle = InWindow<GridStepper>(resize, "GridClockStyle");
+            clockStyle.GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            await Frame();
+            Require(InWindow<GridStepper>(resize, "GridClockStyle").HasFocus()
+                && InWindow<GridStepper>(resize, "GridClockMinimalDate").IsVisibleInTree(),
+                "the digital clock style changes with the controller and focuses the same control");
+            InWindow<GridStepper>(resize, "GridClockStyle").Choose((int)GridClockStyle.Vertical);
+            await Frame();
+            Require(resize.FindChild("GridClockSeconds", true, false) is null && resize.FindChild("GridClockTypeface", true, false) is GridStepper,
+                "the vertical clock has a typeface selector and omits seconds");
+            InWindow<GridStepper>(resize, "GridClockStyle").Choose((int)GridClockStyle.Circular);
+            await Frame();
+            InWindow<GridStepper>(resize, "GridClockSeconds").Choose(1);
+            InWindow<GridStepper>(resize, "GridClockFormat").Choose(0);
+            InWindow<GridStepper>(resize, "GridClockCircularBackground").Choose(0);
+            InWindow<Button>(resize, "GridClockRingColor").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var picker = Dialog("GridColor");
+            var hex = InWindow<LineEdit>(picker, "GridColorHex");
+            hex.Text = "#AE60FA";
+            hex.EmitSignal(LineEdit.SignalName.TextChanged, hex.Text);
+            InWindow<Button>(picker, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
+            await Until(() => _windowLayer.Active == resize, "the clock colour picker returns to the editor");
             var sizeStepper = FindChildrenIn<GridStepper>(resize).Single(item => item.Name == "GridWidgetSize");
             sizeStepper.GrabFocus();
             await Tap(JoyButton.DpadRight);
@@ -1759,7 +1783,8 @@ public partial class ProfilesScreen
             var surface = GridTiles();
             int wideSlot = surface.SlotOf(tile => tile.Widget && tile.Id == clock.Id);
             var wide = surface.TileNode(wideSlot);
-            Require(clock is { Width: 2, Height: 1 } && wide is not null && wide.Size.X > surface.TileSide * 1.9f && Mathf.IsEqualApprox(wide.Size.Y, surface.TileSide),
+            Require(clock is { Width: 2, Height: 1, Clock: { Style: GridClockStyle.Circular, Use24Hour: false, ShowSeconds: true, CircularLight: true, RingColor: "ae60fa" } }
+                && wide is not null && wide.Size.X > surface.TileSide * 1.9f && Mathf.IsEqualApprox(wide.Size.Y, surface.TileSide),
                 $"a widget can take two cells and is drawn across them (widget {clock.Width}x{clock.Height}, slot {wideSlot}, tile {wide?.Size}, side {surface.TileSide})");
             surface.FocusSlot(wideSlot);
             await PressKey(GridEditKey);
@@ -1777,6 +1802,12 @@ public partial class ProfilesScreen
                 Require(surface.FocusedSlot == wideSlot, "right from the cell before a wide widget selects the widget");
             }
 
+            await AddWidget(GridWidgetKind.AnalogClock);
+            var analog = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.AnalogClock);
+            await ShowWidget(analog.Id);
+            Require(GridTiles().WidgetAt(GridTiles().FocusedSlot ?? -1) == analog.Id && GridTiles().AccessibilityName.Contains(WidgetName(analog.Kind)),
+                "the analog clock is a separate widget that can be added with the controller");
+            layouts.DeleteWidget(profile.Id, analog.Id);
             var rejected = await AddWidget(GridWidgetKind.Image, corrupt);
             Require(IsInstanceValid(rejected) && rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0
                 && layouts.Widgets(profile.Id).Count == 1, "the widget editor rejects a file that is not an image");

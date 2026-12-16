@@ -303,13 +303,6 @@ public partial class GridSurface : Control
         return _active.TryGetValue(index, out var tile) ? tile.Icon : null;
     }
 
-    /// <summary>Rebinds the visible tiles, for live widgets such as the clock.</summary>
-    public void RefreshWidgets()
-    {
-        foreach (var tile in _active.Values.Where(tile => tile.Kind == GridTileKind.Widget && tile.Item >= 0))
-            Bind(tile, tile.Item);
-    }
-
     /// <summary>Rebinds every visible tile (an icon or setting changed).</summary>
     public void RefreshAll()
     {

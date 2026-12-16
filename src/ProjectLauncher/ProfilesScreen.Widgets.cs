@@ -7,9 +7,11 @@ public partial class ProfilesScreen
     private const int WidgetAnimationPixelBudget = 16 * 1024 * 1024;
     private sealed record GridWidgetMedia(Texture2D[] Frames, float[] Delays, bool Transparent = false);
 
-    private string WidgetName(GridWidgetKind kind) => kind switch
+    private string WidgetName(GridWidgetKind kind, bool shelf = false) => kind switch
     {
-        GridWidgetKind.Clock => T("Reloj", "Clock"),
+        GridWidgetKind.Clock when shelf => T("Reloj", "Clock"),
+        GridWidgetKind.Clock => T("Reloj digital", "Digital clock"),
+        GridWidgetKind.AnalogClock => T("Reloj analógico", "Analog clock"),
         GridWidgetKind.LastGame => T("Último juego", "Last game"),
         GridWidgetKind.PlayTime => T("Tiempo jugado", "Time played"),
         GridWidgetKind.App => T("Acceso a una aplicación", "Application shortcut"),

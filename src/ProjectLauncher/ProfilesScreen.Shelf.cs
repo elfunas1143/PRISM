@@ -2264,7 +2264,7 @@ public partial class ProfilesScreen
                         RemoveDecoration(decoration);
                     else
                         ShowGameActionList("ShelfRemoveDecoration", T("Quitar decoración", "Remove decoration"),
-                            [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind)} {index + 1} · {(item.Place == ShelfDecorationPlace.Wall ? T("pared", "wall") : T("base", "base"))}",
+                            [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind, shelf: true)} {index + 1} · {(item.Place == ShelfDecorationPlace.Wall ? T("pared", "wall") : T("base", "base"))}",
                                 (Action)(() => RemoveDecoration(index))))], opener);
                 }));
             return new InterfaceActionSet(actions, organize);
@@ -2535,7 +2535,7 @@ public partial class ProfilesScreen
             var kinds = new[] { GridWidgetKind.Image, GridWidgetKind.Clock, GridWidgetKind.LastGame, GridWidgetKind.PlayTime };
             var kind = new OptionButton { Name = "ShelfDecorationKind", AccessibilityName = T("Decoración", "Decoration") };
             foreach (var value in kinds)
-                kind.AddItem(value == GridWidgetKind.Image ? T("Sticker o póster: imagen o GIF", "Sticker or poster: image or GIF") : WidgetName(value));
+                kind.AddItem(value == GridWidgetKind.Image ? T("Sticker o póster: imagen o GIF", "Sticker or poster: image or GIF") : WidgetName(value, shelf: true));
             // Widgets and decorations of installed packages, after the built-in kinds.
             var placeable = PlaceablePackageResources();
             var packageChoice = new OptionButton { Name = "ShelfDecorationPackage", AccessibilityName = T("Contenido comunitario", "Community content") };

@@ -419,8 +419,6 @@ public partial class ProfilesScreen
         void Tick()
         {
             clock.Text = DateTime.Now.ToString("t", PlayCulture()) + "  ·  " + DateTime.Now.ToString("ddd d MMM", PlayCulture());
-            if (byWidget.Values.Any(widget => widget.Kind == GridWidgetKind.Clock))
-                surface.RefreshWidgets();
         }
         clockTimer.Timeout += () =>
         {

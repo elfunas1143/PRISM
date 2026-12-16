@@ -331,7 +331,7 @@ public sealed class ShelfStore
     /// <summary>Places a widget, or a copy of a local image or GIF, on the base or, as a poster, on the wall.</summary>
     public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y, ShelfDecorationPlace place = ShelfDecorationPlace.Base)
     {
-        if (!Enum.IsDefined(kind) || !Enum.IsDefined(place) || (kind == GridWidgetKind.Image) != (image is not null))
+        if (!Enum.IsDefined(kind) || kind == GridWidgetKind.AnalogClock || !Enum.IsDefined(place) || (kind == GridWidgetKind.Image) != (image is not null))
             throw new ArgumentException("Invalid decoration.", nameof(kind));
         string? media = image is null ? null : _database.Packages.StoreMedia(image);
         using var connection = _database.Open();

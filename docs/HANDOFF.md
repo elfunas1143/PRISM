@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-16)** Editar interfaz › Distribución incluye «Cajas 3D» cuando está seleccionada la distribución con presentación. Al desactivarlo desaparece el modelo del juego al instante. El ajuste se guarda por perfil y está activado por defecto, también en perfiles existentes.
+- **Última tarea (2026-12-16)** La Cuadrícula ofrece reloj digital y analógico como widgets separados. Los relojes existentes conservan su sitio y el estilo original. El digital guarda seis estilos, formato, segundos y opciones propias por widget. El analógico tiene esfera clásica y tres agujas.
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar** Ninguno.
 - **Sin verificar:**
@@ -14,8 +14,8 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - Compilación de desarrollo correcta, 9/9 pruebas .NET de Cuadrícula, comprobación del motor y regresión con mando simulado. Godot registró el aviso conocido `0xC0000409` al cerrar después de completar las pruebas.
-  - `GridGallery.ps1 -CaseOptionOnly` verificó el cambio en vivo en ventana real. Captura en `build/screenshots/grid-case-option/cajas-3d-desactivadas.jpg`.
+  - Compilación de desarrollo correcta, 47/47 pruebas .NET de Cuadrícula, colecciones, Librero, perfiles, migración y respaldos. Pasaron la comprobación del motor y la regresión con mando simulado, incluida la creación del analógico y la edición del digital. Godot registró el aviso conocido `0xC0000409` al cerrar la regresión.
+  - `GridGallery.ps1 -WidgetClocksOnly` mostró los siete relojes y el editor circular en ventana real. Capturas en `build/screenshots/grid-clocks/`. El cambio final del dibujo de las tarjetas Flip se verificó en esa ventana.
   - Portable aplazado por petición del usuario.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** Al reconstruir la Cuadrícula, Godot registró intentos de iniciar el temporizador de selección cuando ya estaba fuera del árbol. Por lectura del código, el panel escribe la vista previa en la base de datos antes de pulsar Guardar, por lo que un cierre forzado puede conservar cambios sin confirmar.

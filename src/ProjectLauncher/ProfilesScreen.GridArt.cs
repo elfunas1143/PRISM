@@ -321,12 +321,15 @@ public partial class ProfilesScreen
         switch (widget.Kind)
         {
             case GridWidgetKind.Clock:
-                var now = DateTime.Now;
-                tile.Fill = new Color("5ab8f5");
-                tile.Fill2 = new Color("3a6fe0");
+                var clock = widget.Clock ?? new GridClock();
+                tile.Fill2 = new Color(clock.DefaultColor);
+                tile.Fill = clock.DefaultColor == "3a6fe0" ? new Color("5ab8f5") : tile.Fill2.Lightened(0.23f);
+                tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.55f ? new Color("151c2b") : Colors.White;
                 tile.Glyph = UniversalIcons.Get("clock", 64);
-                tile.Lines = [now.ToString("dddd d MMM", PlayCulture()), now.ToString("t", PlayCulture())];
-                tile.Title = string.Join("\n", tile.Lines.Reverse());
+                tile.SetClock(new GridClockFace(clock, PlayCulture(), profile.Settings.Display.ReduceMotion));
+                break;
+            case GridWidgetKind.AnalogClock:
+                tile.SetClock(new GridClockFace(null, PlayCulture(), profile.Settings.Display.ReduceMotion));
                 break;
             case GridWidgetKind.PlayTime:
                 var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));
