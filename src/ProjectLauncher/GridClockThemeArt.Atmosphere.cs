@@ -41,6 +41,8 @@ internal sealed partial class GridClockThemeArt
                 break;
             case 2:
                 Gradient(new Color("071b42"), new Color("134d88"));
+                if (!options.Enabled("date"))
+                    break;
                 Poly(new Color("b8edff"), new(0, 0), new(0.54f, 0), new(0.42f, 1), new(0, 1));
                 Poly(new Color("59d7fa"), new(0, 0.09f), new(0.53f, 0.02f), new(0.49f, 0.12f), new(0, 0.23f));
                 Line(new Vector2(0.52f, 0.12f), new Vector2(0.445f, 0.73f), new Color("52c2ee"), 0.011f);

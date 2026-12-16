@@ -295,6 +295,7 @@ public partial class ProfilesScreen
                     foreach (long id in ids)
                         layouts.DeleteWidget(profile.Id, id);
                     ids.Clear();
+                    int slot = 0;
                     foreach (var theme in Enum.GetValues<GridClockTheme>())
                     {
                         for (int variant = 0; variant < 4; variant++)
@@ -302,10 +303,15 @@ public partial class ProfilesScreen
                             var look = new GridClockThemes().For(theme).Set("variant", variant.ToString(CultureInfo.InvariantCulture));
                             var grid = layouts.Arrange(profile.Id, []);
                             long id = analog
-                                ? layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, arrangement: grid, slot: ids.Count,
+                                ? layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, arrangement: grid, slot: slot,
                                     analog: new GridAnalogClock { Style = (GridAnalogStyle)((int)GridAnalogStyle.DarkHour + (int)theme), Themes = look, Sweep = true })
-                                : layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, arrangement: grid, slot: ids.Count,
-                                    clock: new GridClock { Style = (GridClockStyle)((int)GridClockStyle.DarkHour + (int)theme), Themes = look, ShowSeconds = true });
+                                : layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, arrangement: grid, slot: slot,
+                                    clock: new GridClock { Style = (GridClockStyle)((int)GridClockStyle.DarkHour + (int)theme),
+                                        Themes = look, ShowSeconds = true, Use24Hour = false });
+                            int width = !analog && theme == GridClockTheme.DarkHour && variant == 2 ? 2 : 1;
+                            if (width == 2)
+                                layouts.ResizeWidget(profile.Id, id, width, 1);
+                            slot += width;
                             ids.Add(id);
                         }
                     }

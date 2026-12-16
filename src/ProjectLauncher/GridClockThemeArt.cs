@@ -83,10 +83,12 @@ internal sealed partial class GridClockThemeArt(Control face, Rect2 area, GridCl
             _ => font
         };
         float x = 0.5f;
-        float y = showDate ? 0.43f : 0.49f;
+        bool showPeriod = period.Length > 0;
+        float y = showPeriod ? (showDate ? 0.40f : 0.44f) : (showDate ? 0.43f : 0.49f);
         float width = 0.85f;
         float size = 0.32f;
-        if (options.Theme == GridClockTheme.Fog && variant == 3)
+        bool savePoint = options.Theme == GridClockTheme.Fog && variant == 3;
+        if (savePoint)
             width = SaveWidth() * 0.86f;
         if (options.Theme == GridClockTheme.Jewel && variant == 1)
         {
@@ -97,7 +99,7 @@ internal sealed partial class GridClockThemeArt(Control face, Rect2 area, GridCl
         }
         if (options.Theme == GridClockTheme.Jewel && variant == 2)
         {
-            y = 0.31f;
+            y = showPeriod ? 0.29f : 0.31f;
             Rounded(new Rect2(0.07f, 0.12f, 0.86f, 0.76f), new Color("f2e6ff"), 0.10f);
             int count = 1 + options.Choice("pebbles", 2, 7);
             for (int index = 0; index < count; index++)
@@ -109,7 +111,16 @@ internal sealed partial class GridClockThemeArt(Control face, Rect2 area, GridCl
             float halo = 0.12f + options.Choice("glow", 1, 2) * 0.10f;
             Label(type, digits, x, y + 0.012f, width, size, new Color(Jewel.Lightened(0.5f), halo), shadow: false);
         }
-        Time(type, digits, period, x, y, width, size, ink);
+        float periodOffset = size * 0.47f + 0.026f;
+        float compactBy = 0;
+        if (savePoint && showPeriod)
+        {
+            int fittedSize = GridClockFace.FitText(type, digits, width * area.Size.X, size * _side, out _);
+            float fittedOffset = 0.067f + fittedSize / area.Size.Y * 0.40f;
+            compactBy = Mathf.Max(0, periodOffset - fittedOffset);
+            y += compactBy / 2;
+        }
+        Time(type, font, digits, period, x, y, width, size, ink, periodOffset - compactBy);
         if (options.Theme == GridClockTheme.Fog && variant < 2)
         {
             int wear = options.Choice("wear", 1, 2);
@@ -121,10 +132,12 @@ internal sealed partial class GridClockThemeArt(Control face, Rect2 area, GridCl
         }
         if (showDate)
         {
-            float dateY = y + (period.Length > 0 ? 0.237f : 0.184f);
+            bool dateStrip = options.Theme == GridClockTheme.DarkHour && variant == 0;
+            // The angled strip extends above the date text and needs more clearance from AM/PM.
+            float dateY = y + (showPeriod ? (dateStrip ? 0.32f : 0.285f) - compactBy : 0.184f);
             if (options.Theme == GridClockTheme.Fog && variant == 0)
                 date = string.Join("\u2009", date.ToCharArray());
-            if (options.Theme == GridClockTheme.DarkHour && variant == 0)
+            if (dateStrip)
                 Strip(x, dateY, 0.62f, date, font, ink);
             else
                 Label(font, date, x, dateY, width, 0.101f, ink);
@@ -143,9 +156,11 @@ internal sealed partial class GridClockThemeArt(Control face, Rect2 area, GridCl
             Label(Slant, calendar, 0.255f, 0.435f, 0.39f, 0.34f, new Color("083865"), false);
             Label(font, now.ToString("MMMM", culture).ToUpper(culture), 0.255f, 0.66f, 0.38f, 0.10f, new Color("254f7d"), false);
         }
-        Time(Slant, digits, period, timeX, 0.41f, date ? 0.47f : 0.80f, 0.29f, Colors.White);
+        bool showPeriod = period.Length > 0;
+        Time(Slant, font, digits, period, timeX, showPeriod ? 0.36f : 0.41f,
+            date ? 0.47f : 0.80f, 0.29f, Colors.White, periodOffset: 0.162f);
         if (date)
-            Label(font, now.ToString("dddd", culture).ToUpper(culture), timeX, 0.63f, 0.44f, 0.103f, new Color("c3efff"));
+            Label(font, now.ToString("dddd", culture).ToUpper(culture), timeX, showPeriod ? 0.65f : 0.63f, 0.44f, 0.103f, new Color("c3efff"));
         if (options.Enabled("daypart"))
         {
             string[] names = spanish ? ["MADRUGADA", "MAÑANA", "TARDE", "NOCHE"] : ["LATE NIGHT", "MORNING", "AFTERNOON", "EVENING"];
@@ -154,11 +169,12 @@ internal sealed partial class GridClockThemeArt(Control face, Rect2 area, GridCl
     }
 
     private int DayPart => now.Hour < 6 ? 0 : now.Hour < 12 ? 1 : now.Hour < 19 ? 2 : 3;
-    private void Time(Font font, string digits, string period, float x, float y, float width, float size, Color ink)
+    private void Time(Font numberFont, Font labelFont, string digits, string period, float x, float y, float width, float size, Color ink,
+        float periodOffset)
     {
-        Label(font, digits, x, y, width, size, ink);
+        Label(numberFont, digits, x, y, width, size, ink);
         if (period.Length > 0)
-            Label(font, period, x, y + 0.129f, width * 0.57f, 0.094f, ink);
+            Label(labelFont, period, x, y + periodOffset, width * 0.57f, 0.113f, ink);
     }
 
     private void Strip(float x, float y, float width, string text, Font font, Color ink)

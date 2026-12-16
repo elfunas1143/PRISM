@@ -209,14 +209,20 @@ internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool
     {
         if (text.Length == 0)
             return;
+        int size = FitText(font, text, width, height, out float actual);
+        float baseline = (font.GetAscent(size) - font.GetDescent(size)) / 2;
+        face.DrawString(font, center + new Vector2(-actual / 2, baseline), text, HorizontalAlignment.Left, -1, size, ink);
+    }
+
+    internal static int FitText(Font font, string text, float width, float height, out float actual)
+    {
         int size = Mathf.Max(1, (int)height);
-        float actual = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        actual = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
         if (actual > width)
         {
             size = Mathf.Max(1, (int)(size * width / actual));
             actual = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
         }
-        float baseline = (font.GetAscent(size) - font.GetDescent(size)) / 2;
-        face.DrawString(font, center + new Vector2(-actual / 2, baseline), text, HorizontalAlignment.Left, -1, size, ink);
+        return size;
     }
 }
