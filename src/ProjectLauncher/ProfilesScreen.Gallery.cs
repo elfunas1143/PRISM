@@ -395,10 +395,17 @@ public partial class ProfilesScreen
             {
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
                 var ids = new List<long>();
+                for (int slot = 0; slot < 4; slot += 2)
+                {
+                    long wide = layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: slot, arrangement: Slots(),
+                        clock: new GridClock { Use24Hour = slot == 0, ShowSeconds = slot != 0, HideDefaultDate = slot != 0 });
+                    layouts.ResizeWidget(profile.Id, wide, 2, 1);
+                    ids.Add(wide);
+                }
                 foreach (var style in Enum.GetValues<GridClockStyle>().Where(value => value <= GridClockStyle.Vertical))
-                    ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: ids.Count, arrangement: Slots(),
+                    ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: ids.Count + 2, arrangement: Slots(),
                         clock: new GridClock { Style = style, Use24Hour = true, ShowSeconds = style != GridClockStyle.Flip }));
-                ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: ids.Count, arrangement: Slots()));
+                ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: ids.Count + 2, arrangement: Slots()));
                 Show("", slot: 0);
                 await Shot("relojes", () =>
                 {

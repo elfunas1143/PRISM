@@ -330,7 +330,7 @@ public partial class ProfilesScreen
                 tile.Fill2 = new Color(clock.DefaultColor);
                 tile.Fill = clock.DefaultColor == "3a6fe0" ? new Color("5ab8f5") : tile.Fill2.Lightened(0.23f);
                 tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.55f ? new Color("151c2b") : Colors.White;
-                tile.Glyph = UniversalIcons.Get("clock", 64);
+                tile.Glyph = UniversalIcons.Get("clock", 128);
                 tile.SetClock(new GridClockFace(clock, PlayCulture(), profile.Settings.Display.ReduceMotion, preview is not null), Radio);
                 break;
             case GridWidgetKind.AnalogClock:
