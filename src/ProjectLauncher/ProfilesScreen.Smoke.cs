@@ -1707,8 +1707,27 @@ public partial class ProfilesScreen
             await ShowWidget(clock.Id);
             var clockTile = GridTiles().TileNode(GridTiles().FocusedSlot ?? -1);
             Require(clock.Kind == GridWidgetKind.Clock && GridTiles().WidgetAt(GridTiles().FocusedSlot ?? -1) == clock.Id
-                && clockTile is not null && clockTile.Lines.Any(line => line.Contains(':')) && GridTitle() == T("Reloj", "Clock"),
+                && clockTile is not null && clockTile.Lines.Any(line => line.Contains(':')),
                 "the controller adds a clock widget that shows the time");
+            var preferences = _database.Collections.GetGridPreferences(profile.Id);
+            foreach (var distribution in new[] { GridDistribution.Presentation, GridDistribution.Full })
+            {
+                _database.Collections.SaveGridPreferences(profile.Id, preferences with
+                {
+                    Appearance = preferences.Appearance with { Distribution = distribution }
+                });
+                await ShowWidget(clock.Id);
+                Require(!GridNode("GridSelectionTitle").IsVisibleInTree() && !GridNode("GridNamePill").Visible
+                    && GridNode("GridPresentationChips").GetChildCount() == 0 && GridTiles().AccessibilityName.Contains(WidgetName(clock.Kind)),
+                    $"the widget title stays hidden in {distribution} and remains accessible");
+                int gameSlot = GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game);
+                GridTiles().FocusSlot(gameSlot);
+                await Frame();
+                Require(GridNode("GridSelectionTitle").IsVisibleInTree() || GridNode("GridPresentationLogo").IsVisibleInTree(),
+                    $"selecting a game restores its title or logo in {distribution}");
+            }
+            _database.Collections.SaveGridPreferences(profile.Id, preferences);
+            await ShowWidget(clock.Id);
             // A wide widget takes two cells of the modular grid: the editor changes its size.
             await GridOption("Editar widget", "Edit widget");
             var resize = AllPopups().Single(panel => panel.Name == "GridWidgetEditor" && panel.Visible);
@@ -1791,7 +1810,8 @@ public partial class ProfilesScreen
             await AddWidget(GridWidgetKind.App);
             var shortcut = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.App);
             await ShowWidget(shortcut.Id);
-            Require(shortcut.TargetId("app") == appId && GridTitle() == "Smoke app", "an application shortcut sits in the grid with the application's name");
+            Require(shortcut.TargetId("app") == appId && GridTiles().AccessibilityName.Contains("Smoke app")
+                && !GridNode("GridSelectionTitle").IsVisibleInTree(), "an application shortcut keeps its accessible name without a title above the Grid");
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             Require(FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "InterfaceLaunchStatus").Text.Length > 0,

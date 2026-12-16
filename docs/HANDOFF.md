@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-15)** La presentación de la Cuadrícula usa el logotipo en lugar del título cuando está disponible. El nombre sigue disponible para lectores de pantalla, también en las carpetas expandidas. Ajustes y la ficha del juego desmarcan las categorías o pestañas anteriores al cambiar el foco.
+- **Última tarea (2026-12-16)** Al seleccionar un widget, la zona superior de la Cuadrícula oculta su nombre y descripción en ambas distribuciones. Su contenido dentro de la tarjeta y la identificación para lectores de pantalla se conservan.
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar** Ninguno.
 - **Sin verificar:**
@@ -14,9 +14,8 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - Se reprodujo en la versión anterior que Ajustes dejaba marcada la categoría anterior al navegar.
-  - Compilación correcta y 56/56 pruebas .NET de Cuadrícula, controles, Ajustes, recursos y metadatos. Se excluyó el fallo previo de metadatos indicado arriba. Pasaron la comprobación del motor y la regresión con mando simulado.
-  - `GridGallery.ps1 -TitleAndSelectionOnly` verificó en ventana real la presentación con logotipo y que Ajustes solo marca la categoría activa. Las dos capturas están en `build/screenshots/title-selection`.
-  - `build/portable-6f574323/ProjectLauncher.exe` superó las comprobaciones de motor, arranque y mando simulado, incluida la comprobación de accesibilidad de la carpeta expandida. Godot volvió a mostrar el aviso conocido `0xC0000409` al salir.
+  - Compilación correcta, 9/9 pruebas .NET de Cuadrícula y comprobación del motor correcta. La regresión con mando simulado comprobó ambas distribuciones y la vuelta a un juego.
+  - `GridGallery.ps1 -WidgetSelectionOnly` verificó en ventana real que el widget de reloj conserva su contenido y la presentación queda libre de texto. Captura en `build/screenshots/widget-selection/widget-sin-titulo.jpg`.
+  - `build/portable-73c6a4fb/ProjectLauncher.exe` superó las comprobaciones de motor, arranque y mando simulado. Se registró el aviso conocido `0xC0000409` al cerrar tras completar la prueba.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** Al reconstruir la Cuadrícula, Godot registró intentos de iniciar el temporizador de selección cuando ya estaba fuera del árbol. Por lectura del código, el panel escribe la vista previa en la base de datos antes de pulsar Guardar, por lo que un cierre forzado puede conservar cambios sin confirmar.

@@ -295,7 +295,7 @@ public partial class ProfilesScreen
                 namePill.CustomMinimumSize = new Vector2(pillWidth, 0);
                 namePill.Size = namePill.GetCombinedMinimumSize();
                 namePill.Position = new Vector2((size.X - namePill.Size.X) / 2, 22 * unit);
-                top = namePill.Visible ? namePill.Position.Y + namePill.Size.Y + 6 * unit : 20 * unit;
+                top = hasItems ? namePill.Position.Y + namePill.Size.Y + 6 * unit : 20 * unit;
             }
             top = Mathf.Min(top, size.Y * 0.7f);
             surface.Position = new Vector2(0, top);
@@ -401,6 +401,7 @@ public partial class ProfilesScreen
             long? previousGame = pending?.Id;
             pending = null;
             pendingFolder = null;
+            bool widgetSelected = false;
             chips.GetChildren().ToList().ForEach(child =>
             {
                 chips.RemoveChild(child);
@@ -420,6 +421,7 @@ public partial class ProfilesScreen
             }
             else if (surface.WidgetAt(slot) is { } widgetId && byWidget.TryGetValue(widgetId, out var widget))
             {
+                widgetSelected = true;
                 title.Text = widget.Kind is GridWidgetKind.App or GridWidgetKind.Music ? surface.TileNode(slot)?.Title ?? WidgetName(widget.Kind) : WidgetName(widget.Kind);
                 caption.Text = WidgetCaption(widget);
             }
@@ -432,10 +434,19 @@ public partial class ProfilesScreen
                 ShowPresentationLogo(null);
             // Screen readers name the selected cell.
             surface.AccessibilityName = caption.Text.Length > 0 ? $"{title.Text}, {caption.Text}" : title.Text;
-            if (!presentationShown)
+            if (presentationShown)
+            {
+                title.Visible = !widgetSelected && !logo.Visible;
+                if (widgetSelected)
+                    trailerButton.Hide();
+                else if (caption.Text.Length > 0)
+                    AddChip(caption.Text);
+            }
+            else
+            {
+                namePill.Visible = hasItems && !widgetSelected;
                 Callable.From(Arrange).CallDeferred();
-            if (caption.Text.Length > 0 && presentationShown)
-                AddChip(caption.Text);
+            }
             // Artwork and statistics wait until the selection rests, so holding a direction stays smooth.
             debounce.Start(reduce ? 0.02 : 0.09);
         }

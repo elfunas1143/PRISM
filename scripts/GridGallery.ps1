@@ -5,6 +5,7 @@ param(
     [switch]$BackgroundBlendOnly,
     [switch]$EditingChangesOnly,
     [switch]$WidgetImagesOnly,
+    [switch]$WidgetSelectionOnly,
     [switch]$TitleAndSelectionOnly,
     [switch]$WidgetPlacementOnly,
     [switch]$PanelAndScrollingOnly,
@@ -35,7 +36,7 @@ $games = [ordered]@{
 }
 $files = @{ 'header.jpg' = 'header.jpg'; 'library_hero.jpg' = 'hero.jpg'; 'logo.png' = 'logo.png'; 'library_600x900.jpg' = 'capsule.jpg' }
 $ProgressPreference = 'SilentlyContinue'
-$artIds = if (!$WidgetImagesOnly -and !$TitleAndSelectionOnly) { $games.Keys }
+$artIds = if (!$WidgetImagesOnly -and !$WidgetSelectionOnly -and !$TitleAndSelectionOnly) { $games.Keys }
 foreach ($id in $artIds) {
     $folder = Join-Path $art $id
     New-Item -ItemType Directory -Force $folder | Out-Null
@@ -60,6 +61,7 @@ try {
     if ($BackgroundBlendOnly) { $arguments += '--grid-background-blend-only' }
     if ($EditingChangesOnly) { $arguments += '--grid-editing-changes-only' }
     if ($WidgetImagesOnly) { $arguments += '--grid-widget-images-only' }
+    if ($WidgetSelectionOnly) { $arguments += '--grid-widget-selection-only' }
     if ($TitleAndSelectionOnly) { $arguments += '--grid-title-and-selection-only' }
     if ($WidgetPlacementOnly) { $arguments += '--grid-widget-placement-only' }
     if ($PanelAndScrollingOnly) { $arguments += '--grid-panel-and-scrolling-only' }

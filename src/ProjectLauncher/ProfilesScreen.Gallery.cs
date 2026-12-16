@@ -206,6 +206,23 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-widget-selection-only"))
+            {
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Presentation });
+                long widget = layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, arrangement: [null], slot: 0);
+                Show("", slot: 0);
+                await Shot("widget-sin-titulo", () =>
+                {
+                    if (_gridSurface is not { FocusedSlot: 0 } surface || surface.WidgetAt(0) != widget
+                        || _interfaceBrowser?.FindChild("GridSelectionTitle", true, false) is not Label { Visible: false }
+                        || _interfaceBrowser.FindChild("GridPresentationChips", true, false)?.GetChildCount() != 0)
+                        throw new InvalidOperationException("The selected widget must show no text in the Grid presentation.");
+                });
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-widget-placement-only"))
             {
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Presentation, PresentationHeight = 44,
