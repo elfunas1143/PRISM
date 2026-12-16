@@ -8,6 +8,7 @@ if (!$Portable) {
         Where-Object { Test-Path (Join-Path $_.FullName 'THIRD_PARTY_NOTICES.md') } | Select-Object -First 1 -ExpandProperty FullName
 }
 if (!$Portable -or !(Test-Path (Join-Path $Portable 'ProjectLauncher.exe'))) { throw 'No hay una versión portable con avisos de terceros; ejecuta Package.ps1.' }
+Get-ClockArtFiles (Join-Path $Portable 'personal-clock-art') | Out-Null
 $source = Get-Content -Raw (Join-Path $ProjectRoot 'src/ProjectLauncher.Core/WindowsIntegration.cs')
 if ($source -notmatch 'Current \{ get; \} = new\((\d+), (\d+), (\d+)\)') { throw 'No se encontró LauncherVersion.Current.' }
 $version = "$($Matches[1]).$($Matches[2]).$($Matches[3])"

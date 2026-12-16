@@ -7,9 +7,10 @@ public partial class Main : Node3D
     public override void _Ready()
     {
         _box = GetNode<MeshInstance3D>("Box");
-        if (OS.GetCmdlineUserArgs().Contains("--diagnostic"))
+        var arguments = OS.GetCmdlineUserArgs();
+        if (arguments.Contains("--diagnostic"))
             return;
-        if (!OS.GetCmdlineUserArgs().Contains("--engine-smoke"))
+        if (!arguments.Contains("--engine-smoke"))
         {
             _box.Hide();
             GetNode<Label>("Caption").Hide();
@@ -19,6 +20,12 @@ public partial class Main : Node3D
         }
 
         bool ready = _box.Mesh is BoxMesh && GetViewport().GetCamera3D()?.Current == true;
+        if (ready && arguments.Contains("--check-clock-art"))
+        {
+            ready = GridClockCharacterArt.HasCompleteTransparentSet();
+            if (ready)
+                GD.Print("PROJECT_LAUNCHER_CLOCK_ART_OK");
+        }
         if (ready)
             GD.Print("PROJECT_LAUNCHER_ENGINE_OK");
         GetTree().Quit(ready ? 0 : 1);

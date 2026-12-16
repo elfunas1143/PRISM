@@ -4,7 +4,7 @@ Registro de origen y condiciones de los recursos de terceros de la XMB y la Cuad
 
 ## Ilustraciones locales de Biboo Clock y Pebble Clock
 
-El launcher de desarrollo lee los recortes PNG de `build/personal-clock-art`. Una instalación independiente los lee de `personal-clock-art` junto al ejecutable. Son recursos personales externos al repositorio y al portable que genera el script. Las imágenes conservan la autoría de sus respectivos creadores.
+El launcher de desarrollo lee los recortes PNG de `build/personal-clock-art`. El empaquetado personal copia los ocho archivos a `personal-clock-art` junto al ejecutable del portable. El instalador conserva esa carpeta. Los recortes quedan fuera de Git y las imágenes conservan la autoría de sus respectivos creadores.
 
 - `biboo-chibi.png` procede de la imagen pública de [TheCatrizable en DeviantArt](https://www.deviantart.com/thecatrizable/art/Chibi-Hololive-Advent-Koseki-bijou-1122346773).
 - `biboo-sleep.png` procede de la [ilustración soñolienta indicada en X](https://pbs.twimg.com/media/GLBbOSobsAAdctt.jpg).

@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-16)** Biboo Clock y Pebble Clock usan ocho recortes PNG de las cinco ilustraciones indicadas por el usuario. Los originales y los recortes se guardaron en `build/clock-art-sources` y `build/personal-clock-art`. El cargador conserva las proporciones y lee los archivos localmente. Una instalación independiente busca `personal-clock-art` junto al ejecutable. El empaquetado sigue aplazado.
+- **Última tarea (2026-12-16)** El empaquetado personal copia los ocho PNG de Biboo Clock y Pebble Clock a la carpeta `personal-clock-art` del portable. El instalador exige un portable con los ocho archivos. El ZIP generado es `build/ProjectLauncher-portable-245cef1b.zip`.
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar** Ninguno.
 - **Sin verificar:**
@@ -14,8 +14,7 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - Compilación de desarrollo y 49/49 pruebas .NET de Cuadrícula, colecciones, Librero, perfiles, migración y respaldos. Pasaron la comprobación del motor y la regresión con mando simulado.
-  - `GridGallery.ps1 -ClockCharactersOnly` verificó la transparencia de los ocho PNG, la selección de madrugada, las dos variantes en cada reloj y la vista previa en todos los tamaños. Capturas en `build/screenshots/grid-clock-characters/`.
-  - Portable aplazado por petición del usuario.
+  - `Package.ps1` comprobó en el ejecutable exportado la carga de los ocho PNG transparentes, el inicio y la regresión con mando simulado. El aviso gráfico conocido `0xC0000409` apareció al cerrar la regresión.
+  - El ZIP contiene el ejecutable y los ocho PNG con las mismas sumas SHA-256 que el origen. Los datos de perfiles, respaldos y registros quedan fuera. Se generó solo el portable solicitado.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** Al reconstruir la Cuadrícula, Godot registró intentos de iniciar el temporizador de selección cuando ya estaba fuera del árbol. Por lectura del código, el panel escribe la vista previa en la base de datos antes de pulsar Guardar, por lo que un cierre forzado puede conservar cambios sin confirmar.

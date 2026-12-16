@@ -21,3 +21,12 @@ function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
     & $Executable @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$(Split-Path -Leaf $Executable) terminó con código $LASTEXITCODE." }
 }
+
+function Get-ClockArtFiles([string]$Folder) {
+    foreach ($name in 'biboo-chibi.png', 'biboo-sleep.png', 'biboo-joy.png', 'biboo-simple.png',
+                      'pebble-official.png', 'pebble-simple.png', 'pebble-party-a.png', 'pebble-party-b.png') {
+        $file = Join-Path $Folder $name
+        if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Falta la ilustración del reloj: $file." }
+        $file
+    }
+}

@@ -234,12 +234,8 @@ public partial class ProfilesScreen
 
             if (OS.GetCmdlineUserArgs().Contains("--grid-clock-characters-only"))
             {
-                foreach (string name in GridClockCharacterArt.Files)
-                {
-                    using var picture = GridClockCharacterArt.Texture(name)?.GetImage();
-                    if (picture is null || picture.IsEmpty() || picture.DetectAlpha() == Image.AlphaMode.None)
-                        throw new InvalidOperationException($"The local PNG needs an alpha channel: {name}.");
-                }
+                if (!GridClockCharacterArt.HasCompleteTransparentSet())
+                    throw new InvalidOperationException("The eight local clock illustrations need an alpha channel.");
                 if (GridClockCharacterArt.Biboo(2, false, true, true) != GridClockCharacterArt.Sleepy ||
                     GridClockCharacterArt.Biboo(3, false, true, false) == GridClockCharacterArt.Sleepy ||
                     GridClockCharacterArt.Pebble(0, false, false, false) == GridClockCharacterArt.Pebble(1, false, false, false))

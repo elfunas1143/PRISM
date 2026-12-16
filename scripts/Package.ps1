@@ -1,4 +1,5 @@
 ﻿. "$PSScriptRoot/Common.ps1"
+$clockArtFiles = @(Get-ClockArtFiles (Join-Path $BuildRoot 'personal-clock-art'))
 & "$PSScriptRoot/Setup.ps1" -ExportTemplates
 $export = Join-Path $BuildRoot "portable-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
 New-Item -ItemType Directory -Force $export | Out-Null
@@ -12,9 +13,15 @@ try {
     $env:PROJECT_LAUNCHER_EXPORT_LOCKS = $exportLocks
     Invoke-Checked $Godot @('--headless', '--path', $LauncherRoot, '--export-release', 'Windows Desktop', $exe, '--log-file', (Join-Path $export 'export.log'))
     if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Godot no generó el ejecutable.' }
+    $clockArtDestination = Join-Path $export 'personal-clock-art'
+    New-Item -ItemType Directory -Path $clockArtDestination | Out-Null
+    Copy-Item -LiteralPath $clockArtFiles -Destination $clockArtDestination
     $log = Join-Path $export 'smoke.log'
-    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 120 --log-file "{0}" -- --engine-smoke' -f $log) -WindowStyle Hidden -PassThru
+    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 120 --log-file "{0}" -- --engine-smoke --check-clock-art' -f $log) -WindowStyle Hidden -PassThru
     if (!$process.WaitForExit(30000)) { $process.Kill(); throw 'El ejecutable no terminó la comprobación.' }
+    if (!(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_CLOCK_ART_OK' -Quiet)) {
+        throw 'El ejecutable exportado no pudo cargar los ocho PNG de los relojes.'
+    }
     if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_ENGINE_OK' -Quiet)) {
         throw 'El ejecutable exportado no pasó la comprobación.'
     }

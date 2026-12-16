@@ -40,6 +40,20 @@ internal static class GridClockCharacterArt
         return palette[index % palette.Length];
     }
 
+    internal static bool HasCompleteTransparentSet()
+    {
+        bool complete = true;
+        foreach (string name in Files)
+        {
+            using var picture = Texture(name)?.GetImage();
+            if (picture is { } && !picture.IsEmpty() && picture.DetectAlpha() != Image.AlphaMode.None)
+                continue;
+            GD.PushWarning($"The clock character PNG needs transparency: {name}.png");
+            complete = false;
+        }
+        return complete;
+    }
+
     internal static Texture2D? Texture(string name)
     {
         if (Cache.TryGetValue(name, out var cached))
