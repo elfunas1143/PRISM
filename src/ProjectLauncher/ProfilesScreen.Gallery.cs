@@ -404,7 +404,7 @@ public partial class ProfilesScreen
                 }
                 foreach (var style in Enum.GetValues<GridClockStyle>().Where(value => value <= GridClockStyle.Vertical))
                     ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: ids.Count + 2, arrangement: Slots(),
-                        clock: new GridClock { Style = style, Use24Hour = true, ShowSeconds = style != GridClockStyle.Flip }));
+                        clock: new GridClock { Style = style, Use24Hour = style != GridClockStyle.Vertical, ShowSeconds = style != GridClockStyle.Flip }));
                 ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: ids.Count + 2, arrangement: Slots()));
                 Show("", slot: 0);
                 await Shot("relojes", () =>

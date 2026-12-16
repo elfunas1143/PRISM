@@ -31,7 +31,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -BackgroundBlendOnly` | Dos capturas del degradado en la Cuadrícula con presentación, una con imagen personalizada y otra con el fondo del juego. |
 | `GridGallery.ps1 -EditingChangesOnly` | Dos capturas en ventana real, de la vista previa de un widget de imagen y del modo para sacar juegos de una carpeta. |
 | `GridGallery.ps1 -WidgetImagesOnly` | Dos capturas en ventana real, de la vista previa de un JPEG de 1920 píxeles y de un SVG transparente. Genera ambos archivos localmente. |
-| `GridGallery.ps1 -WidgetClocksOnly` | Dos capturas en ventana real, de los seis relojes digitales y el analógico, con ejemplos del digital predeterminado en 2 × 1 con y sin fecha, y del editor circular. |
+| `GridGallery.ps1 -WidgetClocksOnly` | Dos capturas en ventana real, de los seis relojes digitales y el analógico, y del editor circular. Incluye ejemplos del digital predeterminado en 2 × 1 con y sin fecha y del tipográfico vertical en 12 horas. |
 | `GridGallery.ps1 -AnalogClocksOnly` | Dos capturas en ventana real, de los 16 diseños analógicos y del editor Glassmorphism. Comprueba el envío del tic-tac al bus de la interfaz al activarlo. |
 | `GridGallery.ps1 -ClockThemesOnly` | Tres capturas en ventana real de Hora oscura, Niebla y Joya preciosa en ambos tipos de reloj y del editor Linterna. Comprueba la activación de la estática y su pausa durante la suspensión del renderizado. |
 | `GridGallery.ps1 -ClockCharactersOnly` | Dos capturas en ventana real y comprobación de las ocho texturas transparentes de `build/personal-clock-art`, su selección horaria y el ajuste de la vista previa en cada tamaño del widget. |

@@ -115,10 +115,12 @@ internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool
                     GridClockTypeface.Monospace => Monospace,
                     _ => font
                 };
-                Text(face, type, digits[..2], center - new Vector2(0, side * 0.23f), area.Size.X * 0.88f, side * 0.51f, ink);
-                Text(face, type, digits[3..5], center + new Vector2(0, side * (period.Length == 0 ? 0.23f : 0.16f)),
-                    area.Size.X * 0.88f, side * 0.51f, ink);
-                Text(face, font, period, center + new Vector2(0, side * 0.43f), side * 0.65f, side * 0.10f, ink);
+                bool showPeriod = period.Length > 0;
+                float digitSize = side * (showPeriod ? 0.45f : 0.51f);
+                Text(face, type, digits[..2], center - new Vector2(0, side * 0.23f), area.Size.X * 0.88f, digitSize, ink);
+                Text(face, type, digits[3..5], center + new Vector2(0, side * (showPeriod ? 0.11f : 0.23f)),
+                    area.Size.X * 0.88f, digitSize, ink);
+                Text(face, font, period, center + new Vector2(0, side * 0.36f), side * 0.65f, side * 0.10f, ink);
                 break;
         }
     }
