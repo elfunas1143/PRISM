@@ -10,7 +10,6 @@ using ProjectLauncher.Core;
 public partial class ProfilesScreen
 {
     private const double XmbPresentationDelay = 3;
-    private const float XmbSpinDegrees = 14;
     private readonly Dictionary<XmbIconKind, ImageTexture> _xmbIcons = [];
     private readonly Dictionary<string, ImageTexture?> _xmbLogos = [];
     /// <summary>The navigation sounds of the XMB on screen; while they play, the general click stays quiet.</summary>
@@ -144,34 +143,12 @@ public partial class ProfilesScreen
         art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stage.AddChild(art);
         // The 3D presentation shares the shape of the inspection: the same model, centred and slowly turning.
-        var view = new SubViewportContainer
+        var view = new PresentationTurntable("Xmb")
         {
-            Name = "XmbPresentation", Stretch = true, Visible = false, MouseFilter = MouseFilterEnum.Stop,
-            TooltipText = T("Inspeccionar", "Inspect")
+            MouseFilter = MouseFilterEnum.Stop, TooltipText = T("Inspeccionar", "Inspect")
         };
         view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stage.AddChild(view);
-        var viewport = new SubViewport
-        {
-            OwnWorld3D = true, TransparentBg = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible
-        };
-        view.AddChild(viewport);
-        var scene = new Node3D { Name = "XmbScene" };
-        viewport.AddChild(scene);
-        var camera = new Camera3D { Name = "XmbCamera", Fov = 32, Current = true };
-        scene.AddChild(camera);
-        scene.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-38, -28, 0), LightEnergy = 1.1f });
-        scene.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-10, 150, 0), LightEnergy = 0.35f });
-        var environment = new WorldEnvironment();
-        using (var settings = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.ClearColor, AmbientLightSource = Godot.Environment.AmbientSource.Color,
-            AmbientLightColor = new Color("e8edf5"), AmbientLightEnergy = 0.6f
-        })
-            environment.Environment = settings;
-        scene.AddChild(environment);
-        var turntable = new Node3D { Name = "XmbTurntable" };
-        scene.AddChild(turntable);
         var info = new VBoxContainer { Name = "XmbInfo", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
         info.AddThemeConstantOverride("separation", 0);
         layer.AddChild(info);
@@ -370,8 +347,7 @@ public partial class ProfilesScreen
         // Where the bar and the column are drawn, easing towards the selection; the selection itself never moves.
         float categoryScroll = category, itemScroll = 0, columnFade = 1, launchZoom = 1;
         var icons = new Dictionary<string, Texture2D?>();
-        bool spinning = false;
-        Tween? entrance = null, fade = null, reveal = null, launching = null;
+        Tween? fade = null, reveal = null, launching = null;
         Control? sideMenu = null;
         for (int index = 0; index < categoryButtons.Length; index++)
         {
@@ -1073,7 +1049,7 @@ public partial class ProfilesScreen
             float pulse = reduceMotion ? 0.5f : 0.5f + 0.5f * Mathf.Sin((float)(Time.GetTicksMsec() / 1000.0) * Mathf.Tau / 1.8f);
             glow.Modulate = new Color(1, 1, 1, (0.14f + 0.14f * pulse) * columnFade);
             Arrange();
-            Spin(delta);
+            UpdateVisualizer(delta);
         }
 
         // Exactly three seconds on a game: its background, logo, data and music, and its 3D case or booklet.
@@ -1088,8 +1064,8 @@ public partial class ProfilesScreen
                 if (CurrentAlbum() is not { } album || profile is null || preferences.Representation == XmbRepresentation.None)
                     return;
                 art.Visible = false;
-                BuildVinyl(turntable, album, display.HighContrast, "XmbVinyl");
-                ShowModel(new Vector3(SleeveSize, SleeveSize, SleeveDepth));
+                BuildVinyl(view.Pivot, album, display.HighContrast, "XmbVinyl");
+                view.ShowModel(new Vector3(SleeveSize, SleeveSize, SleeveDepth), reduceMotion);
                 return;
             }
             background.Texture = XmbPresentationBackground(game);
@@ -1117,8 +1093,9 @@ public partial class ProfilesScreen
             var assignment = _database.PhysicalFormats.Assign(game);
             if (representation == XmbRepresentation.Booklet)
                 assignment = assignment with { Format = PhysicalFormats.Find(PhysicalFormats.CodeCardKey)!, MediaCount = 0 };
-            var built = BuildPhysicalModel(turntable, "XmbModel", profile, game, assignment, details);
-            ShowModel(built.Size);
+            var built = BuildPhysicalModel(view.Pivot, "XmbModel", profile, game, assignment, details);
+            art.Visible = false;
+            view.ShowModel(built.Size, reduceMotion);
         }
 
         void Reveal(CanvasItem item, float alpha)
@@ -1133,28 +1110,6 @@ public partial class ProfilesScreen
             reveal.TweenProperty(item, "modulate:a", alpha, 0.5).SetTrans(Tween.TransitionType.Sine);
         }
 
-        void ShowModel(Vector3 size)
-        {
-            // Closer than the inspection: the presentation has less room and shows the whole object at a glance.
-            float distance = Math.Max(size.X, size.Y) * 2.1f + size.Z;
-            camera.Position = new Vector3(0, 0, distance);
-            art.Visible = false;
-            view.Visible = true;
-            if (reduceMotion)
-            {
-                turntable.Position = Vector3.Zero;
-                turntable.RotationDegrees = new Vector3(0, -20, 0);
-                return;
-            }
-            // The model enters from the right turning towards the viewer, then keeps turning slowly until inspected.
-            turntable.Position = new Vector3(distance * 0.55f, 0, 0);
-            turntable.RotationDegrees = new Vector3(0, -110, 0);
-            entrance = surface.CreateTween().SetParallel();
-            entrance.TweenProperty(turntable, "position", Vector3.Zero, 0.9).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            entrance.TweenProperty(turntable, "rotation_degrees", new Vector3(0, -20, 0), 0.9).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            entrance.Chain().TweenCallback(Callable.From(() => spinning = true));
-        }
-
         void StopPresentation()
         {
             timer.Stop();
@@ -1165,28 +1120,16 @@ public partial class ProfilesScreen
             gameLogo.Visible = false;
             gameLogo.Texture = null;
             info.Visible = false;
-            entrance?.Kill();
-            entrance = null;
-            spinning = false;
             fade?.Kill();
             fade = null;
             music.Stop();
             music.Stream = null;
             vlcMusic.Close();
-            foreach (var node in turntable.GetChildren())
-            {
-                turntable.RemoveChild(node);
-                node.QueueFree();
-            }
-            turntable.Position = Vector3.Zero;
-            turntable.Rotation = Vector3.Zero;
-            view.Visible = false;
+            view.ClearModel();
         }
 
-        void Spin(double delta)
+        void UpdateVisualizer(double delta)
         {
-            if (spinning && view.Visible && IsInstanceValid(turntable))
-                turntable.RotateY(Mathf.DegToRad(XmbSpinDegrees) * (float)delta);
             if (!IsInstanceValid(visualizer) || !visualizer.Visible)
                 return;
             // Reduced motion keeps a still picture instead of following the music.

@@ -77,7 +77,8 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 - El pie de la Cuadrícula muestra «Modo edición» con F4 en teclado o con el botón del menú universal que se mantiene pulsado al usar el mando.
 - En la ventana de una carpeta, «Sacar de la carpeta» activa la selección con cruces rojas y el mismo movimiento suave del modo edición. Confirmar sobre un juego lo coloca en la primera casilla de la Cuadrícula. Se puede seguir sacando juegos o pulsar Atrás para terminar.
 - En el editor de widgets, la vista previa queda fija mientras se desplazan los ajustes. Los álbumes y listas de un widget de música se eligen en una ventana propia con el estilo de la Cuadrícula.
-- Indicadores de favorito, instalación y progreso. **Tráilers (2026-12-15):** sin opción propia; con presentación, un botón «Tráiler» bajo el logotipo lo reproduce dentro de ella (solo si el juego tiene tráileres; se llega con arriba desde la primera fila); con cuadrícula completa, desde las opciones del juego en una ventana. Nunca automáticos. Transición de ejecución con logotipo. Sonidos inspirados en consolas portátiles.
+- **Presentación (2026-12-16):** el logotipo o nombre baja hasta justo encima de los datos. Los datos y «Tráiler» comparten una sola fila junto a la Cuadrícula. Debajo del reloj se muestra la caja o el folleto 3D del juego, con la entrada y el giro de la XMB. La caja se mantiene fija con movimiento reducido.
+- Indicadores de favorito, instalación y progreso. **Tráilers:** con presentación, el botón «Tráiler» lo reproduce dentro de ella (solo si el juego tiene tráileres; se llega con arriba desde la primera fila). Con cuadrícula completa se abre en una ventana desde las opciones del juego. Nunca automáticos. Transición de ejecución con logotipo. Sonidos inspirados en consolas portátiles.
 
 ## Librero 3D (R5)
 

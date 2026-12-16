@@ -101,6 +101,40 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-presentation-row-only"))
+            {
+                const string game = "Hogwarts Legacy";
+                _database.PhysicalFormats.Choose(Id(game), "pc-bigbox");
+                string trailer = Path.Combine(_dataDirectory, "trailer.avi");
+                SyntheticVideo.WriteAvi(trailer, width: 64, height: 48, fps: 10, seconds: 1, audio: false);
+                _database.Videos.AddLocal(Id(game), trailer);
+                var start = DateTimeOffset.Now.AddHours(-3);
+                long session = _database.Sessions.Begin(profile.Id, Id(game), start);
+                _database.Sessions.Observe(session, new SessionObservation(start, start.AddMinutes(45)));
+                _database.Sessions.Close(session);
+                Look(look => look with { Distribution = GridDistribution.Presentation, ImageMode = GridBackgroundImage.Game });
+                Show(game);
+                await Settle(8);
+                var stage = (PresentationTurntable)_interfaceBrowser!.FindChild("GridCasePresentation", true, false);
+                float angle = stage.Pivot.Rotation.Y;
+                await Shot("presentacion-caja-y-trailer", () =>
+                {
+                    var row = (HBoxContainer)_interfaceBrowser.FindChild("GridPresentationRow", true, false);
+                    var chips = (HBoxContainer)row.GetNode("GridPresentationChips");
+                    var button = (Button)row.GetNode("GridTrailerButton");
+                    var logo = (TextureRect)_interfaceBrowser.FindChild("GridPresentationLogo", true, false);
+                    var clock = (Control)_interfaceBrowser.FindChild("GridClockPill", true, false);
+                    var rowRect = row.GetGlobalRect();
+                    if (chips.GetChildCount() < 5 || !button.Visible || !logo.Visible || logo.GetGlobalRect().End.Y > rowRect.Position.Y
+                        || rowRect.End.Y > _gridSurface!.GetGlobalRect().Position.Y || !stage.Visible || Mathf.IsEqualApprox(angle, stage.Pivot.Rotation.Y)
+                        || stage.GetGlobalRect().Position.Y < clock.GetGlobalRect().End.Y || stage.GetGlobalRect().End.Y > rowRect.Position.Y)
+                        throw new InvalidOperationException("The Grid presentation must show the logo and the metadata row below the turning case.");
+                });
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-title-and-selection-only"))
             {
                 Look(look => look with { Distribution = GridDistribution.Presentation, ImageMode = GridBackgroundImage.Game });

@@ -2,7 +2,7 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-16)** Al seleccionar un widget, la zona superior de la Cuadrícula oculta su nombre y descripción en ambas distribuciones. Su contenido dentro de la tarjeta y la identificación para lectores de pantalla se conservan.
+- **Última tarea (2026-12-16)** En la presentación de la Cuadrícula, el logotipo o título baja hasta la fila de datos y «Tráiler», cerca de la primera fila de juegos. La caja o el folleto 3D sale debajo del reloj con la entrada y el giro compartidos con XMB. Movimiento reducido mantiene el modelo fijo.
 - **Estado:** etapa de revisión y correcciones.
 - **Cambios sin terminar** Ninguno.
 - **Sin verificar:**
@@ -14,8 +14,8 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas:**
-  - Compilación correcta, 9/9 pruebas .NET de Cuadrícula y comprobación del motor correcta. La regresión con mando simulado comprobó ambas distribuciones y la vuelta a un juego.
-  - `GridGallery.ps1 -WidgetSelectionOnly` verificó en ventana real que el widget de reloj conserva su contenido y la presentación queda libre de texto. Captura en `build/screenshots/widget-selection/widget-sin-titulo.jpg`.
-  - `build/portable-73c6a4fb/ProjectLauncher.exe` superó las comprobaciones de motor, arranque y mando simulado. Se registró el aviso conocido `0xC0000409` al cerrar tras completar la prueba.
+  - Compilación correcta, 61/61 pruebas .NET de Cuadrícula, XMB, vídeo y formatos físicos. Pasaron la comprobación del motor y la regresión con mando simulado, incluido el acceso al tráiler y la auditoría de foco.
+  - `GridGallery.ps1 -PresentationRowOnly` verificó en ventana real la fila de datos y tráiler, el logotipo y la rotación de la caja debajo del reloj. Captura en `build/screenshots/grid-presentation-row`.
+  - `build/portable-3cb7529e/ProjectLauncher.exe` superó las comprobaciones de motor, arranque y mando simulado. Se registró el aviso conocido `0xC0000409` al cerrar tras completar la prueba.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** Al reconstruir la Cuadrícula, Godot registró intentos de iniciar el temporizador de selección cuando ya estaba fuera del árbol. Por lectura del código, el panel escribe la vista previa en la base de datos antes de pulsar Guardar, por lo que un cierre forzado puede conservar cambios sin confirmar.

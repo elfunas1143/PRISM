@@ -4377,14 +4377,25 @@ public partial class ProfilesScreen
             Require(Player() is null && _interfaceBrowser is not null && FindChildrenIn<GridSurface>(_interfaceBrowser).Single().ContainsFocus,
                 "closing the video returns to the selected game in the Grid");
 
-            // With the presentation on top, the «Tráiler» button under the logo plays it inside the presentation (2026-12-15).
+            // The trailer is in the metadata row and plays inside the presentation.
             await SetGridView(choice => PickOption(choice, "GridDistribution", (int)GridDistribution.Presentation));
             ShowGrid(profile, -1, game.Id);
             await Frame();
             await Frame();
             Require(Player() is null && !_video.Active, "selecting a game never starts its trailer");
             var trailerButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "GridTrailerButton");
-            Require(trailerButton.IsVisibleInTree(), "a game with trailers shows the Trailer button under its logo");
+            var metadataRow = GridNode("GridPresentationRow");
+            var chips = GridNode("GridPresentationChips");
+            var caseView = (PresentationTurntable)GridNode("GridCasePresentation");
+            await Until(() => caseView.IsVisibleInTree() && trailerButton.IsVisibleInTree());
+            var rowRect = metadataRow.GetGlobalRect();
+            Require(trailerButton.GetParent() == metadataRow && chips.GetParent() == metadataRow
+                && rowRect.Encloses(trailerButton.GetGlobalRect()) && rowRect.End.Y <= GridTiles().GetGlobalRect().Position.Y,
+                "the trailer button shares the row with game data just above the Grid");
+            Require(caseView.Pivot.GetNodeOrNull<Node3D>("GridCaseModel") is not null
+                && caseView.GetGlobalRect().Position.Y >= GridNode("GridClockPill").GetGlobalRect().End.Y
+                && caseView.GetGlobalRect().End.Y <= rowRect.Position.Y,
+                "the selected game's physical model fits between the clock and the metadata row");
             trailerButton.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await PickVideo();

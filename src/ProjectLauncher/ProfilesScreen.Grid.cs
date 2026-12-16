@@ -146,7 +146,7 @@ public partial class ProfilesScreen
         if (highContrast)
             hero.Fade = Colors.Black;
         root.AddChild(hero);
-        var details = new VBoxContainer { Name = "GridPresentationDetails", MouseFilter = MouseFilterEnum.Ignore };
+        var details = new Control { Name = "GridPresentationDetails", MouseFilter = MouseFilterEnum.Ignore };
         hero.AddChild(details);
         var logo = new TextureRect
         {
@@ -155,17 +155,21 @@ public partial class ProfilesScreen
         };
         details.AddChild(logo);
         var title = new Label { Name = "GridSelectionTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Bottom };
         title.AddThemeFontOverride("font", font);
         title.AddThemeColorOverride("font_color", ink);
         details.AddChild(title);
-        var chips = new HFlowContainer { Name = "GridPresentationChips", MouseFilter = MouseFilterEnum.Ignore };
-        details.AddChild(chips);
+        var metadataRow = new HBoxContainer { Name = "GridPresentationRow", MouseFilter = MouseFilterEnum.Ignore };
+        hero.AddChild(metadataRow);
+        var chips = new HBoxContainer { Name = "GridPresentationChips", MouseFilter = MouseFilterEnum.Ignore,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        metadataRow.AddChild(chips);
         // With the presentation, the trailer plays inside it from its own button (2026-12-15); up from the first row reaches it.
         var trailerButton = new Button
         {
             Name = "GridTrailerButton", Text = "▶  " + T("Tráiler", "Trailer"), Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
-            AccessibilityName = T("Ver el tráiler", "Watch the trailer")
+            SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = T("Ver el tráiler", "Watch the trailer")
         };
         trailerButton.AddThemeFontOverride("font", GridFont(800));
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
@@ -173,7 +177,12 @@ public partial class ProfilesScreen
         trailerButton.AddThemeStyleboxOverride("focus", GridKit.Focus(30, 8));
         foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
             trailerButton.AddThemeColorOverride(colour, Colors.White);
-        details.AddChild(trailerButton);
+        metadataRow.AddChild(trailerButton);
+        var caseView = presentationShown && !preview && profile is not null
+            ? new PresentationTurntable("GridCase") { FocusMode = FocusModeEnum.None }
+            : null;
+        if (caseView is not null)
+            hero.AddChild(caseView);
         var caption = new Label { Name = "GridSelectionCaption", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
 
         // Distribution B: the selected name in a small pill at the top; the grid takes the rest.
@@ -270,22 +279,64 @@ public partial class ProfilesScreen
             float margin = Mathf.Max(24, size.X * 0.035f);
             backdrop.Size = size;
             surface.IconScale = unit;
+            clock.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text, 24 * unit));
+            clockPill.Size = clockPill.GetCombinedMinimumSize();
+            clockPill.Position = new Vector2(size.X - clockPill.Size.X - margin * 0.6f, 22 * unit);
             float top;
             if (presentationShown && hasItems)
             {
                 float height = Mathf.Round(size.Y * appearance.PresentationHeight / 100f);
                 hero.Position = Vector2.Zero;
                 hero.Size = new Vector2(size.X, height + 40 * unit);
-                // The logo or title sits above the details, aligned with the grid's first column.
-                float width = Mathf.Min(size.X * 0.46f, 980 * unit);
-                logo.CustomMinimumSize = new Vector2(width * 0.82f, Mathf.Clamp(height * 0.42f, 40, 320 * unit));
-                title.AddThemeFontSizeOverride("font_size", (int)Mathf.Clamp(Mathf.Max(text * 1.6f, 44 * unit), 18, 120));
-                details.Position = new Vector2(margin, Mathf.Max(70 * unit, height * 0.16f));
-                details.Size = new Vector2(width, height - details.Position.Y - 12 * unit);
-                details.AddThemeConstantOverride("separation", (int)(10 * unit));
-                foreach (var chip in chips.GetChildren().OfType<Control>())
-                    chip.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
                 top = height - 8 * unit;
+                int gap = Math.Max(4, (int)(10 * unit));
+                metadataRow.AddThemeConstantOverride("separation", gap);
+                chips.AddThemeConstantOverride("separation", gap);
+                var labels = chips.GetChildren().OfType<Label>().ToArray();
+                chips.Visible = labels.Length > 0;
+                int chipFont = (int)Mathf.Max(text * 0.9f, 20 * unit);
+                var widths = new float[labels.Length];
+                float available = size.X - 2 * margin - gap * Math.Max(0, labels.Length - 1);
+                if (trailerButton.Visible)
+                    available -= trailerButton.GetCombinedMinimumSize().X + gap;
+                for (int index = 0; index < labels.Length; index++)
+                {
+                    var chip = labels[index];
+                    chip.AddThemeFontSizeOverride("font_size", chipFont);
+                    var padding = (StyleBoxFlat)chip.GetThemeStylebox("normal");
+                    padding.ContentMarginLeft = padding.ContentMarginRight = Mathf.Clamp(size.X / 100f, 4, 16 * unit);
+                    available -= padding.GetMinimumSize().X;
+                    widths[index] = Mathf.Ceil(chip.GetThemeFont("font").GetStringSize(chip.Text, fontSize: chipFont).X);
+                }
+                float fit = Mathf.Clamp(available / Math.Max(1, widths.Sum()), 0, 1);
+                for (int index = 0; index < labels.Length; index++)
+                    labels[index].CustomMinimumSize = new Vector2(Mathf.Floor(widths[index] * fit) + labels[index].GetThemeStylebox("normal").GetMinimumSize().X, 0);
+                metadataRow.Size = metadataRow.GetCombinedMinimumSize();
+                metadataRow.Position = new Vector2(margin, top - metadataRow.Size.Y - 10 * unit);
+
+                // Anchor the logo and title to the same lower edge as the metadata.
+                float width = Mathf.Min(size.X * 0.46f, 980 * unit);
+                float headingHeight = Mathf.Min(Mathf.Clamp(height * 0.42f, 40, 320 * unit), Mathf.Max(1, metadataRow.Position.Y - 28 * unit));
+                details.Size = new Vector2(width, headingHeight);
+                details.Position = new Vector2(margin, metadataRow.Position.Y - headingHeight - 10 * unit);
+                title.Size = details.Size;
+                title.AddThemeFontSizeOverride("font_size", (int)Mathf.Clamp(Mathf.Max(text * 1.6f, 44 * unit), 18, 120));
+                if (logo.Texture is { } texture)
+                {
+                    float aspect = (float)texture.GetWidth() / Math.Max(1, texture.GetHeight());
+                    float logoWidth = Mathf.Min(width, headingHeight * aspect);
+                    float logoHeight = logoWidth / aspect;
+                    logo.Size = new Vector2(logoWidth, logoHeight);
+                    logo.Position = new Vector2(0, headingHeight - logoHeight);
+                }
+                if (caseView is not null)
+                {
+                    float y = clockPill.Position.Y + clockPill.Size.Y + 6 * unit;
+                    float side = Mathf.Max(1, Mathf.Min(metadataRow.Position.Y - y - 6 * unit, Mathf.Min(size.X * 0.34f, 370 * unit)));
+                    float center = clockPill.Position.X + clockPill.Size.X / 2;
+                    caseView.Position = new Vector2(Mathf.Min(center - side / 2, size.X - margin * 0.6f - side), y);
+                    caseView.Size = new Vector2(side, side);
+                }
             }
             else
             {
@@ -300,9 +351,6 @@ public partial class ProfilesScreen
             top = Mathf.Min(top, size.Y * 0.7f);
             surface.Position = new Vector2(0, top);
             surface.Size = new Vector2(size.X, Mathf.Max(size.Y - top - hints, size.Y * 0.2f));
-            clock.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text, 24 * unit));
-            clockPill.Size = clockPill.GetCombinedMinimumSize();
-            clockPill.Position = new Vector2(size.X - clockPill.Size.X - margin * 0.6f, 22 * unit);
             scope.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
             scopePill.Size = Vector2.Zero;
             scopePill.Size = scopePill.GetCombinedMinimumSize();
@@ -387,6 +435,19 @@ public partial class ProfilesScreen
         browser.AddChild(debounce);
         GameEntry? pending = null;
         GridFolder? pendingFolder = null;
+        var caseDelay = caseView is null ? null : new Godot.Timer { Name = "GridCaseDelay", WaitTime = 0.35, OneShot = true };
+        if (caseDelay is not null && caseView is not null && profile is not null)
+        {
+            caseView.AddChild(caseDelay);
+            caseDelay.Timeout += () =>
+            {
+                if (pending is not { } game)
+                    return;
+                var built = BuildPhysicalModel(caseView.Pivot, "GridCaseModel", profile, game,
+                    _database.PhysicalFormats.Assign(game), _database.Metadata.GetDetails(game.Id));
+                caseView.ShowModel(built.Size, reduce);
+            };
+        }
         int lastSlot = -1;
         void ShowPresentationLogo(Texture2D? texture)
         {
@@ -431,7 +492,10 @@ public partial class ProfilesScreen
                 caption.Text = surface.Holding is null ? "" : T("Confirma para mover aquí", "Confirm to move it here");
             }
             if (presentationShown && previousGame != pending?.Id)
+            {
                 ShowPresentationLogo(null);
+                ChangeCaseSelection();
+            }
             // Screen readers name the selected cell.
             surface.AccessibilityName = caption.Text.Length > 0 ? $"{title.Text}, {caption.Text}" : title.Text;
             if (presentationShown)
@@ -448,12 +512,24 @@ public partial class ProfilesScreen
                 Callable.From(Arrange).CallDeferred();
             }
             // Artwork and statistics wait until the selection rests, so holding a direction stays smooth.
-            debounce.Start(reduce ? 0.02 : 0.09);
+            if (debounce.IsInsideTree())
+                debounce.Start(reduce ? 0.02 : 0.09);
+        }
+
+        void ChangeCaseSelection()
+        {
+            if (caseView is null || caseDelay is null || !caseDelay.IsInsideTree())
+                return;
+            caseDelay.Stop();
+            caseView.ClearModel();
+            if (pending is not null)
+                caseDelay.Start();
         }
 
         void AddChip(string text, string? icon = null)
         {
-            var chip = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore };
+            var chip = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                VerticalAlignment = VerticalAlignment.Center };
             var box = new StyleBoxFlat { BgColor = dark ? new Color(1, 1, 1, 0.14f) : new Color(1, 1, 1, 0.82f), ShadowColor = new Color(0, 0, 0, 0.06f), ShadowSize = 4 };
             box.SetCornerRadiusAll(40);
             box.ContentMarginLeft = box.ContentMarginRight = 16;
@@ -462,14 +538,17 @@ public partial class ProfilesScreen
             chip.AddThemeColorOverride("font_color", ink);
             chip.AddThemeFontOverride("font", GridFont(600));
             chips.AddChild(chip);
-            chips.AddThemeConstantOverride("h_separation", 10);
-            chips.AddThemeConstantOverride("v_separation", 8);
             Callable.From(Arrange).CallDeferred();
         }
 
         debounce.Timeout += () =>
         {
-            trailerButton.Visible = presentationShown && !samples && profile is not null && pending is { } shown && _database.Videos.List(shown.Id).Count > 0;
+            bool hasTrailer = presentationShown && !samples && profile is not null && pending is { } shown && _database.Videos.List(shown.Id).Count > 0;
+            if (trailerButton.Visible != hasTrailer)
+            {
+                trailerButton.Visible = hasTrailer;
+                Callable.From(Arrange).CallDeferred();
+            }
             if (pending is { } game)
             {
                 if (!samples && profile is not null)
@@ -542,12 +621,16 @@ public partial class ProfilesScreen
             if (index < expandedGames.Count)
             {
                 var game = expandedGames[index];
-                if (presentationShown && pending?.Id != game.Id)
-                    ShowPresentationLogo(null);
+                long? previousGame = pending?.Id;
                 title.Text = game.Title;
                 surface.AccessibilityName = $"{game.Title}, {game.Platform}";
                 pending = game;
                 pendingFolder = null;
+                if (presentationShown && previousGame != game.Id)
+                {
+                    ShowPresentationLogo(null);
+                    ChangeCaseSelection();
+                }
                 chips.GetChildren().ToList().ForEach(child =>
                 {
                     chips.RemoveChild(child);
@@ -632,10 +715,7 @@ public partial class ProfilesScreen
             {
                 lastSlot = initialSlot;
                 if (initialSlot < arrangement.Count && arrangement[initialSlot]?.Game is { } start)
-                {
                     title.Text = start.Title;
-                    pending = start;
-                }
             }
         }
         else
