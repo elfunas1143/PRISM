@@ -1748,6 +1748,15 @@ public partial class ProfilesScreen
             Require(InWindow<GridStepper>(resize, "GridClockStyle").HasFocus()
                 && InWindow<GridStepper>(resize, "GridClockMinimalDate").IsVisibleInTree(),
                 "the digital clock style changes with the controller and focuses the same control");
+            InWindow<GridStepper>(resize, "GridClockStyle").Choose((int)GridClockStyle.DarkHour);
+            await Frame();
+            Require(InWindow<GridStepper>(resize, "GridTheme_variant").Index == 0,
+                "the new theme starts on its default design");
+            InWindow<GridStepper>(resize, "GridTheme_variant").Choose(2);
+            await Frame();
+            Require(InWindow<GridStepper>(resize, "GridTheme_daypart").IsVisibleInTree()
+                && resize.FindChild("GridTheme_water", true, false) is null,
+                "the SEES calendar shows the time-of-day control without water effects");
             InWindow<GridStepper>(resize, "GridClockStyle").Choose((int)GridClockStyle.Vertical);
             await Frame();
             Require(resize.FindChild("GridClockSeconds", true, false) is null && resize.FindChild("GridClockTypeface", true, false) is GridStepper,
@@ -1824,6 +1833,25 @@ public partial class ProfilesScreen
             Require(savedAnalog is { Style: GridAnalogStyle.Elegant, ShowSecondHand: false, Sweep: true, ShowDate: false, TickSound: false }
                 && savedAnalog.Choice("metal", 0, 3) == 2 && !savedAnalog.Toggle("reflections"),
                 "analog controller edits save the general and style-specific controls independently");
+            await ShowWidget(analog.Id);
+            await GridOption("Editar widget", "Edit widget");
+            var themeEditor = Dialog("GridWidgetEditor");
+            InWindow<GridStepper>(themeEditor, "GridAnalogStyle").Choose((int)GridAnalogStyle.Fog);
+            await Frame();
+            InWindow<GridStepper>(themeEditor, "GridTheme_variant").Choose(3);
+            await Frame();
+            Require(InWindow<GridStepper>(themeEditor, "GridTheme_variant").HasFocus()
+                && themeEditor.FindChild("GridTheme_numbers", true, false) is null
+                && InWindow<GridStepper>(themeEditor, "GridTheme_glow").IsVisibleInTree(),
+                "the analog save point keeps focus and exposes only its compatible choices");
+            InWindow<GridStepper>(themeEditor, "GridTheme_glow").Choose(2);
+            InWindow<Button>(themeEditor, "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var themedAnalog = layouts.Widgets(profile.Id).Single(widget => widget.Id == analog.Id).AnalogClock!;
+            Require(themedAnalog.Style == GridAnalogStyle.Fog && themedAnalog.Themes.For(GridClockTheme.Fog).Selected == 3
+                && themedAnalog.Themes.For(GridClockTheme.Fog).Choice("glow", 1, 2) == 2
+                && (themedAnalog with { Style = GridAnalogStyle.Elegant }).Choice("metal", 0, 3) == 2,
+                "changing the analog theme saves its variant without losing earlier style settings");
             layouts.DeleteWidget(profile.Id, analog.Id);
             var rejected = await AddWidget(GridWidgetKind.Image, corrupt);
             Require(IsInstanceValid(rejected) && rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0

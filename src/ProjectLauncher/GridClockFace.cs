@@ -3,7 +3,7 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>The live face shared by a placed clock and the widget editor.</summary>
-internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, bool reduceMotion)
+internal sealed class GridClockFace(GridClock digital, CultureInfo culture, bool reduceMotion, bool preview = false)
 {
     private static readonly int[] Segments = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F];
     private static readonly Color LedGreen = new("65ff67");
@@ -13,26 +13,36 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
     private static SystemFont? _mono;
     internal static Font Monospace => _mono ??= new SystemFont { FontNames = ["Consolas", "Courier New"], FontWeight = 700 };
     private DateTime _time = DateTime.Now;
+    private long _themeFrame;
 
-    public bool Default => digital?.Style == GridClockStyle.Default;
-    public bool HideDate => digital?.HideDefaultDate == true;
+    public bool Default => digital.Style == GridClockStyle.Default;
+    public bool HideDate => digital.HideDefaultDate;
+    public bool Radio => digital.Theme is { } theme && digital.Themes.For(theme).Radio;
     public string[] DefaultLines => HideDate ? [DisplayTime] : [_time.ToString("dddd d MMM", culture), DisplayTime];
-    private string DisplayTime => digital?.Use24Hour is null && digital?.HasSeconds != true
-        ? _time.ToString("t", culture) : (digital!.Digits(_time, culture) + " " + digital.Period(_time, culture)).TrimEnd();
+    private string DisplayTime => digital.Use24Hour is null && !digital.HasSeconds
+        ? _time.ToString("t", culture) : (digital.Digits(_time, culture) + " " + digital.Period(_time, culture)).TrimEnd();
 
     public bool Tick()
     {
         var now = DateTime.Now;
-        long interval = digital is null || digital.HasSeconds || digital.Style == GridClockStyle.Circular
+        long interval = digital.HasSeconds || digital.Style == GridClockStyle.Circular
             ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute;
         bool redraw = now.Ticks / interval != _time.Ticks / interval;
         if (!reduceMotion)
         {
-            redraw |= digital?.Style == GridClockStyle.Circular;
-            if (digital?.Style == GridClockStyle.Flip)
+            redraw |= digital.Style == GridClockStyle.Circular;
+            if (digital.Style == GridClockStyle.Flip)
             {
                 const long duration = TimeSpan.TicksPerMillisecond * 320;
                 redraw |= now.Ticks % interval < duration || _time.Ticks % interval < duration;
+            }
+            if (digital.Theme is { } theme)
+            {
+                var options = digital.Themes.For(theme);
+                int variant = preview ? options.Selected : options.Variant(now);
+                long frame = now.Ticks / (TimeSpan.TicksPerSecond / 24);
+                redraw |= frame != _themeFrame && GridClockThemeArt.IsAnimated(options, variant);
+                _themeFrame = frame;
             }
         }
         _time = now;
@@ -43,11 +53,15 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
     {
         float side = Mathf.Min(area.Size.X, area.Size.Y);
         var center = area.GetCenter();
-        if (digital is null)
-            return;
-
         string digits = digital.Digits(_time, culture);
         string period = digital.Period(_time, culture);
+        if (digital.Theme is { } theme)
+        {
+            var options = digital.Themes.For(theme);
+            int variant = preview ? options.Selected : options.Variant(_time);
+            new GridClockThemeArt(face, area, options, _time, variant, reduceMotion).Digital(font, culture, digits, period);
+            return;
+        }
         bool light = digital.Style switch
         {
             GridClockStyle.Minimal => !digital.MinimalDark,
@@ -110,7 +124,7 @@ internal sealed class GridClockFace(GridClock? digital, CultureInfo culture, boo
 
     private void DrawFlip(Control face, Font font, Rect2 area, string digits, string period, float side, Vector2 center)
     {
-        long interval = digital!.HasSeconds ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute;
+        long interval = digital.HasSeconds ? TimeSpan.TicksPerSecond : TimeSpan.TicksPerMinute;
         float phase = reduceMotion ? 1 : Mathf.Clamp((float)(_time.Ticks % interval) / (TimeSpan.TicksPerMillisecond * 320), 0, 1);
         var previous = phase < 1 && _time.Ticks >= interval ? digital.Digits(_time.AddTicks(-interval), culture) : digits;
         float width = Mathf.Min(side * 0.23f, area.Size.X * 0.91f / (digits.Count(char.IsDigit) * 1.08f + digits.Count(c => c == ':') * 0.32f));

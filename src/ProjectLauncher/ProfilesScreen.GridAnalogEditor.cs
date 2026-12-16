@@ -12,7 +12,8 @@ public partial class ProfilesScreen
             [T("Clásico", "Classic"), T("Minimalista", "Minimal"), "Retro", T("Elegante", "Elegant"),
                 T("Mecánico Skeleton", "Mechanical Skeleton"), T("Neón", "Neon"), "Pixel Art", "Pip-Boy",
                 T("Astronómico", "Astronomical"), "Steampunk", T("Holográfico", "Holographic"), "Glassmorphism",
-                T("Día y noche", "Day and night"), T("Ladrón fantasma", "Phantom thief"), "PlayStation", "Game Boy"],
+                T("Día y noche", "Day and night"), T("Ladrón fantasma", "Phantom thief"), "PlayStation", "Game Boy",
+                T("Hora oscura", "Dark Hour"), T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel")],
             (int)clock.Style, value => change(read() with { Style = (GridAnalogStyle)value }));
         Bool("GridAnalogSecondHand", T("Mostrar segundero", "Show second hand"), clock.ShowSecondHand,
             value => change(read() with { ShowSecondHand = value }));

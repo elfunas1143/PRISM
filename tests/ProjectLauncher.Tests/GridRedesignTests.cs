@@ -314,6 +314,40 @@ public sealed class GridRedesignTests : IDisposable
     }
 
     [Fact]
+    public void ClockVariantsSavePerWidgetAndAutomaticSchedulesDoNotReplaceThem()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        var themes = new GridClockThemes().For(GridClockTheme.DarkHour).Set("variant", "3");
+        themes = themes.For(GridClockTheme.DarkHour).Set("auto", "true");
+        var night = themes.For(GridClockTheme.Fog).Set("variant", "2").For(GridClockTheme.Fog).Set("auto", "true");
+        long digitalId = database.GridLayouts.CreateWidget(profile, GridWidgetKind.Clock,
+            clock: new GridClock { Style = GridClockStyle.DarkHour, Themes = night, Use24Hour = false, ShowSeconds = true });
+        long analogId = database.GridLayouts.CreateWidget(profile, GridWidgetKind.AnalogClock,
+            analog: new GridAnalogClock { Style = GridAnalogStyle.Fog, Themes = night.For(GridClockTheme.Fog).Set("variant", "3"), ShowSecondHand = false });
+        var widgets = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile).ToDictionary(widget => widget.Id);
+        var digital = widgets[digitalId].Clock!;
+        var dark = digital.Themes.For(GridClockTheme.DarkHour);
+        var fog = widgets[analogId].AnalogClock!.Themes.For(GridClockTheme.Fog);
+        var time = new DateTime(2026, 12, 16);
+        Assert.Equal(1, dark.Variant(time));
+        Assert.Equal(3, dark.Variant(time.AddHours(1)));
+        Assert.Equal(1, fog.Variant(time.AddMinutes(-1)));
+        Assert.Equal(1, fog.Variant(time.AddHours(5)));
+        Assert.Equal(3, fog.Variant(time.AddHours(6)));
+        Assert.Equal(2, digital.Themes.For(GridClockTheme.Fog).Selected);
+        Assert.Equal(0, digital.Themes.For(GridClockTheme.Jewel).Selected);
+        Assert.False(fog.Radio);
+        Assert.True(digital.HasSeconds);
+        Assert.False(widgets[analogId].AnalogClock!.ShowSecondHand);
+        Assert.Equal(3, dark.Selected);
+        var custom = dark.Set("start", "1380").For(GridClockTheme.DarkHour).Set("end", "17").For(GridClockTheme.DarkHour);
+        Assert.Equal(1, custom.Variant(time.AddMinutes(16)));
+        Assert.Equal(3, custom.Variant(time.AddMinutes(17)));
+        Assert.Equal(3, custom.Set("end", "1380").For(GridClockTheme.DarkHour).Variant(time));
+    }
+
+    [Fact]
     public void PlacedLayoutAndIconsArePersisted()
     {
         var database = new LauncherDatabase(DatabasePath);

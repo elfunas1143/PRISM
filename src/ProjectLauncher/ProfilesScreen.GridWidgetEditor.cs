@@ -285,6 +285,31 @@ public partial class ProfilesScreen
                             Preview();
                     });
             }
+            bool analogTheme = kind == GridWidgetKind.AnalogClock;
+            var theme = analogTheme ? analog.Theme : kind == GridWidgetKind.Clock ? clock.Theme : null;
+            if (theme is { } themed)
+            {
+                var themeCard = Card("GridClockThemeOptions");
+                AddGridClockThemeOptions(() => (analogTheme ? analog.Themes : clock.Themes).For(themed), analogTheme,
+                    (name, title, values, index, change) =>
+                    {
+                        var stepper = StepperRow(themeCard, name, title, null, values, index, change);
+                        stepper.Wraps = name.Contains("Time_", StringComparison.Ordinal) || name == "GridTheme_variant";
+                        rows.Add([stepper]);
+                    },
+                    (name, title, initial, change) => rows.Add([ColourRow(themeCard, name, title, initial, change)]),
+                    (updated, focus) =>
+                    {
+                        if (analogTheme)
+                            analog = analog with { Themes = updated };
+                        else
+                            clock = clock with { Themes = updated };
+                        if (focus is null)
+                            Preview();
+                        else
+                            Build(focus);
+                    });
+            }
 
             // What it shows: an application, an album or playlist, or an image of the user's.
             if (kind is GridWidgetKind.App or GridWidgetKind.Music)
@@ -360,7 +385,8 @@ public partial class ProfilesScreen
             var card = Card("GridWidgetClockOptions");
             rows.Add([StepperRow(card, "GridClockStyle", T("Estilo", "Style"), null,
                 [T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"),
-                    T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography")],
+                    T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography"), T("Hora oscura", "Dark Hour"),
+                    T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel")],
                 (int)clock.Style, index =>
                 {
                     clock = clock with { Style = (GridClockStyle)index };

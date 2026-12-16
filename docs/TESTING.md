@@ -33,6 +33,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -WidgetImagesOnly` | Dos capturas en ventana real, de la vista previa de un JPEG de 1920 píxeles y de un SVG transparente. Genera ambos archivos localmente. |
 | `GridGallery.ps1 -WidgetClocksOnly` | Dos capturas en ventana real, de los seis relojes digitales y el analógico en la Cuadrícula, y del editor del estilo circular. |
 | `GridGallery.ps1 -AnalogClocksOnly` | Dos capturas en ventana real, de los 16 diseños analógicos y del editor Glassmorphism. Comprueba el envío del tic-tac al bus de la interfaz al activarlo. |
+| `GridGallery.ps1 -ClockThemesOnly` | Tres capturas en ventana real de Hora oscura, Niebla y Joya preciosa en ambos tipos de reloj y del editor Linterna. Comprueba la activación de la estática y su pausa durante la suspensión del renderizado. |
 | `GridGallery.ps1 -TitleAndSelectionOnly` | Dos capturas en ventana real, del logo sin título duplicado y de Ajustes tras recorrer sus categorías. Reutiliza el arte local de la galería. |
 | `GridGallery.ps1 -PresentationRowOnly` | Captura en ventana real del logotipo junto a la fila de datos y tráiler, con la caja girando debajo del reloj. |
 | `GridGallery.ps1 -CaseOptionOnly` | Captura en ventana real del interruptor «Cajas 3D» desactivado y comprobación del cambio en vivo. |

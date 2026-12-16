@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace ProjectLauncher.Core;
 
-public enum GridClockStyle { Default, Minimal, Flip, Led, Circular, Vertical }
+public enum GridClockStyle { Default, Minimal, Flip, Led, Circular, Vertical, DarkHour, Fog, Jewel }
 public enum GridClockTypeface { Sans, Serif, Monospace }
 
 public sealed record GridClock
@@ -20,6 +20,15 @@ public sealed record GridClock
     public string VerticalBackground { get; init; } = "151823";
     public string VerticalInk { get; init; } = "ffffff";
     public GridClockTypeface Typeface { get; init; }
+    public GridClockThemes Themes { get; init; } = new();
+
+    public GridClockTheme? Theme => Style switch
+    {
+        GridClockStyle.DarkHour => GridClockTheme.DarkHour,
+        GridClockStyle.Fog => GridClockTheme.Fog,
+        GridClockStyle.Jewel => GridClockTheme.Jewel,
+        _ => null
+    };
 
     public bool HasSeconds => ShowSeconds && Style != GridClockStyle.Vertical;
     public bool Is24Hour(CultureInfo culture) => Use24Hour ?? !culture.DateTimeFormat.ShortTimePattern.Contains('t');
@@ -43,6 +52,7 @@ public sealed record GridClock
     internal GridClock Normalized() => this with
     {
         Style = Enum.IsDefined(Style) ? Style : GridClockStyle.Default,
+        Themes = Themes?.Normalized() ?? new(),
         Typeface = Enum.IsDefined(Typeface) ? Typeface : GridClockTypeface.Sans,
         DefaultColor = GridColors.Valid(DefaultColor, "3a6fe0"),
         RingColor = GridColors.Valid(RingColor, "54d8ef"),

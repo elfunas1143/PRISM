@@ -232,11 +232,74 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-clock-themes-only"))
+            {
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
+                var ids = new List<long>();
+                foreach (bool analog in new[] { false, true })
+                {
+                    foreach (long id in ids)
+                        layouts.DeleteWidget(profile.Id, id);
+                    ids.Clear();
+                    foreach (var theme in Enum.GetValues<GridClockTheme>())
+                    {
+                        for (int variant = 0; variant < 4; variant++)
+                        {
+                            var look = new GridClockThemes().For(theme).Set("variant", variant.ToString(CultureInfo.InvariantCulture));
+                            var grid = layouts.Arrange(profile.Id, []);
+                            long id = analog
+                                ? layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, arrangement: grid, slot: ids.Count,
+                                    analog: new GridAnalogClock { Style = (GridAnalogStyle)((int)GridAnalogStyle.DarkHour + (int)theme), Themes = look, Sweep = true })
+                                : layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, arrangement: grid, slot: ids.Count,
+                                    clock: new GridClock { Style = (GridClockStyle)((int)GridClockStyle.DarkHour + (int)theme), Themes = look, ShowSeconds = true });
+                            ids.Add(id);
+                        }
+                    }
+                    Show("", slot: 0);
+                    await Shot(analog ? "temas-analogicos" : "temas-digitales", () =>
+                    {
+                        if (_gridSurface is not { } surface ||
+                            ids.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
+                            throw new InvalidOperationException("The clock designs are not all visible.");
+                    });
+                }
+                var flashlight = layouts.Widgets(profile.Id).Single(widget => widget.AnalogClock is { Style: GridAnalogStyle.Fog } analog
+                    && analog.Themes.For(GridClockTheme.Fog).Selected == 2);
+                ShowGridWidgetEditor(profile, flashlight, _gridSurface, layouts.Arrange(profile.Id, []), null, _ => { });
+                await Shot("editor-niebla-linterna", () =>
+                {
+                    if (_windowLayer.Active?.FindChild("GridTheme_beamSize", true, false) is not GridStepper ||
+                        _windowLayer.Active.FindChild("GridTheme_glow", true, false) is not null)
+                        throw new InvalidOperationException("The editor did not restrict the controls to the flashlight design.");
+                });
+                if (_gridSounds?.FindChild("GridClockRadio", false, false) is not AudioStreamPlayer radio || radio.Playing ||
+                    _windowLayer.Active?.FindChild("GridTheme_radio", true, false) is not GridStepper radioToggle)
+                    throw new InvalidOperationException("Radio static should be off until enabled.");
+                radioToggle.Choose(1);
+                await Settle(8);
+                if (!radio.Playing || radio.Bus != AmbientMusic.Bus)
+                    throw new InvalidOperationException("Radio static did not start on the Ambient bus.");
+                RenderingServer.RenderLoopEnabled = false;
+                try
+                {
+                    await Settle(4);
+                    if (radio.Playing)
+                        throw new InvalidOperationException("Radio static continued after rendering was suspended.");
+                }
+                finally
+                {
+                    RenderingServer.RenderLoopEnabled = true;
+                }
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-analog-clocks-only"))
             {
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
                 var ids = new List<long>();
-                foreach (var style in Enum.GetValues<GridAnalogStyle>())
+                foreach (var style in Enum.GetValues<GridAnalogStyle>().Where(value => value <= GridAnalogStyle.GameBoy))
                 {
                     var analogLook = new GridAnalogClock { Style = style, Sweep = true };
                     if (style == GridAnalogStyle.Glass)
@@ -279,7 +342,7 @@ public partial class ProfilesScreen
             {
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
                 var ids = new List<long>();
-                foreach (var style in Enum.GetValues<GridClockStyle>())
+                foreach (var style in Enum.GetValues<GridClockStyle>().Where(value => value <= GridClockStyle.Vertical))
                     ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: ids.Count, arrangement: Slots(),
                         clock: new GridClock { Style = style, Use24Hour = true, ShowSeconds = style != GridClockStyle.Flip }));
                 ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: ids.Count, arrangement: Slots()));

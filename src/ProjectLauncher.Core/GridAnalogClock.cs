@@ -6,7 +6,7 @@ namespace ProjectLauncher.Core;
 public enum GridAnalogStyle
 {
     Classic, Minimal, Retro, Elegant, Skeleton, Neon, Pixel, Terminal, Astronomical, Steampunk, Holographic,
-    Glass, DayNight, Phantom, PlayStation, GameBoy
+    Glass, DayNight, Phantom, PlayStation, GameBoy, DarkHour, Fog, Jewel
 }
 
 public sealed record GridAnalogClock
@@ -17,8 +17,17 @@ public sealed record GridAnalogClock
     public bool ShowDate { get; init; } = true;
     public bool TickSound { get; init; }
     public Dictionary<string, string> Options { get; init; } = new(StringComparer.Ordinal);
+    public GridClockThemes Themes { get; init; } = new();
 
-    public bool SupportsDate => Style is GridAnalogStyle.Elegant or GridAnalogStyle.Phantom;
+    public GridClockTheme? Theme => Style switch
+    {
+        GridAnalogStyle.DarkHour => GridClockTheme.DarkHour,
+        GridAnalogStyle.Fog => GridClockTheme.Fog,
+        GridAnalogStyle.Jewel => GridClockTheme.Jewel,
+        _ => null
+    };
+
+    public bool SupportsDate => Style is GridAnalogStyle.Elegant or GridAnalogStyle.Phantom or GridAnalogStyle.DarkHour;
 
     public string Colour(string option, string fallback) => GridColors.Valid(Value(option), fallback);
     public bool Toggle(string option, bool fallback = true) => bool.TryParse(Value(option), out bool value) ? value : fallback;
@@ -66,6 +75,7 @@ public sealed record GridAnalogClock
     internal GridAnalogClock Normalized() => this with
     {
         Style = Enum.IsDefined(Style) ? Style : GridAnalogStyle.Classic,
+        Themes = Themes?.Normalized() ?? new(),
         Options = Options?.Where(pair => pair.Key.Length <= 64 && pair.Value is { Length: <= 16 }).Take(128)
             .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal) ?? new(StringComparer.Ordinal)
     };

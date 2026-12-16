@@ -21,6 +21,7 @@ public partial class GridTile : Control
     private double _elapsed;
     private GridClockFace? _clock;
     private GridAnalogFace? _analog;
+    private Action? _clockRadio;
     private ColorRect? _glass;
 
     public GridSurface? Surface { get; set; }
@@ -103,23 +104,26 @@ public partial class GridTile : Control
         _delays = [];
         _clock = null;
         _analog = null;
+        _clockRadio = null;
         if (_glass is not null)
             _glass.Hide();
         SetProcess(false);
         Refresh();
     }
 
-    internal void SetClock(GridClockFace clock)
+    internal void SetClock(GridClockFace clock, Action? radio = null)
     {
         _clock = clock;
+        _clockRadio = clock.Radio ? radio : null;
         if (clock.Default)
             Lines = clock.DefaultLines;
         SetProcess(true);
     }
 
-    internal void SetAnalogClock(GridAnalogFace clock)
+    internal void SetAnalogClock(GridAnalogFace clock, Action? radio = null)
     {
         _analog = clock;
+        _clockRadio = clock.Radio ? radio : null;
         if (clock.Glass)
         {
             if (_glass is null)
@@ -170,13 +174,17 @@ public partial class GridTile : Control
 
     public override void _Process(double delta)
     {
-        if (_analog is { } analog && IsVisibleInTree() && analog.Tick())
-            _face.QueueRedraw();
-        if (_clock is { } clock && IsVisibleInTree() && clock.Tick())
+        if (RenderingServer.RenderLoopEnabled && (_analog is not null || _clock is not null) && IsVisibleInTree())
         {
-            if (clock.Default)
-                Lines = clock.DefaultLines;
-            _face.QueueRedraw();
+            _clockRadio?.Invoke();
+            if (_analog?.Tick() == true)
+                _face.QueueRedraw();
+            if (_clock is { } clock && clock.Tick())
+            {
+                if (clock.Default)
+                    Lines = clock.DefaultLines;
+                _face.QueueRedraw();
+            }
         }
         if (_frames.Length < 2)
             return;

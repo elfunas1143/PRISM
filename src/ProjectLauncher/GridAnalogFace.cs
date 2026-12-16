@@ -3,7 +3,7 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>Live drawing state for one analog widget. All measurements are proportional to its dial.</summary>
-internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInfo culture, bool reduceMotion, Action? tick)
+internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInfo culture, bool reduceMotion, Action? tick, bool preview = false)
 {
     private static readonly string[] Roman = ["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"];
     private static readonly string[] Metals = ["ddae58", "c1d1da", "c6805e", "dc9d99"];
@@ -16,6 +16,7 @@ internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInf
 
     public bool Glass => options.Style == GridAnalogStyle.Glass;
     public bool Transparent => Glass || options.Style == GridAnalogStyle.Holographic;
+    public bool Radio => options.Theme is { } theme && options.Themes.For(theme).Radio;
     public float Blur => options.Choice("blur", 2, 3) * 0.85f;
     public float GlassAlpha => 1 - options.Choice("opacity", 3, 5) * 0.2f;
     public Color GlassColour => Colour("face", "d8edff");
@@ -46,11 +47,19 @@ internal sealed partial class GridAnalogFace(GridAnalogClock options, CultureInf
         GridAnalogStyle.Holographic or GridAnalogStyle.Phantom => options.Toggle("animation"),
         GridAnalogStyle.PlayStation => options.Choice("design", 0, 4) is 2 or 3 && options.Toggle("animation"),
         GridAnalogStyle.GameBoy => options.Toggle("ghost", false) && options.ShowSecondHand,
-        _ => false
+        _ => options.Theme is { } theme && AnimatedTheme(options.Themes.For(theme))
     });
+
+    private bool AnimatedTheme(GridClockThemeOptions theme) =>
+        GridClockThemeArt.IsAnimated(theme, preview ? theme.Selected : theme.Variant(_time), analog: true);
 
     public void Draw(Control face, Rect2 area, Font font)
     {
+        if (options.Theme is { } theme)
+        {
+            DrawTheme(face, area, font, options.Themes.For(theme));
+            return;
+        }
         var dial = new Dial(face, area, font);
         float animation = reduceMotion ? 0 : (float)(_time.TimeOfDay.TotalSeconds % 3600);
         Color ink;

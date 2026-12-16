@@ -316,6 +316,11 @@ public partial class ProfilesScreen
     {
         int item = tile.Item;
         bool Current() => IsInstanceValid(tile) && tile.Item == item && tile.WidgetId == widget.Id;
+        void Radio()
+        {
+            if (_windowLayer.Active == preview)
+                _gridSounds?.HearClockRadio();
+        }
         tile.Gradient = true;
         tile.Ink = Colors.White;
         switch (widget.Kind)
@@ -326,7 +331,7 @@ public partial class ProfilesScreen
                 tile.Fill = clock.DefaultColor == "3a6fe0" ? new Color("5ab8f5") : tile.Fill2.Lightened(0.23f);
                 tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.55f ? new Color("151c2b") : Colors.White;
                 tile.Glyph = UniversalIcons.Get("clock", 64);
-                tile.SetClock(new GridClockFace(clock, PlayCulture(), profile.Settings.Display.ReduceMotion));
+                tile.SetClock(new GridClockFace(clock, PlayCulture(), profile.Settings.Display.ReduceMotion, preview is not null), Radio);
                 break;
             case GridWidgetKind.AnalogClock:
                 var analog = widget.AnalogClock ?? new GridAnalogClock();
@@ -334,7 +339,7 @@ public partial class ProfilesScreen
                 {
                     if (_windowLayer.Active == preview)
                         _gridSounds?.PlayClock();
-                }));
+                }, preview is not null), Radio);
                 break;
             case GridWidgetKind.PlayTime:
                 var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));
