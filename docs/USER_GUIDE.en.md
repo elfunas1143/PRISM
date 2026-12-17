@@ -94,6 +94,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Widgets and shortcuts:** clock, last game, play time, picture or GIF, an application or music (album or playlist). The editor shows a preview on the right and lets you change the size; once confirmed, you place the widget wherever you like.
   - You can choose PNG, JPEG, WebP, BMP, GIF, SVG, and TGA files up to 20 MB. A transparent picture or GIF fits inside the widget and shows the Grid background through it.
   - In a music widget, press **Choose…** to pick an album or playlist in its own window.
+  - In **Time played**, preview a style and choose a size of 1 × 1, 2 × 1 or 2 × 2. Show the whole library or search for one game, including games that are not installed. Each widget remembers its period and time format. Press Confirm on the placed widget to open Statistics.
 - **Trailers:** with the presentation on top, the **Trailer** button under the logo plays it inside it (press up from the first row to reach it). On the full grid, from Game options › Videos, in a window.
 - **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).
 

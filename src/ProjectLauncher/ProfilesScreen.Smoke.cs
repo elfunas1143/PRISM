@@ -1662,6 +1662,29 @@ public partial class ProfilesScreen
                     await Tap((JoyButton)_controls.Confirm);
                     await Until(() => _windowLayer.Active == dialog, "choosing the album returns to the widget editor");
                 }
+                if (kind == GridWidgetKind.PlayTime)
+                {
+                    InWindow<Button>(dialog, "GridPlayTimeStyle").GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    var styles = Dialog("GridPlayTimeStyles");
+                    await Tap(JoyButton.DpadRight);
+                    Require(InWindow<Button>(styles, "GridPlayTimeStyleLed").HasFocus(), "the D-pad moves across the play time previews");
+                    await Tap((JoyButton)_controls.Confirm);
+                    await Until(() => _windowLayer.Active == dialog, "choosing LED returns to the widget editor");
+                    InWindow<GridStepper>(dialog, "GridPlayTimeScope").Choose(1);
+                    await Frame();
+                    InWindow<Button>(dialog, "GridPlayTimeChoose").GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    var picker = Dialog("GridPlayTimeGamePicker");
+                    InWindow<Button>(picker, "GridPlayTimeKeyboard").GrabFocus();
+                    await Tap(JoyButton.DpadDown);
+                    var chosen = FindChildrenIn<GridChoiceRow>(picker).Single(row => row.HasFocus());
+                    await Tap((JoyButton)_controls.Confirm);
+                    Require(chosen.Chosen && picker.Visible, "the D-pad selects a game and keeps the picker open until confirmation");
+                    InWindow<Button>(picker, "Apply").GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    await Until(() => _windowLayer.Active == dialog, "confirming the game returns to the widget editor");
+                }
                 if (image is not null)
                 {
                     FindChildrenIn<Button>(dialog).Single(button => button.Name == "GridWidgetBrowse").GrabFocus();
@@ -1919,6 +1942,8 @@ public partial class ProfilesScreen
 
             await AddWidget(GridWidgetKind.PlayTime);
             var playTime = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.PlayTime);
+            Require(playTime.PlayTime is { Style: PlayTimeStyle.Led, Specific: true, GameId: not null },
+                "the play time widget saves the style and game chosen with the controller");
             await ShowWidget(playTime.Id);
             await Tap((JoyButton)_controls.Confirm);
             await Frame();

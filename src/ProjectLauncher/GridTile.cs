@@ -21,6 +21,8 @@ public partial class GridTile : Control
     private double _elapsed;
     private GridClockFace? _clock;
     private GridAnalogFace? _analog;
+    private GridPlayTimeFace? _playTime;
+    private Godot.Timer? _playTimeTimer;
     private ColorRect? _glass;
 
     public GridSurface? Surface { get; set; }
@@ -103,6 +105,8 @@ public partial class GridTile : Control
         _delays = [];
         _clock = null;
         _analog = null;
+        _playTime = null;
+        _playTimeTimer?.Stop();
         if (_glass is not null)
             _glass.Hide();
         SetProcess(false);
@@ -117,6 +121,30 @@ public partial class GridTile : Control
         if (clock.Default)
             Lines = clock.DefaultLines;
         SetProcess(true);
+    }
+
+    internal bool HasPlayTime(GridPlayTimeFace face) => ReferenceEquals(_playTime, face);
+    internal bool PlayTimeHasPicture => _playTime?.HasPicture == true;
+
+    internal void SetPlayTime(GridPlayTimeFace face, Func<TimeSpan> read)
+    {
+        _playTime = face;
+        if (_playTimeTimer is null)
+        {
+            _playTimeTimer = new Godot.Timer { WaitTime = 15 };
+            _playTimeTimer.Timeout += () =>
+            {
+                if (_playTime is { } live && IsVisibleInTree() && live.Update())
+                    _face.QueueRedraw();
+            };
+            AddChild(_playTimeTimer);
+        }
+        face.Read = read;
+        face.Update();
+        if (IsInsideTree())
+            _playTimeTimer.Start();
+        else
+            _playTimeTimer.Autostart = true;
     }
 
     internal void SetAnalogClock(GridAnalogFace clock)
@@ -415,6 +443,11 @@ public partial class GridTile : Control
 
     private void DrawWidget(Rect2 area)
     {
+        if (_playTime is { } playTime)
+        {
+            playTime.Draw(_face, area, Font ?? ThemeDB.FallbackFont);
+            return;
+        }
         if (_analog is { } analog)
         {
             analog.Draw(_face, area, Font ?? ThemeDB.FallbackFont);

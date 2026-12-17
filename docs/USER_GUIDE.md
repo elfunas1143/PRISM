@@ -94,6 +94,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Widgets y accesos directos:** reloj, último juego, tiempo jugado, imagen o GIF, una aplicación o música (álbum o lista). El editor muestra una vista previa a la derecha y permite cambiar el tamaño; al confirmar, colocas el widget donde quieras.
   - Puedes elegir PNG, JPEG, WebP, BMP, GIF, SVG y TGA de hasta 20 MB. Si la imagen o el GIF tiene transparencia, se ve entero sobre el fondo de la Cuadrícula.
   - En un widget de música, pulsa **Elegir…** para seleccionar un álbum o una lista en su propia ventana.
+  - En **Tiempo jugado**, elige un estilo con vista previa y un tamaño de 1 × 1, 2 × 1 o 2 × 2. Puedes ver la biblioteca completa o elegir un juego por nombre aunque no esté instalado. El periodo y el formato se guardan para cada widget. Pulsa Confirmar sobre el widget colocado para abrir Estadísticas.
 - **Tráileres:** con la presentación arriba, el botón **Tráiler** bajo el logotipo lo reproduce dentro de ella (pulsa arriba desde la primera fila para llegar a él). Con la cuadrícula completa, desde Opciones del juego › Vídeos, en una ventana.
 - **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).
 

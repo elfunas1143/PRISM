@@ -148,6 +148,29 @@ public sealed class GameSessions
             pair.Value.Launches, pair.Value.Unmeasured)).ToArray();
     }
 
+    /// <summary>Observed time inside a period for one library game or all games visible in the profile.</summary>
+    public TimeSpan ObservedPlayTime(long profileId, GridPlayTime options, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        if (options.Specific && options.GameId is null)
+            return TimeSpan.Zero;
+        using var connection = _database.Open();
+        using var command = new SqliteCommand("""
+            SELECT coalesce(sum(max(0, min(s.observed_until, $until)
+                - max(s.observed_from, coalesce($since, s.observed_from)))), 0)
+            FROM game_sessions s JOIN games g ON g.id=s.game_id
+            LEFT JOIN profile_game_preferences p ON p.game_id=g.id AND p.profile_id=$profile
+            WHERE s.profile_id=$profile AND ($game IS NULL OR s.game_id=$game)
+              AND g.archived=0 AND (coalesce(p.hidden,0)=0 OR EXISTS
+                (SELECT 1 FROM hidden_game_views WHERE profile_id=$profile))
+              AND s.observed_from < $until AND ($since IS NULL OR s.observed_until > $since);
+            """, connection);
+        command.Parameters.AddWithValue("$profile", profileId);
+        command.Parameters.AddWithValue("$game", options.Specific ? (object?)options.GameId ?? DBNull.Value : DBNull.Value);
+        command.Parameters.AddWithValue("$since", (object?)options.Start(now, zone)?.ToUnixTimeSeconds() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$until", now.ToUnixTimeSeconds());
+        return TimeSpan.FromSeconds((long)command.ExecuteScalar()!);
+    }
+
     /// <summary>Totals per platform for one profile. Platforms group case-insensitively like the library.</summary>
     public IReadOnlyList<PlatformPlayStats> ByPlatform(long profileId)
     {

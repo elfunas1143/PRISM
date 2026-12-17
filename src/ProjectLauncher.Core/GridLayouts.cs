@@ -19,15 +19,14 @@ public enum GridWidgetKind { Clock = 1, LastGame = 2, PlayTime = 3, Image = 4, A
 /// image or GIF; application widgets target «app:id» and music widgets «album:id» or «playlist:id».
 /// </summary>
 public sealed record GridWidget(long Id, GridWidgetKind Kind, string? Media, int Width = 1, int Height = 1, string? Target = null,
-    GridClock? Clock = null, GridAnalogClock? AnalogClock = null)
+    GridClock? Clock = null, GridAnalogClock? AnalogClock = null, GridPlayTime? PlayTime = null)
 {
     /// <summary>The sizes each kind can take, from the smallest.</summary>
     public static IReadOnlyList<(int Width, int Height)> Sizes(GridWidgetKind kind) => kind switch
     {
         GridWidgetKind.Clock => [(1, 1), (2, 1), (2, 2)],
         GridWidgetKind.AnalogClock => [(1, 1), (2, 2)],
-        GridWidgetKind.PlayTime => [(1, 1), (2, 1)],
-        GridWidgetKind.LastGame or GridWidgetKind.Music => [(1, 1), (2, 1), (2, 2)],
+        GridWidgetKind.LastGame or GridWidgetKind.Music or GridWidgetKind.PlayTime => [(1, 1), (2, 1), (2, 2)],
         GridWidgetKind.Image => [(1, 1), (2, 1), (2, 2), (3, 2)],
         _ => [(1, 1)]
     };
@@ -492,7 +491,7 @@ public sealed class GridLayouts
     public IReadOnlyList<GridWidget> Widgets(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT id, kind, media, width, height, target, clock, analog_clock FROM grid_widgets WHERE profile_id=$profile ORDER BY id;",
+        using var command = new SqliteCommand("SELECT id, kind, media, width, height, target, clock, analog_clock, play_time FROM grid_widgets WHERE profile_id=$profile ORDER BY id;",
             connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
@@ -501,7 +500,8 @@ public sealed class GridLayouts
             widgets.Add(new GridWidget(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2),
                 reader.GetInt32(3), reader.GetInt32(4), reader.IsDBNull(5) ? null : reader.GetString(5),
                 reader.IsDBNull(6) ? null : GridClock.Read(reader.GetString(6)),
-                reader.IsDBNull(7) ? null : GridAnalogClock.Read(reader.GetString(7))));
+                reader.IsDBNull(7) ? null : GridAnalogClock.Read(reader.GetString(7)),
+                reader.IsDBNull(8) ? null : GridPlayTime.Read(reader.GetString(8))));
         return widgets;
     }
 
@@ -510,16 +510,18 @@ public sealed class GridLayouts
     /// slot it is placed there; otherwise it goes after the last cell.
     /// </summary>
     public long CreateWidget(long profileId, GridWidgetKind kind, string? image = null,
-        IReadOnlyList<GridItem?>? arrangement = null, int? slot = null, string? target = null, GridClock? clock = null, GridAnalogClock? analog = null)
+        IReadOnlyList<GridItem?>? arrangement = null, int? slot = null, string? target = null, GridClock? clock = null,
+        GridAnalogClock? analog = null, GridPlayTime? playTime = null)
     {
         if (!Enum.IsDefined(kind) || (kind == GridWidgetKind.Image) != (image is not null)
             || (kind is GridWidgetKind.App or GridWidgetKind.Music) != (target is not null) || target is { Length: > 100 }
-            || clock is not null && kind != GridWidgetKind.Clock || analog is not null && kind != GridWidgetKind.AnalogClock)
+            || clock is not null && kind != GridWidgetKind.Clock || analog is not null && kind != GridWidgetKind.AnalogClock
+            || playTime is not null && kind != GridWidgetKind.PlayTime)
             throw new ArgumentException("Invalid widget.", nameof(kind));
         string? media = image is null ? null : StoreWidgetMedia(image);
         long id;
         using (var connection = _database.Open())
-        using (var command = new SqliteCommand("INSERT INTO grid_widgets(profile_id, kind, media, target, clock, analog_clock) VALUES($profile, $kind, $media, $target, $clock, $analog) RETURNING id;",
+        using (var command = new SqliteCommand("INSERT INTO grid_widgets(profile_id, kind, media, target, clock, analog_clock, play_time) VALUES($profile, $kind, $media, $target, $clock, $analog, $play) RETURNING id;",
             connection))
         {
             command.Parameters.AddWithValue("$target", (object?)target ?? DBNull.Value);
@@ -528,6 +530,7 @@ public sealed class GridLayouts
             command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
             command.Parameters.AddWithValue("$clock", ClockValue(clock));
             command.Parameters.AddWithValue("$analog", AnalogValue(analog));
+            command.Parameters.AddWithValue("$play", PlayTimeValue(playTime));
             id = (long)command.ExecuteScalar()!;
         }
         if (arrangement is not null)
@@ -549,22 +552,24 @@ public sealed class GridLayouts
     /// Changes what a widget shows (the widget editor, 2026-12-15): the target of a shortcut, or a new image for an
     /// image widget (a managed copy is taken; null keeps the current one). The kind does not change.
     /// </summary>
-    public void UpdateWidget(long profileId, long widgetId, string? target, string? image, GridClock? clock = null, GridAnalogClock? analog = null)
+    public void UpdateWidget(long profileId, long widgetId, string? target, string? image, GridClock? clock = null,
+        GridAnalogClock? analog = null, GridPlayTime? playTime = null)
     {
         var widget = Widgets(profileId).FirstOrDefault(item => item.Id == widgetId) ?? throw new KeyNotFoundException();
         if ((widget.Kind is GridWidgetKind.App or GridWidgetKind.Music) != (target is not null) || target is { Length: > 100 }
             || image is not null && widget.Kind != GridWidgetKind.Image || clock is not null && widget.Kind != GridWidgetKind.Clock
-            || analog is not null && widget.Kind != GridWidgetKind.AnalogClock)
+            || analog is not null && widget.Kind != GridWidgetKind.AnalogClock || playTime is not null && widget.Kind != GridWidgetKind.PlayTime)
             throw new ArgumentException("Invalid widget.", nameof(target));
         string? media = image is null ? widget.Media : StoreWidgetMedia(image);
         using var connection = _database.Open();
-        using var command = new SqliteCommand("UPDATE grid_widgets SET target=$target, media=$media, clock=COALESCE($clock, clock), analog_clock=COALESCE($analog, analog_clock) WHERE id=$id AND profile_id=$profile;", connection);
+        using var command = new SqliteCommand("UPDATE grid_widgets SET target=$target, media=$media, clock=COALESCE($clock, clock), analog_clock=COALESCE($analog, analog_clock), play_time=COALESCE($play, play_time) WHERE id=$id AND profile_id=$profile;", connection);
         command.Parameters.AddWithValue("$id", widgetId);
         command.Parameters.AddWithValue("$profile", profileId);
         command.Parameters.AddWithValue("$target", (object?)target ?? DBNull.Value);
         command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
         command.Parameters.AddWithValue("$clock", ClockValue(clock));
         command.Parameters.AddWithValue("$analog", AnalogValue(analog));
+        command.Parameters.AddWithValue("$play", PlayTimeValue(playTime));
         command.ExecuteNonQuery();
     }
 
@@ -573,6 +578,9 @@ public sealed class GridLayouts
 
     private static object AnalogValue(GridAnalogClock? clock) =>
         clock is null ? DBNull.Value : JsonSerializer.Serialize(clock.Normalized());
+
+    private static object PlayTimeValue(GridPlayTime? options) =>
+        options is null ? DBNull.Value : JsonSerializer.Serialize(options.Normalized());
 
     private string StoreWidgetMedia(string image) =>
         GridColors.IsMediaName(image) && _database.GridMedia.PathOf(image) is not null ? image : _database.Packages.StoreMedia(image);

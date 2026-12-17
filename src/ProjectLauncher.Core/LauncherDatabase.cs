@@ -768,6 +768,9 @@ public sealed class LauncherDatabase
         """,
         """
         ALTER TABLE grid_widgets ADD COLUMN analog_clock TEXT CHECK(analog_clock IS NULL OR kind = 7);
+        """,
+        """
+        ALTER TABLE grid_widgets ADD COLUMN play_time TEXT CHECK(play_time IS NULL OR kind = 3);
         """
     ];
 

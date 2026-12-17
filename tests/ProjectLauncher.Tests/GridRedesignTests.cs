@@ -12,6 +12,76 @@ public sealed class GridRedesignTests : IDisposable
     private string DatabasePath => Path.Combine(_temp.FullName, "launcher.sqlite");
 
     [Fact]
+    public void PlayTimeClipsObservedSessionsToLocalPeriodsAndFiltersByGameAndProfile()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        var settings = new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid);
+        long profile = database.Profiles.CreateAndActivate("Main", settings);
+        long other = database.Profiles.CreateAndActivate("Other", settings);
+        foreach (string title in new[] { "First", "Second", "Unplayed" })
+        {
+            string path = Path.Combine(_temp.FullName, title + ".exe");
+            File.WriteAllBytes(path, []);
+            database.Library.Import(new GameImport(GameSource.Windows, path, "Windows", Title: title));
+        }
+        var games = database.Library.ListAll(profile).ToDictionary(game => game.Title, game => game.Id);
+        var zone = TimeZoneInfo.CreateCustomTimeZone("Playtime test", TimeSpan.FromHours(-6), "Playtime", "Playtime");
+        var now = DateTimeOffset.Parse("2026-12-07T12:00:00-06:00", System.Globalization.CultureInfo.InvariantCulture);
+        void Log(long owner, string game, DateTimeOffset start, TimeSpan duration)
+        {
+            long session = database.Sessions.Begin(owner, games[game], start);
+            database.Sessions.Observe(session, new SessionObservation(start, start + duration));
+            database.Sessions.Close(session);
+        }
+        Log(profile, "First", new DateTimeOffset(now.Date, now.Offset).AddHours(-1), TimeSpan.FromHours(2));
+        // An unmeasured launch contributes zero seconds.
+        database.Sessions.Close(database.Sessions.Begin(profile, games["First"], now.AddHours(-1)));
+        Log(profile, "Second", now.AddHours(-2), TimeSpan.FromMinutes(35));
+        Log(profile, "First", now.AddDays(-2), TimeSpan.FromHours(3));
+        Log(profile, "First", now.AddDays(-15), TimeSpan.FromHours(4));
+        Log(profile, "First", now.AddYears(-1), TimeSpan.FromHours(5));
+        Log(other, "First", now.AddHours(-4), TimeSpan.FromHours(2));
+        var general = new GridPlayTime();
+        TimeSpan Read(GridPlayTime options) => database.Sessions.ObservedPlayTime(profile, options, now, zone);
+        Assert.Equal(TimeSpan.FromMinutes(95), Read(general with { Period = PlayTimePeriod.Today }));
+        Assert.Equal(TimeSpan.FromMinutes(95), Read(general with { Period = PlayTimePeriod.Week }));
+        Assert.Equal(TimeSpan.FromMinutes(335), Read(general with { Period = PlayTimePeriod.Month }));
+        Assert.Equal(TimeSpan.FromMinutes(575), Read(general with { Period = PlayTimePeriod.Year }));
+        Assert.Equal(TimeSpan.FromMinutes(875), Read(general));
+        Assert.Equal(TimeSpan.FromHours(14), Read(general with { Specific = true, GameId = games["First"] }));
+        Assert.Equal(TimeSpan.Zero, Read(general with { Specific = true, GameId = games["Unplayed"] }));
+        Assert.Equal(TimeSpan.Zero, Read(general with { Specific = true }));
+        Assert.Equal("12345h 06m 07s",
+            (general with { Format = PlayTimeFormat.Seconds }).Digits(new TimeSpan(0, 12345, 6, 7), true));
+    }
+
+    [Fact]
+    public void PlayTimeKeepsSeparateInstancesAndTheSettingsOfEachStyle()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main",
+            new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        var layouts = database.GridLayouts;
+        long first = layouts.CreateWidget(profile, GridWidgetKind.PlayTime);
+        long second = layouts.CreateWidget(profile, GridWidgetKind.PlayTime, playTime: new GridPlayTime { Period = PlayTimePeriod.Month });
+        var mechanical = new GridPlayTime { Specific = true, GameId = 27, Period = PlayTimePeriod.Today, ShowImage = false }
+            .Set("minute", "223344");
+        var led = (mechanical with { Style = PlayTimeStyle.Led }).Set("ink", "aa1122");
+        layouts.UpdateWidget(profile, first, null, null, playTime: led);
+        layouts.ResizeWidget(profile, first, 2, 2);
+        var saved = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile);
+        var widget = saved.Single(item => item.Id == first);
+        Assert.Equal((2, 2), (widget.Width, widget.Height));
+        var options = Assert.IsType<GridPlayTime>(widget.PlayTime);
+        Assert.Equal((PlayTimeStyle.Led, PlayTimePeriod.Today, true, false, 27L),
+            (options.Style, options.Period, options.Specific, options.ShowImage, options.GameId!.Value));
+        Assert.Equal("aa1122", options.Colour("ink", "ffffff"));
+        Assert.Equal("ffffff", options.ResetStyle().Colour("ink", "ffffff"));
+        Assert.Equal("223344", (options.ResetStyle() with { Style = PlayTimeStyle.Mechanical }).Colour("minute", "ffffff"));
+        Assert.Equal(PlayTimePeriod.Month, saved.Single(item => item.Id == second).PlayTime!.Period);
+    }
+
+    [Fact]
     public void AWriteWaitsForAReaderOnAnotherThreadInsteadOfFailing()
     {
         // The Grid reads artwork on worker threads while the interface writes; a folder created during a read used to

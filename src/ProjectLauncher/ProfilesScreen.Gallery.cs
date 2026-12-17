@@ -72,6 +72,14 @@ public partial class ProfilesScreen
                 ShowGrid(profile, -1, title.Length > 0 ? Id(title) : 0, slot: slot);
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-play-time-only"))
+            {
+                await CapturePlayTime(profile, output, () => Settle(5));
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             async Task CaptureImageBackgrounds()
             {
                 void CheckLayers(bool separatePresentation)

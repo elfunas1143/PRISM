@@ -397,7 +397,8 @@ public partial class GridChoiceRow : Button
     private readonly Font _bold;
     private readonly Font _regular;
 
-    public bool Chosen { get; }
+    public bool Chosen { get; private set; }
+    public Texture2D? Thumbnail { get; set; }
 
     public GridChoiceRow(string name, string title, string detail, bool chosen, Font bold, Font regular)
     {
@@ -417,8 +418,17 @@ public partial class GridChoiceRow : Button
     {
         float height = Size.Y;
         var ink = Chosen ? Colors.White : GridKit.Ink;
-        DrawString(_bold, new Vector2(18, height * 0.45f), _title, HorizontalAlignment.Left, Size.X - 80, 20, ink);
-        DrawString(_regular, new Vector2(18, height * 0.78f), _detail, HorizontalAlignment.Left, Size.X - 80, 15, Chosen ? new Color(1, 1, 1, 0.82f) : GridKit.InkSoft);
+        float left = 18;
+        if (Thumbnail is { } thumbnail)
+        {
+            var box = new Rect2(10, 8, 48, height - 16);
+            var dimensions = thumbnail.GetSize();
+            var fitted = dimensions * Mathf.Min(box.Size.X / dimensions.X, box.Size.Y / dimensions.Y);
+            DrawTextureRect(thumbnail, new Rect2(box.GetCenter() - fitted / 2, fitted), false);
+            left = 68;
+        }
+        DrawString(_bold, new Vector2(left, height * 0.45f), _title, HorizontalAlignment.Left, Size.X - left - 62, 20, ink);
+        DrawString(_regular, new Vector2(left, height * 0.78f), _detail, HorizontalAlignment.Left, Size.X - left - 62, 15, Chosen ? new Color(1, 1, 1, 0.82f) : GridKit.InkSoft);
         if (Chosen)
         {
             var centre = new Vector2(Size.X - 34, height / 2);
@@ -429,11 +439,20 @@ public partial class GridChoiceRow : Button
 
     public override void _Ready()
     {
-        // Chosen rows wear the accent; the others the Grid's white cards. High contrast keeps the window's own style.
-        if (GetThemeStylebox("normal") is StyleBoxFlat && Chosen)
+        SetChosen(Chosen);
+    }
+
+    public void SetChosen(bool chosen)
+    {
+        Chosen = chosen;
+        AccessibilityName = chosen ? $"{_title}, {_detail} ✓" : $"{_title}, {_detail}";
+        foreach (string state in new[] { "normal", "hover", "pressed" })
         {
-            foreach (string state in new[] { "normal", "hover", "pressed" })
+            if (GetThemeStylebox(state) is StyleBoxFlat && chosen)
                 AddThemeStyleboxOverride(state, GridKit.Box(GridKit.Accent, 18, 0, null, 0, 5));
+            else
+                RemoveThemeStyleboxOverride(state);
         }
+        QueueRedraw();
     }
 }

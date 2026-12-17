@@ -31,6 +31,8 @@ public partial class ProfilesScreen
         var kind = existing?.Kind ?? GridWidgetKind.Clock;
         var clock = existing?.Clock ?? new GridClock();
         var analog = existing?.AnalogClock ?? new GridAnalogClock();
+        var playTime = existing?.PlayTime ?? new GridPlayTime();
+        IReadOnlyList<GameEntry>? playTimeGames = null;
         var size = existing is null ? (1, 1) : (existing.Width, existing.Height);
         int targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
         if (existing?.Target is { } currentTarget)
@@ -118,6 +120,11 @@ public partial class ProfilesScreen
                 }
                 if (imagePath is not null && imagePreview is null)
                     return;
+                if (kind == GridWidgetKind.PlayTime && playTime.Specific && playTime.GameId is null)
+                {
+                    status.Text = T("Selecciona un videojuego.", "Select a game.");
+                    return;
+                }
                 string? media = fromPackage ? placeable[packageIndex].Media
                     : imagePath is not null && imageBytes is not null ? _database.GridMedia.ImportBytes(imageBytes, System.IO.Path.GetExtension(imagePath))
                     : null;
@@ -130,13 +137,14 @@ public partial class ProfilesScreen
                 if (existing is null)
                 {
                     id = _database.GridLayouts.CreateWidget(profile.Id, kind, media, arrangement, cell, destination,
-                        clock: kind == GridWidgetKind.Clock ? clock : null, analog: kind == GridWidgetKind.AnalogClock ? analog : null);
+                        clock: kind == GridWidgetKind.Clock ? clock : null, analog: kind == GridWidgetKind.AnalogClock ? analog : null,
+                        playTime: kind == GridWidgetKind.PlayTime ? playTime : null);
                 }
                 else
                 {
                     id = existing.Id;
                     _database.GridLayouts.UpdateWidget(profile.Id, id, destination, media, clock: kind == GridWidgetKind.Clock ? clock : null,
-                        analog: kind == GridWidgetKind.AnalogClock ? analog : null);
+                        analog: kind == GridWidgetKind.AnalogClock ? analog : null, playTime: kind == GridWidgetKind.PlayTime ? playTime : null);
                 }
                 if (GridWidget.Sizes(kind).Contains(size))
                     _database.GridLayouts.ResizeWidget(profile.Id, id, size.Item1, size.Item2);
@@ -260,6 +268,8 @@ public partial class ProfilesScreen
 
             if (kind == GridWidgetKind.Clock)
                 ClockOptions(rows);
+            if (kind == GridWidgetKind.PlayTime)
+                PlayTimeOptions(rows);
             if (kind == GridWidgetKind.AnalogClock)
             {
                 var analogCard = Card("GridAnalogOptions");
@@ -375,7 +385,8 @@ public partial class ProfilesScreen
             if (focusName is not null)
                 Callable.From(() =>
                 {
-                    if (IsInstanceValid(settings) && settings.FindChild(focusName, true, false) is Control again && again.IsVisibleInTree())
+                    if (IsInstanceValid(settings) && _windowLayer.Active == dialog
+                        && settings.FindChild(focusName, true, false) is Control again && again.IsVisibleInTree())
                         again.GrabFocus();
                 }).CallDeferred();
         }
@@ -472,7 +483,8 @@ public partial class ProfilesScreen
                 _ => null
             };
             var widget = new GridWidget(existing?.Id ?? 0, kind, packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Media, size.Item1, size.Item2, target,
-                kind == GridWidgetKind.Clock ? clock : null, kind == GridWidgetKind.AnalogClock ? analog : null);
+                kind == GridWidgetKind.Clock ? clock : null, kind == GridWidgetKind.AnalogClock ? analog : null,
+                kind == GridWidgetKind.PlayTime ? playTime : null);
             tile.Bind(0, 0, GridTileKind.Widget, widget.Id, WidgetName(kind));
             var media = new Dictionary<long, GridWidgetMedia?>();
             if (imagePreview is not null)
@@ -486,6 +498,102 @@ public partial class ProfilesScreen
             }
             sizeCaption.Text = T($"{size.Item1} × {size.Item2} casillas", $"{size.Item1} × {size.Item2} cells");
             Place();
+        }
+
+        void PlayTimeOptions(List<IEnumerable<Control?>> rows)
+        {
+            var card = Card("GridPlayTimeOptions");
+            var style = new GridChoiceRow("GridPlayTimeStyle", T("Estilo visual", "Visual style"),
+                PlayTimeStyleName(playTime.Style), false, GridFont(800), GridFont());
+            style.Pressed += () => ChoosePlayTimeStyle(style, playTime, size, selected =>
+            {
+                playTime = playTime with { Style = selected };
+                Build("GridPlayTimeStyle");
+            });
+            card.AddChild(style);
+            rows.Add([style]);
+            rows.Add([StepperRow(card, "GridPlayTimeScope", T("Tiempo jugado", "Time played"), null,
+                [T("General", "Library"), T("Específico", "Specific game")], playTime.Specific ? 1 : 0, index =>
+                {
+                    playTime = playTime with { Specific = index == 1 };
+                    status.Text = "";
+                    Build("GridPlayTimeScope");
+                })]);
+            if (playTime.Specific)
+            {
+                playTimeGames ??= _database.Library.ListAll(profile.Id);
+                var game = playTimeGames.FirstOrDefault(game => game.Id == playTime.GameId);
+                var choose = new GridChoiceRow("GridPlayTimeChoose", T("Elegir videojuego…", "Choose game…"),
+                    game?.Title ?? T("Sin seleccionar", "None selected"), false, GridFont(800), GridFont());
+                choose.Pressed += () => ChoosePlayTimeGame(profile, playTime.GameId, choose, id =>
+                {
+                    playTime = playTime with { GameId = id };
+                    status.Text = "";
+                    Build("GridPlayTimeChoose");
+                });
+                card.AddChild(choose);
+                rows.Add([choose]);
+            }
+            rows.Add([StepperRow(card, "GridPlayTimePeriod", T("Periodo", "Period"), null,
+                [.. Enum.GetValues<PlayTimePeriod>().Select(PlayTimePeriodName)], (int)playTime.Period,
+                index => Update(playTime with { Period = (PlayTimePeriod)index }))]);
+            rows.Add([StepperRow(card, "GridPlayTimeFormat", T("Formato", "Format"), null,
+                [T("Horas", "Hours"), T("Horas y minutos", "Hours and minutes"), T("Horas, minutos y segundos", "Hours, minutes and seconds")],
+                (int)playTime.Format, index =>
+                {
+                    playTime = playTime with { Format = (PlayTimeFormat)index };
+                    Build("GridPlayTimeFormat");
+                })]);
+            Toggle("Title", T("Mostrar título", "Show title"), playTime.ShowTitle, value => playTime with { ShowTitle = value });
+            Toggle("PeriodLabel", T("Mostrar periodo", "Show period"), playTime.ShowPeriod, value => playTime with { ShowPeriod = value });
+            Toggle("Name", T("Mostrar nombre del videojuego", "Show game name"), playTime.ShowName, value => playTime with { ShowName = value });
+            Toggle("Image", T("Mostrar imagen del videojuego", "Show game image"), playTime.ShowImage, value => playTime with { ShowImage = value });
+            Toggle("Logo", T("Usar logotipo", "Use logo"), playTime.UseLogo, value => playTime with { UseLogo = value });
+
+            var visual = Card("GridPlayTimeVisual");
+            visual.AddChild(GridOptionHeading(PlayTimeStyleName(playTime.Style)));
+            AddPlayTimeVisualOptions(() => playTime,
+                (name, label, values, index, change) => rows.Add([StepperRow(visual, name, label, null, values, index, change)]),
+                (name, label, value, change) => rows.Add([ColourRow(visual, name, label, value, change)]),
+                (name, label, value, change) =>
+                {
+                    visual.AddChild(GridOptionHeading(label));
+                    var field = new LineEdit { Name = name, Text = value, MaxLength = 44, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    field.TextChanged += value => change(value);
+                    var keyboard = new Button { Text = T("Teclado", "Keyboard") };
+                    keyboard.Pressed += () => OpenKeyboard(field, keyboard);
+                    var row = new HBoxContainer();
+                    row.AddChild(field);
+                    row.AddChild(keyboard);
+                    visual.AddChild(row);
+                    rows.Add([field, keyboard]);
+                },
+                (updated, focus) =>
+                {
+                    playTime = updated;
+                    if (focus is null)
+                        Preview();
+                    else
+                        Build(focus);
+                });
+            var reset = new Button { Name = "GridPlayTimeReset", Text = T("Restablecer estilo", "Reset style") };
+            reset.Pressed += () =>
+            {
+                playTime = playTime.ResetStyle();
+                Build("GridPlayTimeReset");
+            };
+            visual.AddChild(reset);
+            rows.Add([reset]);
+
+            void Update(GridPlayTime updated)
+            {
+                playTime = updated;
+                Preview();
+            }
+
+            void Toggle(string name, string title, bool active, Func<bool, GridPlayTime> update) =>
+                rows.Add([StepperRow(card, "GridPlayTime" + name, title, null, [T("No", "Off"), T("Sí", "On")],
+                    active ? 1 : 0, index => Update(update(index == 1)))]);
         }
 
         // The tile keeps the Grid's cell proportions, as large as fits, centred on the stage.

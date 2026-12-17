@@ -333,12 +333,7 @@ public partial class ProfilesScreen
                 tile.SetAnalogClock(new GridAnalogFace(analog, PlayCulture(), profile.Settings.Display.ReduceMotion));
                 break;
             case GridWidgetKind.PlayTime:
-                var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));
-                tile.Fill = new Color("f6a04d");
-                tile.Fill2 = new Color("e0613a");
-                tile.Glyph = UniversalIcons.Get("hourglass", 64);
-                tile.Lines = [WidgetName(widget.Kind), FormatPlayTime(total)];
-                tile.Title = string.Join("\n", tile.Lines);
+                BindPlayTime(tile, widget, profile);
                 break;
             case GridWidgetKind.LastGame:
                 var last = _database.Sessions.History(profile.Id, limit: 1, libraryOnly: true).FirstOrDefault();
