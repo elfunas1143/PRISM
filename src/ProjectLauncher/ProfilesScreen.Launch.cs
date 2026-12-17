@@ -221,10 +221,16 @@ public partial class ProfilesScreen
         };
     }
 
-    /// <summary>Stops drawing while a launched game has the foreground, and draws again when the launcher is back.</summary>
+    /// <summary>
+    /// Stops drawing while a launched game has the foreground, and draws again when the launcher is back.
+    /// User's report (2026-12-16): after closing a Steam game the launcher stayed frozen while focused and drew only
+    /// when it lost the focus. On Windows the engine updates the window's own focus a moment after it announces the
+    /// application's focus change, so asking the window here read the previous state; the application's focus, set by
+    /// the same notification that calls this, is already current.
+    /// </summary>
     private void UpdateRenderState()
     {
-        bool focused = DisplayServer.GetName() == "headless" || DisplayServer.WindowIsFocused();
+        bool focused = DisplayServer.GetName() == "headless" || ApplicationFocused;
         bool suspend = (_gameRunning || _awaitingReturn) && !focused;
         if (suspend == _renderSuspended)
             return;
