@@ -108,11 +108,13 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - left and right move along the row;
   - the camera glides to each selection.
 - **Zoom:** use the shoulders, + and -, or Ctrl + wheel.
-- **Options:**
-  - sort by title, year, recently played or by hand;
-  - create collections;
-  - customise the room (materials, colours, textures, and lighting with a day and night cycle);
-  - decorate the base with posters, stickers and widgets.
+- **Menu › Edit interface:** a panel on the left, in wood and brass, keeps the room in view. Switch categories with **Q** and **E** or **LB** and **RB**, and use ◀ ▶ for values. The camera goes to what you edit and every change shows at once. **Save** keeps it and **Discard** undoes it; Back with changes asks what to do. Categories:
+  - **Shelves:** game order (title, year, recently played or by hand), shelf order, zoom, Move shelf, collections and the shelf logo;
+  - **Room:** ready-made room and, for the bookcase, walls, floor, rug and trim, their colour, material and own texture;
+  - **Light:** intensity, colour temperature, natural light (afternoon, day or night) and shadows;
+  - **Records:** the cabinet's colour, material and texture, and the turntable;
+  - **Television:** model, aspect ratio, unit and effects;
+  - **Decoration:** decorate the base, add posters, stickers and widgets, or remove them.
 - **Record cabinet and turntable:** at the end of the shelves is the record cabinet, with soundtracks above and albums below.
   - The chosen record comes out of its compartment and floats in front of the cabinet.
   - **Confirm** plays it: the view rises to the turntable, the record goes onto the platter and the song is heard when the needle drops. The song list appears beside it. Down goes back to the cabinet. Confirm on the album already playing does not start it again: it only goes up to the turntable.
@@ -121,9 +123,9 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - In **Record options › Record images**, you can search for the front cover, back cover and artwork printed on the vinyl record. Results appear as providers respond, vinyl editions first, then CD, other formats and digital. Each result shows its format, year, country, edition and provider; «review» marks images the provider does not vouch for (check them before using them). Filter by provider, format, country, year, edition or resolution. Small images (under 500 px on a side) are left out by themselves. The Back cover tab also shows the front covers, at the end and marked «front cover», in case you want to use one.
   - **Choose automatically** searches the tab's image and applies it; **Complete the album** searches the missing three. Images you choose yourself (from the results or a file) are never replaced by themselves: «Choose automatically» is how you give that image back to the automatic search.
   - Every album is shown as a record: if it only came out on CD or digitally, the sleeve uses its front and back, and the record keeps its default design. The picture of the CD itself is never used.
-  - In **Options › Record cabinet…** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.
+  - In **Edit interface › Records** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.
 - **Television:** it plays the game's videos. When you choose one, the camera moves up to the television, which switches on, and goes back to the shelf when you close it.
-  - In **Options › Television…** you pick the model (widescreen 16:9 CRT, 4:3 CRT, CRT in a wooden cabinet, LCD or OLED), its unit (colour, material and texture), the aspect ratio and the effects: curvature, scanlines, phosphor mask and darker corners on tube sets; sharpness and reflection on modern ones.
+  - In **Edit interface › Television** (or Options in front of the television) you pick the model (widescreen 16:9 CRT, 4:3 CRT, CRT in a wooden cabinet, LCD or OLED), its unit (colour, material and texture), the aspect ratio and the effects: curvature, scanlines, phosphor mask and darker corners on tube sets; sharpness and reflection on modern ones.
 
 ### XMB
 
@@ -132,8 +134,12 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - up and down browse its items.
 - **Presentation:** after a few seconds on a game, its 3D presentation appears, with its music if it has any.
 - **Options menu (Triangle / Y):** opens a band on the right. Its first entry, **Game options…**, opens the game's options. Back closes it.
-- **Theme and appearance…:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave colour, background, brightness and your own image.
-- **Category logos…:** downloads the original platform logos from Wikimedia Commons (for your own installation only), or lets you pick your own image for each category. They also appear on the Shelf's plaques.
+- **Edit interface** (universal menu or the last entry of the options menu): a translucent band on the right, as the PS3 menu, with the waves in view. Switch categories with **Q** and **E** or **LB** and **RB** and use ◀ ▶ for values. Every change shows at once; **Save** keeps it and **Discard** undoes it.
+  - **Theme:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave and background colours.
+  - **Background:** brightness and your own image.
+  - **Games:** what appears after three seconds on a game and whether its music plays.
+  - **Logos:** downloads the original platform logos from Wikimedia Commons (for your own installation only), or lets you pick your own image for the selected category. They also appear on the Shelf's plaques.
+  - **Collections:** create, edit or delete.
 - The personal portable build uses PS3 navigation sounds by default. Adjust their volume in the general interface audio settings.
 - **Play:** the icon grows and the screen darkens while the game starts. When you come back, the same game is still selected.
 - **Download icon:** marks store games that are not installed.
@@ -217,7 +223,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     3. Applications.
     4. Search.
     5. Switch interface.
-    6. Edit interface: the active interface's options. In the Grid it opens its panel by categories; in the Shelf and the XMB, their list of options.
+    6. Edit interface: the active interface's options. It opens each interface's panel by categories, in its own look.
     7. Quick settings: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor and Windows settings.
     8. Downloads.
     9. User and settings: opens **Settings** full screen (see below).

@@ -15,6 +15,8 @@ public partial class ProfilesScreen
     /// <summary>A window that stands at the left side instead of the centre, so the scene behind it stays in view.</summary>
     private const string WindowSideMeta = "universal_side";
     private const string WindowTopRightMeta = "universal_top_right";
+    /// <summary>A band along the whole right edge, as the PS3 options menu (the XMB's «Editar interfaz»).</summary>
+    private const string WindowBandMeta = "universal_band";
 
     /// <param name="over">
     /// A window that stays open under this one (a secondary window, R1). Without it, a window opened while another is
@@ -196,6 +198,8 @@ public partial class ProfilesScreen
         dialog.SetMeta(WindowMaximumMeta, maximum);
         var viewport = GetWindow().Size;
         var size = new Vector2I(Mathf.Clamp(viewport.X - 24, 1, maximum.X), Mathf.Clamp(viewport.Y - 24, 1, maximum.Y));
+        if (dialog.HasMeta(WindowBandMeta))
+            size.Y = viewport.Y;
         dialog.PopupOnParent(new Rect2I(PreferencesOrigin(dialog, viewport - size), size));
         initialFocus.GrabFocus();
         // The size of wrapped text is known once laid out at the final width: the window then shrinks to its content.
@@ -226,6 +230,8 @@ public partial class ProfilesScreen
         float chrome = dialog.Size.Y - parts.Scroll.Size.Y;
         float needed = chrome + parts.Body.GetCombinedMinimumSize().Y;
         int height = Mathf.Clamp((int)Math.Ceiling(needed), 1, Math.Min(viewport.Y - 24, Math.Max(maximum.Y, (int)chrome + 60)));
+        if (dialog.HasMeta(WindowBandMeta))
+            height = viewport.Y;
         var size = new Vector2I(width, height);
         var position = PreferencesOrigin(dialog, viewport - size);
         if (dialog.Size != size || dialog.Position != position)
@@ -237,6 +243,8 @@ public partial class ProfilesScreen
 
     private static Vector2I PreferencesOrigin(Window dialog, Vector2I space)
     {
+        if (dialog.HasMeta(WindowBandMeta))
+            return new Vector2I(Math.Max(0, space.X), 0);
         if (dialog.HasMeta(WindowTopRightMeta))
             return new Vector2I(Math.Max(0, space.X - 24), Mathf.Clamp(space.Y, 0, 24));
         if (dialog.HasMeta(WindowSideMeta))
@@ -464,13 +472,12 @@ public partial class ProfilesScreen
     private bool _backdropShown;
 
     /// <summary>
-    /// Windows that preview their changes on the interface (lighting, room, waves, television) keep it visible: only
-    /// a light dimming, no blur, while they are the active window.
+    /// Windows that preview their changes on the interface keep it visible: only a light dimming, no blur, while they
+    /// are the active window. The «Editar interfaz» panels and their colour window are marked live by themselves.
     /// </summary>
     private static readonly HashSet<string> LiveWindows =
     [
-        "ShelfLighting", "ShelfRoom", "ShelfCabinet", "ShelfTelevision", "XmbAppearance", "XmbPresentation", "XmbGamePresentation",
-        "AppearancePreview", "InterfacePreview", "VinylColor"
+        "XmbGamePresentation", "AppearancePreview", "InterfacePreview", "VinylColor"
     ];
 
     private void InitializeBackdrop()

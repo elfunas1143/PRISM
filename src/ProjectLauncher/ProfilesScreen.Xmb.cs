@@ -25,7 +25,12 @@ public partial class ProfilesScreen
         active = FreshProfile(active);
         var browser = BeginInterface(active, "XmbBrowser", LauncherInterface.Xmb);
         Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, category, selected);
-        surface.GrabFocus();
+        // Rebuilt under a window that previews on it (Editar interfaz), the window keeps the focus; it returns to the
+        // XMB when the window closes.
+        if (_windowLayer.Count == 0)
+            surface.GrabFocus();
+        else
+            _windowLayer.Retarget(surface);
         ScheduleInterfaceTutorial(active, LauncherInterface.Xmb, browser, surface, "XmbTutorial", InterfaceTutorialText(LauncherInterface.Xmb));
     }
 
@@ -496,7 +501,8 @@ public partial class ProfilesScreen
                     if (games.Count > 0 && !InMusic() && !InVideos())
                         ShowVideoPicker(profile!, games[current], opener, WatchVideo, () => ShowGameVideos(profile!, games[current], ReturnToSelection()));
                 },
-                InterfaceActions = XmbActions
+                InterfaceActions = XmbActions,
+                EditInterface = EditInterface
             };
             // Triangle opens the PS3 options menu at the side; the universal game options are its first entry.
             // The PS3 player shows the song and its controls by itself: the mini player steps aside while it is up.
@@ -1304,6 +1310,8 @@ public partial class ProfilesScreen
             var actions = XmbActions(surface);
             entries.AddRange(actions.Game);
             entries.AddRange(actions.Interface);
+            // 2026-12-16: the XMB's own options are its «Editar interfaz» panel, the last line of the menu.
+            entries.Add((T("Editar interfaz…", "Edit interface…"), () => EditInterface(surface)));
             sounds?.Play(XmbSoundCue.Options);
             sideMenu = OpenXmbSideMenu(surface, entries, sounds, reduceMotion, CloseSideMenu);
         }
@@ -1321,10 +1329,6 @@ public partial class ProfilesScreen
         {
             var actions = new List<(string Text, Action Run)>();
             var organize = new List<(string Text, Action Run)>();
-            var looks = new (string, Action)[]
-            {
-                (T("Tema y apariencia…", "Theme and appearance…"), () => ShowXmbAppearance(profileId, preferences, display, opener, ReturnToSelection())),
-            };
             if (InMusic())
             {
                 if (CurrentAlbum() is not null)
@@ -1344,7 +1348,6 @@ public partial class ProfilesScreen
                 })));
                 if (_music.Active)
                     actions.Add((T("Reproductor de música", "Music player"), () => ShowPlayer(true)));
-                actions.AddRange(looks);
                 return new InterfaceActionSet(actions, organize);
             }
             if (InVideos())
@@ -1355,16 +1358,11 @@ public partial class ProfilesScreen
                     actions.Add((T($"Vídeos de «{selectedVideo.Game.Title}»…", $"\"{selectedVideo.Game.Title}\" videos…"), OpenDetails));
                 }
                 actions.Add((T("Preferencias de vídeo…", "Video preferences…"), () => ShowVideoPreferences(profile!, opener, () => { })));
-                actions.AddRange(looks);
                 return new InterfaceActionSet(actions, organize);
             }
             var game = games.Count > 0 ? games[current] : null;
             var shown = categories.Count > 0 ? categories[category] : null;
             string? key = shown?.Key;
-            actions.AddRange(looks);
-            actions.Add((T("Presentación…", "Presentation…"), () => ShowXmbPresentation(profileId, preferences, opener, ReturnToSelection())));
-            if (shown is not null)
-                actions.Add((T("Logotipos de las categorías…", "Category logos…"), () => ShowXmbLogos(profileId, shown, categories, opener, ReturnToSelection())));
             if (game is not null)
                 organize.Add((T("Presentación de este juego…", "This game's presentation…"), () => ShowXmbGamePresentation(profileId, preferences, opener, game, ReturnToSelection())));
             var manual = _database.UserCollections.List(profileId).Where(item => item.Id != shown?.Collection?.Id).ToArray();
@@ -1376,13 +1374,35 @@ public partial class ProfilesScreen
                     _database.UserCollections.Remove(from.Id, game.Id);
                     Reload(key, 0);
                 }));
-            actions.Add((T("Nueva colección…", "New collection…"), () => ShowCollectionEditor(profileId, opener, null, id => Reload(ShelfStore.CollectionKey(id), 0))));
-            if (shown?.Collection is { } collection)
-            {
-                actions.Add((T("Editar colección…", "Edit collection…"), () => ShowCollectionEditor(profileId, opener, collection, id => Reload(ShelfStore.CollectionKey(id), 0))));
-                actions.Add((T("Eliminar colección…", "Delete collection…"), () => ConfirmDeleteCollection(profileId, opener, collection, () => Reload(null, 0))));
-            }
             return new InterfaceActionSet(actions, organize);
+        }
+
+        // «Editar interfaz» (2026-12-16): the XMB's panel by categories, a PS3 band at the right edge.
+        void EditInterface(Control? opener)
+        {
+            if (sideMenu is not null)
+                CloseSideMenu();
+            var shown = categories.Count > 0 ? categories[category] : null;
+            var back = ReturnToSelection();
+            ShowXmbEditPanel(profile!, opener ?? surface, new XmbEditHooks(
+                // Rebuilt in place only while the XMB is still the screen (the panel also puts things back on leaving it).
+                Reload: () =>
+                {
+                    if (_interface?.Type == LauncherInterface.Xmb)
+                        back();
+                },
+                Category: shown,
+                Categories: [.. categories],
+                NewCollection: () => ShowCollectionEditor(profileId, surface, null, id => Reload(ShelfStore.CollectionKey(id), 0)),
+                EditCollection: shown?.Collection is { } collection
+                    ? () => ShowCollectionEditor(profileId, surface, collection, id => Reload(ShelfStore.CollectionKey(id), 0)) : null,
+                DeleteCollection: shown?.Collection is { } doomed ? () => ConfirmDeleteCollection(profileId, surface, doomed, () => Reload(null, 0)) : null,
+                // The XMB in front, not this one: a live change rebuilds it and frees these sounds.
+                Sound: cue =>
+                {
+                    if (_xmbSounds is { } current && IsInstanceValid(current) && current.IsInsideTree())
+                        current.Play(cue);
+                }));
         }
 
         // The category's icon: its original logo in white when the user has one (R6-03), its family's glyph otherwise.

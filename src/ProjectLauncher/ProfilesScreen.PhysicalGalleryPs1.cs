@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -1119,6 +1119,29 @@ public partial class ProfilesScreen
                     await Wait(1.2);
                     _interface?.Play?.Invoke();
                     await Shot("launch", 0.3);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- 2026-12-16: «Editar interfaz» of the XMB (its band at the right) and of the Shelf (beside the room) ----
+                if (set == "editpanels")
+                {
+                    prefix = "edit";
+                    _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default);
+                    CloseAllWindows();
+                    ShowXmb(profile, ShelfStore.PlatformKey("PlayStation 2"), ids["ps2-05"]);
+                    await Wait(1.2);
+                    (_interface?.EditInterface ?? throw new InvalidOperationException("Editar interfaz is not available.")).Invoke(null);
+                    await Shot("xmb-theme", 1.4);
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.2);
+                    (_interface?.EditInterface ?? throw new InvalidOperationException("Editar interfaz is not available.")).Invoke(null);
+                    await Wait(0.6);
+                    if (AllPopups().LastOrDefault(panel => panel.Name == "ShelfEditInterface" && panel.Visible) is { } shelfPanel)
+                        FindChildrenIn<Button>(shelfPanel).Single(button => button.Name == "ShelfEditTabRoom").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot("shelf-room", 2.0);
+                    CloseAllWindows();
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

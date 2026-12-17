@@ -696,6 +696,7 @@ public partial class ProfilesScreen
                 Play = Play,
                 Videos = OpenVideos,
                 InterfaceActions = ShelfActions,
+                EditInterface = opener => EditInterface(opener),
                 // The turntable has its own controls under the album's card (2026-12-13).
                 HidesMiniPlayer = () => IsInstanceValid(deckPanel) && deckPanel.Visible
             };
@@ -720,7 +721,7 @@ public partial class ProfilesScreen
                             surface.GrabFocus();
                         });
                     else if (atTelevision && mode == ShelfMode.Browse)
-                        ShowTelevisionOptions(target);
+                        EditInterface(target, ShelfEditCategory.Television);
                     else if (context.SelectedGame() is { } game)
                         ShowGameOptions(context, game, target);
                     else
@@ -1708,27 +1709,6 @@ public partial class ProfilesScreen
             Render();
         }
 
-        // Each field aims the camera when it takes the focus; the window's first aim happens as it opens.
-        void Aims(PopupPanel dialog, Action first, params (IEnumerable<Control> Fields, Action Aim)[] parts)
-        {
-            foreach (var (fields, aim) in parts)
-                foreach (var field in fields)
-                    field.FocusEntered += aim;
-            first();
-            dialog.PopupHide += EndAim;
-        }
-
-        // The television's options, with the camera on the television while they change.
-        void ShowTelevisionOptions(Control opener)
-        {
-            var dialog = ShowTelevisionLook(profile!, opener, () =>
-            {
-                BuildRoom();
-                Render();
-            });
-            Aims(dialog, () => AimAt(0));
-        }
-
         // LB / RB: television ← bookcase → cabinet. Returns the zone now shown (0 television, 1 bookcase, 2 cabinet).
         int Zone() => atTelevision ? 0 : inRecords ? 2 : 1;
 
@@ -2222,17 +2202,14 @@ public partial class ProfilesScreen
             surface.GrabFocus();
         }
 
+        // The organisation of the selected game (its options, Y). The Shelf's own options are in «Editar interfaz».
         InterfaceActionSet ShelfActions(Control opener)
         {
-            var actions = new List<(string Text, Action Run)>();
             var organize = new List<(string Text, Action Run)>();
             var slot = Selected();
             var current = rows.Count > 0 ? rows[row] : null;
-            actions.Add((T("Vista y orden…", "View and order…"), () => ShowShelfView(opener)));
             if (slot is not null)
                 organize.Add((T("Mover juego", "Move game"), () => StartMode(ShelfMode.MoveGame)));
-            if (rows.Count > 1)
-                actions.Add((T("Mover estante", "Move shelf"), () => StartMode(ShelfMode.MoveShelf)));
             var manual = _database.UserCollections.List(profileId).Where(item => item.Id != current?.Collection?.Id).ToArray();
             if (slot is not null && manual.Length > 0)
                 organize.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, slot.Game, manual, () => Reload(rows[row].Key, slot.Game.Id))));
@@ -2242,156 +2219,63 @@ public partial class ProfilesScreen
                     _database.UserCollections.Remove(from.Id, slot.Game.Id);
                     Reload(current.Key, 0);
                 }));
-            actions.Add((T("Nueva colección…", "New collection…"), () => ShowCollectionEditor(profileId, opener, null, id => Reload(ShelfStore.CollectionKey(id), 0))));
-            if (current?.Collection is { } shown)
-            {
-                actions.Add((T("Editar colección…", "Edit collection…"), () => ShowCollectionEditor(profileId, opener, shown, id => Reload(ShelfStore.CollectionKey(id), 0))));
-                actions.Add((T("Eliminar colección…", "Delete collection…"), () => ConfirmDeleteCollection(profileId, opener, shown, () => Reload(null, 0))));
-            }
             if (current is not null && !preview)
                 organize.Add((T("Logotipo del estante…", "Shelf logo…"), () => ShowShelfLogo(opener, current)));
-            actions.Add((T("Personalizar habitación…", "Customise room…"), () => ShowShelfRoom(opener)));
-            actions.Add((T("Mueble de vinilos…", "Record cabinet…"), () => ShowCabinetLook(opener)));
-            actions.Add((T("Iluminación…", "Lighting…"), () => ShowShelfLighting(opener)));
-            actions.Add((T("Televisor…", "Television…"), () => ShowTelevisionOptions(opener)));
-            actions.Add((T("Decorar la base", "Decorate the base"), () => StartMode(ShelfMode.Decorate)));
-            actions.Add((T("Añadir decoración…", "Add decoration…"), () => ShowAddDecoration(opener)));
-            // Always offered while there are decorations: the one being placed, or one chosen from the list.
-            if (decorations.Count > 0)
-                actions.Add((T("Quitar decoración…", "Remove decoration…"), () =>
-                {
-                    if (mode == ShelfMode.Decorate && decoration >= 0 && decoration < decorations.Count)
-                        RemoveDecoration(decoration);
-                    else
-                        ShowGameActionList("ShelfRemoveDecoration", T("Quitar decoración", "Remove decoration"),
-                            [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind, shelf: true)} {index + 1} · {(item.Place == ShelfDecorationPlace.Wall ? T("pared", "wall") : T("base", "base"))}",
-                                (Action)(() => RemoveDecoration(index))))], opener);
-                }));
-            return new InterfaceActionSet(actions, organize);
+            return new InterfaceActionSet([], organize);
         }
 
-        void ShowShelfView(Control opener)
+        // «Editar interfaz» (2026-12-16): the Shelf's panel by categories, at the left of the room.
+        void EditInterface(Control? opener, ShelfEditCategory start = ShelfEditCategory.Shelves)
         {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfView", T("Vista y orden del librero", "Shelf view and order"), opener);
-            var order = ShelfChoice(body, "ShelfGameOrder", T("Orden de los juegos", "Game order"), (int)preferences.Order,
-                T("Título", "Title"), T("Año de lanzamiento", "Release year"), T("Jugado recientemente", "Recently played"), T("Manual", "Manual"));
-            var rowOrder = ShelfChoice(body, "ShelfRowOrder", T("Orden de los estantes", "Shelf order"), (int)preferences.RowOrder,
-                T("Automático: plataformas y después colecciones", "Automatic: platforms, then collections"), T("Manual", "Manual"));
-            var zoom = ShelfChoice(body, "ShelfZoom", T("Zoom", "Zoom"), (int)preferences.Zoom, T("Cercano", "Near"), T("Normal", "Normal"), T("Lejano", "Far"));
-            body.AddChild(new Label
-            {
-                Text = T("Mover un juego o un estante cambia ese orden a manual.", "Moving a game or a shelf switches that order to manual."),
-                AutowrapMode = TextServer.AutowrapMode.WordSmart
-            });
-            var original = preferences;
-            void Save(bool final)
-            {
-                preferences = preferences with { Order = (ShelfGameOrder)order.Selected, RowOrder = (ShelfRowOrder)rowOrder.Selected, Zoom = (ShelfZoom)zoom.Selected };
-                _database.Shelves.SavePreferences(profileId, preferences);
-                if (final)
-                    dialog.Hide();
-                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-            }
-            apply.Pressed += () => Save(final: true);
-            LivePreview(dialog, body, apply, () => Save(final: false), () =>
-            {
-                preferences = original;
-                _database.Shelves.SavePreferences(profileId, preferences);
-                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-            });
-            // The order and the zoom are seen on the bookcase, at the zoom being chosen.
-            Aims(dialog, () => AimAt(1, preferences.Zoom), ([order, rowOrder, zoom], () => AimAt(1, preferences.Zoom)));
-            SetPreferencesFocus(apply, cancel, order, rowOrder, zoom);
-            OpenPreferencesDialog(dialog, new Vector2I(560, 420), order);
-        }
-
-        void ShowShelfRoom(Control opener)
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfRoom", T("Personalizar habitación", "Customise room"), opener);
-            var fields = new List<BaseButton>();
-            var editors = new List<Func<ShelfSurface>>();
-            var peeks = new List<Func<ShelfSurface>>();
-            var aims = new List<(IEnumerable<Control> Fields, Action Aim)>();
-            var original = preferences;
-            Action keep = () => { };
-            var status = new Label { Name = "ShelfRoomStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            // R5: ready-made rooms; choosing one applies its surfaces and light at once.
-            int presetIndex = Math.Max(0, ShelfRoomPresets.All.ToList().FindIndex(item => item.Key == preferences.Preset));
-            var preset = ShelfChoice(body, "ShelfRoomPreset", T("Habitación prediseñada", "Ready-made room"), presetIndex,
-                [.. ShelfRoomPresets.All.Select(item => item.Name(_language))]);
-            var usePreset = new Button { Name = "ShelfRoomPresetApply", Text = T("Usar esta habitación", "Use this room") };
-            body.AddChild(usePreset);
-            fields.Add(preset);
-            fields.Add(usePreset);
-            usePreset.Pressed += () =>
-            {
-                keep();
-                preferences = preferences.WithPreset(ShelfRoomPresets.All[preset.Selected]);
-                _database.Shelves.SavePreferences(profileId, preferences);
-                dialog.Hide();
-                lighting.Apply(preferences, display.HighContrast);
-                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-            };
-            foreach (var (key, caption, surfaceValue) in new[]
-            {
-                ("Furniture", T("Librero", "Bookcase"), preferences.Furniture),
-                ("Walls", T("Paredes", "Walls"), preferences.Walls),
-                ("Floor", T("Suelo", "Floor"), preferences.Floor),
-                ("Rug", T("Alfombra", "Rug"), preferences.Rug),
-                ("Trim", T("Zócalo, friso y moldura", "Skirting, wainscot and cornice"), preferences.Trim)
-            })
-            {
-                int before = fields.Count;
-                editors.Add(SurfaceEditor(body, key, caption, surfaceValue, fields, peeks));
-                // The bookcase is seen close; the walls, floor, rug and trim with the whole room in view.
-                aims.Add((fields.Skip(before).ToList(), key == "Furniture" ? () => AimAt(1) : () => AimAt(1, ShelfZoom.Far)));
-            }
-            aims.Add(([preset, usePreset], () => AimAt(1, ShelfZoom.Far)));
-            var restore = new Button { Name = "ShelfRoomDefaults", Text = T("Restablecer la habitación elegida", "Restore the chosen room") };
-            body.AddChild(restore);
-            body.AddChild(status);
-            fields.Add(restore);
-            restore.Pressed += () =>
-            {
-                keep();
-                var chosen = ShelfRoomPresets.Find(preferences.Preset) ?? ShelfRoomPresets.Default;
-                preferences = preferences with { Furniture = chosen.Furniture, Walls = chosen.Walls, Floor = chosen.Floor, Rug = chosen.Rug, Trim = chosen.Trim };
-                _database.Shelves.SavePreferences(profileId, preferences);
-                dialog.Hide();
-                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-            };
-            apply.Pressed += () =>
-            {
-                try
+            var current = rows.Count > 0 ? rows[row] : null;
+            ShowShelfEditPanel(profile!, opener ?? surface, new ShelfEditHooks(
+                Apply: changed =>
                 {
-                    var surfaces = editors.Select(read => read()).ToArray();
-                    preferences = preferences with { Furniture = surfaces[0], Walls = surfaces[1], Floor = surfaces[2], Rug = surfaces[3], Trim = surfaces[4] };
+                    preferences = changed;
                     _database.Shelves.SavePreferences(profileId, preferences);
-                    dialog.Hide();
+                    // The panel puts things back even after the Shelf has gone (the screen changed): only the saved values then.
+                    if (!IsInstanceValid(surface) || !surface.IsInsideTree())
+                        return;
+                    lighting.Apply(preferences, display.HighContrast);
                     Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-                }
-                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
+                },
+                Refresh: () =>
                 {
-                    status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
-                        : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
-                }
-            };
-            keep = LivePreview(dialog, body, apply, () =>
-            {
-                var surfaces = peeks.Select(read => read()).ToArray();
-                preferences = preferences with { Furniture = surfaces[0], Walls = surfaces[1], Floor = surfaces[2], Rug = surfaces[3], Trim = surfaces[4] };
-                _database.Shelves.SavePreferences(profileId, preferences);
-                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-            }, () =>
-            {
-                preferences = original;
-                _database.Shelves.SavePreferences(profileId, preferences);
-                lighting.Apply(preferences, display.HighContrast);
-                Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-            });
-            Aims(dialog, () => AimAt(1, ShelfZoom.Far), [.. aims]);
-            SetPreferencesFocus(apply, cancel, [.. fields]);
-            OpenPreferencesDialog(dialog, new Vector2I(640, 760), fields[0]);
+                    if (!IsInstanceValid(surface) || !surface.IsInsideTree())
+                        return;
+                    BuildRoom();
+                    Render();
+                },
+                Aim: category =>
+                {
+                    switch (category)
+                    {
+                        case ShelfEditCategory.Room or ShelfEditCategory.Light:
+                            AimAt(1, ShelfZoom.Far);
+                            break;
+                        case ShelfEditCategory.Records when !preview:
+                            AimAt(2, recordRow: ShelfRecords.Albums);
+                            break;
+                        case ShelfEditCategory.Television when television is not null:
+                            AimAt(0);
+                            break;
+                        default:
+                            AimAt(1, preferences.Zoom);
+                            break;
+                    }
+                },
+                EndAim: EndAim,
+                MoveShelf: rows.Count > 1 ? () => StartMode(ShelfMode.MoveShelf) : null,
+                Decorate: () => StartMode(ShelfMode.Decorate),
+                AddDecoration: () => ShowAddDecoration(surface),
+                RemoveDecoration: decorations.Count > 0 ? () => ShowGameActionList("ShelfRemoveDecoration", T("Quitar decoración", "Remove decoration"),
+                    [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind, shelf: true)} {index + 1} · {(item.Place == ShelfDecorationPlace.Wall ? T("pared", "wall") : T("base", "base"))}",
+                        (Action)(() => RemoveDecoration(index))))], surface) : null,
+                NewCollection: () => ShowCollectionEditor(profileId, surface, null, id => Reload(ShelfStore.CollectionKey(id), 0)),
+                EditCollection: current?.Collection is { } shown ? () => ShowCollectionEditor(profileId, surface, shown, id => Reload(ShelfStore.CollectionKey(id), 0)) : null,
+                DeleteCollection: current?.Collection is { } doomed ? () => ConfirmDeleteCollection(profileId, surface, doomed, () => Reload(null, 0)) : null,
+                ShelfLogo: current is not null && !preview ? () => ShowShelfLogo(surface, current) : null,
+                ShelfName: current?.Name), start);
         }
 
         void ShowShelfLogo(Control opener, ShelfRow shelf)
@@ -2432,100 +2316,6 @@ public partial class ProfilesScreen
             };
             SetPreferencesFocus(apply, cancel, browse, clear);
             OpenPreferencesDialog(dialog, new Vector2I(560, 360), browse);
-        }
-
-        void ShowCabinetLook(Control opener)
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfCabinet", T("Mueble de vinilos", "Record cabinet"), opener);
-            var fields = new List<BaseButton>();
-            var music = _database.Music.GetPreferences(profileId);
-            var peeks = new List<Func<ShelfSurface>>();
-            var read = SurfaceEditor(body, "Cabinet", T("Mueble de vinilos", "Record cabinet"), music.Cabinet, fields, peeks);
-            var cabinetFields = fields.ToList<Control>();
-            // R9: three turntable models.
-            var model = ShelfChoice(body, "ShelfTurntableModel", T("Tornamesa", "Turntable"), (int)music.Turntable,
-                [.. Enum.GetValues<TurntableStyle>().Select(style => TurntableName(style, T))]);
-            fields.Add(model);
-            var status = new Label { Name = "ShelfCabinetStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            body.AddChild(status);
-            apply.Pressed += () =>
-            {
-                try
-                {
-                    _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with { Cabinet = read(), Turntable = (TurntableStyle)model.Selected });
-                    dialog.Hide();
-                    Reload(rows.Count > 0 ? rows[row].Key : null, Selected()?.Game.Id ?? 0);
-                }
-                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
-                {
-                    status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
-                        : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
-                }
-            };
-            LivePreview(dialog, body, apply, () =>
-            {
-                _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with { Cabinet = peeks[0](), Turntable = (TurntableStyle)model.Selected });
-                BuildRoom();
-                Render();
-            }, () =>
-            {
-                _database.Music.SavePreferences(profileId, music);
-                BuildRoom();
-                Render();
-            });
-            // The cabinet seen from the front; the turntable model on the turntable itself.
-            Aims(dialog, () => AimAt(2, recordRow: ShelfRecords.Albums),
-                (cabinetFields, () => AimAt(2, recordRow: ShelfRecords.Albums)), ([model], () => AimAt(2, recordRow: ShelfRecords.Turntable)));
-            SetPreferencesFocus(apply, cancel, [.. fields]);
-            OpenPreferencesDialog(dialog, new Vector2I(600, 420), fields[0]);
-        }
-
-        void ShowShelfLighting(Control opener)
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfLighting", T("Iluminación", "Lighting"), opener);
-            var intensity = ShelfChoice(body, "ShelfLightIntensity", T("Intensidad", "Intensity"),
-                Array.IndexOf(ShelfIntensities, ShelfIntensities.MinBy(value => Math.Abs(value - preferences.LightIntensity))),
-                [.. ShelfIntensities.Select(value => $"{value * 100:0} %")]);
-            var temperature = ShelfChoice(body, "ShelfLightTemperature", T("Temperatura de color", "Colour temperature"),
-                Array.IndexOf(ShelfTemperatures, ShelfTemperatures.MinBy(value => Math.Abs(value - preferences.LightTemperature))),
-                [.. ShelfTemperatures.Select(value => value switch
-                {
-                    <= 3000 => T($"{value} K · cálida", $"{value} K · warm"),
-                    >= 5500 => T($"{value} K · fría", $"{value} K · cool"),
-                    _ => T($"{value} K · neutra", $"{value} K · neutral")
-                })]);
-            var shadows = new CheckBox { Name = "ShelfShadows", Text = T("Sombras", "Shadows"), ButtonPressed = preferences.Shadows };
-            body.AddChild(shadows);
-            // R5: natural light without an automatic cycle: afternoon, bright day or night with the lamps lit.
-            ShelfDayCycle[] moments = [ShelfDayCycle.Off, ShelfDayCycle.Day, ShelfDayCycle.Night];
-            var cycle = ShelfChoice(body, "ShelfDayCycle", T("Luz natural", "Natural light"), Math.Max(0, Array.IndexOf(moments, preferences.DayCycle)),
-                T("Tarde cálida", "Warm afternoon"), T("Día luminoso", "Bright day"), T("Noche con lámparas", "Night with lamps"));
-            var original = preferences;
-            void Save(bool final)
-            {
-                preferences = preferences with
-                {
-                    LightIntensity = ShelfIntensities[intensity.Selected], LightTemperature = ShelfTemperatures[temperature.Selected],
-                    Shadows = shadows.ButtonPressed, DayCycle = moments[cycle.Selected]
-                };
-                _database.Shelves.SavePreferences(profileId, preferences);
-                if (final)
-                    dialog.Hide();
-                lighting.Apply(preferences, display.HighContrast);
-                Render();
-            }
-            apply.Pressed += () => Save(final: true);
-            LivePreview(dialog, body, apply, () => Save(final: false), () =>
-            {
-                preferences = original;
-                _database.Shelves.SavePreferences(profileId, preferences);
-                lighting.Apply(preferences, display.HighContrast);
-                Render();
-            });
-            // The light is judged on the whole room.
-            Aims(dialog, () => AimAt(1, ShelfZoom.Far));
-            SetPreferencesFocus(apply, cancel, intensity, temperature, shadows, cycle);
-            OpenPreferencesDialog(dialog, new Vector2I(520, 440), intensity);
         }
 
         void ShowAddDecoration(Control opener)
@@ -2777,39 +2567,6 @@ public partial class ProfilesScreen
         rows.Add(window.Cancel);
         SetFocusCycle(rows);
         OpenPreferencesDialog(window.Dialog, new Vector2I(480, 560), rows[0]);
-    }
-
-    /// <summary>Colour, material and own texture fields for one surface; the function reads the edited surface.</summary>
-    private Func<ShelfSurface> SurfaceEditor(VBoxContainer body, string key, string caption, ShelfSurface surfaceValue, List<BaseButton> fields,
-        List<Func<ShelfSurface>>? peeks = null)
-    {
-        body.AddChild(new Label { Text = caption });
-        var color = new ColorPickerButton { Name = $"Shelf{key}Color", Color = new Color("#" + surfaceValue.Color), EditAlpha = false,
-            CustomMinimumSize = new Vector2(120, 36), AccessibilityName = caption + " · " + T("color", "colour") };
-        var material = ShelfChoice(body, $"Shelf{key}Material", T("Material", "Material"), (int)surfaceValue.Material,
-            T("Madera", "Wood"), T("Pintado", "Painted"), T("Lacado", "Lacquer"), T("Metal", "Metal"), T("Piedra", "Stone"), T("Tela", "Fabric"));
-        body.AddChild(color);
-        var texture = new LineEdit { Name = $"Shelf{key}Texture", PlaceholderText = T("Textura propia (opcional): PNG, JPEG, WebP, BMP o GIF", "Own texture (optional): PNG, JPEG, WebP, BMP or GIF"),
-            SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var textureRow = new HBoxContainer();
-        textureRow.AddChild(texture);
-        var browse = new Button { Name = $"Shelf{key}Browse", Text = T("Explorar…", "Browse…") };
-        browse.Pressed += () => SelectPath(texture, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
-        textureRow.AddChild(browse);
-        var clear = new CheckBox { Name = $"Shelf{key}ClearTexture", Text = T("Sin textura propia", "No own texture"), ButtonPressed = surfaceValue.Texture is null };
-        body.AddChild(textureRow);
-        body.AddChild(clear);
-        fields.AddRange([color, material, browse, clear]);
-        string? kept = surfaceValue.Texture;
-        Func<ShelfSurface> read = () =>
-        {
-            string? name = clear.ButtonPressed ? null : texture.Text.Trim().Length > 0 ? _database.GridMedia.Import(texture.Text) : kept;
-            return new ShelfSurface(color.Color.ToHtml(false), (ShelfMaterial)material.Selected, name);
-        };
-        texture.TextChanged += _ => clear.ButtonPressed = texture.Text.Trim().Length == 0 && kept is null;
-        // The live preview reads without importing: a new texture waits for Apply.
-        peeks?.Add(() => new ShelfSurface(color.Color.ToHtml(false), (ShelfMaterial)material.Selected, clear.ButtonPressed ? null : kept));
-        return read;
     }
 
     private static MeshInstance3D ShelfBox(Node3D parent, string name, Vector3 size, Vector3 position, Material material)

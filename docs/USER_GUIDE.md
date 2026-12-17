@@ -108,11 +108,13 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - izquierda y derecha recorren la fila;
   - la cámara se desliza a cada selección.
 - **Zoom:** con los hombros, + y - o Ctrl + rueda.
-- **Opciones:**
-  - ordena por título, año, jugado recientemente o a mano;
-  - crea colecciones;
-  - personaliza la habitación (materiales, colores, texturas e iluminación con ciclo de día y noche);
-  - decora la base con pósteres, stickers y widgets.
+- **Menú › Editar interfaz:** un panel a la izquierda, con aspecto de madera y latón, deja la habitación a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB**, y usa ◀ ▶ para los valores. La cámara va a lo que editas y cada cambio se ve al momento. **Guardar** lo conserva y **Descartar** lo deshace; Atrás con cambios pregunta qué hacer. Categorías:
+  - **Estantes:** orden de los juegos (título, año, jugado recientemente o a mano), orden de los estantes, zoom, Mover estante, colecciones y logotipo del estante;
+  - **Habitación:** habitación prediseñada y, para el librero, las paredes, el suelo, la alfombra y el zócalo, su color, material y textura propia;
+  - **Luz:** intensidad, temperatura de color, luz natural (tarde, día o noche) y sombras;
+  - **Vinilos:** color, material y textura del mueble, y la tornamesa;
+  - **Televisor:** modelo, relación de aspecto, mueble y efectos;
+  - **Decoración:** decorar la base, añadir pósteres, stickers y widgets, o quitarlos.
 - **Mueble de vinilos y tornamesa:** al final de los estantes está el mueble de vinilos, con las bandas sonoras arriba y los álbumes abajo.
   - El vinilo elegido sale de su compartimento y flota delante del mueble.
   - **Confirmar** lo reproduce: la vista sube a la tornamesa, el disco se coloca en el plato y la canción se oye cuando baja la aguja. Al lado aparece la lista de canciones. Abajo vuelve al mueble. Confirmar sobre el álbum que ya suena no lo empieza de nuevo: solo sube a la tornamesa.
@@ -121,9 +123,9 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - En **Opciones del vinilo › Imágenes del vinilo** puedes buscar la portada, la contraportada y el arte impreso en el disco de vinilo. La ventana muestra los resultados a medida que responden los proveedores, primero las ediciones en vinilo, luego CD, otros formatos y digital. Cada resultado dice su formato, año, país, edición y proveedor; «revisar» marca las imágenes que el proveedor no asegura (compruébalas antes de usarlas). Filtra por proveedor, formato, país, año, edición o resolución. Las imágenes pequeñas (menos de 500 px de lado) se descartan solas. La pestaña Contraportada muestra también las portadas, al final y marcadas «portada», por si quieres usar una.
   - **Elegir automáticamente** busca la imagen de la pestaña y la aplica; **Completar el álbum** busca las tres que falten. Las imágenes que eliges tú (de los resultados o de un archivo) nunca se reemplazan solas: «Elegir automáticamente» es la forma de devolver esa imagen a la búsqueda automática.
   - Todos los álbumes se muestran como vinilo: si el álbum solo salió en CD o digital, la funda usa su portada y contraportada, y el disco conserva su diseño predeterminado. La imagen del propio CD nunca se usa.
-  - En **Opciones › Mueble de vinilos…** eliges el material del mueble y la tornamesa: clásica de madera, DJ metálica o retro de maleta.
+  - En **Editar interfaz › Vinilos** eliges el material del mueble y la tornamesa: clásica de madera, DJ metálica o retro de maleta.
 - **Televisor:** reproduce los vídeos del juego. Al elegir uno, la cámara se acerca al televisor, que se enciende, y vuelve al librero cuando lo cierras.
-  - En **Opciones › Televisor…** eliges el modelo (CRT panorámico 16:9, CRT 4:3, CRT con mueble de madera, LCD u OLED), el mueble (color, material y textura), la relación de aspecto y los efectos: curvatura, líneas de barrido, máscara de fósforo y esquinas oscuras en los de tubo; nitidez y reflejo en los modernos.
+  - En **Editar interfaz › Televisor** (o con Opciones delante del televisor) eliges el modelo (CRT panorámico 16:9, CRT 4:3, CRT con mueble de madera, LCD u OLED), el mueble (color, material y textura), la relación de aspecto y los efectos: curvatura, líneas de barrido, máscara de fósforo y esquinas oscuras en los de tubo; nitidez y reflejo en los modernos.
 
 ### XMB
 
@@ -132,8 +134,12 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - arriba y abajo recorren sus elementos.
 - **Presentación:** tras unos segundos en un juego aparece su presentación 3D, con su música si la tiene.
 - **Menú de opciones (Triángulo / Y):** abre una banda a la derecha. Su primera entrada, **Opciones del juego…**, abre las opciones del juego. Atrás la cierra.
-- **Tema y apariencia…:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas, el fondo, el brillo y una imagen propia.
-- **Logotipos de las categorías…:** descarga los logotipos originales de las plataformas desde Wikimedia Commons (solo para tu instalación), o elige una imagen propia para cada categoría. También aparecen en las placas del Librero.
+- **Editar interfaz** (menú universal o última entrada del menú de opciones): una banda translúcida a la derecha, como el menú de PS3, con las ondas a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB** y usa ◀ ▶ para los valores. Cada cambio se ve al momento; **Guardar** lo conserva y **Descartar** lo deshace.
+  - **Tema:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas y del fondo.
+  - **Fondo:** brillo y una imagen propia.
+  - **Juegos:** qué aparece tras tres segundos en un juego y si suena su música.
+  - **Logotipos:** descarga los logotipos originales de las plataformas desde Wikimedia Commons (solo para tu instalación), o elige una imagen propia para la categoría seleccionada. También aparecen en las placas del Librero.
+  - **Colecciones:** crear, editar o eliminar.
 - El portable personal usa los sonidos de navegación de PS3 de forma predeterminada. Ajusta el volumen en la configuración general de audio de la interfaz.
 - **Jugar:** el icono crece y la pantalla se oscurece mientras el juego se inicia. Al volver, sigue seleccionado el mismo juego.
 - **Icono de descarga:** marca los juegos de tienda que no están instalados.
@@ -217,7 +223,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     3. Aplicaciones.
     4. Buscar.
     5. Cambiar de interfaz.
-    6. Editar interfaz: las opciones de la interfaz activa. En la Cuadrícula abre su panel por categorías; en el Librero y la XMB, su lista de opciones.
+    6. Editar interfaz: las opciones de la interfaz activa. Abre el panel por categorías de cada interfaz, con su propio aspecto.
     7. Ajustes rápidos: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor y ajustes de Windows.
     8. Descargas.
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).

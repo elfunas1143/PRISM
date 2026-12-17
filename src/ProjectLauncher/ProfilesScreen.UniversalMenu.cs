@@ -498,10 +498,15 @@ public partial class ProfilesScreen
             Sub("UniversalInterface", "interfaces", T("Cambiar de interfaz", "Switch interface"), "interfaces",
                 type is { } shown ? T($"Ahora: {InterfaceName(shown)}", $"Now: {InterfaceName(shown)}") : null)
         };
-        // 2026-12-15: «Editar interfaz». An interface with a panel of its own (the Grid) opens it over itself and the menu closes.
+        // 2026-12-15: «Editar interfaz». An interface with a panel of its own (the Grid; the Shelf and the XMB since
+        // 2026-12-16) opens it over itself and the menu closes.
         if (type is not null && FrontInterface() is { EditInterface: { } edit })
-            entries.Add(new("UniversalInterfaceOptions", "options", T("Editar interfaz", "Edit interface"), MenuStep.Close, _ => edit(null),
-                T("Distribución, fondo, iconos, carpetas y widgets", "Layout, background, icons, folders and widgets")));
+            entries.Add(new("UniversalInterfaceOptions", "options", T("Editar interfaz", "Edit interface"), MenuStep.Close, _ => edit(null), type switch
+            {
+                LauncherInterface.Shelf => T("Estantes, habitación, luz, vinilos, televisor y decoración", "Shelves, room, light, records, television and decoration"),
+                LauncherInterface.Xmb => T("Tema, fondo, presentación, logotipos y colecciones", "Theme, background, presentation, logos and collections"),
+                _ => T("Distribución, fondo, iconos, carpetas y widgets", "Layout, background, icons, folders and widgets")
+            }));
         else if (type is not null)
             entries.Add(Sub("UniversalInterfaceOptions", "options", T("Editar interfaz", "Edit interface"), "options",
                 T("Distribución, organización y personalización", "Layout, organisation and customisation")));

@@ -31,7 +31,7 @@ public partial class ProfilesScreen
         /// </summary>
         public Func<Control, InterfaceActionSet>? InterfaceActions { get; init; }
 
-        /// <summary>The interface's own «Editar interfaz» panel, opened over it from the universal menu (the Grid, 2026-12-15).</summary>
+        /// <summary>The interface's own «Editar interfaz» panel, opened over it from the universal menu (the Grid 2026-12-15, the Shelf and the XMB 2026-12-16).</summary>
         public Action<Control?>? EditInterface { get; init; }
 
         /// <summary>The interface's own options menu for Y, when it has one (the XMB's PS3 side menu, R6).</summary>
@@ -92,7 +92,8 @@ public partial class ProfilesScreen
     {
         _interface = context;
         _lastInterfaceType = context.Type;
-        _interfaceOptions = opener => ShowUniversalMenu(context.Profile, opener ?? context.Surface, "options");
+        // An interface with a panel of its own (the Shelf and the XMB, 2026-12-16) opens it; the Grid sets its own menu.
+        _interfaceOptions = context.EditInterface ?? (opener => ShowUniversalMenu(context.Profile, opener ?? context.Surface, "options"));
         // Y opens the options of the selected game; overlays (inspection, vinyl, player) replace it while they are open.
         // On anything else (a folder, a widget, an empty cell) it opens the interface's options in the universal menu.
         _viewOptions = opener =>

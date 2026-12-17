@@ -45,7 +45,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | Raíz, arranque, atajos globales | `ProfilesScreen.cs` (`_UnhandledInput`, `_Ready`), `Main.cs`, `ProfilesScreen.Shell.cs` |
 | Capa de ventanas (orden, foco, entrada) | `WindowLayer.cs` |
 | Estilo universal | `LauncherStyles.cs` (`UniversalTheme`, `StyleScope`), `UniversalKit.cs` (iconos SVG, fondo desenfocado, selección), `UniversalRow.cs`, `UniversalChart.cs`, `ProfilesScreen.UniversalPage.cs` (páginas a toda la ventana) |
-| Ventanas universales | `ProfilesScreen.PreferenceDialogs.cs` (`CreateUniversalWindow`, `OpenFullScreenWindow`, `_windowBack`), `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`) |
+| Ventanas universales | `ProfilesScreen.PreferenceDialogs.cs` (`CreateUniversalWindow`, `OpenFullScreenWindow`, `_windowBack`), `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`); `ProfilesScreen.EditPanel.cs` (motor común de los paneles «Editar interfaz» del Librero y la XMB) y `EditKit.cs` (sus aspectos) |
 | Menú universal | `ProfilesScreen.UniversalMenu.cs` |
 | Mini reproductor de las interfaces | `ProfilesScreen.MiniPlayer.cs` (en la capa de indicaciones; `InterfaceContext.HidesMiniPlayer`) |
 | Ajustes | `ProfilesScreen.Settings.cs`; `Appearance.cs`, `Controls.cs`, `Graphics.cs`, `Audio.cs` |
@@ -65,8 +65,8 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | --- | --- |
 | Cuadrícula | `ProfilesScreen.Grid.cs`, `GridEditPanel.cs` (panel «Editar interfaz» por categorías), `GridWindows.cs` (ventanas y selector HEX), `GridWidgetEditor.cs` (editor de widgets con vista previa), `GridAnalogEditor.cs` y `GridClockThemeEditor.cs` (opciones de reloj), `GridOptions.cs`, `GridArt.cs`, `Folders.cs`, `Widgets.cs`, `Collections.cs`. Dibujo y controles en `GridKit.cs`, `GridSurface.cs`, `GridTile.cs` (`GridTile.Shuffle.cs`: barajado y confeti de Juego aleatorio), `GridVisuals.cs`, `GridClockFace.cs`, `GridAnalogFace*.cs` y `GridClockThemeArt*.cs`. Persistencia y modelos en `GridLayouts.cs`, `GridGeometry.cs`, `GridAppearance.cs`, `GridMedia.cs`, `GridClock.cs`, `GridAnalogClock.cs`, `GridClockThemes.cs` y `GameCollections.cs`. |
 | Tiempo jugado en Cuadrícula | `GridPlayTime.cs` guarda los ajustes del widget a través de `GridLayouts.cs`. `GameSessions.cs` suma intervalos observados. `ProfilesScreen.GridPlayTime*.cs` contiene los selectores, el enlace a los recursos locales y la galería de prueba. `GridPlayTimeFace*.cs` dibuja la misma composición en la Cuadrícula, el editor y las muestras del selector. |
-| Librero 3D | `ProfilesScreen.Shelf.cs` (cámara, caja flotante, panel), `ShelfRoom.cs` (habitación), `ShelfRecords.cs` (vinilos), `ShelfTurntables.cs`, `ShelfTelevision.cs`; núcleo `ShelfStore.cs`, `ShelfLayout.cs`, `ShelfRoomPresets.cs` |
-| XMB | `ProfilesScreen.Xmb.cs` (navegación, presentación, reproductor), `XmbOptions.cs` (menú lateral), `XmbMusic.cs` (visualizadores), `XmbKit.cs` (tipografía, sonidos, ondas); núcleo `XmbStore.cs`, `PlatformLogos.cs` |
+| Librero 3D | `ProfilesScreen.Shelf.cs` (cámara, caja flotante, panel), `ShelfEditPanel.cs` (panel «Editar interfaz»), `ShelfRoom.cs` (habitación), `ShelfRecords.cs` (vinilos), `ShelfTurntables.cs`, `ShelfTelevision.cs`; núcleo `ShelfStore.cs`, `ShelfLayout.cs`, `ShelfRoomPresets.cs` |
+| XMB | `ProfilesScreen.Xmb.cs` (navegación, presentación, reproductor), `XmbOptions.cs` (menú lateral), `XmbEditPanel.cs` (panel «Editar interfaz»), `XmbMusic.cs` (visualizadores), `XmbKit.cs` (tipografía, sonidos, ondas); núcleo `XmbStore.cs`, `PlatformLogos.cs` |
 | Presentación 3D | `PresentationTurntable.cs` (iluminación, entrada y giro de las cajas en Cuadrícula y XMB), `ProfilesScreen.PhysicalModel.cs` (modelos físicos) |
 
 ## Sistemas funcionales

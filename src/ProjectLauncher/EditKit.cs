@@ -1,0 +1,223 @@
+using Godot;
+
+/// <summary>The look of an interface's own windows: its «Editar interfaz» panel and the windows it opens.</summary>
+public enum EditSkin { Grid, Shelf, Xmb }
+
+/// <summary>
+/// The looks of the «Editar interfaz» panels of the Shelf and the XMB (instrucción del usuario, 2026-12-16), as the
+/// Grid's panel has its own (<see cref="GridKit"/>). The Shelf's is a museum label: dark walnut glass with a brass
+/// edge and warm amber selection, as the card that follows the selected box. The XMB's is the PS3 options band: a dark
+/// translucent strip at the right edge, its own font, plain white text and the soft white band on the selected line.
+/// </summary>
+public static class EditKit
+{
+    public static readonly Color ShelfCream = new("f6eadb");
+    public static readonly Color ShelfDim = new("c9b49c");
+    public static readonly Color ShelfBrass = new("c39a4e");
+    public static readonly Color ShelfAmber = new("f0b46a");
+    public static readonly Color ShelfWalnut = new("2a1f18");
+
+    private static SystemFont? _serif;
+
+    /// <summary>The Shelf's headings: a book serif, as the labels of a library.</summary>
+    public static Font ShelfSerif => _serif ??= new SystemFont { FontNames = ["Georgia", "Cambria", "Times New Roman", "serif"], FontWeight = 700 };
+
+    public static StyleBoxFlat Box(Color fill, int radius, int border = 0, Color? borderColor = null, float margin = 10)
+    {
+        var box = new StyleBoxFlat { BgColor = fill, BorderColor = borderColor ?? Colors.Transparent, AntiAliasing = true };
+        box.SetCornerRadiusAll(radius);
+        box.SetBorderWidthAll(border);
+        box.ContentMarginLeft = box.ContentMarginRight = margin * 1.5f;
+        box.ContentMarginTop = box.ContentMarginBottom = margin;
+        return box;
+    }
+
+    /// <summary>The colour of a stepper's arrows on the panel's own background.</summary>
+    public static Color Arrow(EditSkin skin) => skin switch
+    {
+        EditSkin.Shelf => ShelfAmber,
+        EditSkin.Xmb => Colors.White,
+        _ => GridKit.Ink
+    };
+
+    /// <summary>The theme of the panel and of the windows it opens. High contrast keeps the universal theme, made for it.</summary>
+    public static Theme WindowTheme(EditSkin skin, Theme baseTheme) => skin == EditSkin.Xmb ? XmbTheme(baseTheme) : ShelfTheme(baseTheme);
+
+    private static Theme ShelfTheme(Theme baseTheme)
+    {
+        var theme = (Theme)baseTheme.Duplicate();
+        int size = baseTheme.DefaultFontSize > 0 ? baseTheme.DefaultFontSize : 16;
+        int unit = Math.Max(4, size / 4);
+        Labels(theme, size, ShelfCream, ShelfDim, new Color("ffe2b8"), ShelfSerif, null);
+        theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+        var panel = Box(new Color(0.07f, 0.052f, 0.038f, 0.94f), 12, 1, new Color(ShelfBrass, 0.55f), 0);
+        panel.BorderWidthLeft = 4;
+        panel.BorderColor = ShelfBrass;
+        panel.ShadowColor = new Color(0, 0, 0, 0.45f);
+        panel.ShadowSize = 18;
+        theme.SetStylebox("panel", "UniversalPanel", panel);
+        var focus = Box(new Color(ShelfAmber, 0.12f), 8, 2, ShelfAmber, unit + 2);
+        focus.ShadowColor = new Color(ShelfAmber, 0.35f);
+        focus.ShadowSize = 8;
+        foreach (string type in new[] { "Button", "OptionButton", "CheckBox", "CheckButton", "MenuButton" })
+        {
+            theme.SetStylebox("normal", type, Box(new Color(0.17f, 0.12f, 0.085f, 0.92f), 8, 1, new Color(ShelfBrass, 0.4f), unit + 2));
+            theme.SetStylebox("hover", type, Box(new Color(0.22f, 0.16f, 0.11f, 0.95f), 8, 1, new Color(ShelfBrass, 0.7f), unit + 2));
+            theme.SetStylebox("pressed", type, Box(new Color(0.3f, 0.21f, 0.12f, 0.95f), 8, 1, ShelfAmber, unit + 2));
+            theme.SetStylebox("hover_pressed", type, Box(new Color(0.34f, 0.24f, 0.13f, 0.95f), 8, 1, ShelfAmber, unit + 2));
+            theme.SetStylebox("disabled", type, Box(new Color(0.12f, 0.09f, 0.07f, 0.5f), 8, 1, new Color(ShelfBrass, 0.2f), unit + 2));
+            theme.SetStylebox("focus", type, focus);
+            foreach (string colour in new[] { "font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+                theme.SetColor(colour, type, ShelfCream);
+            theme.SetColor("font_disabled_color", type, new Color(ShelfDim, 0.45f));
+        }
+        Fields(theme, unit, Box(new Color(0.11f, 0.08f, 0.06f, 0.95f), 8, 1, new Color(ShelfBrass, 0.4f), unit + 2), focus, ShelfCream, ShelfDim, ShelfAmber);
+        return theme;
+    }
+
+    private static Theme XmbTheme(Theme baseTheme)
+    {
+        var theme = (Theme)baseTheme.Duplicate();
+        int size = baseTheme.DefaultFontSize > 0 ? baseTheme.DefaultFontSize : 16;
+        int unit = Math.Max(4, size / 4);
+        theme.DefaultFont = XmbKit.Regular;
+        var dim = new Color(1, 1, 1, 0.62f);
+        Labels(theme, size, Colors.White, dim, Colors.White, XmbKit.Medium, XmbKit.Regular);
+        theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+        // The band of the PS3 options menu: no corners, a hairline on its left edge and a long soft shadow.
+        var panel = new StyleBoxFlat
+        {
+            BgColor = new Color(0.01f, 0.02f, 0.05f, 0.9f), BorderColor = new Color(1, 1, 1, 0.18f), BorderWidthLeft = 1,
+            ShadowColor = new Color(0, 0, 0, 0.4f), ShadowSize = 28,
+            // The band reaches the bottom edge, where the screen's control hints are: its buttons stand above them.
+            ContentMarginBottom = size * 4
+        };
+        theme.SetStylebox("panel", "UniversalPanel", panel);
+        // The selected line: a white band that fades out, with a brighter edge on its left, as on the console.
+        var lit = new StyleBoxFlat
+        {
+            BgColor = new Color(1, 1, 1, 0.16f), BorderColor = new Color(1, 1, 1, 0.6f), BorderWidthLeft = 3,
+            ShadowColor = new Color(1, 1, 1, 0.12f), ShadowSize = 10,
+            ContentMarginLeft = unit * 3, ContentMarginRight = unit * 3, ContentMarginTop = unit + 2, ContentMarginBottom = unit + 2
+        };
+        StyleBoxFlat Plain(float alpha) => new()
+        {
+            BgColor = new Color(1, 1, 1, alpha), BorderColor = new Color(1, 1, 1, 0.22f), BorderWidthBottom = 1,
+            ContentMarginLeft = unit * 3, ContentMarginRight = unit * 3, ContentMarginTop = unit + 2, ContentMarginBottom = unit + 2
+        };
+        foreach (string type in new[] { "Button", "OptionButton", "CheckBox", "CheckButton", "MenuButton" })
+        {
+            theme.SetStylebox("normal", type, Plain(0.04f));
+            theme.SetStylebox("hover", type, Plain(0.1f));
+            theme.SetStylebox("pressed", type, Plain(0.14f));
+            theme.SetStylebox("hover_pressed", type, Plain(0.18f));
+            theme.SetStylebox("disabled", type, Plain(0));
+            theme.SetStylebox("focus", type, lit);
+            foreach (string colour in new[] { "font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+                theme.SetColor(colour, type, Colors.White);
+            theme.SetColor("font_disabled_color", type, new Color(1, 1, 1, 0.35f));
+            theme.SetFont("font", type, XmbKit.Regular);
+        }
+        Fields(theme, unit, Plain(0.06f), lit, Colors.White, dim, Colors.White);
+        return theme;
+    }
+
+    private static void Labels(Theme theme, int size, Color text, Color dim, Color heading, Font headingFont, Font? captionFont)
+    {
+        foreach (string variation in new[] { "UniversalHeader", "UniversalCaption", "GridSection" })
+            theme.SetTypeVariation(variation, "Label");
+        theme.SetTypeVariation("UniversalPanel", "Panel");
+        theme.SetFontSize("font_size", "UniversalHeader", (int)Math.Round(size * 1.5));
+        theme.SetFont("font", "UniversalHeader", headingFont);
+        theme.SetFont("font", "GridSection", headingFont);
+        if (captionFont is not null)
+            theme.SetFont("font", "UniversalCaption", captionFont);
+        theme.SetFontSize("font_size", "GridSection", (int)Math.Round(size * 1.08));
+        theme.SetFontSize("font_size", "UniversalCaption", Math.Max(12, (int)Math.Round(size * 0.88)));
+        theme.SetColor("font_color", "UniversalHeader", heading);
+        theme.SetColor("font_color", "GridSection", heading);
+        theme.SetColor("font_color", "UniversalCaption", dim);
+        theme.SetColor("font_color", "Label", text);
+    }
+
+    private static void Fields(Theme theme, int unit, StyleBox field, StyleBox focus, Color text, Color dim, Color accent)
+    {
+        theme.SetStylebox("normal", "LineEdit", field);
+        theme.SetStylebox("focus", "LineEdit", focus);
+        theme.SetColor("font_color", "LineEdit", text);
+        theme.SetColor("font_placeholder_color", "LineEdit", new Color(dim, 0.7f));
+        theme.SetColor("caret_color", "LineEdit", accent);
+        theme.SetStylebox("panel", "PopupMenu", field);
+        theme.SetColor("font_color", "PopupMenu", text);
+        theme.SetColor("font_hover_color", "PopupMenu", text);
+        theme.SetStylebox("panel", "ItemList", field);
+        theme.SetStylebox("focus", "ItemList", focus);
+        theme.SetColor("font_color", "ItemList", text);
+        theme.SetColor("font_selected_color", "ItemList", text);
+        theme.SetColor("font_hovered_color", "ItemList", text);
+        theme.SetStylebox("panel", "PanelContainer", new StyleBoxEmpty());
+        theme.SetColor("font_color", "RichTextLabel", text);
+        theme.SetColor("default_color", "RichTextLabel", text);
+        _ = unit;
+    }
+
+    /// <summary>The box that groups the controls of one option.</summary>
+    public static PanelContainer CardBox(EditSkin skin, string name)
+    {
+        var card = new PanelContainer { Name = name, MouseFilter = Control.MouseFilterEnum.Pass };
+        StyleBox style = skin == EditSkin.Xmb
+            // A group of lines, as the PS3 settings: only a hairline under it.
+            ? new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = new Color(1, 1, 1, 0.14f), BorderWidthBottom = 1, ContentMarginBottom = 12, ContentMarginTop = 4 }
+            : Box(new Color(1, 0.93f, 0.82f, 0.045f), 10, 1, new Color(ShelfBrass, 0.28f), 12);
+        card.AddThemeStyleboxOverride("panel", style);
+        return card;
+    }
+
+    /// <summary>A category tab: the chosen one stands out in the interface's own way.</summary>
+    public static void PaintTab(Button tab, EditSkin skin, bool on)
+    {
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
+        {
+            StyleBox box;
+            if (skin == EditSkin.Xmb)
+                box = new StyleBoxFlat
+                {
+                    BgColor = Colors.Transparent, BorderColor = on ? Colors.White : new Color(1, 1, 1, state.Contains("hover") ? 0.3f : 0),
+                    BorderWidthBottom = on ? 2 : 1, ShadowColor = on ? new Color(1, 1, 1, 0.18f) : Colors.Transparent, ShadowSize = on ? 6 : 0,
+                    ContentMarginLeft = 3, ContentMarginRight = 3, ContentMarginTop = 4, ContentMarginBottom = 6
+                };
+            else
+            {
+                var flat = Box(on ? ShelfAmber : new Color(0.2f, 0.14f, 0.1f, state.Contains("hover") ? 0.95f : 0.75f), 6, 1,
+                    on ? ShelfAmber : new Color(ShelfBrass, 0.4f), 3);
+                if (on)
+                {
+                    flat.ShadowColor = new Color(ShelfAmber, 0.35f);
+                    flat.ShadowSize = 6;
+                }
+                box = flat;
+            }
+            tab.AddThemeStyleboxOverride(state, box);
+        }
+        var ink = skin == EditSkin.Xmb ? new Color(1, 1, 1, on ? 1 : 0.5f) : on ? ShelfWalnut : ShelfCream;
+        foreach (string colour in new[] { "font_color", "font_pressed_color", "font_hover_pressed_color", "font_hover_color", "font_focus_color" })
+            tab.AddThemeColorOverride(colour, ink);
+        tab.AddThemeFontOverride("font", skin == EditSkin.Xmb ? (on ? XmbKit.Medium : XmbKit.Regular) : ShelfSerif);
+        // A little smaller than the text, so every category's whole name fits in the row (once: the size read is the theme's).
+        if (!tab.HasThemeFontSizeOverride("font_size"))
+            tab.AddThemeFontSizeOverride("font_size", Math.Max(12, tab.GetThemeFontSize("font_size") * 7 / 8));
+    }
+
+    /// <summary>The badge of a shoulder button beside the tabs (LB, RB, Q, E).</summary>
+    public static Label Badge(EditSkin skin, string name)
+    {
+        var badge = new Label { Name = name, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
+        var box = skin == EditSkin.Xmb
+            ? Box(new Color(1, 1, 1, 0.14f), 4, 1, new Color(1, 1, 1, 0.5f), 4)
+            : Box(ShelfBrass, 6, 0, null, 4);
+        badge.AddThemeStyleboxOverride("normal", box);
+        badge.AddThemeColorOverride("font_color", skin == EditSkin.Xmb ? Colors.White : ShelfWalnut);
+        badge.AddThemeFontOverride("font", skin == EditSkin.Xmb ? XmbKit.Medium : ShelfSerif);
+        return badge;
+    }
+}

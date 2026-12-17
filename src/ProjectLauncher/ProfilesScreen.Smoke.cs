@@ -763,6 +763,76 @@ public partial class ProfilesScreen
             await Frame();
         }
 
+        // 2026-12-16: «Editar interfaz» of the Shelf and the XMB, panels by categories (LB/RB) as the Grid's.
+        async Task<PopupPanel> OpenEditPanel(string category)
+        {
+            await Until(() => _windowLayer.Count == 0 && FrontInterface() is not null, "the interface is ready for its panel");
+            string name = FrontInterface()!.Type == LauncherInterface.Xmb ? "XmbEditInterface" : "ShelfEditInterface";
+            string prefix = name.Replace("Interface", "", StringComparison.Ordinal);
+            await MenuTo("UniversalInterfaceOptions");
+            await Until(() => AllPopups().Any(panel => panel.Name == name && panel.Visible), $"Edit interface opens {name}");
+            var opened = Dialog(name);
+            var tab = InWindow<Button>(opened, $"{prefix}Tab{category}");
+            if (!tab.ButtonPressed)
+                tab.EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
+            Require(InWindow<Button>(opened, $"{prefix}Tab{category}").ButtonPressed, $"the panel shows {category}");
+            return opened;
+        }
+
+        // A button of the panel that leaves it for a mode or a window of the interface.
+        async Task EditAction(string category, string button)
+        {
+            var opened = await OpenEditPanel(category);
+            PanelPress(opened, button);
+            await Until(() => !IsInstanceValid(opened) || !opened.Visible, $"{button} leaves the panel");
+            await Frame();
+            await Frame();
+        }
+
+        async Task SaveEdit(PopupPanel opened)
+        {
+            var save = InWindow<Button>(opened, "Apply");
+            save.GrabFocus();
+            Require(save.HasFocus() && opened.HasFocus(), $"Guardar takes the focus in the panel (button {save.HasFocus()}, window {opened.HasFocus()}, "
+                + $"active {_windowLayer.Active?.Name}, main focus {GetViewport().GuiGetFocusOwner()?.Name})");
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            await Frame();
+            Require(!IsInstanceValid(opened) || !opened.Visible, "Guardar closes the panel");
+        }
+
+        async Task EditColour(PopupPanel opened, string swatch, string value)
+        {
+            PanelPress(opened, swatch);
+            await Until(() => AllPopups().Any(window => window.Name == "GridColor" && window.Visible), "a colour of the panel opens the colour window");
+            var colourWindow = Dialog("GridColor");
+            var field = InWindow<LineEdit>(colourWindow, "GridColorHex");
+            field.Text = "#" + value;
+            field.EmitSignal(LineEdit.SignalName.TextChanged, field.Text);
+            await Frame();
+            InWindow<Button>(colourWindow, "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(_windowLayer.Active == opened, "the colour window returns to the panel");
+        }
+
+        async Task PickFile(string browser, string path)
+        {
+            await Until(() => AllPopups().Any(window => window.Name == browser && window.Visible), $"{browser} opens");
+            var browserWindow = Dialog(browser);
+            await Frame();
+            string root = Path.GetPathRoot(path)!;
+            string rootTitle = FileBrowsing.Drives().Single(entry => entry.Path == root).Name;
+            void Open(string title) => FindChildrenIn<UniversalRow>(browserWindow)
+                .Single(row => row.Title.Equals(title, StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
+            Open(rootTitle);
+            foreach (string part in Path.GetRelativePath(root, Path.GetDirectoryName(path)!).Split(Path.DirectorySeparatorChar))
+                Open(part);
+            Open(Path.GetFileName(path));
+            await Frame();
+        }
+
         async Task CheckGridPagination()
         {
             for (int index = 0; index < LibraryStore.PageSize; index++)
@@ -2380,11 +2450,10 @@ public partial class ProfilesScreen
             Require(_database.Xmb.GetException(profile.Id, windows.Id) is null, "a game can follow the global choice again");
 
             // The global choice: nothing but the background, without music.
-            await XmbOption("Presentación…", "Presentation…");
-            dialog = Dialog("XmbPresentationSettings");
-            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbRepresentation").Select(2);
-            FindChildrenIn<CheckBox>(dialog).Single(box => box.Name == "XmbMusicEnabled").ButtonPressed = false;
-            await Apply(dialog);
+            var presentationPanel = await OpenEditPanel("Presentation");
+            PanelStep(presentationPanel, "XmbEditRepresentation", 2);
+            InWindow<CheckButton>(presentationPanel, "XmbEditMusic").ButtonPressed = false;
+            await SaveEdit(presentationPanel);
             await Presented();
             Require(!View().Visible && !Music().Playing && _database.Xmb.GetPreferences(profile.Id) is { Representation: XmbRepresentation.None, Music: false },
                 "the global presentation choice and the music switch apply to every game");
@@ -2393,15 +2462,21 @@ public partial class ProfilesScreen
             // Appearance: only colours and a background.
             ShowXmb(profile, "Windows", windows.Id);
             await Frame();
-            await XmbOption("Tema y apariencia…", "Theme and appearance…");
-            dialog = Dialog("XmbAppearance");
-            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "XmbBackgroundImage").Text = Path.Combine(data, "missing.png");
-            await Apply(dialog);
-            Require(dialog.Visible && FindChildrenIn<Label>(dialog).Single(label => label.Name == "XmbAppearanceStatus").Text.Length > 0,
-                "a missing background image is rejected with an explanation");
-            FindChildrenIn<ColorPickerButton>(dialog).Single(picker => picker.Name == "XmbWaveColor").Color = new Color("ff8800");
-            FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "XmbBackgroundImage").Text = Path.Combine(data, "fixture.png");
-            await Apply(dialog);
+            var appearancePanel = await OpenEditPanel("Theme");
+            await Until(() => appearancePanel.Position.X + appearancePanel.Size.X == GetWindow().Size.X && appearancePanel.Size.Y == GetWindow().Size.Y,
+                "the XMB's panel is a band along the right edge");
+            await EditColour(appearancePanel, "XmbEditWaveColor", "ff8800");
+            Require(_database.Xmb.GetPreferences(profile.Id) is { WaveColor: "ff8800", Theme: XmbTheme.Custom }
+                && InWindow<GridStepper>(appearancePanel, "XmbEditTheme").Index == (int)XmbTheme.Custom, "a wave colour applies at once with the custom theme");
+            await Tap(JoyButton.RightShoulder);
+            Require(InWindow<Button>(appearancePanel, "XmbEditTabBackground").ButtonPressed, "RB moves to the next category of the XMB's panel");
+            PanelStep(appearancePanel, "XmbEditImage", 1);
+            Require(InWindow<Button>(appearancePanel, "XmbEditImageBrowse").Visible && _database.Xmb.GetPreferences(profile.Id).BackgroundImage is null,
+                "an own background image waits for a file");
+            PanelPress(appearancePanel, "XmbEditImageBrowse");
+            await PickFile("XmbEditImageBrowser", Path.Combine(data, "fixture.png"));
+            await Until(() => _windowLayer.Active == appearancePanel, "the file browser returns to the XMB's panel");
+            await SaveEdit(appearancePanel);
             var look = _database.Xmb.GetPreferences(profile.Id);
             var waves = (ShaderMaterial)FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbWaves").Material;
             Require(look.WaveColor == "ff8800" && look.BackgroundImage is not null && _database.GridMedia.PathOf(look.BackgroundImage) is not null
@@ -2409,10 +2484,11 @@ public partial class ProfilesScreen
                 && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbCustomBackground").Visible
                 && Title().Text == windows.Title, "the wave colour and the background image apply to the XMB");
             await Capture("xmb-appearance");
-            await XmbOption("Tema y apariencia…", "Theme and appearance…");
-            dialog = Dialog("XmbAppearance");
-            FindChildrenIn<Button>(dialog).Single(button => button.Name == "XmbAppearanceDefaults").GrabFocus();
+            var defaultsPanel = await OpenEditPanel("Theme");
+            InWindow<Button>(defaultsPanel, "XmbEditAppearanceDefaults").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            await SaveEdit(defaultsPanel);
             Require(_database.Xmb.GetPreferences(profile.Id) == XmbPreferences.Default && _database.GridMedia.PathOf(look.BackgroundImage!) is null,
                 "restoring the appearance removes the unused background image");
 
@@ -2433,13 +2509,13 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
 
             // Collections from the XMB itself.
-            await XmbOption("Nueva colección…", "New collection…");
+            await EditAction("Collections", "XmbEditNewCollection");
             var editor = Dialog("ShelfCollectionEditor");
             FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Desde XMB";
             await Apply(editor);
             Require(Subtitle().Text == T("Colección · Desde XMB", "Collection · Desde XMB")
                 && Title().Text == T("Sin juegos en esta categoría", "No games in this category"), "a collection created from the XMB opens as its category");
-            await XmbOption("Eliminar colección…", "Delete collection…");
+            await EditAction("Collections", "XmbEditDeleteCollection");
             await Apply(Dialog("ShelfDeleteCollection"));
             Require(!_database.UserCollections.List(profile.Id).Any(item => item.Name == "Desde XMB"), "the XMB deletes a collection after confirming");
 
@@ -2859,11 +2935,12 @@ public partial class ProfilesScreen
             var waves = (ShaderMaterial)FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbWaves").Material;
             var (monthWave, _) = XmbThemes.Colors(XmbPreferences.Default, DateTime.Now);
             Require(((Color)waves.GetShaderParameter("wave")).IsEqualApprox(new Color("#" + monthWave)), "the waves take the colour of the month by default");
-            await XmbOption("Tema y apariencia…", "Theme and appearance…");
-            var dialog = Dialog("XmbAppearance");
-            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbTheme").Select((int)XmbTheme.Dark);
-            FindChildrenIn<HSlider>(dialog).Single(slider => slider.Name == "XmbBrightness").Value = 80;
-            await Apply(dialog);
+            var dialog = await OpenEditPanel("Theme");
+            PanelStep(dialog, "XmbEditTheme", (int)XmbTheme.Dark);
+            PanelPress(dialog, "XmbEditTabBackground");
+            await Frame();
+            PanelStep(dialog, "XmbEditBrightness", (80 - 50) / 5);
+            await SaveEdit(dialog);
             waves = (ShaderMaterial)FindChildrenIn<ColorRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbWaves").Material;
             Require(_database.Xmb.GetPreferences(profile.Id) is { Theme: XmbTheme.Dark, Brightness: 80 }
                 && ((Color)waves.GetShaderParameter("wave")).IsEqualApprox(new Color("#8d939c")) && Mathf.IsEqualApprox((float)waves.GetShaderParameter("brightness"), 0.8f),
@@ -2882,10 +2959,10 @@ public partial class ProfilesScreen
             Require(SelectedCategory().TooltipText == "Windows" && SelectedCategory().Icon is ImageTexture logo && logo != XmbIcon(XmbIconKind.Computer),
                 "a category with a logo shows the logo");
             Require(PlatformLogos.For("Windows") is not null && PlatformLogos.For(windows.Platform) is not null, "Windows has an original logo to download");
-            await XmbOption("Logotipos de las categorías…", "Category logos…");
-            dialog = Dialog("XmbLogos");
-            FindChildrenIn<CheckBox>(dialog).Single(box => box.Name == "XmbLogoClear").ButtonPressed = true;
-            await Apply(dialog);
+            dialog = await OpenEditPanel("Logos");
+            PanelPress(dialog, "XmbEditLogoClear");
+            await Frame();
+            await SaveEdit(dialog);
             Require(_database.Shelves.Logo(ShelfStore.PlatformKey("Windows")) is null && SelectedCategory().Icon == XmbIcon(XmbIconKind.Computer),
                 "the logo can be removed from the XMB");
 
@@ -3948,7 +4025,7 @@ public partial class ProfilesScreen
                 && _database.GridMedia.PathOf(walnut.Texture!) is not null && _interfaceBrowser?.Name == "ShelfBrowser", "a package material is applied to the shelf with its texture");
 
             // A package widget on the base of the shelf and on the grid, rendered live.
-            await ShelfOption("Añadir decoración…", "Add decoration…");
+            await EditAction("Decoration", "ShelfEditAddDecoration");
             var add = Dialog("ShelfDecorationAdd");
             var kinds = FindChildrenIn<OptionButton>(add).Single(option => option.Name == "ShelfDecorationKind");
             kinds.Select(kinds.ItemCount - 1);
@@ -4784,14 +4861,14 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
 
             // The television's style and effects.
-            await ShelfOption("Televisor…", "Television…");
-            var look = Dialog("ShelfTelevisionLook");
-            var styleChoice = FindChildrenIn<OptionButton>(look).Single(option => option.Name == "ShelfTelevisionStyle");
-            Require(styleChoice.ItemCount == 5 && styleChoice.Selected == 0, "the television dialog offers five models, the widescreen CRT first");
-            styleChoice.Select(TelevisionStyles.Ordered.ToList().IndexOf(TelevisionStyle.Crt));
-            FindChildrenIn<CheckBox>(look).Single(box => box.Name == "ShelfTelevisionScanlines").ButtonPressed = true;
-            FindChildrenIn<ColorPickerButton>(look).Single(button => button.Name == "ShelfTelevisionStandColor").Color = new Color("#8a5a33");
-            await Apply(look);
+            var look = await OpenEditPanel("Television");
+            var styleChoice = InWindow<GridStepper>(look, "ShelfEditTelevisionStyle");
+            Require(TelevisionStyles.Ordered.Count == 5 && styleChoice.Index == 0 && styleChoice.Text == TelevisionName(TelevisionStyles.Ordered[0], T),
+                "the television category offers five models, the widescreen CRT first");
+            PanelStep(look, "ShelfEditTelevisionStyle", TelevisionStyles.Ordered.ToList().IndexOf(TelevisionStyle.Crt));
+            InWindow<CheckButton>(look, "ShelfEditScanlines").ButtonPressed = true;
+            await EditColour(look, "ShelfEditTelevisionStandColor", "8a5a33");
+            await SaveEdit(look);
             await Frame();
             var set = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevision");
             screen = FindChildrenIn<MeshInstance3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfTelevisionScreen");
@@ -5402,14 +5479,14 @@ public partial class ProfilesScreen
             Require(InfoButton("ShelfInspect").Text == T("Inspeccionar caja", "Inspect box"), "left from the first sleeve returns to the games");
 
             // The cabinet look is customisable.
-            await ShelfOption("Mueble de vinilos…", "Record cabinet…");
-            var look = AllPopups().Single(panel => panel.Name == "ShelfCabinet" && panel.Visible);
-            FindChildrenIn<OptionButton>(look).Single(option => option.Name == "ShelfCabinetMaterial").Select((int)ShelfMaterial.Metal);
+            var look = await OpenEditPanel("Records");
+            PanelStep(look, "ShelfEditCabinetMaterial", (int)ShelfMaterial.Metal);
             // R9-04.1: three turntable models.
-            var model = FindChildrenIn<OptionButton>(look).Single(option => option.Name == "ShelfTurntableModel");
-            Require(model.ItemCount == 3, "three turntable models are offered");
-            model.Select((int)TurntableStyle.Dj);
-            await Apply(look);
+            var model = InWindow<GridStepper>(look, "ShelfEditTurntable");
+            model.Choose(5);
+            Require(Enum.GetValues<TurntableStyle>().Length == 3 && model.Index == 2, "three turntable models are offered");
+            PanelStep(look, "ShelfEditTurntable", (int)TurntableStyle.Dj);
+            await SaveEdit(look);
             Require(_database.Music.GetPreferences(profile.Id).Cabinet.Material == ShelfMaterial.Metal, "the record cabinet material is saved");
             await Frame();
             Require(_database.Music.GetPreferences(profile.Id).Turntable == TurntableStyle.Dj && (int)Node("ShelfTurntable").GetMeta("style") == (int)TurntableStyle.Dj
@@ -5691,7 +5768,7 @@ public partial class ProfilesScreen
             string[] Shelves() => _database.Shelves.Rows(profile.Id).Select(row => row.Name).ToArray();
 
             // A manual collection becomes a shelf; a game is added to it from another shelf.
-            await ShelfOption("Nueva colección…", "New collection…");
+            await EditAction("Shelves", "ShelfEditNewCollection");
             var editor = Dialog("ShelfCollectionEditor");
             await Apply(editor);
             Require(editor.Visible && FindChildrenIn<Label>(editor).Single(label => label.Name == "ShelfCollectionStatus").Text.Length > 0,
@@ -5718,7 +5795,7 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfModeHint").Text == "",
                 "Back ends the move mode without leaving the Shelf");
-            await ShelfOption("Mover estante", "Move shelf");
+            await EditAction("Shelves", "ShelfEditMoveShelf");
             string[] order = Shelves();
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
@@ -5726,37 +5803,35 @@ public partial class ProfilesScreen
                 "down moves the shelf and Confirm ends the move mode");
 
             // View and order: the automatic order returns.
-            await ShelfOption("Vista y orden…", "View and order…");
-            var view = Dialog("ShelfView");
-            FindChildrenIn<OptionButton>(view).Single(choice => choice.Name == "ShelfGameOrder").Select(0);
-            FindChildrenIn<OptionButton>(view).Single(choice => choice.Name == "ShelfRowOrder").Select(0);
-            await Apply(view);
+            var view = await OpenEditPanel("Shelves");
+            await Until(() => view.Position.X == 24, "the Shelf's panel stands at the left, with the room in view");
+            PanelStep(view, "ShelfEditGameOrder", 0);
+            PanelStep(view, "ShelfEditRowOrder", 0);
+            await SaveEdit(view);
             Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud").Games[0].Title == "Test game 00"
                 && Shelves()[0] == "Cloud", "the automatic orders sort games by title and shelves by platform");
 
             // Room appearance and lighting.
-            await ShelfOption("Personalizar habitación…", "Customise room…");
-            var roomDialog = Dialog("ShelfRoom");
-            FindChildrenIn<OptionButton>(roomDialog).Single(choice => choice.Name == "ShelfFurnitureMaterial").Select((int)ShelfMaterial.Metal);
-            FindChildrenIn<ColorPickerButton>(roomDialog).Single(picker => picker.Name == "ShelfWallsColor").Color = new Color("335577");
-            FindChildrenIn<LineEdit>(roomDialog).Single(field => field.Name == "ShelfFloorTexture").Text = Path.Combine(_dataDirectory, "missing texture.png");
-            FindChildrenIn<CheckBox>(roomDialog).Single(check => check.Name == "ShelfFloorClearTexture").ButtonPressed = false;
-            await Apply(roomDialog);
-            Require(roomDialog.Visible && FindChildrenIn<Label>(roomDialog).Single(label => label.Name == "ShelfRoomStatus").Text.Length > 0,
-                "a missing texture is rejected and the room dialog stays open");
-            FindChildrenIn<CheckBox>(roomDialog).Single(check => check.Name == "ShelfFloorClearTexture").ButtonPressed = true;
-            await Apply(roomDialog);
+            var roomDialog = await OpenEditPanel("Room");
+            PanelStep(roomDialog, "ShelfEditFurnitureMaterial", (int)ShelfMaterial.Metal);
+            await EditColour(roomDialog, "ShelfEditWallsColor", "335577");
+            PanelPress(roomDialog, "ShelfEditFloorTexture");
+            await PickFile("ShelfEditFloorTextureBrowser", Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "fixture.png"));
+            await Until(() => _windowLayer.Active == roomDialog && _database.Shelves.GetPreferences(profile.Id).Floor.Texture is { } floor
+                && _database.GridMedia.PathOf(floor) is not null, "an own floor texture is imported and shown at once");
+            await Frame();
+            PanelPress(roomDialog, "ShelfEditFloorNoTexture");
+            await SaveEdit(roomDialog);
             var stored = _database.Shelves.GetPreferences(profile.Id);
-            Require(stored.Furniture.Material == ShelfMaterial.Metal && stored.Walls.Color == "335577"
+            Require(stored.Floor.Texture is null && stored.Furniture.Material == ShelfMaterial.Metal && stored.Walls.Color == "335577"
                 && ((StandardMaterial3D)((MeshInstance3D)Node("ShelfLeftSide")).MaterialOverride).Metallic > 0.5f,
                 "the furniture material and wall colour are saved and rebuilt");
             // 2026-12-12: options show their changes at once and the camera goes to what they edit; Cancel puts them back.
             var camera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
             float roomSize = CameraGoalSize(camera);
-            await ShelfOption("Iluminación…", "Lighting…");
-            var preview = Dialog("ShelfLighting");
-            Require(CameraGoalSize(camera) >= roomSize, "the lighting window shows the whole room");
-            FindChildrenIn<CheckBox>(preview).Single(check => check.Name == "ShelfShadows").ButtonPressed = false;
+            var preview = await OpenEditPanel("Light");
+            Require(CameraGoalSize(camera) >= roomSize, "the lighting category shows the whole room");
+            InWindow<CheckButton>(preview, "ShelfEditShadows").ButtonPressed = false;
             await Frame();
             await Frame();
             Require(!((DirectionalLight3D)Node("ShelfLamp")).ShadowEnabled && _database.Shelves.GetPreferences(profile.Id).Shadows == false,
@@ -5766,23 +5841,22 @@ public partial class ProfilesScreen
             await Frame();
             await Frame();
             Require(((DirectionalLight3D)Node("ShelfLamp")).ShadowEnabled && _database.Shelves.GetPreferences(profile.Id).Shadows
-                && Mathf.IsEqualApprox(CameraGoalSize(camera), roomSize, 0.05f), "Cancel puts the shadows and the camera back");
-            await ShelfOption("Iluminación…", "Lighting…");
-            var lightDialog = Dialog("ShelfLighting");
+                && Mathf.IsEqualApprox(CameraGoalSize(camera), roomSize, 0.05f), "Descartar puts the shadows and the camera back");
+            var lightDialog = await OpenEditPanel("Light");
             // R5: afternoon, day and night; no automatic cycle.
-            var moments = FindChildrenIn<OptionButton>(lightDialog).Single(choice => choice.Name == "ShelfDayCycle");
-            Require(moments.ItemCount == 3, "the room light offers afternoon, day and night, without an automatic cycle");
-            moments.Select(2);
-            FindChildrenIn<OptionButton>(lightDialog).Single(choice => choice.Name == "ShelfLightTemperature").Select(0);
-            FindChildrenIn<CheckBox>(lightDialog).Single(check => check.Name == "ShelfShadows").ButtonPressed = false;
-            await Apply(lightDialog);
+            var moments = InWindow<GridStepper>(lightDialog, "ShelfEditDayCycle");
+            moments.Choose(9);
+            Require(moments.Index == 2, "the room light offers afternoon, day and night, without an automatic cycle");
+            PanelStep(lightDialog, "ShelfEditTemperature", 0);
+            InWindow<CheckButton>(lightDialog, "ShelfEditShadows").ButtonPressed = false;
+            await SaveEdit(lightDialog);
             Require(_database.Shelves.GetPreferences(profile.Id) is { DayCycle: ShelfDayCycle.Night, LightTemperature: 2700, Shadows: false }
                 && Node("ShelfCeilingLight").Visible && !Node("ShelfSun").Visible && !((DirectionalLight3D)Node("ShelfLamp")).ShadowEnabled,
                 "night lighting turns the ceiling light on, the sun off and the shadows off");
             await Capture("shelf-night-metal");
 
             // The decorative base: a clock is added, moved, rotated, scaled and removed.
-            await ShelfOption("Añadir decoración…", "Add decoration…");
+            await EditAction("Decoration", "ShelfEditAddDecoration");
             var add = Dialog("ShelfDecorationAdd");
             await Apply(add);
             Require(add.Visible && FindChildrenIn<Label>(add).Single(label => label.Name == "ShelfDecorationStatus").Text.Length > 0,
@@ -5810,7 +5884,7 @@ public partial class ProfilesScreen
             Require(_database.Shelves.Decorations(profile.Id).Count == 0 && Surface().HasFocus(), "the inspect button removes the decoration while placing it");
             // A GIF sticker is copied to managed storage and animates on the base unless motion is reduced.
             string gif = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "widget fixture.gif");
-            await ShelfOption("Añadir decoración…", "Add decoration…");
+            await EditAction("Decoration", "ShelfEditAddDecoration");
             add = Dialog("ShelfDecorationAdd");
             FindChildrenIn<LineEdit>(add).Single(field => field.Name == "ShelfDecorationImage").Text = gif;
             await Apply(add);
@@ -5824,7 +5898,7 @@ public partial class ProfilesScreen
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
                 "Back ends the decoration mode");
             // Outside the decoration mode "Remove decoration…" is still offered and asks which one.
-            await ShelfOption("Quitar decoración…", "Remove decoration…");
+            await EditAction("Decoration", "ShelfEditRemoveDecoration");
             var removeList = Dialog("ShelfRemoveDecoration");
             FindChildrenIn<UniversalRow>(removeList).Single(row => row.Name == "ShelfRemoveDecoration0").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
@@ -5837,12 +5911,12 @@ public partial class ProfilesScreen
             await ShelfOption("Quitar de esta colección", "Remove from this collection");
             Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "Favoritas").Games.Count == 0
                 && Platform().Text == T("Estante vacío", "Empty shelf"), "a game is removed from the manual collection");
-            await ShelfOption("Editar colección…", "Edit collection…");
+            await EditAction("Shelves", "ShelfEditEditCollection");
             editor = Dialog("ShelfCollectionEditor");
             FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Favoritas del salón";
             await Apply(editor);
             Require(Shelves().Contains("Favoritas del salón") && Title().Text == "Favoritas del salón", "the collection is renamed and stays selected");
-            await ShelfOption("Eliminar colección…", "Delete collection…");
+            await EditAction("Shelves", "ShelfEditDeleteCollection");
             await Apply(Dialog("ShelfDeleteCollection"));
             Require(!Shelves().Any(name => name.StartsWith("Favoritas", StringComparison.Ordinal)), "the collection is deleted after confirming");
             _database.Shelves.SavePreferences(profile.Id, ShelfPreferences.Default);

@@ -126,6 +126,9 @@ public partial class GridStepper : Button
     public event Action<int>? Changed;
     public bool Wraps { get; set; }
 
+    /// <summary>The colour of the arrows, for the panels of the Shelf and the XMB on their dark backgrounds.</summary>
+    public Color ArrowColor { get; set; } = GridKit.Ink;
+
     public int Index
     {
         get => _index;
@@ -196,8 +199,8 @@ public partial class GridStepper : Button
     {
         float h = Size.Y;
         float s = Mathf.Clamp(h * 0.2f, 5, 12);
-        var left = new Color(GridKit.Ink, _index > 0 || Wraps ? 0.85f : 0.2f);
-        var right = new Color(GridKit.Ink, _index < _values.Count - 1 || Wraps ? 0.85f : 0.2f);
+        var left = new Color(ArrowColor, _index > 0 || Wraps ? 0.85f : 0.2f);
+        var right = new Color(ArrowColor, _index < _values.Count - 1 || Wraps ? 0.85f : 0.2f);
         float pad = Mathf.Max(14, h * 0.45f);
         DrawColoredPolygon([new Vector2(pad, h / 2), new Vector2(pad + s, h / 2 - s), new Vector2(pad + s, h / 2 + s)], left);
         DrawColoredPolygon([new Vector2(Size.X - pad, h / 2), new Vector2(Size.X - pad - s, h / 2 - s), new Vector2(Size.X - pad - s, h / 2 + s)], right);

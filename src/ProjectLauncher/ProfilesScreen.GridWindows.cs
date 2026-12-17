@@ -42,11 +42,12 @@ public partial class ProfilesScreen
     /// A short menu of actions in the Grid's look (the edit-mode menu, a folder's or a widget's options): one large
     /// rounded button per action, with a line that says what it does.
     /// </summary>
-    private void ShowGridMenu(string name, string title, IReadOnlyList<(string Text, string? Description, Action Run)> actions, Control? opener)
+    private void ShowGridMenu(string name, string title, IReadOnlyList<(string Text, string? Description, Action Run)> actions, Control? opener,
+        EditSkin skin = EditSkin.Grid)
     {
         if (actions.Count == 0)
             return;
-        var window = CreateGridWindow(name, title, opener);
+        var window = CreateEditWindow(skin, name, title, opener);
         window.Apply.Visible = false;
         window.Cancel.Text = T("Cerrar", "Close");
         var buttons = new List<Control>();
@@ -76,9 +77,13 @@ public partial class ProfilesScreen
     /// A colour for the Grid's background: HEX, a picker for any colour and suggested colours. Every change shows at
     /// once through <paramref name="changed"/>; closing without «Usar color» gives the first colour back.
     /// </summary>
-    private void ShowGridColor(string title, string initial, Control? opener, Action<string> changed)
+    private void ShowGridColor(string title, string initial, Control? opener, Action<string> changed, EditSkin skin = EditSkin.Grid)
     {
-        var window = CreateGridWindow("GridColor", title, opener, live: true, side: true);
+        // The XMB's panel stands at the right edge, so its colour window opens at the left; the Shelf's panel stands at
+        // the left, so its colour window opens at the top right, with the room still in view.
+        var window = CreateEditWindow(skin, "GridColor", title, opener, live: true, side: skin != EditSkin.Shelf);
+        if (skin == EditSkin.Shelf)
+            window.Dialog.SetMeta(WindowTopRightMeta, true);
         window.Apply.Text = T("Usar color", "Use colour");
         string chosen = initial;
         bool applied = false;

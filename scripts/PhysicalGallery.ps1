@@ -16,6 +16,7 @@
     # sounds: el logotipo de arranque, las notificaciones, los volúmenes por categoría y los estados vacíos del Librero y la XMB (R16, cinco capturas).
     # graphics: el Librero con los perfiles gráficos bajo, medio, alto y ultra, y las opciones gráficas en Ajustes (R17, cinco capturas).
     # final: el explorador de archivos propio (abrir y guardar), la XMB, la Cuadrícula y el Librero vacío (R18, cinco capturas).
+    # editpanels: «Editar interfaz» de la XMB y del Librero (dos capturas).
     # Todos con el arte de prueba de Hades.
     [string]$Set = ''
 )
