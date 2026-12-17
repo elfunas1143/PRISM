@@ -74,7 +74,6 @@ public partial class ProfilesScreen
                 }
                 if (design == 3)
                     Choice("glow", T("Resplandor rojo", "Red glow"), 1, levels);
-                Toggle("radio", T("Estática de radio", "Radio static"), false);
                 break;
             case GridClockTheme.Jewel:
                 Choice("palette", T("Color principal", "Main colour"), 0,

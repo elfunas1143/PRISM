@@ -15,7 +15,6 @@ public sealed record GridAnalogClock
     public bool ShowSecondHand { get; init; } = true;
     public bool Sweep { get; init; }
     public bool ShowDate { get; init; } = true;
-    public bool TickSound { get; init; }
     public Dictionary<string, string> Options { get; init; } = new(StringComparer.Ordinal);
     public GridClockThemes Themes { get; init; } = new();
 

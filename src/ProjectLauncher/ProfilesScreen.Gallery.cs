@@ -332,24 +332,9 @@ public partial class ProfilesScreen
                         _windowLayer.Active.FindChild("GridTheme_glow", true, false) is not null)
                         throw new InvalidOperationException("The editor did not restrict the controls to the flashlight design.");
                 });
-                if (_gridSounds?.FindChild("GridClockRadio", false, false) is not AudioStreamPlayer radio || radio.Playing ||
-                    _windowLayer.Active?.FindChild("GridTheme_radio", true, false) is not GridStepper radioToggle)
-                    throw new InvalidOperationException("Radio static should be off until enabled.");
-                radioToggle.Choose(1);
-                await Settle(8);
-                if (!radio.Playing || radio.Bus != AmbientMusic.Bus)
-                    throw new InvalidOperationException("Radio static did not start on the Ambient bus.");
-                RenderingServer.RenderLoopEnabled = false;
-                try
-                {
-                    await Settle(4);
-                    if (radio.Playing)
-                        throw new InvalidOperationException("Radio static continued after rendering was suspended.");
-                }
-                finally
-                {
-                    RenderingServer.RenderLoopEnabled = true;
-                }
+                if (_gridSounds?.FindChild("GridClockRadio", false, false) is not null ||
+                    _windowLayer.Active?.FindChild("GridTheme_radio", true, false) is not null)
+                    throw new InvalidOperationException("Fog clocks still expose radio static.");
                 GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                 GetTree().Quit();
                 return;
@@ -384,15 +369,9 @@ public partial class ProfilesScreen
                         _windowLayer.Active.FindChild("GridClockGlass", true, false) is not ColorRect { Visible: true })
                         throw new InvalidOperationException("The glass clock's blur preview did not appear.");
                 });
-                if (_windowLayer.Active?.FindChild("GridAnalogTick", true, false) is not GridStepper tick ||
-                    _gridSounds?.FindChild("GridClockTickPlayer", false, false) is not AudioStreamPlayer tickPlayer || tickPlayer.Stream is not null)
-                    throw new InvalidOperationException("The analog clock tick should start disabled.");
-                tick.Choose(1);
-                var tickWait = System.Diagnostics.Stopwatch.StartNew();
-                while (tickPlayer.Stream is null && tickWait.Elapsed.TotalSeconds < 3)
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                if (tickPlayer.Stream is not AudioStreamWav || tickPlayer.Bus != SoundPacks.Bus)
-                    throw new InvalidOperationException("The clock tick was not sent to the Interface audio bus.");
+                if (_windowLayer.Active?.FindChild("GridAnalogTick", true, false) is not null ||
+                    _gridSounds?.FindChild("GridClockTickPlayer", false, false) is not null)
+                    throw new InvalidOperationException("Analog clocks still expose tick-tock sound.");
                 GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                 GetTree().Quit();
                 return;

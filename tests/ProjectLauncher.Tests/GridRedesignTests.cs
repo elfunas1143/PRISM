@@ -291,7 +291,7 @@ public sealed class GridRedesignTests : IDisposable
         var database = new LauncherDatabase(DatabasePath);
         long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
         var layouts = database.GridLayouts;
-        var classic = new GridAnalogClock { ShowSecondHand = false, Sweep = true, TickSound = true };
+        var classic = GridAnalogClock.Read("""{"ShowSecondHand":false,"Sweep":true,"TickSound":true}""");
         classic = classic.With("face", "bca807").With("rim", "false");
         long widget = layouts.CreateWidget(profile, GridWidgetKind.AnalogClock, analog: classic);
         var dayNight = (classic with { Style = GridAnalogStyle.DayNight }).With("night", "1380").With("dawn", "421");
@@ -301,7 +301,7 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal(GridAnalogStyle.DayNight, saved.Style);
         Assert.False(saved.ShowSecondHand);
         Assert.True(saved.Sweep);
-        Assert.True(saved.TickSound);
+        Assert.DoesNotContain("TickSound", System.Text.Json.JsonSerializer.Serialize(saved), StringComparison.Ordinal);
         Assert.False(saved.SupportsDate);
         Assert.True((saved with { Style = GridAnalogStyle.Elegant }).SupportsDate);
         Assert.Equal("bca807", (saved with { Style = GridAnalogStyle.Classic }).Colour("face", "ffffff"));
@@ -309,7 +309,6 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal((3, 2, 1f), saved.Sky(new DateTime(2026, 12, 16, 0, 20, 0), true));
         Assert.Equal((0, 3, 0.5f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), true));
         Assert.Equal((0, 3, 1f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), false));
-        Assert.False(new GridAnalogClock().TickSound);
         Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.Clock, analog: saved));
     }
 
@@ -323,7 +322,7 @@ public sealed class GridRedesignTests : IDisposable
             Values = new()
             {
                 ["DarkHour.variant"] = "3", ["DarkHour.auto"] = "true", ["DarkHour.start"] = "0", ["DarkHour.end"] = "60",
-                ["Fog.variant"] = "2", ["Fog.auto"] = "true", ["Fog.start"] = "1320", ["Fog.end"] = "360",
+                ["Fog.variant"] = "2", ["Fog.auto"] = "true", ["Fog.start"] = "1320", ["Fog.end"] = "360", ["Fog.radio"] = "true",
                 ["Jewel.dayCharacters"] = "true", ["Jewel.outfit"] = "1", ["Jewel.expression"] = "3", ["Jewel.characters"] = "false"
             }
         };
@@ -340,7 +339,8 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal(3, fog.Selected);
         Assert.Equal(2, digital.Themes.For(GridClockTheme.Fog).Selected);
         Assert.Equal(0, digital.Themes.For(GridClockTheme.Jewel).Selected);
-        Assert.False(fog.Radio);
+        Assert.DoesNotContain("Fog.radio", digital.Themes.Values.Keys);
+        Assert.DoesNotContain("Fog.radio", widgets[analogId].AnalogClock!.Themes.Values.Keys);
         Assert.True(digital.HasSeconds);
         Assert.False(widgets[analogId].AnalogClock!.ShowSecondHand);
         Assert.Equal(3, dark.Selected);

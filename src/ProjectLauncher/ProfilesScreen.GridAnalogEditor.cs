@@ -22,8 +22,6 @@ public partial class ProfilesScreen
         if (clock.SupportsDate)
             Bool("GridAnalogDate", clock.Style == GridAnalogStyle.Elegant ? T("Mostrar ventana del día", "Show day window") : T("Mostrar fecha", "Show date"),
                 clock.ShowDate, value => change(read() with { ShowDate = value }));
-        Bool("GridAnalogTick", T("Sonido de tic-tac", "Tick-tock sound"), clock.TickSound,
-            value => change(read() with { TickSound = value }));
 
         string face = T("Color de la esfera", "Dial colour");
         string hands = T("Color de las manecillas", "Hand colour");

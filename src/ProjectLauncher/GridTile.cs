@@ -21,7 +21,6 @@ public partial class GridTile : Control
     private double _elapsed;
     private GridClockFace? _clock;
     private GridAnalogFace? _analog;
-    private Action? _clockRadio;
     private ColorRect? _glass;
 
     public GridSurface? Surface { get; set; }
@@ -104,17 +103,15 @@ public partial class GridTile : Control
         _delays = [];
         _clock = null;
         _analog = null;
-        _clockRadio = null;
         if (_glass is not null)
             _glass.Hide();
         SetProcess(false);
         Refresh();
     }
 
-    internal void SetClock(GridClockFace clock, Action? radio = null)
+    internal void SetClock(GridClockFace clock)
     {
         _clock = clock;
-        _clockRadio = clock.Radio ? radio : null;
         if (clock.CharacterArt)
             _face.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         if (clock.Default)
@@ -122,10 +119,9 @@ public partial class GridTile : Control
         SetProcess(true);
     }
 
-    internal void SetAnalogClock(GridAnalogFace clock, Action? radio = null)
+    internal void SetAnalogClock(GridAnalogFace clock)
     {
         _analog = clock;
-        _clockRadio = clock.Radio ? radio : null;
         if (clock.CharacterArt)
             _face.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         if (clock.Glass)
@@ -180,7 +176,6 @@ public partial class GridTile : Control
     {
         if (RenderingServer.RenderLoopEnabled && (_analog is not null || _clock is not null) && IsVisibleInTree())
         {
-            _clockRadio?.Invoke();
             if (_analog?.Tick() == true)
                 _face.QueueRedraw();
             if (_clock is { } clock && clock.Tick())
@@ -280,13 +275,17 @@ public partial class GridTile : Control
             DrawStyleBox(dash, rect.Grow(-4));
             return;
         }
-        if (_analog?.Transparent == true)
-            return;
         var shadow = new StyleBoxFlat
         {
             BgColor = Colors.White, ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : 10,
             ShadowOffset = new Vector2(0, Held ? 10 : 4), AntiAliasing = true
         };
+        if (_analog?.Transparent == true)
+        {
+            shadow.DrawCenter = false;
+            shadow.BorderColor = Colors.White;
+            shadow.SetBorderWidthAll(Mathf.RoundToInt(FrameWidth));
+        }
         shadow.SetCornerRadiusAll((int)Radius);
         DrawStyleBox(shadow, rect);
     }

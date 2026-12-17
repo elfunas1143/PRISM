@@ -206,13 +206,8 @@ public partial class GridSounds : Node
 
     private readonly Dictionary<Cue, AudioStreamWav> _streams = [];
     private readonly AudioStreamPlayer[] _players = new AudioStreamPlayer[3];
-    private readonly AudioStreamPlayer _clockPlayer = new() { Name = "GridClockTickPlayer" };
-    private readonly AudioStreamPlayer _radio = new() { Name = "GridClockRadio", Bus = AmbientMusic.Bus, VolumeDb = -22 };
-    private readonly AudioStreamWav[] _clockTones = [Tones([(870, 0.018)], 0.45), Tones([(690, 0.018)], 0.40)];
     private int _next;
     private ulong _lastMove;
-    private long _lastClockSecond = -1;
-    private ulong _radioHeardAt;
 
     public bool Enabled { get; set; } = true;
     public Cue? LastCue { get; private set; }
@@ -220,9 +215,6 @@ public partial class GridSounds : Node
     public GridSounds()
     {
         Name = "GridSounds";
-        AddChild(_clockPlayer);
-        AddChild(_radio);
-        SetProcess(false);
         for (int index = 0; index < _players.Length; index++)
         {
             _players[index] = new AudioStreamPlayer { Name = $"GridSoundPlayer{index}", VolumeDb = -17 };
@@ -235,65 +227,6 @@ public partial class GridSounds : Node
         _streams[Cue.Open] = Tones([(784, 0.04), (1175, 0.04), (1568, 0.07)], 0.6);
         _streams[Cue.Launch] = Tones([(1047, 0.06), (1319, 0.06), (1568, 0.06), (2093, 0.16)], 0.7);
         _streams[Cue.Edge] = Tones([(330, 0.05)], 0.45);
-    }
-
-    public void PlayClock()
-    {
-        long second = DateTime.Now.Ticks / TimeSpan.TicksPerSecond;
-        if (!IsInsideTree() || second == _lastClockSecond)
-            return;
-        _lastClockSecond = second;
-        SoundPacks.Prepare(_clockPlayer, -18);
-        _clockPlayer.Stream = _clockTones[(int)(second % 2)];
-        _clockPlayer.Play();
-    }
-
-    public void HearClockRadio()
-    {
-        _radioHeardAt = Time.GetTicksMsec();
-        if (_radio.Playing)
-            return;
-        _radio.Stream ??= RadioNoise();
-        _radio.Play();
-        SetProcess(true);
-    }
-
-    public override void _Process(double delta)
-    {
-        if (RenderingServer.RenderLoopEnabled && Time.GetTicksMsec() - _radioHeardAt < 125)
-            return;
-        _radio.Stop();
-        SetProcess(false);
-    }
-
-    private static AudioStreamWav RadioNoise()
-    {
-        const int rate = 16000;
-        const int count = rate * 5;
-        var data = new byte[count * 2];
-        var random = new Random(4901);
-        double low = 0;
-        double band = 0;
-        double envelope = 0;
-        for (int index = 0; index < count; index++)
-        {
-            double t = (double)index / rate;
-            double white = random.NextDouble() * 2 - 1;
-            low += (white - low) * 0.072;
-            band += (white - low - band) * 0.24;
-            envelope *= 0.997;
-            if (random.NextDouble() < 0.00067)
-                envelope = random.NextDouble() * 0.83;
-            double edge = Math.Min(1, Math.Min(t, 5 - t) * 14);
-            short sample = (short)(band * (1600 + 6500 * envelope) * edge);
-            data[index * 2] = (byte)sample;
-            data[index * 2 + 1] = (byte)(sample >> 8);
-        }
-        return new AudioStreamWav
-        {
-            Format = AudioStreamWav.FormatEnum.Format16Bits, MixRate = rate, Data = data,
-            LoopMode = AudioStreamWav.LoopModeEnum.Forward, LoopBegin = 0, LoopEnd = count
-        };
     }
 
     public void Play(Cue cue)

@@ -477,7 +477,7 @@ public partial class ProfilesScreen
             var media = new Dictionary<long, GridWidgetMedia?>();
             if (imagePreview is not null)
                 media[widget.Id] = imagePreview;
-            BindWidgetTile(tile, widget, profile, appearance, media, preview: dialog);
+            BindWidgetTile(tile, widget, profile, appearance, media);
             if (kind == GridWidgetKind.Image && tile.Picture is null)
             {
                 tile.Lines = [T("Imagen o GIF", "Image or GIF"), imagePath is null

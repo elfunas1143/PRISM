@@ -9,7 +9,7 @@ public sealed record GridClockThemes
 {
     private static readonly HashSet<string> RetiredOptions =
     [
-        "DarkHour.auto", "DarkHour.start", "DarkHour.end", "Fog.auto", "Fog.start", "Fog.end",
+        "DarkHour.auto", "DarkHour.start", "DarkHour.end", "Fog.auto", "Fog.start", "Fog.end", "Fog.radio",
         "Jewel.dayCharacters", "Jewel.outfit", "Jewel.expression"
     ];
 
@@ -32,7 +32,6 @@ public sealed record GridClockThemes
 public readonly record struct GridClockThemeOptions(GridClockThemes Store, GridClockTheme Theme)
 {
     public int Selected => Choice("variant", 0, 3);
-    public bool Radio => Theme == GridClockTheme.Fog && Enabled("radio", false);
 
     public bool Enabled(string key, bool fallback = true) => bool.TryParse(Value(key), out bool value) ? value : fallback;
     public int Choice(string key, int fallback, int maximum) => int.TryParse(Value(key), CultureInfo.InvariantCulture, out int value)

@@ -1830,7 +1830,7 @@ public partial class ProfilesScreen
             InWindow<Button>(analogEditor, "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             var savedAnalog = layouts.Widgets(profile.Id).Single(widget => widget.Id == analog.Id).AnalogClock;
-            Require(savedAnalog is { Style: GridAnalogStyle.Elegant, ShowSecondHand: false, Sweep: true, ShowDate: false, TickSound: false }
+            Require(savedAnalog is { Style: GridAnalogStyle.Elegant, ShowSecondHand: false, Sweep: true, ShowDate: false }
                 && savedAnalog.Choice("metal", 0, 3) == 2 && !savedAnalog.Toggle("reflections"),
                 "analog controller edits save the general and style-specific controls independently");
             await ShowWidget(analog.Id);

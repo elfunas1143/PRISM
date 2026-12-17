@@ -312,15 +312,10 @@ public partial class ProfilesScreen
 
     /// <summary>Fills a widget tile: clock, last game, time played, picture, application or music shortcut.</summary>
     private void BindWidgetTile(GridTile tile, GridWidget widget, LauncherProfile profile, GridAppearance appearance,
-        Dictionary<long, GridWidgetMedia?> media, PopupPanel? preview = null)
+        Dictionary<long, GridWidgetMedia?> media)
     {
         int item = tile.Item;
         bool Current() => IsInstanceValid(tile) && tile.Item == item && tile.WidgetId == widget.Id;
-        void Radio()
-        {
-            if (_windowLayer.Active == preview)
-                _gridSounds?.HearClockRadio();
-        }
         tile.Gradient = true;
         tile.Ink = Colors.White;
         switch (widget.Kind)
@@ -331,15 +326,11 @@ public partial class ProfilesScreen
                 tile.Fill = clock.DefaultColor == "3a6fe0" ? new Color("5ab8f5") : tile.Fill2.Lightened(0.23f);
                 tile.Ink = (tile.Fill.Luminance + tile.Fill2.Luminance) / 2 > 0.55f ? new Color("151c2b") : Colors.White;
                 tile.Glyph = UniversalIcons.Get("clock", 128);
-                tile.SetClock(new GridClockFace(clock, PlayCulture(), profile.Settings.Display.ReduceMotion), Radio);
+                tile.SetClock(new GridClockFace(clock, PlayCulture(), profile.Settings.Display.ReduceMotion));
                 break;
             case GridWidgetKind.AnalogClock:
                 var analog = widget.AnalogClock ?? new GridAnalogClock();
-                tile.SetAnalogClock(new GridAnalogFace(analog, PlayCulture(), profile.Settings.Display.ReduceMotion, () =>
-                {
-                    if (_windowLayer.Active == preview)
-                        _gridSounds?.PlayClock();
-                }), Radio);
+                tile.SetAnalogClock(new GridAnalogFace(analog, PlayCulture(), profile.Settings.Display.ReduceMotion));
                 break;
             case GridWidgetKind.PlayTime:
                 var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));
