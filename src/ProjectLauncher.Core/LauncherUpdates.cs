@@ -42,7 +42,7 @@ public static class LauncherUpdates
         """;
 
     /// <summary>The GitHub repository whose releases publish PRISM.</summary>
-    public const string OfficialRepository = "__OWNER__/PRISM";
+    public const string OfficialRepository = "elfunas1143/PRISM";
 
     /// <summary>The official channel: the signed feed attached to the latest GitHub release.</summary>
     public const string OfficialFeed = $"https://github.com/{OfficialRepository}/releases/latest/download/update-feed.json";
