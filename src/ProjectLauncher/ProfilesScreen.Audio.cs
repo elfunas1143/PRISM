@@ -191,6 +191,9 @@ public partial class ProfilesScreen
             foreach (var part in new Control[] { emblem, name, slogan })
                 part.Modulate = Colors.White;
             emblem.Scale = Vector2.One;
+            // A file name ending in -en.png shows the English slogan, for the English documentation.
+            if (capture.EndsWith("-en.png", StringComparison.OrdinalIgnoreCase))
+                slogan.GetChild<Label>(0).Text = "ONE COLLECTION. MANY WORLDS.";
             GetTree().CreateTimer(1.0).Timeout += () =>
             {
                 GetViewport().GetTexture().GetImage().SavePng(capture["--capture-boot=".Length..]);
