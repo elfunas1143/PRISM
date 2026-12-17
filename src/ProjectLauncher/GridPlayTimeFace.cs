@@ -62,8 +62,6 @@ internal sealed partial class GridPlayTimeFace(GridPlayTime options, (int Width,
         return true;
     }
 
-    public void Sample() => _time = new TimeSpan(0, 128, 42, 16);
-
     public void SetPicture(Texture2D? texture)
     {
         _picture = texture;

@@ -1,73 +1,8 @@
 using System.Globalization;
-using Godot;
 using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private void ChoosePlayTimeStyle(Control opener, GridPlayTime options, (int, int) size, Action<PlayTimeStyle> confirmed)
-    {
-        var window = CreateGridWindow("GridPlayTimeStyles", T("Estilos de tiempo jugado", "Play time styles"), opener);
-        window.Apply.Hide();
-        var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", 10);
-        grid.AddThemeConstantOverride("v_separation", 10);
-        window.Body.AddChild(grid);
-        var buttons = new List<Button>();
-        foreach (var style in Enum.GetValues<PlayTimeStyle>())
-        {
-            var button = new Button
-            {
-                Name = "GridPlayTimeStyle" + style, Text = PlayTimeStyleName(style), ButtonPressed = style == options.Style,
-                ToggleMode = true, CustomMinimumSize = new Vector2(135, 146), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
-            };
-            button.AddThemeConstantOverride("outline_size", 0);
-            var preview = new Control
-            {
-                Name = "Preview", MouseFilter = MouseFilterEnum.Ignore, ClipContents = true,
-                AnchorLeft = 0.08f, AnchorRight = 0.92f, AnchorTop = 0.08f, AnchorBottom = 0.72f
-            };
-            var visual = PlayTimeFace(options with { Style = style, Specific = false, ShowTitle = false }, size, null);
-            visual.Sample();
-            preview.Draw += () =>
-            {
-                var dimensions = preview.Size;
-                if (size.Item1 == size.Item2)
-                {
-                    float side = Mathf.Min(dimensions.X, dimensions.Y);
-                    dimensions = new Vector2(side, side);
-                }
-                else
-                {
-                    float height = Mathf.Min(dimensions.Y, dimensions.X / 2.12f);
-                    dimensions = new Vector2(height * 2.12f, height);
-                }
-                visual.Draw(preview, new Rect2((preview.Size - dimensions) / 2, dimensions), GridFont(800));
-            };
-            var label = new Label
-            {
-                Text = button.Text, MouseFilter = MouseFilterEnum.Ignore, HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center, AnchorLeft = 0, AnchorRight = 1, AnchorTop = 0.72f, AnchorBottom = 1,
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
-            };
-            button.AccessibilityName = button.Text;
-            button.Text = "";
-            label.AddThemeFontOverride("font", GridFont(800));
-            label.AddThemeColorOverride("font_color", _display.HighContrast ? Colors.White : GridKit.Ink);
-            button.AddChild(preview);
-            button.AddChild(label);
-            button.Pressed += () =>
-            {
-                window.Dialog.Hide();
-                confirmed(style);
-            };
-            grid.AddChild(button);
-            buttons.Add(button);
-        }
-        SetFocusRows(window.Cancel, [.. buttons.Chunk(2).Select(row => (IEnumerable<Control?>)row), [window.Cancel]]);
-        OpenPreferencesDialog(window.Dialog, new Vector2I(710, 700), buttons[(int)options.Style]);
-    }
-
     private void AddPlayTimeVisualOptions(Func<GridPlayTime> read,
         Action<string, string, string[], int, Action<int>> step, Action<string, string, string, Action<string>> colour,
         Action<string, string, string, Action<string>> text, Action<GridPlayTime, string?> change)

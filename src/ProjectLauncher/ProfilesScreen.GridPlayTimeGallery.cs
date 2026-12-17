@@ -4,7 +4,7 @@ using ProjectLauncher.Core;
 
 public partial class ProfilesScreen
 {
-    private async Task CapturePlayTime(LauncherProfile profile, string output, Func<Task> settle)
+    private async Task CapturePlayTime(LauncherProfile profile, string output, Func<Task> settle, bool editorOnly = false)
     {
         var layouts = _database.GridLayouts;
         var library = _database.Library.ListAll(profile.Id);
@@ -18,29 +18,9 @@ public partial class ProfilesScreen
         long session = _database.Sessions.Begin(profile.Id, game.Id, start);
         _database.Sessions.Observe(session, new SessionObservation(start, now.AddSeconds(-1)));
         _database.Sessions.Close(session);
-        var specific = new GridPlayTime { Specific = true, GameId = game.Id, Format = PlayTimeFormat.Seconds, UseLogo = true };
-        var sizes = GridWidget.Sizes(GridWidgetKind.PlayTime);
         var styles = Enum.GetValues<PlayTimeStyle>();
-        string[] defaultShots = ["tiempo-jugado-1x1", "tiempo-jugado-2x1", "tiempo-jugado-2x2"];
-        for (int i = 0; i < sizes.Count; i++)
-        {
-            var size = sizes[i];
-            await Matrix([.. styles.Select((style, index) => (style, 0, size, index % 5, index / 5,
-                (index + i) % 3 == 0 ? specific with { Specific = false } : specific))], 5, defaultShots[i], "", i);
-        }
-        (PlayTimeStyle Style, int Variant)[] variants =
-        [
-            (PlayTimeStyle.GameBoy, 1), (PlayTimeStyle.GameBoy, 2), (PlayTimeStyle.GameBoy, 3), (PlayTimeStyle.GameBoy, 4),
-            (PlayTimeStyle.Crt, 1), (PlayTimeStyle.Crt, 2), (PlayTimeStyle.PhantomThief, 1), (PlayTimeStyle.PhantomThief, 2), (PlayTimeStyle.PhantomThief, 3),
-            (PlayTimeStyle.DarkHour, 1), (PlayTimeStyle.DarkHour, 2), (PlayTimeStyle.DarkHour, 3), (PlayTimeStyle.Fog, 1),
-            (PlayTimeStyle.Fog, 2), (PlayTimeStyle.Fog, 3), (PlayTimeStyle.Jewel, 1), (PlayTimeStyle.Jewel, 2), (PlayTimeStyle.Jewel, 3)
-        ];
-        foreach (var group in variants.Chunk(9).Select((entries, index) => (entries, index)))
-        {
-            var tiles = group.entries.SelectMany((variant, column) => sizes.Select((size, row) =>
-                (variant.Style, variant.Variant, size, column, row, specific with { UseLogo = row == 2, Specific = row != 0 })));
-            await Matrix([.. tiles], 9, $"tiempo-jugado-variantes-{group.index + 1}", " · Variantes", 2);
-        }
+        if (!editorOnly)
+            await CaptureMatrices();
 
         long sample = layouts.CreateWidget(profile.Id, GridWidgetKind.PlayTime);
         ShowGrid(profile);
@@ -48,12 +28,14 @@ public partial class ProfilesScreen
         ShowGridWidgetEditor(profile, layouts.Widgets(profile.Id).Single(widget => widget.Id == sample), _gridSurface,
             layouts.Arrange(profile.Id, library), null, _ => { });
         var editor = _windowLayer.Active ?? throw new InvalidOperationException("The play time editor did not open.");
-        Press(editor, "GridPlayTimeStyle");
-        var selector = _windowLayer.Active ?? throw new InvalidOperationException("The style selector did not open.");
-        foreach (var style in styles)
-            if (selector.FindChild("GridPlayTimeStyle" + style, true, false)?.FindChild("Preview", true, false) is null)
-                throw new InvalidOperationException($"The selector lacks the preview for {style}.");
-        Press(selector, "GridPlayTimeStyleLed");
+        for (int index = 0; index < styles.Length; index++)
+        {
+            Step(editor, "GridPlayTimeStyle", index);
+            var style = (GridStepper)editor.FindChild("GridPlayTimeStyle", true, false);
+            if (_windowLayer.Active != editor || style.Text != PlayTimeStyleName(styles[index]))
+                throw new InvalidOperationException($"The editor did not show the inline style {styles[index]}.");
+        }
+        Step(editor, "GridPlayTimeStyle", (int)PlayTimeStyle.Led);
         Step(editor, "GridPlayTimeScope", 1);
         Press(editor, "GridPlayTimeChoose");
         var picker = _windowLayer.Active ?? throw new InvalidOperationException("The game picker did not open.");
@@ -75,16 +57,51 @@ public partial class ProfilesScreen
         Step(editor, "GridPlayTimePeriod", (int)PlayTimePeriod.Today);
         Step(editor, "GridPlayTimeFormat", (int)PlayTimeFormat.Seconds);
         Step(editor, "GridWidgetSize", 2);
+        if (editorOnly)
+        {
+            await settle();
+            ((GridStepper)editor.FindChild("GridPlayTimeStyle", true, false)).GrabFocus();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            using var screenshot = GetViewport().GetTexture().GetImage();
+            if (screenshot.IsEmpty() || screenshot.SaveJpg(Path.Combine(output, "editor-tiempo-jugado.jpg"), 0.94f) != Error.Ok)
+                throw new InvalidOperationException("The play time editor capture could not be saved.");
+        }
         FindChildrenIn<Button>(editor).Single(button => button.Text == "Guardar").EmitSignal(BaseButton.SignalName.Pressed);
         var saved = layouts.Widgets(profile.Id).Single(widget => widget.Id == sample);
         if (saved is not { Width: 2, Height: 2, PlayTime: { Style: PlayTimeStyle.Led, Period: PlayTimePeriod.Today, Format: PlayTimeFormat.Seconds } }
             || saved.PlayTime.GameId != target.Id)
             throw new InvalidOperationException("The play time editor did not persist the confirmed options.");
-        GD.Print("Gallery: 13 play time styles and 18 variants drawn at all three sizes. Selector, game filter, cancel and save checked.");
+        GD.Print("Gallery: the inline selector showed all 13 styles. Game filter, cancel and save checked.");
 
         static void Press(Window window, string name) =>
             ((BaseButton)window.FindChild(name, true, false)).EmitSignal(BaseButton.SignalName.Pressed);
         static void Step(Window window, string name, int value) => ((GridStepper)window.FindChild(name, true, false)).Choose(value);
+
+        async Task CaptureMatrices()
+        {
+            var specific = new GridPlayTime { Specific = true, GameId = game.Id, Format = PlayTimeFormat.Seconds, UseLogo = true };
+            var sizes = GridWidget.Sizes(GridWidgetKind.PlayTime);
+            string[] defaultShots = ["tiempo-jugado-1x1", "tiempo-jugado-2x1", "tiempo-jugado-2x2"];
+            for (int i = 0; i < sizes.Count; i++)
+            {
+                var size = sizes[i];
+                await Matrix([.. styles.Select((style, index) => (style, 0, size, index % 5, index / 5,
+                    (index + i) % 3 == 0 ? specific with { Specific = false } : specific))], 5, defaultShots[i], "", i);
+            }
+            (PlayTimeStyle Style, int Variant)[] variants =
+            [
+                (PlayTimeStyle.GameBoy, 1), (PlayTimeStyle.GameBoy, 2), (PlayTimeStyle.GameBoy, 3), (PlayTimeStyle.GameBoy, 4),
+                (PlayTimeStyle.Crt, 1), (PlayTimeStyle.Crt, 2), (PlayTimeStyle.PhantomThief, 1), (PlayTimeStyle.PhantomThief, 2), (PlayTimeStyle.PhantomThief, 3),
+                (PlayTimeStyle.DarkHour, 1), (PlayTimeStyle.DarkHour, 2), (PlayTimeStyle.DarkHour, 3), (PlayTimeStyle.Fog, 1),
+                (PlayTimeStyle.Fog, 2), (PlayTimeStyle.Fog, 3), (PlayTimeStyle.Jewel, 1), (PlayTimeStyle.Jewel, 2), (PlayTimeStyle.Jewel, 3)
+            ];
+            foreach (var group in variants.Chunk(9).Select((entries, index) => (entries, index)))
+            {
+                var tiles = group.entries.SelectMany((variant, column) => sizes.Select((size, row) =>
+                    (variant.Style, variant.Variant, size, column, row, specific with { UseLogo = row == 2, Specific = row != 0 })));
+                await Matrix([.. tiles], 9, $"tiempo-jugado-variantes-{group.index + 1}", " · Variantes", 2);
+            }
+        }
 
         async Task Matrix((PlayTimeStyle Style, int Variant, (int Width, int Height) Size, int Column, int Row, GridPlayTime Options)[] cards,
             int columns, string filename, string suffix, int layout)

@@ -503,14 +503,14 @@ public partial class ProfilesScreen
         void PlayTimeOptions(List<IEnumerable<Control?>> rows)
         {
             var card = Card("GridPlayTimeOptions");
-            var style = new GridChoiceRow("GridPlayTimeStyle", T("Estilo visual", "Visual style"),
-                PlayTimeStyleName(playTime.Style), false, GridFont(800), GridFont());
-            style.Pressed += () => ChoosePlayTimeStyle(style, playTime, size, selected =>
-            {
-                playTime = playTime with { Style = selected };
-                Build("GridPlayTimeStyle");
-            });
-            card.AddChild(style);
+            var styles = Enum.GetValues<PlayTimeStyle>();
+            var style = StepperRow(card, "GridPlayTimeStyle", T("Estilo", "Style"), null,
+                [.. styles.Select(PlayTimeStyleName)], Array.IndexOf(styles, playTime.Style), index =>
+                {
+                    playTime = playTime with { Style = styles[index] };
+                    Build("GridPlayTimeStyle");
+                });
+            style.Wraps = true;
             rows.Add([style]);
             rows.Add([StepperRow(card, "GridPlayTimeScope", T("Tiempo jugado", "Time played"), null,
                 [T("General", "Library"), T("Específico", "Specific game")], playTime.Specific ? 1 : 0, index =>
@@ -538,7 +538,7 @@ public partial class ProfilesScreen
                 [.. Enum.GetValues<PlayTimePeriod>().Select(PlayTimePeriodName)], (int)playTime.Period,
                 index => Update(playTime with { Period = (PlayTimePeriod)index }))]);
             rows.Add([StepperRow(card, "GridPlayTimeFormat", T("Formato", "Format"), null,
-                [T("Horas", "Hours"), T("Horas y minutos", "Hours and minutes"), T("Horas, minutos y segundos", "Hours, minutes and seconds")],
+                [T("Horas", "Hours"), T("Horas y minutos", "Hours and minutes"), T("Horas, min y seg", "Hours, min and sec")],
                 (int)playTime.Format, index =>
                 {
                     playTime = playTime with { Format = (PlayTimeFormat)index };
@@ -550,14 +550,12 @@ public partial class ProfilesScreen
             Toggle("Image", T("Mostrar imagen del videojuego", "Show game image"), playTime.ShowImage, value => playTime with { ShowImage = value });
             Toggle("Logo", T("Usar logotipo", "Use logo"), playTime.UseLogo, value => playTime with { UseLogo = value });
 
-            var visual = Card("GridPlayTimeVisual");
-            visual.AddChild(GridOptionHeading(PlayTimeStyleName(playTime.Style)));
             AddPlayTimeVisualOptions(() => playTime,
-                (name, label, values, index, change) => rows.Add([StepperRow(visual, name, label, null, values, index, change)]),
-                (name, label, value, change) => rows.Add([ColourRow(visual, name, label, value, change)]),
+                (name, label, values, index, change) => rows.Add([StepperRow(card, name, label, null, values, index, change)]),
+                (name, label, value, change) => rows.Add([ColourRow(card, name, label, value, change)]),
                 (name, label, value, change) =>
                 {
-                    visual.AddChild(GridOptionHeading(label));
+                    card.AddChild(GridOptionHeading(label));
                     var field = new LineEdit { Name = name, Text = value, MaxLength = 44, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                     field.TextChanged += value => change(value);
                     var keyboard = new Button { Text = T("Teclado", "Keyboard") };
@@ -565,7 +563,7 @@ public partial class ProfilesScreen
                     var row = new HBoxContainer();
                     row.AddChild(field);
                     row.AddChild(keyboard);
-                    visual.AddChild(row);
+                    card.AddChild(row);
                     rows.Add([field, keyboard]);
                 },
                 (updated, focus) =>
@@ -582,7 +580,7 @@ public partial class ProfilesScreen
                 playTime = playTime.ResetStyle();
                 Build("GridPlayTimeReset");
             };
-            visual.AddChild(reset);
+            card.AddChild(reset);
             rows.Add([reset]);
 
             void Update(GridPlayTime updated)

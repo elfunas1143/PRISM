@@ -72,9 +72,10 @@ public partial class ProfilesScreen
                 ShowGrid(profile, -1, title.Length > 0 ? Id(title) : 0, slot: slot);
             }
 
-            if (OS.GetCmdlineUserArgs().Contains("--grid-play-time-only"))
+            bool playTimeEditorOnly = OS.GetCmdlineUserArgs().Contains("--grid-play-time-editor-only");
+            if (playTimeEditorOnly || OS.GetCmdlineUserArgs().Contains("--grid-play-time-only"))
             {
-                await CapturePlayTime(profile, output, () => Settle(5));
+                await CapturePlayTime(profile, output, () => Settle(5), playTimeEditorOnly);
                 GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                 GetTree().Quit();
                 return;

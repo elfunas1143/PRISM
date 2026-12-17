@@ -1664,13 +1664,20 @@ public partial class ProfilesScreen
                 }
                 if (kind == GridWidgetKind.PlayTime)
                 {
-                    InWindow<Button>(dialog, "GridPlayTimeStyle").GrabFocus();
-                    await Tap((JoyButton)_controls.Confirm);
-                    var styles = Dialog("GridPlayTimeStyles");
+                    InWindow<GridStepper>(dialog, "GridPlayTimeStyle").GrabFocus();
+                    await Tap(JoyButton.DpadLeft);
+                    await Frame();
+                    Require(_windowLayer.Active == dialog && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").HasFocus()
+                        && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").Index == (int)PlayTimeStyle.Jewel,
+                        "the D-pad moves from the first to the last play time style in the widget editor");
                     await Tap(JoyButton.DpadRight);
-                    Require(InWindow<Button>(styles, "GridPlayTimeStyleLed").HasFocus(), "the D-pad moves across the play time previews");
-                    await Tap((JoyButton)_controls.Confirm);
-                    await Until(() => _windowLayer.Active == dialog, "choosing LED returns to the widget editor");
+                    await Frame();
+                    await Tap(JoyButton.DpadRight);
+                    await Frame();
+                    Require(_windowLayer.Active == dialog && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").HasFocus()
+                        && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").Index == (int)PlayTimeStyle.Led
+                        && InWindow<GridStepper>(dialog, "GridPlayTime_unlit").IsVisibleInTree(),
+                        "the D-pad selects LED and updates its options while keeping focus on the style");
                     InWindow<GridStepper>(dialog, "GridPlayTimeScope").Choose(1);
                     await Frame();
                     InWindow<Button>(dialog, "GridPlayTimeChoose").GrabFocus();
