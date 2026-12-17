@@ -27,7 +27,11 @@ public partial class ProfilesScreen
     private const int ShelfSpineCacheLimit = 256;
     private static readonly float[] ShelfZoomSizes = [5.5f, 9f, 15f];
 
-    private enum ShelfMode { Browse, MoveGame, MoveShelf, Decorate }
+    /// <summary>
+    /// Edit is the edit mode entered by holding the universal button or its key (2026-12-17): a game is lifted and
+    /// moved within its own shelf, and the decorations of the base are placed from it.
+    /// </summary>
+    private enum ShelfMode { Browse, Edit, MoveShelf, Decorate }
 
     /// <summary>Leaves a move or decoration mode of the Shelf; false when the Shelf is already browsing.</summary>
     private Func<bool>? _shelfCancelMode;
@@ -81,6 +85,14 @@ public partial class ProfilesScreen
         }
         var mode = ShelfMode.Browse;
         int row = 0, column = -1, decoration = -1;
+        // In the edit mode, the place the lifted game came from (-1 when nothing is lifted); Back puts it back there.
+        int liftedFrom = -1;
+        // A decoration placed from the edit mode returns to it (at the base) when its placing ends.
+        bool editReturn = false;
+        // 2026-12-17: below the lowest shelf the selection goes down to the base, to see its decorations up close;
+        // baseCursor is the decoration in view there (-1 when the base has none).
+        bool atBase = false;
+        int baseCursor = -1;
         IReadOnlyList<ShelfDecoration> decorations = [];
         // The record cabinet beside the shelf is a second zone: right from the end of a shelf enters it.
         var records = new ShelfRecords(this, display.HighContrast, display.ReduceMotion);
@@ -565,6 +577,8 @@ public partial class ProfilesScreen
                 surface.AcceptEvent();
                 if (mode == ShelfMode.Browse)
                     Play();
+                else if (mode == ShelfMode.Edit)
+                    EditAccept();
                 else
                     EndMode();
                 return;
@@ -718,7 +732,9 @@ public partial class ProfilesScreen
                 Options = opener =>
                 {
                     var target = opener ?? surface;
-                    if (inRecords && mode == ShelfMode.Browse && (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
+                    if (mode == ShelfMode.Edit)
+                        EditMenu(target);
+                    else if (inRecords && mode == ShelfMode.Browse && (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
                         ShowVinylOptions(context, album, target, () =>
                         {
                             records.Play(album);
@@ -740,6 +756,10 @@ public partial class ProfilesScreen
                 }
             };
             RegisterInterface(context);
+            // 2026-12-17: holding the universal button (or its key) enters the edit mode, as on the Grid.
+            _gridHoldStart = () => StartEdit();
+            _holdStartReady = () => IsInstanceValid(surface) && surface.HasFocus() && mode == ShelfMode.Browse && !watching && rows.Count > 0;
+            _shelfEditState = () => IsInstanceValid(surface) && mode == ShelfMode.Edit ? (liftedFrom >= 0, atBase) : null;
         }
         return surface;
 
@@ -797,7 +817,7 @@ public partial class ProfilesScreen
                 column = found;
         }
 
-        ShelfSlot? Selected() => rows.Count > 0 && column >= 0 && column < layout.Lines[row].Slots.Count ? layout.Lines[row].Slots[column] : null;
+        ShelfSlot? Selected() => !atBase && rows.Count > 0 && column >= 0 && column < layout.Lines[row].Slots.Count ? layout.Lines[row].Slots[column] : null;
 
         float Units(float millimetres) => millimetres * ShelfMm;
         float Pitch() => Units(layout.RowHeight) + ShelfBoard;
@@ -880,7 +900,7 @@ public partial class ProfilesScreen
                     RotationDegrees = new Vector3(0, 0, -item.Rotation), Scale = Vector3.One * item.Scale * (poster ? 2f : 1f)
                 };
                 decor.AddChild(holder);
-                bool selected = mode == ShelfMode.Decorate && index == decoration;
+                bool selected = mode == ShelfMode.Decorate ? index == decoration : atBase && index == baseCursor && !inRecords;
                 if (item.Kind == GridWidgetKind.Image && LoadGridMedia(item.Media, profile?.Settings.Display.ReduceMotion ?? true) is var (frames, delays))
                 {
                     float aspect = frames[0].GetWidth() / (float)Math.Max(1, frames[0].GetHeight());
@@ -1031,15 +1051,17 @@ public partial class ProfilesScreen
                 for (int index = first; index <= last; index++)
                 {
                     var slot = layout.Lines[line].Slots[index];
-                    bool selected = line == row && index == column && mode != ShelfMode.MoveShelf && !inRecords;
+                    bool selected = line == row && index == column && mode != ShelfMode.MoveShelf && !inRecords && !atBase;
                     float boxDepth = Units(slot.Depth);
                     // R5: the selected box comes fully out of the shelf; once its case floats in front, the spine hides.
                     float z = Depth() / 2 - 0.05f - boxDepth / 2 + (selected ? boxDepth + 0.15f : 0);
                     bool hidden = selected && floatingShown && floatingGame == slot.Game.Id;
                     bool dim = AvailabilityOf(slot.Game) is GameAvailability.NotInstalled or GameAvailability.MissingFile;
                     var shellSize = new Vector3(Units(slot.Thickness), Units(slot.Height), boxDepth);
-                    var shellPosition = new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2, z);
-                    var shellMaterial = selected && mode == ShelfMode.MoveGame ? accent : BoxMaterial(slot.Assignment, slot.Game, display.HighContrast);
+                    // A game lifted in the edit mode rises above its neighbours, so it is clear which one moves.
+                    bool lifted = selected && mode == ShelfMode.Edit && liftedFrom >= 0;
+                    var shellPosition = new Vector3(Units(slot.Center), rest + Units(slot.Height) / 2 + (lifted ? Math.Min(Units(slot.Height) * 0.25f, Units(layout.RowHeight) - Units(slot.Height) + 0.4f) : 0), z);
+                    var shellMaterial = lifted ? accent : BoxMaterial(slot.Assignment, slot.Game, display.HighContrast);
                     var artMaterial = Art(slot.Game, slot.FaceOut ? ResourceKind.FrontCover : ResourceKind.Spine);
                     string artKey = $"{slot.FaceOut}:{artMaterial?.GetInstanceId() ?? 0}:{dim}";
                     if (kept.Remove(slot.Game.Id, out var reused) && reused.Mesh is BoxMesh reusedMesh && reusedMesh.Size.IsEqualApprox(shellSize)
@@ -1208,6 +1230,13 @@ public partial class ProfilesScreen
             }
             if (rows.Count == 0)
                 return new Vector2((Walls().Left + Walls().Right) / 2, Top() / 2);
+            if (atBase)
+            {
+                // The base fills the lower part of the view, with its decoration in the middle.
+                float baseX = baseCursor >= 0 && baseCursor < decorations.Count ? BaseX(decorations[baseCursor])
+                    : column >= 0 && column < layout.Lines[row].Slots.Count ? Units(layout.Lines[row].Slots[column].Center) : Width() / 2;
+                return new Vector2(baseX, ShelfBaseHeight / 2 + 0.6f);
+            }
             float rowMiddle = Rest(row) + Units(layout.RowHeight) / 2;
             return Selected() is { } slot ? new Vector2(Units(slot.Center), rowMiddle) : new Vector2(Units(ShelfLayout.Margin) + 2f, rowMiddle);
         }
@@ -1216,7 +1245,10 @@ public partial class ProfilesScreen
         {
             hint.Text = mode switch
             {
-                ShelfMode.MoveGame => T("Mover juego: izquierda y derecha lo desplazan. Confirmar o Atrás terminan.", "Move game: left and right shift it. Confirm or Back finish."),
+                ShelfMode.Edit when liftedFrom >= 0 => T("Izquierda y derecha mueven el juego por su estante. Confirmar lo suelta; Atrás lo devuelve a su sitio.",
+                    "Left and right move the game along its shelf. Confirm drops it; Back returns it to its place."),
+                ShelfMode.Edit => T($"Modo edición: Confirmar levanta el juego o coloca la decoración de la base. {OptionsShortcut()} añade y edita decoraciones; Atrás termina.",
+                    $"Edit mode: Confirm lifts the game or places the base's decoration. {OptionsShortcut()} adds and edits decorations; Back finishes."),
                 ShelfMode.MoveShelf => T("Mover estante: arriba y abajo lo desplazan. Confirmar o Atrás terminan.", "Move shelf: up and down shift it. Confirm or Back finish."),
                 ShelfMode.Decorate => decorations.Count == 0
                     ? T("La base no tiene decoraciones. Añade una desde Opciones. Atrás termina.", "The base has no decorations. Add one from Options. Back finishes.")
@@ -1255,6 +1287,22 @@ public partial class ProfilesScreen
             }
             playButton.Text = T("Jugar", "Play");
             inspectButton.Text = T("Inspeccionar caja", "Inspect box");
+            if (atBase && rows.Count > 0)
+            {
+                // The base: its decoration in view, without the game's actions.
+                var order = BaseOrder();
+                title.Text = T("Base del librero", "Bookcase base");
+                platformLabel.Text = baseCursor >= 0 && baseCursor < decorations.Count
+                    ? $"{WidgetName(decorations[baseCursor].Kind, shelf: true)} · {order.IndexOf(baseCursor) + 1}/{order.Count}"
+                    : T("Sin decoraciones", "No decorations");
+                facts.Text = mode == ShelfMode.Edit ? ""
+                    : T("Las decoraciones se añaden y se colocan desde el modo edición.", "Decorations are added and placed from edit mode.");
+                actions.Visible = false;
+                panel.ResetSize();
+                panel.Position = new Vector2(Math.Max(8, stage.Size.X - panel.Size.X - 24), 24);
+                panel.Visible = !watching;
+                return;
+            }
             if (rows.Count == 0)
             {
                 title.Text = T("Los estantes están vacíos", "The shelves are empty");
@@ -1300,8 +1348,14 @@ public partial class ProfilesScreen
                 facts.Text = string.Join("\n", parts);
             }
             playButton.Disabled = inspectButton.Disabled = videosButton.Disabled = slot is null || samples;
-            // R16: the empty room shows only its message, without actions that do nothing.
-            actions.Visible = rows.Count > 0;
+            // R16: the empty room shows only its message, without actions that do nothing. In the edit mode the game
+            // is only moved: its name and its place on the shelf.
+            actions.Visible = rows.Count > 0 && mode != ShelfMode.Edit;
+            if (mode == ShelfMode.Edit && slot is not null)
+            {
+                platformLabel.Text = $"{rows[row].Name} · {column + 1}/{layout.Lines[row].Slots.Count}";
+                facts.Text = "";
+            }
             videosButton.Text = slot is not null && !samples && _database.Videos.List(slot.Game.Id).Count is int count and > 0
                 ? T($"Vídeos ({count})", $"Videos ({count})") : T("Vídeos", "Videos");
             panel.ResetSize();
@@ -1883,6 +1937,22 @@ public partial class ProfilesScreen
                 return;
             }
             bool canEnter = !preview && mode == ShelfMode.Browse && step > 0;
+            if (atBase)
+            {
+                // Along the base, from one decoration to the next by their place; past the last one, the cabinet.
+                var order = BaseOrder();
+                int at = order.IndexOf(baseCursor);
+                int next = at + step;
+                if (order.Count > 0 && next >= 0 && next < order.Count)
+                {
+                    baseCursor = order[next];
+                    BuildDecorations();
+                    Render();
+                }
+                else if (canEnter && (order.Count == 0 || next >= order.Count))
+                    EnterRecords();
+                return;
+            }
             if (rows.Count == 0 || layout.Lines[row].Slots.Count == 0)
             {
                 if (canEnter)
@@ -1899,7 +1969,7 @@ public partial class ProfilesScreen
                     EnterRecords();
                 return;
             }
-            if (mode == ShelfMode.MoveGame)
+            if (mode == ShelfMode.Edit && liftedFrom >= 0)
             {
                 long moving = layout.Lines[row].Slots[column].Game.Id;
                 _database.Shelves.MoveGame(profileId, rows, rows[row].Key, column, target);
@@ -1948,10 +2018,32 @@ public partial class ProfilesScreen
             }
             if (rows.Count == 0)
                 return;
+            // A lifted game stays within its own shelf.
+            if (mode == ShelfMode.Edit && liftedFrom >= 0)
+                return;
+            if (atBase)
+            {
+                if (step < 0)
+                {
+                    atBase = false;
+                    BuildDecorations();
+                    Render();
+                }
+                return;
+            }
+            // Down from the lowest shelf: the base and its decorations (not while a shelf is moved).
+            if (step > 0 && row == rows.Count - 1 && mode is ShelfMode.Browse or ShelfMode.Edit)
+            {
+                float from = Selected()?.Center is float centre ? Units(centre) : Width() / 2;
+                var order = BaseOrder();
+                baseCursor = order.Count == 0 ? -1 : order.MinBy(index => Math.Abs(BaseX(decorations[index]) - from));
+                atBase = true;
+                BuildDecorations();
+                Render();
+                return;
+            }
             int target = Math.Clamp(row + step, 0, rows.Count - 1);
             if (target == row)
-                return;
-            if (mode == ShelfMode.MoveGame)
                 return;
             if (mode == ShelfMode.MoveShelf)
             {
@@ -2034,10 +2126,15 @@ public partial class ProfilesScreen
                     int index = layout.SlotAt(line, point.X / ShelfMm);
                     if (index < 0 || point.Y > rest + Units(layout.Lines[line].Slots[index].Height))
                         continue;
-                    if (line == row && index == column)
+                    if (line == row && index == column && !atBase)
                         Play();
                     else
                     {
+                        if (atBase)
+                        {
+                            atBase = false;
+                            BuildDecorations();
+                        }
                         row = line;
                         column = index;
                         Render();
@@ -2142,16 +2239,51 @@ public partial class ProfilesScreen
             SelectInitial();
             if (mode == ShelfMode.Decorate)
                 decoration = Math.Clamp(decoration, -1, decorations.Count - 1);
+            baseCursor = Math.Clamp(baseCursor, -1, decorations.Count - 1);
+            if (baseCursor < 0 && decorations.Count > 0)
+                baseCursor = BaseOrder()[0];
             BuildDecorations();
             Render();
         }
 
         void EndMode()
         {
+            if (mode == ShelfMode.Edit && liftedFrom >= 0)
+            {
+                // Back with a game lifted: it returns to where it was, and the edit mode goes on.
+                int from = liftedFrom;
+                liftedFrom = -1;
+                if (from != column && Selected() is { } held)
+                {
+                    _database.Shelves.MoveGame(profileId, rows, rows[row].Key, column, from);
+                    preferences = _database.Shelves.GetPreferences(profileId);
+                    Reload(rows[row].Key, held.Game.Id);
+                }
+                else
+                    Render();
+                RefreshInputHints();
+                return;
+            }
+            if (mode == ShelfMode.Decorate && editReturn)
+            {
+                // Back to the edit mode, at the base on the decoration just placed.
+                editReturn = false;
+                mode = ShelfMode.Edit;
+                atBase = true;
+                baseCursor = decoration >= 0 && decoration < decorations.Count ? decoration : decorations.Count > 0 ? BaseOrder()[0] : -1;
+                decoration = -1;
+                BuildDecorations();
+                Render();
+                RefreshInputHints();
+                return;
+            }
+            editReturn = false;
+            liftedFrom = -1;
             mode = ShelfMode.Browse;
             decoration = -1;
             BuildDecorations();
             Render();
+            RefreshInputHints();
             if (afterMode is { } category)
             {
                 afterMode = null;
@@ -2164,12 +2296,91 @@ public partial class ProfilesScreen
             mode = next;
             inRecords = false;
             atTelevision = false;
+            // Moving a shelf happens among the shelves, not at the base.
+            if (next == ShelfMode.MoveShelf)
+                atBase = false;
             if (next == ShelfMode.Decorate)
                 decoration = decorations.Count == 0 ? -1 : 0;
             BuildDecorations();
             Render();
             surface.GrabFocus();
         }
+
+        // ---- The edit mode (2026-12-17) ----
+        // Entered by holding the universal button or its key, as on the Grid. lift starts with the selected game lifted.
+        void StartEdit(bool lift = false)
+        {
+            if (preview || samples || rows.Count == 0 || watching || mode != ShelfMode.Browse)
+                return;
+            trailersOpen = false;
+            StartMode(ShelfMode.Edit);
+            liftedFrom = lift && Selected() is not null ? column : -1;
+            Render();
+            RefreshInputHints();
+        }
+
+        // Confirm in the edit mode: lifts or drops the game; at the base, places the decoration in view.
+        void EditAccept()
+        {
+            if (liftedFrom >= 0)
+                liftedFrom = -1;
+            else if (atBase)
+            {
+                if (baseCursor < 0 || baseCursor >= decorations.Count)
+                    return;
+                editReturn = true;
+                mode = ShelfMode.Decorate;
+                decoration = baseCursor;
+                atBase = false;
+                BuildDecorations();
+            }
+            else if (Selected() is not null)
+                liftedFrom = column;
+            Render();
+            RefreshInputHints();
+        }
+
+        // The menu of the edit mode (Options): the decorations of the base are edited and added from it.
+        void EditMenu(Control opener)
+        {
+            var entries = new List<(string Text, Action Run)>();
+            if (decorations.Count > 0)
+                entries.Add((T("Editar decoraciones", "Edit decorations"), () =>
+                {
+                    editReturn = true;
+                    liftedFrom = -1;
+                    int first = atBase && baseCursor >= 0 ? baseCursor : BaseOrder()[0];
+                    StartMode(ShelfMode.Decorate);
+                    atBase = false;
+                    decoration = first;
+                    BuildDecorations();
+                    Render();
+                }));
+            entries.Add((T("Añadir decoración", "Add decoration"), () =>
+            {
+                editReturn = true;
+                liftedFrom = -1;
+                ShowAddDecoration(surface);
+            }));
+            entries.Add((T("Terminar edición", "Finish editing"), () => EndEdit()));
+            ShowShelfActionList(opener, entries, "ShelfEditModeMenu", T("Modo edición", "Edit mode"));
+        }
+
+        // Leaves the edit mode where it is; a lifted game stays where it was dropped.
+        void EndEdit()
+        {
+            if (mode != ShelfMode.Edit)
+                return;
+            liftedFrom = -1;
+            EndMode();
+            RefreshInputHints();
+            surface.GrabFocus();
+        }
+
+        // The decorations of the base by their place, left to right.
+        List<int> BaseOrder() => Enumerable.Range(0, decorations.Count).OrderBy(index => decorations[index].X).ThenBy(index => index).ToList();
+
+        float BaseX(ShelfDecoration item) => Math.Min(Units(item.X), Width());
 
         bool Decorate(InputEvent input)
         {
@@ -2237,7 +2448,7 @@ public partial class ProfilesScreen
             var slot = Selected();
             var current = rows.Count > 0 ? rows[row] : null;
             if (slot is not null)
-                organize.Add((T("Mover juego", "Move game"), () => StartMode(ShelfMode.MoveGame)));
+                organize.Add((T("Mover juego", "Move game"), () => StartEdit(lift: true)));
             var manual = _database.UserCollections.List(profileId).Where(item => item.Id != current?.Collection?.Id).ToArray();
             if (slot is not null && manual.Length > 0)
                 organize.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, slot.Game, manual, () => Reload(rows[row].Key, slot.Game.Id))));
@@ -2253,6 +2464,7 @@ public partial class ProfilesScreen
         // «Editar interfaz» (2026-12-16): the Shelf's panel by categories, at the left of the room.
         void EditInterface(Control? opener, ShelfEditCategory start = ShelfEditCategory.Shelves)
         {
+            EndEdit();
             var current = rows.Count > 0 ? rows[row] : null;
             afterMode = null;
             ShelfEditView? aimed = null;

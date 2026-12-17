@@ -1133,6 +1133,26 @@ public partial class ProfilesScreen
                     CloseAllWindows();
                     // The bookcase with its included logos and wood, without the panel.
                     await Shot("shelf-plaques", 1.6);
+                    // 2026-12-17: the base below the lowest shelf with its decorations, and a game lifted in the edit mode.
+                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.Clock, null, 500, 0.5f);
+                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.LastGame, null, 900, 0.4f);
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.0);
+                    var room = _interface!.Surface;
+                    void Send(string action)
+                    {
+                        room.EmitSignal(Control.SignalName.GuiInput, new InputEventAction { Action = action, Pressed = true });
+                    }
+                    for (int step = 0; step < 12; step++)
+                        Send("ui_down");
+                    await Shot("shelf-base", 1.6);
+                    for (int step = 0; step < 2; step++)
+                        Send("ui_up");
+                    (_gridHoldStart ?? throw new InvalidOperationException("The Shelf's edit mode is not available.")).Invoke();
+                    Send("ui_accept");
+                    Send("ui_right");
+                    await Shot("shelf-edit-lift", 1.6);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

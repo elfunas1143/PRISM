@@ -104,9 +104,14 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 - **La habitación:** los juegos se colocan en estantes, con la caja de su formato físico y sus medidas reales.
 - **Navegar:**
-  - arriba y abajo cambian de estante;
+  - arriba y abajo cambian de estante; abajo desde el último estante baja a la base del librero, para ver de cerca sus decoraciones (izquierda y derecha pasan de una a otra);
   - izquierda y derecha recorren la fila;
   - la cámara se desliza a cada selección.
+- **Modo edición:** mantén pulsado Start (Tab en el teclado) o pulsa **F4**; una pulsación corta abre el menú. También se entra con Opciones del juego › Mover juego, con el juego ya levantado.
+  - **Confirmar** levanta el juego; izquierda y derecha lo mueven por su propio estante y Confirmar lo suelta. Atrás con el juego levantado lo devuelve a su sitio.
+  - En la base, **Confirmar** coloca la decoración elegida (mover con la cruceta, girar con los hombros, escalar con los gatillos); Atrás vuelve al modo edición.
+  - **Opciones** (Y / O) abre el menú del modo edición: Editar decoraciones, Añadir decoración y Terminar edición.
+  - Atrás sin nada levantado termina el modo edición.
 - **Zoom:** con los hombros, + y - o Ctrl + rueda.
 - **Menú › Editar interfaz:** un panel a la izquierda, con aspecto de madera y latón, deja la habitación a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB**, y usa ◀ ▶ para los valores. La cámara va a lo que editas (baja al suelo con el suelo y la alfombra, y va a la tornamesa al elegir su modelo) y cada cambio se ve al momento. **Guardar** lo conserva y **Descartar** lo deshace; Atrás con cambios pregunta qué hacer. Mover estante, decorar y las ventanas de colecciones y decoraciones vuelven al panel al terminar o al pulsar Atrás. Categorías:
   - **Estantes:** orden de los juegos (título, año, jugado recientemente o a mano), orden de los estantes, zoom, Mover estante y colecciones;

@@ -129,6 +129,8 @@ public partial class ProfilesScreen
         _interface = null;
         _interfaceOptions = null;
         _gridHoldStart = null;
+        _holdStartReady = null;
+        _shelfEditState = null;
         _gridHoldPending = false;
         _gridOpenWidgetEditor = null;
         _style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
@@ -346,6 +348,15 @@ public partial class ProfilesScreen
                 hints.Add(new(back, editing.Holding is null ? T("Terminar", "Done") : T("Cancelar", "Cancel"), null));
                 return hints;
             }
+            // The Shelf's edit mode (2026-12-17): the same keys, the menu adds and edits the decorations.
+            if (context.Type == LauncherInterface.Shelf && _shelfEditState?.Invoke() is var (lifted, atBase))
+            {
+                hints.Add(new(confirm, lifted ? T("Soltar", "Drop") : atBase ? T("Colocar", "Place") : T("Levantar", "Lift"), null));
+                if (_viewOptions is { } editMenu)
+                    hints.Add(new(HintKey(ShortcutAction.ViewOptions), T("Añadir y editar", "Add and edit"), () => editMenu(context.Surface)));
+                hints.Add(new(back, lifted ? T("Cancelar", "Cancel") : T("Terminar", "Done"), null));
+                return hints;
+            }
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));
@@ -356,8 +367,8 @@ public partial class ProfilesScreen
             if (MiniPlayerShown)
                 hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), EnterMiniPlayer));
             hints.Add(new(HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => OpenSearch(context)));
-            if (context.Type == LauncherInterface.Grid && _gridHoldStart is { } editGrid
-                && (controller ? context.Surface.HasFocus() : GridEditKeyAvailable))
+            if (context.Type is LauncherInterface.Grid or LauncherInterface.Shelf && _gridHoldStart is { } editGrid
+                && (controller ? context.Surface.HasFocus() : GridEditKeyAvailable) && (_holdStartReady?.Invoke() ?? true))
             {
                 string menuButton = HintKey(ShortcutAction.Universal);
                 string editKey = controller ? T($"Mantén {menuButton}", $"Hold {menuButton}") : LauncherInput.KeyName(GridEditKey);

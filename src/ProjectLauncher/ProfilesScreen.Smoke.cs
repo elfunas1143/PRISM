@@ -5845,6 +5845,115 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
         }
 
+        // 2026-12-17: the Shelf's base below the lowest shelf, and its edit mode (hold the universal button or F4).
+        async Task CheckShelfEditMode(LauncherProfile profile, ShelfDecoration sticker)
+        {
+            Label Title() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfSelectedTitle");
+            Label Platform() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfSelectedPlatform");
+            Label Hint() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfModeHint");
+            Control Surface() => FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single();
+            Node3D Node(string name) => FindChildrenIn<Node3D>(_interfaceBrowser!).Single(node => node.Name == name);
+            string baseTitle = T("Base del librero", "Bookcase base");
+            async Task ToBase()
+            {
+                for (int step = 0; step < 12 && Title().Text != baseTitle; step++)
+                    await Tap(JoyButton.DpadDown);
+                Require(Title().Text == baseTitle, "down from the lowest shelf reaches the base");
+            }
+            async Task HoldUniversal()
+            {
+                var universal = LauncherInput.Button(ShortcutAction.Universal);
+                Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = universal, Pressed = true });
+                Input.FlushBufferedEvents();
+                await ToSignal(GetTree().CreateTimer(GridHoldTime + 0.2), SceneTreeTimer.SignalName.Timeout);
+                Input.ParseInputEvent(new InputEventJoypadButton { Device = device, ButtonIndex = universal, Pressed = false });
+                Input.FlushBufferedEvents();
+                await Frame();
+                await Frame();
+            }
+            async Task EditMenuItem(int index)
+            {
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                await Until(() => AllPopups().Any(panel => panel.Name == "ShelfEditModeMenu" && panel.Visible), "Options in the edit mode opens its menu");
+                var menu = Dialog("ShelfEditModeMenu");
+                Require(FindChildrenIn<UniversalRow>(menu).Count() == 3, "the edit mode's menu edits and adds decorations and finishes");
+                FindChildrenIn<UniversalRow>(menu).Single(row => row.Name == $"ShelfEditModeMenuItem{index}").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+            }
+
+            ShowShelf(profile, "Cloud");
+            await Frame();
+            Surface().GrabFocus();
+            var camera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
+            float shelfHeight = 0;
+            for (int step = 0; step < 12 && Title().Text != baseTitle; step++)
+            {
+                shelfHeight = CameraGoal(camera).Y;
+                await Tap(JoyButton.DpadDown);
+            }
+            Require(Title().Text == baseTitle && Platform().Text.EndsWith("1/1", StringComparison.Ordinal)
+                && Node($"ShelfDecoration{sticker.Id}").GetNodeOrNull("ShelfDecorationFocus") is not null && CameraGoal(camera).Y <= shelfHeight,
+                $"down from the lowest shelf shows the base with its decoration selected ({Platform().Text}, {CameraGoal(camera).Y} ≤ {shelfHeight})");
+            await Tap(JoyButton.DpadUp);
+            Require(Title().Text != baseTitle && Node($"ShelfDecoration{sticker.Id}").GetNodeOrNull("ShelfDecorationFocus") is null, "up returns from the base to the lowest shelf");
+
+            // Holding the universal button enters the edit mode; Confirm lifts, left and right move within the shelf.
+            ShowShelf(profile, "Cloud");
+            await Frame();
+            Surface().GrabFocus();
+            string first = Title().Text;
+            int at = _database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud").Games.ToList().FindIndex(game => game.Title == first);
+            await HoldUniversal();
+            Require(_shelfEditState?.Invoke() is { Lifted: false } && _menu is null && Hint().Text.Length > 0,
+                "holding the universal button enters the Shelf's edit mode without opening the menu");
+            Require(HintText.Contains(T("Levantar", "Lift"), StringComparison.Ordinal), "the footer says Confirm lifts the game");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_shelfEditState?.Invoke() is { Lifted: true }, "Confirm lifts the game");
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadDown);
+            var cloud = _database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud");
+            Require(cloud.Games[at + 1].Title == first && Title().Text == first, $"right moves the lifted game along its shelf, and down keeps it there ({first}; {Title().Text}; {string.Join(", ", cloud.Games.Select(game => game.Title))}; {_shelfEditState?.Invoke()})");
+            await Tap((JoyButton)_controls.Back);
+            cloud = _database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud");
+            Require(cloud.Games[at].Title == first && _shelfEditState?.Invoke() is { Lifted: false }, "Back returns the lifted game to its place and stays in the edit mode");
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            cloud = _database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud");
+            Require(cloud.Games[at + 1].Title == first && _shelfEditState?.Invoke() is { Lifted: false }, "Confirm drops the game in its new place");
+
+            // At the base, Confirm places the decoration in view, and Back returns to the edit mode.
+            await ToBase();
+            Require(_shelfEditState?.Invoke() is { AtBase: true } && HintText.Contains(T("Colocar", "Place"), StringComparison.Ordinal), "the edit mode reaches the base");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_shelfEditState?.Invoke() is null && Hint().Text.Contains(T("Decorar", "Decorate"), StringComparison.Ordinal), "Confirm on a decoration places it");
+            await Tap(JoyButton.DpadRight);
+            Require(_database.Shelves.Decorations(profile.Id).Single().X == Math.Min(sticker.X + 20, ShelfStore.MaxDecorationX), "the decoration moves from the edit mode");
+            await Tap((JoyButton)_controls.Back);
+            Require(_shelfEditState?.Invoke() is { AtBase: true, Lifted: false } && ShownPanel() is null, "Back from placing returns to the edit mode at the base");
+
+            // The edit mode's menu: add a decoration (Back closes its window) and finish.
+            await EditMenuItem(1);
+            await Until(() => AllPopups().Any(panel => panel.Name == "ShelfDecorationAdd" && panel.Visible), "the menu adds a decoration");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the new decoration's window");
+            Require(_shelfEditState?.Invoke() is not null, "closing the window keeps the edit mode");
+            await EditMenuItem(0);
+            Require(Hint().Text.Contains(T("Decorar", "Decorate"), StringComparison.Ordinal), "the menu edits the decorations");
+            await Tap((JoyButton)_controls.Back);
+            await EditMenuItem(2);
+            Require(_shelfEditState?.Invoke() is null && Hint().Text == "", "the menu finishes the edit mode");
+
+            // F4 enters it from the keyboard, and Back ends it.
+            await Tap(JoyButton.DpadUp);
+            await PressKey(GridEditKey);
+            Require(_shelfEditState?.Invoke() is not null, "F4 enters the Shelf's edit mode");
+            await Tap((JoyButton)_controls.Back);
+            Require(_shelfEditState?.Invoke() is null && _interfaceBrowser?.Name == "ShelfBrowser", "Back ends the edit mode");
+            await Capture("shelf-base");
+        }
+
         async Task CheckShelfOptions(LauncherProfile profile)
         {
             Label Title() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfSelectedTitle");
@@ -5880,14 +5989,19 @@ public partial class ProfilesScreen
             // Moving a game switches to the manual order.
             await Tap(JoyButton.DpadUp);
             Require(Title().Text == "Test game 00", "the first game of the platform shelf is selected");
+            // 2026-12-17: «Mover juego» enters the edit mode with the game lifted; Confirm drops it and Back ends the mode.
             await ShelfOption("Mover juego", "Move game");
+            Require(_shelfEditState?.Invoke() is { Lifted: true }, "Move game lifts the game in the edit mode");
             await Tap(JoyButton.DpadRight);
             var cloud = _database.Shelves.Rows(profile.Id).Single(row => row.Name == "Cloud");
             Require(cloud.Games[1].Title == "Test game 00" && Title().Text == "Test game 00"
                 && _database.Shelves.GetPreferences(profile.Id).Order == ShelfGameOrder.Manual, "right moves the game and keeps it selected");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_shelfEditState?.Invoke() is { Lifted: false }, "Confirm drops the game and the edit mode goes on");
             await Tap((JoyButton)_controls.Back);
-            Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfModeHint").Text == "",
-                "Back ends the move mode without leaving the Shelf");
+            Require(_interfaceBrowser?.Name == "ShelfBrowser" && _shelfEditState?.Invoke() is null
+                && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "ShelfModeHint").Text == "",
+                "Back ends the edit mode without leaving the Shelf");
             await EditAction("Shelves", "ShelfEditMoveShelf");
             string[] order = Shelves();
             await Tap(JoyButton.DpadDown);
@@ -6002,6 +6116,8 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
                 "Back ends the decoration mode");
+            await CloseReturned("Decoration", "ending the decoration mode returns to the panel");
+            await CheckShelfEditMode(profile, sticker);
             // Outside the decoration mode "Remove decoration…" is still offered and asks which one.
             await EditAction("Decoration", "ShelfEditRemoveDecoration");
             var removeList = Dialog("ShelfRemoveDecoration");

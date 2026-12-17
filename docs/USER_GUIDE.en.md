@@ -104,9 +104,14 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 - **The room:** games stand on shelves in their real physical box format and size.
 - **Browsing:**
-  - up and down change shelves;
+  - up and down change shelves; down from the last shelf goes to the bookcase's base, to see its decorations up close (left and right go from one to the next);
   - left and right move along the row;
   - the camera glides to each selection.
+- **Edit mode:** hold Start (Tab on the keyboard) or press **F4**; a short press opens the menu. Game options › Move game also enters it, with the game already lifted.
+  - **Confirm** lifts the game; left and right move it along its own shelf and Confirm drops it. Back with the game lifted returns it to its place.
+  - At the base, **Confirm** places the chosen decoration (move with the D-pad, rotate with the shoulders, scale with the triggers); Back returns to edit mode.
+  - **Options** (Y / O) opens the edit mode's menu: Edit decorations, Add decoration and Finish editing.
+  - Back with nothing lifted ends edit mode.
 - **Zoom:** use the shoulders, + and -, or Ctrl + wheel.
 - **Menu › Edit interface:** a panel on the left, in wood and brass, keeps the room in view. Switch categories with **Q** and **E** or **LB** and **RB**, and use ◀ ▶ for values. The camera goes to what you edit (down to the floor for the floor and the rug, and to the turntable when choosing its model) and every change shows at once. **Save** keeps it and **Discard** undoes it; Back with changes asks what to do. Move shelf, decorating and the collection and decoration windows return to the panel when they finish or when you press Back. Categories:
   - **Shelves:** game order (title, year, recently played or by hand), shelf order, zoom, Move shelf and collections;

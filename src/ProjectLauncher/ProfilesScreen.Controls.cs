@@ -159,13 +159,20 @@ public partial class ProfilesScreen
 
     /// <summary>How long the universal button is held on the Grid to enter edit mode, as on a phone.</summary>
     private const double GridHoldTime = 0.55;
-    /// <summary>Enters the Grid's edit mode; null when the Grid on screen cannot be edited.</summary>
+    /// <summary>Enters the edit mode of the interface on screen (the Grid, or the Shelf since 2026-12-17); null when it cannot be edited.</summary>
     private Action? _gridHoldStart;
+    /// <summary>
+    /// For an interface other than the Grid: whether holding the universal button enters its edit mode now (its
+    /// selection has the focus and it is browsing). Null on the Grid, which checks its own surface.
+    /// </summary>
+    private Func<bool>? _holdStartReady;
+    /// <summary>The Shelf's edit mode for the hints: null when it is not editing; whether a game is lifted and whether the base is in view.</summary>
+    private Func<(bool Lifted, bool AtBase)?>? _shelfEditState;
     private bool _gridHoldPending;
     private double _gridHeld;
 
     /// <summary>
-    /// On the Grid the universal button opens the menu when released quickly and enters edit mode when held. Returns
+    /// On the Grid and the Shelf the universal button opens the menu when released quickly and enters edit mode when held. Returns
     /// true for the events it takes.
     /// </summary>
     private bool GridHoldInput(InputEvent input)
@@ -183,8 +190,10 @@ public partial class ProfilesScreen
                 ShowUniversalMenu(user, GetViewport().GuiGetFocusOwner());
             return true;
         }
-        if (!input.IsPressed() || input.IsEcho() || _gridHoldStart is null || _windowLayer.Count > 0 || UniversalMenuOpen
-            || _gridSurface is not { } surface || !IsInstanceValid(surface) || !surface.HasFocus() || surface.Editing)
+        if (!input.IsPressed() || input.IsEcho() || _gridHoldStart is null || _windowLayer.Count > 0 || UniversalMenuOpen)
+            return false;
+        if (_holdStartReady is { } ready ? !ready()
+            : _gridSurface is not { } surface || !IsInstanceValid(surface) || !surface.HasFocus() || surface.Editing)
             return false;
         _gridHoldPending = true;
         _gridHeld = 0;
