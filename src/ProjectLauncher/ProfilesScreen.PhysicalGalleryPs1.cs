@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -1107,6 +1107,80 @@ public partial class ProfilesScreen
                     GetTree().Quit();
                     return;
                 }
+                // ---- 2026-12-17: the clocks of the Shelf on top of the bookcase and on the wall, and a print kept on the base ----
+                if (set == "clocks")
+                {
+                    prefix = "clocks";
+                    var shelves = _database.Shelves;
+                    shelves.SavePreferences(profile.Id, shelves.GetPreferences(profile.Id) with { Zoom = ShelfZoom.Normal });
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.2);
+                    var placedClocks = new (ShelfClock Clock, float X, float Y)[]
+                    {
+                        (new ShelfClock { Model = ShelfClockModel.Alarm }, 150, 0.5f),
+                        (new ShelfClock { Model = ShelfClockModel.Flip, Digital = new GridClock { Use24Hour = true } }, 520, 0.5f),
+                        (new ShelfClock { Model = ShelfClockModel.Screen, Digital = new GridClock { Style = GridClockStyle.Circular } }, 900, 0.5f),
+                        (new ShelfClock { Model = ShelfClockModel.Desk, Analog = new GridAnalogClock { Style = GridAnalogStyle.Elegant } }, 1250, 0.5f),
+                        (new ShelfClock { Model = ShelfClockModel.Wall, Analog = new GridAnalogClock { Style = GridAnalogStyle.Retro } }, -1000, 0.6f)
+                    };
+                    string printPath = Path.Combine(generated, "clocks-print.png");
+                    capsule.SavePng(printPath);
+                    var added = placedClocks.Select(entry => shelves.AddStoredDecoration(profile.Id, GridWidgetKind.Clock, null, entry.X, entry.Y, clock: entry.Clock)).ToList();
+                    // A large framed print pushed past the right end and the top of the base: it is kept inside.
+                    added.Add(shelves.AddStoredDecoration(profile.Id, GridWidgetKind.Image, _database.GridMedia.Import(printPath), ShelfStore.MaxDecorationX, 1,
+                        ShelfDecorationFinish.Framed, 1.5f));
+                    // The Shelf opened again knows them all: each is fitted beside the others.
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.0);
+                    foreach (long id in added)
+                    {
+                        var item = shelves.Decorations(profile.Id).Single(entry => entry.Id == id);
+                        if ((_shelfFitDecoration ?? throw new InvalidOperationException("The Shelf's limits are not available.")).Invoke(item) is { } fitted)
+                            shelves.PlaceDecoration(profile.Id, fitted);
+                        var placedItem = shelves.Decorations(profile.Id).Single(entry => entry.Id == id);
+                        GD.Print($"PS1 gallery: {placedItem.Kind} {placedItem.Clock?.Model} {placedItem.Place} at {placedItem.X} mm, {placedItem.Y:0.00}, ×{placedItem.Scale:0.00}.");
+                    }
+                    async Task<Control> Open(ShelfZoom zoom, ShelfDayCycle cycle)
+                    {
+                        shelves.SavePreferences(profile.Id, shelves.GetPreferences(profile.Id) with { Zoom = zoom, DayCycle = cycle });
+                        CloseAllWindows();
+                        ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                        await Wait(1.0);
+                        return _interface!.Surface;
+                    }
+                    void Repeat(Control target, string action, int times)
+                    {
+                        for (int step = 0; step < times; step++)
+                            target.EmitSignal(Control.SignalName.GuiInput, new InputEventAction { Action = action, Pressed = true });
+                    }
+                    var clockRoom = await Open(ShelfZoom.Normal, ShelfDayCycle.Off);
+                    Repeat(clockRoom, "ui_up", 12);
+                    Repeat(clockRoom, "ui_left", 60);
+                    await Shot("top", 2.4);
+                    clockRoom = await Open(ShelfZoom.Far, ShelfDayCycle.Off);
+                    Repeat(clockRoom, "ui_up", 12);
+                    Repeat(clockRoom, "ui_left", 60);
+                    await Shot("top-far", 2.4);
+                    clockRoom.EmitSignal(Control.SignalName.GuiInput, new InputEventJoypadButton { ButtonIndex = JoyButton.LeftShoulder, Pressed = true });
+                    await Shot("wall-clock", 2.4);
+                    clockRoom = await Open(ShelfZoom.Far, ShelfDayCycle.Off);
+                    Repeat(clockRoom, "ui_down", 12);
+                    await Shot("base-limits", 2.4);
+                    // The editor of the screen clock: in the edit mode at the base, Confirm places its print, Confirm again
+                    // goes on to the next decorations, and Options edits the one being placed.
+                    clockRoom = await Open(ShelfZoom.Normal, ShelfDayCycle.Off);
+                    Repeat(clockRoom, "ui_down", 12);
+                    (_gridHoldStart ?? throw new InvalidOperationException("The Shelf's edit mode is not available.")).Invoke();
+                    Repeat(clockRoom, "ui_accept", 1);
+                    Repeat(clockRoom, "ui_accept", 3);
+                    (_interface!.Options ?? throw new InvalidOperationException("The Shelf's options are not available.")).Invoke(null);
+                    await Shot("editor", 2.4);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
                 // ---- 2026-12-17: posters on the wall pushed to its limits, seen from the four views at the farthest zoom ----
                 if (set == "wall")
                 {
@@ -1135,7 +1209,7 @@ public partial class ProfilesScreen
                         long id = _database.Shelves.AddStoredDecoration(profile.Id, GridWidgetKind.Image, Stored(poster.Name, poster.Image), poster.X, poster.Y,
                             poster.Finish, 1, ShelfDecorationPlace.Wall);
                         var item = _database.Shelves.Decorations(profile.Id).Single(entry => entry.Id == id);
-                        if ((_shelfFitOnWall ?? throw new InvalidOperationException("The wall's limits are not available.")).Invoke(item) is { } fitted)
+                        if ((_shelfFitDecoration ?? throw new InvalidOperationException("The wall's limits are not available.")).Invoke(item) is { } fitted)
                             _database.Shelves.PlaceDecoration(profile.Id, fitted);
                         else
                             _database.Shelves.DeleteDecoration(profile.Id, id);

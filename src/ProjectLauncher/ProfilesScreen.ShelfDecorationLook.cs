@@ -167,8 +167,13 @@ public partial class ProfilesScreen
     /// The size a decoration covers at scale 1, as <see cref="AddShelfDecorationPicture"/> builds it: the picture with
     /// its sticker edge or its frame, or a widget's plate.
     /// </summary>
-    private static Vector2 ShelfDecorationExtent(GridWidgetKind kind, GridWidgetMedia? media, ShelfDecorationFinish finish)
+    private static Vector2 ShelfDecorationExtent(GridWidgetKind kind, GridWidgetMedia? media, ShelfDecorationFinish finish, ShelfClock? clock = null)
     {
+        if (kind == GridWidgetKind.Clock && clock is not null)
+        {
+            var model = ShelfClockSize(clock.Model);
+            return new Vector2(model.X, model.Y);
+        }
         if (kind != GridWidgetKind.Image)
             return new Vector2(2.8f, 1.1f);
         if (media is null)

@@ -5926,7 +5926,10 @@ public partial class ProfilesScreen
 
             // At the base, Confirm places the decoration in view, and Back returns to the edit mode.
             await ToBase();
-            Require(_shelfEditState?.Invoke() is { AtBase: true } && HintText.Contains(T("Colocar", "Place"), StringComparison.Ordinal), "the edit mode reaches the base");
+            // The footer follows the edit mode on the next frames (it was checked too early at times).
+            for (int frame = 0; frame < 10 && !HintText.Contains(T("Colocar", "Place"), StringComparison.Ordinal); frame++)
+                await Frame();
+            Require(_shelfEditState?.Invoke() is { AtBase: true } && HintText.Contains(T("Colocar", "Place"), StringComparison.Ordinal), $"the edit mode reaches the base ({_shelfEditState?.Invoke()}; {HintText})");
             await Tap((JoyButton)_controls.Confirm);
             Require(_shelfEditState?.Invoke() is null && Hint().Text.Contains(T("Decorar", "Decorate"), StringComparison.Ordinal), "Confirm on a decoration places it");
             await Tap(JoyButton.DpadRight);
@@ -6101,12 +6104,29 @@ public partial class ProfilesScreen
                 "a sticker without an image is rejected");
             FindChildrenIn<Button>(add).Single(button => button.Name == "ShelfDecorationKindClock").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            Require(!FindChildrenIn<GridStepper>(add).Any(stepper => stepper.Name == "ShelfDecorationFinish")
-                && FindChildrenIn<Label3D>(Node("ShelfDecoration0")).Any(), "a clock has no finish and shows on the base while it is chosen");
+            // 2026-12-17: a clock is a small piece of furniture with the Grid's face, and its model decides where it goes.
+            Require(!FindChildrenIn<GridStepper>(add).Any(stepper => stepper.Name.ToString() is "ShelfDecorationFinish" or "ShelfDecorationPlace")
+                && FindChildrenIn<MeshInstance3D>(Node("ShelfDecoration0")).Any(node => node.Name == "ShelfClockDial")
+                && Node("ShelfDecoration0").Position.Y > 5, "a clock has no finish and stands on top of the bookcase while it is chosen");
+            var model = FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfClockModel");
+            model.Choose(4);
+            await Frame();
+            Require(Node("ShelfDecoration0").Position.Y > 9 && FindChildrenIn<GridStepper>(add).Any(stepper => stepper.Name == "GridAnalogStyle"),
+                "a wall clock hangs on the wall with the Grid's analogue dials");
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfClockModel").Choose(0);
+            await Frame();
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfClockFormat").Choose(2);
+            await Frame();
+            await Capture("shelf-clock-editor");
             await Apply(add);
             var placed = _database.Shelves.Decorations(profile.Id).Single();
-            Require(placed.Kind == GridWidgetKind.Clock && Node($"ShelfDecoration{placed.Id}") is not null && Surface().HasFocus(),
-                "the clock is placed on the base and the decoration mode starts");
+            Require(placed is { Kind: GridWidgetKind.Clock, Place: ShelfDecorationPlace.Top, Clock: { Model: ShelfClockModel.Alarm, Digital.Use24Hour: true } }
+                && Node($"ShelfDecoration{placed.Id}") is not null && Surface().HasFocus(),
+                "the alarm clock stands on top of the bookcase and the decoration mode starts");
+            // It starts at the left end of the top: room to grow first.
+            for (int step = 0; step < 8; step++)
+                await Tap(JoyButton.DpadRight);
+            placed = _database.Shelves.Decorations(profile.Id).Single();
             await Tap(JoyButton.DpadRight);
             await Tap(JoyButton.DpadUp);
             await Tap(JoyButton.RightShoulder);
@@ -6117,8 +6137,12 @@ public partial class ProfilesScreen
             Input.FlushBufferedEvents();
             await Frame();
             var moved = _database.Shelves.Decorations(profile.Id).Single();
-            Require(moved.X == Math.Min(placed.X + 20, ShelfStore.MaxDecorationX) && moved.Y > placed.Y && moved.Rotation == 15 && moved.Scale > 1.05f
-                && Mathf.IsEqualApprox(Node($"ShelfDecoration{placed.Id}").RotationDegrees.Z, -15), "the controller moves, rotates and scales the decoration");
+            Require(moved.X == Math.Min(placed.X + 20, ShelfStore.MaxDecorationX) && moved.Y == placed.Y && moved.Rotation == 15 && moved.Scale > 1.05f
+                && Mathf.IsEqualApprox(Node($"ShelfDecoration{placed.Id}").RotationDegrees.Y, 15),
+                $"the controller moves a desk clock along the top, turns it towards the room and scales it ({placed.X}→{moved.X}, {moved.Y}, {moved.Rotation}°, ×{moved.Scale}, {Node($"ShelfDecoration{placed.Id}").RotationDegrees})");
+            // 2026-12-17: a decoration never leaves its surface.
+            Require(_shelfFitDecoration?.Invoke(moved with { X = ShelfStore.MaxDecorationX }) is { } inside && inside.X < ShelfStore.MaxDecorationX
+                && _shelfFitDecoration(inside) == inside, "a clock pushed past the end of the bookcase stays on its top");
             await Capture("shelf-decorate");
             // 2026-12-12: the inspect button removes the decoration being placed.
             await Tap(LauncherInput.Button(ShortcutAction.Inspect));
@@ -6144,7 +6168,9 @@ public partial class ProfilesScreen
             await Apply(add);
             var sticker = _database.Shelves.Decorations(profile.Id).Single();
             var stickerNode = Node($"ShelfDecoration{sticker.Id}");
-            Require(sticker is { Kind: GridWidgetKind.Image, Media: not null, Finish: ShelfDecorationFinish.Sticker, Scale: 1.5f }
+            Require(sticker is { Kind: GridWidgetKind.Image, Media: not null, Finish: ShelfDecorationFinish.Sticker, Scale: > 1.05f and <= 1.5f }
+                && _shelfFitDecoration?.Invoke(sticker) == sticker
+                && _shelfFitDecoration(sticker with { X = ShelfStore.MaxDecorationX, Y = 1 }) is { } kept && kept.X < ShelfStore.MaxDecorationX
                 && _database.GridMedia.PathOf(sticker.Media) is not null
                 && FindChildrenIn<MeshInstance3D>(stickerNode).Any(node => node.Name == "ShelfDecorationImage")
                 && FindChildrenIn<Godot.Timer>(stickerNode).Any() != profile.Settings.Display.ReduceMotion,
@@ -6171,13 +6197,13 @@ public partial class ProfilesScreen
             await Frame();
             await Apply(add);
             var poster = _database.Shelves.Decorations(profile.Id).Single();
-            Require(poster.Place == ShelfDecorationPlace.Wall && _shelfFitOnWall?.Invoke(poster) == poster && Node($"ShelfDecoration{poster.Id}").Position.Y > 9,
+            Require(poster.Place == ShelfDecorationPlace.Wall && _shelfFitDecoration?.Invoke(poster) == poster && Node($"ShelfDecoration{poster.Id}").Position.Y > 9,
                 "a new poster hangs on the wall where the room shows it whole");
             for (int step = 0; step < 40; step++)
                 await Tap(JoyButton.DpadUp);
             var highest = _database.Shelves.Decorations(profile.Id).Single();
             await Tap(JoyButton.DpadUp);
-            Require(_database.Shelves.Decorations(profile.Id).Single() == highest && highest.Y < 1 && _shelfFitOnWall?.Invoke(highest) == highest,
+            Require(_database.Shelves.Decorations(profile.Id).Single() == highest && highest.Y < 1 && _shelfFitDecoration?.Invoke(highest) == highest,
                 $"up stops at the highest place the room shows ({highest.Y})");
             await Tap((JoyButton)_controls.Back);
             await CloseReturned("Decoration", "placing a poster returns to the panel");

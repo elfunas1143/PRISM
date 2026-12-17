@@ -14,7 +14,10 @@ public partial class ProfilesScreen
     /// <param name="X">Where a new decoration goes on the base, in millimetres.</param>
     /// <param name="Game">The game selected on the Shelf: the first one offered for its artwork.</param>
     /// <param name="Preview">Shows the decoration being edited on the base, or nothing more (null).</param>
-    /// <param name="Fit">A poster moved to the nearest place of the wall the room shows whole, or null when there is none.</param>
+    /// <param name="Fit">
+    /// The decoration moved, and made smaller if it must, to the nearest place inside its surface (a poster where the
+    /// room's views show it whole), or null when there is none.
+    /// </param>
     private sealed record ShelfDecorationHooks(float X, long? Game, Action<(ShelfDecoration Item, GridWidgetMedia? Media)?> Preview,
         Func<ShelfDecoration, GridWidgetMedia?, ShelfDecoration?> Fit, Action<long> Placed, Action<ShelfDecoration> Saved, Action Closed);
 
@@ -29,7 +32,7 @@ public partial class ProfilesScreen
         var window = CreateEditWindow(EditSkin.Shelf, "ShelfDecorationEditor",
             existing is null ? T("Añadir decoración", "Add decoration") : T("Editar decoración", "Edit decoration"), opener, live: true, side: true);
         var (dialog, body, apply, cancel) = (window.Dialog, window.Body, window.Apply, window.Cancel);
-        apply.Text = existing is null ? T("Colocar en la base", "Place on the base") : T("Guardar", "Save");
+        apply.Text = existing is null ? T("Colocar", "Place") : T("Guardar", "Save");
         bool reduceMotion = profile.Settings.Display.ReduceMotion;
         var placeable = PlaceablePackageResources();
         var kinds = new[] { GridWidgetKind.Image, GridWidgetKind.Clock, GridWidgetKind.LastGame, GridWidgetKind.PlayTime };
@@ -40,8 +43,13 @@ public partial class ProfilesScreen
             ? placeable.ToList().FindIndex(item => item.Media == held) : -1;
         var finish = existing is { Kind: GridWidgetKind.Image } ? existing.Finish : ShelfDecorationFinish.Sticker;
         float scale = existing?.Scale ?? 1;
-        // 2026-12-17: on the base or, as a poster, on the wall where the room's views show it whole.
+        // 2026-12-17: on the base or, as a poster, on the wall where the room's views show it whole; a clock goes where its
+        // model makes sense (on top of the bookcase, or on the wall).
         var place = existing?.Place ?? ShelfDecorationPlace.Base;
+        var clock = existing?.Clock ?? new ShelfClock();
+        string[] digitalStyles = [T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"),
+            T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography"), T("Hora oscura", "Dark Hour"),
+            T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel")];
         // The decoration as the preview last showed it, with its place on the wall; null there when the wall has no room.
         ShelfDecoration? shown = null;
         string wallFull = T("No queda pared a la vista donde quepa entera a este tamaño; prueba uno más pequeño.",
@@ -71,24 +79,25 @@ public partial class ProfilesScreen
                         : T("Elige un juego con esa imagen.", "Choose a game with that image.");
                     return;
                 }
-                if (place == ShelfDecorationPlace.Wall && shown is null)
+                if (shown is null)
                 {
-                    status.Text = wallFull;
+                    status.Text = NoRoom(place);
                     return;
                 }
                 if (existing is null)
                 {
                     long id = _database.Shelves.AddStoredDecoration(profile.Id, kind, kind == GridWidgetKind.Image ? media : null,
-                        shown?.X ?? hooks.X, shown?.Y ?? 0.5f, finish, scale, place);
+                        shown.X, shown.Y, finish, shown.Scale, shown.Place, kind == GridWidgetKind.Clock ? clock : null);
                     // The Shelf takes the new state first; closing then drops the preview.
                     hooks.Placed(id);
                     dialog.Hide();
                 }
                 else
                 {
-                    var saved = _database.Shelves.UpdateDecoration(profile.Id, existing.Id, kind == GridWidgetKind.Image ? media : null, finish, scale);
-                    if (shown is { } moved && (moved.Place != saved.Place || moved.X != saved.X || moved.Y != saved.Y))
-                        saved = _database.Shelves.PlaceDecoration(profile.Id, saved with { Place = moved.Place, X = moved.X, Y = moved.Y });
+                    var saved = _database.Shelves.UpdateDecoration(profile.Id, existing.Id, kind == GridWidgetKind.Image ? media : null, finish,
+                        shown.Scale, kind == GridWidgetKind.Clock ? clock : null);
+                    if (shown.Place != saved.Place || shown.X != saved.X || shown.Y != saved.Y || shown.Rotation != saved.Rotation)
+                        saved = _database.Shelves.PlaceDecoration(profile.Id, saved with { Place = shown.Place, X = shown.X, Y = shown.Y, Rotation = shown.Rotation });
                     hooks.Saved(saved);
                     dialog.Hide();
                 }
@@ -251,7 +260,12 @@ public partial class ProfilesScreen
                 }
             }
 
+            // A clock: its model, which decides where it goes, and the Grid's face it shows.
+            if (kind == GridWidgetKind.Clock)
+                ClockOptions(rows);
+
             // Where it goes: the bookcase's base or the wall.
+            if (kind != GridWidgetKind.Clock)
             rows.Add([Stepper(Card("ShelfDecorationPlaceCard"), "ShelfDecorationPlace", T("Lugar", "Place"),
                 place == ShelfDecorationPlace.Wall ? T("Solo donde la pared se ve entera desde el televisor, el librero, los vinilos o la tornamesa.",
                     "Only where the wall shows whole from the television, the bookcase, the records or the turntable.") : null,
@@ -317,6 +331,88 @@ public partial class ProfilesScreen
             return stepper;
         }
 
+        void ClockOptions(List<IEnumerable<Control?>> rows)
+        {
+            var card = Card("ShelfDecorationClockCard");
+            rows.Add([Stepper(card, "ShelfClockModel", T("Modelo", "Model"), clock.Model switch
+                {
+                    ShelfClockModel.Alarm => T("Despertador con dígitos LED; se pone encima del librero.", "An alarm clock with LED digits; it stands on top of the bookcase."),
+                    ShelfClockModel.Flip => T("Las cifras caen como cartas; se pone encima del librero.", "The digits fall like cards; it stands on top of the bookcase."),
+                    ShelfClockModel.Screen => T("Cualquier reloj digital de la Cuadrícula en una pantalla, encima del librero.", "Any digital clock of the Grid on a screen, on top of the bookcase."),
+                    ShelfClockModel.Desk => T("Cualquier esfera analógica de la Cuadrícula, encima del librero.", "Any analogue dial of the Grid, on top of the bookcase."),
+                    _ => T("Cualquier esfera analógica de la Cuadrícula, colgada donde la pared se ve entera.", "Any analogue dial of the Grid, hung where the wall shows whole.")
+                },
+                [T("Despertador", "Alarm clock"), T("Reloj de cartas", "Card clock"), T("Pantalla", "Screen"), T("Reloj de mesa", "Desk clock"),
+                    T("Reloj de pared", "Wall clock")], (int)clock.Model, index =>
+                {
+                    clock = clock with { Model = (ShelfClockModel)index };
+                    status.Text = "";
+                    Build("ShelfClockModel");
+                })]);
+            if (clock.IsAnalog)
+            {
+                // The Grid's own analogue options; colours stay as each style has them.
+                AddGridAnalogOptions(() => clock.Analog,
+                    (name, title, values, index, change) =>
+                    {
+                        var stepper = Stepper(card, name, title, null, values, index, change);
+                        stepper.Wraps = name == "GridAnalogStyle" || name.StartsWith("GridAnalogTime", StringComparison.Ordinal);
+                        rows.Add([stepper]);
+                    },
+                    (_, _, _, _) => { },
+                    updated =>
+                    {
+                        bool restyled = updated.Style != clock.Analog.Style;
+                        clock = clock with { Analog = updated };
+                        if (restyled)
+                            Build("GridAnalogStyle");
+                        else
+                            Preview();
+                    });
+                return;
+            }
+            if (clock.Model == ShelfClockModel.Screen)
+            {
+                var styleStepper = Stepper(card, "ShelfClockStyle", T("Estilo", "Style"), null, digitalStyles, (int)clock.Digital.Style, index =>
+                {
+                    clock = clock with { Digital = clock.Digital with { Style = (GridClockStyle)index } };
+                    Build("ShelfClockStyle");
+                });
+                styleStepper.Wraps = true;
+                rows.Add([styleStepper]);
+            }
+            rows.Add([Stepper(card, "ShelfClockFormat", T("Formato de hora", "Time format"), null,
+                [T("Del sistema", "System"), T("12 horas", "12-hour"), T("24 horas", "24-hour")],
+                clock.Digital.Use24Hour switch { null => 0, false => 1, true => 2 },
+                index => Change(clock.Digital with { Use24Hour = index == 0 ? null : index == 2 }))]);
+            var face = clock.Face;
+            if (face.Style != GridClockStyle.Vertical)
+                rows.Add([Stepper(card, "ShelfClockSeconds", T("Mostrar segundos", "Show seconds"), null, [T("No", "Off"), T("Sí", "On")],
+                    clock.Digital.ShowSeconds ? 1 : 0, index => Change(clock.Digital with { ShowSeconds = index == 1 }))]);
+            if (face.Style == GridClockStyle.Default)
+                rows.Add([Stepper(card, "ShelfClockDate", T("Mostrar fecha", "Show date"), null, [T("No", "Off"), T("Sí", "On")],
+                    clock.Digital.HideDefaultDate ? 0 : 1, index => Change(clock.Digital with { HideDefaultDate = index == 0 }))]);
+            if (face.Style == GridClockStyle.Minimal)
+                rows.Add([Stepper(card, "ShelfClockDate", T("Mostrar fecha", "Show date"), null, [T("No", "Off"), T("Sí", "On")],
+                    clock.Digital.HideMinimalDate ? 0 : 1, index => Change(clock.Digital with { HideMinimalDate = index == 0 }))]);
+
+            void Change(GridClock updated)
+            {
+                clock = clock with { Digital = updated };
+                Preview();
+            }
+        }
+
+        string Shrunk() => T("Se ha reducido para que quepa entera en su sitio.", "It was made smaller to fit whole in its place.");
+
+        // Why a decoration has no place: the wall, or a surface too small even at the smallest size.
+        string NoRoom(ShelfDecorationPlace where) => where switch
+        {
+            ShelfDecorationPlace.Wall => wallFull,
+            ShelfDecorationPlace.Top => T("No cabe encima del librero.", "It does not fit on top of the bookcase."),
+            _ => T("No cabe en la base del librero.", "It does not fit on the bookcase's base.")
+        };
+
         string FinishDescription(ShelfDecorationFinish value) => value switch
         {
             ShelfDecorationFinish.Sticker => T("Borde blanco que sigue su silueta, con un brillo de vinilo.", "A white edge that follows its outline, with a vinyl sheen."),
@@ -354,34 +450,30 @@ public partial class ProfilesScreen
         {
             string? media = packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Kind == kind ? existing.Media : null;
             var fresh = kind == GridWidgetKind.Image && packageIndex < 0 ? picture?.Media : null;
+            if (kind == GridWidgetKind.Clock)
+                place = clock.Place;
             var item = (existing ?? new ShelfDecoration(0, kind, null, hooks.X, 0.5f, 1, 0)) with
             {
                 Kind = kind, Media = kind == GridWidgetKind.Image ? media : null, Scale = scale, Place = place,
-                Finish = kind == GridWidgetKind.Image ? finish : ShelfDecorationFinish.Plain
+                Finish = kind == GridWidgetKind.Image ? finish : ShelfDecorationFinish.Plain,
+                Clock = kind == GridWidgetKind.Clock ? clock : null
             };
-            if (place == ShelfDecorationPlace.Wall)
-            {
-                // From where it was last shown on the wall, or from where it is, to the nearest place in view.
-                if (shown is { Place: ShelfDecorationPlace.Wall } last)
-                    item = item with { X = last.X, Y = last.Y };
-                else if (existing?.Place != ShelfDecorationPlace.Wall)
-                    item = item with { Y = 0.5f };
-                shown = hooks.Fit(item, fresh);
-                if (shown is null)
-                    status.Text = wallFull;
-                else if (status.Text == wallFull)
-                    status.Text = "";
-                item = shown ?? item;
-            }
-            else
-            {
-                if (existing?.Place != ShelfDecorationPlace.Base)
-                    item = item with { X = hooks.X, Y = 0.5f };
-                shown = item;
-                if (status.Text == wallFull)
-                    status.Text = "";
-            }
-            hooks.Preview((item, fresh));
+            // From where it was last shown on that surface, or from where it is, to the nearest place inside it (a poster,
+            // where the room's views show it whole), smaller if it must.
+            if (shown is { } last && last.Place == place)
+                item = item with { X = last.X, Y = last.Y, Rotation = last.Rotation };
+            else if (existing?.Place != place)
+                item = item with { X = hooks.X, Y = 0.5f, Rotation = 0 };
+            // The notes about room replace one another; other messages (a file that did not open) stay.
+            string[] notes = [Shrunk(), .. Enum.GetValues<ShelfDecorationPlace>().Select(NoRoom)];
+            shown = hooks.Fit(item, fresh);
+            if (shown is null)
+                status.Text = NoRoom(place);
+            else if (shown.Scale < scale - 0.001f)
+                status.Text = Shrunk();
+            else if (notes.Contains(status.Text))
+                status.Text = "";
+            hooks.Preview((shown ?? item, fresh));
         }
 
         void PaintChoice(Button button, bool on)

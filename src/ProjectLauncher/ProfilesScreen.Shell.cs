@@ -131,7 +131,7 @@ public partial class ProfilesScreen
         _gridHoldStart = null;
         _holdStartReady = null;
         _shelfEditState = null;
-        _shelfFitOnWall = null;
+        _shelfFitDecoration = null;
         _gridHoldPending = false;
         _gridOpenWidgetEditor = null;
         _style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);

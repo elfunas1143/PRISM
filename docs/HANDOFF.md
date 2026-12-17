@@ -2,7 +2,12 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-17)** Librero: vuelven los pósteres en la pared, limitados a lo que la sala muestra. `WallViews` en `ProfilesScreen.Shelf.cs` calcula, para las vistas del televisor, del librero (por estantes y base), de los vinilos y de la tornamesa con el zoom más lejano, el rectángulo de pared en el encuadre menos lo que tapan los muebles. `Frame` es el encuadre de la cámara, compartido con `Render`. `WallFits` y `FitOnWall` validan y recolocan. El editor tiene «Lugar» (base o pared). Antes, en esta misma sesión: editor de decoraciones con acabados, imagen de un juego, tamaños, GIF a la vista y pegado.
+- **Última tarea (2026-12-17)** Librero: relojes 3D y límites de las decoraciones.
+  - Hay cinco modelos de reloj (`ShelfClockModel`). El modelo decide el lugar: encima del librero (`ShelfDecorationPlace.Top`) o la pared.
+  - La esfera de la Cuadrícula se dibuja en una `SubViewport` (`ShelfClockDial.cs`) y solo se redibuja a la vista. Los modelos están en `ProfilesScreen.ShelfClocks.cs`.
+  - `ShelfStore.Places` dice dónde va cada decoración, y una migración rehízo `shelf_decorations` con la columna `clock` (JSON).
+  - `Fits` y `Fit` en `ProfilesScreen.Shelf.cs` mantienen cada decoración en su superficie: el frente de la base, la cornisa sin solaparse o la pared visible. Al cargar se recolocan las que sobresalían.
+  - Antes, en esta sesión: los pósteres en la pared limitados a lo visible y el editor de decoraciones.
 - **Estado** Etapa de revisión y correcciones.
 - **Cambios sin terminar** Ninguno.
 - **Sin verificar**
@@ -13,9 +18,10 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs y Fanart.tv siguen sin probarse con claves válidas (P-MUS-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas**
-  - Pasaron 11/11 pruebas .NET del Librero y la regresión con mando, con un póster nuevo en la pared y su tope superior.
-  - `PhysicalGallery.ps1 -Set wall` (nueva) guarda cinco capturas en `build/screenshots/wall/`: el librero, su estante superior, el televisor, los vinilos y la tornamesa con el zoom más lejano. Los pósteres se colocan desde fuera de cada esquina de la pared y quedan en el sitio visible más cercano.
-  - `PhysicalGallery.ps1 -Set editpanels` guarda ocho capturas en `build/screenshots/editpanels/`.
-  - La prueba con mando del portable falló una vez en «the edit mode reaches the base» y pasó al repetirla con el mismo ejecutable: es intermitente y no se ha investigado. El error «p_node is null» de `ProfilesScreen.Search.cs:80` tampoco es de estos cambios.
+  - Pasaron 11/11 pruebas .NET del Librero y la regresión con mando: reloj elegido, de pared y despertador encima del librero, movido, girado y escalado sin salirse.
+  - `PhysicalGallery.ps1 -Set clocks` (nueva) guarda cinco capturas en `build/screenshots/clocks/`: el librero de cerca y de lejos, el reloj de pared, una lámina grande dentro de la base y el editor.
+  - `-Set wall` y `-Set editpanels` siguen disponibles.
+  - La prueba de la regresión «the edit mode reaches the base» comprobaba el pie de controles antes de que se actualizara; ahora espera unos fotogramas.
+  - El error «p_node is null» de `ProfilesScreen.Search.cs:80` no es de estos cambios.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** El panel guarda la vista previa en la base de datos antes de pulsar Guardar, igual que el de la Cuadrícula. Si la aplicación se cierra a la fuerza, pueden quedar cambios sin confirmar.

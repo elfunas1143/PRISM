@@ -18,6 +18,7 @@
     # final: el explorador de archivos propio (abrir y guardar), la XMB, la Cuadrícula y el Librero vacío (R18, cinco capturas).
     # editpanels: «Editar interfaz» de la XMB y del Librero (dos capturas).
     # wall: pósteres llevados a los límites de la pared, vistos desde el televisor, el librero, los vinilos y la tornamesa con el zoom más lejano (cinco capturas).
+    # clocks: los relojes del Librero encima del librero y en la pared, su editor y una lámina grande que se queda dentro de la base (cinco capturas).
     # Todos con el arte de prueba de Hades.
     [string]$Set = ''
 )

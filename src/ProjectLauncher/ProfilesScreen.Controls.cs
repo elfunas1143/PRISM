@@ -169,10 +169,11 @@ public partial class ProfilesScreen
     /// <summary>The Shelf's edit mode for the hints: null when it is not editing; whether a game is lifted and whether the base is in view.</summary>
     private Func<(bool Lifted, bool AtBase)?>? _shelfEditState;
     /// <summary>
-    /// While the Shelf is open: a poster moved to the nearest place of the wall the room's views show whole, or null
-    /// when there is none (2026-12-17; the regression and the gallery use it).
+    /// While the Shelf is open: a decoration moved (and made smaller if it must) to the nearest place inside its surface,
+    /// a poster where the room's views show it whole, or null when there is none (2026-12-17; the regression and the
+    /// gallery use it).
     /// </summary>
-    private Func<ShelfDecoration, ShelfDecoration?>? _shelfFitOnWall;
+    private Func<ShelfDecoration, ShelfDecoration?>? _shelfFitDecoration;
     private bool _gridHoldPending;
     private double _gridHeld;
 

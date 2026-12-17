@@ -773,7 +773,7 @@ public partial class ProfilesScreen
             _gridHoldStart = () => StartEdit();
             _holdStartReady = () => IsInstanceValid(surface) && surface.HasFocus() && mode == ShelfMode.Browse && !watching && rows.Count > 0;
             _shelfEditState = () => IsInstanceValid(surface) && mode == ShelfMode.Edit ? (liftedFrom >= 0, atBase) : null;
-            _shelfFitOnWall = item => IsInstanceValid(surface) && surface.IsInsideTree() ? FitOnWall(item) : null;
+            _shelfFitDecoration = item => IsInstanceValid(surface) && surface.IsInsideTree() ? Fit(item) : null;
         }
         return surface;
 
@@ -798,6 +798,11 @@ public partial class ProfilesScreen
                 layout = ShelfLayout.Build(rows, _database.PhysicalFormats.AssignMany(rows.SelectMany(item => item.Games).DistinctBy(game => game.Id).ToArray()));
             }
             decorations = preview ? [] : _database.Shelves.Decorations(profileId);
+            // 2026-12-17: one that sticks out of the base or the top of the bookcase (placed before the limits, or a shelf
+            // that became narrower) goes back inside. The wall's limits depend on the window and are kept when it moves.
+            if (!preview)
+                decorations = decorations.Select(item => item.Place != ShelfDecorationPlace.Wall && !Fits(item) && Fit(item) is { } inside
+                    ? _database.Shelves.PlaceDecoration(profileId, inside) : item).ToArray();
             logos = preview ? new Dictionary<string, string>() : _database.Shelves.Logos();
             availability.Clear();
             BuildRoom();
@@ -920,6 +925,8 @@ public partial class ProfilesScreen
             {
                 var item = shown[index];
                 bool poster = item.Place == ShelfDecorationPlace.Wall;
+                // A desk clock stands on the bookcase's cornice, near its front, turned towards the room by its rotation.
+                bool standing = item.Place == ShelfDecorationPlace.Top;
                 bool selected = draft is not null ? index == drafted : mode == ShelfMode.Decorate ? index == decoration : atBase && index == baseCursor && !inRecords;
                 // The decoration being placed stands a little off the base, as a lifted game; putting it down presses it on.
                 bool lifted = draft is null && mode == ShelfMode.Decorate && index == decoration;
@@ -928,8 +935,12 @@ public partial class ProfilesScreen
                     Name = $"ShelfDecoration{item.Id}",
                     Position = poster
                         ? new Vector3(WallCentre(item).X, WallCentre(item).Y, wallZ + index * 0.002f + (lifted ? 0.12f : 0))
+                        : standing
+                        ? new Vector3(Math.Clamp(Units(item.X), 0, Width()), StandHeight() + (lifted ? 0.35f : 0),
+                            Depth() / 2 + 0.15f - ShelfClockSize(item.Clock?.Model ?? ShelfClockModel.Alarm).Z * item.Scale / 2)
                         : new Vector3(Math.Min(Units(item.X), Width()), 0.3f + item.Y * (ShelfBaseHeight - 0.6f), z + index * 0.002f + (lifted ? 0.12f : 0)),
-                    RotationDegrees = new Vector3(0, 0, -item.Rotation), Scale = Vector3.One * item.Scale * (poster ? 2f : 1f)
+                    RotationDegrees = standing ? new Vector3(0, item.Rotation, 0) : new Vector3(0, 0, -item.Rotation),
+                    Scale = Vector3.One * item.Scale * (poster ? 2f : 1f)
                 };
                 decor.AddChild(holder);
                 var media = index == drafted && draft?.Media is { } fresh ? fresh : DecorationMedia(item.Media, reduceMotion);
@@ -938,6 +949,12 @@ public partial class ProfilesScreen
                     var extent = AddShelfDecorationPicture(holder, media, item.Finish, display.HighContrast, frameColour, () => InView(holder));
                     if (selected)
                         ShelfPlate(holder, "ShelfDecorationFocus", extent + Vector2.One * 0.25f, -0.001f, display.HighContrast ? Colors.Yellow : new Color("f3ae65"));
+                }
+                else if (item.Kind == GridWidgetKind.Clock && item.Clock is { } clock)
+                {
+                    AddShelfClock(holder, clock, item.Scale * (poster ? 2f : 1f), reduceMotion, display.HighContrast, frameColour, () => InView(holder));
+                    if (selected)
+                        AddShelfClockFocus(holder, clock.Model, display.HighContrast ? Colors.Yellow : new Color("f3ae65"));
                 }
                 else if (item.Kind != GridWidgetKind.Image)
                 {
@@ -1273,12 +1290,120 @@ public partial class ProfilesScreen
         // The rectangle a poster covers on the wall, its rotation included.
         Rect2 WallRect(ShelfDecoration item, GridWidgetMedia? media)
         {
-            var extent = ShelfDecorationExtent(item.Kind, media ?? DecorationMedia(item.Media, profile?.Settings.Display.ReduceMotion ?? true), item.Finish)
-                * item.Scale * 2f;
+            var turned = Turned(item, media) * 2f;
+            return new Rect2(WallCentre(item) - turned / 2, turned);
+        }
+
+        // The size a decoration covers on the base or the wall (before the wall's doubling), its rotation included.
+        Vector2 Turned(ShelfDecoration item, GridWidgetMedia? media)
+        {
+            var extent = ShelfDecorationExtent(item.Kind, media ?? DecorationMedia(item.Media, profile?.Settings.Display.ReduceMotion ?? true), item.Finish,
+                item.Clock) * item.Scale;
             float angle = Mathf.DegToRad(item.Rotation);
             float cos = Math.Abs(MathF.Cos(angle)), sin = Math.Abs(MathF.Sin(angle));
-            var turned = new Vector2(extent.X * cos + extent.Y * sin, extent.X * sin + extent.Y * cos);
-            return new Rect2(WallCentre(item) - turned / 2, turned);
+            return new Vector2(extent.X * cos + extent.Y * sin, extent.X * sin + extent.Y * cos);
+        }
+
+        // ---- 2026-12-17: every decoration stays inside the surface it is on (instrucción del usuario) ----
+        // On the base, within the front of the cupboard; on top of the bookcase, within its cornice and under the ceiling;
+        // on the wall, where the room's views show it whole (WallFits).
+        // The front of the base stops under the board of the lowest shelf.
+        Rect2 BaseBounds() => new(0.1f, 0.06f, Math.Max(0.2f, Width() - 0.2f), ShelfBaseHeight - ShelfBoard - 0.12f);
+
+        Vector2 BaseCentre(ShelfDecoration item) => new(Units(item.X), 0.3f + item.Y * (ShelfBaseHeight - 0.6f));
+
+        float StandHeight() => Top() + 0.4f;
+
+        // How wide a standing clock is seen from the room, turned towards it, and how tall.
+        Vector2 Standing(ShelfDecoration item)
+        {
+            var size = ShelfClockSize(item.Clock?.Model ?? ShelfClockModel.Alarm) * item.Scale;
+            float angle = Mathf.DegToRad(item.Rotation);
+            return new Vector2(size.X * Math.Abs(MathF.Cos(angle)) + size.Z * Math.Abs(MathF.Sin(angle)), size.Y);
+        }
+
+        float StandRoom() => Ceiling() - StandHeight() - 0.6f;
+
+        // The other clocks on top of the bookcase: two never stand one inside the other.
+        IEnumerable<(float X, float Width)> StandingBeside(ShelfDecoration item) => decorations
+            .Where(other => other.Id != item.Id && other.Place == ShelfDecorationPlace.Top)
+            .Select(other => (Units(other.X), Standing(other).X));
+
+        bool Fits(ShelfDecoration item, GridWidgetMedia? media = null)
+        {
+            switch (item.Place)
+            {
+                case ShelfDecorationPlace.Wall:
+                    return WallFits(item, media);
+                case ShelfDecorationPlace.Top:
+                    var standing = Standing(item);
+                    float x = Units(item.X);
+                    return x - standing.X / 2 >= 0.05f && x + standing.X / 2 <= Width() - 0.05f && standing.Y <= StandRoom()
+                        && !StandingBeside(item).Any(other => Math.Abs(other.X - x) < (other.Width + standing.X) / 2 + 0.05f);
+                default:
+                    var turned = Turned(item, media);
+                    return BaseBounds().Encloses(new Rect2(BaseCentre(item) - turned / 2, turned));
+            }
+        }
+
+        // The decoration moved, and made smaller if it must, to the nearest place inside its surface; null when it cannot fit.
+        ShelfDecoration? Fit(ShelfDecoration item, GridWidgetMedia? media = null)
+        {
+            if (Fits(item, media))
+                return item;
+            if (item.Place == ShelfDecorationPlace.Wall)
+                return FitOnWall(item, media);
+            if (item.Place == ShelfDecorationPlace.Top)
+            {
+                var standing = Standing(item);
+                float room = Width() - 0.1f;
+                float shrink = Math.Min(room / standing.X, StandRoom() / standing.Y);
+                // Only one too big for the surface is made smaller, a hair under the limit so it fits.
+                shrink = shrink < 1 ? shrink * 0.999f : 1;
+                if (item.Scale * shrink < 0.25f || room <= 0)
+                    return null;
+                standing *= shrink;
+                var resized = item with { Scale = item.Scale * shrink };
+                // The nearest free place along the top: where it is, or just beside one of the other clocks.
+                float wanted = Units(item.X);
+                var spots = StandingBeside(item).SelectMany(other => new[]
+                    { other.X - (other.Width + standing.X) / 2 - 0.06f, other.X + (other.Width + standing.X) / 2 + 0.06f }).Append(wanted)
+                    .Select(spot => Math.Clamp(spot, 0.05f + standing.X / 2, Width() - 0.05f - standing.X / 2))
+                    .OrderBy(spot => Math.Abs(spot - wanted));
+                foreach (float spot in spots)
+                    if (Fits(resized with { X = spot / ShelfMm }))
+                        return resized with { X = spot / ShelfMm };
+                // No gap is wide enough: smaller, in the nearest gap between the others (or the ends) it fits in.
+                var edges = StandingBeside(item).Select(other => (Left: other.X - other.Width / 2, Right: other.X + other.Width / 2))
+                    .Append((Left: Width() - 0.05f, Right: Width() - 0.05f)).OrderBy(edge => edge.Left).ToList();
+                float from = 0.05f;
+                var gaps = new List<(float Centre, float Room)>();
+                foreach (var edge in edges)
+                {
+                    if (edge.Left - from > 0.2f)
+                        gaps.Add(((from + edge.Left) / 2, edge.Left - from - 0.14f));
+                    from = Math.Max(from, edge.Right);
+                }
+                foreach (var gap in gaps.OrderBy(gap => Math.Abs(gap.Centre - wanted)))
+                {
+                    float smaller = resized.Scale * gap.Room / standing.X;
+                    var squeezed = resized with { Scale = Math.Min(resized.Scale, smaller), X = gap.Centre / ShelfMm };
+                    if (squeezed.Scale >= 0.25f && Fits(squeezed))
+                        return squeezed;
+                }
+                return null;
+            }
+            var bounds = BaseBounds();
+            var turned = Turned(item, media);
+            float fit = Math.Min(bounds.Size.X / turned.X, bounds.Size.Y / turned.Y);
+            fit = fit < 1 ? fit * 0.999f : 1;
+            if (item.Scale * fit < 0.25f)
+                return null;
+            turned *= fit;
+            var centre = BaseCentre(item);
+            float cx = Math.Clamp(centre.X, bounds.Position.X + turned.X / 2, bounds.End.X - turned.X / 2);
+            float cy = Math.Clamp(centre.Y, Math.Max(0.3f, bounds.Position.Y + turned.Y / 2), Math.Min(ShelfBaseHeight - 0.3f, bounds.End.Y - turned.Y / 2));
+            return item with { Scale = item.Scale * fit, X = cx / ShelfMm, Y = Math.Clamp((cy - 0.3f) / (ShelfBaseHeight - 0.6f), 0, 1) };
         }
 
         bool WallFits(ShelfDecoration item, GridWidgetMedia? media = null)
@@ -1442,8 +1567,8 @@ public partial class ProfilesScreen
                 ShelfMode.MoveShelf => T("Mover estante: arriba y abajo lo desplazan. Confirmar o Atrás terminan.", "Move shelf: up and down shift it. Confirm or Back finish."),
                 ShelfMode.Decorate => decorations.Count == 0
                     ? T("La base no tiene decoraciones. Añade una desde Opciones. Atrás termina.", "The base has no decorations. Add one from Options. Back finishes.")
-                    : T($"Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, {OptionsShortcut()} cambia imagen, acabado y tamaño, {InspectShortcut()} o Supr la quita, Confirmar elige la siguiente y Atrás termina.",
-                        $"Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, {OptionsShortcut()} changes image, finish and size, {InspectShortcut()} or Delete removes it, Confirm picks the next one and Back finishes."),
+                    : T($"Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, {OptionsShortcut()} la edita, {InspectShortcut()} o Supr la quita, Confirmar elige la siguiente y Atrás termina. Nunca sale de su sitio.",
+                        $"Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, {OptionsShortcut()} edits it, {InspectShortcut()} or Delete removes it, Confirm picks the next one and Back finishes. It never leaves its place."),
                 // While browsing, the control hints of the shell already say it (R1).
                 _ => ""
             };
@@ -2610,6 +2735,9 @@ public partial class ProfilesScreen
                 return false;
             var item = decorations[decoration];
             ShelfDecoration? changed = null;
+            // A clock keeps its face upright; one on top of the bookcase turns towards the room instead, up to 45° each way,
+            // and has no height to change.
+            bool clockItem = item.Kind == GridWidgetKind.Clock, onTop = item.Place == ShelfDecorationPlace.Top;
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
                 changed = item with { X = item.X - 20 };
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
@@ -2626,14 +2754,18 @@ public partial class ProfilesScreen
                 changed = item with { Scale = item.Scale * (scale > 0 ? 1.1f : 1 / 1.1f) };
             if (changed is null)
                 return false;
+            if (clockItem && changed.Rotation != item.Rotation)
+                changed = onTop ? changed with { Rotation = Math.Clamp(changed.Rotation, -45, 45) } : item;
+            if (onTop && changed.Y != item.Y)
+                changed = item;
             changed = changed with { X = Math.Min(changed.X, changed.Place == ShelfDecorationPlace.Wall ? (Walls().Right - 2f) / ShelfMm : layout.Width) };
-            // 2026-12-17: a poster stays where the room's views show it whole; a step that would take it out is not taken.
-            // One already out (a smaller window, say) goes back to the nearest place in view.
-            if (changed.Place == ShelfDecorationPlace.Wall && !WallFits(changed))
+            // 2026-12-17: a decoration stays inside its surface (and a poster where the room's views show it whole); a step
+            // that would take it out is not taken. One already out (a smaller window, say) goes back to the nearest place.
+            if (!Fits(changed))
             {
-                if (WallFits(item))
+                if (Fits(item))
                     return true;
-                changed = FitOnWall(changed) ?? item;
+                changed = Fit(changed) ?? item;
             }
             var placed = _database.Shelves.PlaceDecoration(profileId, changed);
             decorations = decorations.Select(existing => existing.Id == placed.Id ? placed : existing).ToArray();
@@ -2779,7 +2911,7 @@ public partial class ProfilesScreen
                     BuildDecorations();
                     Render();
                 },
-                Fit: (item, media) => FitOnWall(item, media),
+                Fit: (item, media) => Fit(item, media),
                 Placed: id =>
                 {
                     // Placing the new decoration is the decoration mode; it presses onto the base when that ends.

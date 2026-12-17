@@ -240,6 +240,21 @@ public sealed class ShelfTests : IDisposable
         var down = shelves.PlaceDecoration(profile, hung with { Place = ShelfDecorationPlace.Base });
         Assert.Equal((ShelfDecorationPlace.Base, 0f), (down.Place, down.X));
         Assert.Equal(down, shelves.Decorations(profile).Single(item => item.Id == poster));
+
+        // 2026-12-17: a clock goes only where its model makes sense, and keeps its face.
+        long alarm = shelves.AddStoredDecoration(profile, GridWidgetKind.Clock, null, 300, 0.5f, place: ShelfDecorationPlace.Base,
+            clock: new ShelfClock { Digital = new GridClock { Use24Hour = true, ShowSeconds = true } });
+        var standing = shelves.Decorations(profile).Single(item => item.Id == alarm);
+        Assert.Equal((ShelfDecorationPlace.Top, ShelfClockModel.Alarm, true, true),
+            (standing.Place, standing.Clock?.Model, standing.Clock?.Digital.Use24Hour, standing.Clock?.Digital.ShowSeconds));
+        Assert.Equal(GridClockStyle.Led, standing.Clock!.Face.Style);
+        Assert.Throws<ArgumentException>(() => shelves.PlaceDecoration(profile, standing with { Place = ShelfDecorationPlace.Base }));
+        Assert.Throws<ArgumentException>(() => shelves.UpdateDecoration(profile, poster, null, ShelfDecorationFinish.Plain, 1, new ShelfClock()));
+        var hanging = shelves.UpdateDecoration(profile, alarm, null, ShelfDecorationFinish.Plain, 1,
+            standing.Clock with { Model = ShelfClockModel.Wall, Analog = new GridAnalogClock { Style = GridAnalogStyle.Retro } });
+        Assert.Equal((ShelfDecorationPlace.Wall, GridAnalogStyle.Retro), (hanging.Place, hanging.Clock?.Analog.Style));
+        Assert.Equal(hanging, shelves.Decorations(profile).Single(item => item.Id == alarm));
+        Assert.Equal([ShelfDecorationPlace.Wall], ShelfStore.Places(GridWidgetKind.Clock, hanging.Clock));
     }
 
     [Fact]
@@ -313,14 +328,29 @@ public sealed class ShelfTests : IDisposable
         {
             connection.Open();
             using var command = new SqliteCommand($"""
+                DROP TABLE shelf_decorations;
+                CREATE TABLE shelf_decorations (
+                    id INTEGER PRIMARY KEY,
+                    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+                    kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 4),
+                    media TEXT,
+                    x REAL NOT NULL CHECK(x BETWEEN -2000 AND 100000),
+                    y REAL NOT NULL CHECK(y BETWEEN 0 AND 1),
+                    scale REAL NOT NULL CHECK(scale BETWEEN 0.25 AND 4),
+                    rotation REAL NOT NULL CHECK(rotation BETWEEN -180 AND 180),
+                    place INTEGER NOT NULL DEFAULT 0 CHECK(place IN (0, 1)),
+                    CHECK((kind = 4) = (media IS NOT NULL)),
+                    CHECK(place = 1 OR x >= 0)
+                );
                 INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
-                ALTER TABLE shelf_decorations DROP COLUMN finish;
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 2};
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 3};
                 """, connection);
             command.ExecuteNonQuery();
         }
         var decoration = new LauncherDatabase(path).Shelves.Decorations(profile).Single();
-        Assert.Equal((ShelfDecorationPlace.Base, 0f, 0.4f, ShelfDecorationFinish.Plain), (decoration.Place, decoration.X, decoration.Y, decoration.Finish));
+        // That poster was a clock: since the clocks of the evening it stands on top of the bookcase as an alarm clock.
+        Assert.Equal((ShelfDecorationPlace.Top, 0f, 0.4f, ShelfDecorationFinish.Plain, ShelfClockModel.Alarm),
+            (decoration.Place, decoration.X, decoration.Y, decoration.Finish, decoration.Clock?.Model));
     }
 
     private (LauncherDatabase Database, long Profile, Dictionary<string, long> Games) Library()

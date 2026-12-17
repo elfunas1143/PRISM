@@ -820,6 +820,33 @@ public sealed class LauncherDatabase
         // 2026-12-17: an image decoration has a finish (plain, die-cut sticker or framed print); the existing ones stay plain.
         """
         ALTER TABLE shelf_decorations ADD COLUMN finish INTEGER NOT NULL DEFAULT 0 CHECK(finish BETWEEN 0 AND 2);
+        """,
+        // 2026-12-17: clocks have a model and face (JSON, ShelfClock) and only go where the model makes sense; a desk clock
+        // stands on top of the bookcase (place 2). The clocks placed before become alarm clocks there.
+        """
+        CREATE TABLE shelf_decorations_clocks (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 4),
+            media TEXT,
+            x REAL NOT NULL CHECK(x BETWEEN -2000 AND 100000),
+            y REAL NOT NULL CHECK(y BETWEEN 0 AND 1),
+            scale REAL NOT NULL CHECK(scale BETWEEN 0.25 AND 4),
+            rotation REAL NOT NULL CHECK(rotation BETWEEN -180 AND 180),
+            place INTEGER NOT NULL DEFAULT 0 CHECK(place IN (0, 1, 2)),
+            finish INTEGER NOT NULL DEFAULT 0 CHECK(finish BETWEEN 0 AND 2),
+            clock TEXT CHECK(clock IS NULL OR length(clock) <= 65536),
+            CHECK((kind = 4) = (media IS NOT NULL)),
+            CHECK((kind = 1) = (clock IS NOT NULL)),
+            CHECK(place = 1 OR x >= 0)
+        );
+        INSERT INTO shelf_decorations_clocks(id, profile_id, kind, media, x, y, scale, rotation, place, finish, clock)
+            SELECT id, profile_id, kind, media, CASE WHEN kind = 1 THEN max(x, 0) ELSE x END, y, scale,
+                CASE WHEN kind = 1 THEN 0 ELSE rotation END, CASE WHEN kind = 1 THEN 2 ELSE place END, finish,
+                CASE WHEN kind = 1 THEN '{"Model":0}' ELSE NULL END
+            FROM shelf_decorations;
+        DROP TABLE shelf_decorations;
+        ALTER TABLE shelf_decorations_clocks RENAME TO shelf_decorations;
         """
     ];
 
