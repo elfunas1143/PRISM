@@ -895,8 +895,7 @@ public partial class ProfilesScreen
                     launchStatus.Text = LaunchExternalApp(app) ?? T($"Se abrió {app.Name}.", $"{app.Name} opened.");
                     break;
                 case GridWidgetKind.Music:
-                    var tracks = widget.TargetId("album") is long album ? _database.Music.Tracks(album).Select(track => track.Id).ToArray()
-                        : widget.TargetId("playlist") is long list ? _database.Music.PlaylistTracks(list).Select(track => track.Id).ToArray() : [];
+                    var tracks = MusicWidgetTracks(widget, profile!.Id);
                     if (tracks.Length > 0)
                     {
                         sounds.Play(GridSounds.Cue.Confirm);

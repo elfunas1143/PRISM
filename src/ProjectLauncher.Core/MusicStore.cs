@@ -416,6 +416,15 @@ public sealed class MusicStore
         return result;
     }
 
+    /// <summary>Every song of the library by title, for choosing one (the Grid's music widget).</summary>
+    public IReadOnlyList<MusicTrack> AllTracks()
+    {
+        using var connection = _database.Open();
+        using var command = new SqliteCommand(
+            "SELECT id, album_id, title, artist, disc, number, duration_ms, path FROM music_tracks ORDER BY title COLLATE NOCASE, id;", connection);
+        return ReadTracks(command);
+    }
+
     /// <summary>Songs whose title, artist or album matches, soundtracks and albums together, for the search box.</summary>
     public IReadOnlyList<MusicTrack> SearchTracks(string search, int limit = 200)
     {

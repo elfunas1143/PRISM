@@ -1637,7 +1637,7 @@ public partial class ProfilesScreen
             string corrupt = Path.Combine(directory, "widget invalid.jpeg");
             File.WriteAllText(corrupt, "invalid JPEG");
             // 2026-12-15: the widget editor, from the edit-mode menu: choose, preview, confirm and place it.
-            async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null, string? album = null)
+            async Task<PopupPanel> AddWidget(GridWidgetKind kind, string? image = null, string? album = null, int musicGroup = 0)
             {
                 if (!_gridEditing)
                 {
@@ -1674,10 +1674,18 @@ public partial class ProfilesScreen
                 }
                 if (album is not null)
                 {
+                    if (musicGroup > 0)
+                    {
+                        InWindow<GridStepper>(dialog, "GridWidgetMusicKind").Choose(musicGroup);
+                        await Frame();
+                    }
                     InWindow<Button>(dialog, "GridWidgetMusicChoose").GrabFocus();
                     await Tap((JoyButton)_controls.Confirm);
                     var picker = Dialog("GridWidgetMusicPicker");
                     Require(picker.Visible && dialog.Visible, "the music widget opens a separate picker over its editor");
+                    if (musicGroup == 2)
+                        Require(FindChildrenIn<GridChoiceRow>(picker).Count(row => row.TooltipText is "Canciones favoritas" or "Descargadas") == 2,
+                            "the music widget offers the automatic favourite and downloaded playlists");
                     FindChildrenIn<GridChoiceRow>(picker).Single(row => row.TooltipText == album).GrabFocus();
                     await Tap((JoyButton)_controls.Confirm);
                     await Until(() => _windowLayer.Active == dialog, "choosing the album returns to the widget editor");
@@ -1977,6 +1985,8 @@ public partial class ProfilesScreen
             await ShowWidget(shortcut.Id);
             Require(shortcut.TargetId("app") == appId && GridTiles().AccessibilityName.Contains("Smoke app")
                 && !GridNode("GridSelectionTitle").IsVisibleInTree(), "an application shortcut keeps its accessible name without a title above the Grid");
+            Require(FindChildrenIn<GridTile>(GridTiles()).Any(tile => tile.WidgetId == shortcut.Id && tile.AppBadge && tile.Picture is null),
+                "an application shortcut shows its badge and falls back to its name when the program has no icon");
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
             Require(FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "InterfaceLaunchStatus").Text.Length > 0,
@@ -1992,6 +2002,16 @@ public partial class ProfilesScreen
             await AddWidget(GridWidgetKind.Music, album: albumTitle);
             var music = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Music);
             Require(music.TargetId("album") == albumId, "the music widget saves the album chosen in its own window");
+            layouts.DeleteWidget(profile.Id, music.Id);
+            await AddWidget(GridWidgetKind.Music, album: "Fixture", musicGroup: 1);
+            music = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Music);
+            long fixtureTrack = _database.Music.Tracks(albumId).Single().Id;
+            Require(music.TargetId("track") == fixtureTrack && MusicWidgetTracks(music, profile.Id).SequenceEqual([fixtureTrack]),
+                "the music widget can play one song chosen in its own window");
+            layouts.DeleteWidget(profile.Id, music.Id);
+            await AddWidget(GridWidgetKind.Music, album: "Descargadas", musicGroup: 2);
+            music = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.Music);
+            Require(music.Target == "music:downloaded", "the music widget can open the automatic downloaded playlist");
             layouts.DeleteWidget(profile.Id, music.Id);
             _database.Music.DeleteAlbum(albumId);
 

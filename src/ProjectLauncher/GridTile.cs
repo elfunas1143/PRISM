@@ -54,6 +54,8 @@ public partial class GridTile : Control
     public Texture2D?[] Thumbnails { get; set; } = [];
     public Texture2D? Glyph { get; set; }
     public bool Favorite { get; set; }
+    /// <summary>An application shortcut: a badge at the top marks it apart from the games, like favourite or download.</summary>
+    public bool AppBadge { get; set; }
     public bool NotInstalled { get; set; }
     public GameStatus Status { get; set; }
     public bool ShowIndicators { get; set; } = true;
@@ -98,7 +100,7 @@ public partial class GridTile : Control
         Lines = [];
         Caption = "";
         Thumbnails = [];
-        Favorite = NotInstalled = Held = RemoveBadge = false;
+        Favorite = NotInstalled = Held = RemoveBadge = AppBadge = false;
         Status = GameStatus.Pending;
         Ink = Colors.White;
         _frames = [];
@@ -542,11 +544,19 @@ public partial class GridTile : Control
 
     private void DrawBadges()
     {
-        if (Kind != GridTileKind.Game || (!ShowIndicators && !RemoveBadge))
+        bool app = Kind == GridTileKind.Widget && AppBadge;
+        if ((Kind != GridTileKind.Game && !app) || (!ShowIndicators && !RemoveBadge))
             return;
         float side = Mathf.Min(Size.X, Size.Y);
         float badge = Mathf.Clamp(side * 0.17f, 14, 40);
         float inset = Mathf.Max(4, side * 0.05f);
+        if (app)
+        {
+            // Widgets have no remove badge, so the application's mark is all this tile shows.
+            if (ShowIndicators)
+                Badge(new Vector2(Size.X - inset - badge, inset), "apps", new Color("4b5876"));
+            return;
+        }
         if (RemoveBadge)
         {
             var center = new Vector2(Size.X - inset - badge / 2, inset + badge / 2);

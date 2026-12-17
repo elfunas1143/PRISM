@@ -91,9 +91,10 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - En la ventana de una carpeta, pulsa **Sacar de la carpeta** y elige un juego marcado con una cruz roja. Saldrá en la primera casilla de la Cuadrícula. Pulsa **Atrás** para terminar.
 - **Colecciones:** la Cuadrícula muestra todos los juegos o una colección (las mismas del Librero y la XMB). Una colección puede tener un filtro y además cualquier juego que añadas: con **Añadir juegos**, desde Opciones del juego › Organizar › Añadir a una colección… o, en modo edición, llevando un juego atenuado entre los de la colección. Un juego nunca se repite.
   - Pulsa **Esc** o **Atrás** en el mando para volver a **Todos los juegos** desde la colección.
-- **Widgets y accesos directos:** reloj, último juego, tiempo jugado, imagen o GIF, una aplicación o música (álbum o lista). El editor muestra una vista previa a la derecha y permite cambiar el tamaño; al confirmar, colocas el widget donde quieras.
+- **Widgets y accesos directos:** reloj, último juego, tiempo jugado, imagen o GIF, una aplicación o música (álbum, canción o lista). El editor muestra una vista previa a la derecha y permite cambiar el tamaño; al confirmar, colocas el widget donde quieras.
   - Puedes elegir PNG, JPEG, WebP, BMP, GIF, SVG y TGA de hasta 20 MB. Si la imagen o el GIF tiene transparencia, se ve entero sobre el fondo de la Cuadrícula.
-  - En un widget de música, pulsa **Elegir…** para seleccionar un álbum o una lista en su propia ventana.
+  - En un widget de música, elige en **Reproducir** si quieres un álbum, una canción o una lista. Después pulsa **Elegir…** y búscalo en su propia ventana. Entre las listas están también **Canciones favoritas** y **Descargadas**.
+  - El acceso a una aplicación muestra su icono original ocupando la casilla, con una marca arriba a la derecha que lo distingue de los juegos.
   - En **Tiempo jugado**, elige un estilo con vista previa y un tamaño de 1 × 1, 2 × 1 o 2 × 2. Puedes ver la biblioteca completa o elegir un juego por nombre aunque no esté instalado. El periodo y el formato se guardan para cada widget. Pulsa Confirmar sobre el widget colocado para abrir Estadísticas.
 - **Tráileres:** con la presentación arriba, el botón **Tráiler** bajo el logotipo lo reproduce dentro de ella (pulsa arriba desde la primera fila para llegar a él). Con la cuadrícula completa, desde Opciones del juego › Vídeos, en una ventana.
 - **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).

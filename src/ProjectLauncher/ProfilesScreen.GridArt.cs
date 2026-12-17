@@ -302,6 +302,17 @@ public partial class ProfilesScreen
         tile.Refresh();
     }
 
+    /// <summary>The songs a music widget plays: its album, its song or its playlist, the automatic ones included.</summary>
+    private long[] MusicWidgetTracks(GridWidget widget, long profileId) => widget.Target switch
+    {
+        "music:favorites" => [.. _database.Music.TracksById(_database.Music.FavoriteTracks(profileId)).Values.Select(track => track.Id)],
+        "music:downloaded" => [.. _database.Music.DownloadedTracks().Select(track => track.Id)],
+        _ when widget.TargetId("album") is long album => [.. _database.Music.Tracks(album).Select(track => track.Id)],
+        _ when widget.TargetId("track") is long track && _database.Music.Track(track) is not null => [track],
+        _ when widget.TargetId("playlist") is long list => [.. _database.Music.PlaylistTracks(list).Select(track => track.Id)],
+        _ => []
+    };
+
     private static void ApplyGridTileFill(GridTile tile, GridAppearance appearance)
     {
         tile.Fill = new Color(appearance.Color);
@@ -360,6 +371,15 @@ public partial class ProfilesScreen
                 tile.Glyph = UniversalIcons.Get("apps", 64);
                 tile.Lines = [T("Aplicación", "Application"), app?.Name ?? T("No disponible", "Unavailable")];
                 tile.Title = app?.Name ?? T("Aplicación", "Application");
+                tile.AppBadge = true;
+                // The application's own icon fills the tile over the Grid's background, as a game's icon does.
+                if (app is not null && AppIconTexture(app) is { } appIcon)
+                {
+                    ApplyGridTileFill(tile, appearance);
+                    tile.Picture = appIcon;
+                    tile.PictureOverFill = true;
+                    tile.Lines = [];
+                }
                 break;
             case GridWidgetKind.Music:
                 tile.Fill = new Color("ef5f8f");
@@ -378,10 +398,29 @@ public partial class ProfilesScreen
                             tile.Refresh();
                         });
                 }
+                else if (widget.TargetId("track") is long trackId && _database.Music.Track(trackId) is { } song)
+                {
+                    tile.Lines = [song.Artist.Length > 0 ? song.Artist : T("Canción", "Song"), song.Title];
+                    tile.Title = song.Title;
+                    if (_database.Music.Album(song.AlbumId)?.Cover is { } songCover && _gridArt is not null)
+                        _gridArt.Request("media:" + songCover, () => LoadGridMediaImage(songCover, 768), texture =>
+                        {
+                            if (!Current() || texture is null)
+                                return;
+                            tile.Picture = texture;
+                            tile.Refresh();
+                        });
+                }
                 else if (widget.TargetId("playlist") is long listId && _database.Music.Playlists(profile.Id).FirstOrDefault(list => list.Id == listId) is { } playlist)
                 {
                     tile.Lines = [T("Lista", "Playlist"), playlist.Name];
                     tile.Title = playlist.Name;
+                }
+                else if (widget.Target is "music:favorites" or "music:downloaded")
+                {
+                    string name = widget.Target == "music:favorites" ? T("Canciones favoritas", "Favourite songs") : T("Descargadas", "Downloaded");
+                    tile.Lines = [T("Lista", "Playlist"), name];
+                    tile.Title = name;
                 }
                 else
                 {

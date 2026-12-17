@@ -24,9 +24,19 @@ public partial class ProfilesScreen
         var placeable = PlaceablePackageResources();
         var kinds = Enum.GetValues<GridWidgetKind>().OrderBy(value => value == GridWidgetKind.AnalogClock ? (int)GridWidgetKind.Clock : (int)value);
         var apps = _database.Apps.List();
-        var musicTargets = _database.Music.Albums().Select(album => (Key: $"album:{album.Id}", Title: album.Title, Detail: album.Artist, Album: true))
+        // What a music widget can open (2026-12-16): an album, one song or a playlist, the automatic ones included.
+        // Group 0 holds the albums, 1 the songs and 2 the playlists.
+        var musicAlbums = _database.Music.Albums();
+        var albumTitles = musicAlbums.ToDictionary(album => album.Id, album => album.Title);
+        string automatic = T("Automática", "Automatic");
+        List<(string Key, string Title, string Detail, int Group)> musicTargets = musicAlbums.Select(album => (Key: $"album:{album.Id}", Title: album.Title, Detail: album.Artist, Group: 0))
+            .Concat(_database.Music.AllTracks().Select(track => (Key: $"track:{track.Id}", Title: track.Title,
+                Detail: string.Join(" · ", new[] { track.Artist, albumTitles.GetValueOrDefault(track.AlbumId) ?? "" }.Where(part => part.Length > 0)), Group: 1)))
+            .Concat([(Key: "music:favorites", Title: T("Canciones favoritas", "Favourite songs"), Detail: automatic, Group: 2),
+                (Key: "music:downloaded", Title: T("Descargadas", "Downloaded"), Detail: automatic, Group: 2)])
             .Concat(_database.Music.Playlists(profile.Id).Select(list => (Key: $"playlist:{list.Id}", Title: list.Name,
-                Detail: T($"{list.TrackCount} pistas", $"{list.TrackCount} tracks"), Album: false))).ToList();
+                Detail: T($"{list.TrackCount} pistas", $"{list.TrackCount} tracks"), Group: 2))).ToList();
+        bool noMusic = !musicTargets.Any(target => target.Group == 1);
 
         var kind = existing?.Kind ?? GridWidgetKind.Clock;
         var clock = existing?.Clock ?? new GridClock();
@@ -39,6 +49,7 @@ public partial class ProfilesScreen
             targetIndex = existing.Kind == GridWidgetKind.App
                 ? Math.Max(0, apps.ToList().FindIndex(app => $"app:{app.Id}" == currentTarget))
                 : musicTargets.FindIndex(target => target.Key == currentTarget);
+        int musicGroup = kind == GridWidgetKind.Music && targetIndex >= 0 ? musicTargets[targetIndex].Group : 0;
         string? imagePath = null;
         byte[]? imageBytes = null;
         GridWidgetMedia? imagePreview = null;
@@ -114,7 +125,7 @@ public partial class ProfilesScreen
                 if (kind is GridWidgetKind.App or GridWidgetKind.Music && destination is null)
                 {
                     status.Text = kind == GridWidgetKind.App ? T("Añade antes una aplicación desde el menú universal → Aplicaciones.", "Add an application first from the universal menu → Applications.")
-                        : musicTargets.Count > 0 ? T("Elige un álbum o una lista.", "Choose an album or playlist.")
+                        : !noMusic ? T("Elige un álbum, una canción o una lista.", "Choose an album, a song or a playlist.")
                         : T("Añade antes música desde el menú universal → Música.", "Add music first from the universal menu → Music.");
                     return;
                 }
@@ -258,6 +269,7 @@ public partial class ProfilesScreen
                     kind = picked.Kind;
                     packageIndex = picked.Package;
                     targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
+                    musicGroup = 0;
                     imagePath = null;
                     imageBytes = null;
                     imagePreview = null;
@@ -347,7 +359,7 @@ public partial class ProfilesScreen
             if (kind is GridWidgetKind.App or GridWidgetKind.Music)
             {
                 var targetCard = Card("GridWidgetTargetCard");
-                if (kind == GridWidgetKind.App ? apps.Count == 0 : musicTargets.Count == 0)
+                if (kind == GridWidgetKind.App ? apps.Count == 0 : noMusic)
                     targetCard.AddChild(GridOptionHeading(kind == GridWidgetKind.App ? T("Sin aplicaciones", "No applications") : T("Sin música", "No music"),
                         kind == GridWidgetKind.App ? T("Añade antes una aplicación desde el menú universal → Aplicaciones.", "Add an application first from the universal menu → Applications.")
                             : T("Añade antes música desde el menú universal → Música.", "Add music first from the universal menu → Music.")));
@@ -360,9 +372,18 @@ public partial class ProfilesScreen
                         })]);
                 else
                 {
+                    rows.Add([StepperRow(targetCard, "GridWidgetMusicKind", T("Reproducir", "Play"), null,
+                        [T("Álbum", "Album"), T("Canción", "Song"), T("Lista de reproducción", "Playlist")], musicGroup, index =>
+                        {
+                            musicGroup = index;
+                            if (targetIndex >= 0 && musicTargets[targetIndex].Group != index)
+                                targetIndex = -1;
+                            status.Text = "";
+                            Build("GridWidgetMusicKind");
+                        })]);
                     var row = new HBoxContainer();
                     targetCard.AddChild(row);
-                    row.AddChild(GridOptionHeading(T("Música", "Music"), targetIndex >= 0 ? musicTargets[targetIndex].Title : null));
+                    row.AddChild(GridOptionHeading(MusicGroupName(musicGroup), targetIndex >= 0 ? musicTargets[targetIndex].Title : T("Sin seleccionar", "None selected")));
                     var choose = new Button { Name = "GridWidgetMusicChoose", Text = T("Elegir…", "Choose…"), SizeFlagsVertical = SizeFlags.ShrinkCenter };
                     choose.Pressed += () => ChooseMusic(choose);
                     row.AddChild(choose);
@@ -672,15 +693,50 @@ public partial class ProfilesScreen
             tile.Refresh();
         }
 
+        string MusicGroupName(int group) => group switch
+        {
+            1 => T("Canción", "Song"),
+            2 => T("Lista de reproducción", "Playlist"),
+            _ => T("Álbum", "Album")
+        };
+
+        // Albums, songs or playlists, as the type above says, with a search: a library can hold thousands of songs.
         void ChooseMusic(Control opener)
         {
-            var picker = CreateGridWindow("GridWidgetMusicPicker", T("Elegir música", "Choose music"), opener);
+            const int shown = 200;
+            var picker = CreateGridWindow("GridWidgetMusicPicker", MusicGroupName(musicGroup), opener);
             picker.Apply.Hide();
-            var choices = new List<Control>();
-            foreach (var group in musicTargets.Select((target, index) => (target, index)).GroupBy(item => item.target.Album))
+            var header = new HBoxContainer();
+            header.AddThemeConstantOverride("separation", 10);
+            picker.Body.AddChild(header);
+            var search = new LineEdit
             {
-                picker.Body.AddChild(GridOptionHeading(group.Key ? T("Álbumes", "Albums") : T("Listas", "Playlists")));
-                foreach (var (target, index) in group)
+                Name = "GridWidgetMusicSearch", PlaceholderText = T("Buscar por nombre", "Search by name"),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true
+            };
+            header.AddChild(search);
+            var keyboard = new Button { Name = "GridWidgetMusicKeyboard", Text = T("Teclado", "Keyboard") };
+            keyboard.Pressed += () => OpenKeyboard(search, keyboard);
+            header.AddChild(keyboard);
+            var results = new VBoxContainer();
+            results.AddThemeConstantOverride("separation", 6);
+            picker.Body.AddChild(results);
+            search.TextChanged += _ => Fill();
+            OpenPreferencesDialog(picker.Dialog, new Vector2I(640, 620), Fill() ?? search);
+
+            Control? Fill()
+            {
+                foreach (var control in results.GetChildren())
+                {
+                    results.RemoveChild(control);
+                    control.QueueFree();
+                }
+                var rows = new List<IEnumerable<Control?>> { new Control[] { search, keyboard } };
+                string query = search.Text.Trim();
+                var matches = musicTargets.Select((target, index) => (target, index))
+                    .Where(item => item.target.Group == musicGroup && (query.Length == 0 || Matches(item.target.Title) || Matches(item.target.Detail))).ToList();
+                Control? focus = null;
+                foreach (var (target, index) in matches.Take(shown))
                 {
                     var choice = new GridChoiceRow($"GridWidgetMusic{index}", target.Title, target.Detail, index == targetIndex, GridFont(800), GridFont());
                     choice.Pressed += () =>
@@ -690,12 +746,22 @@ public partial class ProfilesScreen
                         picker.Dialog.Hide();
                         Build("GridWidgetMusicChoose");
                     };
-                    picker.Body.AddChild(choice);
-                    choices.Add(choice);
+                    results.AddChild(choice);
+                    rows.Add([choice]);
+                    if (index == targetIndex || focus is null)
+                        focus = choice;
                 }
+                if (matches.Count == 0)
+                    results.AddChild(GridOptionHeading(T("Sin resultados", "No results")));
+                else if (matches.Count > shown)
+                    results.AddChild(GridOptionHeading(T($"Se muestran {shown} de {matches.Count}. Escribe para afinar la búsqueda.",
+                        $"Showing {shown} of {matches.Count}. Type to narrow the search.")));
+                SetFocusRows(picker.Cancel, [.. rows, [picker.Cancel]]);
+                return focus;
+
+                bool Matches(string text) => PlayCulture().CompareInfo.IndexOf(text, query,
+                    System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
             }
-            SetFocusRows(picker.Cancel, [.. choices.Select(choice => (IEnumerable<Control?>)[choice]), [picker.Cancel]]);
-            OpenPreferencesDialog(picker.Dialog, new Vector2I(640, 620), choices.ElementAtOrDefault(targetIndex) ?? choices[0]);
         }
 
         VBoxContainer Card(string name)

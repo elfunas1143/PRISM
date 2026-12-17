@@ -16,7 +16,8 @@ public enum GridWidgetKind { Clock = 1, LastGame = 2, PlayTime = 3, Image = 4, A
 
 /// <summary>
 /// A Grid widget, <paramref name="Width"/> × <paramref name="Height"/> cells. Image widgets show a managed copy of a local
-/// image or GIF; application widgets target «app:id» and music widgets «album:id» or «playlist:id».
+/// image or GIF; application widgets target «app:id» and music widgets «album:id», «track:id», «playlist:id»,
+/// «music:favorites» or «music:downloaded» (the automatic playlists).
 /// </summary>
 public sealed record GridWidget(long Id, GridWidgetKind Kind, string? Media, int Width = 1, int Height = 1, string? Target = null,
     GridClock? Clock = null, GridAnalogClock? AnalogClock = null, GridPlayTime? PlayTime = null)
