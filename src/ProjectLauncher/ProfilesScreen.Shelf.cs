@@ -101,6 +101,8 @@ public partial class ProfilesScreen
         long pressed = 0;
         // Decoded once per image while the Shelf is open; moving a decoration rebuilds the base on every step.
         var decorationMedia = new Dictionary<string, GridWidgetMedia?>();
+        // The parts of the wall each of the room's views shows (see WallViews); rebuilt with the room or a new window size.
+        List<(Rect2 Visible, Rect2[] Blocked)>? wallViews = null;
         // The record cabinet beside the shelf is a second zone: right from the end of a shelf enters it.
         var records = new ShelfRecords(this, display.HighContrast, display.ReduceMotion);
         bool inRecords = false;
@@ -641,6 +643,8 @@ public partial class ProfilesScreen
         };
 
         surface.Resized += Render;
+        // The views of the wall depend on the window's shape.
+        surface.Resized += () => wallViews = null;
         // Back from adding a trailer the Shelf opens facing the television, with its trailers.
         if (openTrailers && !preview && television is not null)
             atTelevision = true;
@@ -769,6 +773,7 @@ public partial class ProfilesScreen
             _gridHoldStart = () => StartEdit();
             _holdStartReady = () => IsInstanceValid(surface) && surface.HasFocus() && mode == ShelfMode.Browse && !watching && rows.Count > 0;
             _shelfEditState = () => IsInstanceValid(surface) && mode == ShelfMode.Edit ? (liftedFrom >= 0, atBase) : null;
+            _shelfFitOnWall = item => IsInstanceValid(surface) && surface.IsInsideTree() ? FitOnWall(item) : null;
         }
         return surface;
 
@@ -840,6 +845,7 @@ public partial class ProfilesScreen
 
         void BuildRoom()
         {
+            wallViews = null;
             foreach (var node in room.GetChildren())
             {
                 room.RemoveChild(node);
@@ -894,8 +900,7 @@ public partial class ProfilesScreen
                 node.QueueFree();
             }
             // Stickers sit on the cupboard doors of the base; posters hang on the back wall above the wainscot (R5).
-            float z = Depth() / 2 + 0.06f, wallZ = -Depth() / 2 - 0.3f + 0.03f;
-            float wallBottom = ShelfWainscot + 2.5f, wallTop = Ceiling() - 3f;
+            float z = Depth() / 2 + 0.06f, wallZ = WallZ();
             var shown = decorations.ToList();
             int drafted = -1;
             if (draft is { } editing)
@@ -922,7 +927,7 @@ public partial class ProfilesScreen
                 {
                     Name = $"ShelfDecoration{item.Id}",
                     Position = poster
-                        ? new Vector3(Math.Min(Units(item.X), Walls().Right - 2f), wallBottom + item.Y * Math.Max(0, wallTop - wallBottom), wallZ + index * 0.002f)
+                        ? new Vector3(WallCentre(item).X, WallCentre(item).Y, wallZ + index * 0.002f + (lifted ? 0.12f : 0))
                         : new Vector3(Math.Min(Units(item.X), Width()), 0.3f + item.Y * (ShelfBaseHeight - 0.6f), z + index * 0.002f + (lifted ? 0.12f : 0)),
                     RotationDegrees = new Vector3(0, 0, -item.Rotation), Scale = Vector3.One * item.Scale * (poster ? 2f : 1f)
                 };
@@ -1009,47 +1014,14 @@ public partial class ProfilesScreen
             // R18 (P-R16-02): the empty room frames the whole piece of furniture with its message, not a close-up of a board.
             if (rows.Count == 0 && !watching && !atTelevision && !inRecords && mode != ShelfMode.Decorate)
                 size = Math.Max(size, Math.Max(Top() * 1.5f, (Walls().Right - Walls().Left) * 0.8f / aspect));
-            // R5: the camera stands squarely in front of the shelf at the distance where "size" is the framed height of
-            // its front. The room is closed on every side, so a perspective view never shows past a wall.
-            float distance = size / (2 * ShelfTan), front = Depth() / 2;
-            float halfHeight = size / 2, halfWidth = halfHeight * aspect;
             Vector2 focus = Focus();
-            var (left, right) = Walls();
             // The decoration editor stands at the left: what it edits shows in the right part of the view.
             if (draft is not null)
-                focus.X -= halfWidth * 0.38f;
-            float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
-            float y = Clamp(focus.Y, Math.Min(halfHeight, 4f), Ceiling() - Math.Min(halfHeight, 4f));
-            // While a video plays the camera faces the television squarely, even when a wide window shows past the wall.
-            if (watching || atTelevision)
-                (x, y) = (focus.X, focus.Y);
-            Transform3D goal;
-            if (inRecords && records.Row == ShelfRecords.Turntable)
-            {
-                // The turntable is seen from above, so the record on the platter shows. The camera keeps that angle but
-                // comes closer when the zoom would lift it through the room's ceiling, which then hid the whole view.
-                float lift = Math.Min(distance, Math.Max(1f, (Ceiling() - 0.6f - y) / 0.8f));
-                // Centred on the turntable at every zoom (2026-12-12): seen from above, a far zoom shows the room's side
-                // wall rather than sliding the view sideways, which left the turntable off centre.
-                x = focus.X;
-                float deckZ = records.Deck.Z;
-                goal = new Transform3D(Basis.Identity, new Vector3(x, y + lift * 0.8f, deckZ + lift * 0.75f))
-                    .LookingAt(new Vector3(x, y, deckZ), Vector3.Up);
-            }
-            else if (floorView && !inRecords && !atTelevision && !watching)
-            {
-                // 2026-12-17: lower, looking down at the floor and the rug in front of the bookcase.
-                float rugZ = front + 1.2f + ShelfRugDepth / 2;
-                x = Clamp(Width() / 2, left + halfWidth, right - halfWidth);
-                y = Math.Min(y, 6f);
-                goal = new Transform3D(Basis.Identity, new Vector3(x, 6.5f, front + distance * 0.85f))
-                    .LookingAt(new Vector3(x, 0, rugZ), Vector3.Up);
-            }
-            else
-            {
-                float planeZ = (watching || atTelevision) && television is not null ? television.Center.Z + television.Body.Z / 2 : inRecords ? records.Front : front;
-                goal = new Transform3D(Basis.Identity, new Vector3(x, y, planeZ + distance));
-            }
+                focus.X -= size / 2 * aspect * 0.38f;
+            var view = Frame(focus, size, aspect, (watching || atTelevision) && television is not null ? 0 : inRecords ? 2 : 1,
+                inRecords && records.Row == ShelfRecords.Turntable, floorView && !inRecords && !atTelevision && !watching);
+            var (goal, x, y) = (view.Goal, view.X, view.Y);
+            float distance = view.Distance, halfHeight = size / 2, halfWidth = halfHeight * aspect;
             cameraMove?.Kill();
             cameraMove = null;
             bool glide = cameraPlaced && !display.ReduceMotion && !preview && camera.IsInsideTree() && camera.Transform.Origin.DistanceTo(goal.Origin) > 0.01f;
@@ -1281,6 +1253,182 @@ public partial class ProfilesScreen
             }
             float rowMiddle = Rest(row) + Units(layout.RowHeight) / 2;
             return Selected() is { } slot ? new Vector2(Units(slot.Center), rowMiddle) : new Vector2(Units(ShelfLayout.Margin) + 2f, rowMiddle);
+        }
+
+        // ---- The wall's limits (instrucción del usuario, 2026-12-17) ----
+        // A poster hangs only where the room shows it whole: in one of the views of the television, the bookcase (along
+        // its shelves and its base), the record cabinet or the turntable, each at the farthest zoom, and not behind the
+        // furniture or the room's own prints in that view.
+        float WallZ() => -Depth() / 2 - 0.3f + 0.03f;
+
+        // The wall above the wainscot's rail and below the cornice; a poster's Y (0 to 1) places its centre on it.
+        (float Bottom, float Top) WallSpan() => (ShelfWainscot + 0.3f, Ceiling() - 0.8f);
+
+        Vector2 WallCentre(ShelfDecoration item)
+        {
+            var (bottom, top) = WallSpan();
+            return new Vector2(Math.Min(Units(item.X), Walls().Right - 1f), bottom + item.Y * Math.Max(0, top - bottom));
+        }
+
+        // The rectangle a poster covers on the wall, its rotation included.
+        Rect2 WallRect(ShelfDecoration item, GridWidgetMedia? media)
+        {
+            var extent = ShelfDecorationExtent(item.Kind, media ?? DecorationMedia(item.Media, profile?.Settings.Display.ReduceMotion ?? true), item.Finish)
+                * item.Scale * 2f;
+            float angle = Mathf.DegToRad(item.Rotation);
+            float cos = Math.Abs(MathF.Cos(angle)), sin = Math.Abs(MathF.Sin(angle));
+            var turned = new Vector2(extent.X * cos + extent.Y * sin, extent.X * sin + extent.Y * cos);
+            return new Rect2(WallCentre(item) - turned / 2, turned);
+        }
+
+        bool WallFits(ShelfDecoration item, GridWidgetMedia? media = null)
+        {
+            var rect = WallRect(item, media);
+            return WallViews().Any(view => view.Visible.Encloses(rect) && !view.Blocked.Any(blocked => blocked.Intersects(rect)));
+        }
+
+        // The nearest place to where the poster is now that the room shows whole; null when the wall has no room for it.
+        ShelfDecoration? FitOnWall(ShelfDecoration item, GridWidgetMedia? media = null)
+        {
+            if (WallFits(item, media))
+                return item;
+            var (bottom, top) = WallSpan();
+            var near = WallCentre(item);
+            var candidates = new HashSet<Vector2I>();
+            foreach (var (visible, _) in WallViews())
+                for (int gx = Mathf.CeilToInt(visible.Position.X * 4); gx <= Mathf.FloorToInt(visible.End.X * 4); gx++)
+                    for (int gy = Mathf.CeilToInt(visible.Position.Y * 4); gy <= Mathf.FloorToInt(visible.End.Y * 4); gy++)
+                        candidates.Add(new Vector2I(gx, gy));
+            foreach (var point in candidates.Select(cell => new Vector2(cell.X / 4f, cell.Y / 4f)).OrderBy(point => point.DistanceSquaredTo(near)))
+            {
+                var moved = item with { X = point.X / ShelfMm, Y = Math.Clamp((point.Y - bottom) / Math.Max(0.01f, top - bottom), 0, 1) };
+                if (WallFits(moved, media))
+                    return moved;
+            }
+            return null;
+        }
+
+        // What each view the room can show sees of the wall, and what its furniture hides there.
+        List<(Rect2 Visible, Rect2[] Blocked)> WallViews()
+        {
+            if (wallViews is not null)
+                return wallViews;
+            float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
+            float far = ShelfZoomSizes[(int)ShelfZoom.Far], wall = WallZ();
+            var (left, right) = Walls();
+            var (bottom, top) = WallSpan();
+            var span = new Rect2(left, bottom, right - left, top - bottom);
+            // Everything that stands in front of the wall: the bookcase, the television, the cabinet, the plant, the lamp
+            // and the room's prints. The walls, the floor, the ceiling, the rug and the mouldings along them do not count.
+            string[] shell = ["ShelfBackWall", "ShelfFloor", "ShelfCeiling", "ShelfLeftWall", "ShelfRightWall", "ShelfWainscot", "ShelfChairRail", "ShelfRug"];
+            var boxes = FindChildrenIn<MeshInstance3D>(room)
+                .Where(mesh => mesh.Mesh is not null && mesh.IsVisibleInTree() && !shell.Contains(mesh.Name.ToString())
+                    && !mesh.Name.ToString().EndsWith("Skirting", StringComparison.Ordinal) && !mesh.Name.ToString().EndsWith("Cornice", StringComparison.Ordinal))
+                .Select(mesh => mesh.GlobalTransform * mesh.GetAabb())
+                .Where(box => box.End.Z > wall + 0.005f).ToArray();
+            var views = new List<(Vector2 Focus, float Size, int Zone, bool Turntable)>();
+            if (television is not null)
+                views.Add((new Vector2(television.Center.X + television.Body.X * 0.35f, television.Center.Y),
+                    Math.Max(television.Body.Y * 1.45f, television.Body.X * 1.8f / aspect), 0, false));
+            // Along every shelf and the base: each step moves the view by half its width, so a poster that fits one view whole is found.
+            var heights = Enumerable.Range(0, rows.Count).Select(line => Rest(line) + Units(layout.RowHeight) / 2).Append(ShelfBaseHeight / 2 + 0.6f);
+            float step = Math.Max(1f, far / 2 * aspect / 2);
+            foreach (float y in heights)
+                for (float x = 0; ; x += step)
+                {
+                    views.Add((new Vector2(Math.Min(x, Width()), y), far, 1, false));
+                    if (x >= Width())
+                        break;
+                }
+            if (!preview)
+                foreach (var (focus, turntable) in records.Views())
+                    views.Add((focus, far, 2, turntable));
+            var found = new List<(Rect2 Visible, Rect2[] Blocked)>();
+            var seen = new HashSet<Vector3I>();
+            foreach (var (focus, size, zone, turntable) in views)
+            {
+                var goal = Frame(focus, size, aspect, zone, turntable, floor: false).Goal;
+                var origin = goal.Origin;
+                if (!seen.Add(new Vector3I(Mathf.RoundToInt(origin.X * 10), Mathf.RoundToInt(origin.Y * 10), Mathf.RoundToInt(origin.Z * 10) + zone * 100000)))
+                    continue;
+                // The view's corners on the wall; a view from above is a trapezoid there, and the rectangle inside it counts.
+                Vector2? Hit(float across, float up)
+                {
+                    var direction = -goal.Basis.Z + goal.Basis.X * across * ShelfTan * aspect + goal.Basis.Y * up * ShelfTan;
+                    if (direction.Z > -0.0001f)
+                        return null;
+                    float t = (wall - origin.Z) / direction.Z;
+                    var point = origin + direction * t;
+                    return new Vector2(point.X, point.Y);
+                }
+                if (Hit(-1, 1) is not { } topLeft || Hit(1, 1) is not { } topRight || Hit(-1, -1) is not { } bottomLeft || Hit(1, -1) is not { } bottomRight)
+                    continue;
+                var inside = new Rect2(Math.Max(topLeft.X, bottomLeft.X), Math.Max(bottomLeft.Y, bottomRight.Y), 0, 0);
+                inside.End = new Vector2(Math.Min(topRight.X, bottomRight.X), Math.Min(topLeft.Y, topRight.Y));
+                var visible = inside.Intersection(span);
+                if (visible.Size.X <= 0.5f || visible.Size.Y <= 0.5f)
+                    continue;
+                // Each piece of furniture hides the wall behind it as seen from this view.
+                var blocked = new List<Rect2>();
+                foreach (var box in boxes)
+                {
+                    float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+                    for (int corner = 0; corner < 8; corner++)
+                    {
+                        var point = box.GetEndpoint(corner);
+                        float t = (wall - origin.Z) / (point.Z - origin.Z);
+                        var hit = origin + (point - origin) * Math.Max(t, 0);
+                        minX = Math.Min(minX, hit.X);
+                        maxX = Math.Max(maxX, hit.X);
+                        minY = Math.Min(minY, hit.Y);
+                        maxY = Math.Max(maxY, hit.Y);
+                    }
+                    var shadow = new Rect2(minX, minY, maxX - minX, maxY - minY);
+                    if (shadow.Intersects(visible))
+                        blocked.Add(shadow);
+                }
+                found.Add((visible, [.. blocked]));
+            }
+            return wallViews = found;
+        }
+
+        // Where the camera stands for a focus and a framed height, in a zone (0 television, 1 bookcase, 2 cabinet). Render
+        // places the camera with it, and the wall's limits for decorations use it for the views the room can show.
+        (Transform3D Goal, float X, float Y, float Distance) Frame(Vector2 focus, float size, float aspect, int zone, bool turntable, bool floor)
+        {
+            // R5: the camera stands squarely in front of the shelf at the distance where "size" is the framed height of
+            // its front. The room is closed on every side, so a perspective view never shows past a wall.
+            float distance = size / (2 * ShelfTan), front = Depth() / 2;
+            float halfHeight = size / 2, halfWidth = halfHeight * aspect;
+            var (left, right) = Walls();
+            float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
+            float y = Clamp(focus.Y, Math.Min(halfHeight, 4f), Ceiling() - Math.Min(halfHeight, 4f));
+            // While a video plays the camera faces the television squarely, even when a wide window shows past the wall.
+            if (zone == 0)
+                (x, y) = (focus.X, focus.Y);
+            if (zone == 2 && turntable)
+            {
+                // The turntable is seen from above, so the record on the platter shows. The camera keeps that angle but
+                // comes closer when the zoom would lift it through the room's ceiling, which then hid the whole view.
+                float lift = Math.Min(distance, Math.Max(1f, (Ceiling() - 0.6f - y) / 0.8f));
+                // Centred on the turntable at every zoom (2026-12-12): seen from above, a far zoom shows the room's side
+                // wall rather than sliding the view sideways, which left the turntable off centre.
+                x = focus.X;
+                float deckZ = records.Deck.Z;
+                return (new Transform3D(Basis.Identity, new Vector3(x, y + lift * 0.8f, deckZ + lift * 0.75f))
+                    .LookingAt(new Vector3(x, y, deckZ), Vector3.Up), x, y, distance);
+            }
+            if (floor && zone == 1)
+            {
+                // 2026-12-17: lower, looking down at the floor and the rug in front of the bookcase.
+                float rugZ = front + 1.2f + ShelfRugDepth / 2;
+                x = Clamp(Width() / 2, left + halfWidth, right - halfWidth);
+                y = Math.Min(y, 6f);
+                return (new Transform3D(Basis.Identity, new Vector3(x, 6.5f, front + distance * 0.85f))
+                    .LookingAt(new Vector3(x, 0, rugZ), Vector3.Up), x, y, distance);
+            }
+            float planeZ = zone == 0 && television is not null ? television.Center.Z + television.Body.Z / 2 : zone == 2 ? records.Front : front;
+            return (new Transform3D(Basis.Identity, new Vector3(x, y, planeZ + distance)), x, y, distance);
         }
 
         void RenderPanel()
@@ -2282,8 +2430,10 @@ public partial class ProfilesScreen
             if (mode == ShelfMode.Decorate)
                 decoration = Math.Clamp(decoration, -1, decorations.Count - 1);
             baseCursor = Math.Clamp(baseCursor, -1, decorations.Count - 1);
-            if (baseCursor < 0 && decorations.Count > 0)
-                baseCursor = BaseOrder()[0];
+            if (baseCursor >= 0 && decorations[baseCursor].Place != ShelfDecorationPlace.Base)
+                baseCursor = -1;
+            if (baseCursor < 0 && BaseOrder() is [var firstOnBase, ..])
+                baseCursor = firstOnBase;
             BuildDecorations();
             Render();
         }
@@ -2314,7 +2464,8 @@ public partial class ProfilesScreen
                 editReturn = false;
                 mode = ShelfMode.Edit;
                 atBase = true;
-                baseCursor = decoration >= 0 && decoration < decorations.Count ? decoration : decorations.Count > 0 ? BaseOrder()[0] : -1;
+                baseCursor = decoration >= 0 && decoration < decorations.Count && decorations[decoration].Place == ShelfDecorationPlace.Base ? decoration
+                    : BaseOrder() is [var firstOnBase, ..] ? firstOnBase : -1;
                 decoration = -1;
                 BuildDecorations();
                 Render();
@@ -2393,7 +2544,7 @@ public partial class ProfilesScreen
                 {
                     editReturn = true;
                     liftedFrom = -1;
-                    int first = atBase && baseCursor >= 0 ? baseCursor : BaseOrder()[0];
+                    int first = atBase && baseCursor >= 0 ? baseCursor : BaseOrder() is [var onBase, ..] ? onBase : 0;
                     StartMode(ShelfMode.Decorate);
                     atBase = false;
                     decoration = first;
@@ -2431,7 +2582,9 @@ public partial class ProfilesScreen
         }
 
         // The decorations of the base by their place, left to right.
-        List<int> BaseOrder() => Enumerable.Range(0, decorations.Count).OrderBy(index => decorations[index].X).ThenBy(index => index).ToList();
+        // Posters on the wall are not on the base: the base goes only through its own decorations.
+        List<int> BaseOrder() => Enumerable.Range(0, decorations.Count).Where(index => decorations[index].Place == ShelfDecorationPlace.Base)
+            .OrderBy(index => decorations[index].X).ThenBy(index => index).ToList();
 
         float BaseX(ShelfDecoration item) => Math.Min(Units(item.X), Width());
 
@@ -2474,6 +2627,14 @@ public partial class ProfilesScreen
             if (changed is null)
                 return false;
             changed = changed with { X = Math.Min(changed.X, changed.Place == ShelfDecorationPlace.Wall ? (Walls().Right - 2f) / ShelfMm : layout.Width) };
+            // 2026-12-17: a poster stays where the room's views show it whole; a step that would take it out is not taken.
+            // One already out (a smaller window, say) goes back to the nearest place in view.
+            if (changed.Place == ShelfDecorationPlace.Wall && !WallFits(changed))
+            {
+                if (WallFits(item))
+                    return true;
+                changed = FitOnWall(changed) ?? item;
+            }
             var placed = _database.Shelves.PlaceDecoration(profileId, changed);
             decorations = decorations.Select(existing => existing.Id == placed.Id ? placed : existing).ToArray();
             BuildDecorations();
@@ -2590,7 +2751,8 @@ public partial class ProfilesScreen
                     ShowAddDecoration(surface);
                 },
                 RemoveDecoration: decorations.Count > 0 ? () => ShowGameActionList("ShelfRemoveDecoration", T("Quitar decoración", "Remove decoration"),
-                    [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind, shelf: true)} {index + 1}", (Action)(() => RemoveDecoration(index))))], surface) : null,
+                    [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind, shelf: true)} {index + 1} · {(item.Place == ShelfDecorationPlace.Wall ? T("pared", "wall") : T("base", "base"))}",
+                        (Action)(() => RemoveDecoration(index))))], surface) : null,
                 NewCollection: () => ShowCollectionEditor(profileId, surface, null, id => Reload(ShelfStore.CollectionKey(id), 0)),
                 EditCollection: current?.Collection is { } shown ? () => ShowCollectionEditor(profileId, surface, shown, id => Reload(ShelfStore.CollectionKey(id), 0)) : null,
                 DeleteCollection: current?.Collection is { } doomed ? () => ConfirmDeleteCollection(profileId, surface, doomed, () => Reload(null, 0)) : null,
@@ -2617,6 +2779,7 @@ public partial class ProfilesScreen
                     BuildDecorations();
                     Render();
                 },
+                Fit: (item, media) => FitOnWall(item, media),
                 Placed: id =>
                 {
                     // Placing the new decoration is the decoration mode; it presses onto the base when that ends.

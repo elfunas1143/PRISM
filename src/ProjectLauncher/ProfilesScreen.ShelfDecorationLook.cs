@@ -163,6 +163,32 @@ public partial class ProfilesScreen
         return extent;
     }
 
+    /// <summary>
+    /// The size a decoration covers at scale 1, as <see cref="AddShelfDecorationPicture"/> builds it: the picture with
+    /// its sticker edge or its frame, or a widget's plate.
+    /// </summary>
+    private static Vector2 ShelfDecorationExtent(GridWidgetKind kind, GridWidgetMedia? media, ShelfDecorationFinish finish)
+    {
+        if (kind != GridWidgetKind.Image)
+            return new Vector2(2.8f, 1.1f);
+        if (media is null)
+            return Vector2.One * ShelfDecorationSide;
+        var size = ShelfDecorationPictureSize(media.Frames[0]);
+        switch (finish)
+        {
+            case ShelfDecorationFinish.Sticker:
+                return size + Vector2.One * 0.07f * ShelfDecorationSide;
+            case ShelfDecorationFinish.Framed:
+            {
+                float mat = 0.11f * Math.Max(size.X, size.Y), bar = 0.13f;
+                float fit = ShelfDecorationSide / (Math.Max(size.X, size.Y) + 2 * (mat + bar));
+                return (size + Vector2.One * mat * 2) * fit + Vector2.One * bar * 2;
+            }
+            default:
+                return size;
+        }
+    }
+
     private static void ShelfDecorationQuad(Node3D holder, string name, Vector2 size, Vector3 position, Material material)
     {
         using var quad = new QuadMesh { Size = size };

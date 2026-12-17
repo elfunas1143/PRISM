@@ -6162,6 +6162,27 @@ public partial class ProfilesScreen
             Require(_database.Shelves.Decorations(profile.Id).Count == 0, "a decoration is removed from the list outside the decoration mode");
             await CloseReturned("Decoration", "removing a decoration returns to the panel");
 
+            // 2026-12-17: a poster on the wall stays where the room's views show it whole, at the farthest zoom.
+            await EditAction("Decoration", "ShelfEditAddDecoration");
+            add = Dialog("ShelfDecorationEditor");
+            _shelfDecorationFile?.Invoke(gif);
+            await Frame();
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfDecorationPlace").Step(1);
+            await Frame();
+            await Apply(add);
+            var poster = _database.Shelves.Decorations(profile.Id).Single();
+            Require(poster.Place == ShelfDecorationPlace.Wall && _shelfFitOnWall?.Invoke(poster) == poster && Node($"ShelfDecoration{poster.Id}").Position.Y > 9,
+                "a new poster hangs on the wall where the room shows it whole");
+            for (int step = 0; step < 40; step++)
+                await Tap(JoyButton.DpadUp);
+            var highest = _database.Shelves.Decorations(profile.Id).Single();
+            await Tap(JoyButton.DpadUp);
+            Require(_database.Shelves.Decorations(profile.Id).Single() == highest && highest.Y < 1 && _shelfFitOnWall?.Invoke(highest) == highest,
+                $"up stops at the highest place the room shows ({highest.Y})");
+            await Tap((JoyButton)_controls.Back);
+            await CloseReturned("Decoration", "placing a poster returns to the panel");
+            _database.Shelves.DeleteDecoration(profile.Id, poster.Id);
+
             // A game leaves the collection, the collection is renamed, and deleting it asks first and removes its shelf.
             ShowShelf(profile, "Favoritas");
             await Frame();

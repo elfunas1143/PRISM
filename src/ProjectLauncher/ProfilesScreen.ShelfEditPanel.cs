@@ -237,10 +237,10 @@ public partial class ProfilesScreen
                 {
                     var card = page.Card("ShelfEditDecorationCard");
                     page.Action(card, "ShelfEditDecorate", T("Decorar la base", "Decorate the base"),
-                        T("Mueve, gira y escala las decoraciones de la base; Opciones cambia su imagen, acabado y tamaño.", "Move, rotate and scale the base's decorations; Options changes their image, finish and size."),
+                        T("Mueve, gira y escala las decoraciones de la base y la pared; Opciones cambia su imagen, lugar, acabado y tamaño.", "Move, rotate and scale the decorations on the base and the wall; Options changes their image, place, finish and size."),
                         _ => page.Away(hooks.Decorate));
                     page.Action(card, "ShelfEditAddDecoration", T("Añadir decoración", "Add decoration"),
-                        T("Imagen o GIF como sticker o lámina enmarcada, reloj, último juego y tiempo jugado.", "Image or GIF as a sticker or framed print, clock, last game and time played."),
+                        T("En la base o la pared: imagen o GIF como sticker o lámina enmarcada, reloj, último juego y tiempo jugado.", "On the base or the wall: image or GIF as a sticker or framed print, clock, last game and time played."),
                         _ => page.Away(hooks.AddDecoration));
                     if (hooks.RemoveDecoration is { } remove)
                         page.Action(card, "ShelfEditRemoveDecoration", T("Quitar decoración", "Remove decoration"),

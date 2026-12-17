@@ -95,11 +95,12 @@ public sealed record ShelfPreferences
 public sealed record ShelfRow(string Key, string Name, UserCollection? Collection, IReadOnlyList<GameEntry> Games);
 
 /// <summary>
-/// A sticker on the shelf's base: an image or GIF, or a widget, with free position, scale and rotation. Since 2026-12-17
-/// decorations go only on the base; posters that hung on the wall were moved to it by a migration.
+/// A sticker on the shelf's base or a poster on the room's wall: an image or GIF, or a widget, with free position, scale
+/// and rotation. Posters came back on 2026-12-17, kept where the room's cameras can see them; the ones that hung on the
+/// wall before were moved to the base by a migration that morning.
 /// </summary>
-/// <param name="X">Millimetres from the left end of the shelf.</param>
-/// <param name="Y">Height from 0 (bottom) to 1 (top) of the base.</param>
+/// <param name="X">Millimetres from the left end of the shelf; a poster may hang left of it, down to <see cref="ShelfStore.MinWallX"/>.</param>
+/// <param name="Y">Height from 0 (bottom) to 1 (top) of the base, or of the wall for a poster.</param>
 public sealed record ShelfDecoration(long Id, GridWidgetKind Kind, string? Media, float X, float Y, float Scale, float Rotation,
     ShelfDecorationPlace Place = ShelfDecorationPlace.Base, ShelfDecorationFinish Finish = ShelfDecorationFinish.Plain);
 
@@ -344,9 +345,10 @@ public sealed class ShelfStore
     /// with its finish and scale.
     /// </summary>
     public long AddStoredDecoration(long profileId, GridWidgetKind kind, string? media, float x, float y,
-        ShelfDecorationFinish finish = ShelfDecorationFinish.Plain, float scale = 1)
+        ShelfDecorationFinish finish = ShelfDecorationFinish.Plain, float scale = 1, ShelfDecorationPlace place = ShelfDecorationPlace.Base)
     {
-        const ShelfDecorationPlace place = ShelfDecorationPlace.Base;
+        if (!Enum.IsDefined(place))
+            throw new ArgumentException("Invalid place.", nameof(place));
         if (!Enum.IsDefined(kind) || kind == GridWidgetKind.AnalogClock || (kind == GridWidgetKind.Image) != (media is not null))
             throw new ArgumentException("Invalid decoration.", nameof(kind));
         if (!Enum.IsDefined(finish))
@@ -417,7 +419,10 @@ public sealed class ShelfStore
 
     private static float ClampScale(float scale) => Math.Clamp(Finite(scale, 1), 0.25f, 4);
 
-    /// <summary>Stores the position, scale and rotation of a decoration, clamped to the allowed ranges.</summary>
+    /// <summary>
+    /// Stores the place (base or wall), position, scale and rotation of a decoration, clamped to the allowed ranges. The
+    /// Shelf keeps a poster where the room's cameras can see it (2026-12-17).
+    /// </summary>
     public ShelfDecoration PlaceDecoration(long profileId, ShelfDecoration decoration)
     {
         var placed = decoration with
@@ -427,7 +432,7 @@ public sealed class ShelfStore
         };
         using var connection = _database.Open();
         using var command = new SqliteCommand("""
-            UPDATE shelf_decorations SET x=$x, y=$y, scale=$scale, rotation=$rotation WHERE id=$id AND profile_id=$profile;
+            UPDATE shelf_decorations SET x=$x, y=$y, scale=$scale, rotation=$rotation, place=$place WHERE id=$id AND profile_id=$profile;
             """, connection);
         command.Parameters.AddWithValue("$profile", profileId);
         command.Parameters.AddWithValue("$id", decoration.Id);
@@ -435,6 +440,7 @@ public sealed class ShelfStore
         command.Parameters.AddWithValue("$y", placed.Y);
         command.Parameters.AddWithValue("$scale", placed.Scale);
         command.Parameters.AddWithValue("$rotation", placed.Rotation);
+        command.Parameters.AddWithValue("$place", Enum.IsDefined(placed.Place) ? (int)placed.Place : throw new ArgumentException("Invalid place.", nameof(decoration)));
         if (command.ExecuteNonQuery() == 0)
             throw new KeyNotFoundException("The decoration does not exist.");
         return placed;

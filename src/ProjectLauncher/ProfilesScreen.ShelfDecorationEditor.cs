@@ -14,8 +14,9 @@ public partial class ProfilesScreen
     /// <param name="X">Where a new decoration goes on the base, in millimetres.</param>
     /// <param name="Game">The game selected on the Shelf: the first one offered for its artwork.</param>
     /// <param name="Preview">Shows the decoration being edited on the base, or nothing more (null).</param>
+    /// <param name="Fit">A poster moved to the nearest place of the wall the room shows whole, or null when there is none.</param>
     private sealed record ShelfDecorationHooks(float X, long? Game, Action<(ShelfDecoration Item, GridWidgetMedia? Media)?> Preview,
-        Action<long> Placed, Action<ShelfDecoration> Saved, Action Closed);
+        Func<ShelfDecoration, GridWidgetMedia?, ShelfDecoration?> Fit, Action<long> Placed, Action<ShelfDecoration> Saved, Action Closed);
 
     /// <summary>While the editor is open: takes a chosen image file (the file browser's answer; the controller regression uses it too).</summary>
     private Action<string>? _shelfDecorationFile;
@@ -39,6 +40,12 @@ public partial class ProfilesScreen
             ? placeable.ToList().FindIndex(item => item.Media == held) : -1;
         var finish = existing is { Kind: GridWidgetKind.Image } ? existing.Finish : ShelfDecorationFinish.Sticker;
         float scale = existing?.Scale ?? 1;
+        // 2026-12-17: on the base or, as a poster, on the wall where the room's views show it whole.
+        var place = existing?.Place ?? ShelfDecorationPlace.Base;
+        // The decoration as the preview last showed it, with its place on the wall; null there when the wall has no room.
+        ShelfDecoration? shown = null;
+        string wallFull = T("No queda pared a la vista donde quepa entera a este tamaño; prueba uno más pequeño.",
+            "No wall in view has room for it whole at this size; try a smaller one.");
         // A size set with the triggers stays until another size is chosen.
         bool customSize = !ShelfDecorationSizes.Any(value => Math.Abs(value - scale) < 0.01f);
         // The image: 0 a file, 1 a game's artwork.
@@ -64,9 +71,15 @@ public partial class ProfilesScreen
                         : T("Elige un juego con esa imagen.", "Choose a game with that image.");
                     return;
                 }
+                if (place == ShelfDecorationPlace.Wall && shown is null)
+                {
+                    status.Text = wallFull;
+                    return;
+                }
                 if (existing is null)
                 {
-                    long id = _database.Shelves.AddStoredDecoration(profile.Id, kind, kind == GridWidgetKind.Image ? media : null, hooks.X, 0.5f, finish, scale);
+                    long id = _database.Shelves.AddStoredDecoration(profile.Id, kind, kind == GridWidgetKind.Image ? media : null,
+                        shown?.X ?? hooks.X, shown?.Y ?? 0.5f, finish, scale, place);
                     // The Shelf takes the new state first; closing then drops the preview.
                     hooks.Placed(id);
                     dialog.Hide();
@@ -74,6 +87,8 @@ public partial class ProfilesScreen
                 else
                 {
                     var saved = _database.Shelves.UpdateDecoration(profile.Id, existing.Id, kind == GridWidgetKind.Image ? media : null, finish, scale);
+                    if (shown is { } moved && (moved.Place != saved.Place || moved.X != saved.X || moved.Y != saved.Y))
+                        saved = _database.Shelves.PlaceDecoration(profile.Id, saved with { Place = moved.Place, X = moved.X, Y = moved.Y });
                     hooks.Saved(saved);
                     dialog.Hide();
                 }
@@ -236,6 +251,17 @@ public partial class ProfilesScreen
                 }
             }
 
+            // Where it goes: the bookcase's base or the wall.
+            rows.Add([Stepper(Card("ShelfDecorationPlaceCard"), "ShelfDecorationPlace", T("Lugar", "Place"),
+                place == ShelfDecorationPlace.Wall ? T("Solo donde la pared se ve entera desde el televisor, el librero, los vinilos o la tornamesa.",
+                    "Only where the wall shows whole from the television, the bookcase, the records or the turntable.") : null,
+                [T("Base del librero", "Bookcase base"), T("Pared", "Wall")], (int)place, index =>
+                {
+                    place = (ShelfDecorationPlace)index;
+                    status.Text = "";
+                    Build("ShelfDecorationPlace");
+                })]);
+
             // The finish of an image, and the size of any decoration.
             if (kind == GridWidgetKind.Image)
                 rows.Add([Stepper(Card("ShelfDecorationFinishCard"), "ShelfDecorationFinish", T("Acabado", "Finish"), FinishDescription(finish),
@@ -327,12 +353,35 @@ public partial class ProfilesScreen
         void Preview()
         {
             string? media = packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Kind == kind ? existing.Media : null;
+            var fresh = kind == GridWidgetKind.Image && packageIndex < 0 ? picture?.Media : null;
             var item = (existing ?? new ShelfDecoration(0, kind, null, hooks.X, 0.5f, 1, 0)) with
             {
-                Kind = kind, Media = kind == GridWidgetKind.Image ? media : null, Scale = scale,
+                Kind = kind, Media = kind == GridWidgetKind.Image ? media : null, Scale = scale, Place = place,
                 Finish = kind == GridWidgetKind.Image ? finish : ShelfDecorationFinish.Plain
             };
-            hooks.Preview((item, kind == GridWidgetKind.Image && packageIndex < 0 ? picture?.Media : null));
+            if (place == ShelfDecorationPlace.Wall)
+            {
+                // From where it was last shown on the wall, or from where it is, to the nearest place in view.
+                if (shown is { Place: ShelfDecorationPlace.Wall } last)
+                    item = item with { X = last.X, Y = last.Y };
+                else if (existing?.Place != ShelfDecorationPlace.Wall)
+                    item = item with { Y = 0.5f };
+                shown = hooks.Fit(item, fresh);
+                if (shown is null)
+                    status.Text = wallFull;
+                else if (status.Text == wallFull)
+                    status.Text = "";
+                item = shown ?? item;
+            }
+            else
+            {
+                if (existing?.Place != ShelfDecorationPlace.Base)
+                    item = item with { X = hooks.X, Y = 0.5f };
+                shown = item;
+                if (status.Text == wallFull)
+                    status.Text = "";
+            }
+            hooks.Preview((item, fresh));
         }
 
         void PaintChoice(Button button, bool on)

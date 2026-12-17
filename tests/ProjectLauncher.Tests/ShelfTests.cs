@@ -232,6 +232,14 @@ public sealed class ShelfTests : IDisposable
         Assert.Equal(replacement, shelves.UpdateDecoration(profile, sticker, null, ShelfDecorationFinish.Plain, 1).Media);
         Assert.Throws<ArgumentException>(() => shelves.UpdateDecoration(profile, clock, replacement, ShelfDecorationFinish.Plain, 1));
         Assert.Throws<KeyNotFoundException>(() => shelves.UpdateDecoration(profile, 999, null, ShelfDecorationFinish.Plain, 1));
+
+        // 2026-12-17: posters hang on the wall again, left of the shelf too, and can move to the base.
+        long poster = shelves.AddStoredDecoration(profile, GridWidgetKind.Image, replacement, -1500, 0.8f, ShelfDecorationFinish.Framed, 1, ShelfDecorationPlace.Wall);
+        var hung = shelves.Decorations(profile).Single(item => item.Id == poster);
+        Assert.Equal((ShelfDecorationPlace.Wall, -1500f), (hung.Place, hung.X));
+        var down = shelves.PlaceDecoration(profile, hung with { Place = ShelfDecorationPlace.Base });
+        Assert.Equal((ShelfDecorationPlace.Base, 0f), (down.Place, down.X));
+        Assert.Equal(down, shelves.Decorations(profile).Single(item => item.Id == poster));
     }
 
     [Fact]

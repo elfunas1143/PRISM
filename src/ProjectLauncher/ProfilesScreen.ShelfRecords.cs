@@ -255,6 +255,18 @@ public partial class ProfilesScreen
             Row = target;
         }
 
+        /// <summary>
+        /// The points the camera centres on while the cabinet is browsed (2026-12-17, for the wall's limits): both ends and
+        /// the middle of each compartment, and the turntable, seen from above.
+        /// </summary>
+        public IEnumerable<(Vector2 Focus, bool Turntable)> Views()
+        {
+            foreach (int row in new[] { Soundtracks, Albums })
+                foreach (float x in new[] { _center.X - CabinetWidth / 2 + Board, _center.X, _center.X + CabinetWidth / 2 - Board })
+                    yield return (new Vector2(x, CompartmentBottom(row) + SleeveSize / 2), false);
+            yield return (new Vector2(_center.X + DeckX, Top + 1.2f), true);
+        }
+
         /// <summary>The point the camera centres on.</summary>
         public Vector2 Focus() => Row == Turntable
             ? new Vector2(_center.X + DeckX, Top + 1.2f)

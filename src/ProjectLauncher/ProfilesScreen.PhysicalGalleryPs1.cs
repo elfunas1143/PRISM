@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -1103,6 +1103,64 @@ public partial class ProfilesScreen
                     await Wait(1.2);
                     _interface?.Play?.Invoke();
                     await Shot("launch", 0.3);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- 2026-12-17: posters on the wall pushed to its limits, seen from the four views at the farthest zoom ----
+                if (set == "wall")
+                {
+                    prefix = "wall";
+                    _database.Shelves.SavePreferences(profile.Id, _database.Shelves.GetPreferences(profile.Id) with { Zoom = ShelfZoom.Far });
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.2);
+                    string Stored(string name, Image image)
+                    {
+                        string path = Path.Combine(generated, name + ".png");
+                        image.SavePng(path);
+                        return _database.GridMedia.Import(path);
+                    }
+                    // Each poster starts beyond a corner of the wall; the Shelf moves it to the nearest place in view.
+                    var posters = new (string Name, Image Image, ShelfDecorationFinish Finish, float X, float Y)[]
+                    {
+                        ("wall-capsule", capsule, ShelfDecorationFinish.Framed, ShelfStore.MinWallX, 1),
+                        ("wall-logo-left", logo, ShelfDecorationFinish.Sticker, ShelfStore.MinWallX, 0),
+                        ("wall-header", header, ShelfDecorationFinish.Framed, 1500, 1),
+                        ("wall-hero", hero, ShelfDecorationFinish.Plain, ShelfStore.MaxDecorationX, 1),
+                        ("wall-logo-right", logo, ShelfDecorationFinish.Sticker, ShelfStore.MaxDecorationX, 0)
+                    };
+                    foreach (var poster in posters)
+                    {
+                        long id = _database.Shelves.AddStoredDecoration(profile.Id, GridWidgetKind.Image, Stored(poster.Name, poster.Image), poster.X, poster.Y,
+                            poster.Finish, 1, ShelfDecorationPlace.Wall);
+                        var item = _database.Shelves.Decorations(profile.Id).Single(entry => entry.Id == id);
+                        if ((_shelfFitOnWall ?? throw new InvalidOperationException("The wall's limits are not available.")).Invoke(item) is { } fitted)
+                            _database.Shelves.PlaceDecoration(profile.Id, fitted);
+                        else
+                            _database.Shelves.DeleteDecoration(profile.Id, id);
+                        GD.Print($"PS1 gallery: {poster.Name} {(_database.Shelves.Decorations(profile.Id).FirstOrDefault(entry => entry.Id == id) is { } placed ? $"at {placed.X} mm, {placed.Y:0.00}" : "without room")}.");
+                    }
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.0);
+                    var wallRoom = _interface!.Surface;
+                    void Zone(JoyButton shoulder) => wallRoom.EmitSignal(Control.SignalName.GuiInput, new InputEventJoypadButton { ButtonIndex = shoulder, Pressed = true });
+                    await Shot("bookcase", 2.0);
+                    // The highest shelf, at its left end: the view that reaches highest on the wall.
+                    for (int step = 0; step < 12; step++)
+                        wallRoom.EmitSignal(Control.SignalName.GuiInput, new InputEventAction { Action = "ui_up", Pressed = true });
+                    for (int step = 0; step < 60; step++)
+                        wallRoom.EmitSignal(Control.SignalName.GuiInput, new InputEventAction { Action = "ui_left", Pressed = true });
+                    await Shot("bookcase-top", 2.0);
+                    Zone(JoyButton.LeftShoulder);
+                    await Shot("television", 2.4);
+                    Zone(JoyButton.RightShoulder);
+                    Zone(JoyButton.RightShoulder);
+                    await Shot("records", 2.4);
+                    for (int step = 0; step < 3; step++)
+                        wallRoom.EmitSignal(Control.SignalName.GuiInput, new InputEventAction { Action = "ui_up", Pressed = true });
+                    await Shot("turntable", 2.4);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;
