@@ -1649,6 +1649,14 @@ public partial class ProfilesScreen
                 var dialog = AllPopups().Single(panel => panel.Name == "GridWidgetEditor" && panel.Visible);
                 await Frame();
                 Require(InWindow<Button>(dialog, "GridWidgetKindClock").HasFocus(), "the add-widget editor opens on its first widget");
+                if (kind == GridWidgetKind.Clock)
+                {
+                    InWindow<Button>(dialog, "GridWidgetKindPlayTime").GrabFocus();
+                    await Tap(JoyButton.DpadUp);
+                    await Frame();
+                    Require(InWindow<Button>(dialog, "GridWidgetKindAnalogClock").HasFocus(),
+                        "up from Time played reaches the analog clock above it");
+                }
                 var choice = FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridWidgetKind{kind}");
                 Require(FindChildrenIn<GridTile>(dialog).Single().Kind == GridTileKind.Widget, "the widget editor shows a live preview");
                 choice.GrabFocus();
@@ -1690,10 +1698,13 @@ public partial class ProfilesScreen
                         && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").Index == (int)PlayTimeStyle.Led
                         && InWindow<GridStepper>(dialog, "GridPlayTime_unlit").IsVisibleInTree(),
                         "the D-pad selects LED and updates its options while keeping focus on the style");
+                    Require(dialog.FindChild("GridPlayTimeName", true, false) is null && dialog.FindChild("GridPlayTimeLogo", true, false) is null,
+                        "the library-wide play time hides the options of a specific game");
                     InWindow<GridStepper>(dialog, "GridPlayTimeScope").GrabFocus();
                     await PressKey(Key.Right);
                     Require(InWindow<GridStepper>(dialog, "GridPlayTimeScope").HasFocus()
-                        && InWindow<Button>(dialog, "GridPlayTimeChoose").IsVisibleInTree(),
+                        && InWindow<Button>(dialog, "GridPlayTimeChoose").IsVisibleInTree()
+                        && InWindow<GridStepper>(dialog, "GridPlayTimeName").IsVisibleInTree(),
                         "the keyboard keeps focus on the play time scope when the game picker appears");
                     InWindow<Button>(dialog, "GridPlayTimeChoose").GrabFocus();
                     await Tap((JoyButton)_controls.Confirm);

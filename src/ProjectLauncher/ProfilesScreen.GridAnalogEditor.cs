@@ -120,10 +120,6 @@ public partial class ProfilesScreen
                 Toggle("transition", T("Transiciones animadas", "Animated transitions"));
                 Toggle("sunmoon", T("Mostrar sol y luna", "Show sun and moon"));
                 Choice("art", T("Diseño del cielo", "Sky style"), 1, [T("Realista", "Realistic"), T("Ilustrado", "Illustrated"), "Pixel Art"]);
-                Time("dawn", T("Amanecer", "Sunrise"), 360);
-                Time("day", T("Inicio del día", "Day start"), 540);
-                Time("sunset", T("Atardecer", "Sunset"), 1080);
-                Time("night", T("Inicio de la noche", "Night start"), 1260);
                 break;
             case GridAnalogStyle.Phantom:
                 Hex("main", T("Color principal", "Primary colour"), "e21a38");
@@ -156,17 +152,6 @@ public partial class ProfilesScreen
                 index => change(read().With(key, index.ToString(CultureInfo.InvariantCulture))));
         void Hex(string key, string label, string fallback) =>
             colour("GridAnalog_" + key, label, clock.Colour(key, fallback), value => change(read().With(key, value)));
-        void Time(string key, string label, int fallback)
-        {
-            int current = clock.Choice(key, fallback, 1439);
-            step($"GridAnalogTime_{key}Hour", label + T(" · hora", " · hour"), TimeValues(24), current / 60,
-                hour => SetTime(hour * 60 + read().Choice(key, fallback, 1439) % 60));
-            step($"GridAnalogTime_{key}Minute", label + T(" · minuto", " · minute"), TimeValues(60), current % 60,
-                minute => SetTime(read().Choice(key, fallback, 1439) / 60 * 60 + minute));
-
-            void SetTime(int value) => change(read().With(key, value.ToString(CultureInfo.InvariantCulture)));
-            static string[] TimeValues(int count) => Enumerable.Range(0, count).Select(value => value.ToString("00", CultureInfo.InvariantCulture)).ToArray();
-        }
         static string[] Percentages() => ["0 %", "20 %", "40 %", "60 %", "80 %", "100 %"];
     }
 }

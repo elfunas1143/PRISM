@@ -358,7 +358,7 @@ public sealed class GridRedesignTests : IDisposable
     }
 
     [Fact]
-    public void AnalogClockKeepsTheOptionsOfEachStyleAndUsesLocalTransitions()
+    public void AnalogClockKeepsTheOptionsOfEachStyleAndUsesFixedLocalTransitions()
     {
         var database = new LauncherDatabase(DatabasePath);
         long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
@@ -379,8 +379,9 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal("bca807", (saved with { Style = GridAnalogStyle.Classic }).Colour("face", "ffffff"));
         Assert.False((saved with { Style = GridAnalogStyle.Classic }).Toggle("rim"));
         Assert.Equal((3, 2, 1f), saved.Sky(new DateTime(2026, 12, 16, 0, 20, 0), true));
-        Assert.Equal((0, 3, 0.5f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), true));
-        Assert.Equal((0, 3, 1f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), false));
+        Assert.Equal((0, 3, 0.5f), saved.Sky(new DateTime(2026, 12, 16, 6, 15, 0), true));
+        Assert.Equal((0, 3, 1f), saved.Sky(new DateTime(2026, 12, 16, 6, 15, 0), false));
+        Assert.Equal((2, 1, 1f), saved.Sky(new DateTime(2026, 12, 16, 20, 59, 0), true));
         var reset = saved.ResetStyle();
         Assert.Equal(1260, reset.Choice("night", 1260, 1439));
         Assert.Equal(360, reset.Choice("dawn", 360, 1439));

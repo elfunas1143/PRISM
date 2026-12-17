@@ -11,6 +11,8 @@ public partial class ProfilesScreen
         var style = options.Style;
         int variant = options.Choice("variant", 0, style == PlayTimeStyle.GameBoy ? 4 : 3);
         var defaults = GridPlayTimeFace.Defaults(style, variant);
+        // Options that only change the game's picture appear only when the widget follows one game.
+        bool game = options.Specific;
         string[] levels = [T("Nulo", "None"), T("Bajo", "Low"), T("Medio", "Medium"), T("Alto", "High")];
         string[] imageModes = [T("A color", "Colour"), T("Monocromática", "Monochrome")];
         string clean = T("Limpio", "Clean");
@@ -88,8 +90,9 @@ public partial class ProfilesScreen
                 Toggle("frame", T("Mostrar marco", "Show frame"), rebuild: true);
                 if (options.Enabled("frame"))
                     Toggle("buttons", T("Botones decorativos", "Decorative buttons"));
-                Flag("palette", T("Imagen del videojuego", "Game image"), true,
-                    [T("Colores originales", "Original colours"), T("Paleta de pantalla", "Screen palette")]);
+                if (game)
+                    Flag("palette", T("Imagen del videojuego", "Game image"), true,
+                        [T("Colores originales", "Original colours"), T("Paleta de pantalla", "Screen palette")]);
                 break;
             case PlayTimeStyle.Crt:
                 Options("variant", T("Tipo de carcasa", "Case type"), 0,
@@ -137,7 +140,8 @@ public partial class ProfilesScreen
                 Level("tilt", T("Inclinación tipográfica", "Type slant"));
                 Stars();
                 Toggle("paper", T("Mostrar recortes de papel", "Show paper cutouts"));
-                Level("outline", T("Grosor del contorno de imagen", "Image outline thickness"));
+                if (game)
+                    Level("outline", T("Grosor del contorno de imagen", "Image outline thickness"));
                 ImageMode(imageModes);
                 break;
             case PlayTimeStyle.DarkHour:
@@ -152,7 +156,8 @@ public partial class ProfilesScreen
                     Toggle("bubbles", T("Mostrar burbujas", "Show bubbles"));
                 if (variant == 1)
                     Toggle("moon", T("Mostrar luna", "Show moon"));
-                Level("opacity", T("Opacidad de la imagen", "Image opacity"));
+                if (game)
+                    Level("opacity", T("Opacidad de la imagen", "Image opacity"));
                 break;
             case PlayTimeStyle.Fog:
                 Options("variant", T("Variante", "Variant"), 0,
@@ -229,8 +234,16 @@ public partial class ProfilesScreen
             Hex("main", T("Color principal", "Main colour"), defaults.Main);
             Hex("secondary", T("Color secundario", "Secondary colour"), defaults.Secondary);
         }
-        void ImageMode(string[] values) => Options("image", T("Tratamiento de la imagen", "Image treatment"), 0, values);
-        void ImageFrame() => Options("imageFrame", T("Forma del marco de la imagen", "Image frame shape"), 0,
-            [T("Rectangular", "Rectangle"), T("Circular", "Circle"), T("Ornamental", "Ornamental")]);
+        void ImageMode(string[] values)
+        {
+            if (game)
+                Options("image", T("Tratamiento de la imagen", "Image treatment"), 0, values);
+        }
+        void ImageFrame()
+        {
+            if (game)
+                Options("imageFrame", T("Forma del marco de la imagen", "Image frame shape"), 0,
+                    [T("Rectangular", "Rectangle"), T("Circular", "Circle"), T("Ornamental", "Ornamental")]);
+        }
     }
 }

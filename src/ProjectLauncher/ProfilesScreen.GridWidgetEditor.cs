@@ -403,7 +403,8 @@ public partial class ProfilesScreen
             settings.AddChild(status);
             rows.Add([cancel, apply]);
             var firstKindButton = kindButtons[0];
-            SetFocusRows(firstKindButton, [.. rows]);
+            // No entry control: up and down between the kind cards keep their column.
+            SetFocusRows(null, [.. rows]);
             Preview();
             if (focusName is not null)
             {
@@ -596,9 +597,13 @@ public partial class ProfilesScreen
                 })]);
             Toggle("Title", T("Mostrar título", "Show title"), playTime.ShowTitle, value => playTime with { ShowTitle = value });
             Toggle("PeriodLabel", T("Mostrar periodo", "Show period"), playTime.ShowPeriod, value => playTime with { ShowPeriod = value });
-            Toggle("Name", T("Mostrar nombre del videojuego", "Show game name"), playTime.ShowName, value => playTime with { ShowName = value });
-            Toggle("Image", T("Mostrar imagen del videojuego", "Show game image"), playTime.ShowImage, value => playTime with { ShowImage = value });
-            Toggle("Logo", T("Usar logotipo", "Use logo"), playTime.UseLogo, value => playTime with { UseLogo = value });
+            // Name, image and logo come from the chosen game, so a library-wide counter hides them.
+            if (playTime.Specific)
+            {
+                Toggle("Name", T("Mostrar nombre del videojuego", "Show game name"), playTime.ShowName, value => playTime with { ShowName = value });
+                Toggle("Image", T("Mostrar imagen del videojuego", "Show game image"), playTime.ShowImage, value => playTime with { ShowImage = value });
+                Toggle("Logo", T("Usar logotipo", "Use logo"), playTime.UseLogo, value => playTime with { UseLogo = value });
+            }
 
             AddPlayTimeVisualOptions(() => playTime,
                 (name, label, values, index, change) => rows.Add([StepperRow(card, name, label, null, values, index, change)]),

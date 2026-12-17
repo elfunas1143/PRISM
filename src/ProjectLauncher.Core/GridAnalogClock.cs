@@ -50,15 +50,13 @@ public sealed record GridAnalogClock
     private string? Value(string option) => Options.GetValueOrDefault(Key(option));
     private string Key(string option) => $"{Style}.{option}";
 
-    // Local minutes since midnight. The phase belongs to the most recent transition, even after midnight.
+    // Fixed local schedule in minutes since midnight: sunrise 06:00, day 09:00, sunset 18:00, night 21:00.
+    private static readonly (int At, int Phase)[] SkySchedule = [(360, 0), (540, 1), (1080, 2), (1260, 3)];
+
+    // The phase belongs to the most recent transition, even after midnight.
     public (int Phase, int Previous, float Blend) Sky(DateTime time, bool smooth)
     {
-        (int At, int Phase)[] schedule =
-        [
-            (Choice("dawn", 360, 1439), 0), (Choice("day", 540, 1439), 1),
-            (Choice("sunset", 1080, 1439), 2), (Choice("night", 1260, 1439), 3)
-        ];
-        Array.Sort(schedule, (left, right) => (left.At, left.Phase).CompareTo((right.At, right.Phase)));
+        var schedule = SkySchedule;
         double at = time.TimeOfDay.TotalMinutes;
         int index = Array.FindLastIndex(schedule, item => item.At <= at);
         if (index < 0)
