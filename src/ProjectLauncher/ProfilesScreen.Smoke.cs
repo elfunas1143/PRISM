@@ -1652,8 +1652,18 @@ public partial class ProfilesScreen
                 var choice = FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridWidgetKind{kind}");
                 Require(FindChildrenIn<GridTile>(dialog).Single().Kind == GridTileKind.Widget, "the widget editor shows a live preview");
                 choice.GrabFocus();
+                await Frame();
+                var settingsScroll = InWindow<ScrollContainer>(dialog, "GridWidgetSettingsScroll");
+                float choiceOffset = choice.GetGlobalRect().Position.Y - settingsScroll.GetGlobalRect().Position.Y;
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
+                if (kind == GridWidgetKind.AnalogClock)
+                {
+                    var selected = InWindow<Button>(dialog, "GridWidgetKindAnalogClock");
+                    float offset = selected.GetGlobalRect().Position.Y - settingsScroll.GetGlobalRect().Position.Y;
+                    Require(selected.HasFocus() && Mathf.Abs(offset - choiceOffset) <= 1.5f,
+                        "the widget type stays at the same visible position when the analog options appear");
+                }
                 if (album is not null)
                 {
                     InWindow<Button>(dialog, "GridWidgetMusicChoose").GrabFocus();

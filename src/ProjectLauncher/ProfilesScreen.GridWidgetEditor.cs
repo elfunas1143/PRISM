@@ -199,6 +199,14 @@ public partial class ProfilesScreen
 
         Control Build(string? focusName)
         {
+            int previousScroll = settingsScroll.ScrollVertical;
+            float? previousOffset = null;
+            if (focusName is not null && settings.FindChild(focusName, true, false) is Control previous)
+            {
+                float top = previous.GetGlobalRect().Position.Y - settingsScroll.GetGlobalRect().Position.Y;
+                if (top >= 0 && top + previous.Size.Y <= settingsScroll.Size.Y)
+                    previousOffset = top;
+            }
             foreach (var child in settings.GetChildren())
             {
                 settings.RemoveChild(child);
@@ -403,22 +411,35 @@ public partial class ProfilesScreen
                     .FirstOrDefault(control => control.Name == focusName && control.Visible) ?? firstKindButton;
                 // The rebuilt rows have not been laid out yet. Transfer focus now and scroll after layout.
                 if (_windowLayer.Active == dialog && WindowLayer.CanTakeFocus(target))
-                {
-                    settingsScroll.FollowFocus = false;
-                    target.GrabFocus();
-                    settingsScroll.FollowFocus = true;
-                }
-                Callable.From(() =>
-                {
-                    if (_windowLayer.Active != dialog || !WindowLayer.CanTakeFocus(target))
-                        return;
-                    if (!WindowLayer.CanTakeFocus(dialog.GuiGetFocusOwner()))
-                        target.GrabFocus();
-                    if (target.HasFocus())
-                        settingsScroll.EnsureControlVisible(target);
-                }).CallDeferred();
+                    FocusWithoutScrolling(target);
+                _ = RestoreScroll(target, previousScroll, target.Name == focusName ? previousOffset : null);
             }
             return firstKindButton;
+        }
+
+        void FocusWithoutScrolling(Control target)
+        {
+            settingsScroll.FollowFocus = false;
+            target.GrabFocus();
+            settingsScroll.FollowFocus = true;
+        }
+
+        async Task RestoreScroll(Control target, int previousScroll, float? previousOffset)
+        {
+            // Container minimum sizes and scrollbar bounds settle after the current input event and rebuild.
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            if (_windowLayer.Active != dialog || !WindowLayer.CanTakeFocus(target))
+                return;
+            if (!WindowLayer.CanTakeFocus(dialog.GuiGetFocusOwner()))
+                FocusWithoutScrolling(target);
+            if (!target.HasFocus())
+                return;
+
+            float top = target.GetGlobalRect().Position.Y - settingsScroll.GetGlobalRect().Position.Y + settingsScroll.ScrollVertical;
+            int wanted = previousOffset is float offset ? Mathf.RoundToInt(top - offset) : previousScroll;
+            int firstVisible = Mathf.CeilToInt(top + target.Size.Y - settingsScroll.Size.Y);
+            int lastVisible = Mathf.FloorToInt(top);
+            settingsScroll.ScrollVertical = Math.Min(lastVisible, Math.Max(firstVisible, wanted));
         }
 
         void ClockOptions(VBoxContainer card, List<IEnumerable<Control?>> rows)

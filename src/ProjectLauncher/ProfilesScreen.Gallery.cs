@@ -81,6 +81,73 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-widget-scroll-only"))
+            {
+                Show("");
+                await Settle(5);
+                ShowGridWidgetEditor(profile, null, _gridSurface, [], null, _ => { });
+                var editor = _windowLayer.Active ?? throw new InvalidOperationException("The widget editor did not open.");
+                var scroll = (ScrollContainer)editor.FindChild("GridWidgetSettingsScroll", true, false);
+                Control Find(string name) => (Control)editor.FindChild(name, true, false);
+                float Offset(Control control) => control.GetGlobalRect().Position.Y - scroll.GetGlobalRect().Position.Y;
+
+                async Task<float> FocusRow(string name, int inset)
+                {
+                    await Settle(5);
+                    var control = Find(name);
+                    control.GrabFocus();
+                    scroll.ScrollVertical += Mathf.RoundToInt(Offset(control)) - inset;
+                    await Settle(5);
+                    return Offset(control);
+                }
+
+                void CheckRow(string name, float previous)
+                {
+                    var control = Find(name);
+                    float current = Offset(control);
+                    if (!control.HasFocus() || Mathf.Abs(current - previous) > 1.5f)
+                        throw new InvalidOperationException($"Widget editor selection moved: {name} at {previous:F1} px became {current:F1} px (scroll {scroll.ScrollVertical}).");
+                }
+
+                ((GridStepper)Find("GridClockStyle")).Choose((int)GridClockStyle.Minimal);
+                const string analog = "GridWidgetKindAnalogClock";
+                float firstOffset = await FocusRow(analog, 9);
+                await Shot("antes-de-elegir-reloj-analogico");
+                ((Button)Find(analog)).EmitSignal(BaseButton.SignalName.Pressed);
+                await Shot("despues-de-elegir-reloj-analogico", () => CheckRow(analog, firstOffset));
+
+                const string style = "GridAnalogStyle";
+                float styleOffset = await FocusRow(style, 88);
+                ((GridStepper)Find(style)).Choose((int)GridAnalogStyle.DarkHour);
+                await Settle(5);
+                CheckRow(style, styleOffset);
+
+                const string variant = "GridTheme_variant";
+                float variantOffset = await FocusRow(variant, 140);
+                ((GridStepper)Find(variant)).Choose(1);
+                await Settle(5);
+                CheckRow(variant, variantOffset);
+                if (editor.FindChild("GridTheme_moon", true, false) is null)
+                    throw new InvalidOperationException("The selected clock variant did not expose its dependent option.");
+
+                const string playTime = "GridWidgetKindPlayTime";
+                var playTimeOffset = await FocusRow(playTime, 24);
+                ((Button)Find(playTime)).EmitSignal(BaseButton.SignalName.Pressed);
+                await Settle(5);
+                CheckRow(playTime, playTimeOffset);
+                const string scope = "GridPlayTimeScope";
+                var scopeOffset = await FocusRow(scope, 120);
+                ((GridStepper)Find(scope)).Choose(1);
+                await Settle(5);
+                CheckRow(scope, scopeOffset);
+                if (editor.FindChild("GridPlayTimeChoose", true, false) is null)
+                    throw new InvalidOperationException("The specific scope did not expose the game picker.");
+                GD.Print("Gallery: widget cards, clock style, clock variant and play time scope kept their visible offsets.");
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             async Task CaptureImageBackgrounds()
             {
                 void CheckLayers(bool separatePresentation)
