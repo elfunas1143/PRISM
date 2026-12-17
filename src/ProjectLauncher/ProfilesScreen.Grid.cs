@@ -605,6 +605,22 @@ public partial class ProfilesScreen
             }
         };
         surface.Focused += ShowSelection;
+        // Leaving a random game widget forgets its pick, so coming back and confirming picks again.
+        surface.Focused += focusedSlot =>
+        {
+            foreach (long widgetId in _randomPicks.Keys.ToArray())
+            {
+                if (surface.SlotOfWidget(widgetId) is not int pickSlot || pickSlot == focusedSlot)
+                    continue;
+                _randomPicks.Remove(widgetId);
+                if (surface.TileNode(pickSlot) is { } pickTile)
+                {
+                    pickTile.Lines = [WidgetName(GridWidgetKind.RandomGame), T("Confirma para elegir", "Confirm to pick")];
+                    pickTile.Title = string.Join("\n", pickTile.Lines);
+                    pickTile.Refresh();
+                }
+            }
+        };
 
         // ---- Folders opened inside the grid ----
         GridFolder? expanded = null;
@@ -890,6 +906,9 @@ public partial class ProfilesScreen
                     && _database.Library.ListAll(profile.Id).FirstOrDefault(game => game.Id == last.GameId) is { } lastGame:
                     LaunchFromGrid(lastGame);
                     break;
+                case GridWidgetKind.RandomGame:
+                    ShuffleRandomGame(widget);
+                    break;
                 case GridWidgetKind.App when widget.TargetId("app") is long appId && _database.Apps.Get(appId) is { } app:
                     sounds.Play(GridSounds.Cue.Launch);
                     launchStatus.Text = LaunchExternalApp(app) ?? T($"Se abrió {app.Name}.", $"{app.Name} opened.");
@@ -903,6 +922,61 @@ public partial class ProfilesScreen
                         launchStatus.Text = T("Reproduciendo música.", "Playing music.");
                     }
                     break;
+            }
+        }
+
+        // The random game widget: confirming flicks through the Grid's games until one is picked; confirming again on
+        // the pick plays it (2026-12-16).
+        void ShuffleRandomGame(GridWidget widget)
+        {
+            if (surface.SlotOfWidget(widget.Id) is not int widgetSlot || surface.TileNode(widgetSlot) is not { } tile || tile.Shuffling)
+                return;
+            if (_randomPicks.TryGetValue(widget.Id, out long pickedId) && matching.FirstOrDefault(game => game.Id == pickedId) is { } picked)
+            {
+                LaunchFromGrid(picked);
+                return;
+            }
+            if (matching.Count == 0 || samples)
+            {
+                launchStatus.Text = T("Todavía no hay juegos para elegir.", "There are no games to pick from yet.");
+                return;
+            }
+            var pick = matching[Random.Shared.Next(matching.Count)];
+            // A run of other games before the pick, never the same one twice in a row.
+            var run = new List<GameEntry>();
+            for (int index = 0; index < 16; index++)
+            {
+                var previous = run.Count > 0 ? run[^1] : null;
+                var next = matching[Random.Shared.Next(matching.Count)];
+                if (matching.Count > 1 && next.Id == previous?.Id)
+                    next = matching[(matching.ToList().IndexOf(next) + 1) % matching.Count];
+                run.Add(next);
+            }
+            if (matching.Count > 1 && run[^1].Id == pick.Id)
+                run[^1] = matching.First(game => game.Id != pick.Id);
+            run.Add(pick);
+            _randomPicks.Remove(widget.Id);
+            sounds.Play(GridSounds.Cue.Page);
+            launchStatus.Text = "";
+            tile.Shuffle([.. run.Select(game => game.Title)], WidgetName(widget.Kind), reduce, () =>
+            {
+                if (!IsInstanceValid(tile) || tile.WidgetId != widget.Id)
+                    return;
+                _randomPicks[widget.Id] = pick.Id;
+                tile.Lines = [T("¡Te toca!", "Your pick!"), pick.Title];
+                tile.Title = string.Join("\n", tile.Lines);
+                tile.Refresh();
+                sounds.Play(GridSounds.Cue.Confirm);
+                launchStatus.Text = T($"Te toca {pick.Title}. Confirma otra vez para jugar.", $"It's {pick.Title}. Confirm again to play.");
+            });
+            for (int index = 0; index < run.Count; index++)
+            {
+                int step = index;
+                RequestGameArt(profile!, run[index].Id, RandomGameArt, Mathf.Max(256, (int)tile.Size.X), (texture, _) =>
+                {
+                    if (IsInstanceValid(tile) && tile.WidgetId == widget.Id)
+                        tile.SetShufflePicture(step, texture);
+                });
             }
         }
 

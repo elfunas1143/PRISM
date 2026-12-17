@@ -302,6 +302,10 @@ public partial class ProfilesScreen
         tile.Refresh();
     }
 
+    private static readonly Color RandomGameFill = new("f0a23a");
+    private static readonly Color RandomGameFill2 = new("d9534f");
+    private static readonly ResourceKind[] RandomGameArt = [ResourceKind.Background, ResourceKind.Card, ResourceKind.Screenshot, ResourceKind.FrontCover];
+
     /// <summary>The songs a music widget plays: its album, its song or its playlist, the automatic ones included.</summary>
     private long[] MusicWidgetTracks(GridWidget widget, long profileId) => widget.Target switch
     {
@@ -363,6 +367,26 @@ public partial class ProfilesScreen
                             tile.Picture = texture;
                             tile.Refresh();
                         });
+                break;
+            case GridWidgetKind.RandomGame:
+                // Like the last game: a game's wide artwork with two lines. The one it landed on, or any game as a teaser.
+                tile.Fill = RandomGameFill;
+                tile.Fill2 = RandomGameFill2;
+                tile.Glyph = UniversalIcons.Get("shuffle", 64);
+                var library = _database.Library.ListAll(profile.Id);
+                var shown = _randomPicks.TryGetValue(widget.Id, out long pickId) ? library.FirstOrDefault(game => game.Id == pickId) : null;
+                tile.Lines = shown is not null ? [T("¡Te toca!", "Your pick!"), shown.Title]
+                    : [WidgetName(widget.Kind), library.Count == 0 ? T("Todavía no hay juegos", "No games yet") : T("Confirma para elegir", "Confirm to pick")];
+                tile.Title = string.Join("\n", tile.Lines);
+                shown ??= library.Count > 0 ? library[Random.Shared.Next(library.Count)] : null;
+                if (shown is not null)
+                    RequestGameArt(profile, shown.Id, RandomGameArt, 768, (texture, _) =>
+                    {
+                        if (!Current() || texture is null || tile.Shuffling)
+                            return;
+                        tile.Picture = texture;
+                        tile.Refresh();
+                    });
                 break;
             case GridWidgetKind.App:
                 var app = widget.TargetId("app") is long appId ? _database.Apps.Get(appId) : null;

@@ -109,6 +109,7 @@ public partial class GridTile : Control
         _analog = null;
         _playTime = null;
         _playTimeTimer?.Stop();
+        ResetShuffle();
         if (_glass is not null)
             _glass.Hide();
         SetProcess(false);
@@ -204,6 +205,11 @@ public partial class GridTile : Control
 
     public override void _Process(double delta)
     {
+        if ((Shuffling || _confetti.Count > 0) && !StepShuffle(delta) && _frames.Length < 2 && _clock is null && _analog is null)
+        {
+            SetProcess(false);
+            return;
+        }
         if (RenderingServer.RenderLoopEnabled && (_analog is not null || _clock is not null) && IsVisibleInTree())
         {
             if (_analog?.Tick() == true)

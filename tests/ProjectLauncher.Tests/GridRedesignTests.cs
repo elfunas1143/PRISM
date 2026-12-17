@@ -390,6 +390,21 @@ public sealed class GridRedesignTests : IDisposable
     }
 
     [Fact]
+    public void RandomGameWidgetIsStoredWithTheSizesOfTheLastGame()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
+        var layouts = database.GridLayouts;
+        long widget = layouts.CreateWidget(profile, GridWidgetKind.RandomGame);
+        layouts.ResizeWidget(profile, widget, 2, 2);
+
+        var saved = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile).Single();
+        Assert.Equal((GridWidgetKind.RandomGame, 2, 2, (string?)null), (saved.Kind, saved.Width, saved.Height, saved.Target));
+        Assert.Equal(GridWidget.Sizes(GridWidgetKind.LastGame), GridWidget.Sizes(GridWidgetKind.RandomGame));
+        Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.RandomGame, target: "game:1"));
+    }
+
+    [Fact]
     public void ClockVariantsRemainIndependentAndRetiredOptionsAreDropped()
     {
         var database = new LauncherDatabase(DatabasePath);

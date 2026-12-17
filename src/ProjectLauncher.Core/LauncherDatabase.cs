@@ -771,6 +771,47 @@ public sealed class LauncherDatabase
         """,
         """
         ALTER TABLE grid_widgets ADD COLUMN play_time TEXT CHECK(play_time IS NULL OR kind = 3);
+        """,
+        // 2026-12-16: the random game widget (kind 8). The kind's limit lives in the table, so it is rebuilt with its cells.
+        """
+        CREATE TABLE grid_widgets_v4 (
+            id INTEGER PRIMARY KEY,
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL CHECK(kind BETWEEN 1 AND 8),
+            media TEXT,
+            width INTEGER NOT NULL DEFAULT 1 CHECK(width BETWEEN 1 AND 4),
+            height INTEGER NOT NULL DEFAULT 1 CHECK(height BETWEEN 1 AND 3),
+            target TEXT,
+            clock TEXT,
+            analog_clock TEXT CHECK(analog_clock IS NULL OR kind = 7),
+            play_time TEXT CHECK(play_time IS NULL OR kind = 3),
+            CHECK((kind = 4) = (media IS NOT NULL)),
+            CHECK((kind IN (5, 6)) = (target IS NOT NULL)),
+            CHECK(kind = 1 OR clock IS NULL)
+        );
+        INSERT INTO grid_widgets_v4(id, profile_id, kind, media, width, height, target, clock, analog_clock, play_time)
+            SELECT id, profile_id, kind, media, width, height, target, clock, analog_clock, play_time FROM grid_widgets;
+        CREATE TABLE grid_cells_v6 (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 999999),
+            game_id INTEGER REFERENCES games(id) ON DELETE CASCADE,
+            folder_id INTEGER REFERENCES grid_folders(id) ON DELETE CASCADE,
+            widget_id INTEGER REFERENCES grid_widgets_v4(id) ON DELETE CASCADE,
+            PRIMARY KEY(profile_id, slot),
+            UNIQUE(profile_id, game_id),
+            UNIQUE(profile_id, folder_id),
+            UNIQUE(profile_id, widget_id),
+            CHECK((game_id IS NOT NULL) + (folder_id IS NOT NULL) + (widget_id IS NOT NULL) = 1)
+        );
+        INSERT INTO grid_cells_v6 SELECT profile_id, slot, game_id, folder_id, widget_id FROM grid_cells;
+        DROP TABLE grid_cells;
+        DROP TABLE grid_widgets;
+        ALTER TABLE grid_widgets_v4 RENAME TO grid_widgets;
+        ALTER TABLE grid_cells_v6 RENAME TO grid_cells;
+        CREATE INDEX grid_widgets_profile ON grid_widgets(profile_id);
+        CREATE INDEX grid_cells_game ON grid_cells(game_id);
+        CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
+        CREATE INDEX grid_cells_widget ON grid_cells(widget_id);
         """
     ];
 

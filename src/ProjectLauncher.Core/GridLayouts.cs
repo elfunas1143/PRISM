@@ -12,7 +12,8 @@ public sealed record GridFolder(long Id, string Name, GameFilter? Filter, GridFo
 }
 
 /// <summary>Grid widgets. Application and music widgets are shortcuts: their target names what they open.</summary>
-public enum GridWidgetKind { Clock = 1, LastGame = 2, PlayTime = 3, Image = 4, App = 5, Music = 6, AnalogClock = 7 }
+/// <remarks>RandomGame (2026-12-16) shuffles the artwork of the Grid's games and stops on one at random.</remarks>
+public enum GridWidgetKind { Clock = 1, LastGame = 2, PlayTime = 3, Image = 4, App = 5, Music = 6, AnalogClock = 7, RandomGame = 8 }
 
 /// <summary>
 /// A Grid widget, <paramref name="Width"/> × <paramref name="Height"/> cells. Image widgets show a managed copy of a local
@@ -27,7 +28,7 @@ public sealed record GridWidget(long Id, GridWidgetKind Kind, string? Media, int
     {
         GridWidgetKind.Clock => [(1, 1), (2, 1), (2, 2)],
         GridWidgetKind.AnalogClock => [(1, 1), (2, 2)],
-        GridWidgetKind.LastGame or GridWidgetKind.Music or GridWidgetKind.PlayTime => [(1, 1), (2, 1), (2, 2)],
+        GridWidgetKind.LastGame or GridWidgetKind.RandomGame or GridWidgetKind.Music or GridWidgetKind.PlayTime => [(1, 1), (2, 1), (2, 2)],
         GridWidgetKind.Image => [(1, 1), (2, 1), (2, 2), (3, 2)],
         _ => [(1, 1)]
     };

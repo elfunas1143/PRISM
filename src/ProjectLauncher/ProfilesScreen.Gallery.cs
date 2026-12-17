@@ -656,6 +656,7 @@ public partial class ProfilesScreen
             long app = _database.Apps.Add("Bloc de notas", Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.System), "notepad.exe"));
             long notes = layouts.CreateWidget(profile.Id, GridWidgetKind.App, target: $"app:{app}");
             long last = layouts.CreateWidget(profile.Id, GridWidgetKind.LastGame);
+            long dice = layouts.CreateWidget(profile.Id, GridWidgetKind.RandomGame);
             // The order of the free layout, with two deliberate gaps (null).
             var placed = layouts.Arrange(profile.Id, _database.Library.ListAll(profile.Id)).OfType<GridItem>().ToList();
             GridItem Folder(long id) => placed.Single(item => item.Folder?.Id == id);
@@ -663,13 +664,25 @@ public partial class ProfilesScreen
             GridItem Game(string title) => placed.Single(item => item.Game?.Id == Id(title));
             var loose = placed.Where(item => item.Game is not null).ToList();
             var order = new List<GridItem?> { Widget(clock), Game("Hades"), Game("Hollow Knight"), Folder(souls), Game("Celeste"),
-                Widget(played), Folder(valve), null, Game("Outer Wilds"), Folder(sony), null, Widget(notes), Widget(last) };
+                Widget(played), Folder(valve), null, Game("Outer Wilds"), Folder(sony), null, Widget(notes), Widget(last), Widget(dice) };
             order.AddRange(loose.Where(item => !order.Contains(item)));
             layouts.SavePlaced(profile.Id, order, order.Select((item, index) => (item, index)).Where(pair => pair.item is not null)
                 .Select(pair => (pair.index, pair.index)).ToList());
 
             Show("Hades");
             await Shot("r3-08-folders-widgets");
+            // 2026-12-16: the random game widget right after it lands, with its confetti in the air.
+            Show("", _gridSurface!.SlotOf(tile => tile.Widget && tile.Id == dice));
+            await Settle(10);
+            var diceTile = _gridSurface!.TileNode(_gridSurface.SlotOf(tile => tile.Widget && tile.Id == dice))!;
+            _gridSurface.Activate();
+            for (int frame = 0; frame < 2000 && (diceTile.Shuffling || diceTile.ConfettiCount == 0); frame++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            for (int frame = 0; frame < 8; frame++)
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            using (var confetti = GetViewport().GetTexture().GetImage())
+                confetti.SaveJpg(Path.Combine(output, "r3-08b-random-game.jpg"), 0.9f);
+            GD.Print($"Gallery: the random game widget landed with {diceTile.ConfettiCount} pieces of confetti.");
             int FolderSlot(long id) => _gridSurface!.SlotOf(tile => tile.Folder && tile.Id == id);
             Show("", FolderSlot(souls));
             await Settle(10);

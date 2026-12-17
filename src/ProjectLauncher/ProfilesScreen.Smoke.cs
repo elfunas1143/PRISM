@@ -1651,11 +1651,17 @@ public partial class ProfilesScreen
                 Require(InWindow<Button>(dialog, "GridWidgetKindClock").HasFocus(), "the add-widget editor opens on its first widget");
                 if (kind == GridWidgetKind.Clock)
                 {
-                    InWindow<Button>(dialog, "GridWidgetKindPlayTime").GrabFocus();
+                    // Two columns: Digital | Analog, Last game | Random game, Time played | Image…
+                    InWindow<Button>(dialog, "GridWidgetKindRandomGame").GrabFocus();
                     await Tap(JoyButton.DpadUp);
                     await Frame();
                     Require(InWindow<Button>(dialog, "GridWidgetKindAnalogClock").HasFocus(),
-                        "up from Time played reaches the analog clock above it");
+                        "up from Random game reaches the analog clock above it");
+                    InWindow<Button>(dialog, "GridWidgetKindPlayTime").GrabFocus();
+                    await Tap(JoyButton.DpadUp);
+                    await Frame();
+                    Require(InWindow<Button>(dialog, "GridWidgetKindLastGame").HasFocus(),
+                        "up from Time played reaches Last game above it");
                 }
                 var choice = FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridWidgetKind{kind}");
                 Require(FindChildrenIn<GridTile>(dialog).Single().Kind == GridTileKind.Widget, "the widget editor shows a live preview");
@@ -2014,6 +2020,26 @@ public partial class ProfilesScreen
             Require(music.Target == "music:downloaded", "the music widget can open the automatic downloaded playlist");
             layouts.DeleteWidget(profile.Id, music.Id);
             _database.Music.DeleteAlbum(albumId);
+
+            // 2026-12-16: the random game widget flicks through the games, lands on one with confetti and forgets it
+            // when the selection moves away.
+            await AddWidget(GridWidgetKind.RandomGame);
+            var random = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.RandomGame);
+            await ShowWidget(random.Id);
+            int randomSlot = GridTiles().FocusedSlot ?? -1;
+            var randomTile = GridTiles().TileNode(randomSlot)!;
+            bool still = FreshProfile(profile).Settings.Display.ReduceMotion;
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(still || randomTile.Shuffling, "confirming the random game widget starts flicking through the games");
+            await Until(() => !randomTile.Shuffling, "the random game widget stops on a game");
+            Require(_randomPicks.TryGetValue(random.Id, out long randomPick) && randomTile.Lines[^1] == _database.Library.ListAll(profile.Id).Single(game => game.Id == randomPick).Title
+                && (still || randomTile.ConfettiCount > 0), "the random game widget shows the game it landed on and throws confetti");
+            await Until(() => randomTile.ConfettiCount == 0, "the confetti falls and disappears");
+            GridTiles().FocusSlot(GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game));
+            await Frame();
+            Require(!_randomPicks.ContainsKey(random.Id), "moving away from the random game widget forgets its pick");
+            layouts.DeleteWidget(profile.Id, random.Id);
 
             await AddWidget(GridWidgetKind.PlayTime);
             var playTime = layouts.Widgets(profile.Id).Single(widget => widget.Kind == GridWidgetKind.PlayTime);

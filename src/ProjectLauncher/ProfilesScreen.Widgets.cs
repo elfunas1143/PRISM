@@ -5,6 +5,11 @@ public partial class ProfilesScreen
 {
     private const int WidgetImageLimit = 2048;
     private const int WidgetAnimationPixelBudget = 16 * 1024 * 1024;
+    /// <summary>
+    /// The game each random game widget landed on, kept while that widget stays selected: confirming again plays it,
+    /// and moving away lets the next confirmation pick again (2026-12-16).
+    /// </summary>
+    private readonly Dictionary<long, long> _randomPicks = [];
     private sealed record GridWidgetMedia(Texture2D[] Frames, float[] Delays, bool Transparent = false);
 
     private string WidgetName(GridWidgetKind kind, bool shelf = false) => kind switch
@@ -13,6 +18,7 @@ public partial class ProfilesScreen
         GridWidgetKind.Clock => T("Reloj digital", "Digital clock"),
         GridWidgetKind.AnalogClock => T("Reloj analógico", "Analog clock"),
         GridWidgetKind.LastGame => T("Último juego", "Last game"),
+        GridWidgetKind.RandomGame => T("Juego aleatorio", "Random game"),
         GridWidgetKind.PlayTime => T("Tiempo jugado", "Time played"),
         GridWidgetKind.App => T("Acceso a una aplicación", "Application shortcut"),
         GridWidgetKind.Music => T("Acceso a música", "Music shortcut"),
@@ -30,6 +36,10 @@ public partial class ProfilesScreen
                 var last = _database.Sessions.History(profile.Id, limit: 1, libraryOnly: true).FirstOrDefault();
                 return last is null ? $"{WidgetName(widget.Kind)}\n{T("Todavía no hay partidas", "No sessions yet")}"
                     : $"{WidgetName(widget.Kind)}\n{last.Title}";
+            case GridWidgetKind.RandomGame:
+                return _randomPicks.TryGetValue(widget.Id, out long pickedId)
+                    && _database.Library.ListAll(profile.Id).FirstOrDefault(game => game.Id == pickedId) is { } picked
+                    ? $"{WidgetName(widget.Kind)}\n{picked.Title}" : WidgetName(widget.Kind);
             case GridWidgetKind.PlayTime:
                 var total = TimeSpan.FromTicks(_database.Sessions.ByPlatform(profile.Id).Sum(platform => platform.Observed.Ticks));
                 return $"{WidgetName(widget.Kind)}\n{FormatPlayTime(total)}";
@@ -47,6 +57,7 @@ public partial class ProfilesScreen
     private string WidgetCaption(GridWidget widget) => widget.Kind switch
     {
         GridWidgetKind.LastGame => T("Confirma para volver a jugar", "Confirm to play it again"),
+        GridWidgetKind.RandomGame => T("Confirma para elegir un juego al azar", "Confirm to pick a game at random"),
         GridWidgetKind.PlayTime => T("Confirma para ver las estadísticas", "Confirm to see the statistics"),
         GridWidgetKind.Image => T("Imagen de la cuadrícula", "Grid image"),
         GridWidgetKind.App => T("Confirma para abrir la aplicación", "Confirm to open the application"),

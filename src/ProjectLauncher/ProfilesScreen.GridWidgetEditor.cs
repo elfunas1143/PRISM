@@ -22,7 +22,13 @@ public partial class ProfilesScreen
 
         // Widgets and decorations of community content stay hidden while it is suspended (R0).
         var placeable = PlaceablePackageResources();
-        var kinds = Enum.GetValues<GridWidgetKind>().OrderBy(value => value == GridWidgetKind.AnalogClock ? (int)GridWidgetKind.Clock : (int)value);
+        // Each clock and each game widget beside its sibling.
+        var kinds = Enum.GetValues<GridWidgetKind>().OrderBy(value => value switch
+        {
+            GridWidgetKind.AnalogClock => (int)GridWidgetKind.Clock,
+            GridWidgetKind.RandomGame => (int)GridWidgetKind.LastGame,
+            _ => (int)value
+        });
         var apps = _database.Apps.List();
         // What a music widget can open (2026-12-16): an album, one song or a playlist, the automatic ones included.
         // Group 0 holds the albums, 1 the songs and 2 the playlists.
@@ -792,6 +798,7 @@ public partial class ProfilesScreen
             GridWidgetKind.Clock or GridWidgetKind.AnalogClock => "clock",
             GridWidgetKind.PlayTime => "hourglass",
             GridWidgetKind.LastGame => "play",
+            GridWidgetKind.RandomGame => "shuffle",
             GridWidgetKind.App => "apps",
             GridWidgetKind.Music => "music",
             _ => "image"
@@ -803,6 +810,7 @@ public partial class ProfilesScreen
             GridWidgetKind.AnalogClock => (new Color("48658e"), new Color("304567")),
             GridWidgetKind.PlayTime => (new Color("e9803f"), new Color("e0613a")),
             GridWidgetKind.LastGame => (new Color("6c5ce0"), new Color("4c3cc0")),
+            GridWidgetKind.RandomGame => (RandomGameFill, RandomGameFill2),
             GridWidgetKind.App => (new Color("4b5876"), new Color("27304a")),
             GridWidgetKind.Music => (new Color("d9507f"), new Color("9d3fd0")),
             _ => (GridKit.Accent, GridKit.Accent)
