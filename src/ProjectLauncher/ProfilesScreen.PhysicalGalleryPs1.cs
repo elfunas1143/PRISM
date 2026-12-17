@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks" or "widgets")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks" or "widgets" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -1175,6 +1175,85 @@ public partial class ProfilesScreen
                     (_gridHoldStart ?? throw new InvalidOperationException("The Shelf's edit mode is not available.")).Invoke();
                     Repeat(clockRoom, "ui_accept", 1);
                     Repeat(clockRoom, "ui_accept", 3);
+                    (_interface!.Options ?? throw new InvalidOperationException("The Shelf's options are not available.")).Invoke(null);
+                    await Shot("editor", 2.4);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                // ---- 2026-12-17: the last game and the time played on the Shelf: the stand with the last three cases, the
+                // counters on top of the bookcase, the brass plaques on the base and the newspaper on the wall ----
+                if (set == "widgets")
+                {
+                    prefix = "widgets";
+                    var shelves = _database.Shelves;
+                    // Three sessions of test games, the most recent last: the stand shows them from the most recent.
+                    foreach (var (name, hours, minutes) in new[] { ("ps2-03", 50.0, 95), ("gamecube-02", 26.0, 40), ("switch-04", 2.0, 70) })
+                    {
+                        long session = _database.Sessions.Begin(profile.Id, ids[name], DateTimeOffset.Now.AddHours(-hours));
+                        _database.Sessions.Observe(session, new SessionObservation(DateTimeOffset.Now.AddHours(-hours), DateTimeOffset.Now.AddHours(-hours).AddMinutes(minutes)));
+                        _database.Sessions.Close(session);
+                    }
+                    var placedWidgets = new (GridWidgetKind Kind, ShelfWidgetLook Look, float X, float Y, float Scale)[]
+                    {
+                        (GridWidgetKind.LastGame, new ShelfWidgetLook { LastGame = ShelfLastGameModel.Stand, Count = ShelfWidgetLook.MaxGames }, 0, 0.5f, 0.62f),
+                        (GridWidgetKind.PlayTime, new ShelfWidgetLook { PlayTime = ShelfPlayTimeModel.Counter, Counter = new GridPlayTime { Format = PlayTimeFormat.Minutes } }, 420, 0.5f, 0.7f),
+                        (GridWidgetKind.PlayTime, new ShelfWidgetLook { PlayTime = ShelfPlayTimeModel.Scoreboard }, 620, 0.5f, 0.7f),
+                        (GridWidgetKind.PlayTime, new ShelfWidgetLook { PlayTime = ShelfPlayTimeModel.Screen, Counter = new GridPlayTime { Style = PlayTimeStyle.Synthwave, Period = PlayTimePeriod.Week } }, 820, 0.5f, 0.75f),
+                        (GridWidgetKind.LastGame, new ShelfWidgetLook(), 250, 0.5f, 1f),
+                        (GridWidgetKind.PlayTime, new ShelfWidgetLook { Counter = new GridPlayTime { Period = PlayTimePeriod.Month } }, 700, 0.5f, 1f),
+                        (GridWidgetKind.PlayTime, new ShelfWidgetLook { PlayTime = ShelfPlayTimeModel.Newspaper }, -1000, 0.6f, 1f)
+                    };
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.0);
+                    var added = placedWidgets.Select(entry => shelves.AddStoredDecoration(profile.Id, entry.Kind, null, entry.X, entry.Y, scale: entry.Scale, look: entry.Look)).ToList();
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.0);
+                    foreach (long id in added)
+                    {
+                        var item = shelves.Decorations(profile.Id).Single(entry => entry.Id == id);
+                        if ((_shelfFitDecoration ?? throw new InvalidOperationException("The Shelf's limits are not available.")).Invoke(item) is { } fitted)
+                            shelves.PlaceDecoration(profile.Id, fitted);
+                        var placedItem = shelves.Decorations(profile.Id).Single(entry => entry.Id == id);
+                        GD.Print($"PS1 gallery: {placedItem.Kind} {placedItem.Look?.LastGame}/{placedItem.Look?.PlayTime} {placedItem.Place} at {placedItem.X} mm, {placedItem.Y:0.00}, ×{placedItem.Scale:0.00}.");
+                    }
+                    async Task<Control> Open(ShelfZoom zoom)
+                    {
+                        shelves.SavePreferences(profile.Id, shelves.GetPreferences(profile.Id) with { Zoom = zoom, DayCycle = ShelfDayCycle.Off });
+                        CloseAllWindows();
+                        ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                        await Wait(1.0);
+                        return _interface!.Surface;
+                    }
+                    void Repeat(Control target, string action, int times)
+                    {
+                        for (int step = 0; step < times; step++)
+                            target.EmitSignal(Control.SignalName.GuiInput, new InputEventAction { Action = action, Pressed = true });
+                    }
+                    var room = await Open(ShelfZoom.Normal);
+                    Repeat(room, "ui_up", 14);
+                    Repeat(room, "ui_left", 6);
+                    await Shot("stand", 2.6);
+                    room = await Open(ShelfZoom.Normal);
+                    Repeat(room, "ui_up", 14);
+                    Repeat(room, "ui_right", 8);
+                    await Shot("counters", 2.6);
+                    room = await Open(ShelfZoom.Far);
+                    Repeat(room, "ui_up", 14);
+                    Repeat(room, "ui_left", 8);
+                    await Shot("newspaper", 2.6);
+                    room = await Open(ShelfZoom.Normal);
+                    Repeat(room, "ui_down", 14);
+                    await Shot("plaques", 2.4);
+                    // The editor of the screen counter: from the edit mode on top of the bookcase, Confirm places it and
+                    // Options edits it.
+                    room = await Open(ShelfZoom.Normal);
+                    Repeat(room, "ui_up", 14);
+                    (_gridHoldStart ?? throw new InvalidOperationException("The Shelf's edit mode is not available.")).Invoke();
+                    Repeat(room, "ui_right", 8);
+                    Repeat(room, "ui_accept", 1);
                     (_interface!.Options ?? throw new InvalidOperationException("The Shelf's options are not available.")).Invoke(null);
                     await Shot("editor", 2.4);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");

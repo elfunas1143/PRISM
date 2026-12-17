@@ -847,6 +847,13 @@ public sealed class LauncherDatabase
             FROM shelf_decorations;
         DROP TABLE shelf_decorations;
         ALTER TABLE shelf_decorations_clocks RENAME TO shelf_decorations;
+        """,
+        // 2026-12-17: the last game and the time played have a look (JSON, ShelfWidgetLook): a brass plaque on the base, the
+        // game's case on a stand, counters on top of the bookcase or a newspaper on the wall. Those on the wall go back to
+        // the base as plaques, the only one of their places the existing ones can have.
+        """
+        ALTER TABLE shelf_decorations ADD COLUMN look TEXT CHECK(look IS NULL OR length(look) <= 65536);
+        UPDATE shelf_decorations SET place = 0, x = max(x, 0) WHERE kind IN (2, 3) AND place <> 0;
         """
     ];
 

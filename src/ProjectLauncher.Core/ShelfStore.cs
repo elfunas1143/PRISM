@@ -31,6 +31,76 @@ public enum ShelfDecorationPlace { Base, Wall, Top }
 /// </summary>
 public enum ShelfClockModel { Alarm, Flip, Screen, Desk, Wall }
 
+/// <summary>
+/// The last game on the Shelf (instrucción del usuario, 2026-12-17): engraved on a brass plaque on the base, or its real
+/// case (or the last three) standing on an acrylic stand on top of the bookcase.
+/// </summary>
+public enum ShelfLastGameModel { Plaque, Stand }
+
+/// <summary>
+/// The time played on the Shelf (instrucción del usuario, 2026-12-17): a brass plaque on the base; a mechanical counter, an
+/// LED scoreboard or a screen with any face of the Grid on top of the bookcase; or a framed newspaper on the wall.
+/// </summary>
+public enum ShelfPlayTimeModel { Plaque, Counter, Scoreboard, Screen, Newspaper }
+
+/// <summary>How the last game or the time played shows on the Shelf, and the Grid's time played options it uses.</summary>
+public sealed record ShelfWidgetLook
+{
+    public const int MaxGames = 3;
+
+    public ShelfLastGameModel LastGame { get; init; }
+    /// <summary>How many of the last games the stand shows: 1 or <see cref="MaxGames"/>.</summary>
+    public int Count { get; init; } = 1;
+    public ShelfPlayTimeModel PlayTime { get; init; }
+    /// <summary>The Grid's time played settings: period, format, one game or all, and the style of a screen.</summary>
+    public GridPlayTime Counter { get; init; } = new();
+
+    /// <summary>The only place where the model makes sense.</summary>
+    public ShelfDecorationPlace PlaceFor(GridWidgetKind kind) => kind == GridWidgetKind.LastGame
+        ? LastGame == ShelfLastGameModel.Stand ? ShelfDecorationPlace.Top : ShelfDecorationPlace.Base
+        : PlayTime switch
+        {
+            ShelfPlayTimeModel.Plaque => ShelfDecorationPlace.Base,
+            ShelfPlayTimeModel.Newspaper => ShelfDecorationPlace.Wall,
+            _ => ShelfDecorationPlace.Top
+        };
+
+    /// <summary>The Grid's face as the model shows it: the counter its rolls, the scoreboard its LEDs, the newspaper its page.</summary>
+    public GridPlayTime Face => PlayTime switch
+    {
+        ShelfPlayTimeModel.Counter => Counter with { Style = PlayTimeStyle.Mechanical },
+        ShelfPlayTimeModel.Scoreboard => Counter with { Style = PlayTimeStyle.Led },
+        ShelfPlayTimeModel.Newspaper => Counter with { Style = PlayTimeStyle.Newspaper },
+        _ => Counter
+    };
+
+    internal static ShelfWidgetLook Read(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ShelfWidgetLook>(json)?.Normalized() ?? new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
+    }
+
+    internal ShelfWidgetLook Normalized() => this with
+    {
+        LastGame = Enum.IsDefined(LastGame) ? LastGame : ShelfLastGameModel.Plaque,
+        Count = Count >= MaxGames ? MaxGames : 1,
+        PlayTime = Enum.IsDefined(PlayTime) ? PlayTime : ShelfPlayTimeModel.Plaque,
+        Counter = Counter?.Normalized() ?? new()
+    };
+
+    internal string Json() => JsonSerializer.Serialize(Normalized());
+
+    public bool Equals(ShelfWidgetLook? other) => other is not null && Json() == other.Json();
+
+    public override int GetHashCode() => Json().GetHashCode(StringComparison.Ordinal);
+}
+
 /// <summary>A Shelf clock: its model and the Grid's digital or analogue face settings it shows.</summary>
 public sealed record ShelfClock
 {
@@ -160,8 +230,10 @@ public sealed record ShelfRow(string Key, string Name, UserCollection? Collectio
 /// <param name="Y">Height from 0 (bottom) to 1 (top) of the base, or of the wall for a poster; unused on top of the bookcase.</param>
 /// <param name="Rotation">Degrees in the plane of the base or the wall; on top of the bookcase, the turn of the clock towards the room.</param>
 /// <param name="Clock">A clock's model and face; null for every other decoration.</param>
+/// <param name="Look">How the last game or the time played shows; null for every other decoration.</param>
 public sealed record ShelfDecoration(long Id, GridWidgetKind Kind, string? Media, float X, float Y, float Scale, float Rotation,
-    ShelfDecorationPlace Place = ShelfDecorationPlace.Base, ShelfDecorationFinish Finish = ShelfDecorationFinish.Plain, ShelfClock? Clock = null);
+    ShelfDecorationPlace Place = ShelfDecorationPlace.Base, ShelfDecorationFinish Finish = ShelfDecorationFinish.Plain, ShelfClock? Clock = null,
+    ShelfWidgetLook? Look = null);
 
 public sealed class ShelfStore
 {
@@ -384,7 +456,7 @@ public sealed class ShelfStore
     public IReadOnlyList<ShelfDecoration> Decorations(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT id, kind, media, x, y, scale, rotation, place, finish, clock FROM shelf_decorations WHERE profile_id=$profile ORDER BY id;", connection);
+        using var command = new SqliteCommand("SELECT id, kind, media, x, y, scale, rotation, place, finish, clock, look FROM shelf_decorations WHERE profile_id=$profile ORDER BY id;", connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         var items = new List<ShelfDecoration>();
@@ -392,7 +464,8 @@ public sealed class ShelfStore
             items.Add(new ShelfDecoration(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2),
                 reader.GetFloat(3), reader.GetFloat(4), reader.GetFloat(5), reader.GetFloat(6), (ShelfDecorationPlace)reader.GetInt32(7),
                 Enum.IsDefined((ShelfDecorationFinish)reader.GetInt32(8)) ? (ShelfDecorationFinish)reader.GetInt32(8) : ShelfDecorationFinish.Plain,
-                reader.IsDBNull(9) ? null : ShelfClock.Read(reader.GetString(9))));
+                reader.IsDBNull(9) ? null : ShelfClock.Read(reader.GetString(9)),
+                IsWidget((GridWidgetKind)reader.GetInt32(1)) ? reader.IsDBNull(10) ? new ShelfWidgetLook() : ShelfWidgetLook.Read(reader.GetString(10)) : null));
         return items;
     }
 
@@ -400,9 +473,13 @@ public sealed class ShelfStore
     /// The places where a decoration makes sense (instrucción del usuario, 2026-12-17): a clock only where its model stands
     /// or hangs, an image or a widget on the base or the wall.
     /// </summary>
-    public static IReadOnlyList<ShelfDecorationPlace> Places(GridWidgetKind kind, ShelfClock? clock) => kind == GridWidgetKind.Clock
-        ? [(clock ?? new ShelfClock()).Place]
+    public static IReadOnlyList<ShelfDecorationPlace> Places(GridWidgetKind kind, ShelfClock? clock, ShelfWidgetLook? look = null) =>
+        kind == GridWidgetKind.Clock ? [(clock ?? new ShelfClock()).Place]
+        : IsWidget(kind) ? [(look ?? new ShelfWidgetLook()).PlaceFor(kind)]
         : [ShelfDecorationPlace.Base, ShelfDecorationPlace.Wall];
+
+    /// <summary>The last game and the time played: widgets with a <see cref="ShelfWidgetLook"/>.</summary>
+    public static bool IsWidget(GridWidgetKind kind) => kind is GridWidgetKind.LastGame or GridWidgetKind.PlayTime;
 
     /// <summary>Places a widget, or a copy of a local image or GIF, on the base.</summary>
     public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y) =>
@@ -415,12 +492,15 @@ public sealed class ShelfStore
     /// <remarks>A clock goes where its model makes sense, whatever <paramref name="place"/> says.</remarks>
     public long AddStoredDecoration(long profileId, GridWidgetKind kind, string? media, float x, float y,
         ShelfDecorationFinish finish = ShelfDecorationFinish.Plain, float scale = 1, ShelfDecorationPlace place = ShelfDecorationPlace.Base,
-        ShelfClock? clock = null)
+        ShelfClock? clock = null, ShelfWidgetLook? look = null)
     {
         clock = kind == GridWidgetKind.Clock ? (clock ?? new()).Normalized() : null;
+        look = IsWidget(kind) ? (look ?? new()).Normalized() : null;
         if (clock is not null)
             place = clock.Place;
-        if (!Places(kind, clock).Contains(place))
+        if (look is not null)
+            place = look.PlaceFor(kind);
+        if (!Places(kind, clock, look).Contains(place))
             throw new ArgumentException("Invalid place.", nameof(place));
         if (!Enum.IsDefined(kind) || kind == GridWidgetKind.AnalogClock || (kind == GridWidgetKind.Image) != (media is not null))
             throw new ArgumentException("Invalid decoration.", nameof(kind));
@@ -434,8 +514,8 @@ public sealed class ShelfStore
         if ((long)command.ExecuteScalar()! >= DecorationLimit)
             throw new InvalidOperationException("The base is full.");
         command.CommandText = """
-            INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place, finish, clock)
-            VALUES($profile, $kind, $media, $x, $y, $scale, 0, $place, $finish, $clock) RETURNING id;
+            INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place, finish, clock, look)
+            VALUES($profile, $kind, $media, $x, $y, $scale, 0, $place, $finish, $clock, $look) RETURNING id;
             """;
         command.Parameters.AddWithValue("$kind", (int)kind);
         command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
@@ -445,6 +525,7 @@ public sealed class ShelfStore
         command.Parameters.AddWithValue("$place", (int)place);
         command.Parameters.AddWithValue("$finish", kind == GridWidgetKind.Image ? (int)finish : (int)ShelfDecorationFinish.Plain);
         command.Parameters.AddWithValue("$clock", (object?)clock?.Json() ?? DBNull.Value);
+        command.Parameters.AddWithValue("$look", (object?)look?.Json() ?? DBNull.Value);
         long id = (long)command.ExecuteScalar()!;
         transaction.Commit();
         return id;
@@ -456,7 +537,7 @@ public sealed class ShelfStore
     /// <paramref name="clock"/> (null keeps it); a new model that belongs elsewhere moves it there.
     /// </summary>
     public ShelfDecoration UpdateDecoration(long profileId, long decorationId, string? media, ShelfDecorationFinish finish, float scale,
-        ShelfClock? clock = null)
+        ShelfClock? clock = null, ShelfWidgetLook? look = null)
     {
         if (!Enum.IsDefined(finish))
             throw new ArgumentException("Invalid finish.", nameof(finish));
@@ -466,18 +547,22 @@ public sealed class ShelfStore
             throw new ArgumentException("Only an image decoration has an image.", nameof(media));
         if (clock is not null && current.Kind != GridWidgetKind.Clock)
             throw new ArgumentException("Only a clock has clock settings.", nameof(clock));
+        if (look is not null && !IsWidget(current.Kind))
+            throw new ArgumentException("Only the last game and the time played have a look.", nameof(look));
         RequireStored(media);
         var updated = current with
         {
             Media = media ?? current.Media, Scale = ClampScale(scale),
             Finish = current.Kind == GridWidgetKind.Image ? finish : ShelfDecorationFinish.Plain,
-            Clock = clock?.Normalized() ?? current.Clock
+            Clock = clock?.Normalized() ?? current.Clock,
+            Look = look?.Normalized() ?? current.Look
         };
-        if (updated.Clock is { } changed && changed.Place != current.Place)
-            updated = updated with { Place = changed.Place, X = Math.Max(0, updated.X), Y = 0.5f, Rotation = 0 };
+        var belongs = Places(updated.Kind, updated.Clock, updated.Look)[0];
+        if (current.Kind != GridWidgetKind.Image && belongs != current.Place)
+            updated = updated with { Place = belongs, X = Math.Max(0, updated.X), Y = 0.5f, Rotation = 0 };
         using (var connection = _database.Open())
         using (var command = new SqliteCommand("""
-            UPDATE shelf_decorations SET media=$media, scale=$scale, finish=$finish, clock=$clock, place=$place, x=$x, y=$y, rotation=$rotation
+            UPDATE shelf_decorations SET media=$media, scale=$scale, finish=$finish, clock=$clock, look=$look, place=$place, x=$x, y=$y, rotation=$rotation
             WHERE id=$id AND profile_id=$profile;
             """, connection))
         {
@@ -487,6 +572,7 @@ public sealed class ShelfStore
             command.Parameters.AddWithValue("$scale", updated.Scale);
             command.Parameters.AddWithValue("$finish", (int)updated.Finish);
             command.Parameters.AddWithValue("$clock", (object?)updated.Clock?.Json() ?? DBNull.Value);
+            command.Parameters.AddWithValue("$look", (object?)updated.Look?.Json() ?? DBNull.Value);
             command.Parameters.AddWithValue("$place", (int)updated.Place);
             command.Parameters.AddWithValue("$x", updated.X);
             command.Parameters.AddWithValue("$y", updated.Y);
@@ -513,7 +599,7 @@ public sealed class ShelfStore
     /// <remarks>A clock keeps its place (a place where it makes no sense is refused); its settings are not changed here.</remarks>
     public ShelfDecoration PlaceDecoration(long profileId, ShelfDecoration decoration)
     {
-        if (!Places(decoration.Kind, decoration.Clock).Contains(decoration.Place))
+        if (!Places(decoration.Kind, decoration.Clock, decoration.Look).Contains(decoration.Place))
             throw new ArgumentException("A decoration of this kind does not go there.", nameof(decoration));
         var placed = decoration with
         {

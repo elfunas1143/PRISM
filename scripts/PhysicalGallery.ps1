@@ -19,6 +19,7 @@
     # editpanels: «Editar interfaz» de la XMB y del Librero (dos capturas).
     # wall: pósteres llevados a los límites de la pared, vistos desde el televisor, el librero, los vinilos y la tornamesa con el zoom más lejano (cinco capturas).
     # clocks: los relojes del Librero encima del librero y en la pared, su editor y una lámina grande que se queda dentro de la base (cinco capturas).
+    # widgets: «Último juego» y «Tiempo jugado» del Librero: el expositor con las tres últimas cajas, los contadores, el periódico en la pared, las placas de latón y el editor (cinco capturas).
     # Todos con el arte de prueba de Hades.
     [string]$Set = ''
 )

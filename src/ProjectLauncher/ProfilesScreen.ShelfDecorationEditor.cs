@@ -47,6 +47,9 @@ public partial class ProfilesScreen
         // model makes sense (on top of the bookcase, or on the wall).
         var place = existing?.Place ?? ShelfDecorationPlace.Base;
         var clock = existing?.Clock ?? new ShelfClock();
+        // 2026-12-17: the last game and the time played choose their model (which decides their place) and, for the
+        // time played, the Grid's options. A new one starts as the most striking model.
+        var look = existing?.Look ?? new ShelfWidgetLook { LastGame = ShelfLastGameModel.Stand, PlayTime = ShelfPlayTimeModel.Counter };
         string[] digitalStyles = [T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"),
             T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography"), T("Hora oscura", "Dark Hour"),
             T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel")];
@@ -87,7 +90,8 @@ public partial class ProfilesScreen
                 if (existing is null)
                 {
                     long id = _database.Shelves.AddStoredDecoration(profile.Id, kind, kind == GridWidgetKind.Image ? media : null,
-                        shown.X, shown.Y, finish, shown.Scale, shown.Place, kind == GridWidgetKind.Clock ? clock : null);
+                        shown.X, shown.Y, finish, shown.Scale, shown.Place, kind == GridWidgetKind.Clock ? clock : null,
+                        ShelfStore.IsWidget(kind) ? look : null);
                     // The Shelf takes the new state first; closing then drops the preview.
                     hooks.Placed(id);
                     dialog.Hide();
@@ -95,7 +99,7 @@ public partial class ProfilesScreen
                 else
                 {
                     var saved = _database.Shelves.UpdateDecoration(profile.Id, existing.Id, kind == GridWidgetKind.Image ? media : null, finish,
-                        shown.Scale, kind == GridWidgetKind.Clock ? clock : null);
+                        shown.Scale, kind == GridWidgetKind.Clock ? clock : null, ShelfStore.IsWidget(kind) ? look : null);
                     if (shown.Place != saved.Place || shown.X != saved.X || shown.Y != saved.Y || shown.Rotation != saved.Rotation)
                         saved = _database.Shelves.PlaceDecoration(profile.Id, saved with { Place = shown.Place, X = shown.X, Y = shown.Y, Rotation = shown.Rotation });
                     hooks.Saved(saved);
@@ -165,7 +169,7 @@ public partial class ProfilesScreen
             if (existing is null)
             {
                 var kindCard = Card("ShelfDecorationKindCard");
-                kindCard.AddChild(GridOptionHeading(T("Decoración", "Decoration"), T("Elige qué quieres en la base del librero.", "Choose what you want on the bookcase's base.")));
+                kindCard.AddChild(GridOptionHeading(T("Decoración", "Decoration"), T("Elige qué quieres poner en el librero.", "Choose what you want on the bookcase.")));
                 var grid = new GridContainer { Name = "ShelfDecorationKinds", Columns = 2 };
                 grid.AddThemeConstantOverride("h_separation", 10);
                 grid.AddThemeConstantOverride("v_separation", 10);
@@ -264,8 +268,11 @@ public partial class ProfilesScreen
             if (kind == GridWidgetKind.Clock)
                 ClockOptions(rows);
 
-            // Where it goes: the bookcase's base or the wall.
-            if (kind != GridWidgetKind.Clock)
+            if (ShelfStore.IsWidget(kind))
+                WidgetOptions(rows);
+
+            // Where an image goes: the bookcase's base or the wall.
+            if (kind == GridWidgetKind.Image)
             rows.Add([Stepper(Card("ShelfDecorationPlaceCard"), "ShelfDecorationPlace", T("Lugar", "Place"),
                 place == ShelfDecorationPlace.Wall ? T("Solo donde la pared se ve entera desde el televisor, el librero, los vinilos o la tornamesa.",
                     "Only where the wall shows whole from the television, the bookcase, the records or the turntable.") : null,
@@ -403,6 +410,92 @@ public partial class ProfilesScreen
             }
         }
 
+        void WidgetOptions(List<IEnumerable<Control?>> rows)
+        {
+            var card = Card("ShelfDecorationWidgetCard");
+            if (kind == GridWidgetKind.LastGame)
+            {
+                rows.Add([Stepper(card, "ShelfLastGameModel", T("Modelo", "Model"), look.LastGame == ShelfLastGameModel.Stand
+                        ? T("Su caja real en un expositor encima del librero; Confirmar lo juega e Inspeccionar abre la caja.",
+                            "Its real case on a stand on top of the bookcase; Confirm plays it and Inspect opens the case.")
+                        : T("Su nombre grabado en una placa de latón en la base; Confirmar lo juega.", "Its name engraved on a brass plaque on the base; Confirm plays it."),
+                    [T("Placa de latón", "Brass plaque"), T("Expositor", "Stand")], (int)look.LastGame, index =>
+                    {
+                        look = look with { LastGame = (ShelfLastGameModel)index };
+                        status.Text = "";
+                        Build("ShelfLastGameModel");
+                    })]);
+                if (look.LastGame == ShelfLastGameModel.Stand)
+                    rows.Add([Stepper(card, "ShelfLastGameCount", T("Juegos", "Games"), T("Del más reciente al más antiguo.", "From the most recent to the oldest."),
+                        [T("El último", "The last one"), T("Los 3 últimos", "The last 3")], look.Count == 1 ? 0 : 1, index =>
+                        {
+                            look = look with { Count = index == 0 ? 1 : ShelfWidgetLook.MaxGames };
+                            Preview();
+                        })]);
+                return;
+            }
+            rows.Add([Stepper(card, "ShelfPlayTimeModel", T("Modelo", "Model"), look.PlayTime switch
+                {
+                    ShelfPlayTimeModel.Plaque => T("Grabado en una placa de latón en la base.", "Engraved on a brass plaque on the base."),
+                    ShelfPlayTimeModel.Counter => T("Cifras en rodillos, encima del librero.", "Digits on rollers, on top of the bookcase."),
+                    ShelfPlayTimeModel.Scoreboard => T("Un marcador LED, encima del librero.", "An LED scoreboard, on top of the bookcase."),
+                    ShelfPlayTimeModel.Screen => T("Cualquier estilo de la Cuadrícula en una pantalla, encima del librero.", "Any style of the Grid on a screen, on top of the bookcase."),
+                    _ => T("Un periódico enmarcado, colgado donde la pared se ve entera.", "A framed newspaper, hung where the wall shows whole.")
+                },
+                [T("Placa de latón", "Brass plaque"), T("Contador mecánico", "Mechanical counter"), T("Marcador LED", "LED scoreboard"),
+                    T("Pantalla", "Screen"), T("Periódico enmarcado", "Framed newspaper")], (int)look.PlayTime, index =>
+                {
+                    look = look with { PlayTime = (ShelfPlayTimeModel)index };
+                    status.Text = "";
+                    Build("ShelfPlayTimeModel");
+                })]);
+            var counter = look.Counter;
+            if (look.PlayTime == ShelfPlayTimeModel.Screen)
+            {
+                var styles = Enum.GetValues<PlayTimeStyle>();
+                var style = Stepper(card, "ShelfPlayTimeStyle", T("Estilo", "Style"), null, styles.Select(PlayTimeStyleName).ToArray(),
+                    Array.IndexOf(styles, counter.Style), index => Change(counter with { Style = styles[index] }, "ShelfPlayTimeStyle"));
+                style.Wraps = true;
+                rows.Add([style]);
+            }
+            var periods = Enum.GetValues<PlayTimePeriod>();
+            rows.Add([Stepper(card, "ShelfPlayTimePeriod", T("Periodo", "Period"), null, periods.Select(PlayTimePeriodName).ToArray(),
+                Array.IndexOf(periods, counter.Period), index => Change(counter with { Period = periods[index] }, null))]);
+            rows.Add([Stepper(card, "ShelfPlayTimeFormat", T("Formato", "Format"), null,
+                [T("Horas", "Hours"), T("Minutos", "Minutes"), T("Segundos", "Seconds")], (int)counter.Format,
+                index => Change(counter with { Format = (PlayTimeFormat)index }, null))]);
+            rows.Add([Stepper(card, "ShelfPlayTimeGames", T("Juegos", "Games"), null, [T("Todos", "All"), T("Uno", "One")], counter.Specific ? 1 : 0,
+                index =>
+                {
+                    if (index == 1 && counter.GameId is null && hooks.Game is long selectedGame)
+                        Change(counter with { Specific = true, GameId = selectedGame }, "ShelfPlayTimeGames");
+                    else
+                        Change(counter with { Specific = index == 1 }, "ShelfPlayTimeGames");
+                })]);
+            if (counter.Specific)
+            {
+                games ??= _database.Library.ListAll(profile.Id);
+                var row = new HBoxContainer();
+                row.AddThemeConstantOverride("separation", 16);
+                row.AddChild(GridOptionHeading(T("Juego", "Game"), games.FirstOrDefault(game => game.Id == counter.GameId)?.Title ?? T("Sin seleccionar", "None selected")));
+                var choose = new Button { Name = "ShelfPlayTimeGame", Text = T("Elegir juego…", "Choose game…"), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                choose.Pressed += () => ChoosePlayTimeGame(profile, counter.GameId, choose, id => Change(look.Counter with { GameId = id }, "ShelfPlayTimeGame"),
+                    EditSkin.Shelf);
+                row.AddChild(choose);
+                card.AddChild(row);
+                rows.Add([choose]);
+            }
+
+            void Change(GridPlayTime updated, string? rebuild)
+            {
+                look = look with { Counter = updated };
+                if (rebuild is not null)
+                    Build(rebuild);
+                else
+                    Preview();
+            }
+        }
+
         string Shrunk() => T("Se ha reducido para que quepa entera en su sitio.", "It was made smaller to fit whole in its place.");
 
         // Why a decoration has no place: the wall, or a surface too small even at the smallest size.
@@ -452,11 +545,16 @@ public partial class ProfilesScreen
             var fresh = kind == GridWidgetKind.Image && packageIndex < 0 ? picture?.Media : null;
             if (kind == GridWidgetKind.Clock)
                 place = clock.Place;
+            else if (ShelfStore.IsWidget(kind))
+                place = look.PlaceFor(kind);
+            else if (place == ShelfDecorationPlace.Top)
+                place = ShelfDecorationPlace.Base;
             var item = (existing ?? new ShelfDecoration(0, kind, null, hooks.X, 0.5f, 1, 0)) with
             {
                 Kind = kind, Media = kind == GridWidgetKind.Image ? media : null, Scale = scale, Place = place,
                 Finish = kind == GridWidgetKind.Image ? finish : ShelfDecorationFinish.Plain,
-                Clock = kind == GridWidgetKind.Clock ? clock : null
+                Clock = kind == GridWidgetKind.Clock ? clock : null,
+                Look = ShelfStore.IsWidget(kind) ? look : null
             };
             // From where it was last shown on that surface, or from where it is, to the nearest place inside it (a poster,
             // where the room's views show it whole), smaller if it must.

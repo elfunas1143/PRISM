@@ -255,6 +255,19 @@ public sealed class ShelfTests : IDisposable
         Assert.Equal((ShelfDecorationPlace.Wall, GridAnalogStyle.Retro), (hanging.Place, hanging.Clock?.Analog.Style));
         Assert.Equal(hanging, shelves.Decorations(profile).Single(item => item.Id == alarm));
         Assert.Equal([ShelfDecorationPlace.Wall], ShelfStore.Places(GridWidgetKind.Clock, hanging.Clock));
+
+        // 2026-12-17: the last game and the time played also go only where their model makes sense.
+        long last = shelves.AddStoredDecoration(profile, GridWidgetKind.LastGame, null, 100, 0.5f, place: ShelfDecorationPlace.Wall);
+        Assert.Equal((ShelfDecorationPlace.Base, ShelfLastGameModel.Plaque),
+            (shelves.Decorations(profile).Single(item => item.Id == last).Place, shelves.Decorations(profile).Single(item => item.Id == last).Look?.LastGame));
+        var stand = shelves.UpdateDecoration(profile, last, null, ShelfDecorationFinish.Plain, 1, look: new ShelfWidgetLook { LastGame = ShelfLastGameModel.Stand, Count = 7 });
+        Assert.Equal((ShelfDecorationPlace.Top, ShelfWidgetLook.MaxGames), (stand.Place, stand.Look!.Count));
+        long counter = shelves.AddStoredDecoration(profile, GridWidgetKind.PlayTime, null, 100, 0.5f,
+            look: new ShelfWidgetLook { PlayTime = ShelfPlayTimeModel.Newspaper, Counter = new GridPlayTime { Period = PlayTimePeriod.Week, Format = PlayTimeFormat.Hours } });
+        var paper = shelves.Decorations(profile).Single(item => item.Id == counter);
+        Assert.Equal((ShelfDecorationPlace.Wall, PlayTimeStyle.Newspaper, PlayTimePeriod.Week), (paper.Place, paper.Look!.Face.Style, paper.Look.Counter.Period));
+        Assert.Throws<ArgumentException>(() => shelves.PlaceDecoration(profile, paper with { Place = ShelfDecorationPlace.Base }));
+        Assert.Throws<ArgumentException>(() => shelves.UpdateDecoration(profile, alarm, null, ShelfDecorationFinish.Plain, 1, look: new ShelfWidgetLook()));
     }
 
     [Fact]
@@ -343,7 +356,7 @@ public sealed class ShelfTests : IDisposable
                     CHECK(place = 1 OR x >= 0)
                 );
                 INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 3};
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 4};
                 """, connection);
             command.ExecuteNonQuery();
         }

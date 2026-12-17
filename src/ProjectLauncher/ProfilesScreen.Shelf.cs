@@ -93,6 +93,12 @@ public partial class ProfilesScreen
         // baseCursor is the decoration in view there (-1 when the base has none).
         bool atBase = false;
         int baseCursor = -1;
+        // 2026-12-17: above the top shelf the selection goes up to the pieces standing on the bookcase (clocks, the last
+        // games' stand, the time played counters); topCursor is the one in view, showcasePart the case of the stand.
+        bool atTop = false;
+        int topCursor = -1, showcasePart = 0;
+        // The latest session as RefreshWidgets last saw it: when it changes, the widgets are built again at once.
+        string sessionState = "";
         IReadOnlyList<ShelfDecoration> decorations = [];
         // 2026-12-17: while the decoration editor is open, what it is making shows on the base as it changes (a new one
         // has Id 0), and the camera leaves room for the editor at the left.
@@ -475,6 +481,14 @@ public partial class ProfilesScreen
             lighting.Apply(preferences, display.HighContrast);
             RefreshWidgets();
         };
+        // 2026-12-17: a session that starts or ends shows on the widgets within two seconds, not at the next half minute.
+        var sessionWatch = new Godot.Timer { Name = "ShelfSessionWatch", WaitTime = 2, Autostart = !preview };
+        stage.AddChild(sessionWatch);
+        sessionWatch.Timeout += () =>
+        {
+            if (surface.IsVisibleInTree() && decorations.Any(item => ShelfStore.IsWidget(item.Kind)) && SessionState() != sessionState)
+                RefreshWidgets();
+        };
         // User's instruction (2026-12-14): at the turntable, after a few seconds without the keyboard, the mouse or the
         // controller every card and hint fades out, leaving the record alone; any input brings them back at once.
         if (!preview)
@@ -798,11 +812,22 @@ public partial class ProfilesScreen
                 layout = ShelfLayout.Build(rows, _database.PhysicalFormats.AssignMany(rows.SelectMany(item => item.Games).DistinctBy(game => game.Id).ToArray()));
             }
             decorations = preview ? [] : _database.Shelves.Decorations(profileId);
+            sessionState = preview ? "" : SessionState();
             // 2026-12-17: one that sticks out of the base or the top of the bookcase (placed before the limits, or a shelf
             // that became narrower) goes back inside. The wall's limits depend on the window and are kept when it moves.
+            // One at a time, each against the others as they already stand (two on top of the bookcase never overlap).
             if (!preview)
-                decorations = decorations.Select(item => item.Place != ShelfDecorationPlace.Wall && !Fits(item) && Fit(item) is { } inside
-                    ? _database.Shelves.PlaceDecoration(profileId, inside) : item).ToArray();
+                for (int index = 0; index < decorations.Count; index++)
+                {
+                    var item = decorations[index];
+                    if (item.Place != ShelfDecorationPlace.Wall && !Fits(item) && Fit(item) is { } inside)
+                    {
+                        var placedInside = _database.Shelves.PlaceDecoration(profileId, inside);
+                        decorations = decorations.Select(other => other.Id == placedInside.Id ? placedInside : other).ToArray();
+                    }
+                }
+            if (atTop && (topCursor < 0 || topCursor >= decorations.Count || decorations[topCursor].Place != ShelfDecorationPlace.Top))
+                atTop = false;
             logos = preview ? new Dictionary<string, string>() : _database.Shelves.Logos();
             availability.Clear();
             BuildRoom();
@@ -836,7 +861,7 @@ public partial class ProfilesScreen
                 column = found;
         }
 
-        ShelfSlot? Selected() => !atBase && rows.Count > 0 && column >= 0 && column < layout.Lines[row].Slots.Count ? layout.Lines[row].Slots[column] : null;
+        ShelfSlot? Selected() => !atBase && !atTop && rows.Count > 0 && column >= 0 && column < layout.Lines[row].Slots.Count ? layout.Lines[row].Slots[column] : null;
 
         float Units(float millimetres) => millimetres * ShelfMm;
         float Pitch() => Units(layout.RowHeight) + ShelfBoard;
@@ -927,7 +952,8 @@ public partial class ProfilesScreen
                 bool poster = item.Place == ShelfDecorationPlace.Wall;
                 // A desk clock stands on the bookcase's cornice, near its front, turned towards the room by its rotation.
                 bool standing = item.Place == ShelfDecorationPlace.Top;
-                bool selected = draft is not null ? index == drafted : mode == ShelfMode.Decorate ? index == decoration : atBase && index == baseCursor && !inRecords;
+                bool selected = draft is not null ? index == drafted : mode == ShelfMode.Decorate ? index == decoration
+                    : (atBase && index == baseCursor || atTop && index == topCursor) && !inRecords;
                 // The decoration being placed stands a little off the base, as a lifted game; putting it down presses it on.
                 bool lifted = draft is null && mode == ShelfMode.Decorate && index == decoration;
                 var holder = new Node3D
@@ -937,7 +963,7 @@ public partial class ProfilesScreen
                         ? new Vector3(WallCentre(item).X, WallCentre(item).Y, wallZ + index * 0.002f + (lifted ? 0.12f : 0))
                         : standing
                         ? new Vector3(Math.Clamp(Units(item.X), 0, Width()), StandHeight() + (lifted ? 0.35f : 0),
-                            Depth() / 2 + 0.15f - ShelfClockSize(item.Clock?.Model ?? ShelfClockModel.Alarm).Z * item.Scale / 2)
+                            Depth() / 2 + 0.15f - ShelfObjectSize(item.Kind, item.Clock, item.Look).Z * item.Scale / 2)
                         : new Vector3(Math.Min(Units(item.X), Width()), 0.3f + item.Y * (ShelfBaseHeight - 0.6f), z + index * 0.002f + (lifted ? 0.12f : 0)),
                     RotationDegrees = standing ? new Vector3(0, item.Rotation, 0) : new Vector3(0, 0, -item.Rotation),
                     Scale = Vector3.One * item.Scale * (poster ? 2f : 1f)
@@ -958,15 +984,24 @@ public partial class ProfilesScreen
                 }
                 else if (item.Kind != GridWidgetKind.Image)
                 {
-                    if (selected)
-                        ShelfPlate(holder, "ShelfDecorationFocus", new Vector2(3.05f, 1.35f), -0.001f, display.HighContrast ? Colors.Yellow : new Color("f3ae65"));
-                    ShelfPlate(holder, "ShelfDecorationPlate", new Vector2(2.8f, 1.1f), 0, display.HighContrast ? Colors.Black : new Color(0.08f, 0.08f, 0.1f));
-                    holder.AddChild(new Label3D
+                    // 2026-12-17: the last game and the time played are pieces of the room (ProfilesScreen.ShelfWidgets.cs).
+                    var look = item.Look ?? new ShelfWidgetLook();
+                    var focusColour = display.HighContrast ? Colors.Yellow : new Color("f3ae65");
+                    var size = ShelfObjectSize(item.Kind, item.Clock, look);
+                    if (item.Kind == GridWidgetKind.LastGame && look.LastGame == ShelfLastGameModel.Stand)
+                        AddShelfShowcase(holder, profile!, Showcase(look.Count), look.Count,
+                            selected && draft is null && mode == ShelfMode.Browse ? Math.Clamp(showcasePart, 0, look.Count - 1) : -1, focusColour, display.HighContrast);
+                    else if (item.Kind == GridWidgetKind.PlayTime && look.PlayTime != ShelfPlayTimeModel.Plaque)
+                        AddShelfPlayTime(holder, profile!, look, item.Scale * (poster ? 2f : 1f), reduceMotion, display.HighContrast, frameColour, () => InView(holder));
+                    else
+                        AddShelfPlaque(holder, WidgetName(item.Kind, shelf: true), PlaqueText(item), display.HighContrast);
+                    if (selected && !(item.Kind == GridWidgetKind.LastGame && look.LastGame == ShelfLastGameModel.Stand && draft is null && mode == ShelfMode.Browse))
                     {
-                        Name = "ShelfDecorationText", Text = WidgetText(profile!, new GridWidget(item.Id, item.Kind, null)), FontSize = 40, PixelSize = 0.006f,
-                        Position = new Vector3(0, 0, 0.003f), Modulate = Colors.White, Width = 2.6f / 0.006f,
-                        AutowrapMode = TextServer.AutowrapMode.WordSmart
-                    });
+                        if (standing || poster)
+                            AddShelfObjectFocus(holder, size, standing, focusColour);
+                        else
+                            ShelfPlate(holder, "ShelfDecorationFocus", new Vector2(size.X, size.Y) + Vector2.One * 0.3f, -0.001f, focusColour);
+                    }
                 }
                 if (item.Id == pressed && !reduceMotion)
                     PressShelfDecoration(holder);
@@ -1002,14 +1037,67 @@ public partial class ProfilesScreen
             return false;
         }
 
+        // The text of a plaque: the last game's title, or the time played as the decoration's options count it.
+        string PlaqueText(ShelfDecoration item)
+        {
+            if (item.Kind == GridWidgetKind.PlayTime && item.Look is { } look)
+            {
+                var options = look.Counter;
+                string time = FormatPlayTime(_database.Sessions.ObservedPlayTime(profileId, options, DateTimeOffset.Now, TimeZoneInfo.Local));
+                return options.Period == PlayTimePeriod.Total ? time : $"{time}\n{PlayTimePeriodName(options.Period)}";
+            }
+            // The heading already says what it is: the plaque engraves the title alone.
+            return item.Kind == GridWidgetKind.LastGame
+                ? Showcase(1) is [var last, ..] ? last.Game.Title : T("Todavía no hay partidas", "No sessions yet")
+                : WidgetText(profile!, new GridWidget(item.Id, item.Kind, null));
+        }
+
+        // The last games for the stand, with when they were played and for how long.
+        IReadOnlyList<ShelfShowcaseGame> Showcase(int count)
+        {
+            var games = _database.Library.ListAll(profileId).ToDictionary(game => game.Id);
+            var recent = _database.Sessions.History(profileId, limit: 40, libraryOnly: true)
+                .Select(session => session.GameId).Distinct().Where(games.ContainsKey).Take(count).Select(id => games[id]).ToArray();
+            var assigned = _database.PhysicalFormats.AssignMany(recent);
+            return recent.Select(game =>
+            {
+                var stats = _database.Sessions.Get(profileId, game.Id);
+                return new ShelfShowcaseGame(game, assigned[game.Id], stats.LastLaunched is { } last ? TimeAgo(last) : "",
+                    stats.Observed > TimeSpan.Zero ? T($"{FormatPlayTime(stats.Observed)} en total", $"{FormatPlayTime(stats.Observed)} in total") : "");
+            }).ToArray();
+        }
+
+        // The games of the stand in view: the one the selection is on, from the most recent.
+        GameEntry? ShowcaseGame(ShelfDecoration item) =>
+            item.Kind == GridWidgetKind.LastGame && item.Look is { LastGame: ShelfLastGameModel.Stand } look
+            && Showcase(look.Count) is { Count: > 0 } games ? games[Math.Clamp(showcasePart, 0, games.Count - 1)].Game : null;
+
+        // 2026-12-17: the widgets change as soon as a session ends; the 30-second timer still keeps "hace X" and the
+        // plaques' time current.
         void RefreshWidgets()
         {
-            foreach (var item in decorations.Where(item => item.Kind != GridWidgetKind.Image))
+            string state = SessionState();
+            if (state != sessionState)
+            {
+                sessionState = state;
+                if (decorations.Any(item => ShelfStore.IsWidget(item.Kind)))
+                {
+                    BuildDecorations();
+                    if (atBase || atTop)
+                        Render();
+                }
+                return;
+            }
+            foreach (var item in decorations.Where(item => ShelfStore.IsWidget(item.Kind)))
             {
                 if (decor.GetNodeOrNull<Label3D>($"ShelfDecoration{item.Id}/ShelfDecorationText") is { } text)
-                    text.Text = WidgetText(profile!, new GridWidget(item.Id, item.Kind, null));
+                    text.Text = PlaqueText(item);
             }
         }
+
+        // The latest session and whether it is still open: when it changes, a game started or ended.
+        string SessionState() => _database.Sessions.History(profileId, limit: 1) is [var last, ..]
+            ? $"{last.GameId}:{last.LaunchedAt.ToUnixTimeSeconds()}:{last.Duration?.TotalSeconds}:{_gameRunning}" : $"none:{_gameRunning}";
 
         void Render()
         {
@@ -1261,6 +1349,13 @@ public partial class ProfilesScreen
             }
             if (rows.Count == 0)
                 return new Vector2((Walls().Left + Walls().Right) / 2, Top() / 2);
+            if (atTop)
+            {
+                // The top of the bookcase, with the piece in view in the middle and the top shelf below it.
+                if (topCursor >= 0 && topCursor < decorations.Count && decor.GetNodeOrNull<Node3D>($"ShelfDecoration{decorations[topCursor].Id}") is { } piece)
+                    return new Vector2(piece.Position.X, StandHeight() + Standing(decorations[topCursor]).Y / 2);
+                return new Vector2(Width() / 2, StandHeight());
+            }
             if (atBase)
             {
                 // The base fills the lower part of the view, with its decoration in the middle.
@@ -1298,7 +1393,7 @@ public partial class ProfilesScreen
         Vector2 Turned(ShelfDecoration item, GridWidgetMedia? media)
         {
             var extent = ShelfDecorationExtent(item.Kind, media ?? DecorationMedia(item.Media, profile?.Settings.Display.ReduceMotion ?? true), item.Finish,
-                item.Clock) * item.Scale;
+                item.Clock, item.Look) * item.Scale;
             float angle = Mathf.DegToRad(item.Rotation);
             float cos = Math.Abs(MathF.Cos(angle)), sin = Math.Abs(MathF.Sin(angle));
             return new Vector2(extent.X * cos + extent.Y * sin, extent.X * sin + extent.Y * cos);
@@ -1317,14 +1412,14 @@ public partial class ProfilesScreen
         // How wide a standing clock is seen from the room, turned towards it, and how tall.
         Vector2 Standing(ShelfDecoration item)
         {
-            var size = ShelfClockSize(item.Clock?.Model ?? ShelfClockModel.Alarm) * item.Scale;
+            var size = ShelfObjectSize(item.Kind, item.Clock, item.Look) * item.Scale;
             float angle = Mathf.DegToRad(item.Rotation);
             return new Vector2(size.X * Math.Abs(MathF.Cos(angle)) + size.Z * Math.Abs(MathF.Sin(angle)), size.Y);
         }
 
         float StandRoom() => Ceiling() - StandHeight() - 0.6f;
 
-        // The other clocks on top of the bookcase: two never stand one inside the other.
+        // The other pieces on top of the bookcase: two never stand one inside the other.
         IEnumerable<(float X, float Width)> StandingBeside(ShelfDecoration item) => decorations
             .Where(other => other.Id != item.Id && other.Place == ShelfDecorationPlace.Top)
             .Select(other => (Units(other.X), Standing(other).X));
@@ -1602,6 +1697,16 @@ public partial class ProfilesScreen
             }
             playButton.Text = T("Jugar", "Play");
             inspectButton.Text = T("Inspeccionar caja", "Inspect box");
+            if (atTop && rows.Count > 0 && topCursor >= 0 && topCursor < decorations.Count)
+            {
+                RenderPiecePanel(decorations[topCursor], TopOrder());
+                return;
+            }
+            if (atBase && rows.Count > 0 && baseCursor >= 0 && baseCursor < decorations.Count && ShelfStore.IsWidget(decorations[baseCursor].Kind) && mode == ShelfMode.Browse)
+            {
+                RenderPiecePanel(decorations[baseCursor], BaseOrder());
+                return;
+            }
             if (atBase && rows.Count > 0)
             {
                 // The base: its decoration in view, without the game's actions.
@@ -2252,6 +2357,29 @@ public partial class ProfilesScreen
                 return;
             }
             bool canEnter = !preview && mode == ShelfMode.Browse && step > 0;
+            if (atTop)
+            {
+                // Along the top of the bookcase; on the stand, from one case to the next first.
+                if (mode == ShelfMode.Browse && topCursor >= 0 && topCursor < decorations.Count
+                    && decorations[topCursor].Look is { LastGame: ShelfLastGameModel.Stand } look && decorations[topCursor].Kind == GridWidgetKind.LastGame
+                    && showcasePart + step >= 0 && showcasePart + step < Math.Min(look.Count, Showcase(look.Count).Count))
+                {
+                    showcasePart += step;
+                    BuildDecorations();
+                    Render();
+                    return;
+                }
+                var tops = TopOrder();
+                int next = tops.IndexOf(topCursor) + step;
+                if (next >= 0 && next < tops.Count)
+                {
+                    topCursor = tops[next];
+                    showcasePart = step < 0 && decorations[topCursor].Look is { } entered ? Math.Max(0, entered.Count - 1) : 0;
+                    BuildDecorations();
+                    Render();
+                }
+                return;
+            }
             if (atBase)
             {
                 // Along the base, from one decoration to the next by their place; past the last one, the cabinet.
@@ -2344,6 +2472,27 @@ public partial class ProfilesScreen
                     BuildDecorations();
                     Render();
                 }
+                return;
+            }
+            if (atTop)
+            {
+                if (step > 0)
+                {
+                    atTop = false;
+                    BuildDecorations();
+                    Render();
+                }
+                return;
+            }
+            // Up from the top shelf: the pieces standing on the bookcase, when there are any.
+            if (step < 0 && row == 0 && mode is ShelfMode.Browse or ShelfMode.Edit && TopOrder() is { Count: > 0 } standing)
+            {
+                float from = Selected()?.Center is float centre ? Units(centre) : Width() / 2;
+                topCursor = standing.MinBy(index => Math.Abs(Units(decorations[index].X) - from));
+                showcasePart = 0;
+                atTop = true;
+                BuildDecorations();
+                Render();
                 return;
             }
             // Down from the lowest shelf: the base and its decorations (not while a shelf is moved).
@@ -2441,13 +2590,13 @@ public partial class ProfilesScreen
                     int index = layout.SlotAt(line, point.X / ShelfMm);
                     if (index < 0 || point.Y > rest + Units(layout.Lines[line].Slots[index].Height))
                         continue;
-                    if (line == row && index == column && !atBase)
+                    if (line == row && index == column && !atBase && !atTop)
                         Play();
                     else
                     {
-                        if (atBase)
+                        if (atBase || atTop)
                         {
-                            atBase = false;
+                            atBase = atTop = false;
                             BuildDecorations();
                         }
                         row = line;
@@ -2480,6 +2629,8 @@ public partial class ProfilesScreen
                 Render();
                 return;
             }
+            if ((atTop || atBase) && UsePiece())
+                return;
             if (preview || samples || launchStatus is null || mode != ShelfMode.Browse || Selected() is not { } slot)
                 return;
             // R5: the room fades to black as the game starts; the fade never delays the launch.
@@ -2508,6 +2659,16 @@ public partial class ProfilesScreen
                 // During playback any album can be inspected, and the turntable inspects the current sleeve.
                 if ((records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
                     ShowVinylInspection(profile!, album, surface);
+                return;
+            }
+            if (atTop && !preview && !samples && mode == ShelfMode.Browse && topCursor >= 0 && topCursor < decorations.Count
+                && ShowcaseGame(decorations[topCursor]) is { } shown)
+            {
+                ShowInspection(profile!, shown, surface, closed: () =>
+                {
+                    if (IsInstanceValid(surface) && surface.IsInsideTree())
+                        surface.GrabFocus();
+                });
                 return;
             }
             if (preview || samples || mode != ShelfMode.Browse || Selected() is not { } slot)
@@ -2585,10 +2746,13 @@ public partial class ProfilesScreen
                 pressed = decorations[decoration].Id;
             if (mode == ShelfMode.Decorate && editReturn)
             {
-                // Back to the edit mode, at the base on the decoration just placed.
+                // Back to the edit mode, where the decoration just placed is: on top of the bookcase or at the base.
                 editReturn = false;
                 mode = ShelfMode.Edit;
-                atBase = true;
+                bool onTop = decoration >= 0 && decoration < decorations.Count && decorations[decoration].Place == ShelfDecorationPlace.Top;
+                atTop = onTop;
+                atBase = !onTop;
+                topCursor = onTop ? decoration : -1;
                 baseCursor = decoration >= 0 && decoration < decorations.Count && decorations[decoration].Place == ShelfDecorationPlace.Base ? decoration
                     : BaseOrder() is [var firstOnBase, ..] ? firstOnBase : -1;
                 decoration = -1;
@@ -2618,7 +2782,7 @@ public partial class ProfilesScreen
             atTelevision = false;
             // Moving a shelf happens among the shelves, not at the base.
             if (next == ShelfMode.MoveShelf)
-                atBase = false;
+                atBase = atTop = false;
             if (next == ShelfMode.Decorate)
                 decoration = decorations.Count == 0 ? -1 : 0;
             BuildDecorations();
@@ -2644,14 +2808,15 @@ public partial class ProfilesScreen
         {
             if (liftedFrom >= 0)
                 liftedFrom = -1;
-            else if (atBase)
+            else if (atBase || atTop)
             {
-                if (baseCursor < 0 || baseCursor >= decorations.Count)
+                int spot = atTop ? topCursor : baseCursor;
+                if (spot < 0 || spot >= decorations.Count)
                     return;
                 editReturn = true;
                 mode = ShelfMode.Decorate;
-                decoration = baseCursor;
-                atBase = false;
+                decoration = spot;
+                atBase = atTop = false;
                 BuildDecorations();
             }
             else if (Selected() is not null)
@@ -2669,16 +2834,16 @@ public partial class ProfilesScreen
                 {
                     editReturn = true;
                     liftedFrom = -1;
-                    int first = atBase && baseCursor >= 0 ? baseCursor : BaseOrder() is [var onBase, ..] ? onBase : 0;
+                    int first = atBase && baseCursor >= 0 ? baseCursor : atTop && topCursor >= 0 ? topCursor : BaseOrder() is [var onBase, ..] ? onBase : 0;
                     StartMode(ShelfMode.Decorate);
-                    atBase = false;
+                    atBase = atTop = false;
                     decoration = first;
                     BuildDecorations();
                     Render();
                 }));
-            if (atBase && baseCursor >= 0 && baseCursor < decorations.Count)
+            if ((atBase ? baseCursor : atTop ? topCursor : -1) is int spot && spot >= 0 && spot < decorations.Count)
             {
-                var chosen = decorations[baseCursor];
+                var chosen = decorations[spot];
                 entries.Add((T("Cambiar imagen, acabado y tamaño", "Change image, finish and size"), () =>
                 {
                     liftedFrom = -1;
@@ -2708,6 +2873,75 @@ public partial class ProfilesScreen
 
         // The decorations of the base by their place, left to right.
         // Posters on the wall are not on the base: the base goes only through its own decorations.
+        List<int> TopOrder() => Enumerable.Range(0, decorations.Count).Where(index => decorations[index].Place == ShelfDecorationPlace.Top)
+            .OrderBy(index => decorations[index].X).ThenBy(index => index).ToList();
+
+        // The panel of a piece the selection is on: what it shows, and what Confirm and Inspect do with it.
+        void RenderPiecePanel(ShelfDecoration item, List<int> order)
+        {
+            int at = Math.Max(0, order.IndexOf(decorations.ToList().FindIndex(other => other.Id == item.Id)));
+            title.Text = WidgetName(item.Kind, shelf: true);
+            platformLabel.Text = $"{(item.Place == ShelfDecorationPlace.Top ? T("Encima del librero", "On top of the bookcase") : T("Base del librero", "Bookcase base"))} · {at + 1}/{order.Count}";
+            facts.Text = "";
+            playButton.Visible = inspectButton.Visible = false;
+            videosButton.Visible = false;
+            var look = item.Look ?? new ShelfWidgetLook();
+            if (item.Kind == GridWidgetKind.LastGame)
+            {
+                var games = Showcase(look.LastGame == ShelfLastGameModel.Stand ? look.Count : 1);
+                if (games.Count > 0)
+                {
+                    var shown = games[look.LastGame == ShelfLastGameModel.Stand ? Math.Clamp(showcasePart, 0, games.Count - 1) : 0];
+                    title.Text = shown.Game.Title;
+                    platformLabel.Text = $"{WidgetName(item.Kind, shelf: true)} · {shown.Game.Platform}";
+                    facts.Text = string.Join("\n", new[] { shown.Ago, shown.Played }.Where(text => text.Length > 0));
+                    playButton.Text = T("Jugar", "Play");
+                    playButton.Visible = true;
+                    playButton.Disabled = false;
+                    inspectButton.Text = T("Inspeccionar caja", "Inspect box");
+                    inspectButton.Visible = true;
+                    inspectButton.Disabled = false;
+                }
+                else
+                    facts.Text = T("Todavía no hay partidas.", "No sessions yet.");
+            }
+            else if (item.Kind == GridWidgetKind.PlayTime)
+            {
+                facts.Text = PlaqueText(item);
+                playButton.Text = T("Ver estadísticas", "View statistics");
+                playButton.Visible = true;
+                playButton.Disabled = false;
+            }
+            else
+                facts.Text = mode == ShelfMode.Edit ? "" : T("Las decoraciones se colocan desde el modo edición.", "Decorations are placed from edit mode.");
+            actions.Visible = mode == ShelfMode.Browse && (playButton.Visible || inspectButton.Visible);
+            panel.ResetSize();
+            panel.Position = new Vector2(Math.Max(8, stage.Size.X - panel.Size.X - 24), 24);
+            panel.Visible = !watching;
+        }
+
+        // Confirm on a piece: the last game plays, the time played opens the statistics. False when it does nothing.
+        bool UsePiece()
+        {
+            int index = atTop ? topCursor : atBase ? baseCursor : -1;
+            if (preview || samples || mode != ShelfMode.Browse || index < 0 || index >= decorations.Count || launchStatus is null)
+                return false;
+            var item = decorations[index];
+            if (item.Kind == GridWidgetKind.PlayTime)
+            {
+                ShowStatistics(profile!);
+                return true;
+            }
+            if (item.Kind != GridWidgetKind.LastGame)
+                return false;
+            var look = item.Look ?? new ShelfWidgetLook();
+            var games = Showcase(look.LastGame == ShelfLastGameModel.Stand ? look.Count : 1);
+            if (games.Count == 0)
+                return true;
+            PlayGame(profile!, games[look.LastGame == ShelfLastGameModel.Stand ? Math.Clamp(showcasePart, 0, games.Count - 1) : 0].Game, surface, launchStatus, Render);
+            return true;
+        }
+
         List<int> BaseOrder() => Enumerable.Range(0, decorations.Count).Where(index => decorations[index].Place == ShelfDecorationPlace.Base)
             .OrderBy(index => decorations[index].X).ThenBy(index => index).ToList();
 
@@ -2737,7 +2971,7 @@ public partial class ProfilesScreen
             ShelfDecoration? changed = null;
             // A clock keeps its face upright; one on top of the bookcase turns towards the room instead, up to 45° each way,
             // and has no height to change.
-            bool clockItem = item.Kind == GridWidgetKind.Clock, onTop = item.Place == ShelfDecorationPlace.Top;
+            bool onTop = item.Place == ShelfDecorationPlace.Top, clockItem = item.Kind == GridWidgetKind.Clock || onTop;
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
                 changed = item with { X = item.X - 20 };
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))

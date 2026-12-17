@@ -6209,6 +6209,70 @@ public partial class ProfilesScreen
             await CloseReturned("Decoration", "placing a poster returns to the panel");
             _database.Shelves.DeleteDecoration(profile.Id, poster.Id);
 
+            // 2026-12-17: the last game stands on top of the bookcase as its real case, and the time played as a counter,
+            // a scoreboard, a screen, a framed newspaper on the wall or a brass plaque on the base.
+            await EditAction("Decoration", "ShelfEditAddDecoration");
+            add = Dialog("ShelfDecorationEditor");
+            FindChildrenIn<Button>(add).Single(button => button.Name == "ShelfDecorationKindLastGame").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(FindChildrenIn<Node3D>(Node("ShelfDecoration0")).Any(node => node.Name == "ShelfShowcaseBase") && Node("ShelfDecoration0").Position.Y > 5
+                && !FindChildrenIn<GridStepper>(add).Any(stepper => stepper.Name == "ShelfDecorationPlace"),
+                "the last game starts as a stand on top of the bookcase");
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfLastGameCount").Choose(1);
+            await Frame();
+            await Apply(add);
+            var stand = _database.Shelves.Decorations(profile.Id).Single();
+            Require(stand is { Kind: GridWidgetKind.LastGame, Place: ShelfDecorationPlace.Top, Look: { LastGame: ShelfLastGameModel.Stand, Count: 3 } }
+                && _shelfFitDecoration?.Invoke(stand) == stand, "the stand of the last three games stands whole on top of the bookcase");
+            await Tap((JoyButton)_controls.Back);
+            await CloseReturned("Decoration", "placing the stand returns to the panel");
+            await EditAction("Decoration", "ShelfEditAddDecoration");
+            add = Dialog("ShelfDecorationEditor");
+            FindChildrenIn<Button>(add).Single(button => button.Name == "ShelfDecorationKindPlayTime").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(FindChildrenIn<MeshInstance3D>(Node("ShelfDecoration0")).Any(node => node.Name == "ShelfPlayTimeWindow") && Node("ShelfDecoration0").Position.Y > 5
+                && FindChildrenIn<GridStepper>(add).Any(stepper => stepper.Name == "ShelfPlayTimePeriod"),
+                "the time played starts as a mechanical counter with the Grid's options");
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfPlayTimeModel").Choose(4);
+            await Frame();
+            Require(Node("ShelfDecoration0").Position.Y > 9, "the framed newspaper hangs on the wall");
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfPlayTimeModel").Choose(0);
+            await Frame();
+            Require(Node("ShelfDecoration0").Position.Y < 3.4f && FindChildrenIn<MeshInstance3D>(Node("ShelfDecoration0")).Any(node => node.Name == "ShelfPlaque"),
+                "the brass plaque is screwed on the base");
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfPlayTimeModel").Choose(3);
+            await Frame();
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfPlayTimeStyle").Choose((int)PlayTimeStyle.Crt);
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfPlayTimePeriod").Choose((int)PlayTimePeriod.Week);
+            await Frame();
+            await Apply(add);
+            var counter = _database.Shelves.Decorations(profile.Id).Single(item => item.Kind == GridWidgetKind.PlayTime);
+            Require(counter is { Place: ShelfDecorationPlace.Top, Look: { PlayTime: ShelfPlayTimeModel.Screen, Counter: { Style: PlayTimeStyle.Crt, Period: PlayTimePeriod.Week } } }
+                && _shelfFitDecoration?.Invoke(counter) == counter, "the screen keeps the Grid's style and period and stands beside the stand");
+            await Tap((JoyButton)_controls.Back);
+            await CloseReturned("Decoration", "placing the counter returns to the panel");
+            // The stand shows the real case of the game played last, and up from the top shelf selects it.
+            var played = _library.ListByPlatform("Windows").Single();
+            _database.Sessions.Close(_database.Sessions.Begin(profile.Id, played.Id, DateTimeOffset.Now.AddHours(-2)));
+            ShowShelf(profile);
+            await Frame();
+            await Frame();
+            Require(FindChildrenIn<Node3D>(Node($"ShelfDecoration{stand.Id}")).Any(node => node.Name == "ShelfShowcaseCase0"),
+                "the stand shows the real case of the last game");
+            for (int step = 0; step < 12 && !Platform().Text.StartsWith(T("Encima", "On top"), StringComparison.Ordinal) && !Platform().Text.Contains(WidgetName(GridWidgetKind.LastGame, shelf: true), StringComparison.Ordinal); step++)
+                await Tap(JoyButton.DpadUp);
+            for (int step = 0; step < 6 && Title().Text != played.Title; step++)
+                await Tap(step < 3 ? JoyButton.DpadRight : JoyButton.DpadLeft);
+            Require(Title().Text == played.Title && FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfInspect").Visible,
+                $"up from the top shelf selects the stand, with the last game to play or inspect ({Title().Text} · {Platform().Text})");
+            await Capture("shelf-widgets-top");
+            await Tap(JoyButton.DpadDown);
+            Require(!Platform().Text.Contains(WidgetName(GridWidgetKind.LastGame, shelf: true), StringComparison.Ordinal), "down returns to the top shelf");
+            foreach (var item in _database.Shelves.Decorations(profile.Id))
+                _database.Shelves.DeleteDecoration(profile.Id, item.Id);
+            ShowShelf(profile);
+            await Frame();
+
             // A game leaves the collection, the collection is renamed, and deleting it asks first and removes its shelf.
             ShowShelf(profile, "Favoritas");
             await Frame();
