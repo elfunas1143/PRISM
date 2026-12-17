@@ -194,12 +194,10 @@ public partial class ProfilesScreen
             if (IsInstanceValid(status) && status.GetParent() is null)
                 status.QueueFree();
         };
-        Build(null);
-        OpenPreferencesDialog(dialog, new Vector2I(1180, 760), FirstButton() ?? apply);
+        var initialFocus = Build(null);
+        OpenPreferencesDialog(dialog, new Vector2I(1180, 760), initialFocus);
 
-        Control? FirstButton() => settings.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().FirstOrDefault(button => button.IsVisibleInTree());
-
-        void Build(string? focusName)
+        Control Build(string? focusName)
         {
             foreach (var child in settings.GetChildren())
             {
@@ -266,13 +264,18 @@ public partial class ProfilesScreen
             for (int index = 0; index < kindButtons.Count; index += 2)
                 rows.Add(kindButtons.Skip(index).Take(2));
 
+            VBoxContainer? clockSettings = null;
             if (kind == GridWidgetKind.Clock)
-                ClockOptions(rows);
+            {
+                clockSettings = Card("GridWidgetClockOptions");
+                ClockOptions(clockSettings, rows);
+            }
             if (kind == GridWidgetKind.PlayTime)
                 PlayTimeOptions(rows);
             if (kind == GridWidgetKind.AnalogClock)
             {
                 var analogCard = Card("GridAnalogOptions");
+                clockSettings = analogCard;
                 AddGridAnalogOptions(() => analog,
                     (name, title, values, index, change) =>
                     {
@@ -300,6 +303,7 @@ public partial class ProfilesScreen
             if (theme is { } themed)
             {
                 var themeCard = Card("GridClockThemeOptions");
+                clockSettings = themeCard;
                 AddGridClockThemeOptions(() => (analogTheme ? analog.Themes : clock.Themes).For(themed), analogTheme,
                     (name, title, values, index, change) =>
                     {
@@ -319,6 +323,16 @@ public partial class ProfilesScreen
                         else
                             Build(focus);
                     });
+            }
+            if (clockSettings is not null)
+            {
+                AddStyleReset(clockSettings, rows, "GridClockReset", () =>
+                {
+                    if (analogTheme)
+                        analog = analog.ResetStyle();
+                    else
+                        clock = clock.ResetStyle();
+                });
             }
 
             // What it shows: an application, an album or playlist, or an image of the user's.
@@ -380,20 +394,35 @@ public partial class ProfilesScreen
                 size = sizes[0];
             settings.AddChild(status);
             rows.Add([cancel, apply]);
-            SetFocusRows(apply, [.. rows]);
+            var firstKindButton = kindButtons[0];
+            SetFocusRows(firstKindButton, [.. rows]);
             Preview();
             if (focusName is not null)
+            {
+                var target = rows.SelectMany(row => row).OfType<Control>()
+                    .FirstOrDefault(control => control.Name == focusName && control.Visible) ?? firstKindButton;
+                // The rebuilt rows have not been laid out yet. Transfer focus now and scroll after layout.
+                if (_windowLayer.Active == dialog && WindowLayer.CanTakeFocus(target))
+                {
+                    settingsScroll.FollowFocus = false;
+                    target.GrabFocus();
+                    settingsScroll.FollowFocus = true;
+                }
                 Callable.From(() =>
                 {
-                    if (IsInstanceValid(settings) && _windowLayer.Active == dialog
-                        && settings.FindChild(focusName, true, false) is Control again && again.IsVisibleInTree())
-                        again.GrabFocus();
+                    if (_windowLayer.Active != dialog || !WindowLayer.CanTakeFocus(target))
+                        return;
+                    if (!WindowLayer.CanTakeFocus(dialog.GuiGetFocusOwner()))
+                        target.GrabFocus();
+                    if (target.HasFocus())
+                        settingsScroll.EnsureControlVisible(target);
                 }).CallDeferred();
+            }
+            return firstKindButton;
         }
 
-        void ClockOptions(List<IEnumerable<Control?>> rows)
+        void ClockOptions(VBoxContainer card, List<IEnumerable<Control?>> rows)
         {
-            var card = Card("GridWidgetClockOptions");
             rows.Add([StepperRow(card, "GridClockStyle", T("Estilo", "Style"), null,
                 [T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"),
                     T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography"), T("Hora oscura", "Dark Hour"),
@@ -574,14 +603,7 @@ public partial class ProfilesScreen
                     else
                         Build(focus);
                 });
-            var reset = new Button { Name = "GridPlayTimeReset", Text = T("Restablecer estilo", "Reset style") };
-            reset.Pressed += () =>
-            {
-                playTime = playTime.ResetStyle();
-                Build("GridPlayTimeReset");
-            };
-            card.AddChild(reset);
-            rows.Add([reset]);
+            AddStyleReset(card, rows, "GridPlayTimeReset", () => playTime = playTime.ResetStyle());
 
             void Update(GridPlayTime updated)
             {
@@ -592,6 +614,18 @@ public partial class ProfilesScreen
             void Toggle(string name, string title, bool active, Func<bool, GridPlayTime> update) =>
                 rows.Add([StepperRow(card, "GridPlayTime" + name, title, null, [T("No", "Off"), T("Sí", "On")],
                     active ? 1 : 0, index => Update(update(index == 1)))]);
+        }
+
+        void AddStyleReset(VBoxContainer card, List<IEnumerable<Control?>> rows, string name, Action reset)
+        {
+            var button = new Button { Name = name, Text = T("Restablecer estilo", "Reset style") };
+            button.Pressed += () =>
+            {
+                reset();
+                Build(name);
+            };
+            card.AddChild(button);
+            rows.Add([button]);
         }
 
         // The tile keeps the Grid's cell proportions, as large as fits, centred on the stage.

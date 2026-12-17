@@ -17,6 +17,16 @@ public sealed record GridClockThemes
 
     public GridClockThemeOptions For(GridClockTheme theme) => new(this, theme);
 
+    internal GridClockThemes Reset(GridClockTheme theme)
+    {
+        string prefix = theme + ".";
+        return this with
+        {
+            Values = Values.Where(pair => !pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)
+        };
+    }
+
     public bool Equals(GridClockThemes? other) => other is not null && Values.Count == other.Values.Count
         && Values.All(pair => other.Values.TryGetValue(pair.Key, out string? value) && pair.Value == value);
 

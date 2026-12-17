@@ -37,6 +37,23 @@ public sealed record GridClock
     public string Period(DateTime time, CultureInfo culture) =>
         Is24Hour(culture) ? "" : time.ToString("tt", culture);
 
+    public GridClock ResetStyle()
+    {
+        var defaults = new GridClock();
+        return Style switch
+        {
+            GridClockStyle.Default => this with { HideDefaultDate = defaults.HideDefaultDate, DefaultColor = defaults.DefaultColor },
+            GridClockStyle.Minimal => this with { HideMinimalDate = defaults.HideMinimalDate, MinimalDark = defaults.MinimalDark },
+            GridClockStyle.Circular => this with { CircularLight = defaults.CircularLight, RingColor = defaults.RingColor },
+            GridClockStyle.Vertical => this with
+            {
+                VerticalBackground = defaults.VerticalBackground, VerticalInk = defaults.VerticalInk, Typeface = defaults.Typeface
+            },
+            _ when Theme is { } theme => this with { Themes = Themes.Reset(theme) },
+            _ => this
+        };
+    }
+
     internal static GridClock Read(string json)
     {
         try

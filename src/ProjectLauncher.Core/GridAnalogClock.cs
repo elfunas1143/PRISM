@@ -36,6 +36,17 @@ public sealed record GridAnalogClock
     public GridAnalogClock With(string option, string value) =>
         this with { Options = new Dictionary<string, string>(Options, StringComparer.Ordinal) { [Key(option)] = value } };
 
+    public GridAnalogClock ResetStyle()
+    {
+        string prefix = Key("");
+        return this with
+        {
+            Options = Options.Where(pair => !pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+            Themes = Theme is { } theme ? Themes.Reset(theme) : Themes
+        };
+    }
+
     private string? Value(string option) => Options.GetValueOrDefault(Key(option));
     private string Key(string option) => $"{Style}.{option}";
 

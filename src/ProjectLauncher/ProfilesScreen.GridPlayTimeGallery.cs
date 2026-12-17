@@ -21,6 +21,13 @@ public partial class ProfilesScreen
         var styles = Enum.GetValues<PlayTimeStyle>();
         if (!editorOnly)
             await CaptureMatrices();
+        else
+        {
+            var shortStart = now.AddMinutes(-3);
+            long shortSession = _database.Sessions.Begin(profile.Id, target.Id, shortStart);
+            _database.Sessions.Observe(shortSession, new SessionObservation(shortStart, shortStart.AddMinutes(2)));
+            _database.Sessions.Close(shortSession);
+        }
 
         long sample = layouts.CreateWidget(profile.Id, GridWidgetKind.PlayTime);
         ShowGrid(profile);
@@ -59,12 +66,20 @@ public partial class ProfilesScreen
         Step(editor, "GridWidgetSize", 2);
         if (editorOnly)
         {
+            Step(editor, "GridPlayTimeStyle", (int)PlayTimeStyle.Crt);
+            Step(editor, "GridPlayTimeFormat", (int)PlayTimeFormat.Minutes);
+            Step(editor, "GridWidgetSize", 1);
+            Step(editor, "GridPlayTimeName", 0);
+            Step(editor, "GridPlayTimeImage", 0);
+            Step(editor, "GridPlayTime_aberration", 3);
+            Step(editor, "GridPlayTime_glow", 3);
             await settle();
-            ((GridStepper)editor.FindChild("GridPlayTimeStyle", true, false)).GrabFocus();
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             using var screenshot = GetViewport().GetTexture().GetImage();
             if (screenshot.IsEmpty() || screenshot.SaveJpg(Path.Combine(output, "editor-tiempo-jugado.jpg"), 0.94f) != Error.Ok)
                 throw new InvalidOperationException("The play time editor capture could not be saved.");
+            Step(editor, "GridPlayTimeStyle", (int)PlayTimeStyle.Led);
+            Step(editor, "GridPlayTimeFormat", (int)PlayTimeFormat.Seconds);
+            Step(editor, "GridWidgetSize", 2);
         }
         FindChildrenIn<Button>(editor).Single(button => button.Text == "Guardar").EmitSignal(BaseButton.SignalName.Pressed);
         var saved = layouts.Widgets(profile.Id).Single(widget => widget.Id == sample);
@@ -72,6 +87,24 @@ public partial class ProfilesScreen
             || saved.PlayTime.GameId != target.Id)
             throw new InvalidOperationException("The play time editor did not persist the confirmed options.");
         GD.Print("Gallery: the inline selector showed all 13 styles. Game filter, cancel and save checked.");
+        if (editorOnly)
+        {
+            var clock = new GridClock { Style = GridClockStyle.Circular, CircularLight = true, RingColor = "ae60fa" };
+            long clockId = layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, clock: clock);
+            ShowGridWidgetEditor(profile, layouts.Widgets(profile.Id).Single(widget => widget.Id == clockId), _gridSurface,
+                layouts.Arrange(profile.Id, library), null, _ => { });
+            var clockEditor = _windowLayer.Active ?? throw new InvalidOperationException("The clock editor did not open.");
+            var reset = (Button)clockEditor.FindChild("GridClockReset", true, false);
+            reset.GrabFocus();
+            reset.EmitSignal(BaseButton.SignalName.Pressed);
+            await settle();
+            if (clockEditor.GuiGetFocusOwner()?.Name != "GridClockReset"
+                || clockEditor.FindChild("GridClockCircularBackground", true, false) is not GridStepper { Index: 1 })
+                throw new InvalidOperationException("The clock style reset did not restore the dark circular dial and keep focus.");
+            using var screenshot = GetViewport().GetTexture().GetImage();
+            if (screenshot.IsEmpty() || screenshot.SaveJpg(Path.Combine(output, "restablecer-reloj.jpg"), 0.94f) != Error.Ok)
+                throw new InvalidOperationException("The clock reset capture could not be saved.");
+        }
 
         static void Press(Window window, string name) =>
             ((BaseButton)window.FindChild(name, true, false)).EmitSignal(BaseButton.SignalName.Pressed);

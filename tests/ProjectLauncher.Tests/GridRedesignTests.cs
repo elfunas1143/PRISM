@@ -353,6 +353,8 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal("23:04", vertical.Digits(night, culture));
         Assert.Equal("", vertical.Period(night, culture));
         Assert.Equal("12:04:09", settings.Digits(night.AddHours(1), culture));
+        var reset = settings.ResetStyle();
+        Assert.Equal(settings with { RingColor = new GridClock().RingColor, CircularLight = false }, reset);
     }
 
     [Fact]
@@ -379,6 +381,10 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal((3, 2, 1f), saved.Sky(new DateTime(2026, 12, 16, 0, 20, 0), true));
         Assert.Equal((0, 3, 0.5f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), true));
         Assert.Equal((0, 3, 1f), saved.Sky(new DateTime(2026, 12, 16, 7, 16, 0), false));
+        var reset = saved.ResetStyle();
+        Assert.Equal(1260, reset.Choice("night", 1260, 1439));
+        Assert.Equal(360, reset.Choice("dawn", 360, 1439));
+        Assert.Equal("bca807", (reset with { Style = GridAnalogStyle.Classic }).Colour("face", "ffffff"));
         Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.Clock, analog: saved));
     }
 
@@ -416,6 +422,12 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Equal(3, dark.Selected);
         Assert.False(digital.Themes.For(GridClockTheme.Jewel).Enabled("characters"));
         Assert.Equal(legacy.Themes.Values.Keys.Order(), widgets[analogId].AnalogClock!.Themes.Values.Keys.Order());
+        var resetDigital = digital.ResetStyle();
+        Assert.Equal(GridClockStyle.DarkHour, resetDigital.Style);
+        Assert.True(resetDigital.HasSeconds);
+        Assert.False(resetDigital.Use24Hour);
+        Assert.Equal(0, resetDigital.Themes.For(GridClockTheme.DarkHour).Selected);
+        Assert.Equal(2, resetDigital.Themes.For(GridClockTheme.Fog).Selected);
     }
 
     [Fact]

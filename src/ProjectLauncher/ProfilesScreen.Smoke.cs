@@ -1647,6 +1647,8 @@ public partial class ProfilesScreen
                 }
                 await GridOption("Añadir widget", "Add widget");
                 var dialog = AllPopups().Single(panel => panel.Name == "GridWidgetEditor" && panel.Visible);
+                await Frame();
+                Require(InWindow<Button>(dialog, "GridWidgetKindClock").HasFocus(), "the add-widget editor opens on its first widget");
                 var choice = FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridWidgetKind{kind}");
                 Require(FindChildrenIn<GridTile>(dialog).Single().Kind == GridTileKind.Widget, "the widget editor shows a live preview");
                 choice.GrabFocus();
@@ -1678,8 +1680,11 @@ public partial class ProfilesScreen
                         && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").Index == (int)PlayTimeStyle.Led
                         && InWindow<GridStepper>(dialog, "GridPlayTime_unlit").IsVisibleInTree(),
                         "the D-pad selects LED and updates its options while keeping focus on the style");
-                    InWindow<GridStepper>(dialog, "GridPlayTimeScope").Choose(1);
-                    await Frame();
+                    InWindow<GridStepper>(dialog, "GridPlayTimeScope").GrabFocus();
+                    await PressKey(Key.Right);
+                    Require(InWindow<GridStepper>(dialog, "GridPlayTimeScope").HasFocus()
+                        && InWindow<Button>(dialog, "GridPlayTimeChoose").IsVisibleInTree(),
+                        "the keyboard keeps focus on the play time scope when the game picker appears");
                     InWindow<Button>(dialog, "GridPlayTimeChoose").GrabFocus();
                     await Tap((JoyButton)_controls.Confirm);
                     var picker = Dialog("GridPlayTimeGamePicker");
@@ -1787,6 +1792,12 @@ public partial class ProfilesScreen
             Require(InWindow<GridStepper>(resize, "GridTheme_daypart").IsVisibleInTree()
                 && resize.FindChild("GridTheme_water", true, false) is null && resize.FindChild("GridTheme_auto", true, false) is null,
                 "the SEES calendar shows the time-of-day label option and only offers manual design selection");
+            InWindow<Button>(resize, "GridClockReset").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(InWindow<Button>(resize, "GridClockReset").HasFocus()
+                && InWindow<GridStepper>(resize, "GridTheme_variant").Index == 0 && resize.FindChild("GridTheme_daypart", true, false) is null,
+                "the digital clock resets its current style and keeps focus when its options change");
             InWindow<GridStepper>(resize, "GridClockStyle").Choose((int)GridClockStyle.Vertical);
             await Frame();
             Require(resize.FindChild("GridClockSeconds", true, false) is null && resize.FindChild("GridClockTypeface", true, false) is GridStepper,
@@ -1883,6 +1894,22 @@ public partial class ProfilesScreen
                 && themedAnalog.Themes.For(GridClockTheme.Fog).Choice("glow", 1, 2) == 2
                 && (themedAnalog with { Style = GridAnalogStyle.Elegant }).Choice("metal", 0, 3) == 2,
                 "changing the analog theme saves its variant without losing earlier style settings");
+            await ShowWidget(analog.Id);
+            await GridOption("Editar widget", "Edit widget");
+            var resetAnalog = Dialog("GridWidgetEditor");
+            InWindow<Button>(resetAnalog, "GridClockReset").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(InWindow<Button>(resetAnalog, "GridClockReset").HasFocus()
+                && InWindow<GridStepper>(resetAnalog, "GridTheme_variant").Index == 0 && resetAnalog.FindChild("GridTheme_glow", true, false) is null,
+                "the analog clock resets its current style and keeps focus when its options change");
+            InWindow<Button>(resetAnalog, "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var restoredAnalog = layouts.Widgets(profile.Id).Single(widget => widget.Id == analog.Id).AnalogClock!;
+            Require(restoredAnalog is { Style: GridAnalogStyle.Fog, ShowSecondHand: false, Sweep: true, ShowDate: false }
+                && restoredAnalog.Themes.For(GridClockTheme.Fog).Selected == 0
+                && (restoredAnalog with { Style = GridAnalogStyle.Elegant }).Choice("metal", 0, 3) == 2,
+                "the saved analog reset preserves its general settings and the options of other styles");
             layouts.DeleteWidget(profile.Id, analog.Id);
             var rejected = await AddWidget(GridWidgetKind.Image, corrupt);
             Require(IsInstanceValid(rejected) && rejected.Visible && FindChildrenIn<Label>(rejected).Single(label => label.Name == "GridWidgetStatus").Text.Length > 0

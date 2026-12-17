@@ -45,16 +45,7 @@ internal sealed partial class GridPlayTimeFace
                     new Vector2(box.Size.X, box.Size.Y * 0.29f)), Ink, 0.98f, align: align);
                 break;
             case PlayTimeStyle.Crt:
-                int colour = Level("aberration");
-                GlowText(GridClockFace.Monospace, labelled, box, Ink, Level("glow"));
-                if (colour > 0)
-                {
-                    Text(GridClockFace.Monospace, labelled, new Rect2(box.Position + new Vector2(0.004f * colour, 0), box.Size),
-                        new Color("f9557a", 0.23f));
-                    Text(GridClockFace.Monospace, labelled, new Rect2(box.Position - new Vector2(0.004f * colour, 0), box.Size),
-                        new Color("56e3ed", 0.25f));
-                    Text(GridClockFace.Monospace, labelled, box, new Color(Ink, 0.83f));
-                }
+                CrtText(labelled, box);
                 break;
             case PlayTimeStyle.Synthwave:
                 TiltedText(box, labelled, -0.07f, Level("glow"), Colour("outline", "fb52b5"), options.Choice("type", 0, 2));
@@ -228,6 +219,28 @@ internal sealed partial class GridPlayTimeFace
         for (int i = glow; i > 0; i--)
             Text(font, text, box.Grow(i * 0.008f), new Color(colour, 0.16f), 0.90f);
         Text(font, text, box, colour, 0.90f);
+    }
+
+    private void CrtText(string text, Rect2 box)
+    {
+        var font = GridClockFace.Monospace;
+        var area = R(box);
+        int fontSize = GridClockFace.FitText(font, text, area.Size.X * 0.97f, area.Size.Y * 0.90f, out float width);
+        var baseline = area.GetCenter() + new Vector2(-width / 2, (font.GetAscent(fontSize) - font.GetDescent(fontSize)) / 2);
+        var ink = Ink;
+        // All passes share the same glyph metrics. The glow expands the outline, not the string.
+        int glow = Level("glow");
+        for (int layer = glow; layer > 0; layer--)
+            _canvas.DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, fontSize,
+                Math.Max(1, Mathf.RoundToInt(layer * _side * 0.012f)), new Color(ink, 0.11f));
+        int aberration = Level("aberration");
+        if (aberration > 0)
+        {
+            var fringe = new Vector2(Mathf.Clamp(fontSize * 0.025f, 0.5f, 2f) * aberration / 3, 0);
+            _canvas.DrawString(font, baseline + fringe, text, HorizontalAlignment.Left, -1, fontSize, new Color("f9557a", 0.33f));
+            _canvas.DrawString(font, baseline - fringe, text, HorizontalAlignment.Left, -1, fontSize, new Color("56e3ed", 0.33f));
+        }
+        _canvas.DrawString(font, baseline, text, HorizontalAlignment.Left, -1, fontSize, ink);
     }
 
     private void TiltedText(Rect2 box, string text, float angle, int glow, Color outline, int face)
