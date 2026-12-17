@@ -7564,7 +7564,7 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Avatares de personajes", "Character avatars");
             var characters = Dialog("CharacterAvatars");
             var catalog = Characters;
-            Require(catalog.Avatars.Count == 500 && catalog.Categories.Count == 18, $"the installed catalogue is found ({catalog.Avatars.Count} avatars, {catalog.Categories.Count} rows)");
+            Require(catalog.Avatars.Count == 500 && catalog.Categories.Count == 71, $"the installed catalogue is found ({catalog.Avatars.Count} avatars, {catalog.Categories.Count} rows)");
             var rows = FindChildrenIn<ScrollContainer>(characters).Where(row => row.Name.ToString().StartsWith("CharacterRow_", StringComparison.Ordinal)).ToList();
             List<Button> Tiles(ScrollContainer row) => [.. FindChildrenIn<Button>(row).Where(tile => tile.Name.ToString().StartsWith("Character_", StringComparison.Ordinal))];
             Require(rows.Count == catalog.Categories.Count && !FindChildrenIn<LineEdit>(characters).Any() && !FindChildrenIn<OptionButton>(characters).Any()

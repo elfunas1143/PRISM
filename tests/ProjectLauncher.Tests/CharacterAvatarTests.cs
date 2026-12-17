@@ -17,15 +17,29 @@ public sealed class CharacterAvatarTests : IDisposable
     }
 
     [Fact]
-    public void TheInstalledCatalogueHasFiveHundredPicturesAcrossEighteenCategories()
+    public void TheInstalledCatalogueHasFiveHundredPicturesWithOneRowPerSagaForGamesAndAnime()
     {
         var catalog = CharacterAvatarCatalog.Load(Installed());
         Assert.Equal(500, catalog.Avatars.Count);
-        Assert.Equal(["playstation", "xbox", "nintendo", "persona", "crash", "chainsawman", "hololive", "bijou", "marvel", "dc",
-            "silenthill", "daftpunk", "history", "anime", "games", "hoyo", "vtubers", "cartoons"],
+        Assert.Equal([
+            "playstation", "xbox", "nintendo", "persona", "crash", "chainsawman", "hololive", "bijou", "marvel", "dc", "silenthill",
+            "daftpunk", "sonic", "yakuza", "megaman", "streetfighter", "residentevil", "devilmaycry", "aceattorney", "okami", "metalgear",
+            "castlevania", "finalfantasy", "kingdomhearts", "nier", "dragonquest", "pacman", "tombraider", "rayman", "mortalkombat",
+            "fatalfury", "witcher", "undertale", "cuphead", "hollowknight", "fnaf", "hades", "shovelknight", "hitman", "halflife",
+            "tekken", "eldenring", "darksouls", "godofwar", "cyberpunk", "reddead", "gta", "assassinscreed", "overwatch", "lol",
+            "dragonball", "naruto", "onepiece", "bleach", "kimetsu", "jujutsu", "rezero", "konosuba", "frieren", "bocchi", "oshinoko",
+            "spyxfamily", "dandadan", "sao", "deathnote", "hxh", "fma", "jojo", "hoyo", "vtubers", "cartoons"],
             catalog.Categories.Select(category => category.Key));
+        // The broad rows (history, anime, games) were split into one row per saga or franchise; small sagas may have a single picture.
         foreach (var category in catalog.Categories)
-            Assert.True(catalog.In(category.Key).Count() >= 5, category.Key);
+            Assert.NotEmpty(catalog.In(category.Key));
+        foreach (string broad in new[] { "playstation", "xbox", "nintendo", "persona", "crash", "chainsawman", "hololive", "bijou", "marvel", "dc",
+                     "silenthill", "daftpunk", "hoyo", "vtubers", "cartoons" })
+            Assert.True(catalog.In(broad).Count() >= 5, broad);
+        Assert.DoesNotContain(catalog.Categories, category => category.Key is "history" or "anime" or "games");
+        Assert.Equal(["vg-cloud-strife", "vg-sephiroth", "vg-tifa-lockhart", "games-aerith-gainsborough", "games-yuffie-kisaragi", "games-lightning",
+            "games-noctis-lucis-caelum"], catalog.In("finalfantasy").Select(avatar => avatar.Id));
+        Assert.Equal(7, catalog.In("dragonball").Count());
         // Every picture exists once (none repeated), within the size budget, and every key fits a profile.
         var files = catalog.Avatars.Select(catalog.ImagePath).ToList();
         Assert.Equal(files.Count, Directory.GetFiles(Path.Combine(Installed(), "images"), "*.webp").Length);

@@ -74,22 +74,340 @@
    "color": "#c9a23a"
   },
   {
-   "key": "history",
-   "es": "Historia de los videojuegos",
-   "en": "Video game history",
-   "color": "#8a63d2"
+   "key": "sonic",
+   "es": "Sonic",
+   "en": "Sonic",
+   "color": "#1f5fd0"
   },
   {
-   "key": "anime",
-   "es": "Anime y manga",
-   "en": "Anime and manga",
-   "color": "#ae4263"
+   "key": "yakuza",
+   "es": "Yakuza / Like a Dragon",
+   "en": "Yakuza / Like a Dragon",
+   "color": "#b8323a"
   },
   {
-   "key": "games",
-   "es": "Videojuegos",
-   "en": "Video games",
-   "color": "#5846a6"
+   "key": "megaman",
+   "es": "Mega Man",
+   "en": "Mega Man",
+   "color": "#2a8fe0"
+  },
+  {
+   "key": "streetfighter",
+   "es": "Street Fighter",
+   "en": "Street Fighter",
+   "color": "#e0722a"
+  },
+  {
+   "key": "residentevil",
+   "es": "Resident Evil",
+   "en": "Resident Evil",
+   "color": "#8c1f24"
+  },
+  {
+   "key": "devilmaycry",
+   "es": "Devil May Cry",
+   "en": "Devil May Cry",
+   "color": "#a3242f"
+  },
+  {
+   "key": "aceattorney",
+   "es": "Ace Attorney",
+   "en": "Ace Attorney",
+   "color": "#2d5bb0"
+  },
+  {
+   "key": "okami",
+   "es": "Ōkami",
+   "en": "Ōkami",
+   "color": "#c84a3a"
+  },
+  {
+   "key": "metalgear",
+   "es": "Metal Gear",
+   "en": "Metal Gear",
+   "color": "#5f6b4e"
+  },
+  {
+   "key": "castlevania",
+   "es": "Castlevania",
+   "en": "Castlevania",
+   "color": "#7a2f4a"
+  },
+  {
+   "key": "finalfantasy",
+   "es": "Final Fantasy",
+   "en": "Final Fantasy",
+   "color": "#3e5fa8"
+  },
+  {
+   "key": "kingdomhearts",
+   "es": "Kingdom Hearts",
+   "en": "Kingdom Hearts",
+   "color": "#d0a23a"
+  },
+  {
+   "key": "nier",
+   "es": "NieR",
+   "en": "NieR",
+   "color": "#8e8a7c"
+  },
+  {
+   "key": "dragonquest",
+   "es": "Dragon Quest",
+   "en": "Dragon Quest",
+   "color": "#2f7ad0"
+  },
+  {
+   "key": "pacman",
+   "es": "Pac-Man",
+   "en": "Pac-Man",
+   "color": "#e8b820"
+  },
+  {
+   "key": "tombraider",
+   "es": "Tomb Raider",
+   "en": "Tomb Raider",
+   "color": "#9a6a3a"
+  },
+  {
+   "key": "rayman",
+   "es": "Rayman",
+   "en": "Rayman",
+   "color": "#7a4fc8"
+  },
+  {
+   "key": "mortalkombat",
+   "es": "Mortal Kombat",
+   "en": "Mortal Kombat",
+   "color": "#c89a2a"
+  },
+  {
+   "key": "fatalfury",
+   "es": "Fatal Fury / The King of Fighters",
+   "en": "Fatal Fury / The King of Fighters",
+   "color": "#c8402a"
+  },
+  {
+   "key": "witcher",
+   "es": "The Witcher",
+   "en": "The Witcher",
+   "color": "#8a1c1c"
+  },
+  {
+   "key": "undertale",
+   "es": "Undertale",
+   "en": "Undertale",
+   "color": "#4a4a6a"
+  },
+  {
+   "key": "cuphead",
+   "es": "Cuphead",
+   "en": "Cuphead",
+   "color": "#c8382e"
+  },
+  {
+   "key": "hollowknight",
+   "es": "Hollow Knight",
+   "en": "Hollow Knight",
+   "color": "#4f6a8a"
+  },
+  {
+   "key": "fnaf",
+   "es": "Five Nights at Freddy's",
+   "en": "Five Nights at Freddy's",
+   "color": "#7a4a2a"
+  },
+  {
+   "key": "hades",
+   "es": "Hades",
+   "en": "Hades",
+   "color": "#b8302a"
+  },
+  {
+   "key": "shovelknight",
+   "es": "Shovel Knight",
+   "en": "Shovel Knight",
+   "color": "#3a7ad0"
+  },
+  {
+   "key": "hitman",
+   "es": "Hitman",
+   "en": "Hitman",
+   "color": "#9a1f2a"
+  },
+  {
+   "key": "halflife",
+   "es": "Half-Life",
+   "en": "Half-Life",
+   "color": "#d0782a"
+  },
+  {
+   "key": "tekken",
+   "es": "Tekken",
+   "en": "Tekken",
+   "color": "#b8402f"
+  },
+  {
+   "key": "eldenring",
+   "es": "Elden Ring",
+   "en": "Elden Ring",
+   "color": "#b89a4a"
+  },
+  {
+   "key": "darksouls",
+   "es": "Dark Souls",
+   "en": "Dark Souls",
+   "color": "#8a6a3a"
+  },
+  {
+   "key": "godofwar",
+   "es": "God of War",
+   "en": "God of War",
+   "color": "#9a2f2a"
+  },
+  {
+   "key": "cyberpunk",
+   "es": "Cyberpunk 2077",
+   "en": "Cyberpunk 2077",
+   "color": "#c8b02a"
+  },
+  {
+   "key": "reddead",
+   "es": "Red Dead Redemption",
+   "en": "Red Dead Redemption",
+   "color": "#a3302a"
+  },
+  {
+   "key": "gta",
+   "es": "Grand Theft Auto",
+   "en": "Grand Theft Auto",
+   "color": "#3a9a4a"
+  },
+  {
+   "key": "assassinscreed",
+   "es": "Assassin's Creed",
+   "en": "Assassin's Creed",
+   "color": "#8a2a2a"
+  },
+  {
+   "key": "overwatch",
+   "es": "Overwatch",
+   "en": "Overwatch",
+   "color": "#e0822a"
+  },
+  {
+   "key": "lol",
+   "es": "League of Legends",
+   "en": "League of Legends",
+   "color": "#2a6aa8"
+  },
+  {
+   "key": "dragonball",
+   "es": "Dragon Ball",
+   "en": "Dragon Ball",
+   "color": "#e0782a"
+  },
+  {
+   "key": "naruto",
+   "es": "Naruto",
+   "en": "Naruto",
+   "color": "#e08a2a"
+  },
+  {
+   "key": "onepiece",
+   "es": "One Piece",
+   "en": "One Piece",
+   "color": "#c8302a"
+  },
+  {
+   "key": "bleach",
+   "es": "Bleach",
+   "en": "Bleach",
+   "color": "#3a3a4a"
+  },
+  {
+   "key": "kimetsu",
+   "es": "Kimetsu no Yaiba",
+   "en": "Demon Slayer",
+   "color": "#2a8a6a"
+  },
+  {
+   "key": "jujutsu",
+   "es": "Jujutsu Kaisen",
+   "en": "Jujutsu Kaisen",
+   "color": "#4a3a8a"
+  },
+  {
+   "key": "rezero",
+   "es": "Re:Zero",
+   "en": "Re:Zero",
+   "color": "#5a7ad0"
+  },
+  {
+   "key": "konosuba",
+   "es": "KonoSuba",
+   "en": "KonoSuba",
+   "color": "#c84a6a"
+  },
+  {
+   "key": "frieren",
+   "es": "Frieren",
+   "en": "Frieren",
+   "color": "#6a9ab0"
+  },
+  {
+   "key": "bocchi",
+   "es": "Bocchi the Rock!",
+   "en": "Bocchi the Rock!",
+   "color": "#d0608a"
+  },
+  {
+   "key": "oshinoko",
+   "es": "Oshi no Ko",
+   "en": "Oshi no Ko",
+   "color": "#c8487a"
+  },
+  {
+   "key": "spyxfamily",
+   "es": "Spy x Family",
+   "en": "Spy x Family",
+   "color": "#4a8a5a"
+  },
+  {
+   "key": "dandadan",
+   "es": "Dandadan",
+   "en": "Dan Da Dan",
+   "color": "#8a4ac8"
+  },
+  {
+   "key": "sao",
+   "es": "Sword Art Online",
+   "en": "Sword Art Online",
+   "color": "#3a5a9a"
+  },
+  {
+   "key": "deathnote",
+   "es": "Death Note",
+   "en": "Death Note",
+   "color": "#4a4a4a"
+  },
+  {
+   "key": "hxh",
+   "es": "Hunter x Hunter",
+   "en": "Hunter x Hunter",
+   "color": "#3a9a5a"
+  },
+  {
+   "key": "fma",
+   "es": "Fullmetal Alchemist",
+   "en": "Fullmetal Alchemist",
+   "color": "#b8402a"
+  },
+  {
+   "key": "jojo",
+   "es": "JoJo's Bizarre Adventure",
+   "en": "JoJo's Bizarre Adventure",
+   "color": "#8a3ab0"
   },
   {
    "key": "hoyo",
@@ -3652,7 +3970,7 @@
    "id": "vg-sonic",
    "name": "Sonic",
    "categories": [
-    "history"
+    "sonic"
    ],
    "image": "images/vg-sonic.webp",
    "source": {
@@ -3665,7 +3983,7 @@
    "id": "vg-tails",
    "name": "Tails",
    "categories": [
-    "history"
+    "sonic"
    ],
    "image": "images/vg-tails.webp",
    "source": {
@@ -3678,7 +3996,7 @@
    "id": "vg-dr-eggman",
    "name": "Dr. Eggman",
    "categories": [
-    "history"
+    "sonic"
    ],
    "image": "images/vg-dr-eggman.webp",
    "source": {
@@ -3691,7 +4009,7 @@
    "id": "vg-kazuma-kiryu",
    "name": "Kazuma Kiryu",
    "categories": [
-    "history"
+    "yakuza"
    ],
    "image": "images/vg-kazuma-kiryu.webp",
    "source": {
@@ -3701,10 +4019,36 @@
    }
   },
   {
+   "id": "games-goro-majima",
+   "name": "Goro Majima",
+   "categories": [
+    "yakuza"
+   ],
+   "image": "images/games-goro-majima.webp",
+   "source": {
+    "page": "https://yakuza.fandom.com/wiki/Goro_Majima",
+    "file": "https://static.wikia.nocookie.net/yakuza/images/f/f1/LADPYIH_-_Character_Profile_-_Goro_Majima.jpg/revision/latest?cb=20241102212057",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-ichiban-kasuga",
+   "name": "Ichiban Kasuga",
+   "categories": [
+    "yakuza"
+   ],
+   "image": "images/games-ichiban-kasuga.webp",
+   "source": {
+    "page": "https://yakuza.fandom.com/wiki/Ichiban_Kasuga",
+    "file": "https://static.wikia.nocookie.net/yakuza/images/3/32/LADPYIH_-_Character_Profile_-_Ichiban_Kasuga.png/revision/latest?cb=20260709132750",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-mega-man",
    "name": "Mega Man",
    "categories": [
-    "history"
+    "megaman"
    ],
    "image": "images/vg-mega-man.webp",
    "source": {
@@ -3717,7 +4061,7 @@
    "id": "vg-ryu",
    "name": "Ryu",
    "categories": [
-    "history"
+    "streetfighter"
    ],
    "image": "images/vg-ryu.webp",
    "source": {
@@ -3730,7 +4074,7 @@
    "id": "vg-chun-li",
    "name": "Chun-Li",
    "categories": [
-    "history"
+    "streetfighter"
    ],
    "image": "images/vg-chun-li.webp",
    "source": {
@@ -3740,10 +4084,23 @@
    }
   },
   {
+   "id": "games-cammy",
+   "name": "Cammy",
+   "categories": [
+    "streetfighter"
+   ],
+   "image": "images/games-cammy.webp",
+   "source": {
+    "page": "https://streetfighter.fandom.com/wiki/Cammy",
+    "file": "https://static.wikia.nocookie.net/streetfighter/images/9/9a/SF6_Cammy.png/revision/latest?cb=20230223215749",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-leon-s-kennedy",
    "name": "Leon S. Kennedy",
    "categories": [
-    "history"
+    "residentevil"
    ],
    "image": "images/vg-leon-s-kennedy.webp",
    "source": {
@@ -3753,10 +4110,62 @@
    }
   },
   {
+   "id": "games-ada-wong",
+   "name": "Ada Wong",
+   "categories": [
+    "residentevil"
+   ],
+   "image": "images/games-ada-wong.webp",
+   "source": {
+    "page": "https://residentevil.fandom.com/wiki/Ada_Wong",
+    "file": "https://static.wikia.nocookie.net/residentevil/images/a/a7/Ada_Wong_RE6_render.png/revision/latest?cb=20260116014956",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-jill-valentine",
+   "name": "Jill Valentine",
+   "categories": [
+    "residentevil"
+   ],
+   "image": "images/games-jill-valentine.webp",
+   "source": {
+    "page": "https://residentevil.fandom.com/wiki/Jill_Valentine",
+    "file": "https://static.wikia.nocookie.net/residentevil/images/0/0e/Jill_-_Death_Island_Render.png/revision/latest?cb=20230706214935",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-claire-redfield",
+   "name": "Claire Redfield",
+   "categories": [
+    "residentevil"
+   ],
+   "image": "images/games-claire-redfield.webp",
+   "source": {
+    "page": "https://residentevil.fandom.com/wiki/Claire_Redfield",
+    "file": "https://static.wikia.nocookie.net/residentevil/images/9/9e/Claire_-_Death_Island_Render.png/revision/latest?cb=20230703033607",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-alcina-dimitrescu",
+   "name": "Alcina Dimitrescu",
+   "categories": [
+    "residentevil"
+   ],
+   "image": "images/games-alcina-dimitrescu.webp",
+   "source": {
+    "page": "https://residentevil.fandom.com/wiki/Alcina_Dimitrescu",
+    "file": "https://static.wikia.nocookie.net/residentevil/images/f/f8/ADimitrescuFull.png/revision/latest?cb=20210523144240",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-dante",
    "name": "Dante",
    "categories": [
-    "history"
+    "devilmaycry"
    ],
    "image": "images/vg-dante.webp",
    "source": {
@@ -3766,10 +4175,36 @@
    }
   },
   {
+   "id": "games-vergil",
+   "name": "Vergil",
+   "categories": [
+    "devilmaycry"
+   ],
+   "image": "images/games-vergil.webp",
+   "source": {
+    "page": "https://devilmaycry.fandom.com/wiki/Vergil",
+    "file": "https://static.wikia.nocookie.net/devilmaycry/images/4/4e/Vergil_DMC5.png/revision/latest?cb=20260717162336",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-nero",
+   "name": "Nero",
+   "categories": [
+    "devilmaycry"
+   ],
+   "image": "images/games-nero.webp",
+   "source": {
+    "page": "https://devilmaycry.fandom.com/wiki/Nero",
+    "file": "https://static.wikia.nocookie.net/devilmaycry/images/9/9f/Nero_DMC5.png/revision/latest?cb=20260807222251",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-phoenix-wright",
    "name": "Phoenix Wright",
    "categories": [
-    "history"
+    "aceattorney"
    ],
    "image": "images/vg-phoenix-wright.webp",
    "source": {
@@ -3782,7 +4217,7 @@
    "id": "vg-amaterasu",
    "name": "Amaterasu",
    "categories": [
-    "history"
+    "okami"
    ],
    "image": "images/vg-amaterasu.webp",
    "source": {
@@ -3795,7 +4230,7 @@
    "id": "vg-solid-snake",
    "name": "Solid Snake",
    "categories": [
-    "history"
+    "metalgear"
    ],
    "image": "images/vg-solid-snake.webp",
    "source": {
@@ -3805,10 +4240,23 @@
    }
   },
   {
+   "id": "games-raiden",
+   "name": "Raiden",
+   "categories": [
+    "metalgear"
+   ],
+   "image": "images/games-raiden.webp",
+   "source": {
+    "page": "https://metalgear.fandom.com/wiki/Raiden",
+    "file": "https://static.wikia.nocookie.net/metalgear/images/1/14/RaidenPortrait2018.png/revision/latest?cb=20220711220820",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-simon-belmont",
    "name": "Simon Belmont",
    "categories": [
-    "history"
+    "castlevania"
    ],
    "image": "images/vg-simon-belmont.webp",
    "source": {
@@ -3821,7 +4269,7 @@
    "id": "vg-alucard",
    "name": "Alucard",
    "categories": [
-    "history"
+    "castlevania"
    ],
    "image": "images/vg-alucard.webp",
    "source": {
@@ -3834,7 +4282,7 @@
    "id": "vg-cloud-strife",
    "name": "Cloud Strife",
    "categories": [
-    "history"
+    "finalfantasy"
    ],
    "image": "images/vg-cloud-strife.webp",
    "source": {
@@ -3847,7 +4295,7 @@
    "id": "vg-sephiroth",
    "name": "Sephiroth",
    "categories": [
-    "history"
+    "finalfantasy"
    ],
    "image": "images/vg-sephiroth.webp",
    "source": {
@@ -3860,7 +4308,7 @@
    "id": "vg-tifa-lockhart",
    "name": "Tifa Lockhart",
    "categories": [
-    "history"
+    "finalfantasy"
    ],
    "image": "images/vg-tifa-lockhart.webp",
    "source": {
@@ -3870,10 +4318,62 @@
    }
   },
   {
+   "id": "games-aerith-gainsborough",
+   "name": "Aerith Gainsborough",
+   "categories": [
+    "finalfantasy"
+   ],
+   "image": "images/games-aerith-gainsborough.webp",
+   "source": {
+    "page": "https://finalfantasy.fandom.com/wiki/Aerith_Gainsborough",
+    "file": "https://static.wikia.nocookie.net/finalfantasy/images/a/ab/Aerith_Gainsborough_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180404",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-yuffie-kisaragi",
+   "name": "Yuffie Kisaragi",
+   "categories": [
+    "finalfantasy"
+   ],
+   "image": "images/games-yuffie-kisaragi.webp",
+   "source": {
+    "page": "https://finalfantasy.fandom.com/wiki/Yuffie_Kisaragi",
+    "file": "https://static.wikia.nocookie.net/finalfantasy/images/b/bd/Yuffie_Kisaragi_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180310",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-lightning",
+   "name": "Lightning",
+   "categories": [
+    "finalfantasy"
+   ],
+   "image": "images/games-lightning.webp",
+   "source": {
+    "page": "https://finalfantasy.fandom.com/wiki/Lightning_%28Final_Fantasy_XIII%29",
+    "file": "https://static.wikia.nocookie.net/finalfantasy/images/c/c6/FFXIII-Lightning_CG.png/revision/latest?cb=20150918214724",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-noctis-lucis-caelum",
+   "name": "Noctis Lucis Caelum",
+   "categories": [
+    "finalfantasy"
+   ],
+   "image": "images/games-noctis-lucis-caelum.webp",
+   "source": {
+    "page": "https://finalfantasy.fandom.com/wiki/Noctis_Lucis_Caelum",
+    "file": "https://static.wikia.nocookie.net/finalfantasy/images/4/4a/FFXV_Noctis.png/revision/latest?cb=20160818232513",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-sora",
    "name": "Sora",
    "categories": [
-    "history"
+    "kingdomhearts"
    ],
    "image": "images/vg-sora.webp",
    "source": {
@@ -3886,7 +4386,7 @@
    "id": "vg-2b",
    "name": "2B",
    "categories": [
-    "history"
+    "nier"
    ],
    "image": "images/vg-2b.webp",
    "source": {
@@ -3896,10 +4396,36 @@
    }
   },
   {
+   "id": "games-9s",
+   "name": "9S",
+   "categories": [
+    "nier"
+   ],
+   "image": "images/games-9s.webp",
+   "source": {
+    "page": "https://nier.fandom.com/wiki/YoRHa_No.9_Type_S",
+    "file": "https://static.wikia.nocookie.net/nier/images/8/84/YoRHa_No.9_Type_S.png/revision/latest?cb=20220205191546",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-a2",
+   "name": "A2",
+   "categories": [
+    "nier"
+   ],
+   "image": "images/games-a2.webp",
+   "source": {
+    "page": "https://nier.fandom.com/wiki/YoRHa_Type_A_No.2",
+    "file": "https://static.wikia.nocookie.net/nier/images/f/fe/YoRHa_No.2A.png/revision/latest?cb=20170423025735",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-slime",
    "name": "Slime",
    "categories": [
-    "history"
+    "dragonquest"
    ],
    "image": "images/vg-slime.webp",
    "source": {
@@ -3912,7 +4438,7 @@
    "id": "vg-pac-man",
    "name": "Pac-Man",
    "categories": [
-    "history"
+    "pacman"
    ],
    "image": "images/vg-pac-man.webp",
    "source": {
@@ -3925,7 +4451,7 @@
    "id": "vg-lara-croft",
    "name": "Lara Croft",
    "categories": [
-    "history"
+    "tombraider"
    ],
    "image": "images/vg-lara-croft.webp",
    "source": {
@@ -3938,7 +4464,7 @@
    "id": "vg-rayman",
    "name": "Rayman",
    "categories": [
-    "history"
+    "rayman"
    ],
    "image": "images/vg-rayman.webp",
    "source": {
@@ -3951,7 +4477,7 @@
    "id": "vg-scorpion",
    "name": "Scorpion",
    "categories": [
-    "history"
+    "mortalkombat"
    ],
    "image": "images/vg-scorpion.webp",
    "source": {
@@ -3964,7 +4490,7 @@
    "id": "vg-sub-zero",
    "name": "Sub-Zero",
    "categories": [
-    "history"
+    "mortalkombat"
    ],
    "image": "images/vg-sub-zero.webp",
    "source": {
@@ -3977,7 +4503,7 @@
    "id": "vg-terry-bogard",
    "name": "Terry Bogard",
    "categories": [
-    "history"
+    "fatalfury"
    ],
    "image": "images/vg-terry-bogard.webp",
    "source": {
@@ -3990,7 +4516,7 @@
    "id": "vg-geralt-de-rivia",
    "name": "Geralt de Rivia",
    "categories": [
-    "history"
+    "witcher"
    ],
    "image": "images/vg-geralt-de-rivia.webp",
    "source": {
@@ -4000,10 +4526,36 @@
    }
   },
   {
+   "id": "games-yennefer",
+   "name": "Yennefer",
+   "categories": [
+    "witcher"
+   ],
+   "image": "images/games-yennefer.webp",
+   "source": {
+    "page": "https://witcher.fandom.com/wiki/Yennefer_of_Vengerberg",
+    "file": "https://static.wikia.nocookie.net/witcher/images/f/f0/The_Witcher_3_Wild_Hunt-Yennefer_of_Vengerberg.png/revision/latest?cb=20160326134030",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-triss-merigold",
+   "name": "Triss Merigold",
+   "categories": [
+    "witcher"
+   ],
+   "image": "images/games-triss-merigold.webp",
+   "source": {
+    "page": "https://witcher.fandom.com/wiki/Triss_Merigold",
+    "file": "https://static.wikia.nocookie.net/witcher/images/2/27/Triss-TW3-new-render.png/revision/latest?cb=20160402173701",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
    "id": "vg-sans",
    "name": "Sans",
    "categories": [
-    "history"
+    "undertale"
    ],
    "image": "images/vg-sans.webp",
    "source": {
@@ -4016,7 +4568,7 @@
    "id": "vg-cuphead",
    "name": "Cuphead",
    "categories": [
-    "history"
+    "cuphead"
    ],
    "image": "images/vg-cuphead.webp",
    "source": {
@@ -4029,7 +4581,7 @@
    "id": "vg-the-knight",
    "name": "The Knight",
    "categories": [
-    "history"
+    "hollowknight"
    ],
    "image": "images/vg-the-knight.webp",
    "source": {
@@ -4042,7 +4594,7 @@
    "id": "vg-freddy-fazbear",
    "name": "Freddy Fazbear",
    "categories": [
-    "history"
+    "fnaf"
    ],
    "image": "images/vg-freddy-fazbear.webp",
    "source": {
@@ -4055,7 +4607,7 @@
    "id": "vg-zagreus",
    "name": "Zagreus",
    "categories": [
-    "history"
+    "hades"
    ],
    "image": "images/vg-zagreus.webp",
    "source": {
@@ -4068,7 +4620,7 @@
    "id": "vg-shovel-knight",
    "name": "Shovel Knight",
    "categories": [
-    "history"
+    "shovelknight"
    ],
    "image": "images/vg-shovel-knight.webp",
    "source": {
@@ -4081,7 +4633,7 @@
    "id": "vg-agente-47",
    "name": "Agente 47",
    "categories": [
-    "history"
+    "hitman"
    ],
    "image": "images/vg-agente-47.webp",
    "source": {
@@ -4094,12 +4646,1260 @@
    "id": "vg-gordon-freeman",
    "name": "Gordon Freeman",
    "categories": [
-    "history"
+    "halflife"
    ],
    "image": "images/vg-gordon-freeman.webp",
    "source": {
     "page": "https://combineoverwiki.net/wiki/Gordon_Freeman",
     "file": "https://combineoverwiki.net/images/2/2b/Gordon_bust_rtb2.jpg",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-jin-kazama",
+   "name": "Jin Kazama",
+   "categories": [
+    "tekken"
+   ],
+   "image": "images/games-jin-kazama.webp",
+   "source": {
+    "page": "https://tekken.fandom.com/wiki/Jin_Kazama",
+    "file": "https://static.wikia.nocookie.net/tekken/images/a/ab/T8_-_Jin_Render_%28High_Resolution%29.jpg/revision/latest?cb=20251202234836&path-prefix=en",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-kazuya-mishima",
+   "name": "Kazuya Mishima",
+   "categories": [
+    "tekken"
+   ],
+   "image": "images/games-kazuya-mishima.webp",
+   "source": {
+    "page": "https://tekken.fandom.com/wiki/Kazuya_Mishima",
+    "file": "https://static.wikia.nocookie.net/tekken/images/b/bf/Kazuya_Mishima_TK8_%28High_Resolution%29.jpg/revision/latest?cb=20251202235851&path-prefix=en",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-reina",
+   "name": "Reina",
+   "categories": [
+    "tekken"
+   ],
+   "image": "images/games-reina.webp",
+   "source": {
+    "page": "https://tekken.fandom.com/wiki/Reina",
+    "file": "https://static.wikia.nocookie.net/tekken/images/3/32/ReinaT8render.jpg/revision/latest?cb=20231113232918&path-prefix=en",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-ranni",
+   "name": "Ranni",
+   "categories": [
+    "eldenring"
+   ],
+   "image": "images/games-ranni.webp",
+   "source": {
+    "page": "https://eldenring.fandom.com/wiki/Ranni_the_Witch",
+    "file": "https://static.wikia.nocookie.net/eldenring/images/7/77/ER_snow_witch.png/revision/latest?cb=20220204232337",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-melina",
+   "name": "Melina",
+   "categories": [
+    "eldenring"
+   ],
+   "image": "images/games-melina.webp",
+   "source": {
+    "page": "https://eldenring.fandom.com/wiki/Melina",
+    "file": "https://static.wikia.nocookie.net/eldenring/images/4/49/ER_Melina_intro_2.png/revision/latest?cb=20240119170341",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-solaire",
+   "name": "Solaire",
+   "categories": [
+    "darksouls"
+   ],
+   "image": "images/games-solaire.webp",
+   "source": {
+    "page": "https://darksouls.fandom.com/wiki/Solaire_of_Astora",
+    "file": "https://static.wikia.nocookie.net/darksouls/images/2/21/DS1R_Solaire_of_Astora_in_Undead_Burg_%28half_body%2C_front%29.webp/revision/latest?cb=20231127191535",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-freya",
+   "name": "Freya",
+   "categories": [
+    "godofwar"
+   ],
+   "image": "images/games-freya.webp",
+   "source": {
+    "page": "https://godofwar.fandom.com/wiki/Freya",
+    "file": "https://static.wikia.nocookie.net/godofwar/images/9/95/Capture_d%E2%80%99%C3%A9cran_2023-01-27_%C3%A0_15.03.43.png/revision/latest?cb=20230127142223",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-judy-alvarez",
+   "name": "Judy Alvarez",
+   "categories": [
+    "cyberpunk"
+   ],
+   "image": "images/games-judy-alvarez.webp",
+   "source": {
+    "page": "https://cyberpunk.fandom.com/wiki/Judy_%C3%81lvarez",
+    "file": "https://static.wikia.nocookie.net/cyberpunk/images/d/d9/Judy_%C3%81lvarez_Infobox_CP2077.jpg/revision/latest?cb=20210126230447",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-arthur-morgan",
+   "name": "Arthur Morgan",
+   "categories": [
+    "reddead"
+   ],
+   "image": "images/games-arthur-morgan.webp",
+   "source": {
+    "page": "https://reddead.fandom.com/wiki/Arthur_Morgan",
+    "file": "https://static.wikia.nocookie.net/reddeadredemption/images/3/30/Arthur_Morgan_Level_2.jpg/revision/latest?cb=20250123181952",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-john-marston",
+   "name": "John Marston",
+   "categories": [
+    "reddead"
+   ],
+   "image": "images/games-john-marston.webp",
+   "source": {
+    "page": "https://reddead.fandom.com/wiki/John_Marston",
+    "file": "https://static.wikia.nocookie.net/reddeadredemption/images/7/73/John_Marston_TBTN_5_Cropped.png/revision/latest?cb=20250808171334",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-niko-bellic",
+   "name": "Niko Bellic",
+   "categories": [
+    "gta"
+   ],
+   "image": "images/games-niko-bellic.webp",
+   "source": {
+    "page": "https://gta.fandom.com/wiki/Niko_Bellic",
+    "file": "https://static.wikia.nocookie.net/gtawiki/images/e/e1/NikoBellic-GTAVI-Infobox.png/revision/latest?cb=20261123024332",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-michael-de-santa",
+   "name": "Michael De Santa",
+   "categories": [
+    "gta"
+   ],
+   "image": "images/games-michael-de-santa.webp",
+   "source": {
+    "page": "https://gta.fandom.com/wiki/Michael_De_Santa",
+    "file": "https://static.wikia.nocookie.net/gtawiki/images/2/27/MichaelDeSanta-GTAOee-Portrait.png/revision/latest?cb=20251210124259",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-trevor-philips",
+   "name": "Trevor Philips",
+   "categories": [
+    "gta"
+   ],
+   "image": "images/games-trevor-philips.webp",
+   "source": {
+    "page": "https://gta.fandom.com/wiki/Trevor_Philips",
+    "file": "https://static.wikia.nocookie.net/gtawiki/images/7/7d/TrevorPhilips-GTAVee.png/revision/latest?cb=20220318160709",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-franklin-clinton",
+   "name": "Franklin Clinton",
+   "categories": [
+    "gta"
+   ],
+   "image": "images/games-franklin-clinton.webp",
+   "source": {
+    "page": "https://gta.fandom.com/wiki/Franklin_Clinton",
+    "file": "https://static.wikia.nocookie.net/gtawiki/images/f/f3/FranklinClinton-GTAOe-TheContract.png/revision/latest?cb=20260330025009",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-ezio",
+   "name": "Ezio",
+   "categories": [
+    "assassinscreed"
+   ],
+   "image": "images/games-ezio.webp",
+   "source": {
+    "page": "https://assassinscreed.fandom.com/wiki/Ezio_Auditore_da_Firenze",
+    "file": "https://static.wikia.nocookie.net/assassinscreed/images/6/66/ACI-Ezio.png/revision/latest?cb=20250725015309",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-edward-kenway",
+   "name": "Edward Kenway",
+   "categories": [
+    "assassinscreed"
+   ],
+   "image": "images/games-edward-kenway.webp",
+   "source": {
+    "page": "https://assassinscreed.fandom.com/wiki/Edward_Kenway",
+    "file": "https://static.wikia.nocookie.net/assassinscreed/images/a/a5/Edward_Render.png/revision/latest?cb=20261120034935",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-mercy",
+   "name": "Mercy",
+   "categories": [
+    "overwatch"
+   ],
+   "image": "images/games-mercy.webp",
+   "source": {
+    "page": "https://overwatch.fandom.com/wiki/Mercy",
+    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/11/OW2_Mercy.png/revision/latest?cb=20241102143122",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-tracer",
+   "name": "Tracer",
+   "categories": [
+    "overwatch"
+   ],
+   "image": "images/games-tracer.webp",
+   "source": {
+    "page": "https://overwatch.fandom.com/wiki/Tracer",
+    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/6/63/OW2_Tracer.png/revision/latest?cb=20241102134907",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-kiriko",
+   "name": "Kiriko",
+   "categories": [
+    "overwatch"
+   ],
+   "image": "images/games-kiriko.webp",
+   "source": {
+    "page": "https://overwatch.fandom.com/wiki/Kiriko",
+    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/16/OW2_Kiriko.png/revision/latest?cb=20241102132938",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-genji",
+   "name": "Genji",
+   "categories": [
+    "overwatch"
+   ],
+   "image": "images/games-genji.webp",
+   "source": {
+    "page": "https://overwatch.fandom.com/wiki/Genji",
+    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/17/OW2_Genji.png/revision/latest?cb=20241102133634",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-reaper",
+   "name": "Reaper",
+   "categories": [
+    "overwatch"
+   ],
+   "image": "images/games-reaper.webp",
+   "source": {
+    "page": "https://overwatch.fandom.com/wiki/Reaper",
+    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/8c/OW2_Reaper.png/revision/latest?cb=20241108201455",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-ahri",
+   "name": "Ahri",
+   "categories": [
+    "lol"
+   ],
+   "image": "images/games-ahri.webp",
+   "source": {
+    "page": "https://leagueoflegends.fandom.com/wiki/Ahri/LoL",
+    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/f/f1/Ahri_Render.png/revision/latest?cb=20230110211552",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-jinx",
+   "name": "Jinx",
+   "categories": [
+    "lol"
+   ],
+   "image": "images/games-jinx.webp",
+   "source": {
+    "page": "https://leagueoflegends.fandom.com/wiki/Jinx/LoL",
+    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/c/c8/Jinx_Render.png/revision/latest?cb=20200514000223",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-vi",
+   "name": "Vi",
+   "categories": [
+    "lol"
+   ],
+   "image": "images/games-vi.webp",
+   "source": {
+    "page": "https://leagueoflegends.fandom.com/wiki/Vi/LoL",
+    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/2/2b/Vi_Render.png/revision/latest?cb=20200503222629",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "games-lux",
+   "name": "Lux",
+   "categories": [
+    "lol"
+   ],
+   "image": "images/games-lux.webp",
+   "source": {
+    "page": "https://leagueoflegends.fandom.com/wiki/Lux/LoL",
+    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/f/f4/Lux_Render.png/revision/latest?cb=20231105075731",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-goku",
+   "name": "Goku",
+   "categories": [
+    "dragonball"
+   ],
+   "image": "images/anime-goku.webp",
+   "source": {
+    "page": "https://dragonball.fandom.com/wiki/Goku",
+    "file": "https://static.wikia.nocookie.net/dragonball/images/b/ba/Goku_anime_profile.png/revision/latest?cb=20250723190513",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-vegeta",
+   "name": "Vegeta",
+   "categories": [
+    "dragonball"
+   ],
+   "image": "images/anime-vegeta.webp",
+   "source": {
+    "page": "https://dragonball.fandom.com/wiki/Vegeta",
+    "file": "https://static.wikia.nocookie.net/dragonball/images/9/94/Vegeta_anime_profile.png/revision/latest?cb=20250723190507",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-piccolo",
+   "name": "Piccolo",
+   "categories": [
+    "dragonball"
+   ],
+   "image": "images/anime-piccolo.webp",
+   "source": {
+    "page": "https://dragonball.fandom.com/wiki/Piccolo",
+    "file": "https://static.wikia.nocookie.net/dragonball/images/b/b7/Super_Hero_-_Piccolo_artwork_3.png/revision/latest?cb=20250923210449",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-gohan",
+   "name": "Gohan",
+   "categories": [
+    "dragonball"
+   ],
+   "image": "images/anime-gohan.webp",
+   "source": {
+    "page": "https://dragonball.fandom.com/wiki/Gohan",
+    "file": "https://static.wikia.nocookie.net/dragonball/images/3/3b/Gohan_anime_profile_3.png/revision/latest?cb=20250617191059",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-frieza",
+   "name": "Frieza",
+   "categories": [
+    "dragonball"
+   ],
+   "image": "images/anime-frieza.webp",
+   "source": {
+    "page": "https://dragonball.fandom.com/wiki/Frieza",
+    "file": "https://static.wikia.nocookie.net/dragonball/images/e/ee/DBS_Broly_Frieza_Render.png/revision/latest?cb=20221019232854",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-trunks",
+   "name": "Trunks",
+   "categories": [
+    "dragonball"
+   ],
+   "image": "images/anime-trunks.webp",
+   "source": {
+    "page": "https://dragonball.fandom.com/wiki/Trunks",
+    "file": "https://static.wikia.nocookie.net/dragonball/images/d/d1/Super_Hero_-_Trunks_artwork.jpg/revision/latest?cb=20250904060656",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-android-18",
+   "name": "Android 18",
+   "categories": [
+    "dragonball"
+   ],
+   "image": "images/anime-android-18.webp",
+   "source": {
+    "page": "https://dragonball.fandom.com/wiki/Android_18",
+    "file": "https://static.wikia.nocookie.net/dragonball/images/e/e6/Android_18_anime_profile.png/revision/latest?cb=20250617190842",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-naruto-uzumaki",
+   "name": "Naruto Uzumaki",
+   "categories": [
+    "naruto"
+   ],
+   "image": "images/anime-naruto-uzumaki.webp",
+   "source": {
+    "page": "https://naruto.fandom.com/wiki/Naruto_Uzumaki",
+    "file": "https://static.wikia.nocookie.net/naruto/images/d/d6/Naruto_Part_I.png/revision/latest?cb=20251228135525",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-sasuke-uchiha",
+   "name": "Sasuke Uchiha",
+   "categories": [
+    "naruto"
+   ],
+   "image": "images/anime-sasuke-uchiha.webp",
+   "source": {
+    "page": "https://naruto.fandom.com/wiki/Sasuke_Uchiha",
+    "file": "https://static.wikia.nocookie.net/naruto/images/2/21/Sasuke_Part_1.png/revision/latest?cb=20170716092103",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-sakura-haruno",
+   "name": "Sakura Haruno",
+   "categories": [
+    "naruto"
+   ],
+   "image": "images/anime-sakura-haruno.webp",
+   "source": {
+    "page": "https://naruto.fandom.com/wiki/Sakura_Haruno",
+    "file": "https://static.wikia.nocookie.net/naruto/images/6/64/Sakura_Part_1.png/revision/latest?cb=20170726101444",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-itachi-uchiha",
+   "name": "Itachi Uchiha",
+   "categories": [
+    "naruto"
+   ],
+   "image": "images/anime-itachi-uchiha.webp",
+   "source": {
+    "page": "https://naruto.fandom.com/wiki/Itachi_Uchiha",
+    "file": "https://static.wikia.nocookie.net/naruto/images/e/e9/Itachi_Child_OL.png/revision/latest?cb=20210415223303",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-kakashi-hatake",
+   "name": "Kakashi Hatake",
+   "categories": [
+    "naruto"
+   ],
+   "image": "images/anime-kakashi-hatake.webp",
+   "source": {
+    "page": "https://naruto.fandom.com/wiki/Kakashi_Hatake",
+    "file": "https://static.wikia.nocookie.net/naruto/images/2/27/Kakashi_Hatake.png/revision/latest?cb=20251019002845",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-hinata-hyuga",
+   "name": "Hinata Hyuga",
+   "categories": [
+    "naruto"
+   ],
+   "image": "images/anime-hinata-hyuga.webp",
+   "source": {
+    "page": "https://naruto.fandom.com/wiki/Hinata_Hy%C5%ABga",
+    "file": "https://static.wikia.nocookie.net/naruto/images/9/97/Hinata.png/revision/latest?cb=20141010104729",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-minato-namikaze",
+   "name": "Minato Namikaze",
+   "categories": [
+    "naruto"
+   ],
+   "image": "images/anime-minato-namikaze.webp",
+   "source": {
+    "page": "https://naruto.fandom.com/wiki/Minato_Namikaze",
+    "file": "https://static.wikia.nocookie.net/naruto/images/e/eb/Minato_Jonin.png/revision/latest?cb=20261015192030",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-monkey-d-luffy",
+   "name": "Monkey D. Luffy",
+   "categories": [
+    "onepiece"
+   ],
+   "image": "images/anime-monkey-d-luffy.webp",
+   "source": {
+    "page": "https://onepiece.fandom.com/wiki/Monkey_D._Luffy",
+    "file": "https://static.wikia.nocookie.net/onepiece/images/6/6d/Monkey_D._Luffy_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20260611004637",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-roronoa-zoro",
+   "name": "Roronoa Zoro",
+   "categories": [
+    "onepiece"
+   ],
+   "image": "images/anime-roronoa-zoro.webp",
+   "source": {
+    "page": "https://onepiece.fandom.com/wiki/Roronoa_Zoro",
+    "file": "https://static.wikia.nocookie.net/onepiece/images/5/52/Roronoa_Zoro_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20241029161719",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-nami",
+   "name": "Nami",
+   "categories": [
+    "onepiece"
+   ],
+   "image": "images/anime-nami.webp",
+   "source": {
+    "page": "https://onepiece.fandom.com/wiki/Nami",
+    "file": "https://static.wikia.nocookie.net/onepiece/images/6/68/Nami_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20260315214841",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-sanji",
+   "name": "Sanji",
+   "categories": [
+    "onepiece"
+   ],
+   "image": "images/anime-sanji.webp",
+   "source": {
+    "page": "https://onepiece.fandom.com/wiki/Sanji",
+    "file": "https://static.wikia.nocookie.net/onepiece/images/b/b6/Sanji_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20240122012744",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-nico-robin",
+   "name": "Nico Robin",
+   "categories": [
+    "onepiece"
+   ],
+   "image": "images/anime-nico-robin.webp",
+   "source": {
+    "page": "https://onepiece.fandom.com/wiki/Nico_Robin",
+    "file": "https://static.wikia.nocookie.net/onepiece/images/b/bc/Nico_Robin_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20260913163501",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-yamato",
+   "name": "Yamato",
+   "categories": [
+    "onepiece"
+   ],
+   "image": "images/anime-yamato.webp",
+   "source": {
+    "page": "https://onepiece.fandom.com/wiki/Yamato",
+    "file": "https://static.wikia.nocookie.net/onepiece/images/b/bd/Yamato_Anime_Infobox.png/revision/latest?cb=20260126165014",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-portgas-d-ace",
+   "name": "Portgas D. Ace",
+   "categories": [
+    "onepiece"
+   ],
+   "image": "images/anime-portgas-d-ace.webp",
+   "source": {
+    "page": "https://onepiece.fandom.com/wiki/Portgas_D._Ace",
+    "file": "https://static.wikia.nocookie.net/onepiece/images/4/4f/Portgas_D._Ace_Anime_Infobox.png/revision/latest?cb=20240629132600",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ichigo-kurosaki",
+   "name": "Ichigo Kurosaki",
+   "categories": [
+    "bleach"
+   ],
+   "image": "images/anime-ichigo-kurosaki.webp",
+   "source": {
+    "page": "https://bleach.fandom.com/wiki/Ichigo_Kurosaki",
+    "file": "https://static.wikia.nocookie.net/bleach/images/4/41/NBFHIchigo_profile.png/revision/latest?cb=20260410211133&path-prefix=en",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-rukia-kuchiki",
+   "name": "Rukia Kuchiki",
+   "categories": [
+    "bleach"
+   ],
+   "image": "images/anime-rukia-kuchiki.webp",
+   "source": {
+    "page": "https://bleach.fandom.com/wiki/Rukia_Kuchiki",
+    "file": "https://static.wikia.nocookie.net/bleach/images/2/23/NBFHRukia_profile.png/revision/latest?cb=20230903201912&path-prefix=en",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-orihime-inoue",
+   "name": "Orihime Inoue",
+   "categories": [
+    "bleach"
+   ],
+   "image": "images/anime-orihime-inoue.webp",
+   "source": {
+    "page": "https://bleach.fandom.com/wiki/Orihime_Inoue",
+    "file": "https://static.wikia.nocookie.net/bleach/images/9/94/686Post-War_Orihime.png/revision/latest?cb=20190523143321&path-prefix=en",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-yoruichi-shihouin",
+   "name": "Yoruichi Shihouin",
+   "categories": [
+    "bleach"
+   ],
+   "image": "images/anime-yoruichi-shihouin.webp",
+   "source": {
+    "page": "https://bleach.fandom.com/wiki/Yoruichi_Shih%C5%8Din",
+    "file": "https://static.wikia.nocookie.net/bleach/images/6/62/Ep246YoruichiShih%C5%8Din.png/revision/latest?cb=20231105202606&path-prefix=en",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-tanjiro-kamado",
+   "name": "Tanjiro Kamado",
+   "categories": [
+    "kimetsu"
+   ],
+   "image": "images/anime-tanjiro-kamado.webp",
+   "source": {
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Tanjiro_Kamado",
+    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/05/Tanjiro_anime_right_face.png/revision/latest?cb=20241228000706",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-nezuko-kamado",
+   "name": "Nezuko Kamado",
+   "categories": [
+    "kimetsu"
+   ],
+   "image": "images/anime-nezuko-kamado.webp",
+   "source": {
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Nezuko_Kamado",
+    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/0e/Nezuko_anime_right_face.png/revision/latest?cb=20241228000758",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-shinobu-kocho",
+   "name": "Shinobu Kocho",
+   "categories": [
+    "kimetsu"
+   ],
+   "image": "images/anime-shinobu-kocho.webp",
+   "source": {
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Shinobu_Kocho",
+    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/e/e5/Shinobu_anime.png/revision/latest?cb=20241010231126",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-kyojuro-rengoku",
+   "name": "Kyojuro Rengoku",
+   "categories": [
+    "kimetsu"
+   ],
+   "image": "images/anime-kyojuro-rengoku.webp",
+   "source": {
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Kyojuro_Rengoku",
+    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/d/de/Kyojuro_anime_right_face.png/revision/latest?cb=20241228001647",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-mitsuri-kanroji",
+   "name": "Mitsuri Kanroji",
+   "categories": [
+    "kimetsu"
+   ],
+   "image": "images/anime-mitsuri-kanroji.webp",
+   "source": {
+    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Mitsuri_Kanroji",
+    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/7/74/Mitsuri_anime.png/revision/latest?cb=20230614072150",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-satoru-gojo",
+   "name": "Satoru Gojo",
+   "categories": [
+    "jujutsu"
+   ],
+   "image": "images/anime-satoru-gojo.webp",
+   "source": {
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Satoru_Gojo",
+    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/e/ef/Satoru_Gojo_%28Anime_2%29.png/revision/latest?cb=20250726003655",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-yuji-itadori",
+   "name": "Yuji Itadori",
+   "categories": [
+    "jujutsu"
+   ],
+   "image": "images/anime-yuji-itadori.webp",
+   "source": {
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Yuji_Itadori",
+    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/3/35/Yuji_Itadori_%28Anime_4%29.png/revision/latest?cb=20251230155050",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-megumi-fushiguro",
+   "name": "Megumi Fushiguro",
+   "categories": [
+    "jujutsu"
+   ],
+   "image": "images/anime-megumi-fushiguro.webp",
+   "source": {
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Megumi_Fushiguro",
+    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/6/6e/Megumi_Fushiguro_%28Anime_4%29.png/revision/latest?cb=20251230155327",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-nobara-kugisaki",
+   "name": "Nobara Kugisaki",
+   "categories": [
+    "jujutsu"
+   ],
+   "image": "images/anime-nobara-kugisaki.webp",
+   "source": {
+    "page": "https://jujutsu-kaisen.fandom.com/wiki/Nobara_Kugisaki",
+    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/d/dd/Nobara_Kugisaki_%28Anime_2%29.png/revision/latest?cb=20240621133809",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-rem",
+   "name": "Rem",
+   "categories": [
+    "rezero"
+   ],
+   "image": "images/anime-rem.webp",
+   "source": {
+    "page": "https://rezero.fandom.com/wiki/Rem",
+    "file": "https://static.wikia.nocookie.net/rezero/images/0/02/Rem_Anime.png/revision/latest?cb=20210916151323",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ram",
+   "name": "Ram",
+   "categories": [
+    "rezero"
+   ],
+   "image": "images/anime-ram.webp",
+   "source": {
+    "page": "https://rezero.fandom.com/wiki/Ram",
+    "file": "https://static.wikia.nocookie.net/rezero/images/7/7d/Episode_73_Anime_Site_Preview_7.png/revision/latest?cb=20260517073736",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-emilia",
+   "name": "Emilia",
+   "categories": [
+    "rezero"
+   ],
+   "image": "images/anime-emilia.webp",
+   "source": {
+    "page": "https://rezero.fandom.com/wiki/Emilia",
+    "file": "https://static.wikia.nocookie.net/rezero/images/7/7c/Emilia_S3_anime_PV2_1st.png/revision/latest?cb=20240324181945",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-subaru",
+   "name": "Subaru",
+   "categories": [
+    "rezero"
+   ],
+   "image": "images/anime-subaru.webp",
+   "source": {
+    "page": "https://rezero.fandom.com/wiki/Natsuki_Subaru",
+    "file": "https://static.wikia.nocookie.net/rezero/images/c/cf/Episode_56_Subaru.png/revision/latest?cb=20250410075333",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-megumin",
+   "name": "Megumin",
+   "categories": [
+    "konosuba"
+   ],
+   "image": "images/anime-megumin.webp",
+   "source": {
+    "page": "https://konosuba.fandom.com/wiki/Megumin",
+    "file": "https://static.wikia.nocookie.net/konosuba/images/3/3f/Megumin-anime.png/revision/latest?cb=20180328143334",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-aqua",
+   "name": "Aqua",
+   "categories": [
+    "konosuba"
+   ],
+   "image": "images/anime-aqua.webp",
+   "source": {
+    "page": "https://konosuba.fandom.com/wiki/Aqua",
+    "file": "https://static.wikia.nocookie.net/konosuba/images/1/14/Aqua-anime.png/revision/latest?cb=20260315175448",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-darkness",
+   "name": "Darkness",
+   "categories": [
+    "konosuba"
+   ],
+   "image": "images/anime-darkness.webp",
+   "source": {
+    "page": "https://konosuba.fandom.com/wiki/Darkness",
+    "file": "https://static.wikia.nocookie.net/konosuba/images/d/d9/Darkness-anime.png/revision/latest?cb=20180502130740",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-kazuma",
+   "name": "Kazuma",
+   "categories": [
+    "konosuba"
+   ],
+   "image": "images/anime-kazuma.webp",
+   "source": {
+    "page": "https://konosuba.fandom.com/wiki/Kazuma_Satou",
+    "file": "https://static.wikia.nocookie.net/konosuba/images/2/22/Kazuma-anime.png/revision/latest?cb=20240315165305",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-frieren",
+   "name": "Frieren",
+   "categories": [
+    "frieren"
+   ],
+   "image": "images/anime-frieren.webp",
+   "source": {
+    "page": "https://frieren.fandom.com/wiki/Frieren",
+    "file": "https://static.wikia.nocookie.net/frieren/images/3/35/Frieren_anime_profile.png/revision/latest?cb=20230521074853",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-fern",
+   "name": "Fern",
+   "categories": [
+    "frieren"
+   ],
+   "image": "images/anime-fern.webp",
+   "source": {
+    "page": "https://frieren.fandom.com/wiki/Fern",
+    "file": "https://static.wikia.nocookie.net/frieren/images/3/3a/Fern_anime_profile.png/revision/latest?cb=20230807091524",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-stark",
+   "name": "Stark",
+   "categories": [
+    "frieren"
+   ],
+   "image": "images/anime-stark.webp",
+   "source": {
+    "page": "https://frieren.fandom.com/wiki/Stark",
+    "file": "https://static.wikia.nocookie.net/frieren/images/4/45/Stark_anime_profile.png/revision/latest?cb=20230807091552",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-himmel",
+   "name": "Himmel",
+   "categories": [
+    "frieren"
+   ],
+   "image": "images/anime-himmel.webp",
+   "source": {
+    "page": "https://frieren.fandom.com/wiki/Himmel",
+    "file": "https://static.wikia.nocookie.net/frieren/images/9/92/Himmel_anime_profile.png/revision/latest?cb=20230714204210",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ubel",
+   "name": "Übel",
+   "categories": [
+    "frieren"
+   ],
+   "image": "images/anime-ubel.webp",
+   "source": {
+    "page": "https://frieren.fandom.com/wiki/%C3%9Cbel",
+    "file": "https://static.wikia.nocookie.net/frieren/images/9/97/%C3%9Cbel_anime_profile.png/revision/latest?cb=20240122054527",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-hitori-gotoh",
+   "name": "Hitori Gotoh",
+   "categories": [
+    "bocchi"
+   ],
+   "image": "images/anime-hitori-gotoh.webp",
+   "source": {
+    "page": "https://bocchi-the-rock.fandom.com/wiki/Hitori_Gotoh",
+    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/6/63/Hitori_Gotoh.png/revision/latest?cb=20251205100008",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-nijika-ijichi",
+   "name": "Nijika Ijichi",
+   "categories": [
+    "bocchi"
+   ],
+   "image": "images/anime-nijika-ijichi.webp",
+   "source": {
+    "page": "https://bocchi-the-rock.fandom.com/wiki/Nijika_Ijichi",
+    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/6/6f/Nijika_Ijichi.png/revision/latest?cb=20261013195521",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ryo-yamada",
+   "name": "Ryo Yamada",
+   "categories": [
+    "bocchi"
+   ],
+   "image": "images/anime-ryo-yamada.webp",
+   "source": {
+    "page": "https://bocchi-the-rock.fandom.com/wiki/Ryo_Yamada",
+    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/3/3c/Ryo_Yamada.png/revision/latest?cb=20251205104143",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ikuyo-kita",
+   "name": "Ikuyo Kita",
+   "categories": [
+    "bocchi"
+   ],
+   "image": "images/anime-ikuyo-kita.webp",
+   "source": {
+    "page": "https://bocchi-the-rock.fandom.com/wiki/Ikuyo_Kita",
+    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/f/ff/Ikuyo_Kita.png/revision/latest?cb=20251205104539",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ai-hoshino",
+   "name": "Ai Hoshino",
+   "categories": [
+    "oshinoko"
+   ],
+   "image": "images/anime-ai-hoshino.webp",
+   "source": {
+    "page": "https://oshinoko.fandom.com/wiki/Ai_Hoshino",
+    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/5/57/Ai_Hoshino_Anime.png/revision/latest?cb=20221211122701",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ruby-hoshino",
+   "name": "Ruby Hoshino",
+   "categories": [
+    "oshinoko"
+   ],
+   "image": "images/anime-ruby-hoshino.webp",
+   "source": {
+    "page": "https://oshinoko.fandom.com/wiki/Ruby_Hoshino",
+    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/e/e1/Ruby_Hoshino_Anime.png/revision/latest?cb=20221211122458",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-kana-arima",
+   "name": "Kana Arima",
+   "categories": [
+    "oshinoko"
+   ],
+   "image": "images/anime-kana-arima.webp",
+   "source": {
+    "page": "https://oshinoko.fandom.com/wiki/Kana_Arima",
+    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/e/ee/Kana_Arima_Anime.png/revision/latest?cb=20230219171329",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-akane-kurokawa",
+   "name": "Akane Kurokawa",
+   "categories": [
+    "oshinoko"
+   ],
+   "image": "images/anime-akane-kurokawa.webp",
+   "source": {
+    "page": "https://oshinoko.fandom.com/wiki/Akane_Kurokawa",
+    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/6/63/Akane_Kurokawa_Anime.png/revision/latest?cb=20230325094608",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-anya-forger",
+   "name": "Anya Forger",
+   "categories": [
+    "spyxfamily"
+   ],
+   "image": "images/anime-anya-forger.webp",
+   "source": {
+    "page": "https://spy-x-family.fandom.com/wiki/Anya_Forger",
+    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/f/ff/Anya_Forger_Anime.png/revision/latest?cb=20230112004645",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-loid-forger",
+   "name": "Loid Forger",
+   "categories": [
+    "spyxfamily"
+   ],
+   "image": "images/anime-loid-forger.webp",
+   "source": {
+    "page": "https://spy-x-family.fandom.com/wiki/Loid_Forger",
+    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/c/cd/Loid_Forger_Anime_3.png/revision/latest?cb=20211031154403",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-yor-forger",
+   "name": "Yor Forger",
+   "categories": [
+    "spyxfamily"
+   ],
+   "image": "images/anime-yor-forger.webp",
+   "source": {
+    "page": "https://spy-x-family.fandom.com/wiki/Yor_Forger",
+    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/5/53/Yor_Forger_Anime_3.png/revision/latest?cb=20211031154658",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-bond-forger",
+   "name": "Bond Forger",
+   "categories": [
+    "spyxfamily"
+   ],
+   "image": "images/anime-bond-forger.webp",
+   "source": {
+    "page": "https://spy-x-family.fandom.com/wiki/Bond_Forger",
+    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/d/da/Bond_Forger_Anime.png/revision/latest?cb=20221015174857",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-momo-ayase",
+   "name": "Momo Ayase",
+   "categories": [
+    "dandadan"
+   ],
+   "image": "images/anime-momo-ayase.webp",
+   "source": {
+    "page": "https://dandadan.fandom.com/wiki/Momo_Ayase",
+    "file": "https://static.wikia.nocookie.net/dandadan/images/c/ce/Momo_Ayase_Anime_Infobox_2.png/revision/latest?cb=20241116233954",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-okarun",
+   "name": "Okarun",
+   "categories": [
+    "dandadan"
+   ],
+   "image": "images/anime-okarun.webp",
+   "source": {
+    "page": "https://dandadan.fandom.com/wiki/Okarun",
+    "file": "https://static.wikia.nocookie.net/dandadan/images/e/e0/Okarun_Anime_Infobox_2.png/revision/latest?cb=20241218045003",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-aira-shiratori",
+   "name": "Aira Shiratori",
+   "categories": [
+    "dandadan"
+   ],
+   "image": "images/anime-aira-shiratori.webp",
+   "source": {
+    "page": "https://dandadan.fandom.com/wiki/Aira_Shiratori",
+    "file": "https://static.wikia.nocookie.net/dandadan/images/9/93/Aira_Shiratori_Anime_Infobox_2.png/revision/latest?cb=20241116233446",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-kirito",
+   "name": "Kirito",
+   "categories": [
+    "sao"
+   ],
+   "image": "images/anime-kirito.webp",
+   "source": {
+    "page": "https://swordartonline.fandom.com/wiki/Kirigaya_Kazuto",
+    "file": "https://static.wikia.nocookie.net/swordartonline/images/7/7d/Kazuto.png/revision/latest?cb=20140228021321",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-asuna",
+   "name": "Asuna",
+   "categories": [
+    "sao"
+   ],
+   "image": "images/anime-asuna.webp",
+   "source": {
+    "page": "https://swordartonline.fandom.com/wiki/Yuuki_Asuna",
+    "file": "https://static.wikia.nocookie.net/swordartonline/images/0/06/Asuna_with_Yui_Biprobe.png/revision/latest?cb=20141220180221",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-ryuk",
+   "name": "Ryuk",
+   "categories": [
+    "deathnote"
+   ],
+   "image": "images/anime-ryuk.webp",
+   "source": {
+    "page": "https://deathnote.fandom.com/wiki/Ryuk",
+    "file": "https://static.wikia.nocookie.net/deathnote/images/a/a8/Ryuk_DN_Coloured.png/revision/latest?cb=20170621011059",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-gon-freecss",
+   "name": "Gon Freecss",
+   "categories": [
+    "hxh"
+   ],
+   "image": "images/anime-gon-freecss.webp",
+   "source": {
+    "page": "https://hunterxhunter.fandom.com/wiki/Gon_Freecss",
+    "file": "https://static.wikia.nocookie.net/hunterxhunter/images/3/3e/HxH2011_EP147_Gon_Portrait.png/revision/latest?cb=20230904181801",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-killua-zoldyck",
+   "name": "Killua Zoldyck",
+   "categories": [
+    "hxh"
+   ],
+   "image": "images/anime-killua-zoldyck.webp",
+   "source": {
+    "page": "https://hunterxhunter.fandom.com/wiki/Killua_Zoldyck",
+    "file": "https://static.wikia.nocookie.net/hunterxhunter/images/b/bd/HxH2011_EP147_Killua_Portrait.png/revision/latest?cb=20230904181904",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-edward-elric",
+   "name": "Edward Elric",
+   "categories": [
+    "fma"
+   ],
+   "image": "images/anime-edward-elric.webp",
+   "source": {
+    "page": "https://fma.fandom.com/wiki/Edward_Elric",
+    "file": "https://static.wikia.nocookie.net/fma/images/b/b4/EdwardManga.png/revision/latest?cb=20250220063707",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-jotaro-kujo",
+   "name": "Jotaro Kujo",
+   "categories": [
+    "jojo"
+   ],
+   "image": "images/anime-jotaro-kujo.webp",
+   "source": {
+    "page": "https://jojo.fandom.com/wiki/Jotaro_Kujo",
+    "file": "https://static.wikia.nocookie.net/jjba/images/0/01/JotaroProfile.png/revision/latest?cb=20191125014406",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-dio-brando",
+   "name": "Dio Brando",
+   "categories": [
+    "jojo"
+   ],
+   "image": "images/anime-dio-brando.webp",
+   "source": {
+    "page": "https://jojo.fandom.com/wiki/Dio_Brando",
+    "file": "https://static.wikia.nocookie.net/jjba/images/1/17/DioBPflww.png/revision/latest?cb=20241115011651",
+    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
+   }
+  },
+  {
+   "id": "anime-giorno-giovanna",
+   "name": "Giorno Giovanna",
+   "categories": [
+    "jojo"
+   ],
+   "image": "images/anime-giorno-giovanna.webp",
+   "source": {
+    "page": "https://jojo.fandom.com/wiki/Giorno_Giovanna",
+    "file": "https://static.wikia.nocookie.net/jjba/images/c/c3/Screen_Shot_2020-01-10_at_9.23.23_am.png/revision/latest?cb=20230528225838",
     "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
    }
   },
@@ -4153,929 +5953,6 @@
     "page": "https://hololive.hololivepro.com/en/talents/friend-a/",
     "file": "https://hololive.hololivepro.com/wp-content/uploads/2023/09/Friend-A_pr-img_01.png",
     "terms": "Imagen de hololive production o ilustración acreditada en la página de origen. Derechos de COVER Corp. y sus respectivos autores. Uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-goku",
-   "name": "Goku",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-goku.webp",
-   "source": {
-    "page": "https://dragonball.fandom.com/wiki/Goku",
-    "file": "https://static.wikia.nocookie.net/dragonball/images/b/ba/Goku_anime_profile.png/revision/latest?cb=20250723190513",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-vegeta",
-   "name": "Vegeta",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-vegeta.webp",
-   "source": {
-    "page": "https://dragonball.fandom.com/wiki/Vegeta",
-    "file": "https://static.wikia.nocookie.net/dragonball/images/9/94/Vegeta_anime_profile.png/revision/latest?cb=20250723190507",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-piccolo",
-   "name": "Piccolo",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-piccolo.webp",
-   "source": {
-    "page": "https://dragonball.fandom.com/wiki/Piccolo",
-    "file": "https://static.wikia.nocookie.net/dragonball/images/b/b7/Super_Hero_-_Piccolo_artwork_3.png/revision/latest?cb=20250923210449",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-gohan",
-   "name": "Gohan",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-gohan.webp",
-   "source": {
-    "page": "https://dragonball.fandom.com/wiki/Gohan",
-    "file": "https://static.wikia.nocookie.net/dragonball/images/3/3b/Gohan_anime_profile_3.png/revision/latest?cb=20250617191059",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-frieza",
-   "name": "Frieza",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-frieza.webp",
-   "source": {
-    "page": "https://dragonball.fandom.com/wiki/Frieza",
-    "file": "https://static.wikia.nocookie.net/dragonball/images/e/ee/DBS_Broly_Frieza_Render.png/revision/latest?cb=20221019232854",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-trunks",
-   "name": "Trunks",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-trunks.webp",
-   "source": {
-    "page": "https://dragonball.fandom.com/wiki/Trunks",
-    "file": "https://static.wikia.nocookie.net/dragonball/images/d/d1/Super_Hero_-_Trunks_artwork.jpg/revision/latest?cb=20250904060656",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-android-18",
-   "name": "Android 18",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-android-18.webp",
-   "source": {
-    "page": "https://dragonball.fandom.com/wiki/Android_18",
-    "file": "https://static.wikia.nocookie.net/dragonball/images/e/e6/Android_18_anime_profile.png/revision/latest?cb=20250617190842",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-naruto-uzumaki",
-   "name": "Naruto Uzumaki",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-naruto-uzumaki.webp",
-   "source": {
-    "page": "https://naruto.fandom.com/wiki/Naruto_Uzumaki",
-    "file": "https://static.wikia.nocookie.net/naruto/images/d/d6/Naruto_Part_I.png/revision/latest?cb=20251228135525",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-sasuke-uchiha",
-   "name": "Sasuke Uchiha",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-sasuke-uchiha.webp",
-   "source": {
-    "page": "https://naruto.fandom.com/wiki/Sasuke_Uchiha",
-    "file": "https://static.wikia.nocookie.net/naruto/images/2/21/Sasuke_Part_1.png/revision/latest?cb=20170716092103",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-sakura-haruno",
-   "name": "Sakura Haruno",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-sakura-haruno.webp",
-   "source": {
-    "page": "https://naruto.fandom.com/wiki/Sakura_Haruno",
-    "file": "https://static.wikia.nocookie.net/naruto/images/6/64/Sakura_Part_1.png/revision/latest?cb=20170726101444",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-itachi-uchiha",
-   "name": "Itachi Uchiha",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-itachi-uchiha.webp",
-   "source": {
-    "page": "https://naruto.fandom.com/wiki/Itachi_Uchiha",
-    "file": "https://static.wikia.nocookie.net/naruto/images/e/e9/Itachi_Child_OL.png/revision/latest?cb=20210415223303",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-kakashi-hatake",
-   "name": "Kakashi Hatake",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-kakashi-hatake.webp",
-   "source": {
-    "page": "https://naruto.fandom.com/wiki/Kakashi_Hatake",
-    "file": "https://static.wikia.nocookie.net/naruto/images/2/27/Kakashi_Hatake.png/revision/latest?cb=20251019002845",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-hinata-hyuga",
-   "name": "Hinata Hyuga",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-hinata-hyuga.webp",
-   "source": {
-    "page": "https://naruto.fandom.com/wiki/Hinata_Hy%C5%ABga",
-    "file": "https://static.wikia.nocookie.net/naruto/images/9/97/Hinata.png/revision/latest?cb=20141010104729",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-minato-namikaze",
-   "name": "Minato Namikaze",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-minato-namikaze.webp",
-   "source": {
-    "page": "https://naruto.fandom.com/wiki/Minato_Namikaze",
-    "file": "https://static.wikia.nocookie.net/naruto/images/e/eb/Minato_Jonin.png/revision/latest?cb=20261015192030",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-monkey-d-luffy",
-   "name": "Monkey D. Luffy",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-monkey-d-luffy.webp",
-   "source": {
-    "page": "https://onepiece.fandom.com/wiki/Monkey_D._Luffy",
-    "file": "https://static.wikia.nocookie.net/onepiece/images/6/6d/Monkey_D._Luffy_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20260611004637",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-roronoa-zoro",
-   "name": "Roronoa Zoro",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-roronoa-zoro.webp",
-   "source": {
-    "page": "https://onepiece.fandom.com/wiki/Roronoa_Zoro",
-    "file": "https://static.wikia.nocookie.net/onepiece/images/5/52/Roronoa_Zoro_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20241029161719",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-nami",
-   "name": "Nami",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-nami.webp",
-   "source": {
-    "page": "https://onepiece.fandom.com/wiki/Nami",
-    "file": "https://static.wikia.nocookie.net/onepiece/images/6/68/Nami_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20260315214841",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-sanji",
-   "name": "Sanji",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-sanji.webp",
-   "source": {
-    "page": "https://onepiece.fandom.com/wiki/Sanji",
-    "file": "https://static.wikia.nocookie.net/onepiece/images/b/b6/Sanji_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20240122012744",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-nico-robin",
-   "name": "Nico Robin",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-nico-robin.webp",
-   "source": {
-    "page": "https://onepiece.fandom.com/wiki/Nico_Robin",
-    "file": "https://static.wikia.nocookie.net/onepiece/images/b/bc/Nico_Robin_Anime_Post_Timeskip_Infobox.png/revision/latest?cb=20260913163501",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-yamato",
-   "name": "Yamato",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-yamato.webp",
-   "source": {
-    "page": "https://onepiece.fandom.com/wiki/Yamato",
-    "file": "https://static.wikia.nocookie.net/onepiece/images/b/bd/Yamato_Anime_Infobox.png/revision/latest?cb=20260126165014",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-portgas-d-ace",
-   "name": "Portgas D. Ace",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-portgas-d-ace.webp",
-   "source": {
-    "page": "https://onepiece.fandom.com/wiki/Portgas_D._Ace",
-    "file": "https://static.wikia.nocookie.net/onepiece/images/4/4f/Portgas_D._Ace_Anime_Infobox.png/revision/latest?cb=20240629132600",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ichigo-kurosaki",
-   "name": "Ichigo Kurosaki",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ichigo-kurosaki.webp",
-   "source": {
-    "page": "https://bleach.fandom.com/wiki/Ichigo_Kurosaki",
-    "file": "https://static.wikia.nocookie.net/bleach/images/4/41/NBFHIchigo_profile.png/revision/latest?cb=20260410211133&path-prefix=en",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-rukia-kuchiki",
-   "name": "Rukia Kuchiki",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-rukia-kuchiki.webp",
-   "source": {
-    "page": "https://bleach.fandom.com/wiki/Rukia_Kuchiki",
-    "file": "https://static.wikia.nocookie.net/bleach/images/2/23/NBFHRukia_profile.png/revision/latest?cb=20230903201912&path-prefix=en",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-orihime-inoue",
-   "name": "Orihime Inoue",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-orihime-inoue.webp",
-   "source": {
-    "page": "https://bleach.fandom.com/wiki/Orihime_Inoue",
-    "file": "https://static.wikia.nocookie.net/bleach/images/9/94/686Post-War_Orihime.png/revision/latest?cb=20190523143321&path-prefix=en",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-yoruichi-shihouin",
-   "name": "Yoruichi Shihouin",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-yoruichi-shihouin.webp",
-   "source": {
-    "page": "https://bleach.fandom.com/wiki/Yoruichi_Shih%C5%8Din",
-    "file": "https://static.wikia.nocookie.net/bleach/images/6/62/Ep246YoruichiShih%C5%8Din.png/revision/latest?cb=20231105202606&path-prefix=en",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-tanjiro-kamado",
-   "name": "Tanjiro Kamado",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-tanjiro-kamado.webp",
-   "source": {
-    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Tanjiro_Kamado",
-    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/05/Tanjiro_anime_right_face.png/revision/latest?cb=20241228000706",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-nezuko-kamado",
-   "name": "Nezuko Kamado",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-nezuko-kamado.webp",
-   "source": {
-    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Nezuko_Kamado",
-    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/0/0e/Nezuko_anime_right_face.png/revision/latest?cb=20241228000758",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-shinobu-kocho",
-   "name": "Shinobu Kocho",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-shinobu-kocho.webp",
-   "source": {
-    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Shinobu_Kocho",
-    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/e/e5/Shinobu_anime.png/revision/latest?cb=20241010231126",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-kyojuro-rengoku",
-   "name": "Kyojuro Rengoku",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-kyojuro-rengoku.webp",
-   "source": {
-    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Kyojuro_Rengoku",
-    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/d/de/Kyojuro_anime_right_face.png/revision/latest?cb=20241228001647",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-mitsuri-kanroji",
-   "name": "Mitsuri Kanroji",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-mitsuri-kanroji.webp",
-   "source": {
-    "page": "https://kimetsu-no-yaiba.fandom.com/wiki/Mitsuri_Kanroji",
-    "file": "https://static.wikia.nocookie.net/kimetsu-no-yaiba/images/7/74/Mitsuri_anime.png/revision/latest?cb=20230614072150",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-satoru-gojo",
-   "name": "Satoru Gojo",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-satoru-gojo.webp",
-   "source": {
-    "page": "https://jujutsu-kaisen.fandom.com/wiki/Satoru_Gojo",
-    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/e/ef/Satoru_Gojo_%28Anime_2%29.png/revision/latest?cb=20250726003655",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-yuji-itadori",
-   "name": "Yuji Itadori",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-yuji-itadori.webp",
-   "source": {
-    "page": "https://jujutsu-kaisen.fandom.com/wiki/Yuji_Itadori",
-    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/3/35/Yuji_Itadori_%28Anime_4%29.png/revision/latest?cb=20251230155050",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-megumi-fushiguro",
-   "name": "Megumi Fushiguro",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-megumi-fushiguro.webp",
-   "source": {
-    "page": "https://jujutsu-kaisen.fandom.com/wiki/Megumi_Fushiguro",
-    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/6/6e/Megumi_Fushiguro_%28Anime_4%29.png/revision/latest?cb=20251230155327",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-nobara-kugisaki",
-   "name": "Nobara Kugisaki",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-nobara-kugisaki.webp",
-   "source": {
-    "page": "https://jujutsu-kaisen.fandom.com/wiki/Nobara_Kugisaki",
-    "file": "https://static.wikia.nocookie.net/jujutsu-kaisen/images/d/dd/Nobara_Kugisaki_%28Anime_2%29.png/revision/latest?cb=20240621133809",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-rem",
-   "name": "Rem",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-rem.webp",
-   "source": {
-    "page": "https://rezero.fandom.com/wiki/Rem",
-    "file": "https://static.wikia.nocookie.net/rezero/images/0/02/Rem_Anime.png/revision/latest?cb=20210916151323",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ram",
-   "name": "Ram",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ram.webp",
-   "source": {
-    "page": "https://rezero.fandom.com/wiki/Ram",
-    "file": "https://static.wikia.nocookie.net/rezero/images/7/7d/Episode_73_Anime_Site_Preview_7.png/revision/latest?cb=20260517073736",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-emilia",
-   "name": "Emilia",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-emilia.webp",
-   "source": {
-    "page": "https://rezero.fandom.com/wiki/Emilia",
-    "file": "https://static.wikia.nocookie.net/rezero/images/7/7c/Emilia_S3_anime_PV2_1st.png/revision/latest?cb=20240324181945",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-subaru",
-   "name": "Subaru",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-subaru.webp",
-   "source": {
-    "page": "https://rezero.fandom.com/wiki/Natsuki_Subaru",
-    "file": "https://static.wikia.nocookie.net/rezero/images/c/cf/Episode_56_Subaru.png/revision/latest?cb=20250410075333",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-megumin",
-   "name": "Megumin",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-megumin.webp",
-   "source": {
-    "page": "https://konosuba.fandom.com/wiki/Megumin",
-    "file": "https://static.wikia.nocookie.net/konosuba/images/3/3f/Megumin-anime.png/revision/latest?cb=20180328143334",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-aqua",
-   "name": "Aqua",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-aqua.webp",
-   "source": {
-    "page": "https://konosuba.fandom.com/wiki/Aqua",
-    "file": "https://static.wikia.nocookie.net/konosuba/images/1/14/Aqua-anime.png/revision/latest?cb=20260315175448",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-darkness",
-   "name": "Darkness",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-darkness.webp",
-   "source": {
-    "page": "https://konosuba.fandom.com/wiki/Darkness",
-    "file": "https://static.wikia.nocookie.net/konosuba/images/d/d9/Darkness-anime.png/revision/latest?cb=20180502130740",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-kazuma",
-   "name": "Kazuma",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-kazuma.webp",
-   "source": {
-    "page": "https://konosuba.fandom.com/wiki/Kazuma_Satou",
-    "file": "https://static.wikia.nocookie.net/konosuba/images/2/22/Kazuma-anime.png/revision/latest?cb=20240315165305",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-frieren",
-   "name": "Frieren",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-frieren.webp",
-   "source": {
-    "page": "https://frieren.fandom.com/wiki/Frieren",
-    "file": "https://static.wikia.nocookie.net/frieren/images/3/35/Frieren_anime_profile.png/revision/latest?cb=20230521074853",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-fern",
-   "name": "Fern",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-fern.webp",
-   "source": {
-    "page": "https://frieren.fandom.com/wiki/Fern",
-    "file": "https://static.wikia.nocookie.net/frieren/images/3/3a/Fern_anime_profile.png/revision/latest?cb=20230807091524",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-stark",
-   "name": "Stark",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-stark.webp",
-   "source": {
-    "page": "https://frieren.fandom.com/wiki/Stark",
-    "file": "https://static.wikia.nocookie.net/frieren/images/4/45/Stark_anime_profile.png/revision/latest?cb=20230807091552",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-himmel",
-   "name": "Himmel",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-himmel.webp",
-   "source": {
-    "page": "https://frieren.fandom.com/wiki/Himmel",
-    "file": "https://static.wikia.nocookie.net/frieren/images/9/92/Himmel_anime_profile.png/revision/latest?cb=20230714204210",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ubel",
-   "name": "Übel",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ubel.webp",
-   "source": {
-    "page": "https://frieren.fandom.com/wiki/%C3%9Cbel",
-    "file": "https://static.wikia.nocookie.net/frieren/images/9/97/%C3%9Cbel_anime_profile.png/revision/latest?cb=20240122054527",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-hitori-gotoh",
-   "name": "Hitori Gotoh",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-hitori-gotoh.webp",
-   "source": {
-    "page": "https://bocchi-the-rock.fandom.com/wiki/Hitori_Gotoh",
-    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/6/63/Hitori_Gotoh.png/revision/latest?cb=20251205100008",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-nijika-ijichi",
-   "name": "Nijika Ijichi",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-nijika-ijichi.webp",
-   "source": {
-    "page": "https://bocchi-the-rock.fandom.com/wiki/Nijika_Ijichi",
-    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/6/6f/Nijika_Ijichi.png/revision/latest?cb=20261013195521",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ryo-yamada",
-   "name": "Ryo Yamada",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ryo-yamada.webp",
-   "source": {
-    "page": "https://bocchi-the-rock.fandom.com/wiki/Ryo_Yamada",
-    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/3/3c/Ryo_Yamada.png/revision/latest?cb=20251205104143",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ikuyo-kita",
-   "name": "Ikuyo Kita",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ikuyo-kita.webp",
-   "source": {
-    "page": "https://bocchi-the-rock.fandom.com/wiki/Ikuyo_Kita",
-    "file": "https://static.wikia.nocookie.net/bocchi-the-rock/images/f/ff/Ikuyo_Kita.png/revision/latest?cb=20251205104539",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ai-hoshino",
-   "name": "Ai Hoshino",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ai-hoshino.webp",
-   "source": {
-    "page": "https://oshinoko.fandom.com/wiki/Ai_Hoshino",
-    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/5/57/Ai_Hoshino_Anime.png/revision/latest?cb=20221211122701",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ruby-hoshino",
-   "name": "Ruby Hoshino",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ruby-hoshino.webp",
-   "source": {
-    "page": "https://oshinoko.fandom.com/wiki/Ruby_Hoshino",
-    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/e/e1/Ruby_Hoshino_Anime.png/revision/latest?cb=20221211122458",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-kana-arima",
-   "name": "Kana Arima",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-kana-arima.webp",
-   "source": {
-    "page": "https://oshinoko.fandom.com/wiki/Kana_Arima",
-    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/e/ee/Kana_Arima_Anime.png/revision/latest?cb=20230219171329",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-akane-kurokawa",
-   "name": "Akane Kurokawa",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-akane-kurokawa.webp",
-   "source": {
-    "page": "https://oshinoko.fandom.com/wiki/Akane_Kurokawa",
-    "file": "https://static.wikia.nocookie.net/oshi_no_ko/images/6/63/Akane_Kurokawa_Anime.png/revision/latest?cb=20230325094608",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-anya-forger",
-   "name": "Anya Forger",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-anya-forger.webp",
-   "source": {
-    "page": "https://spy-x-family.fandom.com/wiki/Anya_Forger",
-    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/f/ff/Anya_Forger_Anime.png/revision/latest?cb=20230112004645",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-loid-forger",
-   "name": "Loid Forger",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-loid-forger.webp",
-   "source": {
-    "page": "https://spy-x-family.fandom.com/wiki/Loid_Forger",
-    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/c/cd/Loid_Forger_Anime_3.png/revision/latest?cb=20211031154403",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-yor-forger",
-   "name": "Yor Forger",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-yor-forger.webp",
-   "source": {
-    "page": "https://spy-x-family.fandom.com/wiki/Yor_Forger",
-    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/5/53/Yor_Forger_Anime_3.png/revision/latest?cb=20211031154658",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-bond-forger",
-   "name": "Bond Forger",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-bond-forger.webp",
-   "source": {
-    "page": "https://spy-x-family.fandom.com/wiki/Bond_Forger",
-    "file": "https://static.wikia.nocookie.net/spy-x-family9171/images/d/da/Bond_Forger_Anime.png/revision/latest?cb=20221015174857",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-momo-ayase",
-   "name": "Momo Ayase",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-momo-ayase.webp",
-   "source": {
-    "page": "https://dandadan.fandom.com/wiki/Momo_Ayase",
-    "file": "https://static.wikia.nocookie.net/dandadan/images/c/ce/Momo_Ayase_Anime_Infobox_2.png/revision/latest?cb=20241116233954",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-okarun",
-   "name": "Okarun",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-okarun.webp",
-   "source": {
-    "page": "https://dandadan.fandom.com/wiki/Okarun",
-    "file": "https://static.wikia.nocookie.net/dandadan/images/e/e0/Okarun_Anime_Infobox_2.png/revision/latest?cb=20241218045003",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-aira-shiratori",
-   "name": "Aira Shiratori",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-aira-shiratori.webp",
-   "source": {
-    "page": "https://dandadan.fandom.com/wiki/Aira_Shiratori",
-    "file": "https://static.wikia.nocookie.net/dandadan/images/9/93/Aira_Shiratori_Anime_Infobox_2.png/revision/latest?cb=20241116233446",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-kirito",
-   "name": "Kirito",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-kirito.webp",
-   "source": {
-    "page": "https://swordartonline.fandom.com/wiki/Kirigaya_Kazuto",
-    "file": "https://static.wikia.nocookie.net/swordartonline/images/7/7d/Kazuto.png/revision/latest?cb=20140228021321",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-asuna",
-   "name": "Asuna",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-asuna.webp",
-   "source": {
-    "page": "https://swordartonline.fandom.com/wiki/Yuuki_Asuna",
-    "file": "https://static.wikia.nocookie.net/swordartonline/images/0/06/Asuna_with_Yui_Biprobe.png/revision/latest?cb=20141220180221",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-ryuk",
-   "name": "Ryuk",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-ryuk.webp",
-   "source": {
-    "page": "https://deathnote.fandom.com/wiki/Ryuk",
-    "file": "https://static.wikia.nocookie.net/deathnote/images/a/a8/Ryuk_DN_Coloured.png/revision/latest?cb=20170621011059",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-gon-freecss",
-   "name": "Gon Freecss",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-gon-freecss.webp",
-   "source": {
-    "page": "https://hunterxhunter.fandom.com/wiki/Gon_Freecss",
-    "file": "https://static.wikia.nocookie.net/hunterxhunter/images/3/3e/HxH2011_EP147_Gon_Portrait.png/revision/latest?cb=20230904181801",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-killua-zoldyck",
-   "name": "Killua Zoldyck",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-killua-zoldyck.webp",
-   "source": {
-    "page": "https://hunterxhunter.fandom.com/wiki/Killua_Zoldyck",
-    "file": "https://static.wikia.nocookie.net/hunterxhunter/images/b/bd/HxH2011_EP147_Killua_Portrait.png/revision/latest?cb=20230904181904",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-edward-elric",
-   "name": "Edward Elric",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-edward-elric.webp",
-   "source": {
-    "page": "https://fma.fandom.com/wiki/Edward_Elric",
-    "file": "https://static.wikia.nocookie.net/fma/images/b/b4/EdwardManga.png/revision/latest?cb=20250220063707",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-jotaro-kujo",
-   "name": "Jotaro Kujo",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-jotaro-kujo.webp",
-   "source": {
-    "page": "https://jojo.fandom.com/wiki/Jotaro_Kujo",
-    "file": "https://static.wikia.nocookie.net/jjba/images/0/01/JotaroProfile.png/revision/latest?cb=20191125014406",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-dio-brando",
-   "name": "Dio Brando",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-dio-brando.webp",
-   "source": {
-    "page": "https://jojo.fandom.com/wiki/Dio_Brando",
-    "file": "https://static.wikia.nocookie.net/jjba/images/1/17/DioBPflww.png/revision/latest?cb=20241115011651",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "anime-giorno-giovanna",
-   "name": "Giorno Giovanna",
-   "categories": [
-    "anime"
-   ],
-   "image": "images/anime-giorno-giovanna.webp",
-   "source": {
-    "page": "https://jojo.fandom.com/wiki/Giorno_Giovanna",
-    "file": "https://static.wikia.nocookie.net/jjba/images/c/c3/Screen_Shot_2020-01-10_at_9.23.23_am.png/revision/latest?cb=20230528225838",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
    }
   },
   {
@@ -5140,565 +6017,6 @@
    "source": {
     "page": "https://megamitensei.fandom.com/wiki/Ken_Amada",
     "file": "https://static.wikia.nocookie.net/megamitensei/images/2/2b/Ken_Amada.png/revision/latest?cb=20230205052917",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-aerith-gainsborough",
-   "name": "Aerith Gainsborough",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-aerith-gainsborough.webp",
-   "source": {
-    "page": "https://finalfantasy.fandom.com/wiki/Aerith_Gainsborough",
-    "file": "https://static.wikia.nocookie.net/finalfantasy/images/a/ab/Aerith_Gainsborough_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180404",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-yuffie-kisaragi",
-   "name": "Yuffie Kisaragi",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-yuffie-kisaragi.webp",
-   "source": {
-    "page": "https://finalfantasy.fandom.com/wiki/Yuffie_Kisaragi",
-    "file": "https://static.wikia.nocookie.net/finalfantasy/images/b/bd/Yuffie_Kisaragi_from_FFVII_Revelation_promo_render.png/revision/latest?cb=20260904180310",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-lightning",
-   "name": "Lightning",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-lightning.webp",
-   "source": {
-    "page": "https://finalfantasy.fandom.com/wiki/Lightning_%28Final_Fantasy_XIII%29",
-    "file": "https://static.wikia.nocookie.net/finalfantasy/images/c/c6/FFXIII-Lightning_CG.png/revision/latest?cb=20150918214724",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-noctis-lucis-caelum",
-   "name": "Noctis Lucis Caelum",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-noctis-lucis-caelum.webp",
-   "source": {
-    "page": "https://finalfantasy.fandom.com/wiki/Noctis_Lucis_Caelum",
-    "file": "https://static.wikia.nocookie.net/finalfantasy/images/4/4a/FFXV_Noctis.png/revision/latest?cb=20160818232513",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-9s",
-   "name": "9S",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-9s.webp",
-   "source": {
-    "page": "https://nier.fandom.com/wiki/YoRHa_No.9_Type_S",
-    "file": "https://static.wikia.nocookie.net/nier/images/8/84/YoRHa_No.9_Type_S.png/revision/latest?cb=20220205191546",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-a2",
-   "name": "A2",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-a2.webp",
-   "source": {
-    "page": "https://nier.fandom.com/wiki/YoRHa_Type_A_No.2",
-    "file": "https://static.wikia.nocookie.net/nier/images/f/fe/YoRHa_No.2A.png/revision/latest?cb=20170423025735",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-ada-wong",
-   "name": "Ada Wong",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-ada-wong.webp",
-   "source": {
-    "page": "https://residentevil.fandom.com/wiki/Ada_Wong",
-    "file": "https://static.wikia.nocookie.net/residentevil/images/a/a7/Ada_Wong_RE6_render.png/revision/latest?cb=20260116014956",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-jill-valentine",
-   "name": "Jill Valentine",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-jill-valentine.webp",
-   "source": {
-    "page": "https://residentevil.fandom.com/wiki/Jill_Valentine",
-    "file": "https://static.wikia.nocookie.net/residentevil/images/0/0e/Jill_-_Death_Island_Render.png/revision/latest?cb=20230706214935",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-claire-redfield",
-   "name": "Claire Redfield",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-claire-redfield.webp",
-   "source": {
-    "page": "https://residentevil.fandom.com/wiki/Claire_Redfield",
-    "file": "https://static.wikia.nocookie.net/residentevil/images/9/9e/Claire_-_Death_Island_Render.png/revision/latest?cb=20230703033607",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-alcina-dimitrescu",
-   "name": "Alcina Dimitrescu",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-alcina-dimitrescu.webp",
-   "source": {
-    "page": "https://residentevil.fandom.com/wiki/Alcina_Dimitrescu",
-    "file": "https://static.wikia.nocookie.net/residentevil/images/f/f8/ADimitrescuFull.png/revision/latest?cb=20210523144240",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-vergil",
-   "name": "Vergil",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-vergil.webp",
-   "source": {
-    "page": "https://devilmaycry.fandom.com/wiki/Vergil",
-    "file": "https://static.wikia.nocookie.net/devilmaycry/images/4/4e/Vergil_DMC5.png/revision/latest?cb=20260717162336",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-nero",
-   "name": "Nero",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-nero.webp",
-   "source": {
-    "page": "https://devilmaycry.fandom.com/wiki/Nero",
-    "file": "https://static.wikia.nocookie.net/devilmaycry/images/9/9f/Nero_DMC5.png/revision/latest?cb=20260807222251",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-cammy",
-   "name": "Cammy",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-cammy.webp",
-   "source": {
-    "page": "https://streetfighter.fandom.com/wiki/Cammy",
-    "file": "https://static.wikia.nocookie.net/streetfighter/images/9/9a/SF6_Cammy.png/revision/latest?cb=20230223215749",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-jin-kazama",
-   "name": "Jin Kazama",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-jin-kazama.webp",
-   "source": {
-    "page": "https://tekken.fandom.com/wiki/Jin_Kazama",
-    "file": "https://static.wikia.nocookie.net/tekken/images/a/ab/T8_-_Jin_Render_%28High_Resolution%29.jpg/revision/latest?cb=20251202234836&path-prefix=en",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-kazuya-mishima",
-   "name": "Kazuya Mishima",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-kazuya-mishima.webp",
-   "source": {
-    "page": "https://tekken.fandom.com/wiki/Kazuya_Mishima",
-    "file": "https://static.wikia.nocookie.net/tekken/images/b/bf/Kazuya_Mishima_TK8_%28High_Resolution%29.jpg/revision/latest?cb=20251202235851&path-prefix=en",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-reina",
-   "name": "Reina",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-reina.webp",
-   "source": {
-    "page": "https://tekken.fandom.com/wiki/Reina",
-    "file": "https://static.wikia.nocookie.net/tekken/images/3/32/ReinaT8render.jpg/revision/latest?cb=20231113232918&path-prefix=en",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-raiden",
-   "name": "Raiden",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-raiden.webp",
-   "source": {
-    "page": "https://metalgear.fandom.com/wiki/Raiden",
-    "file": "https://static.wikia.nocookie.net/metalgear/images/1/14/RaidenPortrait2018.png/revision/latest?cb=20220711220820",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-goro-majima",
-   "name": "Goro Majima",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-goro-majima.webp",
-   "source": {
-    "page": "https://yakuza.fandom.com/wiki/Goro_Majima",
-    "file": "https://static.wikia.nocookie.net/yakuza/images/f/f1/LADPYIH_-_Character_Profile_-_Goro_Majima.jpg/revision/latest?cb=20241102212057",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-ichiban-kasuga",
-   "name": "Ichiban Kasuga",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-ichiban-kasuga.webp",
-   "source": {
-    "page": "https://yakuza.fandom.com/wiki/Ichiban_Kasuga",
-    "file": "https://static.wikia.nocookie.net/yakuza/images/3/32/LADPYIH_-_Character_Profile_-_Ichiban_Kasuga.png/revision/latest?cb=20260709132750",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-ranni",
-   "name": "Ranni",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-ranni.webp",
-   "source": {
-    "page": "https://eldenring.fandom.com/wiki/Ranni_the_Witch",
-    "file": "https://static.wikia.nocookie.net/eldenring/images/7/77/ER_snow_witch.png/revision/latest?cb=20220204232337",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-melina",
-   "name": "Melina",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-melina.webp",
-   "source": {
-    "page": "https://eldenring.fandom.com/wiki/Melina",
-    "file": "https://static.wikia.nocookie.net/eldenring/images/4/49/ER_Melina_intro_2.png/revision/latest?cb=20240119170341",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-solaire",
-   "name": "Solaire",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-solaire.webp",
-   "source": {
-    "page": "https://darksouls.fandom.com/wiki/Solaire_of_Astora",
-    "file": "https://static.wikia.nocookie.net/darksouls/images/2/21/DS1R_Solaire_of_Astora_in_Undead_Burg_%28half_body%2C_front%29.webp/revision/latest?cb=20231127191535",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-freya",
-   "name": "Freya",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-freya.webp",
-   "source": {
-    "page": "https://godofwar.fandom.com/wiki/Freya",
-    "file": "https://static.wikia.nocookie.net/godofwar/images/9/95/Capture_d%E2%80%99%C3%A9cran_2023-01-27_%C3%A0_15.03.43.png/revision/latest?cb=20230127142223",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-yennefer",
-   "name": "Yennefer",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-yennefer.webp",
-   "source": {
-    "page": "https://witcher.fandom.com/wiki/Yennefer_of_Vengerberg",
-    "file": "https://static.wikia.nocookie.net/witcher/images/f/f0/The_Witcher_3_Wild_Hunt-Yennefer_of_Vengerberg.png/revision/latest?cb=20160326134030",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-triss-merigold",
-   "name": "Triss Merigold",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-triss-merigold.webp",
-   "source": {
-    "page": "https://witcher.fandom.com/wiki/Triss_Merigold",
-    "file": "https://static.wikia.nocookie.net/witcher/images/2/27/Triss-TW3-new-render.png/revision/latest?cb=20160402173701",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-judy-alvarez",
-   "name": "Judy Alvarez",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-judy-alvarez.webp",
-   "source": {
-    "page": "https://cyberpunk.fandom.com/wiki/Judy_%C3%81lvarez",
-    "file": "https://static.wikia.nocookie.net/cyberpunk/images/d/d9/Judy_%C3%81lvarez_Infobox_CP2077.jpg/revision/latest?cb=20210126230447",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-arthur-morgan",
-   "name": "Arthur Morgan",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-arthur-morgan.webp",
-   "source": {
-    "page": "https://reddead.fandom.com/wiki/Arthur_Morgan",
-    "file": "https://static.wikia.nocookie.net/reddeadredemption/images/3/30/Arthur_Morgan_Level_2.jpg/revision/latest?cb=20250123181952",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-john-marston",
-   "name": "John Marston",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-john-marston.webp",
-   "source": {
-    "page": "https://reddead.fandom.com/wiki/John_Marston",
-    "file": "https://static.wikia.nocookie.net/reddeadredemption/images/7/73/John_Marston_TBTN_5_Cropped.png/revision/latest?cb=20250808171334",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-niko-bellic",
-   "name": "Niko Bellic",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-niko-bellic.webp",
-   "source": {
-    "page": "https://gta.fandom.com/wiki/Niko_Bellic",
-    "file": "https://static.wikia.nocookie.net/gtawiki/images/e/e1/NikoBellic-GTAVI-Infobox.png/revision/latest?cb=20261123024332",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-michael-de-santa",
-   "name": "Michael De Santa",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-michael-de-santa.webp",
-   "source": {
-    "page": "https://gta.fandom.com/wiki/Michael_De_Santa",
-    "file": "https://static.wikia.nocookie.net/gtawiki/images/2/27/MichaelDeSanta-GTAOee-Portrait.png/revision/latest?cb=20251210124259",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-trevor-philips",
-   "name": "Trevor Philips",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-trevor-philips.webp",
-   "source": {
-    "page": "https://gta.fandom.com/wiki/Trevor_Philips",
-    "file": "https://static.wikia.nocookie.net/gtawiki/images/7/7d/TrevorPhilips-GTAVee.png/revision/latest?cb=20220318160709",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-franklin-clinton",
-   "name": "Franklin Clinton",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-franklin-clinton.webp",
-   "source": {
-    "page": "https://gta.fandom.com/wiki/Franklin_Clinton",
-    "file": "https://static.wikia.nocookie.net/gtawiki/images/f/f3/FranklinClinton-GTAOe-TheContract.png/revision/latest?cb=20260330025009",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-ezio",
-   "name": "Ezio",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-ezio.webp",
-   "source": {
-    "page": "https://assassinscreed.fandom.com/wiki/Ezio_Auditore_da_Firenze",
-    "file": "https://static.wikia.nocookie.net/assassinscreed/images/6/66/ACI-Ezio.png/revision/latest?cb=20250725015309",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-edward-kenway",
-   "name": "Edward Kenway",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-edward-kenway.webp",
-   "source": {
-    "page": "https://assassinscreed.fandom.com/wiki/Edward_Kenway",
-    "file": "https://static.wikia.nocookie.net/assassinscreed/images/a/a5/Edward_Render.png/revision/latest?cb=20261120034935",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-mercy",
-   "name": "Mercy",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-mercy.webp",
-   "source": {
-    "page": "https://overwatch.fandom.com/wiki/Mercy",
-    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/11/OW2_Mercy.png/revision/latest?cb=20241102143122",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-tracer",
-   "name": "Tracer",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-tracer.webp",
-   "source": {
-    "page": "https://overwatch.fandom.com/wiki/Tracer",
-    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/6/63/OW2_Tracer.png/revision/latest?cb=20241102134907",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-kiriko",
-   "name": "Kiriko",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-kiriko.webp",
-   "source": {
-    "page": "https://overwatch.fandom.com/wiki/Kiriko",
-    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/16/OW2_Kiriko.png/revision/latest?cb=20241102132938",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-genji",
-   "name": "Genji",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-genji.webp",
-   "source": {
-    "page": "https://overwatch.fandom.com/wiki/Genji",
-    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/1/17/OW2_Genji.png/revision/latest?cb=20241102133634",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-reaper",
-   "name": "Reaper",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-reaper.webp",
-   "source": {
-    "page": "https://overwatch.fandom.com/wiki/Reaper",
-    "file": "https://static.wikia.nocookie.net/overwatch_gamepedia/images/8/8c/OW2_Reaper.png/revision/latest?cb=20241108201455",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-ahri",
-   "name": "Ahri",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-ahri.webp",
-   "source": {
-    "page": "https://leagueoflegends.fandom.com/wiki/Ahri/LoL",
-    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/f/f1/Ahri_Render.png/revision/latest?cb=20230110211552",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-jinx",
-   "name": "Jinx",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-jinx.webp",
-   "source": {
-    "page": "https://leagueoflegends.fandom.com/wiki/Jinx/LoL",
-    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/c/c8/Jinx_Render.png/revision/latest?cb=20200514000223",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-vi",
-   "name": "Vi",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-vi.webp",
-   "source": {
-    "page": "https://leagueoflegends.fandom.com/wiki/Vi/LoL",
-    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/2/2b/Vi_Render.png/revision/latest?cb=20200503222629",
-    "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
-   }
-  },
-  {
-   "id": "games-lux",
-   "name": "Lux",
-   "categories": [
-    "games"
-   ],
-   "image": "images/games-lux.webp",
-   "source": {
-    "page": "https://leagueoflegends.fandom.com/wiki/Lux/LoL",
-    "file": "https://static.wikia.nocookie.net/leagueoflegends/images/f/f4/Lux_Render.png/revision/latest?cb=20231105075731",
     "terms": "Derechos de los respectivos titulares y artistas. Imagen de la fuente indicada para uso personal y no comercial."
    }
   },
