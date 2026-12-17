@@ -16,6 +16,6 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
 - **Últimas pruebas:**
   - Compilación de desarrollo, 12/12 pruebas .NET de Cuadrícula, comprobación del motor y regresión con mando simulado.
   - `GridGallery.ps1 -ClockThemesOnly` comprobó los relojes temáticos en una ventana de Godot. La captura digital muestra el formato de 12 horas con segundos y Calendario SEES en 2×1. Capturas en `build/screenshots/grid-clock-periods/`.
-  - Portable aplazado durante las correcciones por petición del usuario. El último ZIP es `build/ProjectLauncher-portable-245cef1b.zip`.
+  - Portable generado desde `daa7e5b` en `build/ProjectLauncher-portable-d6427c27.zip`. El ejecutable superó el arranque, la comprobación del motor, la carga de los cinco PNG y la regresión con mando simulado. Godot registró el aviso conocido `0xC0000409` al cerrar después de la prueba. Se verificaron los 1148 archivos del ZIP con SHA-256.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** Al reconstruir la Cuadrícula, Godot registró intentos de iniciar el temporizador de selección cuando ya estaba fuera del árbol. Por lectura del código, el panel escribe la vista previa en la base de datos antes de pulsar Guardar, por lo que un cierre forzado puede conservar cambios sin confirmar.
