@@ -273,12 +273,8 @@ public partial class ProfilesScreen
         {
             var card = page.Card($"ShelfEdit{key}Card");
             page.Heading(card, caption);
-            var line = page.Line(card, $"ShelfEdit{key}Line");
-            var colour = page.Colour(line, $"ShelfEdit{key}Color", T("Color", "Colour"), value.Color,
-                hex => changed(Current() with { Color = hex }));
-            var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            right.AddThemeConstantOverride("separation", 8);
-            line.AddChild(right);
+            // The material first, then the colour beside the texture buttons (2026-12-17): up and down follow what is
+            // seen, and the stepper, which takes left and right for its values, has a row of its own.
             ShelfMaterial[] materials = Enum.GetValues<ShelfMaterial>();
             var material = new GridStepper($"ShelfEdit{key}Material",
                 [T("Madera", "Wood"), T("Pintado", "Painted"), T("Lacado", "Lacquer"), T("Metal", "Metal"), T("Piedra", "Stone"), T("Tela", "Fabric")],
@@ -288,17 +284,20 @@ public partial class ProfilesScreen
                 ArrowColor = EditKit.Arrow(EditSkin.Shelf), CustomMinimumSize = new Vector2(200, 0)
             };
             material.Changed += index => changed(Current() with { Material = materials[index] });
-            right.AddChild(material);
-            var buttons = new HBoxContainer();
+            card.AddChild(material);
+            var line = page.Line(card, $"ShelfEdit{key}Line");
+            var colour = page.Colour(line, $"ShelfEdit{key}Color", T("Color", "Colour"), value.Color,
+                hex => changed(Current() with { Color = hex }));
+            var buttons = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkBegin };
             buttons.AddThemeConstantOverride("separation", 8);
-            right.AddChild(buttons);
+            line.AddChild(buttons);
             var texture = page.Small(buttons, $"ShelfEdit{key}Texture", value.Texture is null ? T("Textura propia…", "Own texture…") : T("Cambiar textura…", "Change texture…"),
                 _ => page.BrowseImage($"ShelfEdit{key}TextureBrowser", T("Elegir una textura", "Choose a texture"), gif: true,
                     path => textured(Current() with { Texture = _database.GridMedia.Import(path) })));
             Control? clear = value.Texture is null ? null
                 : page.Small(buttons, $"ShelfEdit{key}NoTexture", T("Quitar textura", "Remove texture"), _ => textured(Current() with { Texture = null }));
-            page.Row(colour, material);
-            page.Row(texture, clear);
+            page.Row(material);
+            page.Row(colour, texture, clear);
             // The surface as it is now, so a colour and then a material keep each other.
             ShelfSurface Current() => key switch
             {

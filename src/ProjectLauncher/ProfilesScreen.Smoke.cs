@@ -784,6 +784,53 @@ public partial class ProfilesScreen
             return opened;
         }
 
+        // 2026-12-17: Down visits every option of the category from top to bottom, then Cancelar and Guardar, and Up
+        // walks the same route backwards.
+        async Task WalksInOrder(PopupPanel panel, string category)
+        {
+            var body = FindChildrenIn<ScrollContainer>(panel).First().GetChild<Control>(0);
+            var options = FindChildrenIn<Control>(body).Where(control => control.FocusMode != Control.FocusModeEnum.None && control.IsVisibleInTree()).ToList();
+            var first = options[0];
+            first.GrabFocus();
+            await Frame();
+            // After the options comes Guardar (Cancelar is beside it), then the first option again.
+            var down = new List<Control>();
+            do
+            {
+                down.Add(panel.GuiGetFocusOwner()!);
+                await Tap(JoyButton.DpadDown);
+            }
+            while (panel.GuiGetFocusOwner() != first && down.Count <= options.Count + 3);
+            // A control beside another one (the texture buttons beside the colour) is reached with right along its row.
+            bool InRoute(Control option) => down.Any(start =>
+            {
+                Control at = start;
+                for (int step = 0; step < 4; step++)
+                {
+                    if (at == option)
+                        return true;
+                    if (at.FocusNeighborRight.IsEmpty || at.GetNodeOrNull<Control>(at.FocusNeighborRight) is not { } next)
+                        return false;
+                    at = next;
+                }
+                return false;
+            });
+            Require(panel.GuiGetFocusOwner() == first && down.Distinct().Count() == down.Count && down.Count <= options.Count + 1
+                && options.All(InRoute),
+                $"Down visits every option of {category} once ({string.Join(", ", down.Select(control => control.Name))})");
+            for (int index = 1; index < down.Count - 1; index++)
+                Require(down[index].GetGlobalRect().Position.Y - body.GlobalPosition.Y >= down[index - 1].GetGlobalRect().Position.Y - body.GlobalPosition.Y - 2,
+                    $"Down in {category} goes from {down[index - 1].Name} to {down[index].Name}, below it");
+            var up = new List<Control>();
+            for (int step = 0; step < down.Count; step++)
+            {
+                await Tap(JoyButton.DpadUp);
+                up.Add(panel.GuiGetFocusOwner()!);
+            }
+            up.Reverse();
+            Require(up.SequenceEqual(down), $"Up walks {category} back the same way ({string.Join(", ", up.Select(control => control.Name))})");
+        }
+
         // The panel comes back at the category a mode or a window was started from, and Back closes it.
         async Task<PopupPanel> Returned(string category, string checkpoint)
         {
@@ -5859,6 +5906,8 @@ public partial class ProfilesScreen
                 && Shelves()[0] == "Cloud", "the automatic orders sort games by title and shelves by platform");
 
             // Room appearance and lighting.
+            foreach (string category in Enum.GetNames<ShelfEditCategory>())
+                await WalksInOrder(await OpenEditPanel(category), category);
             var roomDialog = await OpenEditPanel("Room");
             var roomCamera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
             float roomHeight = CameraGoal(roomCamera).Y;
