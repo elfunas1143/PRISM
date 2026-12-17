@@ -72,7 +72,7 @@ public partial class ProfilesScreen
     private (Texture2D[] Frames, float[] Delays)? LoadGridMedia(string? name, bool reduceMotion) =>
         LoadManagedMedia(name, reduceMotion, widgetQuality: false) is { } loaded ? (loaded.Frames, loaded.Delays) : null;
 
-    private GridWidgetMedia? LoadManagedMedia(string? name, bool reduceMotion, bool widgetQuality)
+    private GridWidgetMedia? LoadManagedMedia(string? name, bool reduceMotion, bool widgetQuality, int? limit = null)
     {
         if (name is null)
             return null;
@@ -87,7 +87,7 @@ public partial class ProfilesScreen
             return RenderPackageWidget(name, path) is { } rendered ? new(rendered.Frames, rendered.Delays) : null;
         try
         {
-            return DecodeGridMedia(File.ReadAllBytes(path), Path.GetExtension(path).ToLowerInvariant(), reduceMotion, widgetQuality);
+            return DecodeGridMedia(File.ReadAllBytes(path), Path.GetExtension(path).ToLowerInvariant(), reduceMotion, widgetQuality, limit);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException or OverflowException)
         {
@@ -97,9 +97,10 @@ public partial class ProfilesScreen
 
     }
 
-    private static GridWidgetMedia? DecodeGridMedia(byte[] bytes, string extension, bool reduceMotion, bool widgetQuality)
+    /// <param name="largest">The longest side in pixels at widget quality, when smaller than <see cref="WidgetImageLimit"/>.</param>
+    private static GridWidgetMedia? DecodeGridMedia(byte[] bytes, string extension, bool reduceMotion, bool widgetQuality, int? largest = null)
     {
-        int limit = widgetQuality ? WidgetImageLimit : 256;
+        int limit = widgetQuality ? Math.Min(WidgetImageLimit, largest ?? WidgetImageLimit) : 256;
         if (GifDecoder.IsGif(bytes))
         {
             var animation = GifDecoder.Decode(bytes);

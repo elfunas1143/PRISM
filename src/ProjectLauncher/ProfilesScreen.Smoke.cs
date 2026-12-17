@@ -4099,18 +4099,17 @@ public partial class ProfilesScreen
 
             // A package widget on the base of the shelf and on the grid, rendered live.
             await EditAction("Decoration", "ShelfEditAddDecoration");
-            var add = Dialog("ShelfDecorationAdd");
-            var kinds = FindChildrenIn<OptionButton>(add).Single(option => option.Name == "ShelfDecorationKind");
-            kinds.Select(kinds.ItemCount - 1);
-            kinds.EmitSignal(OptionButton.SignalName.ItemSelected, kinds.Selected);
-            var packaged = FindChildrenIn<OptionButton>(add).Single(option => option.Name == "ShelfDecorationPackage");
-            Require(packaged.Visible && packaged.ItemCount == 5, "the shelf offers the package widgets and decorations");
-            packaged.Select(0);
+            var add = Dialog("ShelfDecorationEditor");
+            var packaged = FindChildrenIn<Button>(add).Where(button => button.Name.ToString().StartsWith("ShelfDecorationPackage", StringComparison.Ordinal)).ToArray();
+            Require(packaged.Length == 5, "the shelf offers the package widgets and decorations");
+            packaged[0].GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
             await Apply(add);
             var decoration = _database.Shelves.Decorations(profile.Id).Last();
             Require(decoration.Media!.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal)
                 && Part($"ShelfDecoration{decoration.Id}") is { } placed && FindChildrenIn<MeshInstance3D>(placed).Single(node => node.Name == "ShelfDecorationImage")
-                    .MaterialOverride is StandardMaterial3D { AlbedoTexture: ViewportTexture }, "a package widget is placed on the shelf base as a live picture");
+                    .MaterialOverride is ShaderMaterial sticker && sticker.GetShaderParameter("picture").As<Texture2D>() is ViewportTexture,
+                "a package widget is placed on the shelf base as a live picture, as a sticker");
             var widgetView = _packageWidgets[decoration.Media].GetChild<Control>(0);
             Require(FindChildrenIn<Label>(widgetView).Any(label => label.Text == DateTime.Now.ToString("t", PlayCulture()) || label.Text.Contains(':')),
                 "the widget shows the current time");
@@ -5876,7 +5875,9 @@ public partial class ProfilesScreen
                 await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
                 await Until(() => AllPopups().Any(panel => panel.Name == "ShelfEditModeMenu" && panel.Visible), "Options in the edit mode opens its menu");
                 var menu = Dialog("ShelfEditModeMenu");
-                Require(FindChildrenIn<UniversalRow>(menu).Count() == 3, "the edit mode's menu edits and adds decorations and finishes");
+                // At the base it also changes the decoration in view (2026-12-17).
+                Require(FindChildrenIn<UniversalRow>(menu).Count() == (_shelfEditState?.Invoke() is { AtBase: true } ? 4 : 3),
+                    "the edit mode's menu edits and adds decorations and finishes");
                 FindChildrenIn<UniversalRow>(menu).Single(row => row.Name == $"ShelfEditModeMenuItem{index}").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
@@ -5933,16 +5934,34 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             Require(_shelfEditState?.Invoke() is { AtBase: true, Lifted: false } && ShownPanel() is null, "Back from placing returns to the edit mode at the base");
 
-            // The edit mode's menu: add a decoration (Back closes its window) and finish.
+            // The edit mode's menu at the base: change the decoration in view, which shows on the base as it changes.
             await EditMenuItem(1);
-            await Until(() => AllPopups().Any(panel => panel.Name == "ShelfDecorationAdd" && panel.Visible), "the menu adds a decoration");
+            await Until(() => AllPopups().Any(panel => panel.Name == "ShelfDecorationEditor" && panel.Visible), "the menu changes the decoration at the base");
+            var editor = Dialog("ShelfDecorationEditor");
+            Require(!FindChildrenIn<Button>(editor).Any(button => button.Name.ToString().StartsWith("ShelfDecorationKind", StringComparison.Ordinal)),
+                "an existing decoration keeps what it is");
+            // Sticker → framed print (the finishes go sticker, framed, plain).
+            FindChildrenIn<GridStepper>(editor).Single(stepper => stepper.Name == "ShelfDecorationFinish").Step(1);
+            await Frame();
+            Require(Node($"ShelfDecoration{sticker.Id}").GetNodeOrNull("ShelfDecorationFrameTop") is not null
+                && Node($"ShelfDecoration{sticker.Id}").GetNodeOrNull("ShelfDecorationMat") is not null, "the framed print shows on the base while it is chosen");
+            await Capture("shelf-decoration-framed");
+            await Apply(editor);
+            await Until(() => _windowLayer.Count == 0, "saving closes the decoration editor");
+            var framed = _database.Shelves.Decorations(profile.Id).Single();
+            Require(framed.Finish == ShelfDecorationFinish.Framed && framed.X == Math.Min(sticker.X + 20, ShelfStore.MaxDecorationX)
+                && _shelfEditState?.Invoke() is { AtBase: true }, "the finish is kept, the decoration stays in its place and the edit mode goes on");
+            // Add a decoration (Back closes its window) and finish.
+            await EditMenuItem(2);
+            await Until(() => AllPopups().Any(panel => panel.Name == "ShelfDecorationEditor" && panel.Visible), "the menu adds a decoration");
             await Tap((JoyButton)_controls.Back);
             await Until(() => _windowLayer.Count == 0, "Back closes the new decoration's window");
-            Require(_shelfEditState?.Invoke() is not null, "closing the window keeps the edit mode");
+            Require(_shelfEditState?.Invoke() is not null && _database.Shelves.Decorations(profile.Id).Count == 1
+                && FindChildrenIn<Node3D>(_interfaceBrowser!).All(node => node.Name != "ShelfDecoration0"), "closing the window keeps the edit mode and adds nothing");
             await EditMenuItem(0);
             Require(Hint().Text.Contains(T("Decorar", "Decorate"), StringComparison.Ordinal), "the menu edits the decorations");
             await Tap((JoyButton)_controls.Back);
-            await EditMenuItem(2);
+            await EditMenuItem(3);
             Require(_shelfEditState?.Invoke() is null && Hint().Text == "", "the menu finishes the edit mode");
 
             // F4 enters it from the keyboard, and Back ends it.
@@ -6076,11 +6095,14 @@ public partial class ProfilesScreen
 
             // The decorative base: a clock is added, moved, rotated, scaled and removed.
             await EditAction("Decoration", "ShelfEditAddDecoration");
-            var add = Dialog("ShelfDecorationAdd");
+            var add = Dialog("ShelfDecorationEditor");
             await Apply(add);
             Require(add.Visible && FindChildrenIn<Label>(add).Single(label => label.Name == "ShelfDecorationStatus").Text.Length > 0,
                 "a sticker without an image is rejected");
-            FindChildrenIn<OptionButton>(add).Single(option => option.Name == "ShelfDecorationKind").Select(1);
+            FindChildrenIn<Button>(add).Single(button => button.Name == "ShelfDecorationKindClock").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!FindChildrenIn<GridStepper>(add).Any(stepper => stepper.Name == "ShelfDecorationFinish")
+                && FindChildrenIn<Label3D>(Node("ShelfDecoration0")).Any(), "a clock has no finish and shows on the base while it is chosen");
             await Apply(add);
             var placed = _database.Shelves.Decorations(profile.Id).Single();
             Require(placed.Kind == GridWidgetKind.Clock && Node($"ShelfDecoration{placed.Id}") is not null && Surface().HasFocus(),
@@ -6104,15 +6126,29 @@ public partial class ProfilesScreen
             // A GIF sticker is copied to managed storage and animates on the base unless motion is reduced.
             string gif = Path.Combine(System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!, "widget fixture.gif");
             await EditAction("Decoration", "ShelfEditAddDecoration");
-            add = Dialog("ShelfDecorationAdd");
-            FindChildrenIn<LineEdit>(add).Single(field => field.Name == "ShelfDecorationImage").Text = gif;
+            add = Dialog("ShelfDecorationEditor");
+            // 2026-12-17: the image can come from a game of the library instead of a file.
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfDecorationSource").Step(1);
+            await Frame();
+            Require(FindChildrenIn<Button>(add).Any(button => button.Name == "ShelfDecorationGame")
+                && FindChildrenIn<GridStepper>(add).Any(stepper => stepper.Name == "ShelfDecorationArt"), "a game's logo, cover or icon can be the image");
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfDecorationSource").Step(-1);
+            await Frame();
+            _shelfDecorationFile?.Invoke(gif);
+            await Frame();
+            Require(FindChildrenIn<MeshInstance3D>(Node("ShelfDecoration0")).Single(node => node.Name == "ShelfDecorationImage").MaterialOverride is ShaderMaterial,
+                "the chosen GIF shows on the base as a die-cut sticker before it is placed");
+            FindChildrenIn<GridStepper>(add).Single(stepper => stepper.Name == "ShelfDecorationSize").Step(1);
+            await Frame();
+            await Capture("shelf-decoration-editor");
             await Apply(add);
             var sticker = _database.Shelves.Decorations(profile.Id).Single();
             var stickerNode = Node($"ShelfDecoration{sticker.Id}");
-            Require(sticker is { Kind: GridWidgetKind.Image, Media: not null } && _database.GridMedia.PathOf(sticker.Media) is not null
+            Require(sticker is { Kind: GridWidgetKind.Image, Media: not null, Finish: ShelfDecorationFinish.Sticker, Scale: 1.5f }
+                && _database.GridMedia.PathOf(sticker.Media) is not null
                 && FindChildrenIn<MeshInstance3D>(stickerNode).Any(node => node.Name == "ShelfDecorationImage")
                 && FindChildrenIn<Godot.Timer>(stickerNode).Any() != profile.Settings.Display.ReduceMotion,
-                "a GIF sticker is placed on the base and animates only without reduced motion");
+                "a large GIF sticker is placed on the base and animates only without reduced motion");
             await Tap((JoyButton)_controls.Back);
             Require(_interfaceBrowser?.Name == "ShelfBrowser" && FindChildrenIn<PanelContainer>(_interfaceBrowser!).Single(panel => panel.Name == "ShelfInfoPanel").Visible,
                 "Back ends the decoration mode");

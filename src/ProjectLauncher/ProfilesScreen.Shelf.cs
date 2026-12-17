@@ -94,6 +94,13 @@ public partial class ProfilesScreen
         bool atBase = false;
         int baseCursor = -1;
         IReadOnlyList<ShelfDecoration> decorations = [];
+        // 2026-12-17: while the decoration editor is open, what it is making shows on the base as it changes (a new one
+        // has Id 0), and the camera leaves room for the editor at the left.
+        (ShelfDecoration Item, GridWidgetMedia? Media)? draft = null;
+        // The decoration just put down presses onto the base once.
+        long pressed = 0;
+        // Decoded once per image while the Shelf is open; moving a decoration rebuilds the base on every step.
+        var decorationMedia = new Dictionary<string, GridWidgetMedia?>();
         // The record cabinet beside the shelf is a second zone: right from the end of a shelf enters it.
         var records = new ShelfRecords(this, display.HighContrast, display.ReduceMotion);
         bool inRecords = false;
@@ -732,7 +739,9 @@ public partial class ProfilesScreen
                 Options = opener =>
                 {
                     var target = opener ?? surface;
-                    if (mode == ShelfMode.Edit)
+                    if (mode == ShelfMode.Decorate)
+                        OpenDecorationEditor(decoration >= 0 && decoration < decorations.Count ? decorations[decoration] : null, target);
+                    else if (mode == ShelfMode.Edit)
                         EditMenu(target);
                     else if (inRecords && mode == ShelfMode.Browse && (records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
                         ShowVinylOptions(context, album, target, () =>
@@ -887,33 +896,43 @@ public partial class ProfilesScreen
             // Stickers sit on the cupboard doors of the base; posters hang on the back wall above the wainscot (R5).
             float z = Depth() / 2 + 0.06f, wallZ = -Depth() / 2 - 0.3f + 0.03f;
             float wallBottom = ShelfWainscot + 2.5f, wallTop = Ceiling() - 3f;
-            for (int index = 0; index < decorations.Count; index++)
+            var shown = decorations.ToList();
+            int drafted = -1;
+            if (draft is { } editing)
             {
-                var item = decorations[index];
+                drafted = shown.FindIndex(item => item.Id == editing.Item.Id);
+                if (drafted >= 0)
+                    shown[drafted] = editing.Item;
+                else
+                {
+                    shown.Add(editing.Item);
+                    drafted = shown.Count - 1;
+                }
+            }
+            bool reduceMotion = profile?.Settings.Display.ReduceMotion ?? true;
+            var frameColour = ShelfFrameColour();
+            for (int index = 0; index < shown.Count; index++)
+            {
+                var item = shown[index];
                 bool poster = item.Place == ShelfDecorationPlace.Wall;
+                bool selected = draft is not null ? index == drafted : mode == ShelfMode.Decorate ? index == decoration : atBase && index == baseCursor && !inRecords;
+                // The decoration being placed stands a little off the base, as a lifted game; putting it down presses it on.
+                bool lifted = draft is null && mode == ShelfMode.Decorate && index == decoration;
                 var holder = new Node3D
                 {
                     Name = $"ShelfDecoration{item.Id}",
                     Position = poster
                         ? new Vector3(Math.Min(Units(item.X), Walls().Right - 2f), wallBottom + item.Y * Math.Max(0, wallTop - wallBottom), wallZ + index * 0.002f)
-                        : new Vector3(Math.Min(Units(item.X), Width()), 0.3f + item.Y * (ShelfBaseHeight - 0.6f), z + index * 0.002f),
+                        : new Vector3(Math.Min(Units(item.X), Width()), 0.3f + item.Y * (ShelfBaseHeight - 0.6f), z + index * 0.002f + (lifted ? 0.12f : 0)),
                     RotationDegrees = new Vector3(0, 0, -item.Rotation), Scale = Vector3.One * item.Scale * (poster ? 2f : 1f)
                 };
                 decor.AddChild(holder);
-                bool selected = mode == ShelfMode.Decorate ? index == decoration : atBase && index == baseCursor && !inRecords;
-                if (item.Kind == GridWidgetKind.Image && LoadGridMedia(item.Media, profile?.Settings.Display.ReduceMotion ?? true) is var (frames, delays))
+                var media = index == drafted && draft?.Media is { } fresh ? fresh : DecorationMedia(item.Media, reduceMotion);
+                if (item.Kind == GridWidgetKind.Image && media is not null)
                 {
-                    float aspect = frames[0].GetWidth() / (float)Math.Max(1, frames[0].GetHeight());
-                    var size = aspect >= 1 ? new Vector2(2.2f, 2.2f / aspect) : new Vector2(2.2f * aspect, 2.2f);
+                    var extent = AddShelfDecorationPicture(holder, media, item.Finish, display.HighContrast, frameColour, () => InView(holder));
                     if (selected)
-                        ShelfPlate(holder, "ShelfDecorationFocus", size + Vector2.One * 0.25f, -0.001f, display.HighContrast ? Colors.Yellow : new Color("f3ae65"));
-                    // Lit by the room like printed paper, so a poster belongs to the wall instead of glowing on it.
-                    var material = new StandardMaterial3D { AlbedoTexture = frames[0], Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-                        Roughness = 0.85f, ShadingMode = display.HighContrast ? BaseMaterial3D.ShadingModeEnum.Unshaded : BaseMaterial3D.ShadingModeEnum.PerPixel };
-                    using var quad = new QuadMesh { Size = size };
-                    holder.AddChild(new MeshInstance3D { Name = "ShelfDecorationImage", Mesh = quad, MaterialOverride = material });
-                    if (frames.Length > 1)
-                        AnimateDecoration(holder, material, frames, delays);
+                        ShelfPlate(holder, "ShelfDecorationFocus", extent + Vector2.One * 0.25f, -0.001f, display.HighContrast ? Colors.Yellow : new Color("f3ae65"));
                 }
                 else if (item.Kind != GridWidgetKind.Image)
                 {
@@ -927,20 +946,38 @@ public partial class ProfilesScreen
                         AutowrapMode = TextServer.AutowrapMode.WordSmart
                     });
                 }
+                if (item.Id == pressed && !reduceMotion)
+                    PressShelfDecoration(holder);
             }
+            pressed = 0;
         }
 
-        void AnimateDecoration(Node3D holder, StandardMaterial3D material, Texture2D[] frames, float[] delays)
+        GridWidgetMedia? DecorationMedia(string? name, bool reduceMotion)
         {
-            int frame = 0;
-            var timer = new Godot.Timer { Name = "ShelfDecorationAnimation", WaitTime = Math.Max(0.02f, delays[0]), Autostart = true };
-            holder.AddChild(timer);
-            timer.Timeout += () =>
-            {
-                frame = (frame + 1) % frames.Length;
-                material.AlbedoTexture = frames[frame];
-                timer.WaitTime = Math.Max(0.02f, delays[frame]);
-            };
+            if (name is null)
+                return null;
+            if (!decorationMedia.TryGetValue(name, out var media))
+                decorationMedia[name] = media = LoadManagedMedia(name, reduceMotion, widgetQuality: true, ShelfDecorationPixels);
+            return media;
+        }
+
+        // A frame's moulding in the colour of the bookcase, a little deeper, so it belongs to the furniture.
+        Color ShelfFrameColour()
+        {
+            var furniture = preferences.Furniture;
+            var colour = Color.FromString("#" + furniture.Color, new Color("5b3a22"));
+            return furniture.Material == ShelfMaterial.Metal ? colour : colour.Darkened(0.28f);
+        }
+
+        // Whether a decoration is on screen: its corners in the camera's view, and the Shelf shown at all.
+        bool InView(Node3D holder)
+        {
+            if (!IsInstanceValid(holder) || !holder.IsInsideTree() || !surface.IsVisibleInTree() || !camera.IsInsideTree())
+                return false;
+            foreach (var corner in new[] { Vector3.Zero, new(-1.2f, -1.2f, 0), new(1.2f, -1.2f, 0), new(-1.2f, 1.2f, 0), new(1.2f, 1.2f, 0) })
+                if (camera.IsPositionInFrustum(holder.ToGlobal(corner)))
+                    return true;
+            return false;
         }
 
         void RefreshWidgets()
@@ -978,6 +1015,9 @@ public partial class ProfilesScreen
             float halfHeight = size / 2, halfWidth = halfHeight * aspect;
             Vector2 focus = Focus();
             var (left, right) = Walls();
+            // The decoration editor stands at the left: what it edits shows in the right part of the view.
+            if (draft is not null)
+                focus.X -= halfWidth * 0.38f;
             float x = Clamp(focus.X, left + halfWidth, right - halfWidth);
             float y = Clamp(focus.Y, Math.Min(halfHeight, 4f), Ceiling() - Math.Min(halfHeight, 4f));
             // While a video plays the camera faces the television squarely, even when a wide window shows past the wall.
@@ -1222,6 +1262,8 @@ public partial class ProfilesScreen
                 return new Vector2(television.Center.X + television.Body.X * 0.35f, television.Center.Y);
             if (inRecords)
                 return records.Focus();
+            if (draft is { } editing && decor.GetNodeOrNull<Node3D>($"ShelfDecoration{editing.Item.Id}") is { } previewed)
+                return new Vector2(previewed.Position.X, previewed.Position.Y);
             if (mode == ShelfMode.Decorate)
             {
                 if (decoration >= 0 && decoration < decorations.Count && decor.GetNodeOrNull<Node3D>($"ShelfDecoration{decorations[decoration].Id}") is { } shown)
@@ -1252,8 +1294,8 @@ public partial class ProfilesScreen
                 ShelfMode.MoveShelf => T("Mover estante: arriba y abajo lo desplazan. Confirmar o Atrás terminan.", "Move shelf: up and down shift it. Confirm or Back finish."),
                 ShelfMode.Decorate => decorations.Count == 0
                     ? T("La base no tiene decoraciones. Añade una desde Opciones. Atrás termina.", "The base has no decorations. Add one from Options. Back finishes.")
-                    : T($"Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, {InspectShortcut()} o Supr la quita, Confirmar elige la siguiente y Atrás termina.",
-                        $"Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, {InspectShortcut()} or Delete removes it, Confirm picks the next one and Back finishes."),
+                    : T($"Decorar: mueve con la cruceta, gira con los hombros, escala con los gatillos o + y -, {OptionsShortcut()} cambia imagen, acabado y tamaño, {InspectShortcut()} o Supr la quita, Confirmar elige la siguiente y Atrás termina.",
+                        $"Decorate: move with the D-pad, rotate with the shoulders, scale with the triggers or + and -, {OptionsShortcut()} changes image, finish and size, {InspectShortcut()} or Delete removes it, Confirm picks the next one and Back finishes."),
                 // While browsing, the control hints of the shell already say it (R1).
                 _ => ""
             };
@@ -2264,6 +2306,8 @@ public partial class ProfilesScreen
                 RefreshInputHints();
                 return;
             }
+            if (mode == ShelfMode.Decorate && decoration >= 0 && decoration < decorations.Count)
+                pressed = decorations[decoration].Id;
             if (mode == ShelfMode.Decorate && editReturn)
             {
                 // Back to the edit mode, at the base on the decoration just placed.
@@ -2356,6 +2400,15 @@ public partial class ProfilesScreen
                     BuildDecorations();
                     Render();
                 }));
+            if (atBase && baseCursor >= 0 && baseCursor < decorations.Count)
+            {
+                var chosen = decorations[baseCursor];
+                entries.Add((T("Cambiar imagen, acabado y tamaño", "Change image, finish and size"), () =>
+                {
+                    liftedFrom = -1;
+                    OpenDecorationEditor(chosen, surface);
+                }));
+            }
             entries.Add((T("Añadir decoración", "Add decoration"), () =>
             {
                 editReturn = true;
@@ -2392,6 +2445,8 @@ public partial class ProfilesScreen
             }
             if (input.IsActionPressed("ui_accept"))
             {
+                if (decoration >= 0 && decoration < decorations.Count)
+                    pressed = decorations[decoration].Id;
                 if (decorations.Count > 0)
                     decoration = (decoration + 1) % decorations.Count;
                 BuildDecorations();
@@ -2542,79 +2597,44 @@ public partial class ProfilesScreen
                 ShelfName: current?.Name), start);
         }
 
-        void ShowAddDecoration(Control opener)
+        void ShowAddDecoration(Control opener) => OpenDecorationEditor(null, opener);
+
+        // 2026-12-17: the decoration editor, with what it makes shown on the base as it changes.
+        void OpenDecorationEditor(ShelfDecoration? existing, Control opener)
         {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfDecorationAdd", T("Añadir decoración", "Add decoration"), opener);
-            apply.Text = T("Añadir", "Add");
-            var kinds = new[] { GridWidgetKind.Image, GridWidgetKind.Clock, GridWidgetKind.LastGame, GridWidgetKind.PlayTime };
-            var kind = new OptionButton { Name = "ShelfDecorationKind", AccessibilityName = T("Decoración", "Decoration") };
-            foreach (var value in kinds)
-                kind.AddItem(value == GridWidgetKind.Image ? T("Sticker o póster: imagen o GIF", "Sticker or poster: image or GIF") : WidgetName(value, shelf: true));
-            // Widgets and decorations of installed packages, after the built-in kinds.
-            var placeable = PlaceablePackageResources();
-            var packageChoice = new OptionButton { Name = "ShelfDecorationPackage", AccessibilityName = T("Contenido comunitario", "Community content") };
-            foreach (var (text, _) in placeable)
-                packageChoice.AddItem(text);
-            if (placeable.Count > 0)
-            {
-                kind.AddItem(T("Del contenido comunitario", "From community content"));
-                packageChoice.Select(0);
-            }
-            kind.Select(0);
-            body.AddChild(kind);
-            body.AddChild(packageChoice);
-            var imageBox = new VBoxContainer();
-            body.AddChild(imageBox);
-            var path = new LineEdit { Name = "ShelfDecorationImage", SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                PlaceholderText = T("Archivo PNG, JPEG, WebP, BMP o GIF (hasta 20 MB)", "PNG, JPEG, WebP, BMP or GIF file (up to 20 MB)") };
-            imageBox.AddChild(path);
-            var browse = new Button { Name = "ShelfDecorationBrowse", Text = T("Explorar…", "Browse…") };
-            browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
-            imageBox.AddChild(browse);
-            var status = new Label { Name = "ShelfDecorationStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            body.AddChild(status);
-            kind.ItemSelected += _ => Refresh();
-            apply.Pressed += () =>
-            {
-                bool fromPackage = kind.Selected >= kinds.Length;
-                var chosen = fromPackage ? GridWidgetKind.Image : kinds[kind.Selected];
-                // A new decoration appears on the base in front of the current view so it can be placed right away
-                // (2026-12-17: only on the base, never on the wall).
-                float x = Math.Clamp(camera.GetMeta("goal", camera.Position).AsVector3().X / ShelfMm, 0, layout.Width);
-                try
+            atTelevision = false;
+            inRecords = false;
+            // A new decoration goes on the base below the selected game, or below the view.
+            float x = existing?.X ?? (Selected() is { } slot ? slot.Center
+                : Math.Clamp(camera.GetMeta("goal", camera.Position).AsVector3().X / ShelfMm, 0, layout.Width));
+            x = Math.Clamp(x, 0, layout.Width);
+            ShowShelfDecorationEditor(profile!, existing, opener, new ShelfDecorationHooks(x, Selected()?.Game.Id,
+                Preview: shown =>
                 {
-                    _database.Shelves.AddDecoration(profileId, chosen, fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null, x, 0.5f);
-                    dialog.Hide();
-                    decorations = _database.Shelves.Decorations(profileId);
-                    mode = ShelfMode.Decorate;
-                    decoration = decorations.Count - 1;
+                    if (!IsInstanceValid(surface) || !surface.IsInsideTree())
+                        return;
+                    draft = shown;
                     BuildDecorations();
                     Render();
+                },
+                Placed: id =>
+                {
+                    // Placing the new decoration is the decoration mode; it presses onto the base when that ends.
+                    decorations = _database.Shelves.Decorations(profileId);
+                    mode = ShelfMode.Decorate;
+                    decoration = decorations.ToList().FindIndex(item => item.Id == id);
+                },
+                Saved: saved => decorations = decorations.Select(item => item.Id == saved.Id ? saved : item).ToArray(),
+                Closed: () =>
+                {
+                    if (!IsInstanceValid(surface) || !surface.IsInsideTree())
+                        return;
+                    draft = null;
+                    BuildDecorations();
+                    Render();
+                    RefreshInputHints();
                     surface.GrabFocus();
-                }
-                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
-                {
-                    status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
-                        : error is InvalidOperationException ? T("La base está llena.", "The base is full.")
-                        : T("Elige una imagen PNG, JPEG, WebP, BMP o GIF válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP, BMP or GIF image up to 20 MB.");
-                }
-            };
-            Refresh();
-            OpenPreferencesDialog(dialog, new Vector2I(520, 360), kind);
-
-            void Refresh()
-            {
-                imageBox.Visible = kind.Selected == 0;
-                packageChoice.Visible = kind.Selected >= kinds.Length;
-                SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : packageChoice.Visible ? [kind, packageChoice] : [kind]);
-                if (imageBox.Visible)
-                {
-                    kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);
-                    path.FocusNeighborTop = path.FocusPrevious = path.GetPathTo(kind);
-                    path.FocusNeighborBottom = path.FocusNext = path.GetPathTo(browse);
-                    browse.FocusNeighborTop = browse.FocusPrevious = browse.GetPathTo(path);
-                }
-            }
+                }));
         }
     }
 

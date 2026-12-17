@@ -207,6 +207,34 @@ public sealed class ShelfTests : IDisposable
     }
 
     [Fact]
+    public void ImageDecorationsKeepTheirFinishSizeAndImage()
+    {
+        var (database, profile, _) = Library();
+        var shelves = database.Shelves;
+        string first = Path.Combine(_temp.FullName, "first.png"), second = Path.Combine(_temp.FullName, "second.png");
+        File.WriteAllBytes(first, Png());
+        File.WriteAllBytes(second, [.. Png(), 0]);
+        string stored = database.GridMedia.Import(first);
+        long sticker = shelves.AddStoredDecoration(profile, GridWidgetKind.Image, stored, 300, 0.5f, ShelfDecorationFinish.Sticker, 1.5f);
+        long clock = shelves.AddStoredDecoration(profile, GridWidgetKind.Clock, null, 100, 0.5f, ShelfDecorationFinish.Framed, 0.7f);
+        Assert.Throws<FileNotFoundException>(() => shelves.AddStoredDecoration(profile, GridWidgetKind.Image, "missing.png", 0, 0));
+        var placed = shelves.Decorations(profile);
+        Assert.Equal((ShelfDecorationFinish.Sticker, 1.5f), (placed.Single(item => item.Id == sticker).Finish, placed.Single(item => item.Id == sticker).Scale));
+        // A widget has no finish.
+        Assert.Equal((ShelfDecorationFinish.Plain, 0.7f), (placed.Single(item => item.Id == clock).Finish, placed.Single(item => item.Id == clock).Scale));
+
+        // Changing the image removes the one no longer used; the position stays.
+        string replacement = database.GridMedia.Import(second);
+        var updated = shelves.UpdateDecoration(profile, sticker, replacement, ShelfDecorationFinish.Framed, 9);
+        Assert.Equal((replacement, ShelfDecorationFinish.Framed, 4f, 300f), (updated.Media, updated.Finish, updated.Scale, updated.X));
+        Assert.Equal(updated, shelves.Decorations(profile).Single(item => item.Id == sticker));
+        Assert.Null(database.GridMedia.PathOf(stored));
+        Assert.Equal(replacement, shelves.UpdateDecoration(profile, sticker, null, ShelfDecorationFinish.Plain, 1).Media);
+        Assert.Throws<ArgumentException>(() => shelves.UpdateDecoration(profile, clock, replacement, ShelfDecorationFinish.Plain, 1));
+        Assert.Throws<KeyNotFoundException>(() => shelves.UpdateDecoration(profile, 999, null, ShelfDecorationFinish.Plain, 1));
+    }
+
+    [Fact]
     public void BulkAssignmentMatchesSingleAssignment()
     {
         var (database, profile, games) = Library();
@@ -278,12 +306,13 @@ public sealed class ShelfTests : IDisposable
             connection.Open();
             using var command = new SqliteCommand($"""
                 INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 1};
+                ALTER TABLE shelf_decorations DROP COLUMN finish;
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 2};
                 """, connection);
             command.ExecuteNonQuery();
         }
         var decoration = new LauncherDatabase(path).Shelves.Decorations(profile).Single();
-        Assert.Equal((ShelfDecorationPlace.Base, 0f, 0.4f), (decoration.Place, decoration.X, decoration.Y));
+        Assert.Equal((ShelfDecorationPlace.Base, 0f, 0.4f, ShelfDecorationFinish.Plain), (decoration.Place, decoration.X, decoration.Y, decoration.Finish));
     }
 
     private (LauncherDatabase Database, long Profile, Dictionary<string, long> Games) Library()

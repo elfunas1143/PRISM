@@ -73,9 +73,10 @@ public partial class ProfilesScreen
             });
     }
 
-    private void ChoosePlayTimeGame(LauncherProfile profile, long? current, Control opener, Action<long> confirmed)
+    /// <summary>A game of the library, searched by name; the Shelf's decoration editor uses it in its own look.</summary>
+    private void ChoosePlayTimeGame(LauncherProfile profile, long? current, Control opener, Action<long> confirmed, EditSkin skin = EditSkin.Grid)
     {
-        var picker = CreateGridWindow("GridPlayTimeGamePicker", T("Elegir videojuego", "Choose game"), opener);
+        var picker = CreateEditWindow(skin, "GridPlayTimeGamePicker", T("Elegir videojuego", "Choose game"), opener);
         var games = _database.Library.ListAll(profile.Id);
         long? selected = current;
         picker.Apply.Text = T("Seleccionar", "Select");

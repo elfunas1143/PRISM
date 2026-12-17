@@ -1134,8 +1134,17 @@ public partial class ProfilesScreen
                     // The bookcase with its included logos and wood, without the panel.
                     await Shot("shelf-plaques", 1.6);
                     // 2026-12-17: the base below the lowest shelf with its decorations, and a game lifted in the edit mode.
-                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.Clock, null, 500, 0.5f);
-                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.LastGame, null, 900, 0.4f);
+                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.Clock, null, 250, 0.5f);
+                    // 2026-12-17: the game's logo as a die-cut sticker and its capsule as a framed print, beside the widgets.
+                    string stickerImage = Path.Combine(generated, "shelf-sticker.png");
+                    logo.SavePng(stickerImage);
+                    _database.Shelves.AddStoredDecoration(profile.Id, GridWidgetKind.Image, _database.GridMedia.Import(stickerImage), 600, 0.55f,
+                        ShelfDecorationFinish.Sticker, 1f);
+                    string printImage = Path.Combine(generated, "shelf-print.png");
+                    capsule.SavePng(printImage);
+                    _database.Shelves.AddStoredDecoration(profile.Id, GridWidgetKind.Image, _database.GridMedia.Import(printImage), 950, 0.5f,
+                        ShelfDecorationFinish.Framed, 1f);
+                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.LastGame, null, 1300, 0.4f);
                     CloseAllWindows();
                     ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
                     await Wait(1.0);
@@ -1153,6 +1162,18 @@ public partial class ProfilesScreen
                     Send("ui_accept");
                     Send("ui_right");
                     await Shot("shelf-edit-lift", 1.6);
+                    // The decoration editor over the base, with the sticker it edits in view.
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.0);
+                    room = _interface!.Surface;
+                    for (int step = 0; step < 12; step++)
+                        Send("ui_down");
+                    Send("ui_right");
+                    _gridHoldStart!.Invoke();
+                    Send("ui_accept");
+                    (_interface.Options ?? throw new InvalidOperationException("The Shelf's options are not available.")).Invoke(null);
+                    await Shot("shelf-decoration-editor", 2.0);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

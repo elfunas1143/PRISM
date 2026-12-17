@@ -21,6 +21,12 @@ public enum ShelfDayCycle { Off, Clock, Day, Night }
 /// <summary>Where a decoration lives: on the shelf (a sticker on its base) or on the room's wall (a poster), R5.</summary>
 public enum ShelfDecorationPlace { Base, Wall }
 
+/// <summary>
+/// How an image decoration looks on the base (instrucción del usuario, 2026-12-17): plain as it was, a die-cut sticker
+/// with a white edge that follows its outline, or a print framed behind glass.
+/// </summary>
+public enum ShelfDecorationFinish { Plain, Sticker, Framed }
+
 public enum ShelfMaterial { Wood, Painted, Lacquer, Metal, Stone, Fabric }
 
 /// <summary>The look of a surface: a colour, a material and optionally the user's own texture image.</summary>
@@ -95,7 +101,7 @@ public sealed record ShelfRow(string Key, string Name, UserCollection? Collectio
 /// <param name="X">Millimetres from the left end of the shelf.</param>
 /// <param name="Y">Height from 0 (bottom) to 1 (top) of the base.</param>
 public sealed record ShelfDecoration(long Id, GridWidgetKind Kind, string? Media, float X, float Y, float Scale, float Rotation,
-    ShelfDecorationPlace Place = ShelfDecorationPlace.Base);
+    ShelfDecorationPlace Place = ShelfDecorationPlace.Base, ShelfDecorationFinish Finish = ShelfDecorationFinish.Plain);
 
 public sealed class ShelfStore
 {
@@ -318,23 +324,34 @@ public sealed class ShelfStore
     public IReadOnlyList<ShelfDecoration> Decorations(long profileId)
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT id, kind, media, x, y, scale, rotation, place FROM shelf_decorations WHERE profile_id=$profile ORDER BY id;", connection);
+        using var command = new SqliteCommand("SELECT id, kind, media, x, y, scale, rotation, place, finish FROM shelf_decorations WHERE profile_id=$profile ORDER BY id;", connection);
         command.Parameters.AddWithValue("$profile", profileId);
         using var reader = command.ExecuteReader();
         var items = new List<ShelfDecoration>();
         while (reader.Read())
             items.Add(new ShelfDecoration(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.GetFloat(3), reader.GetFloat(4), reader.GetFloat(5), reader.GetFloat(6), (ShelfDecorationPlace)reader.GetInt32(7)));
+                reader.GetFloat(3), reader.GetFloat(4), reader.GetFloat(5), reader.GetFloat(6), (ShelfDecorationPlace)reader.GetInt32(7),
+                Enum.IsDefined((ShelfDecorationFinish)reader.GetInt32(8)) ? (ShelfDecorationFinish)reader.GetInt32(8) : ShelfDecorationFinish.Plain));
         return items;
     }
 
     /// <summary>Places a widget, or a copy of a local image or GIF, on the base.</summary>
-    public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y)
+    public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y) =>
+        AddStoredDecoration(profileId, kind, image is null ? null : _database.Packages.StoreMedia(image), x, y);
+
+    /// <summary>
+    /// Places a widget, or an image already in managed storage (<see cref="GridMedia"/> or a package widget), on the base
+    /// with its finish and scale.
+    /// </summary>
+    public long AddStoredDecoration(long profileId, GridWidgetKind kind, string? media, float x, float y,
+        ShelfDecorationFinish finish = ShelfDecorationFinish.Plain, float scale = 1)
     {
         const ShelfDecorationPlace place = ShelfDecorationPlace.Base;
-        if (!Enum.IsDefined(kind) || kind == GridWidgetKind.AnalogClock || (kind == GridWidgetKind.Image) != (image is not null))
+        if (!Enum.IsDefined(kind) || kind == GridWidgetKind.AnalogClock || (kind == GridWidgetKind.Image) != (media is not null))
             throw new ArgumentException("Invalid decoration.", nameof(kind));
-        string? media = image is null ? null : _database.Packages.StoreMedia(image);
+        if (!Enum.IsDefined(finish))
+            throw new ArgumentException("Invalid finish.", nameof(finish));
+        RequireStored(media);
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
         using var command = new SqliteCommand("SELECT count(*) FROM shelf_decorations WHERE profile_id=$profile;", connection, transaction);
@@ -342,17 +359,63 @@ public sealed class ShelfStore
         if ((long)command.ExecuteScalar()! >= DecorationLimit)
             throw new InvalidOperationException("The base is full.");
         command.CommandText = """
-            INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES($profile, $kind, $media, $x, $y, 1, 0, $place) RETURNING id;
+            INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place, finish)
+            VALUES($profile, $kind, $media, $x, $y, $scale, 0, $place, $finish) RETURNING id;
             """;
         command.Parameters.AddWithValue("$kind", (int)kind);
         command.Parameters.AddWithValue("$media", (object?)media ?? DBNull.Value);
         command.Parameters.AddWithValue("$x", Math.Clamp(Finite(x), MinX(place), MaxDecorationX));
         command.Parameters.AddWithValue("$y", Math.Clamp(Finite(y), 0, 1));
+        command.Parameters.AddWithValue("$scale", ClampScale(scale));
         command.Parameters.AddWithValue("$place", (int)place);
+        command.Parameters.AddWithValue("$finish", kind == GridWidgetKind.Image ? (int)finish : (int)ShelfDecorationFinish.Plain);
         long id = (long)command.ExecuteScalar()!;
         transaction.Commit();
         return id;
     }
+
+    /// <summary>
+    /// Changes what a decoration shows and how (2026-12-17): its image (null keeps it), its finish and its scale. A widget
+    /// keeps its kind and has no finish. The image it no longer uses is removed from managed storage.
+    /// </summary>
+    public ShelfDecoration UpdateDecoration(long profileId, long decorationId, string? media, ShelfDecorationFinish finish, float scale)
+    {
+        if (!Enum.IsDefined(finish))
+            throw new ArgumentException("Invalid finish.", nameof(finish));
+        var current = Decorations(profileId).FirstOrDefault(item => item.Id == decorationId)
+            ?? throw new KeyNotFoundException("The decoration does not exist.");
+        if (media is not null && current.Kind != GridWidgetKind.Image)
+            throw new ArgumentException("Only an image decoration has an image.", nameof(media));
+        RequireStored(media);
+        var updated = current with
+        {
+            Media = media ?? current.Media, Scale = ClampScale(scale),
+            Finish = current.Kind == GridWidgetKind.Image ? finish : ShelfDecorationFinish.Plain
+        };
+        using (var connection = _database.Open())
+        using (var command = new SqliteCommand("""
+            UPDATE shelf_decorations SET media=$media, scale=$scale, finish=$finish WHERE id=$id AND profile_id=$profile;
+            """, connection))
+        {
+            command.Parameters.AddWithValue("$profile", profileId);
+            command.Parameters.AddWithValue("$id", decorationId);
+            command.Parameters.AddWithValue("$media", (object?)updated.Media ?? DBNull.Value);
+            command.Parameters.AddWithValue("$scale", updated.Scale);
+            command.Parameters.AddWithValue("$finish", (int)updated.Finish);
+            command.ExecuteNonQuery();
+        }
+        if (updated.Media != current.Media)
+            _database.GridMedia.PruneUnused();
+        return updated;
+    }
+
+    private void RequireStored(string? media)
+    {
+        if (media is not null && !media.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal) && _database.GridMedia.PathOf(media) is null)
+            throw new FileNotFoundException("The image is not in managed storage.", media);
+    }
+
+    private static float ClampScale(float scale) => Math.Clamp(Finite(scale, 1), 0.25f, 4);
 
     /// <summary>Stores the position, scale and rotation of a decoration, clamped to the allowed ranges.</summary>
     public ShelfDecoration PlaceDecoration(long profileId, ShelfDecoration decoration)
@@ -360,7 +423,7 @@ public sealed class ShelfStore
         var placed = decoration with
         {
             X = Math.Clamp(Finite(decoration.X), MinX(decoration.Place), MaxDecorationX), Y = Math.Clamp(Finite(decoration.Y), 0, 1),
-            Scale = Math.Clamp(Finite(decoration.Scale, 1), 0.25f, 4), Rotation = Wrap(Finite(decoration.Rotation))
+            Scale = ClampScale(decoration.Scale), Rotation = Wrap(Finite(decoration.Rotation))
         };
         using var connection = _database.Open();
         using var command = new SqliteCommand("""

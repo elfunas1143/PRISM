@@ -110,7 +110,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Modo edición:** mantén pulsado Start (Tab en el teclado) o pulsa **F4**; una pulsación corta abre el menú. También se entra con Opciones del juego › Mover juego, con el juego ya levantado.
   - **Confirmar** levanta el juego; izquierda y derecha lo mueven por su propio estante y Confirmar lo suelta. Atrás con el juego levantado lo devuelve a su sitio.
   - En la base, **Confirmar** coloca la decoración elegida (mover con la cruceta, girar con los hombros, escalar con los gatillos); Atrás vuelve al modo edición.
-  - **Opciones** (Y / O) abre el menú del modo edición: Editar decoraciones, Añadir decoración y Terminar edición.
+  - **Opciones** (Y / O) abre el menú del modo edición: Editar decoraciones, Cambiar imagen, acabado y tamaño (en la base), Añadir decoración y Terminar edición. Mientras colocas una decoración, **Opciones** también abre su editor.
   - Atrás sin nada levantado termina el modo edición.
 - **Zoom:** con los hombros, + y - o Ctrl + rueda.
 - **Menú › Editar interfaz:** un panel a la izquierda, con aspecto de madera y latón, deja la habitación a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB**, y usa ◀ ▶ para los valores. La cámara va a lo que editas (baja al suelo con el suelo y la alfombra, y va a la tornamesa al elegir su modelo) y cada cambio se ve al momento. **Guardar** lo conserva y **Descartar** lo deshace; Atrás con cambios pregunta qué hacer. Mover estante, decorar y las ventanas de colecciones y decoraciones vuelven al panel al terminar o al pulsar Atrás. Categorías:
@@ -119,7 +119,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Luz:** intensidad, temperatura de color, luz natural (tarde, día o noche) y sombras;
   - **Vinilos:** color, material y textura del mueble, y la tornamesa;
   - **Televisor:** modelo, relación de aspecto, mueble y efectos; el panel pasa a la derecha para que se vea el televisor;
-  - **Decorar:** decorar la base, añadir stickers y widgets a la base del librero, o quitarlos.
+  - **Decorar:** decorar la base, añadir stickers y widgets a la base del librero, o quitarlos. El editor de decoraciones se abre a la izquierda y muestra la decoración en la base mientras la cambias: una imagen o un GIF de un archivo, o el logotipo, la carátula o el icono de un juego; el acabado (sticker troquelado, lámina enmarcada o sin borde) y el tamaño (pequeño, mediano o grande). Al soltarla, la decoración se pega a la base. Los GIF solo se animan mientras se ven.
 - **Placas:** cada estante de plataforma muestra su logotipo original, incluido con el programa. Las colecciones muestran solo su nombre.
 - **Mueble de vinilos y tornamesa:** al final de los estantes está el mueble de vinilos, con las bandas sonoras arriba y los álbumes abajo.
   - El vinilo elegido sale de su compartimento y flota delante del mueble.

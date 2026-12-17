@@ -110,7 +110,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Edit mode:** hold Start (Tab on the keyboard) or press **F4**; a short press opens the menu. Game options › Move game also enters it, with the game already lifted.
   - **Confirm** lifts the game; left and right move it along its own shelf and Confirm drops it. Back with the game lifted returns it to its place.
   - At the base, **Confirm** places the chosen decoration (move with the D-pad, rotate with the shoulders, scale with the triggers); Back returns to edit mode.
-  - **Options** (Y / O) opens the edit mode's menu: Edit decorations, Add decoration and Finish editing.
+  - **Options** (Y / O) opens the edit mode's menu: Edit decorations, Change image, finish and size (at the base), Add decoration and Finish editing. While you place a decoration, **Options** also opens its editor.
   - Back with nothing lifted ends edit mode.
 - **Zoom:** use the shoulders, + and -, or Ctrl + wheel.
 - **Menu › Edit interface:** a panel on the left, in wood and brass, keeps the room in view. Switch categories with **Q** and **E** or **LB** and **RB**, and use ◀ ▶ for values. The camera goes to what you edit (down to the floor for the floor and the rug, and to the turntable when choosing its model) and every change shows at once. **Save** keeps it and **Discard** undoes it; Back with changes asks what to do. Move shelf, decorating and the collection and decoration windows return to the panel when they finish or when you press Back. Categories:
@@ -119,7 +119,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Light:** intensity, colour temperature, natural light (afternoon, day or night) and shadows;
   - **Records:** the cabinet's colour, material and texture, and the turntable;
   - **Television:** model, aspect ratio, unit and effects; the panel moves to the right so the television stays in view;
-  - **Decor:** decorate the base, add stickers and widgets to the bookcase's base, or remove them.
+  - **Decor:** decorate the base, add stickers and widgets to the bookcase's base, or remove them. The decoration editor opens on the left and shows the decoration on the base as you change it: an image or GIF from a file, or a game's logo, cover or icon; the finish (die-cut sticker, framed print or no border) and the size (small, medium or large). When you put it down, it presses onto the base. GIFs only animate while they are in view.
 - **Plaques:** each platform shelf shows its original logo, included with the program. Collections show only their name.
 - **Record cabinet and turntable:** at the end of the shelves is the record cabinet, with soundtracks above and albums below.
   - The chosen record comes out of its compartment and floats in front of the cabinet.

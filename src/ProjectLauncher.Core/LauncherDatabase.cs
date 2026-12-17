@@ -816,6 +816,10 @@ public sealed class LauncherDatabase
         // 2026-12-17: decorations go only on the bookcase's base; posters on the wall move to it.
         """
         UPDATE shelf_decorations SET place = 0, x = max(x, 0) WHERE place <> 0;
+        """,
+        // 2026-12-17: an image decoration has a finish (plain, die-cut sticker or framed print); the existing ones stay plain.
+        """
+        ALTER TABLE shelf_decorations ADD COLUMN finish INTEGER NOT NULL DEFAULT 0 CHECK(finish BETWEEN 0 AND 2);
         """
     ];
 
