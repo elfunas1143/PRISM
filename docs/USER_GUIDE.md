@@ -108,13 +108,14 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - izquierda y derecha recorren la fila;
   - la cámara se desliza a cada selección.
 - **Zoom:** con los hombros, + y - o Ctrl + rueda.
-- **Menú › Editar interfaz:** un panel a la izquierda, con aspecto de madera y latón, deja la habitación a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB**, y usa ◀ ▶ para los valores. La cámara va a lo que editas y cada cambio se ve al momento. **Guardar** lo conserva y **Descartar** lo deshace; Atrás con cambios pregunta qué hacer. Categorías:
-  - **Estantes:** orden de los juegos (título, año, jugado recientemente o a mano), orden de los estantes, zoom, Mover estante, colecciones y logotipo del estante;
-  - **Habitación:** habitación prediseñada y, para el librero, las paredes, el suelo, la alfombra y el zócalo, su color, material y textura propia;
+- **Menú › Editar interfaz:** un panel a la izquierda, con aspecto de madera y latón, deja la habitación a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB**, y usa ◀ ▶ para los valores. La cámara va a lo que editas (baja al suelo con el suelo y la alfombra, y va a la tornamesa al elegir su modelo) y cada cambio se ve al momento. **Guardar** lo conserva y **Descartar** lo deshace; Atrás con cambios pregunta qué hacer. Mover estante, decorar y las ventanas de colecciones y decoraciones vuelven al panel al terminar o al pulsar Atrás. Categorías:
+  - **Estantes:** orden de los juegos (título, año, jugado recientemente o a mano), orden de los estantes, zoom, Mover estante y colecciones;
+  - **Sala:** habitación prediseñada y, para el librero, las paredes, el suelo, la alfombra y el zócalo, su color, material y textura propia;
   - **Luz:** intensidad, temperatura de color, luz natural (tarde, día o noche) y sombras;
   - **Vinilos:** color, material y textura del mueble, y la tornamesa;
-  - **Televisor:** modelo, relación de aspecto, mueble y efectos;
-  - **Decoración:** decorar la base, añadir pósteres, stickers y widgets, o quitarlos.
+  - **Televisor:** modelo, relación de aspecto, mueble y efectos; el panel pasa a la derecha para que se vea el televisor;
+  - **Decorar:** decorar la base, añadir stickers y widgets a la base del librero, o quitarlos.
+- **Placas:** cada estante de plataforma muestra su logotipo original, incluido con el programa. Las colecciones muestran solo su nombre.
 - **Mueble de vinilos y tornamesa:** al final de los estantes está el mueble de vinilos, con las bandas sonoras arriba y los álbumes abajo.
   - El vinilo elegido sale de su compartimento y flota delante del mueble.
   - **Confirmar** lo reproduce: la vista sube a la tornamesa, el disco se coloca en el plato y la canción se oye cuando baja la aguja. Al lado aparece la lista de canciones. Abajo vuelve al mueble. Confirmar sobre el álbum que ya suena no lo empieza de nuevo: solo sube a la tornamesa.
@@ -138,7 +139,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Tema:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas y del fondo.
   - **Fondo:** brillo y una imagen propia.
   - **Juegos:** qué aparece tras tres segundos en un juego y si suena su música.
-  - **Logotipos:** descarga los logotipos originales de las plataformas desde Wikimedia Commons (solo para tu instalación), o elige una imagen propia para la categoría seleccionada. También aparecen en las placas del Librero.
+  - **Logotipos:** descarga los logotipos originales de las plataformas desde Wikimedia Commons (solo para tu instalación), o elige una imagen propia para la categoría seleccionada. También sustituyen al logotipo incluido en las placas del Librero.
   - **Colecciones:** crear, editar o eliminar.
 - El portable personal usa los sonidos de navegación de PS3 de forma predeterminada. Ajusta el volumen en la configuración general de audio de la interfaz.
 - **Jugar:** el icono crece y la pantalla se oscurece mientras el juego se inicia. Al volver, sigue seleccionado el mismo juego.

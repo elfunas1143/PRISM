@@ -81,8 +81,10 @@ public partial class ProfilesScreen
     {
         // The XMB's panel stands at the right edge, so its colour window opens at the left; the Shelf's panel stands at
         // the left, so its colour window opens at the top right, with the room still in view.
-        var window = CreateEditWindow(skin, "GridColor", title, opener, live: true, side: skin != EditSkin.Shelf);
-        if (skin == EditSkin.Shelf)
+        // With the Shelf's panel on the right (its television), the colour window opens at the left instead.
+        bool panelOnRight = _windowLayer.Active?.HasMeta(WindowSideRightMeta) == true;
+        var window = CreateEditWindow(skin, "GridColor", title, opener, live: true, side: skin != EditSkin.Shelf || panelOnRight);
+        if (skin == EditSkin.Shelf && !panelOnRight)
             window.Dialog.SetMeta(WindowTopRightMeta, true);
         window.Apply.Text = T("Usar color", "Use colour");
         string chosen = initial;

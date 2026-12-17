@@ -812,6 +812,10 @@ public sealed class LauncherDatabase
         CREATE INDEX grid_cells_game ON grid_cells(game_id);
         CREATE INDEX grid_cells_folder ON grid_cells(folder_id);
         CREATE INDEX grid_cells_widget ON grid_cells(widget_id);
+        """,
+        // 2026-12-17: decorations go only on the bookcase's base; posters on the wall move to it.
+        """
+        UPDATE shelf_decorations SET place = 0, x = max(x, 0) WHERE place <> 0;
         """
     ];
 

@@ -108,13 +108,14 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - left and right move along the row;
   - the camera glides to each selection.
 - **Zoom:** use the shoulders, + and -, or Ctrl + wheel.
-- **Menu › Edit interface:** a panel on the left, in wood and brass, keeps the room in view. Switch categories with **Q** and **E** or **LB** and **RB**, and use ◀ ▶ for values. The camera goes to what you edit and every change shows at once. **Save** keeps it and **Discard** undoes it; Back with changes asks what to do. Categories:
-  - **Shelves:** game order (title, year, recently played or by hand), shelf order, zoom, Move shelf, collections and the shelf logo;
+- **Menu › Edit interface:** a panel on the left, in wood and brass, keeps the room in view. Switch categories with **Q** and **E** or **LB** and **RB**, and use ◀ ▶ for values. The camera goes to what you edit (down to the floor for the floor and the rug, and to the turntable when choosing its model) and every change shows at once. **Save** keeps it and **Discard** undoes it; Back with changes asks what to do. Move shelf, decorating and the collection and decoration windows return to the panel when they finish or when you press Back. Categories:
+  - **Shelves:** game order (title, year, recently played or by hand), shelf order, zoom, Move shelf and collections;
   - **Room:** ready-made room and, for the bookcase, walls, floor, rug and trim, their colour, material and own texture;
   - **Light:** intensity, colour temperature, natural light (afternoon, day or night) and shadows;
   - **Records:** the cabinet's colour, material and texture, and the turntable;
-  - **Television:** model, aspect ratio, unit and effects;
-  - **Decoration:** decorate the base, add posters, stickers and widgets, or remove them.
+  - **Television:** model, aspect ratio, unit and effects; the panel moves to the right so the television stays in view;
+  - **Decor:** decorate the base, add stickers and widgets to the bookcase's base, or remove them.
+- **Plaques:** each platform shelf shows its original logo, included with the program. Collections show only their name.
 - **Record cabinet and turntable:** at the end of the shelves is the record cabinet, with soundtracks above and albums below.
   - The chosen record comes out of its compartment and floats in front of the cabinet.
   - **Confirm** plays it: the view rises to the turntable, the record goes onto the platter and the song is heard when the needle drops. The song list appears beside it. Down goes back to the cabinet. Confirm on the album already playing does not start it again: it only goes up to the turntable.
@@ -138,7 +139,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Theme:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave and background colours.
   - **Background:** brightness and your own image.
   - **Games:** what appears after three seconds on a game and whether its music plays.
-  - **Logos:** downloads the original platform logos from Wikimedia Commons (for your own installation only), or lets you pick your own image for the selected category. They also appear on the Shelf's plaques.
+  - **Logos:** downloads the original platform logos from Wikimedia Commons (for your own installation only), or lets you pick your own image for the selected category. They also replace the included logo on the Shelf's plaques.
   - **Collections:** create, edit or delete.
 - The personal portable build uses PS3 navigation sounds by default. Adjust their volume in the general interface audio settings.
 - **Play:** the icon grows and the screen darkens while the game starts. When you come back, the same game is still selected.

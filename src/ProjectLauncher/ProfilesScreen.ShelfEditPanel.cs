@@ -16,7 +16,7 @@ public partial class ProfilesScreen
     private sealed record ShelfEditHooks(
         Action<ShelfPreferences> Apply,
         Action Refresh,
-        Action<ShelfEditCategory> Aim,
+        Action<ShelfEditView, bool> Aim,
         Action EndAim,
         Action? MoveShelf,
         Action Decorate,
@@ -25,8 +25,19 @@ public partial class ProfilesScreen
         Action NewCollection,
         Action? EditCollection,
         Action? DeleteCollection,
-        Action? ShelfLogo,
         string? ShelfName);
+
+    /// <summary>What the camera shows while the panel is open (2026-12-17: the floor and the turntable on their own).</summary>
+    private enum ShelfEditView { Shelves, Room, Floor, Records, Turntable, Television, Decoration }
+
+    private static ShelfEditView View(ShelfEditCategory category) => category switch
+    {
+        ShelfEditCategory.Room or ShelfEditCategory.Light => ShelfEditView.Room,
+        ShelfEditCategory.Records => ShelfEditView.Records,
+        ShelfEditCategory.Television => ShelfEditView.Television,
+        ShelfEditCategory.Decoration => ShelfEditView.Decoration,
+        _ => ShelfEditView.Shelves
+    };
 
     private void ShowShelfEditPanel(LauncherProfile profile, Control? opener, ShelfEditHooks hooks, ShelfEditCategory start = ShelfEditCategory.Shelves)
     {
@@ -65,7 +76,9 @@ public partial class ProfilesScreen
             hooks.Refresh();
         })
         {
-            Entered = key => hooks.Aim(Enum.Parse<ShelfEditCategory>(key)),
+            Entered = key => hooks.Aim(View(Enum.Parse<ShelfEditCategory>(key)), false),
+            // The television stays in view at the left while its options are changed (2026-12-17).
+            OnRight = key => key == nameof(ShelfEditCategory.Television),
             Closed = hooks.EndAim,
             SavedText = T("Conserva el nuevo aspecto del librero y de la habitación.", "Keeps the new look of the shelf and the room."),
             DiscardedText = T("Deja el librero como estaba al abrir el panel.", "Leaves the shelf as it was when the panel opened.")
@@ -106,7 +119,7 @@ public partial class ProfilesScreen
                         {
                             Change(Shelf() with { Zoom = (ShelfZoom)index });
                             // The new zoom is seen at once on the bookcase.
-                            hooks.Aim(ShelfEditCategory.Shelves);
+                            hooks.Aim(ShelfEditView.Shelves, true);
                         });
                     if (hooks.MoveShelf is { } move)
                         page.Action(page.Card("ShelfEditMoveShelfCard"), "ShelfEditMoveShelf", T("Mover estante", "Move shelf"),
@@ -121,10 +134,6 @@ public partial class ProfilesScreen
                     if (hooks.DeleteCollection is { } delete)
                         page.Action(collections, "ShelfEditDeleteCollection", T("Eliminar colección", "Delete collection"),
                             T("Pregunta antes de quitar el estante.", "Asks before removing the shelf."), _ => page.Away(delete));
-                    if (hooks.ShelfLogo is { } logo)
-                        page.Action(page.Card("ShelfEditLogoCard"), "ShelfEditLogo", T("Logotipo del estante", "Shelf logo"),
-                            T($"La placa de «{hooks.ShelfName}» muestra este logotipo junto a su nombre.", $"The plaque of \"{hooks.ShelfName}\" shows this logo beside its name."),
-                            _ => page.Away(logo));
                     break;
                 }
                 case ShelfEditCategory.Room:
@@ -152,6 +161,9 @@ public partial class ProfilesScreen
                             Change(Shelf() with { Furniture = chosen.Furniture, Walls = chosen.Walls, Floor = chosen.Floor, Rug = chosen.Rug, Trim = chosen.Trim },
                                 "ShelfEditRoomDefaults", rebuild: true);
                         }, T("Restablecer", "Restore"));
+                    // The floor and the rug are seen from a lower camera; the rest of the room from the usual one.
+                    Watch(page, control => InCard(control, "ShelfEditFloorCard") || InCard(control, "ShelfEditRugCard")
+                        ? ShelfEditView.Floor : ShelfEditView.Room);
                     break;
                 }
                 case ShelfEditCategory.Light:
@@ -190,6 +202,8 @@ public partial class ProfilesScreen
                     page.Stepper("ShelfEditTurntable", T("Tornamesa", "Turntable"), T("El modelo sobre el mueble.", "The model on the cabinet."),
                         [.. Enum.GetValues<TurntableStyle>().Select(style => TurntableName(style, T))], (int)music.Turntable,
                         index => ChangeMusic(Music() with { Turntable = (TurntableStyle)index }));
+                    // The turntable's model is chosen with the camera over the turntable.
+                    Watch(page, control => control.Name == "ShelfEditTurntable" ? ShelfEditView.Turntable : ShelfEditView.Records);
                     break;
                 }
                 case ShelfEditCategory.Television:
@@ -234,6 +248,24 @@ public partial class ProfilesScreen
                     break;
                 }
             }
+        }
+
+        // Each control of the category aims the camera at what it edits as it takes the focus.
+        void Watch(EditPanel page, Func<Control, ShelfEditView> view)
+        {
+            foreach (var control in FindChildrenIn<Control>(page.Body).Where(item => item.FocusMode != Control.FocusModeEnum.None))
+            {
+                var target = view(control);
+                control.FocusEntered += () => hooks.Aim(target, false);
+            }
+        }
+
+        static bool InCard(Control control, string card)
+        {
+            for (Node? node = control; node is not null; node = node.GetParent())
+                if (node.Name == card)
+                    return true;
+            return false;
         }
 
         // A surface of the room: its colour, its material and the user's own texture, each shown at once.

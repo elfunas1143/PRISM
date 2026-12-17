@@ -21,7 +21,8 @@ public partial class ProfilesScreen
     {
         AlbedoColor = new Color(0, 0, 0, 0.5f), Transparency = BaseMaterial3D.TransparencyEnum.Alpha, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
     };
-    private const float ShelfTvZone = 15f;
+    // 2026-12-17: wide enough that the plant in the corner never stands in front of the widest television.
+    private const float ShelfTvZone = 17f;
     private const float ShelfMusicZone = 10f;
     private const int ShelfSpineCacheLimit = 256;
     private static readonly float[] ShelfZoomSizes = [5.5f, 9f, 15f];
@@ -92,6 +93,10 @@ public partial class ProfilesScreen
         // While an options window is open the camera goes to the part being edited, and comes back when it closes.
         ShelfZoom? aimZoom = null;
         (int Zone, ShelfZoom? Zoom, int RecordRow)? aimBack = null;
+        // 2026-12-17: the floor and the rug are edited from a lower camera that looks down at them.
+        bool floorView = false;
+        // The panel's category a mode started from returns to when the mode ends (2026-12-17).
+        string? afterMode = null;
         bool leftTrigger = false, rightTrigger = false;
 
         var stage = new Control { Name = "ShelfStage", SizeFlagsVertical = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 100), ClipContents = true };
@@ -697,6 +702,12 @@ public partial class ProfilesScreen
                 Videos = OpenVideos,
                 InterfaceActions = ShelfActions,
                 EditInterface = opener => EditInterface(opener),
+                // Only over the bookcase as it is browsed: a decoration just added is placed first (its mode returns later).
+                EditInterfaceAt = key =>
+                {
+                    if (mode == ShelfMode.Browse && !watching)
+                        EditInterface(surface, Enum.Parse<ShelfEditCategory>(key));
+                },
                 // The turntable has its own controls under the album's card (2026-12-13).
                 HidesMiniPlayer = () => IsInstanceValid(deckPanel) && deckPanel.Visible
             };
@@ -836,9 +847,9 @@ public partial class ProfilesScreen
             room.AddChild(plaques);
             for (int line = 0; line < rows.Count; line++)
             {
-                string plaqueText = rows[line].Name + (rows[line].Collection is { } collection
-                    ? collection.Automatic ? T(" · colección automática", " · automatic collection") : T(" · colección", " · collection") : "");
-                var plaqueLogo = ShelfLogo(rows[line].Key);
+                // A collection's plaque shows only its name (2026-12-17).
+                string plaqueText = rows[line].Name;
+                var plaqueLogo = ShelfLogo(rows[line]);
                 for (int repeat = 0; repeat == 0 || repeat * ShelfPlaqueRepeat + 0.5f <= width - 4f; repeat++)
                     ShelfPlaque(plaques, repeat == 0 ? $"ShelfName{line}" : $"ShelfName{line}-{repeat}", plaqueText, plaqueLogo,
                         new Vector3(repeat * ShelfPlaqueRepeat + 0.5f, Rest(line) - ShelfBoard / 2, depth / 2 + 0.013f), display.HighContrast);
@@ -965,6 +976,15 @@ public partial class ProfilesScreen
                 goal = new Transform3D(Basis.Identity, new Vector3(x, y + lift * 0.8f, deckZ + lift * 0.75f))
                     .LookingAt(new Vector3(x, y, deckZ), Vector3.Up);
             }
+            else if (floorView && !inRecords && !atTelevision && !watching)
+            {
+                // 2026-12-17: lower, looking down at the floor and the rug in front of the bookcase.
+                float rugZ = front + 1.2f + ShelfRugDepth / 2;
+                x = Clamp(Width() / 2, left + halfWidth, right - halfWidth);
+                y = Math.Min(y, 6f);
+                goal = new Transform3D(Basis.Identity, new Vector3(x, 6.5f, front + distance * 0.85f))
+                    .LookingAt(new Vector3(x, 0, rugZ), Vector3.Up);
+            }
             else
             {
                 float planeZ = (watching || atTelevision) && television is not null ? television.Center.Z + television.Body.Z / 2 : inRecords ? records.Front : front;
@@ -1086,10 +1106,12 @@ public partial class ProfilesScreen
             RenderPanel();
         }
 
-        Texture2D? ShelfLogo(string key)
+        // The user's logo for the shelf (chosen in the XMB) or, for a platform, the original logo included with the
+        // program (2026-12-17); collections have none.
+        Texture2D? ShelfLogo(ShelfRow shelf)
         {
-            if (!logos.TryGetValue(key, out var media))
-                return null;
+            if (!logos.TryGetValue(shelf.Key, out var media))
+                return shelf.Collection is null && !preview ? PlatformLogoAssets.For(shelf.Name) : null;
             if (!logoTextures.TryGetValue(media, out var texture))
                 logoTextures[media] = texture = LoadGridMedia(media, reduceMotion: true) is var (frames, _) ? frames[0] : null;
             return texture;
@@ -1702,6 +1724,7 @@ public partial class ProfilesScreen
             if (aimBack is not { } back || !IsInstanceValid(surface))
                 return;
             aimBack = null;
+            floorView = false;
             aimZoom = back.Zoom;
             atTelevision = back.Zone == 0 && television is not null;
             inRecords = back.Zone == 2 && !preview;
@@ -2129,6 +2152,11 @@ public partial class ProfilesScreen
             decoration = -1;
             BuildDecorations();
             Render();
+            if (afterMode is { } category)
+            {
+                afterMode = null;
+                ReturnToEdit(category);
+            }
         }
 
         void StartMode(ShelfMode next)
@@ -2219,8 +2247,6 @@ public partial class ProfilesScreen
                     _database.UserCollections.Remove(from.Id, slot.Game.Id);
                     Reload(current.Key, 0);
                 }));
-            if (current is not null && !preview)
-                organize.Add((T("Logotipo del estante…", "Shelf logo…"), () => ShowShelfLogo(opener, current)));
             return new InterfaceActionSet([], organize);
         }
 
@@ -2228,6 +2254,8 @@ public partial class ProfilesScreen
         void EditInterface(Control? opener, ShelfEditCategory start = ShelfEditCategory.Shelves)
         {
             var current = rows.Count > 0 ? rows[row] : null;
+            afterMode = null;
+            ShelfEditView? aimed = null;
             ShowShelfEditPanel(profile!, opener ?? surface, new ShelfEditHooks(
                 Apply: changed =>
                 {
@@ -2246,17 +2274,25 @@ public partial class ProfilesScreen
                     BuildRoom();
                     Render();
                 },
-                Aim: category =>
+                // The camera goes to what is being edited: the category's part, and within it the floor and rug or the turntable.
+                Aim: (view, again) =>
                 {
-                    switch (category)
+                    if (view == aimed && !again)
+                        return;
+                    aimed = view;
+                    floorView = view == ShelfEditView.Floor;
+                    switch (view)
                     {
-                        case ShelfEditCategory.Room or ShelfEditCategory.Light:
+                        case ShelfEditView.Room or ShelfEditView.Floor:
                             AimAt(1, ShelfZoom.Far);
                             break;
-                        case ShelfEditCategory.Records when !preview:
+                        case ShelfEditView.Records when !preview:
                             AimAt(2, recordRow: ShelfRecords.Albums);
                             break;
-                        case ShelfEditCategory.Television when television is not null:
+                        case ShelfEditView.Turntable when !preview:
+                            AimAt(2, recordRow: ShelfRecords.Turntable);
+                            break;
+                        case ShelfEditView.Television when television is not null:
                             AimAt(0);
                             break;
                         default:
@@ -2264,58 +2300,34 @@ public partial class ProfilesScreen
                             break;
                     }
                 },
-                EndAim: EndAim,
-                MoveShelf: rows.Count > 1 ? () => StartMode(ShelfMode.MoveShelf) : null,
-                Decorate: () => StartMode(ShelfMode.Decorate),
-                AddDecoration: () => ShowAddDecoration(surface),
+                EndAim: () =>
+                {
+                    aimed = null;
+                    EndAim();
+                },
+                // A mode started from the panel returns to it when it ends; a window, when it closes (EditPanel.Away).
+                MoveShelf: rows.Count > 1 ? () =>
+                {
+                    afterMode = nameof(ShelfEditCategory.Shelves);
+                    StartMode(ShelfMode.MoveShelf);
+                } : null,
+                Decorate: () =>
+                {
+                    afterMode = nameof(ShelfEditCategory.Decoration);
+                    StartMode(ShelfMode.Decorate);
+                },
+                AddDecoration: () =>
+                {
+                    // Placing the new decoration is a mode; the panel returns after it.
+                    afterMode = nameof(ShelfEditCategory.Decoration);
+                    ShowAddDecoration(surface);
+                },
                 RemoveDecoration: decorations.Count > 0 ? () => ShowGameActionList("ShelfRemoveDecoration", T("Quitar decoración", "Remove decoration"),
-                    [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind, shelf: true)} {index + 1} · {(item.Place == ShelfDecorationPlace.Wall ? T("pared", "wall") : T("base", "base"))}",
-                        (Action)(() => RemoveDecoration(index))))], surface) : null,
+                    [.. decorations.Select((item, index) => ($"{WidgetName(item.Kind, shelf: true)} {index + 1}", (Action)(() => RemoveDecoration(index))))], surface) : null,
                 NewCollection: () => ShowCollectionEditor(profileId, surface, null, id => Reload(ShelfStore.CollectionKey(id), 0)),
                 EditCollection: current?.Collection is { } shown ? () => ShowCollectionEditor(profileId, surface, shown, id => Reload(ShelfStore.CollectionKey(id), 0)) : null,
                 DeleteCollection: current?.Collection is { } doomed ? () => ConfirmDeleteCollection(profileId, surface, doomed, () => Reload(null, 0)) : null,
-                ShelfLogo: current is not null && !preview ? () => ShowShelfLogo(surface, current) : null,
                 ShelfName: current?.Name), start);
-        }
-
-        void ShowShelfLogo(Control opener, ShelfRow shelf)
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfLogo", T("Logotipo del estante", "Shelf logo"), opener);
-            body.AddChild(new Label
-            {
-                Text = T($"La placa de «{shelf.Name}» muestra este logotipo junto a su nombre.", $"The plaque of “{shelf.Name}” shows this logo beside its name."),
-                AutowrapMode = TextServer.AutowrapMode.WordSmart
-            });
-            var path = new LineEdit { Name = "ShelfLogoImage", SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                PlaceholderText = T("Archivo PNG, JPEG, WebP o BMP (hasta 20 MB)", "PNG, JPEG, WebP or BMP file (up to 20 MB)") };
-            body.AddChild(path);
-            var browse = new Button { Name = "ShelfLogoBrowse", Text = T("Explorar…", "Browse…") };
-            browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp", T("Imágenes", "Images"));
-            body.AddChild(browse);
-            var clear = new CheckBox { Name = "ShelfLogoClear", Text = T("Quitar el logotipo", "Remove the logo"), ButtonPressed = false,
-                Disabled = !logos.ContainsKey(shelf.Key) };
-            body.AddChild(clear);
-            var status = new Label { Name = "ShelfLogoStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            body.AddChild(status);
-            apply.Pressed += () =>
-            {
-                try
-                {
-                    if (clear.ButtonPressed)
-                        _database.Shelves.SetLogo(shelf.Key, null);
-                    else if (path.Text.Trim().Length > 0)
-                        _database.Shelves.SetLogo(shelf.Key, path.Text.Trim());
-                    dialog.Hide();
-                    Reload(shelf.Key, Selected()?.Game.Id ?? 0);
-                }
-                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
-                {
-                    status.Text = error is FileNotFoundException ? T("No se encontró el archivo.", "The file was not found.")
-                        : T("Elige una imagen PNG, JPEG, WebP o BMP válida de hasta 20 MB.", "Choose a valid PNG, JPEG, WebP or BMP image up to 20 MB.");
-                }
-            };
-            SetPreferencesFocus(apply, cancel, browse, clear);
-            OpenPreferencesDialog(dialog, new Vector2I(560, 360), browse);
         }
 
         void ShowAddDecoration(Control opener)
@@ -2347,12 +2359,6 @@ public partial class ProfilesScreen
             var browse = new Button { Name = "ShelfDecorationBrowse", Text = T("Explorar…", "Browse…") };
             browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
             imageBox.AddChild(browse);
-            // R5: a sticker goes on the bookcase's base; a poster hangs on the wall.
-            var place = new OptionButton { Name = "ShelfDecorationPlace", AccessibilityName = T("Lugar", "Place") };
-            place.AddItem(T("Pegatina en la base del librero", "Sticker on the bookcase base"));
-            place.AddItem(T("Póster en la pared", "Poster on the wall"));
-            place.Select(0);
-            body.AddChild(place);
             var status = new Label { Name = "ShelfDecorationStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
             body.AddChild(status);
             kind.ItemSelected += _ => Refresh();
@@ -2360,13 +2366,12 @@ public partial class ProfilesScreen
             {
                 bool fromPackage = kind.Selected >= kinds.Length;
                 var chosen = fromPackage ? GridWidgetKind.Image : kinds[kind.Selected];
-                // A new decoration appears in front of the current view so it can be placed right away.
-                var where = (ShelfDecorationPlace)place.Selected;
-                float x = Math.Clamp(camera.GetMeta("goal", camera.Position).AsVector3().X / ShelfMm,
-                    where == ShelfDecorationPlace.Wall ? ShelfStore.MinWallX : 0, layout.Width);
+                // A new decoration appears on the base in front of the current view so it can be placed right away
+                // (2026-12-17: only on the base, never on the wall).
+                float x = Math.Clamp(camera.GetMeta("goal", camera.Position).AsVector3().X / ShelfMm, 0, layout.Width);
                 try
                 {
-                    _database.Shelves.AddDecoration(profileId, chosen, fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null, x, 0.5f, where);
+                    _database.Shelves.AddDecoration(profileId, chosen, fromPackage ? placeable[packageChoice.Selected].Media : chosen == GridWidgetKind.Image ? path.Text : null, x, 0.5f);
                     dialog.Hide();
                     decorations = _database.Shelves.Decorations(profileId);
                     mode = ShelfMode.Decorate;
@@ -2389,7 +2394,7 @@ public partial class ProfilesScreen
             {
                 imageBox.Visible = kind.Selected == 0;
                 packageChoice.Visible = kind.Selected >= kinds.Length;
-                SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse, place] : packageChoice.Visible ? [kind, packageChoice, place] : [kind, place]);
+                SetPreferencesFocus(apply, cancel, imageBox.Visible ? [kind, browse] : packageChoice.Visible ? [kind, packageChoice] : [kind]);
                 if (imageBox.Visible)
                 {
                     kind.FocusNeighborBottom = kind.FocusNext = kind.GetPathTo(path);
@@ -2632,42 +2637,20 @@ public partial class ProfilesScreen
             material.AlbedoTexture = frames[0];
             material.AlbedoColor = Colors.White.Lerp(color, 0.25f);
         }
+        else if (pattern == ShelfPattern.Planks)
+        {
+            // The included textures are larger tiles laid over a larger area (2026-12-17), so they repeat less.
+            material.AlbedoTexture = ShelfPlanks();
+            material.Uv1Scale = Vector3.One / (tile * ShelfPlankSpan);
+        }
         else if (pattern != ShelfPattern.Grain)
             material.AlbedoTexture = ShelfPatternTexture(pattern);
         else if (surface.Material is ShelfMaterial.Wood or ShelfMaterial.Stone or ShelfMaterial.Fabric)
-            material.AlbedoTexture = ShelfGrain(surface.Material);
-        return material;
-    }
-
-    private static readonly Dictionary<ShelfMaterial, ImageTexture> ShelfGrains = [];
-
-    /// <summary>A small greyscale pattern, generated once per material, that the albedo colour tints.</summary>
-    private static ImageTexture ShelfGrain(ShelfMaterial kind)
-    {
-        if (ShelfGrains.TryGetValue(kind, out var cached) && IsInstanceValid(cached))
-            return cached;
-        const int size = 128;
-        using var noise = new FastNoiseLite { Seed = (int)kind + 7, Frequency = kind == ShelfMaterial.Fabric ? 0.35f : 0.045f };
-        using var image = Image.CreateEmpty(size, size, false, Image.Format.Rgb8);
-        for (int y = 0; y < size; y++)
         {
-            for (int x = 0; x < size; x++)
-            {
-                // Wood grain runs along the boards: its noise is stretched horizontally.
-                float n = kind == ShelfMaterial.Wood ? noise.GetNoise2D(x * 0.12f, y) : noise.GetNoise2D(x, y);
-                float value = kind switch
-                {
-                    // Wood: long rings bent by the noise. Stone: soft speckles. Fabric: a fine weave.
-                    ShelfMaterial.Wood => 0.86f + 0.14f * Mathf.Sin((y * 0.09f + n * 2.6f) * Mathf.Pi) - 0.05f * Math.Abs(n),
-                    ShelfMaterial.Stone => 0.8f + 0.2f * n,
-                    _ => 0.86f + 0.08f * (((x + y) & 1) == 0 ? 1 : -1) + 0.06f * n
-                };
-                image.SetPixel(x, y, new Color(value, value, value));
-            }
+            material.AlbedoTexture = ShelfGrain(surface.Material);
+            material.Uv1Scale = Vector3.One / (tile * ShelfGrainSpan);
         }
-        var texture = ImageTexture.CreateFromImage(image);
-        ShelfGrains[kind] = texture;
-        return texture;
+        return material;
     }
 
     /// <summary>

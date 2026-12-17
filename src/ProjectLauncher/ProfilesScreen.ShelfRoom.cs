@@ -123,7 +123,7 @@ public partial class ProfilesScreen
             Name = "ShelfFloorLampLight", Position = new Vector3(0, 15f, 0), OmniRange = 22f, LightEnergy = 0.9f,
             LightColor = new Color("ffcf8a"), ShadowEnabled = false
         });
-        // A potted plant in the corner by the television.
+        // A potted plant in the corner by the television; its leaves lean to the wall, never over the television (2026-12-17).
         var plant = new Node3D { Name = "ShelfPlant", Position = new Vector3(frame.Left + 2.6f, 0, frame.Back + 2.6f) };
         room.AddChild(plant);
         var pot = PhysicalMaterial(contrast ? new Color("606060") : new Color("9b5a3c"), contrast, 0.8f);
@@ -138,7 +138,7 @@ public partial class ProfilesScreen
             plant.AddChild(new MeshInstance3D
             {
                 Name = $"ShelfPlantLeaf{index}", Mesh = leaf, MaterialOverride = leaves,
-                Position = new Vector3(MathF.Cos(angle) * reach, height, MathF.Sin(angle) * reach),
+                Position = new Vector3(Math.Min(MathF.Cos(angle) * reach, 0.2f), height, MathF.Sin(angle) * reach),
                 RotationDegrees = new Vector3(random.RandfRange(-25, 25), angle * 57f, random.RandfRange(-30, 30))
             });
         }
@@ -172,9 +172,18 @@ public partial class ProfilesScreen
     /// </summary>
     private static MeshInstance3D ShelfPlaque(Node3D parent, string name, string text, Texture2D? logo, Vector3 position, bool contrast)
     {
-        const float height = 0.19f, letter = 0.05f;
-        float logoWidth = logo is null ? 0 : height * 0.8f * Math.Clamp(logo.GetWidth() / (float)Math.Max(1, logo.GetHeight()), 0.6f, 4f);
-        float width = Math.Clamp(text.Length * letter + 0.36f + (logo is null ? 0 : logoWidth + 0.12f), 1.2f, 7f);
+        const float height = 0.19f, pixel = 0.0026f;
+        const int fontSize = 48;
+        // The logo keeps its proportions inside a box as tall as the text area and at most 3.6 times as wide
+        // (2026-12-17: the included logos include long wordmarks).
+        float logoAspect = logo is null ? 1 : logo.GetWidth() / (float)Math.Max(1, logo.GetHeight());
+        float logoHeight = height * 0.8f, maxLogoWidth = logoHeight * 3.6f;
+        float logoWidth = logo is null ? 0 : Math.Min(logoHeight * logoAspect, maxLogoWidth);
+        if (logo is not null)
+            logoHeight = logoWidth / logoAspect;
+        // The text measured with the plaque's font, so the screws never cover its last letter.
+        float textWidth = ThemeDB.FallbackFont.GetStringSize(text, HorizontalAlignment.Left, -1, fontSize).X * pixel;
+        float width = Math.Clamp(textWidth + 0.4f + (logo is null ? 0 : logoWidth + 0.12f), 1.2f, 9f);
         var brass = new StandardMaterial3D
         {
             // Satin brass: half metallic, so it stays bright without reflections to mirror.
@@ -198,13 +207,14 @@ public partial class ProfilesScreen
         float x = -width / 2 + 0.18f;
         if (logo is not null)
         {
-            using var quad = new QuadMesh { Size = new Vector2(logoWidth, height * 0.8f) };
+            using var quad = new QuadMesh { Size = new Vector2(logoWidth, logoHeight) };
             plate.AddChild(new MeshInstance3D
             {
                 Name = "ShelfPlaqueLogo", Mesh = quad, Position = new Vector3(x + logoWidth / 2, 0, 0.0135f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
                 MaterialOverride = new StandardMaterial3D
                 {
-                    AlbedoTexture = logo, Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor, Roughness = 0.5f,
+                    // Smooth edges: a cut-out lost the thin strokes of small wordmarks.
+                    AlbedoTexture = logo, Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.5f,
                     AlbedoColor = Colors.White
                 }
             });
@@ -212,7 +222,7 @@ public partial class ProfilesScreen
         }
         plate.AddChild(new Label3D
         {
-            Name = "ShelfPlaqueText", Text = text, FontSize = 48, PixelSize = 0.0026f, OutlineSize = 0,
+            Name = "ShelfPlaqueText", Text = text, FontSize = fontSize, PixelSize = pixel, OutlineSize = 0,
             Modulate = contrast ? Colors.Black : new Color("24180b"), Position = new Vector3(x, 0, 0.0135f),
             HorizontalAlignment = HorizontalAlignment.Left, Shaded = true, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         });
@@ -223,7 +233,7 @@ public partial class ProfilesScreen
 
     private static readonly Dictionary<ShelfPattern, ImageTexture> ShelfPatterns = [];
 
-    /// <summary>Greyscale patterns the surface colour tints: plank seams, a bordered rug and raised wainscot panels.</summary>
+    /// <summary>Greyscale patterns the surface colour tints: a bordered rug and raised wainscot panels (the boards: <see cref="ShelfPlanks"/>).</summary>
     private static ImageTexture ShelfPatternTexture(ShelfPattern pattern)
     {
         if (ShelfPatterns.TryGetValue(pattern, out var cached) && IsInstanceValid(cached))
@@ -239,16 +249,6 @@ public partial class ProfilesScreen
                 float value;
                 switch (pattern)
                 {
-                    case ShelfPattern.Planks:
-                    {
-                        // Eight boards per tile with staggered butt joints; each board has its own tone and grain.
-                        int plank = y / 32, offset = plank * 97 % size;
-                        bool seam = y % 32 == 0 || (x + offset) % size == 0;
-                        float tone = 0.84f + 0.1f * ((plank * 37 % 5) / 4f);
-                        float grain = 0.06f * Mathf.Sin((x * 0.09f + n * 6f + plank) * Mathf.Pi);
-                        value = seam ? 0.45f : tone + grain;
-                        break;
-                    }
                     case ShelfPattern.Rug:
                     {
                         // A plain field with a double border and a small woven texture.

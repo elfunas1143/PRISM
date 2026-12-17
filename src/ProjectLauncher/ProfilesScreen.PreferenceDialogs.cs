@@ -14,6 +14,7 @@ public partial class ProfilesScreen
     private const string WindowMaximumMeta = "universal_maximum";
     /// <summary>A window that stands at the left side instead of the centre, so the scene behind it stays in view.</summary>
     private const string WindowSideMeta = "universal_side";
+    private const string WindowSideRightMeta = "universal_side_right";
     private const string WindowTopRightMeta = "universal_top_right";
     /// <summary>A band along the whole right edge, as the PS3 options menu (the XMB's «Editar interfaz»).</summary>
     private const string WindowBandMeta = "universal_band";
@@ -249,6 +250,8 @@ public partial class ProfilesScreen
             return new Vector2I(Math.Max(0, space.X - 24), Mathf.Clamp(space.Y, 0, 24));
         if (dialog.HasMeta(WindowSideMeta))
             return new Vector2I(Mathf.Clamp(space.X, 0, 24), space.Y / 2);
+        if (dialog.HasMeta(WindowSideRightMeta))
+            return new Vector2I(Math.Max(0, space.X - 24), space.Y / 2);
         return space / 2;
     }
 

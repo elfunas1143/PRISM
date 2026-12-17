@@ -89,11 +89,11 @@ public sealed record ShelfPreferences
 public sealed record ShelfRow(string Key, string Name, UserCollection? Collection, IReadOnlyList<GameEntry> Games);
 
 /// <summary>
-/// A sticker on the shelf's base or a poster on the wall: an image or GIF, or a widget, with free position, scale and
-/// rotation.
+/// A sticker on the shelf's base: an image or GIF, or a widget, with free position, scale and rotation. Since 2026-12-17
+/// decorations go only on the base; posters that hung on the wall were moved to it by a migration.
 /// </summary>
-/// <param name="X">Millimetres from the left end of the shelf; a poster may hang left of it, down to <see cref="ShelfStore.MinWallX"/>.</param>
-/// <param name="Y">Height from 0 (bottom) to 1 (top) of the base, or of the wall for a poster.</param>
+/// <param name="X">Millimetres from the left end of the shelf.</param>
+/// <param name="Y">Height from 0 (bottom) to 1 (top) of the base.</param>
 public sealed record ShelfDecoration(long Id, GridWidgetKind Kind, string? Media, float X, float Y, float Scale, float Rotation,
     ShelfDecorationPlace Place = ShelfDecorationPlace.Base);
 
@@ -328,10 +328,11 @@ public sealed class ShelfStore
         return items;
     }
 
-    /// <summary>Places a widget, or a copy of a local image or GIF, on the base or, as a poster, on the wall.</summary>
-    public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y, ShelfDecorationPlace place = ShelfDecorationPlace.Base)
+    /// <summary>Places a widget, or a copy of a local image or GIF, on the base.</summary>
+    public long AddDecoration(long profileId, GridWidgetKind kind, string? image, float x, float y)
     {
-        if (!Enum.IsDefined(kind) || kind == GridWidgetKind.AnalogClock || !Enum.IsDefined(place) || (kind == GridWidgetKind.Image) != (image is not null))
+        const ShelfDecorationPlace place = ShelfDecorationPlace.Base;
+        if (!Enum.IsDefined(kind) || kind == GridWidgetKind.AnalogClock || (kind == GridWidgetKind.Image) != (image is not null))
             throw new ArgumentException("Invalid decoration.", nameof(kind));
         string? media = image is null ? null : _database.Packages.StoreMedia(image);
         using var connection = _database.Open();

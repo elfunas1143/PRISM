@@ -34,6 +34,11 @@ public partial class ProfilesScreen
         /// <summary>The interface's own «Editar interfaz» panel, opened over it from the universal menu (the Grid 2026-12-15, the Shelf and the XMB 2026-12-16).</summary>
         public Action<Control?>? EditInterface { get; init; }
 
+        /// <summary>
+        /// The same panel opened at a category: where it comes back to after one of its modes or windows (2026-12-17).
+        /// </summary>
+        public Action<string>? EditInterfaceAt { get; init; }
+
         /// <summary>The interface's own options menu for Y, when it has one (the XMB's PS3 side menu, R6).</summary>
         public Action<Control?>? Options { get; init; }
 

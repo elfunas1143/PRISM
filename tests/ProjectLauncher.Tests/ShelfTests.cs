@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using ProjectLauncher.Core;
 using Xunit;
 
@@ -144,20 +145,17 @@ public sealed class ShelfTests : IDisposable
     }
 
     [Fact]
-    public void PostersHangOnTheWallAndShelvesKeepALogo()
+    public void DecorationsStayOnTheBaseAndShelvesKeepALogo()
     {
         var (database, profile, _) = Library();
         var shelves = database.Shelves;
         string image = Path.Combine(_temp.FullName, "poster.png");
         File.WriteAllBytes(image, Png());
-        long poster = shelves.AddDecoration(profile, GridWidgetKind.Image, image, -900, 0.4f, ShelfDecorationPlace.Wall);
+        // 2026-12-17: every decoration goes on the base, never left of the shelf.
         long sticker = shelves.AddDecoration(profile, GridWidgetKind.Image, image, -900, 0.4f);
-        var placed = shelves.Decorations(profile);
-        // A poster may hang left of the shelf, over the television's corner; a sticker stays on the base.
-        Assert.Equal((ShelfDecorationPlace.Wall, -900f), (placed.Single(item => item.Id == poster).Place, placed.Single(item => item.Id == poster).X));
-        Assert.Equal((ShelfDecorationPlace.Base, 0f), (placed.Single(item => item.Id == sticker).Place, placed.Single(item => item.Id == sticker).X));
-        var moved = shelves.PlaceDecoration(profile, placed.Single(item => item.Id == poster) with { X = -99999 });
-        Assert.Equal(ShelfStore.MinWallX, moved.X);
+        var placed = shelves.Decorations(profile).Single(item => item.Id == sticker);
+        Assert.Equal((ShelfDecorationPlace.Base, 0f), (placed.Place, placed.X));
+        Assert.Equal(0f, shelves.PlaceDecoration(profile, placed with { X = -99999 }).X);
 
         string key = ShelfStore.PlatformKey("PlayStation");
         Assert.Null(shelves.Logo(key));
@@ -267,6 +265,25 @@ public sealed class ShelfTests : IDisposable
         Assert.Equal(2004, ShelfStore.ReleaseYear(new GameDetails(ReleaseDate: "12/03/2004")));
         Assert.Null(ShelfStore.ReleaseYear(new GameDetails(ReleaseDate: "123456")));
         Assert.Null(ShelfStore.ReleaseYear(new GameDetails()));
+    }
+
+    [Fact]
+    public void PostersThatHungOnTheWallMoveToTheBase()
+    {
+        string path = Path.Combine(_temp.FullName, "wall.sqlite");
+        long profile = new LauncherDatabase(path).Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Shelf, LauncherInterface.Shelf));
+        // A poster left of the shelf, as the wall allowed before 2026-12-17, in the schema before the last migration.
+        using (var connection = new SqliteConnection($"Data Source={path};Pooling=False;Foreign Keys=True"))
+        {
+            connection.Open();
+            using var command = new SqliteCommand($"""
+                INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 1};
+                """, connection);
+            command.ExecuteNonQuery();
+        }
+        var decoration = new LauncherDatabase(path).Shelves.Decorations(profile).Single();
+        Assert.Equal((ShelfDecorationPlace.Base, 0f, 0.4f), (decoration.Place, decoration.X, decoration.Y));
     }
 
     private (LauncherDatabase Database, long Profile, Dictionary<string, long> Games) Library()

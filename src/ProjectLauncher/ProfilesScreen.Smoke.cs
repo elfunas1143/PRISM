@@ -764,12 +764,16 @@ public partial class ProfilesScreen
         }
 
         // 2026-12-16: «Editar interfaz» of the Shelf and the XMB, panels by categories (LB/RB) as the Grid's.
+        // 2026-12-17: after one of its modes or windows the panel is already back; it is used as it is.
+        PopupPanel? ShownPanel() => AllPopups().FirstOrDefault(panel => (panel.Name == "XmbEditInterface" || panel.Name == "ShelfEditInterface") && panel.Visible);
+
         async Task<PopupPanel> OpenEditPanel(string category)
         {
-            await Until(() => _windowLayer.Count == 0 && FrontInterface() is not null, "the interface is ready for its panel");
-            string name = FrontInterface()!.Type == LauncherInterface.Xmb ? "XmbEditInterface" : "ShelfEditInterface";
+            await Until(() => ShownPanel() is not null || (_windowLayer.Count == 0 && FrontInterface() is not null), "the interface is ready for its panel");
+            string name = _interface!.Type == LauncherInterface.Xmb ? "XmbEditInterface" : "ShelfEditInterface";
             string prefix = name.Replace("Interface", "", StringComparison.Ordinal);
-            await MenuTo("UniversalInterfaceOptions");
+            if (ShownPanel() is null)
+                await MenuTo("UniversalInterfaceOptions");
             await Until(() => AllPopups().Any(panel => panel.Name == name && panel.Visible), $"Edit interface opens {name}");
             var opened = Dialog(name);
             var tab = InWindow<Button>(opened, $"{prefix}Tab{category}");
@@ -778,6 +782,25 @@ public partial class ProfilesScreen
             await Frame();
             Require(InWindow<Button>(opened, $"{prefix}Tab{category}").ButtonPressed, $"the panel shows {category}");
             return opened;
+        }
+
+        // The panel comes back at the category a mode or a window was started from, and Back closes it.
+        async Task<PopupPanel> Returned(string category, string checkpoint)
+        {
+            await Until(() => ShownPanel() is not null, checkpoint);
+            var panel = ShownPanel()!;
+            string prefix = panel.Name.ToString().Replace("Interface", "", StringComparison.Ordinal);
+            Require(InWindow<Button>(panel, $"{prefix}Tab{category}").ButtonPressed, $"{checkpoint} (at {category})");
+            await Frame();
+            return panel;
+        }
+
+        async Task CloseReturned(string category, string checkpoint)
+        {
+            var panel = await Returned(category, checkpoint);
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => !IsInstanceValid(panel) || !panel.Visible, "Back closes the returned panel");
+            await Frame();
         }
 
         // A button of the panel that leaves it for a mode or a window of the interface.
@@ -2417,13 +2440,13 @@ public partial class ProfilesScreen
             // Collections are categories after the platforms; moving cancels the presentation and restarts the delay.
             for (int step = 0; step < 12 && !Subtitle().Text.Contains("Favoritas XMB"); step++)
                 await Tap(JoyButton.DpadRight);
-            Require(Subtitle().Text == T("Colección · Favoritas XMB", "Collection · Favoritas XMB") && Title().Text == windows.Title
+            Require(Subtitle().Text == "Favoritas XMB" && Title().Text == windows.Title
                 && !View().Visible && !HasPart("XmbModel") && !Music().Playing && Delay().TimeLeft > 2.5,
                 "a manual collection is an XMB category and changing category cancels the presentation");
             Require(FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal)
                 && button.ButtonPressed).Icon == XmbIcon(XmbIconKind.Collection), "a manual collection has its own icon");
             await Tap(JoyButton.DpadRight);
-            Require(Subtitle().Text == T("Colección automática · Solo Windows", "Automatic collection · Solo Windows") && Title().Text == windows.Title,
+            Require(Subtitle().Text == "Solo Windows" && Title().Text == windows.Title,
                 "an automatic collection shows the games of its filter");
 
             // A per-game exception overrides the global representation.
@@ -2513,11 +2536,13 @@ public partial class ProfilesScreen
             var editor = Dialog("ShelfCollectionEditor");
             FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Desde XMB";
             await Apply(editor);
-            Require(Subtitle().Text == T("Colección · Desde XMB", "Collection · Desde XMB")
-                && Title().Text == T("Sin juegos en esta categoría", "No games in this category"), "a collection created from the XMB opens as its category");
+            Require(Subtitle().Text == "Desde XMB"
+                && Title().Text == T("Sin juegos en esta categoría", "No games in this category"), "a collection created from the XMB opens as its category, with only its name");
+            await Returned("Collections", "a new collection returns to the XMB's panel");
             await EditAction("Collections", "XmbEditDeleteCollection");
             await Apply(Dialog("ShelfDeleteCollection"));
             Require(!_database.UserCollections.List(profile.Id).Any(item => item.Name == "Desde XMB"), "the XMB deletes a collection after confirming");
+            await CloseReturned("Collections", "deleting a collection returns to the XMB's panel");
 
             // Reduced motion places the model at once and keeps it still; navigation is unchanged.
             _store.UpdateSettings(profile.Id, profile.Settings with { Display = new DisplayPreferences(100, false, true, 60) });
@@ -4042,6 +4067,7 @@ public partial class ProfilesScreen
             Require(FindChildrenIn<Label>(widgetView).Any(label => label.Text == DateTime.Now.ToString("t", PlayCulture()) || label.Text.Contains(':')),
                 "the widget shows the current time");
             await Tap((JoyButton)_controls.Back);
+            await CloseReturned("Decoration", "placing a new decoration returns to the panel");
             _database.Shelves.DeleteDecoration(profile.Id, decoration.Id);
 
             ShowGrid(profile, 0);
@@ -4862,6 +4888,8 @@ public partial class ProfilesScreen
 
             // The television's style and effects.
             var look = await OpenEditPanel("Television");
+            await Until(() => look.Position.X + look.Size.X == GetWindow().Size.X - 24);
+            Require(look.Position.X + look.Size.X == GetWindow().Size.X - 24, "the television's options stand at the right, with the television in view");
             var styleChoice = InWindow<GridStepper>(look, "ShelfEditTelevisionStyle");
             Require(TelevisionStyles.Ordered.Count == 5 && styleChoice.Index == 0 && styleChoice.Text == TelevisionName(TelevisionStyles.Ordered[0], T),
                 "the television category offers five models, the widescreen CRT first");
@@ -4963,6 +4991,10 @@ public partial class ProfilesScreen
                 && FindChildrenIn<Label3D>(plaques).Count(label => label.Name == "ShelfPlaqueText") >= 2
                 && ((BoxMesh)Room("ShelfBase").Mesh).Size.X > 6 && Room("ShelfTelevision") is not null && Room("ShelfMusicCabinet") is not null,
                 "Shelf creates the room, the furniture as wide as its longest row, the TV and the music cabinet");
+            // 2026-12-17: a platform's plaque shows the original logo included with the program, with no download.
+            Require(PlatformLogoAssets.Includes("Windows") && FindChildrenIn<MeshInstance3D>(viewport).Single(node => node.Name.ToString().StartsWith("ShelfName", StringComparison.Ordinal)
+                    && !node.Name.ToString().Contains('-') && FindChildrenIn<Label3D>(node).Any(label => label.Text == "Windows")) is { } windowsPlaque
+                && FindChildrenIn<MeshInstance3D>(windowsPlaque).Any(node => node.Name == "ShelfPlaqueLogo"), "the Windows plaque shows its included logo");
             Require(surface.HasFocus() && title.Text == _library.ListByPlatform("Windows").Single().Title, "Shelf starts centered on a real game's shelf");
             // Digital games get the booklet at its real size, standing face out.
             var booklet = (BoxMesh)BoxOf(title.Text).Mesh;
@@ -5483,6 +5515,12 @@ public partial class ProfilesScreen
             PanelStep(look, "ShelfEditCabinetMaterial", (int)ShelfMaterial.Metal);
             // R9-04.1: three turntable models.
             var model = InWindow<GridStepper>(look, "ShelfEditTurntable");
+            model.GrabFocus();
+            await Frame();
+            var deckCamera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
+            var deckAt = FindChildrenIn<Node3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfPlatter").GlobalPosition;
+            Require(CameraGoal(deckCamera).Y > deckAt.Y + 0.5f && Mathf.Abs(CameraGoal(deckCamera).X - deckAt.X) < 1.5f,
+                "choosing the turntable's model aims the camera at the turntable");
             model.Choose(5);
             Require(Enum.GetValues<TurntableStyle>().Length == 3 && model.Index == 2, "three turntable models are offered");
             PanelStep(look, "ShelfEditTurntable", (int)TurntableStyle.Dj);
@@ -5769,14 +5807,21 @@ public partial class ProfilesScreen
 
             // A manual collection becomes a shelf; a game is added to it from another shelf.
             await EditAction("Shelves", "ShelfEditNewCollection");
+            // 2026-12-17: Back in a window opened from the panel returns to the panel, not to the room.
+            await Tap((JoyButton)_controls.Back);
+            var returned = await Returned("Shelves", "Back in the new collection's window returns to the panel");
+            PanelPress(returned, "ShelfEditNewCollection");
+            await Until(() => AllPopups().Any(window => window.Name == "ShelfCollectionEditor" && window.Visible), "the panel opens the new collection's window again");
             var editor = Dialog("ShelfCollectionEditor");
             await Apply(editor);
             Require(editor.Visible && FindChildrenIn<Label>(editor).Single(label => label.Name == "ShelfCollectionStatus").Text.Length > 0,
                 "a collection without a name is rejected with an explanation");
             FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Favoritas";
             await Apply(editor);
-            Require(Shelves().Contains("Favoritas") && Title().Text == "Favoritas" && Platform().Text == T("Estante vacío", "Empty shelf")
-                && Surface().HasFocus(), "the new collection is an empty shelf, selected");
+            Require(Shelves().Contains("Favoritas") && Title().Text == "Favoritas" && Platform().Text == T("Estante vacío", "Empty shelf"),
+                "the new collection is an empty shelf, selected");
+            await CloseReturned("Shelves", "creating a collection returns to the panel");
+            Require(Surface().HasFocus(), "closing the panel returns to the room");
             await Tap(JoyButton.DpadUp);
             string game = Title().Text;
             await ShelfOption("Añadir a una colección…", "Add to a collection…");
@@ -5801,6 +5846,7 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(Shelves()[Array.IndexOf(order, "Cloud") + 1] == "Cloud" && _database.Shelves.GetPreferences(profile.Id).RowOrder == ShelfRowOrder.Manual,
                 "down moves the shelf and Confirm ends the move mode");
+            await CloseReturned("Shelves", "ending the move mode returns to the panel");
 
             // View and order: the automatic order returns.
             var view = await OpenEditPanel("Shelves");
@@ -5813,6 +5859,15 @@ public partial class ProfilesScreen
 
             // Room appearance and lighting.
             var roomDialog = await OpenEditPanel("Room");
+            var roomCamera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
+            float roomHeight = CameraGoal(roomCamera).Y;
+            InWindow<GridStepper>(roomDialog, "ShelfEditRugMaterial").GrabFocus();
+            await Frame();
+            Require(CameraGoal(roomCamera).Y < roomHeight && roomCamera.GetMeta("goal", Vector3.Zero).AsVector3().Y == 6.5f,
+                "editing the rug lowers the camera to the floor");
+            InWindow<GridStepper>(roomDialog, "ShelfEditWallsMaterial").GrabFocus();
+            await Frame();
+            Require(CameraGoal(roomCamera).Y == roomHeight, "the walls bring the camera back up");
             PanelStep(roomDialog, "ShelfEditFurnitureMaterial", (int)ShelfMaterial.Metal);
             await EditColour(roomDialog, "ShelfEditWallsColor", "335577");
             PanelPress(roomDialog, "ShelfEditFloorTexture");
@@ -5903,6 +5958,7 @@ public partial class ProfilesScreen
             FindChildrenIn<UniversalRow>(removeList).Single(row => row.Name == "ShelfRemoveDecoration0").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             Require(_database.Shelves.Decorations(profile.Id).Count == 0, "a decoration is removed from the list outside the decoration mode");
+            await CloseReturned("Decoration", "removing a decoration returns to the panel");
 
             // A game leaves the collection, the collection is renamed, and deleting it asks first and removes its shelf.
             ShowShelf(profile, "Favoritas");
@@ -5919,6 +5975,7 @@ public partial class ProfilesScreen
             await EditAction("Shelves", "ShelfEditDeleteCollection");
             await Apply(Dialog("ShelfDeleteCollection"));
             Require(!Shelves().Any(name => name.StartsWith("Favoritas", StringComparison.Ordinal)), "the collection is deleted after confirming");
+            await CloseReturned("Shelves", "deleting a collection returns to the panel");
             _database.Shelves.SavePreferences(profile.Id, ShelfPreferences.Default);
         }
 

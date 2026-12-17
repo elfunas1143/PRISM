@@ -502,7 +502,8 @@ public partial class ProfilesScreen
                         ShowVideoPicker(profile!, games[current], opener, WatchVideo, () => ShowGameVideos(profile!, games[current], ReturnToSelection()));
                 },
                 InterfaceActions = XmbActions,
-                EditInterface = EditInterface
+                EditInterface = opener => EditInterface(opener),
+                EditInterfaceAt = key => EditInterface(surface, Enum.Parse<XmbEditCategory>(key))
             };
             // Triangle opens the PS3 options menu at the side; the universal game options are its first entry.
             // The PS3 player shows the song and its controls by itself: the mini player steps aside while it is up.
@@ -864,9 +865,8 @@ public partial class ProfilesScreen
             var shown = categories[category];
             subtitle.Text = samples ? T("Juegos de ejemplo", "Sample games")
                 : shown.Key == XmbEmptyGamesKey ? T("Añade juegos en Menú › Biblioteca de juegos.", "Add games in Menu › Game library.")
-                : shown.Collection is null ? shown.Name
-                : shown.Collection.Automatic ? T($"Colección automática · {shown.Name}", $"Automatic collection · {shown.Name}")
-                : T($"Colección · {shown.Name}", $"Collection · {shown.Name}");
+                // A collection shows only its name, as a platform does (2026-12-17).
+                : shown.Name;
             // Every new selection starts its own three seconds; the previous presentation never carries over.
             if (game is not null)
                 timer.Start(XmbPresentationDelay);
@@ -1378,7 +1378,7 @@ public partial class ProfilesScreen
         }
 
         // «Editar interfaz» (2026-12-16): the XMB's panel by categories, a PS3 band at the right edge.
-        void EditInterface(Control? opener)
+        void EditInterface(Control? opener, XmbEditCategory start = XmbEditCategory.Theme)
         {
             if (sideMenu is not null)
                 CloseSideMenu();
@@ -1402,7 +1402,7 @@ public partial class ProfilesScreen
                 {
                     if (_xmbSounds is { } current && IsInstanceValid(current) && current.IsInsideTree())
                         current.Play(cue);
-                }));
+                }), start);
         }
 
         // The category's icon: its original logo in white when the user has one (R6-03), its family's glyph otherwise.

@@ -1138,10 +1138,17 @@ public partial class ProfilesScreen
                     await Wait(1.2);
                     (_interface?.EditInterface ?? throw new InvalidOperationException("Editar interfaz is not available.")).Invoke(null);
                     await Wait(0.6);
-                    if (AllPopups().LastOrDefault(panel => panel.Name == "ShelfEditInterface" && panel.Visible) is { } shelfPanel)
-                        FindChildrenIn<Button>(shelfPanel).Single(button => button.Name == "ShelfEditTabRoom").EmitSignal(BaseButton.SignalName.Pressed);
+                    var shelfPanel = AllPopups().Last(panel => panel.Name == "ShelfEditInterface" && panel.Visible);
+                    FindChildrenIn<Button>(shelfPanel).Single(button => button.Name == "ShelfEditTabRoom").EmitSignal(BaseButton.SignalName.Pressed);
                     await Shot("shelf-room", 2.0);
+                    // 2026-12-17: the rug seen from the lower camera, and the television's options at the right.
+                    FindChildrenIn<GridStepper>(shelfPanel).Single(item => item.Name == "ShelfEditRugMaterial").GrabFocus();
+                    await Shot("shelf-floor", 2.0);
+                    FindChildrenIn<Button>(shelfPanel).Single(button => button.Name == "ShelfEditTabTelevision").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot("shelf-television", 2.6);
                     CloseAllWindows();
+                    // The bookcase with its included logos and wood, without the panel.
+                    await Shot("shelf-plaques", 1.6);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;
@@ -1170,7 +1177,7 @@ public partial class ProfilesScreen
                         var stamp = new Label { Text = Stamp, Position = new Vector2(16, 780), Size = new Vector2(568, 40), HorizontalAlignment = HorizontalAlignment.Center };
                         root.AddChild(stamp);
                     });
-                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.Image, poster, -1400, 0.2f, ShelfDecorationPlace.Wall);
+                    _database.Shelves.AddDecoration(profile.Id, GridWidgetKind.Image, poster, 1400, 0.2f);
                     async Task Room(string name, string preset, ShelfZoom zoom, string game, double seconds = 2.2)
                     {
                         var preferences = _database.Shelves.GetPreferences(profile.Id).WithPreset(ShelfRoomPresets.Find(preset)!) with { Zoom = zoom };

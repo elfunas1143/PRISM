@@ -21,9 +21,23 @@ public partial class ProfilesScreen
         /// <summary>The panel closed in any way, after the changes were kept or put back.</summary>
         public Action? Closed { get; init; }
         public Action<EditCue>? Sound { get; init; }
+        /// <summary>The categories that stand the panel on the right, so what they edit stays in view (the Shelf's television).</summary>
+        public Func<string, bool>? OnRight { get; init; }
         public string SavedText { get; init; } = "";
         public string DiscardedText { get; init; } = "";
     }
+
+    /// <summary>
+    /// Opens the interface's panel again at <paramref name="category"/> once nothing else is open over it: Back, or
+    /// finishing, in one of the panel's modes or windows returns to the panel instead of the interface (2026-12-17).
+    /// </summary>
+    private void ReturnToEdit(string category) => Callable.From(() =>
+    {
+        if (_windowLayer.Count > 0 || UniversalMenuOpen || _interface is not { EditInterfaceAt: { } open } context
+            || !IsInstanceValid(context.Surface) || !context.Surface.IsInsideTree())
+            return;
+        open(category);
+    }).CallDeferred();
 
     /// <summary>A window with the look of an interface; the Grid's are made by <see cref="CreateGridWindow"/>.</summary>
     private UniversalWindow CreateEditWindow(EditSkin skin, string name, string title, Control? opener, bool live = false, bool side = false)
@@ -168,6 +182,7 @@ public partial class ProfilesScreen
 
             Build(null);
             PaintTabs();
+            Side();
             _screen.OpenPreferencesDialog(Dialog, xmb ? new Vector2I(600, 2000) : new Vector2I(660, 1000), FirstFocus() ?? Window.Apply);
             Spec.Entered?.Invoke(Category);
         }
@@ -201,6 +216,8 @@ public partial class ProfilesScreen
             Category = key;
             Spec.Sound?.Invoke(EditCue.Page);
             PaintTabs();
+            Side();
+            _screen.FitWindow(Dialog);
             Build(null);
             (FirstFocus() ?? Window.Apply).GrabFocus();
             Window.Scroll.ScrollVertical = 0;
@@ -278,13 +295,42 @@ public partial class ProfilesScreen
             ], from ?? Window.Apply, Skin);
         }
 
-        /// <summary>Leaves the panel for a mode or a window of the interface; what was changed is kept.</summary>
+        private void Side()
+        {
+            if (Skin == EditSkin.Xmb)
+                return;
+            if (Spec.OnRight?.Invoke(Category) == true)
+            {
+                Dialog.RemoveMeta(WindowSideMeta);
+                Dialog.SetMeta(WindowSideRightMeta, true);
+            }
+            else
+            {
+                Dialog.RemoveMeta(WindowSideRightMeta);
+                Dialog.SetMeta(WindowSideMeta, true);
+            }
+        }
+
+        /// <summary>
+        /// Leaves the panel for a mode or a window of the interface; what was changed is kept. A window it opens returns
+        /// to the panel, at the same category, when it closes in any way (2026-12-17); a mode does so when it ends
+        /// (<see cref="ReturnToEdit"/>).
+        /// </summary>
         public void Away(Action run)
         {
             _closing = true;
             _screen._database.GridMedia.PruneUnused();
             Dialog.Hide();
-            Callable.From(run).CallDeferred();
+            string category = Category;
+            var screen = _screen;
+            Callable.From(() =>
+            {
+                var before = screen._windowLayer.Active;
+                run();
+                if (screen._windowLayer.Active is { } opened && opened != before)
+                    opened.Connect(Godot.Window.SignalName.VisibilityChanged, Callable.From(() => screen.ReturnToEdit(category)),
+                        (uint)GodotObject.ConnectFlags.OneShot);
+            }).CallDeferred();
         }
 
         private void Build(string? focusName)
