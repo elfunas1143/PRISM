@@ -15,6 +15,6 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas**
   - Compilación de desarrollo, 14/14 pruebas .NET de Cuadrícula y regresión con mando sin ventana (incluye la navegación hacia arriba desde Tiempo jugado y la visibilidad de sus opciones).
-  - No se generó portable en esta corrección.
+  - `Package.ps1` exportó `build/portable-a7215722/`. Pasaron el arranque y la regresión con mando del portable. Godot registró el cierre conocido `0xC0000409` después del marcador de éxito.
 - **Siguiente tarea** Esperar las indicaciones del usuario.
 - **Hallazgos de la revisión anterior.** Al reconstruir la Cuadrícula, Godot registró intentos de iniciar el temporizador de selección cuando ya estaba fuera del árbol. Por lectura del código, el panel escribe la vista previa en la base de datos antes de pulsar Guardar, por lo que un cierre forzado puede conservar cambios sin confirmar.
