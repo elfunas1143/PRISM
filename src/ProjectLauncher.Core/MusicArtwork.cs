@@ -212,7 +212,7 @@ internal static class ResultCache
 
     public static string Key(string provider, ArtworkQuery query, ArtworkRequest request, string? secret) =>
         string.Join('\u001f', provider, query.Title.Trim().ToLowerInvariant(), query.Artist.Trim().ToLowerInvariant(), query.Platform,
-            query.Part, query.Region, request.Kind?.ToString() ?? "", request.Music?.ToString() ?? "",
+            query.Part, query.Region, query.Page.ToString(System.Globalization.CultureInfo.InvariantCulture), request.Kind?.ToString() ?? "", request.Music?.ToString() ?? "",
             secret is null ? "" : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)))[..12]);
 
     public static IReadOnlyList<ArtworkCandidate>? Get(HttpClient client, string key)
@@ -512,6 +512,7 @@ internal sealed class DiscogsProvider : IArtworkProvider
     public string Id => "discogs";
     public string Name => "Discogs";
     public ProviderAccess Access => ProviderAccess.Credential;
+    public bool Pages => true;
     public bool Supports(ArtworkRequest request) => request.Music is MusicArt.Cover or MusicArt.Back or MusicArt.Vinyl;
     public bool Serves(Uri image) => ArtworkProviders.HostIs(image, "i.discogs.com", "img.discogs.com", "st.discogs.com");
 
@@ -565,7 +566,7 @@ internal sealed class DiscogsProvider : IArtworkProvider
 
         async Task<IReadOnlyList<Edition>> Find(string terms)
         {
-            using var document = await ArtworkProviders.GetJsonAsync(client, "https://api.discogs.com/database/search?type=release&per_page=50&" + terms,
+            using var document = await ArtworkProviders.GetJsonAsync(client, $"https://api.discogs.com/database/search?type=release&per_page=50&page={query.Page + 1}&" + terms,
                 cancellation, Authorize, gate: Gate).ConfigureAwait(false);
             var found = new List<Edition>();
             foreach (var item in MusicBrainzIdentity.Items(document.RootElement, "results"))
@@ -672,6 +673,7 @@ internal sealed class DeezerProvider : IArtworkProvider
     public string Id => "deezer";
     public string Name => "Deezer";
     public ProviderAccess Access => ProviderAccess.Open;
+    public bool Pages => true;
     public bool Supports(ArtworkRequest request) => request.Music == MusicArt.Cover;
     public bool Serves(Uri image) => ArtworkProviders.HostIs(image, "cdn-images.dzcdn.net", "e-cdns-images.dzcdn.net", "cdns-images.dzcdn.net");
 
@@ -686,7 +688,7 @@ internal sealed class DeezerProvider : IArtworkProvider
 
         async Task<IReadOnlyList<(ArtworkCandidate? Image, int Match)>> Find(string terms)
         {
-            using var document = await ArtworkProviders.GetJsonAsync(client, "https://api.deezer.com/search/album?limit=25&q=" + Uri.EscapeDataString(terms),
+            using var document = await ArtworkProviders.GetJsonAsync(client, $"https://api.deezer.com/search/album?limit=25&index={query.Page * 25}&q=" + Uri.EscapeDataString(terms),
                 cancellation, gate: Gate).ConfigureAwait(false);
             if (document.RootElement.TryGetProperty("error", out var error))
             {

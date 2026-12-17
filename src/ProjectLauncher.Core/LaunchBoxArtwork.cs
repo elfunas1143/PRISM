@@ -282,8 +282,43 @@ public sealed partial class LaunchBoxIndex
             if (found.Count > 0)
                 break;
         }
+        if (found.Count == 0)
+            found = Similar(connection, query);
         int best = found.Count == 0 ? 0 : found.Max(item => item.Score);
         return [.. found.Where(item => item.Score == best).OrderByDescending(item => item.Score).Take(best > 0 ? 6 : 3)];
+    }
+
+    /// <summary>
+    /// When no name is the title, the names that share its most telling word and are the same game written otherwise
+    /// (<see cref="GameTitleMatch"/>), the closest first.
+    /// </summary>
+    private static List<Match> Similar(SqliteConnection connection, ArtworkQuery query)
+    {
+        var words = GameTitleMatch.Words(query.Title).Where(word => word.Length >= 3 && !char.IsDigit(word[0])).OrderByDescending(word => word.Length).ToArray();
+        if (words.Length == 0)
+            return [];
+        var scored = new Dictionary<long, (Match Game, int Similarity)>();
+        using var command = new SqliteCommand("""
+            SELECT g.id, g.name, g.platform, n.norm FROM names n JOIN games g ON g.id=n.game_id WHERE n.norm LIKE $word LIMIT 4000;
+            """, connection);
+        command.Parameters.AddWithValue("$word", "%" + words[0] + "%");
+        using (var reader = command.ExecuteReader())
+            while (reader.Read())
+            {
+                int similarity = Math.Max(GameTitleMatch.Score(query.Title, reader.GetString(1)), GameTitleMatch.Score(query.Title, reader.GetString(3)));
+                if (similarity < 60)
+                    continue;
+                long id = reader.GetInt64(0);
+                string platform = reader.GetString(2);
+                int score = PlatformMatches(platform, query.Platform) ? 3 : PlatformMatches(platform, query.OtherPlatform) ? 2 : 0;
+                if (!scored.TryGetValue(id, out var known) || known.Similarity < similarity)
+                    scored[id] = (new Match(id, reader.GetString(1), platform, score), similarity);
+            }
+        if (scored.Count == 0)
+            return [];
+        // Only the closest names: a better-written match is never mixed with weaker ones.
+        int top = scored.Values.Max(item => item.Similarity);
+        return [.. scored.Values.Where(item => item.Similarity >= top - 3).OrderByDescending(item => item.Similarity).Select(item => item.Game)];
     }
 
     private static IEnumerable<string> Candidates(string title)
@@ -319,7 +354,7 @@ public sealed partial class LaunchBoxIndex
                 };
                 results.Add((Candidate(game, file, region, variant), score));
             }
-        return [.. results.OrderByDescending(item => item.Score).Select(item => item.Candidate).Take(60)];
+        return [.. results.OrderByDescending(item => item.Score).Select(item => item.Candidate).Take(400)];
     }
 
     /// <summary>The editions of the game with several pieces from one region: front, back, spine and discs.</summary>
@@ -440,6 +475,7 @@ internal sealed class LaunchBoxProvider : IArtworkProvider
     public string Id => "launchbox";
     public string Name => "LaunchBox Games Database";
     public ProviderAccess Access => ProviderAccess.LocalBase;
+    public bool Pages => true;
     public bool Supports(ArtworkRequest request) => request.Kind is { } kind && LaunchBoxIndex.Supports(kind);
     public bool Serves(Uri image) => ArtworkProviders.HostIs(image, LaunchBoxIndex.ImageHost);
 
@@ -458,6 +494,7 @@ internal sealed partial class BingImagesProvider : IArtworkProvider
     public string Id => "bing";
     public string Name => "Bing Imágenes";
     public ProviderAccess Access => ProviderAccess.Open;
+    public bool Pages => true;
     public bool Supports(ArtworkRequest request) => request.Kind is { } kind ? kind is not (ResourceKind.Music or ResourceKind.Manual) : request.Music is not null;
 
     public bool Serves(Uri image)
@@ -485,7 +522,9 @@ internal sealed partial class BingImagesProvider : IArtworkProvider
     {
         // A card is a wide banner: Bing's own shape filter narrows the page to wide pictures.
         string shape = request.Kind == ResourceKind.Card ? "&qft=" + Uri.EscapeDataString("+filterui:aspect-wide") : "";
-        string url = "https://www.bing.com/images/search?form=HDRSC2&q=" + Uri.EscapeDataString(Terms(query, request)) + shape;
+        // Later pages continue the same results: Bing shows about 35 images a page.
+        string first = query.Page > 0 ? "&first=" + (query.Page * 35 + 1).ToString(CultureInfo.InvariantCulture) : "";
+        string url = "https://www.bing.com/images/search?form=HDRSC2&q=" + Uri.EscapeDataString(Terms(query, request)) + shape + first;
         using var message = new HttpRequestMessage(HttpMethod.Get, url);
         message.Headers.UserAgent.ParseAdd(ArtworkProviders.UserAgent);
         using var response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);

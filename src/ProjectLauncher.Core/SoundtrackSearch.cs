@@ -270,6 +270,11 @@ public sealed class SoundtrackSearch(IReadOnlyList<ISoundtrackProvider> provider
         if (candidate.TrackCount is >= 8)
             score += 0.5;
         score -= 2.5 * Math.Min(2, candidate.Variants.Count);
+        // A sequel's number the game's name lacks («Octopath Traveler II» for «Octopath Traveler») is another game.
+        var gameWords = GameTitleMatch.Words(gameTitle);
+        if (GameTitleMatch.Words(candidate.Title).Any(word => word.Length <= 2 && int.TryParse(word, out int number) && number is > 1 and < 16
+            && !gameWords.Contains(word)))
+            score -= 3;
         // The console matters: some games have another soundtrack on each one.
         if (platform is not null && SoundtrackPlatforms.Matches(candidate.Title, platform) is { } same)
             score += same ? 1.5 : -2;

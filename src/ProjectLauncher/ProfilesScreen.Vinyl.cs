@@ -215,12 +215,13 @@ public partial class ProfilesScreen
         var heading = new Label { Text = $"{album.Title}{(album.Artist.Length > 0 ? " — " + album.Artist : "")} · {MusicKindName(album.Kind)}",
             AutowrapMode = TextServer.AutowrapMode.WordSmart };
         columns.AddChild(heading);
-        columns.AddChild(new Label
+        var instructions = new Label
         {
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Text = T("Cruceta o arrastrar: girar libremente · Hombros: vistas (portada, reverso, lomo, disco) · Gatillos o rueda: acercar · Confirmar: sacar o guardar el vinilo · Atrás: guardar y volver",
                 "D-pad or drag: turn freely · Shoulders: views (cover, back, spine, record) · Triggers or wheel: zoom · Confirm: take out or put away the record · Back: put away and return")
-        });
+        };
+        columns.AddChild(instructions);
         var bar = new HFlowContainer { Name = "VinylActions" };
         columns.AddChild(bar);
         bool outside = false;
@@ -239,6 +240,16 @@ public partial class ProfilesScreen
         }
         extract = Action("VinylExtract", "", Toggle);
         viewButton = Action("VinylViewPreset", "", () => SetView((view + 1) % 4));
+        // The information (title and instructions) starts hidden, as in the inspection of games, until the user shows it.
+        Button infoButton = null!;
+        void ShowInfo(bool shown)
+        {
+            _inspectionInfoShown = shown;
+            heading.Visible = instructions.Visible = shown;
+            infoButton.Text = shown ? T("Ocultar información", "Hide information") : T("Mostrar información", "Show information");
+        }
+        infoButton = Action("VinylInfoToggle", "", () => ShowInfo(!heading.Visible));
+        ShowInfo(_inspectionInfoShown);
         Action("VinylPlay", T("Reproducir álbum", "Play album"), () =>
         {
             var tracks = _database.Music.Tracks(album.Id).Select(track => track.Id).ToArray();

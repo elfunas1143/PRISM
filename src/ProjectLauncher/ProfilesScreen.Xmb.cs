@@ -353,6 +353,8 @@ public partial class ProfilesScreen
         float categoryScroll = category, itemScroll = 0, columnFade = 1, launchZoom = 1;
         var icons = new Dictionary<string, Texture2D?>();
         Tween? fade = null, reveal = null, launching = null;
+        // Each new focus cancels a YouTube song still being asked for.
+        int themeRequest = 0;
         Control? sideMenu = null;
         for (int index = 0; index < categoryButtons.Length; index++)
         {
@@ -1131,6 +1133,7 @@ public partial class ProfilesScreen
             music.Stop();
             music.Stream = null;
             vlcMusic.Close();
+            themeRequest++;
             view.ClearModel();
         }
 
@@ -1169,13 +1172,46 @@ public partial class ProfilesScreen
                 music.Stream = stream;
                 music.Play();
             }
-            else if (file is null || !vlcMusic.Open(file, loop: true))
+            else if (file is null)
+            {
+                // No music of its own: a song chosen on YouTube plays streamed, when there is one.
+                if (_database.Themes.Get(game.Id) is { } theme && YouTube.Backend.Available)
+                    StreamTheme(theme);
+                return;
+            }
+            else if (!vlcMusic.Open(file, loop: true))
                 return;
             else
                 player = vlcMusic;
+            FadeIn(player);
+        }
+
+        void FadeIn(AudioStreamPlayer player)
+        {
             player.VolumeDb = -40;
             fade = surface.CreateTween();
             fade.TweenProperty(player, "volume_db", -10f, 1.5);
+        }
+
+        // The stream link is asked for after a short pause, so passing over games does not ask YouTube for each one.
+        async void StreamTheme(GameThemeStream theme)
+        {
+            int request = ++themeRequest;
+            try
+            {
+                await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+                if (request != themeRequest || !IsInstanceValid(vlcMusic))
+                    return;
+                string location = await XmbThemeLocation(theme.VideoId);
+                if (request != themeRequest || !IsInstanceValid(vlcMusic) || _music.Playing || !vlcMusic.Open(location, loop: true))
+                    return;
+                FadeIn(vlcMusic);
+            }
+            catch (Exception error) when (error is YouTubeException or IOException or InvalidOperationException or OperationCanceledException
+                or System.ComponentModel.Win32Exception)
+            {
+                GD.Print($"XMB theme stream unavailable: {error.GetType().Name}");
+            }
         }
 
         void OpenGame()
@@ -1603,6 +1639,19 @@ public partial class ProfilesScreen
                 white = XmbKit.WhiteLogo(image);
         _xmbLogos[key] = white;
         return white;
+    }
+
+    private static readonly Dictionary<string, (string Url, DateTimeOffset Until)> XmbThemeLinks = new(StringComparer.Ordinal);
+
+    /// <summary>A playable link for a game's YouTube song; YouTube's links expire, so each is kept for a while only.</summary>
+    private async Task<string> XmbThemeLocation(string videoId)
+    {
+        if (XmbThemeLinks.TryGetValue(videoId, out var known) && known.Until > DateTimeOffset.UtcNow)
+            return known.Url;
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        string url = (await YouTube.Backend.ResolveAudioAsync(videoId, deadline.Token)).Trim();
+        XmbThemeLinks[videoId] = (url, DateTimeOffset.UtcNow.AddHours(2));
+        return url;
     }
 
     /// <summary>

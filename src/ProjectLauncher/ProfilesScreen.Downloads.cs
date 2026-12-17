@@ -8,6 +8,11 @@ public partial class ProfilesScreen
     {
         Timeout = TimeSpan.FromSeconds(25)
     };
+    // A manual's PDF can take minutes on a slow connection.
+    private static readonly HttpClient DocumentClient = new(new HttpClientHandler { UseCookies = false })
+    {
+        Timeout = TimeSpan.FromMinutes(10)
+    };
     private static readonly HttpClient CommonsClient = new(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
     {
         Timeout = TimeSpan.FromSeconds(25)

@@ -553,7 +553,7 @@ public partial class ProfilesScreen
             left.AddChild(localRow);
             var browse = new Button { Name = "ResourceBrowse", Text = T("Explorar…", "Browse…"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false,
-                music ? "*.flac,*.wav,*.mp3,*.ogg,*.m4a,*.aac" : manual ? "*.pdf,*.cbz,*.png,*.jpg,*.jpeg,*.webp" : "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif",
+                music ? "*.flac,*.wav,*.mp3,*.ogg,*.m4a,*.aac,*.webm,*.opus" : manual ? "*.pdf,*.cbz,*.png,*.jpg,*.jpeg,*.webp" : "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif",
                 music ? T("Audio", "Audio") : T("Imágenes", "Images"));
             var useLocal = new Button { Name = "ResourceUseLocal", Text = T("Usar este archivo", "Use this file"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             localRow.AddChild(browse);
@@ -650,13 +650,17 @@ public partial class ProfilesScreen
             filters.AddChild(search);
             var status = ManagerText(usable.Length == 0 && !music
                     ? T("Ningún proveedor activo ofrece este recurso. Puedes usar un archivo tuyo.", "No active provider offers this resource. You can use your own file.")
-                    : music ? T("La música se añade desde un archivo de tu equipo.", "Music is added from a file on your computer.") : "",
+                    : "",
                 13, ManagerMuted, name: "ResourceStatus");
             right.AddChild(status);
+            // A game's music is searched on YouTube instead of among images (its panel is added once the tab is built).
+            if (music && album is null)
+                filters.Visible = false;
 
             var resultsScroll = new ScrollContainer { Name = "ResourceResultsScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 CustomMinimumSize = new Vector2(0, ScaledWidth(120)), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
             right.AddChild(resultsScroll);
+            resultsScroll.Visible = !(music && album is null);
             int cell = target.Aspect < 0.4f ? ScaledWidth(150) : target.Round || target.Aspect <= 1.2f ? ScaledWidth(250) : ScaledWidth(330);
             // The picture fits the card: as wide as the card for landscape shapes, as tall as allowed for portrait ones.
             int inner = cell - 20;
@@ -728,6 +732,23 @@ public partial class ProfilesScreen
             bool refreshAfterPreview = false;
             ArtworkSearchResult? shown = null;
             string key = $"{target.Name}|{target.Request.Kind}|{target.Request.Music}";
+            // Scrolling to the end asks the providers that give pages for their next one.
+            IArtworkProvider[] searched = [];
+            ArtworkQuery searchedTerms = target.Query;
+            var replies = new Dictionary<string, ArtworkSearchResult>(StringComparer.Ordinal);
+            var nextPage = new Dictionary<string, int>(StringComparer.Ordinal);
+            CancellationTokenSource? moreSearch = null;
+            bool searching = false;
+
+            ArtworkSearchResult Combined()
+            {
+                var ordered = searched.Where(item => replies.ContainsKey(item.Id)).Select(item => replies[item.Id]).ToArray();
+                var candidates = ordered.SelectMany(item => item.Candidates).ToArray();
+                var parts = candidates.Where(candidate => !candidate.Whole).ToArray();
+                var seen = parts.Select(candidate => candidate.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+                return new ArtworkSearchResult(parts.Concat(candidates.Where(candidate => candidate.Whole
+                    && seen.Add(candidate.Image.AbsoluteUri))).ToArray(), ordered.SelectMany(item => item.Outcomes).ToArray());
+            }
 
             void RefreshCurrent()
             {
@@ -786,10 +807,16 @@ public partial class ProfilesScreen
             async void RunSearch(bool focusResults)
             {
                 activeSearch?.Cancel();
+                moreSearch?.Cancel();
                 using var request = new CancellationTokenSource();
                 activeSearch = request;
                 var providers = provider.Selected <= 0 ? usable : [usable[provider.Selected - 1]];
                 var terms = target.Query with { Title = query.Text.Trim().Length > 0 ? query.Text.Trim() : target.Query.Title };
+                searched = providers;
+                searchedTerms = terms;
+                replies.Clear();
+                nextPage.Clear();
+                searching = true;
                 var wholeRequest = ArtworkRequest.For(ResourceKind.FullCover);
                 var wholeTerms = terms with { Part = "full cover" };
                 found.Remove(key);
@@ -808,7 +835,6 @@ public partial class ProfilesScreen
                     }
                     Show(new ArtworkSearchResult([], []), false, providers.Length);
                     var running = providers.Select(SearchProvider).ToList();
-                    var replies = new Dictionary<string, ArtworkSearchResult>(StringComparer.Ordinal);
                     while (running.Count > 0)
                     {
                         var finished = await Task.WhenAny(running);
@@ -816,13 +842,10 @@ public partial class ProfilesScreen
                         var (id, reply) = await finished;
                         if (request.IsCancellationRequested || !IsInstanceValid(results) || !results.IsInsideTree())
                             return;
-                        replies.Add(id, reply);
-                        var ordered = providers.Where(item => replies.ContainsKey(item.Id)).Select(item => replies[item.Id]).ToArray();
-                        var candidates = ordered.SelectMany(item => item.Candidates).ToArray();
-                        var parts = candidates.Where(candidate => !candidate.Whole).ToArray();
-                        var seen = parts.Select(candidate => candidate.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
-                        var result = new ArtworkSearchResult(parts.Concat(candidates.Where(candidate => candidate.Whole
-                            && seen.Add(candidate.Image.AbsoluteUri))).ToArray(), ordered.SelectMany(item => item.Outcomes).ToArray());
+                        replies[id] = reply;
+                        if (ArtworkProviders.Find(id) is { Pages: true } && reply.Candidates.Count > 0)
+                            nextPage[id] = 1;
+                        var result = Combined();
                         if (running.Count == 0)
                             found[key] = result;
                         bool focus = focusResults && results.GetChildCount() == 0 && dialog.GuiGetFocusOwner() is var owner
@@ -833,8 +856,14 @@ public partial class ProfilesScreen
                 finally
                 {
                     if (activeSearch == request)
+                    {
                         activeSearch = null;
+                        searching = false;
+                    }
                 }
+                // Few results that do not fill the space: the next page comes without waiting for a scroll.
+                if (!request.IsCancellationRequested)
+                    Callable.From(LoadMoreWhenNearEnd).CallDeferred();
 
                 async Task<(string Id, ArtworkSearchResult Result)> SearchProvider(IArtworkProvider item)
                 {
@@ -866,6 +895,84 @@ public partial class ProfilesScreen
                     }
                 }
             }
+
+            // The next page of every provider that has one, added after what is shown.
+            async void LoadMore()
+            {
+                if (searching || moreSearch is not null || nextPage.Count == 0 || _artworkSearchOverride is not null)
+                    return;
+                using var request = new CancellationTokenSource();
+                moreSearch = request;
+                string before = status.Text;
+                status.Text = T("Cargando más resultados…", "Loading more results…");
+                try
+                {
+                    var pages = nextPage.ToArray();
+                    var asks = pages.Select(async pair =>
+                    {
+                        var item = searched.First(entry => entry.Id == pair.Key);
+                        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(request.Token);
+                        deadline.CancelAfter(TimeSpan.FromSeconds(45));
+                        try
+                        {
+                            return (item.Id, pair.Value, Reply: await ArtworkProviders.SearchAsync(DownloadClient, [item], searchedTerms with { Page = pair.Value },
+                                target.Request, _database.Credentials.Get, deadline.Token, _database.LaunchBox));
+                        }
+                        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+                        {
+                            return (item.Id, pair.Value, Reply: new ArtworkSearchResult([], []));
+                        }
+                    }).ToArray();
+                    var answers = await Task.WhenAll(asks);
+                    if (request.IsCancellationRequested || !IsInstanceValid(results) || !results.IsInsideTree())
+                        return;
+                    bool added = false;
+                    foreach (var (id, page, reply) in answers)
+                    {
+                        var had = replies.TryGetValue(id, out var known) ? known : new ArtworkSearchResult([], []);
+                        var seen = had.Candidates.Select(item => item.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+                        var fresh = reply.Candidates.Where(item => seen.Add(item.Image.AbsoluteUri)).ToArray();
+                        // A provider that answers nothing new has given all it has.
+                        if (fresh.Length == 0)
+                        {
+                            nextPage.Remove(id);
+                            continue;
+                        }
+                        nextPage[id] = page + 1;
+                        added = true;
+                        var all = had.Candidates.Concat(fresh).ToArray();
+                        replies[id] = new ArtworkSearchResult(all, [new(id, ProviderOutcomeKind.Found, all.Length)]);
+                    }
+                    status.Text = before;
+                    if (added)
+                    {
+                        var result = Combined();
+                        found[key] = result;
+                        Show(result, false);
+                    }
+                }
+                finally
+                {
+                    if (moreSearch == request)
+                        moreSearch = null;
+                    if (IsInstanceValid(status) && status.Text == T("Cargando más resultados…", "Loading more results…"))
+                        status.Text = shown is null ? "" : Summary(shown);
+                }
+                if (!request.IsCancellationRequested)
+                    Callable.From(LoadMoreWhenNearEnd).CallDeferred();
+            }
+
+            void LoadMoreWhenNearEnd()
+            {
+                if (!IsInstanceValid(resultsScroll) || !resultsScroll.IsVisibleInTree() || nextPage.Count == 0)
+                    return;
+                var bar = resultsScroll.GetVScrollBar();
+                // Within about two rows of the end, or nothing to scroll yet.
+                if (bar.MaxValue - bar.Page <= 0 || bar.Value + bar.Page >= bar.MaxValue - (cell + 16) * 2)
+                    LoadMore();
+            }
+            resultsScroll.GetVScrollBar().ValueChanged += _ => LoadMoreWhenNearEnd();
+            resultsScroll.GetVScrollBar().Changed += LoadMoreWhenNearEnd;
 
             // The fronts found for the back cover tab, after its own results; the provider's answer for the back is the one shown.
             static ArtworkSearchResult WithFronts(ArtworkSearchResult backs, ArtworkSearchResult covers)
@@ -988,11 +1095,12 @@ public partial class ProfilesScreen
                         lastResultWasLocal = false;
                         chosen = item;
                         pending = null;
-                        ShowPreview(picture.Texture, T("Descargando la imagen completa…", "Downloading the full image…"), item.Page);
+                        ShowPreview(picture.Texture, item.Document ? T("Descargando el manual…", "Downloading the manual…")
+                            : T("Descargando la imagen completa…", "Downloading the full image…"), item.Page);
                         try
                         {
                             var (bytes, extension) = _artworkFetchOverride is { } fetch ? fetch(item, false)
-                                : await ArtworkProviders.DownloadAsync(DownloadClient, item);
+                                : await ArtworkProviders.DownloadAsync(item.Document ? DocumentClient : DownloadClient, item);
                             if (!IsInstanceValid(preview) || chosen != item)
                                 return;
                             using var image = DecodePresentationImage(new PresentationImage(extension, bytes));
@@ -1156,6 +1264,9 @@ public partial class ProfilesScreen
                 var origin = chosen is { } item ? new ResourceOrigin(item.Provider, item.Image.AbsoluteUri, CandidateLabel(item)) : null;
                 Apply(() => { using var input = new MemoryStream(ready.Bytes); target.Store(ready.Name, input, commons, origin); });
             };
+
+            if (music && album is null)
+                BuildThemeMusicPanel(dialog, right, status, game, store => Apply(store));
 
             void Apply(Action store)
             {

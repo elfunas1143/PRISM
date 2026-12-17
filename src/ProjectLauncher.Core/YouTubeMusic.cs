@@ -22,6 +22,8 @@ public static partial class YouTubeLinks
     public static string? VideoId(string path) =>
         IsStream(path) && VideoPattern().IsMatch(path[Scheme.Length..]) ? path[Scheme.Length..] : null;
 
+    public static bool IsVideoId(string videoId) => VideoPattern().IsMatch(videoId);
+
     public static string WatchUrl(string videoId) => $"https://www.youtube.com/watch?v={videoId}";
 
     /// <summary>

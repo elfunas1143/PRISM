@@ -20,8 +20,9 @@ public sealed record ArtworkRequest(ResourceKind? Kind, MusicArt? Music = null)
 /// <param name="Part">The part being looked for, in English («front cover», «disc»…), for the web search.</param>
 /// <param name="OtherPlatform">The platform the game runs on when it is shown on another console's shelf.</param>
 /// <param name="Region">The region the user prefers for this game (USA, Europe, Japan), first in the results.</param>
+/// <param name="Page">Which page of results, from 0: the next ones are asked for as the user scrolls down.</param>
 public sealed record ArtworkQuery(string Title, string Platform = "", uint? SteamAppId = null, string Artist = "",
-    string Part = "", string OtherPlatform = "", string Region = "");
+    string Part = "", string OtherPlatform = "", string Region = "", int Page = 0);
 
 /// <summary>What kind of image a result is: a scan of the real item, a clean reconstruction, fan art, or found on the web.</summary>
 public enum ArtworkVariant { Unknown, Scan, Reconstructed, FanArt, Official, Web }
@@ -42,6 +43,8 @@ public sealed record ArtworkCandidate(string Provider, string Title, Uri Thumbna
     public float Shape { get; init; }
     /// <summary>A full cover offered on the front or back cover tab: the part is cut out of it when it is used.</summary>
     public bool Whole { get; init; }
+    /// <summary>A document (a manual's PDF) rather than an image: downloaded as it is, up to <see cref="ArtworkProviders.MaxDocumentBytes"/>.</summary>
+    public bool Document { get; init; }
 
     /// <summary>Album art: the format of the edition the image belongs to (vinyl, CD, digital…), when the provider says it.</summary>
     public MusicFormat Format { get; init; }
@@ -82,6 +85,8 @@ public interface IArtworkProvider
     bool Supports(ArtworkRequest request);
     /// <summary>Only images from the provider's own servers are downloaded.</summary>
     bool Serves(Uri image);
+    /// <summary>Whether it gives more results page after page (<see cref="ArtworkQuery.Page"/>); otherwise all come on the first.</summary>
+    bool Pages => false;
     Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
         string? credential, CancellationToken cancellation);
 }
@@ -121,11 +126,14 @@ public static class ArtworkProviders
     // MusicBrainz asks for «application/version ( contact )»; the launcher is personal and has no public contact.
     internal const string UserAgent = "ProjectLauncher/0.2 ( personal desktop launcher )";
     public const long MaxImageBytes = ResourceStore.MaxPresentationImageBytes;
+    /// <summary>The largest manual a provider may hand over.</summary>
+    public const long MaxDocumentBytes = 200L * 1024 * 1024;
 
     /// <summary>The integrated providers, in their default priority.</summary>
     public static IReadOnlyList<IArtworkProvider> All { get; } =
         [new LaunchBoxProvider(), new SteamGridDbProvider(), new CommonsProvider(), new MusicBrainzProvider(), new DiscogsProvider(),
-            new ITunesProvider(), new FanartTvProvider(), new TheAudioDbProvider(), new DeezerProvider(), new BingImagesProvider()];
+            new ITunesProvider(), new FanartTvProvider(), new TheAudioDbProvider(), new DeezerProvider(), new BingImagesProvider(),
+            new InternetArchiveManualProvider()];
 
     public static IArtworkProvider? Find(string id) => All.FirstOrDefault(provider => provider.Id == id);
 
@@ -144,6 +152,10 @@ public static class ArtworkProviders
             "Su API de búsqueda está cerrada a clientes nuevos y se apaga el 1 de enero de 2027, y la web solo responde a navegadores con JavaScript. Sustituida por Bing (decisión del usuario).",
             "Its search API is closed to new customers and shuts down on 1 January 2027, and the site only answers browsers with JavaScript. Replaced by Bing (the user's decision).",
             new Uri("https://images.google.com")),
+        new("archive", "Internet Archive", ProviderDecision.Integrated,
+            "Manuales de juegos escaneados en PDF, de sus colecciones de manuales (consolas, PC y Xbox). API pública sin clave; el manual elegido se descarga entero (hasta 200 MB).",
+            "Scanned game manuals as PDF, from its manual collections (consoles, PC and Xbox). Public API without a key; the chosen manual is downloaded whole (up to 200 MB).",
+            new Uri("https://archive.org/details/consolemanuals")),
         new("commons", "Wikimedia Commons", ProviderDecision.Integrated,
             "API pública sin clave. Solo imágenes CC0, con la página de origen.",
             "Public API without a key. CC0 images only, with their source page.", new Uri("https://commons.wikimedia.org")),
@@ -237,9 +249,10 @@ public static class ArtworkProviders
                 }
                 try
                 {
-                    var local = await Task.Run(() => launchBox.Find(query, request), cancellation).ConfigureAwait(false);
+                    var local = (await Task.Run(() => launchBox.Find(query, request), cancellation).ConfigureAwait(false))
+                        .Skip(query.Page * LaunchBoxPage).Take(LaunchBoxPage).ToArray();
                     candidates.AddRange(local);
-                    outcomes.Add(new(provider.Id, local.Count == 0 ? ProviderOutcomeKind.Empty : ProviderOutcomeKind.Found, local.Count));
+                    outcomes.Add(new(provider.Id, local.Length == 0 ? ProviderOutcomeKind.Empty : ProviderOutcomeKind.Found, local.Length));
                 }
                 catch (Exception error) when (error is SqliteException or IOException)
                 {
@@ -278,7 +291,7 @@ public static class ArtworkProviders
                     ResultCache.Put(client, cacheKey, found);
                 }
                 var usable = found.Where(item => provider.Serves(item.Image) && provider.Serves(item.Thumbnail) && Fits(request, item))
-                    .DistinctBy(item => item.Image.AbsoluteUri).Take(40).ToArray();
+                    .DistinctBy(item => item.Image.AbsoluteUri).Take(100).ToArray();
                 candidates.AddRange(usable);
                 var kind = usable.Length > 0 ? ProviderOutcomeKind.Found
                     : found is MusicReply { LowQuality: > 0 } ? ProviderOutcomeKind.LowQuality
@@ -298,6 +311,9 @@ public static class ArtworkProviders
             }
         }
     }
+
+    /// <summary>How many images of the local LaunchBox copy come in each page.</summary>
+    public const int LaunchBoxPage = 40;
 
     /// <summary>Receives one line per provider error (provider, outcome and status; never keys or addresses).</summary>
     public static Action<string>? Diagnostics { get; set; }
@@ -338,11 +354,14 @@ public static class ArtworkProviders
         request.Headers.UserAgent.ParseAdd(UserAgent);
         using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation).ConfigureAwait(false);
         ThrowForStatus(response);
-        if (response.Content.Headers.ContentLength > MaxImageBytes)
+        bool document = candidate.Document && !thumbnail;
+        long limit = document ? MaxDocumentBytes : MaxImageBytes;
+        if (response.Content.Headers.ContentLength > limit)
             throw new InvalidDataException("The image is too large.");
-        await response.Content.LoadIntoBufferAsync(MaxImageBytes, cancellation).ConfigureAwait(false);
+        await response.Content.LoadIntoBufferAsync(limit, cancellation).ConfigureAwait(false);
         byte[] bytes = await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
-        string extension = ImageExtension(bytes) ?? throw new InvalidDataException("Not an image.");
+        string extension = ImageExtension(bytes) ?? (document && bytes.AsSpan().StartsWith("%PDF-"u8) ? ".pdf" : null)
+            ?? throw new InvalidDataException("Not an image.");
         if (!thumbnail && candidate.Sha1 is { } sha1 && !Convert.ToHexString(SHA1.HashData(bytes)).Equals(sha1, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("The image does not match its published checksum.");
         return (bytes, extension);
@@ -447,13 +466,14 @@ internal sealed class CommonsProvider : IArtworkProvider
     public string Id => "commons";
     public string Name => "Wikimedia Commons";
     public ProviderAccess Access => ProviderAccess.Open;
+    public bool Pages => true;
     public bool Supports(ArtworkRequest request) => request.Kind is { } kind && kind is not (ResourceKind.Music or ResourceKind.Manual);
     public bool Serves(Uri image) => CommonsArtwork.IsMediaUrl(image);
 
     public async Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
         string? credential, CancellationToken cancellation)
     {
-        var found = await new CommonsArtwork(client).FindAsync(query.Title, cancellation).ConfigureAwait(false);
+        var found = await new CommonsArtwork(client).FindAsync(query.Title, cancellation, query.Page).ConfigureAwait(false);
         return found.Select(item => new ArtworkCandidate(Id, item.Name, item.Download, item.Download, 0, 0, CommonsArtwork.License, item.Page)
         {
             Sha1 = item.Sha1
@@ -473,6 +493,7 @@ internal sealed class SteamGridDbProvider : IArtworkProvider
     public string Name => "SteamGridDB";
     public ProviderAccess Access => ProviderAccess.Credential;
     public bool Supports(ArtworkRequest request) => Section(request) is not null;
+    public bool Pages => true;
     public bool Serves(Uri image) => ArtworkProviders.HostIs(image, "cdn2.steamgriddb.com", "cdn.steamgriddb.com", "steamgriddb.com", "www.steamgriddb.com");
 
     private static string? Section(ArtworkRequest request) => request.Kind switch
@@ -484,25 +505,73 @@ internal sealed class SteamGridDbProvider : IArtworkProvider
         _ => null
     };
 
+    /// <summary>The SteamGridDB game found for a title, so later pages and other parts do not search it again.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> Games = new(StringComparer.OrdinalIgnoreCase);
+
     public async Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
         string? credential, CancellationToken cancellation)
     {
         string section = Section(request) ?? throw new ArgumentException("Unsupported resource.", nameof(request));
         void Authorize(HttpRequestMessage message) => message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
         // Vertical grids are the ones shaped like a box; the wide ones (92:43) are cards.
-        string filter = request.Kind == ResourceKind.Card ? "?dimensions=920x430,460x215"
-            : section == "grids" ? "?dimensions=600x900,342x482,660x930" : "";
-        string target;
+        string filter = request.Kind == ResourceKind.Card ? "dimensions=920x430,460x215&"
+            : section == "grids" ? "dimensions=600x900,342x482,660x930&" : "";
+        filter = $"?{filter}page={query.Page.ToString(CultureInfo.InvariantCulture)}";
+        // By the Steam app first; a game SteamGridDB has no images for under that app is looked up by name.
         if (query.SteamAppId is { } appId)
-            target = $"{section}/steam/{appId.ToString(CultureInfo.InvariantCulture)}";
-        else
         {
-            using var search = await ArtworkProviders.GetJsonAsync(client, $"{Api}/search/autocomplete/{Uri.EscapeDataString(query.Title)}",
-                cancellation, Authorize).ConfigureAwait(false);
-            if (!search.RootElement.TryGetProperty("data", out var games) || games.ValueKind != JsonValueKind.Array || games.GetArrayLength() == 0)
-                return [];
-            target = $"{section}/game/{ArtworkProviders.Number(games[0], "id").ToString(CultureInfo.InvariantCulture)}";
+            var bySteam = await Images($"{section}/steam/{appId.ToString(CultureInfo.InvariantCulture)}").ConfigureAwait(false);
+            if (bySteam.Count > 0 || query.Page > 0)
+                return bySteam;
         }
+        if (await FindGame().ConfigureAwait(false) is not { } game)
+            return [];
+        return await Images($"{section}/game/{game.ToString(CultureInfo.InvariantCulture)}").ConfigureAwait(false);
+
+        // The game whose name answers the title best, trying other ways to write it when the search finds nothing close.
+        async Task<int?> FindGame()
+        {
+            if (Games.TryGetValue(query.Title.Trim(), out int known))
+                return known;
+            int? fallback = null;
+            foreach (string terms in GameTitleMatch.Alternatives(query.Title).Take(5))
+            {
+                using var search = await ArtworkProviders.GetJsonAsync(client, $"{Api}/search/autocomplete/{Uri.EscapeDataString(terms)}",
+                    cancellation, Authorize).ConfigureAwait(false);
+                if (!search.RootElement.TryGetProperty("data", out var games) || games.ValueKind != JsonValueKind.Array || games.GetArrayLength() == 0)
+                    continue;
+                var best = games.EnumerateArray().Select((item, index) => (Id: ArtworkProviders.Number(item, "id"),
+                        Score: GameTitleMatch.Score(query.Title, ArtworkProviders.Text(item, "name")) - index))
+                    .OrderByDescending(item => item.Score).First();
+                fallback ??= ArtworkProviders.Number(games[0], "id");
+                if (best.Score >= 60)
+                {
+                    Games[query.Title.Trim()] = best.Id;
+                    return best.Id;
+                }
+            }
+            // Nothing close: the first answer to the title as written, as before.
+            if (fallback is { } first)
+                Games[query.Title.Trim()] = first;
+            return fallback;
+        }
+
+        async Task<IReadOnlyList<ArtworkCandidate>> Images(string target)
+        {
+            try
+            {
+                return await Read(client, target, filter, section, credential, cancellation).ConfigureAwait(false);
+            }
+            catch (HttpRequestException error) when (error.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return [];
+            }
+        }
+    }
+
+    private async Task<IReadOnlyList<ArtworkCandidate>> Read(HttpClient client, string target, string filter, string section, string? credential, CancellationToken cancellation)
+    {
+        void Authorize(HttpRequestMessage message) => message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
         using var document = await ArtworkProviders.GetJsonAsync(client, $"{Api}/{target}{filter}", cancellation, Authorize).ConfigureAwait(false);
         if (!document.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
             return [];

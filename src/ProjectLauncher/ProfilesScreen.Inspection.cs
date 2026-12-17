@@ -29,7 +29,7 @@ public partial class ProfilesScreen
     private const uint StandLayer = 2;
 
     /// <summary>Whether the information panel of the inspection is shown; remembered for the session (R4).</summary>
-    private static bool _inspectionInfoShown = true;
+    private static bool _inspectionInfoShown;
 
     /// <summary>The control hints of the open inspection, which replace the generic ones while it is in front.</summary>
     private Func<List<ControlHint>>? _inspectionHints;

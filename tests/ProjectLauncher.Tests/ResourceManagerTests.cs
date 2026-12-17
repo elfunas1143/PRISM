@@ -123,12 +123,12 @@ public sealed class ResourceManagerTests : IDisposable
     public void ProvidersKeepTheUsersOrderAndKeysAreEncrypted()
     {
         var (database, _, _) = Library();
-        Assert.Equal(["launchbox", "steamgriddb", "commons", "musicbrainz", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"],
+        Assert.Equal(["launchbox", "steamgriddb", "commons", "musicbrainz", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing", "archive"],
             database.Providers.Order().Select(item => item.Provider.Id).ToArray());
         database.Providers.Save([("musicbrainz", true), ("commons", false)]);
-        Assert.Equal(["musicbrainz", "commons", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"],
+        Assert.Equal(["musicbrainz", "commons", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing", "archive"],
             database.Providers.Order().Select(item => item.Provider.Id).ToArray());
-        Assert.Equal(["musicbrainz", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"],
+        Assert.Equal(["musicbrainz", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "bing", "archive"],
             database.Providers.Enabled().Select(provider => provider.Id).ToArray());
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("unknown", true)]));
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("commons", true), ("commons", false)]));
@@ -240,7 +240,7 @@ public sealed class ResourceManagerTests : IDisposable
     [Fact]
     public void EveryEvaluatedProviderHasADecisionAndTheIntegratedOnesExist()
     {
-        Assert.Equal(16, ArtworkProviders.Evaluated.Count);
+        Assert.Equal(17, ArtworkProviders.Evaluated.Count);
         foreach (var evaluation in ArtworkProviders.Evaluated)
         {
             Assert.False(string.IsNullOrWhiteSpace(evaluation.Spanish));

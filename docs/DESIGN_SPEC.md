@@ -230,6 +230,14 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 - Repositorio público en GitHub con portable (ZIP) e instalador en cada versión.
 - Actualizaciones automáticas (activadas por defecto, desactivables en Ajustes de Windows): solo el programa exportado, 20 s después de iniciar, lee el canal oficial firmado (`releases/latest/download/update-feed.json`), descarga el portable, comprueba firma ECDSA y SHA-256 y lo prepara; avisa con una notificación y lo instala al cerrar PRISM (o en el momento con «Instalar y reiniciar»). Datos, respaldos y la carpeta de actualizaciones nunca se sustituyen; si algo falla, se restaura la versión anterior.
 
+## Búsquedas, manuales y música al enfocar (petición del usuario, 2026-12-17)
+
+- Resultados de imágenes por páginas: cada proveedor que las admite (SteamGridDB, LaunchBox, Bing, Commons, Discogs, Deezer, Internet Archive) añade la página siguiente al acercarse al final de la lista, o en cuanto la lista no llena el espacio; un proveedor deja de pedir cuando no aporta nada nuevo.
+- Coincidencia de títulos común (`GameTitleMatch`): números arábigos y romanos iguales (3 = III), siglas iniciales («SH» = «Silent Hill»), palabras de edición con poco peso y «Vol. 1» sin contar como secuela; un número distinto es otro juego. LaunchBox la usa cuando ningún nombre coincide exactamente; SteamGridDB elige entre todas las respuestas de su autocompletado, prueba otras formas de escribir el título y, si el juego de Steam no tiene imágenes allí, lo busca por nombre.
+- Manuales: proveedor **Internet Archive** (colecciones de manuales de consolas, PC y Xbox), sin clave; descarga el PDF original del escaneo, hasta 200 MB.
+- Música al enfocar (pestaña «Música» de los recursos): busca la banda sonora en YouTube al abrirse y propone una canción (tema principal, título o menú; nunca créditos ni sintonías cortas). Se puede escuchar, usar desde YouTube sin descargarla (la XMB la reproduce en streaming si el juego no tiene música propia), descargar como música del juego, o importar el álbum entero a Música › Bandas sonoras asociado con el juego.
+- Al inspeccionar juegos y álbumes, la información está oculta por defecto; un botón la muestra.
+
 ## Animaciones (R16)
 
 - Arranque: pantalla de identidad de PRISM (petición del usuario, 2026-12-17) de 1–2 s sin esperas artificiales ni sonido: sobre violeta muy oscuro, el emblema «prisma infinito» (hexágono con cubo isométrico y degradado lavanda-violeta), «PRISM» espaciado y el eslogan «Una colección. Muchos mundos.» / «One collection. Many worlds.»; el emblema aparece creciendo y el nombre y el eslogan le siguen; la interfaz entra con fundido desde esa pantalla. La pantalla de carga de Godot usa el mismo fondo, sin imagen. Cierre del launcher con fundido a negro. Regreso instantáneo tras cerrar un juego.

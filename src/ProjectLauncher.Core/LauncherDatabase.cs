@@ -854,6 +854,17 @@ public sealed class LauncherDatabase
         """
         ALTER TABLE shelf_decorations ADD COLUMN look TEXT CHECK(look IS NULL OR length(look) <= 65536);
         UPDATE shelf_decorations SET place = 0, x = max(x, 0) WHERE kind IN (2, 3) AND place <> 0;
+        """,
+        // 2026-12-17: a game's focus music can be a YouTube song played without downloading it.
+        """
+        CREATE TABLE game_theme_streams (
+            game_id INTEGER PRIMARY KEY REFERENCES games(id) ON DELETE CASCADE,
+            video_id TEXT NOT NULL CHECK(length(video_id) BETWEEN 6 AND 20),
+            title TEXT NOT NULL CHECK(length(title) <= 300),
+            source TEXT NOT NULL CHECK(length(source) <= 1000),
+            album TEXT NOT NULL CHECK(length(album) <= 300),
+            added INTEGER NOT NULL
+        );
         """
     ];
 
@@ -899,6 +910,7 @@ public sealed class LauncherDatabase
         LaunchBox = new LaunchBoxIndex(Path.GetDirectoryName(FilePath)!);
         Music = new MusicStore(this);
         Videos = new GameVideoStore(this);
+        Themes = new GameThemeStore(this);
         Apps = new ExternalAppStore(this);
         Packages = new PackageStore(this);
         Shortcuts = new ShortcutStore(this);
@@ -933,6 +945,7 @@ public sealed class LauncherDatabase
     public XmbStore Xmb { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }
+    public GameThemeStore Themes { get; }
     public ExternalAppStore Apps { get; }
     public PackageStore Packages { get; }
     public ShortcutStore Shortcuts { get; }

@@ -2865,7 +2865,7 @@ public partial class ProfilesScreen
                 InWindow<Button>(providers, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
                 await Until(() => !IsInstanceValid(providers) || !providers.Visible, "saving the providers closes their window");
                 string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
-                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,bing", $"the providers keep the new order ({order})");
+                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,bing,archive", $"the providers keep the new order ({order})");
                 string recordOrder = string.Join(",", _database.Providers.MusicOrder(MusicArt.Vinyl).Select(item => item.Id));
                 Require(recordOrder == "musicbrainz,discogs,bing", $"the record keeps its own order ({recordOrder})");
                 _database.Providers.Save([]);

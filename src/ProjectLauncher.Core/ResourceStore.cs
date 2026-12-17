@@ -886,7 +886,8 @@ public sealed class ResourceStore
         return kind switch
         {
             ResourceKind.Manual => image || extension is ".pdf" or ".cbz",
-            ResourceKind.Music => extension is ".flac" or ".wav" or ".mp3" or ".ogg" or ".m4a" or ".aac",
+            // A song downloaded from YouTube comes as Opus in WebM; LibVLC plays it.
+            ResourceKind.Music => extension is ".flac" or ".wav" or ".mp3" or ".ogg" or ".m4a" or ".aac" or ".webm" or ".opus",
             _ => image
         };
     }

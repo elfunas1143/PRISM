@@ -356,7 +356,8 @@ public sealed class ShelfTests : IDisposable
                     CHECK(place = 1 OR x >= 0)
                 );
                 INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 4};
+                DROP TABLE game_theme_streams;
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 5};
                 """, connection);
             command.ExecuteNonQuery();
         }

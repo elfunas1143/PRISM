@@ -11,7 +11,7 @@ public sealed class CommonsArtwork(HttpClient client)
     public const string License = "CC0 1.0";
     private long _retryAt;
 
-    public async Task<IReadOnlyList<CommonsArtworkCandidate>> FindAsync(string search, CancellationToken cancellation = default)
+    public async Task<IReadOnlyList<CommonsArtworkCandidate>> FindAsync(string search, CancellationToken cancellation = default, int page = 0)
     {
         search = search.Trim();
         if (search.Length is < 1 or > 160)
@@ -23,7 +23,7 @@ public sealed class CommonsArtwork(HttpClient client)
         string term = Uri.EscapeDataString(search);
         string selector = search.StartsWith("File:", StringComparison.OrdinalIgnoreCase)
             ? $"titles={term}&redirects=1"
-            : $"generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch={term}";
+            : $"generator=search&gsrnamespace=6&gsrlimit=15&gsroffset={page * 15}&gsrsearch={term}";
         string url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo" +
             "&iiprop=url%7Cmime%7Csize%7Csha1%7Cextmetadata&iiextmetadatafilter=License%7CLicenseUrl%7CRestrictions%7CAttributionRequired&" + selector;
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
