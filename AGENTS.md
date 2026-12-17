@@ -29,7 +29,7 @@ Ejecuta con `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<X>.ps1
 
 - `Build.ps1 [-Restore]`: compila.
 - `Test.ps1 -Filter "FullyQualifiedName~<Clase>"`: pruebas .NET filtradas y regresión con mando sin ventana (`-NoController` para omitirla).
-- `Package.ps1`: crea el portable en `build/portable-<hash>` y lo comprueba.
+- `Package.ps1`: crea el portable en `build/portable-<hash>` y lo comprueba. Entrega el enlace a esa carpeta, con `ProjectLauncher.exe` listo para abrir. No generes un ZIP.
 - Resto de scripts y qué prueba corresponde a cada sistema: [TESTING.md](docs/TESTING.md).
 
 ## Método de corrección
