@@ -123,9 +123,9 @@ public partial class ProfilesScreen
     private void ConfirmReset(LauncherProfile active)
     {
         ConfirmDataChange(
-            T("¿Restablecer Project Launcher?", "Reset Project Launcher?"),
-            T("Se borrarán perfiles, ajustes, biblioteca y recursos guardados por Project Launcher. Se conservan los archivos de juegos, los originales externos y los respaldos.",
-              "This clears local profiles, settings, the library and media stored by Project Launcher. Game files, external originals and backups are kept."),
+            T("¿Restablecer PRISM?", "Reset PRISM?"),
+            T("Se borrarán perfiles, ajustes, biblioteca y recursos guardados por PRISM. Se conservan los archivos de juegos, los originales externos y los respaldos.",
+              "This clears local profiles, settings, the library and media stored by PRISM. Game files, external originals and backups are kept."),
             T("Restablecer", "Reset"),
             () =>
             {

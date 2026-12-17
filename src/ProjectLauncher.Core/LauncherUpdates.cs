@@ -25,13 +25,27 @@ public static class LauncherUpdates
 {
     public const string Product = "ProjectLauncher";
     public const string KeyFileName = "update-public-key.pem";
+
+    /// <summary>The program inside a package: an update without it is refused.</summary>
+    public const string Executable = "PRISM.exe";
     private const long FeedLimit = 64 * 1024, PackageLimit = 2L << 30;
 
     /// <summary>
-    /// The release key embedded in official builds. It is empty until the release channel is decided (see DECISIONS);
-    /// a key in <see cref="KeyFileName"/> next to the executable is used meanwhile.
+    /// The public half of the PRISM release key. Its private half signs every release (scripts/Release.ps1) and never
+    /// enters the repository.
     /// </summary>
-    public const string EmbeddedPublicKey = "";
+    public const string EmbeddedPublicKey = """
+        -----BEGIN PUBLIC KEY-----
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE5YGpAdU0LApojl57ft9/UNRc1hPH
+        oukqHJkigQi0F847NfziQ/ZuiLmiJLU1xd4hWx4HLplVtKM78X/n9HqBBA==
+        -----END PUBLIC KEY-----
+        """;
+
+    /// <summary>The GitHub repository whose releases publish PRISM.</summary>
+    public const string OfficialRepository = "__OWNER__/PRISM";
+
+    /// <summary>The official channel: the signed feed attached to the latest GitHub release.</summary>
+    public const string OfficialFeed = $"https://github.com/{OfficialRepository}/releases/latest/download/update-feed.json";
 
     /// <summary>Signs a manifest: the tool a release uses, and the tests.</summary>
     public static string Sign(UpdateManifest manifest, ECDsa key)
@@ -158,10 +172,10 @@ public static class LauncherUpdates
             Directory.Delete(target, recursive: true);
         using var archive = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read);
         var files = SafeArchive.Extract(archive, target, ArchiveLimits.Update);
-        if (!files.Any(file => file.Equals("ProjectLauncher.exe", StringComparison.OrdinalIgnoreCase)))
+        if (!files.Any(file => file.Equals(Executable, StringComparison.OrdinalIgnoreCase)))
         {
             Directory.Delete(target, recursive: true);
-            throw new UpdateRejectedException("the package has no ProjectLauncher.exe");
+            throw new UpdateRejectedException($"the package has no {Executable}");
         }
         return target;
     }

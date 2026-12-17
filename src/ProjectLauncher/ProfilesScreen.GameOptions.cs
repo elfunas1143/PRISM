@@ -246,9 +246,9 @@ public partial class ProfilesScreen
     {
         var exclude = new CheckBox { Name = "GameRemoveExclude", Text = T("Excluir de futuras detecciones e importaciones", "Exclude from future scans and imports") };
         ShowConfirm("GameRemoveConfirm", T("¿Eliminar de la biblioteca?", "Remove from the library?"),
-            T($"«{game.Title}» se quitará de Project Launcher con su ficha, recursos, vídeos, estadísticas y posición en las interfaces. "
+            T($"«{game.Title}» se quitará de PRISM con su ficha, recursos, vídeos, estadísticas y posición en las interfaces. "
               + "El juego no se desinstala y sus archivos no se tocan.",
-              $"\"{game.Title}\" will be removed from Project Launcher with its details, resources, videos, statistics and place in the interfaces. "
+              $"\"{game.Title}\" will be removed from PRISM with its details, resources, videos, statistics and place in the interfaces. "
               + "The game is not uninstalled and its files are not touched."),
             T("Eliminar", "Remove"), () =>
             {

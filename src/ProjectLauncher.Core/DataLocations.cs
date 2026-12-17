@@ -62,7 +62,7 @@ public static class DataLocations
     public const string InstallMarker = "project-launcher-install.ini";
 
     /// <summary>The folder of an installed build's data inside the local application data.</summary>
-    public const string InstalledFolder = "Project Launcher";
+    public const string InstalledFolder = "PRISM";
 
     /// <summary>Redirects the local application data of an installed build, only for the installer test.</summary>
     public const string LocalAppDataVariable = "PROJECT_LAUNCHER_LOCALAPPDATA";

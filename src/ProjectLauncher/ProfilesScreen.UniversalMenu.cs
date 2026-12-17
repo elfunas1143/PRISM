@@ -521,8 +521,8 @@ public partial class ProfilesScreen
             T($"Ajustes · Perfil: {profile.Name}", $"Settings · Profile: {profile.Name}")));
         entries.Add(new("UniversalDesktop", "desktop", T("Mostrar escritorio", "Show desktop"), MenuStep.Close, _ => ShowDesktop()));
         entries.Add(Sub("UniversalExit", "power", T("Salir y energía", "Exit and power"), "power"));
-        return new MenuPage("root", T("Menú", "Menu"), entries, T($"{profile.Name} · {(type is { } t ? InterfaceName(t) : "Project Launcher")}",
-            $"{profile.Name} · {(type is { } u ? InterfaceName(u) : "Project Launcher")}"));
+        return new MenuPage("root", T("Menú", "Menu"), entries, T($"{profile.Name} · {(type is { } t ? InterfaceName(t) : "PRISM")}",
+            $"{profile.Name} · {(type is { } u ? InterfaceName(u) : "PRISM")}"));
     }
 
     private MenuPage InterfacesPage(LauncherProfile profile)

@@ -134,35 +134,70 @@ public partial class ProfilesScreen
     private ulong _bootStarted;
 
     /// <summary>
-    /// The logo of Project Launcher over black while the launcher starts: it fades in, stays about a second and the
-    /// launcher appears from black. Nothing waits for it: the start screen is built under it at the same time.
+    /// The start screen of PRISM: the emblem (the infinite prism), the name and the slogan over the brand's deep violet.
+    /// The emblem fades in growing slightly, the name and the slogan follow, it stays about a second and the launcher
+    /// appears from it. Nothing waits for it: the start screen is built under it at the same time.
     /// </summary>
     private void ShowBootLogo()
     {
         _bootStarted = Time.GetTicksMsec();
         var layer = _bootLayer = new CanvasLayer { Name = "BootLogo", Layer = 120 };
         AddChild(layer);
-        var black = new ColorRect { Name = "BootBlack", Color = Colors.Black, MouseFilter = Control.MouseFilterEnum.Ignore };
+        var black = new ColorRect { Name = "BootBlack", Color = PrismBrand.Background, MouseFilter = Control.MouseFilterEnum.Ignore };
         black.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         layer.AddChild(black);
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         black.AddChild(center);
         var column = new VBoxContainer { Name = "BootMark", MouseFilter = Control.MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
-        column.AddThemeConstantOverride("separation", 18);
+        column.AddThemeConstantOverride("separation", 0);
         center.AddChild(column);
-        column.AddChild(new TextureRect
+        // Sizes follow the window height, like the reference: the emblem about a third of it, the name below.
+        float height = Math.Max(360f, GetViewport().GetVisibleRect().Size.Y);
+        var emblem = new TextureRect
         {
-            Texture = UniversalIcons.Get("controller", 96), StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = Control.MouseFilterEnum.Ignore
-        });
-        var name = new Label { Text = "Project Launcher", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-        name.AddThemeFontSizeOverride("font_size", 34);
+            Name = "BootEmblem", Texture = PrismBrand.Emblem, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(height * 0.36f, height * 0.36f)
+        };
+        column.AddChild(emblem);
+        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, height * 0.035f), MouseFilter = Control.MouseFilterEnum.Ignore });
+        var name = PrismBrand.Wordmark("BootName", "PRISM", (int)(height * 0.135f), PrismBrand.Name, 0.32f, bold: true);
         column.AddChild(name);
+        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, height * 0.045f), MouseFilter = Control.MouseFilterEnum.Ignore });
+        var slogan = PrismBrand.Wordmark("BootSlogan", T("UNA COLECCIÓN. MUCHOS MUNDOS.", "ONE COLLECTION. MANY WORLDS."),
+            (int)(height * 0.03f), PrismBrand.Slogan, 0.3f, bold: false);
+        column.AddChild(slogan);
+
         bool reduce = _display.ReduceMotion;
-        column.Modulate = new Color(1, 1, 1, reduce ? 1 : 0);
         var motion = black.CreateTween();
         if (!reduce)
-            motion.TweenProperty(column, "modulate:a", 1f, UniversalMotion.BootIn);
+        {
+            foreach (var part in new Control[] { emblem, name, slogan })
+                part.Modulate = new Color(1, 1, 1, 0);
+            emblem.PivotOffset = emblem.CustomMinimumSize / 2;
+            emblem.Scale = new Vector2(0.92f, 0.92f);
+            motion.SetParallel();
+            motion.TweenProperty(emblem, "modulate:a", 1f, UniversalMotion.BootIn).SetTrans(Tween.TransitionType.Sine);
+            motion.TweenProperty(emblem, "scale", Vector2.One, UniversalMotion.BootIn + 0.25).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            motion.TweenProperty(name, "modulate:a", 1f, UniversalMotion.BootIn).SetDelay(0.12);
+            motion.TweenProperty(slogan, "modulate:a", 1f, UniversalMotion.BootIn).SetDelay(0.24);
+            motion.SetParallel(false);
+        }
+        // A picture of the start screen for the documentation: --capture-boot=<file.png> saves it once it is drawn and quits.
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(argument => argument.StartsWith("--capture-boot=", StringComparison.Ordinal)) is { } capture)
+        {
+            motion.Kill();
+            foreach (var part in new Control[] { emblem, name, slogan })
+                part.Modulate = Colors.White;
+            emblem.Scale = Vector2.One;
+            GetTree().CreateTimer(1.0).Timeout += () =>
+            {
+                GetViewport().GetTexture().GetImage().SavePng(capture["--capture-boot=".Length..]);
+                GetTree().Quit();
+            };
+            return;
+        }
         motion.TweenInterval(UniversalMotion.BootHold);
         if (!reduce)
             motion.TweenProperty(black, "modulate:a", 0f, UniversalMotion.BootOut);

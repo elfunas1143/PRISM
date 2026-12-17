@@ -288,7 +288,7 @@ public sealed class WindowsIntegrationTests : IDisposable
         using var release = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using var stranger = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         string publicKey = release.ExportSubjectPublicKeyInfoPem();
-        var (manifest, package) = Release("99.0.0", ("ProjectLauncher.exe", Encoding.UTF8.GetBytes("new")));
+        var (manifest, package) = Release("99.0.0", (LauncherUpdates.Executable, Encoding.UTF8.GetBytes("new")));
         string feed = LauncherUpdates.Sign(manifest, release);
         Assert.Equal(manifest, LauncherUpdates.Verify(feed, publicKey));
 
@@ -319,10 +319,10 @@ public sealed class WindowsIntegrationTests : IDisposable
         Assert.Contains("SHA-256", Assert.Throws<UpdateRejectedException>(() => LauncherUpdates.Stage(corrupt, manifest, Local("updates"))).Message);
         Assert.Contains("size", Assert.Throws<UpdateRejectedException>(() => LauncherUpdates.Stage(fetched[..^1], manifest, Local("updates"))).Message);
         string staged = LauncherUpdates.Stage(fetched, manifest, Local("updates"));
-        Assert.Equal("new", File.ReadAllText(Path.Combine(staged, "ProjectLauncher.exe")));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(staged, LauncherUpdates.Executable)));
 
         var (empty, emptyPackage) = Release("99.0.1", ("readme.txt", [1]));
-        Assert.Contains("ProjectLauncher.exe", Assert.Throws<UpdateRejectedException>(() => LauncherUpdates.Stage(emptyPackage, empty, Local("updates"))).Message);
+        Assert.Contains(LauncherUpdates.Executable, Assert.Throws<UpdateRejectedException>(() => LauncherUpdates.Stage(emptyPackage, empty, Local("updates"))).Message);
         Assert.Equal("https://example.org/releases/ProjectLauncher-99.0.0.zip",
             LauncherUpdates.PackageLocation("https://example.org/releases/feed.json", manifest));
     }
@@ -348,13 +348,13 @@ public sealed class WindowsIntegrationTests : IDisposable
         Directory.CreateDirectory(Path.Combine(application, "data"));
         Directory.CreateDirectory(Path.Combine(application, "updates"));
         Directory.CreateDirectory(Path.Combine(application, "libvlc"));
-        File.WriteAllText(Path.Combine(application, "ProjectLauncher.exe"), "old");
+        File.WriteAllText(Path.Combine(application, LauncherUpdates.Executable), "old");
         File.WriteAllText(Path.Combine(application, "libvlc", "plugin.dll"), "old plugin");
         File.WriteAllText(Path.Combine(application, "data", "launcher.sqlite"), "my library");
         string staged = Path.Combine(application, "updates", "99.0.0");
         Directory.CreateDirectory(Path.Combine(staged, "libvlc"));
         Directory.CreateDirectory(Path.Combine(staged, "data"));
-        File.WriteAllText(Path.Combine(staged, "ProjectLauncher.exe"), "new");
+        File.WriteAllText(Path.Combine(staged, LauncherUpdates.Executable), "new");
         File.WriteAllText(Path.Combine(staged, "libvlc", "plugin.dll"), "new plugin");
         File.WriteAllText(Path.Combine(staged, "data", "launcher.sqlite"), "must never replace the data");
         return application;
@@ -365,11 +365,11 @@ public sealed class WindowsIntegrationTests : IDisposable
     {
         string application = FakeApplication("app");
         Assert.Equal(0, RunApply(application, Path.Combine(application, "updates", "99.0.0")));
-        Assert.Equal("new", File.ReadAllText(Path.Combine(application, "ProjectLauncher.exe")));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(application, LauncherUpdates.Executable)));
         Assert.Equal("new plugin", File.ReadAllText(Path.Combine(application, "libvlc", "plugin.dll")));
         Assert.Equal("my library", File.ReadAllText(Path.Combine(application, "data", "launcher.sqlite")));
         string backup = Directory.GetDirectories(Path.Combine(application, "updates"), "previous-*").Single();
-        Assert.Equal("old", File.ReadAllText(Path.Combine(backup, "ProjectLauncher.exe")));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(backup, LauncherUpdates.Executable)));
         Assert.False(Directory.Exists(Path.Combine(application, "updates", "99.0.0")));
     }
 
@@ -380,7 +380,7 @@ public sealed class WindowsIntegrationTests : IDisposable
         // A file in use cannot be moved: the update fails half way and everything returns to the old version.
         using (new FileStream(Path.Combine(application, "libvlc", "plugin.dll"), FileMode.Open, FileAccess.Read, FileShare.None))
             Assert.Equal(1, RunApply(application, Path.Combine(application, "updates", "99.0.0")));
-        Assert.Equal("old", File.ReadAllText(Path.Combine(application, "ProjectLauncher.exe")));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(application, LauncherUpdates.Executable)));
         Assert.Equal("old plugin", File.ReadAllText(Path.Combine(application, "libvlc", "plugin.dll")));
         Assert.Contains("rolled back", File.ReadAllText(Path.Combine(application, "updates", "apply.log")));
     }

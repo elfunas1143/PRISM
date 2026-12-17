@@ -4,7 +4,7 @@ Punto de entrada único. Léelo al empezar; el resto de documentos, **solo cuand
 
 ## Proyecto y tecnología
 
-Project Launcher: launcher de juegos y multimedia para Windows 10/11 con tres interfaces (Cuadrícula, Librero 3D, XMB) sobre una biblioteca compartida. Godot 4.8 .NET (C#, .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. Textos visibles en español e inglés.
+PRISM (antes Project Launcher; eslogan «One collection. Many worlds.»): launcher de juegos y multimedia para Windows 10/11 con tres interfaces (Cuadrícula, Librero 3D, XMB) sobre una biblioteca compartida. Godot 4.8 .NET (C#, .NET 10), SQLite, LibVLC, Windows.Data.Pdf, xUnit, PowerShell e Inno Setup. Textos visibles en español e inglés.
 
 ## Etapa actual
 
@@ -21,7 +21,7 @@ Revisión y corrección. La implementación (fases 0–12 y rediseño R0–R18) 
 - **Credenciales:** no pidas credenciales de servicios externos hasta que el usuario lo indique. Las claves de proveedores están cifradas en `credentials/providers.dat`.
 - **Excepciones de uso personal** (YouTube con yt-dlp, Bing Imágenes, logotipos y sonidos originales): sin cookies, credenciales ni vías para eludir restricciones. Reevalúalas antes de distribuir (ver DESIGN_SPEC y [LICENSING.md](docs/LICENSING.md)).
 - Usa siempre los scripts de `scripts/`: el SDK, Godot y los paquetes están en `.tools/`; nunca uses un `dotnet` o un Godot del sistema.
-- No hagas push, releases ni publicaciones.
+- No hagas push, releases ni publicaciones salvo que el usuario lo pida. Las versiones se publican con `Release.ps1 -Publish` (repositorio público en GitHub, ver más abajo).
 
 ## Comandos habituales
 
@@ -30,6 +30,8 @@ Ejecuta con `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<X>.ps1
 - `Build.ps1 [-Restore]`: compila.
 - `Test.ps1 -Filter "FullyQualifiedName~<Clase>"`: pruebas .NET filtradas y regresión con mando sin ventana (`-NoController` para omitirla).
 - `Package.ps1`: crea el portable en `build/portable-<hash>` y lo comprueba. Entrega el enlace a esa carpeta, con `ProjectLauncher.exe` listo para abrir. No generes un ZIP.
+- `Installer.ps1`: instalador `build/PRISM-Setup-<versión>.exe` a partir del último portable.
+- `Release.ps1 [-Notes "…"] [-Publish]`: ZIP del portable, instalador y `update-feed.json` firmado en `build/release-<versión>`; con `-Publish`, la versión `v<versión>` en GitHub. Antes, sube `LauncherVersion.Current` (`WindowsIntegration.cs`). La clave privada de firma está en `Documentos\PRISM-release\update-signing-key.pem`, fuera del repositorio; sin ella las copias publicadas no aceptan actualizaciones.
 - Resto de scripts y qué prueba corresponde a cada sistema: [TESTING.md](docs/TESTING.md).
 
 ## Método de corrección

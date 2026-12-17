@@ -3,7 +3,7 @@ $clockArtFiles = @(Get-ClockArtFiles (Join-Path $BuildRoot 'personal-clock-art')
 & "$PSScriptRoot/Setup.ps1" -ExportTemplates
 $export = Join-Path $BuildRoot "portable-$([Guid]::NewGuid().ToString('N').Substring(0, 8))"
 New-Item -ItemType Directory -Force $export | Out-Null
-$exe = Join-Path $export 'ProjectLauncher.exe'
+$exe = Join-Path $export 'PRISM.exe'
 $oldDataPath = $env:PROJECT_LAUNCHER_DATA
 $oldExportLocks = $env:PROJECT_LAUNCHER_EXPORT_LOCKS
 $exportLocks = Join-Path $BuildRoot ("export-locks-" + [Guid]::NewGuid().ToString('N'))

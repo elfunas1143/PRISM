@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Publishing tool of PRISM (scripts/Release.ps1): creates the release key and signs the update feed. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ProjectLauncher.Core/ProjectLauncher.Core.csproj" />
+  </ItemGroup>
+</Project>

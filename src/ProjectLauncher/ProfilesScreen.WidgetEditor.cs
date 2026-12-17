@@ -293,7 +293,7 @@ public partial class ProfilesScreen
                     : System.Version.Parse(installed.Manifest.Version) is var current ? new System.Version(current.Major, Math.Max(0, current.Minor), Math.Max(0, current.Build) + 1).ToString(3) : "1.0.0";
                 var manifest = new PackageManifest(id, definition.Name, profile.Name, version, T("Obra propia", "Own work"),
                     [new PackageResource(PackageResourceType.Widget, definition.Name, "widget.json")],
-                    T($"Creado con el editor de widgets de Project Launcher por {profile.Name}.", $"Made with the Project Launcher widget editor by {profile.Name}."),
+                    T($"Creado con el editor de widgets de PRISM por {profile.Name}.", $"Made with the PRISM widget editor by {profile.Name}."),
                     Launcher: LauncherVersion.Text);
                 return (manifest, files);
             }

@@ -4403,7 +4403,7 @@ public partial class ProfilesScreen
             using (var memory = new MemoryStream())
             {
                 using (var zip = new System.IO.Compression.ZipArchive(memory, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
-                using (var entry = zip.CreateEntry("ProjectLauncher.exe").Open())
+                using (var entry = zip.CreateEntry(LauncherUpdates.Executable).Open())
                     entry.Write([1, 2, 3]);
                 package = memory.ToArray();
             }
@@ -4423,7 +4423,7 @@ public partial class ProfilesScreen
             feed.Text = Path.Combine(updates, "feed.json");
             InDialog<Button>("WindowsSettings", "UpdateCheck").EmitSignal(BaseButton.SignalName.Pressed);
             await Until(() => !InDialog<Button>("WindowsSettings", "UpdateInstall").Disabled, "a signed update is downloaded, verified and offered");
-            Require(File.Exists(Path.Combine(updates, "staged", "99.0.0", "ProjectLauncher.exe")), "the verified update is staged apart from the program");
+            Require(File.Exists(Path.Combine(updates, "staged", "99.0.0", LauncherUpdates.Executable)), "the verified update is staged apart from the program");
             await Apply(Dialog("WindowsSettings"));
             Require(_database.GetWindowsPreferences() is { Mode: LauncherMode.Console, AutoStart: true } && system.StartsWithWindows() && system.ActivePlan == system.Plans[1].Id,
                 "the console mode, start with Windows and the power plan are applied");

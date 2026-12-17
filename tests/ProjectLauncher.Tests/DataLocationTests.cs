@@ -72,8 +72,8 @@ public sealed class DataLocationTests : IDisposable
         string local = Local("LocalAppData");
         var location = DataLocations.Resolve(Path.Combine(program, "ProjectLauncher.exe"), null, local);
         Assert.Equal(DataLocationKind.Installed, location.Kind);
-        Assert.Equal(Path.Combine(local, "Project Launcher", "data"), location.DataDirectory);
-        Assert.Equal(Path.Combine(local, "Project Launcher", "backups"), location.BackupDirectory);
+        Assert.Equal(Path.Combine(local, "PRISM", "data"), location.DataDirectory);
+        Assert.Equal(Path.Combine(local, "PRISM", "backups"), location.BackupDirectory);
         Assert.Equal(Path.Combine(program, "data"), location.LegacyDataDirectory);
         Assert.False(location.Throwaway);
         Assert.False(location.DataDirectory.StartsWith(program, StringComparison.OrdinalIgnoreCase));
@@ -85,7 +85,7 @@ public sealed class DataLocationTests : IDisposable
         File.WriteAllText(Path.Combine(inRepo, DataLocations.InstallMarker), "[Install]");
         var test = DataLocations.Resolve(Path.Combine(inRepo, "ProjectLauncher.exe"), null, local, Local("redirected"));
         Assert.Equal(DataLocationKind.Installed, test.Kind);
-        Assert.Equal(Path.Combine(Local("redirected"), "Project Launcher", "data"), test.DataDirectory);
+        Assert.Equal(Path.Combine(Local("redirected"), "PRISM", "data"), test.DataDirectory);
         Assert.True(test.Throwaway);
 
         // The override still wins, and a portable without the marker keeps its data next to the program.

@@ -65,8 +65,9 @@ public partial class ProfilesScreen
         }
         if (_graphicsConnected)
             GetTree().NodeAdded -= GraphicsNodeAdded;
-        // Closing the launcher always gives the desktop back.
+        // Closing the launcher always gives the desktop back, and installs an update the automatic check verified.
         LeaveConsole();
+        InstallUpdateOnExit();
     }
 
     private void TrackSubwindow(Node node)

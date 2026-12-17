@@ -66,7 +66,7 @@ public partial class ProfilesScreen
     {
         ClearScreen();
         _back = () => ReturnToLauncher(active);
-        AddHeading(T("Acerca de Project Launcher", "About Project Launcher"));
+        AddHeading(T("Acerca de PRISM", "About PRISM"));
         var version = Engine.GetVersionInfo();
         _content.AddChild(new Label
         {

@@ -41,6 +41,44 @@ public partial class ProfilesScreen
         // "--console" starts in console mode for this session, for a shortcut or a Steam entry, without changing the setting.
         if ((preferences.Mode == LauncherMode.Console || OS.GetCmdlineUserArgs().Contains("--console")) && !test)
             EnterConsole();
+        // Automatic updates: only the exported program (never the editor or the tests) looks for one a little after
+        // starting, downloads and verifies it, and installs it when PRISM closes.
+        if (preferences.CheckUpdates && !test && !headless && OS.HasFeature("template")
+            && !OS.GetCmdlineUserArgs().Any(argument => argument.Contains("gallery", StringComparison.Ordinal) || argument.StartsWith("--capture", StringComparison.Ordinal) || argument == "--benchmark"))
+            GetTree().CreateTimer(AutomaticUpdateDelay).Timeout += () => _ = CheckForUpdateAutomatically();
+    }
+
+    /// <summary>Seconds after the start before the automatic update check, so it never slows the start.</summary>
+    private const double AutomaticUpdateDelay = 20;
+    /// <summary>A verified update found by the automatic check, installed when the launcher closes.</summary>
+    private bool _installUpdateOnExit;
+
+    private async Task CheckForUpdateAutomatically()
+    {
+        if (!IsInsideTree() || _stagedUpdate is not null)
+            return;
+        await CheckForUpdate(_database.GetWindowsPreferences().UpdateFeed);
+        if (_stagedUpdate is not { } update || !IsInsideTree())
+            return;
+        _installUpdateOnExit = true;
+        ShowToast("UpdateReady", PrismBrand.Emblem, T($"PRISM {update.Manifest.Version} está lista", $"PRISM {update.Manifest.Version} is ready"),
+            T("Se instalará al cerrar PRISM, o ahora desde Ajustes de Windows.", "It installs when PRISM closes, or now from Windows settings."), "download");
+    }
+
+    /// <summary>Starts installing the automatically found update as the launcher closes, without opening it again.</summary>
+    private void InstallUpdateOnExit()
+    {
+        if (!_installUpdateOnExit || _stagedUpdate is not { } update || !Directory.Exists(update.Staged))
+            return;
+        _installUpdateOnExit = false;
+        try
+        {
+            StartUpdateScript(update.Staged, restart: false);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            GD.PushWarning($"The update could not start ({error.GetType().Name}).");
+        }
     }
 
     /// <summary>A taskbar that is never touched: the tests and the headless runs record its state only.</summary>
@@ -178,8 +216,8 @@ public partial class ProfilesScreen
         // Cancel first: a second press of Confirm never turns the computer off by accident.
         ShowConfirm("ExitConfirm", PowerName(action) + "?", action switch
         {
-            PowerAction.CloseLauncher => T("Project Launcher se cerrará y volverá el escritorio. La música y las descargas en curso se detienen.",
-                "Project Launcher closes and the desktop comes back. Music and downloads in progress stop."),
+            PowerAction.CloseLauncher => T("PRISM se cerrará y volverá el escritorio. La música y las descargas en curso se detienen.",
+                "PRISM closes and the desktop comes back. Music and downloads in progress stop."),
             PowerAction.Sleep => T("El equipo se suspenderá. Al volver, el launcher sigue donde estaba.", "The computer goes to sleep. On return, the launcher is where it was."),
             PowerAction.Hibernate => T("El equipo hibernará. Al volver, el launcher sigue donde estaba.", "The computer hibernates. On return, the launcher is where it was."),
             PowerAction.Restart => T("El equipo se reiniciará. Guarda antes tu trabajo en otras aplicaciones: lo que no esté guardado se perderá.",
@@ -278,8 +316,8 @@ public partial class ProfilesScreen
                 return;
             dialog.Hide();
             ShowConfirm("ExternalAppRemoveConfirm", T("¿Quitar la aplicación?", "Remove the application?"),
-                T($"{app.Name} se quitará de la lista de Project Launcher. El programa no se desinstala ni se borra.",
-                  $"{app.Name} is removed from Project Launcher's list. The program is not uninstalled or deleted."),
+                T($"{app.Name} se quitará de la lista de PRISM. El programa no se desinstala ni se borra.",
+                  $"{app.Name} is removed from PRISM's list. The program is not uninstalled or deleted."),
                 T("Quitar", "Remove"), () =>
                 {
                     _database.Apps.Remove(app.Id);
@@ -616,8 +654,16 @@ public partial class ProfilesScreen
         });
 
         body.AddChild(new Label { Text = T($"Actualizaciones · versión {LauncherVersion.Text}", $"Updates · version {LauncherVersion.Text}") });
-        var feed = AddTextField(T("Canal de actualizaciones (HTTPS o archivo)", "Update channel (HTTPS or file)"), preferences.UpdateFeed, 1000, body);
+        var automatic = new CheckBox
+        {
+            Name = "UpdateAutomatic", ButtonPressed = preferences.CheckUpdates,
+            Text = T("Buscar e instalar actualizaciones automáticamente (se instalan al cerrar PRISM)", "Find and install updates automatically (they install when PRISM closes)")
+        };
+        body.AddChild(automatic);
+        focus.Add(automatic);
+        var feed = AddTextField(T("Canal de actualizaciones (vacío: el oficial de PRISM)", "Update channel (empty: the official PRISM one)"), preferences.UpdateFeed, 1000, body);
         feed.Name = "UpdateFeed";
+        feed.PlaceholderText = LauncherUpdates.OfficialFeed;
         var check = new Button { Name = "UpdateCheck", Text = T("Buscar actualizaciones", "Check for updates") };
         var install = new Button { Name = "UpdateInstall", Text = T("Instalar y reiniciar", "Install and restart"), Disabled = _stagedUpdate is null };
         var updateRow = new HBoxContainer();
@@ -651,7 +697,10 @@ public partial class ProfilesScreen
         apply.Pressed += () =>
         {
             var chosen = (LauncherMode)mode.GetSelectedId();
-            _database.SaveWindowsPreferences(_database.GetWindowsPreferences() with { Mode = chosen, AutoStart = autostart.ButtonPressed, UpdateFeed = feed.Text.Trim() });
+            _database.SaveWindowsPreferences(_database.GetWindowsPreferences() with
+            {
+                Mode = chosen, AutoStart = autostart.ButtonPressed, UpdateFeed = feed.Text.Trim(), CheckUpdates = automatic.ButtonPressed
+            });
             try
             {
                 if (autostart.ButtonPressed != startsNow)
@@ -675,9 +724,9 @@ public partial class ProfilesScreen
 
     private async Task<string> CheckForUpdate(string feed)
     {
+        // An empty channel means the official one: the releases of PRISM on GitHub.
         if (feed.Length == 0)
-            return T("No hay un canal de actualizaciones configurado. Las versiones oficiales lo traerán cuando se publiquen.",
-                "No update channel is set. Official releases will bring it once they are published.");
+            feed = LauncherUpdates.OfficialFeed;
         string key = _updateKey?.Invoke() ?? LauncherUpdates.TrustedKey(ApplicationFolder);
         if (key.Length == 0)
             return T("Esta versión no tiene la clave de publicación para verificar actualizaciones, así que no instala ninguna.",
@@ -729,16 +778,23 @@ public partial class ProfilesScreen
 
     private void ApplyUpdate(string staged)
     {
+        _installUpdateOnExit = false;
+        StartUpdateScript(staged, restart: true);
+        LeaveConsole();
+        GetTree().Quit();
+    }
+
+    /// <summary>Starts the script that replaces the program once this process ends, and optionally opens it again.</summary>
+    private void StartUpdateScript(string staged, bool restart)
+    {
         string script = Path.Combine(ApplicationFolder, "updates", "apply.ps1");
         File.WriteAllText(script, LauncherUpdates.ApplyScript());
         var start = new ProcessStartInfo(Path.Combine(System.Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
         { UseShellExecute = false, CreateNoWindow = true };
         foreach (string argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script,
             "-LauncherProcess", OS.GetProcessId().ToString(System.Globalization.CultureInfo.InvariantCulture), "-Application", ApplicationFolder,
-            "-Staged", staged, "-Restart", OS.GetExecutablePath() })
+            "-Staged", staged, "-Restart", restart ? OS.GetExecutablePath() : "" })
             start.ArgumentList.Add(argument);
         Process.Start(start)?.Dispose();
-        LeaveConsole();
-        GetTree().Quit();
     }
 }

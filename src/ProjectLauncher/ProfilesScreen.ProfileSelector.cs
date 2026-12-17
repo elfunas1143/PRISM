@@ -91,7 +91,7 @@ public partial class ProfilesScreen
         row.AddChild(add);
         buttons.Add(add);
         var exit = new UniversalRow("ProfileSelectorExit", "exit", T("Salir", "Exit")) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
-        exit.Pressed += () => ShowConfirm("ProfileSelectorExitConfirm", T("¿Cerrar Project Launcher?", "Close Project Launcher?"),
+        exit.Pressed += () => ShowConfirm("ProfileSelectorExitConfirm", T("¿Cerrar PRISM?", "Close PRISM?"),
             T("El launcher se cerrará y volverá el escritorio.", "The launcher closes and the desktop comes back."), T("Cerrar", "Close"),
             () => RunPower(PowerAction.CloseLauncher), exit, destructive: false);
         column.AddChild(exit);

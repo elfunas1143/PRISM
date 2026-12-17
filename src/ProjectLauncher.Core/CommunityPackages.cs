@@ -346,7 +346,7 @@ public sealed partial class PackageStore(LauncherDatabase database)
         if (manifest.Attribution is { Length: > 2000 } || manifest.Description is { Length: > 2000 })
             throw new PackageRejectedException("the description or attribution is too long", "la descripción o la atribución es demasiado larga");
         if (manifest.Launcher is { } launcher && (!System.Version.TryParse(launcher, out var needed) || needed > LauncherVersion.Current))
-            throw new PackageRejectedException($"it needs Project Launcher {launcher} or later", $"necesita Project Launcher {launcher} o posterior");
+            throw new PackageRejectedException($"it needs PRISM {launcher} or later", $"necesita PRISM {launcher} o posterior");
         foreach (var dependency in manifest.Dependencies ?? [])
         {
             if (!System.Version.TryParse(dependency.Version, out var minimum) || dependency.Id == manifest.Id)
