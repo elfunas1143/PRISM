@@ -143,6 +143,23 @@ public sealed class GridMedia
                         used.Add(match.Value);
                 }
             }
+            // The television unit of the Shelf keeps its texture in the video preferences.
+            using (var settings = new SqliteCommand("SELECT settings FROM video_preferences;", connection))
+            using (var rows = settings.ExecuteReader())
+            {
+                while (rows.Read())
+                {
+                    try
+                    {
+                        if (System.Text.Json.JsonSerializer.Deserialize<VideoPreferences>(rows.GetString(0))?.Stand?.Texture is { } texture)
+                            used.Add(texture);
+                    }
+                    catch (System.Text.Json.JsonException)
+                    {
+                        return 0;
+                    }
+                }
+            }
             using (var settings = new SqliteCommand("SELECT settings FROM xmb_preferences;", connection))
             using (var rows = settings.ExecuteReader())
             {

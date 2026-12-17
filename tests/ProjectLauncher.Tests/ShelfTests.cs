@@ -100,6 +100,21 @@ public sealed class ShelfTests : IDisposable
     }
 
     [Fact]
+    public void TheTelevisionUnitKeepsItsTextureWhenMediaIsPruned()
+    {
+        var (database, profile, _) = Library();
+        string image = Path.Combine(_temp.FullName, "unit.png");
+        File.WriteAllBytes(image, Png());
+        string texture = database.GridMedia.Import(image);
+        database.SaveVideoPreferences(profile, VideoPreferences.Default with { Stand = new("5c3d24", ShelfMaterial.Wood, texture) });
+        Assert.Equal(0, database.GridMedia.PruneUnused());
+        Assert.NotNull(database.GridMedia.PathOf(texture));
+        database.SaveVideoPreferences(profile, VideoPreferences.Default);
+        Assert.Equal(1, database.GridMedia.PruneUnused());
+        Assert.Null(database.GridMedia.PathOf(texture));
+    }
+
+    [Fact]
     public void RoomPresetsApplyAndOldDefaultsBecomeTheNewRoom()
     {
         var (database, profile, _) = Library();
