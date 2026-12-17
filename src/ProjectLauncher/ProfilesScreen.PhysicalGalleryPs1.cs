@@ -1085,23 +1085,7 @@ public partial class ProfilesScreen
                         _database.Resources.Import(id, ResourceKind.Logo, Path.Combine(folder, "logo.png"));
                         _database.Resources.Import(id, ResourceKind.Background, Path.Combine(folder, "hero.jpg"));
                     }
-                    // The original platform logos, downloaded from Wikimedia Commons as the user does it (R6-03).
-                    foreach (string platform in formats.Select(item => item.Platform).Distinct())
-                    {
-                        if (PlatformLogos.For(platform) is not { } original)
-                            continue;
-                        try
-                        {
-                            string file = await PlatformLogos.DownloadAsync(DownloadClient, original, Path.Combine(_dataDirectory, "cache", "logos"));
-                            _database.Shelves.SetLogo(ShelfStore.PlatformKey(platform), file);
-                            GD.Print($"XMB gallery: logo of {platform} from {original.Page}");
-                        }
-                        catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException or TaskCanceledException or MetadataThrottledException)
-                        {
-                            GD.Print($"XMB gallery: logo of {platform} unavailable ({error.GetType().Name})");
-                        }
-                        await Wait(0.8);
-                    }
+                    // The original platform logos come with the program (2026-12-17).
                     _xmbLogos.Clear();
                     _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default);
                     CloseAllWindows();

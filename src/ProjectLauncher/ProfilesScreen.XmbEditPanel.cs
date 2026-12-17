@@ -27,9 +27,6 @@ public partial class ProfilesScreen
         var original = _database.Xmb.GetPreferences(id);
         string? customImage = original.BackgroundImage;
         bool waitingForImage = false;
-        bool replaceLogos = false;
-        bool downloading = false;
-        string logosStatus = "";
         var categories = new EditCategory[]
         {
             new(nameof(XmbEditCategory.Theme), T("Tema", "Theme"), T("Tema", "Theme")),
@@ -153,19 +150,12 @@ public partial class ProfilesScreen
                 }
                 case XmbEditCategory.Logos:
                 {
-                    var known = hooks.Categories.Where(row => row.Collection is null && row.Key.StartsWith("platform:", StringComparison.Ordinal))
-                        .Select(row => (Row: row, Logo: PlatformLogos.For(row.Name))).Where(item => item.Logo is not null).ToArray();
                     var stored = _database.Shelves.Logos();
-                    int missing = known.Count(item => !stored.ContainsKey(item.Row.Key));
                     var card = page.Card("XmbEditLogosCard");
+                    // 2026-12-17: the original logos come with the program; there is nothing to download.
                     page.Heading(card, T("Logotipos originales", "Original logos"),
-                        T($"De {known.Length} de tus plataformas en Wikimedia Commons ({missing} sin logotipo). Se descargan para tu uso personal; son marcas de sus propietarios.",
-                            $"For {known.Length} of your platforms on Wikimedia Commons ({missing} without a logo). They are downloaded for your personal use; they are trademarks of their owners."));
-                    page.Toggle(card, "XmbEditLogosReplace", T("Sustituir los que ya hay", "Replace the ones there are"), null, replaceLogos, on => replaceLogos = on);
-                    var download = page.Action(card, "XmbEditLogosDownload", T("Descargar", "Download"), null, button => _ = DownloadLogos(known),
-                        T("Descargar", "Download"));
-                    download.Disabled = known.Length == 0 || downloading;
-                    page.Note(card, "XmbEditLogosStatus", logosStatus);
+                        T("Las plataformas muestran su logotipo original, incluido con el programa. Son marcas de sus propietarios.",
+                            "Platforms show their original logo, included with the program. They are trademarks of their owners."));
                     if (hooks.Category is { } selected)
                     {
                         var own = page.Card("XmbEditOwnLogoCard");
@@ -179,7 +169,8 @@ public partial class ProfilesScreen
                                 panel.Live(hooks.Reload, "XmbEditLogoBrowse", rebuild: true);
                             }), T("Explorar…", "Browse…"));
                         if (stored.ContainsKey(selected.Key))
-                            page.Action(own, "XmbEditLogoClear", T("Quitar el logotipo", "Remove the logo"), null, _ =>
+                            page.Action(own, "XmbEditLogoClear", T("Quitar el logotipo propio", "Remove the own logo"),
+                                T("Vuelve el logotipo original incluido, si la plataforma lo tiene.", "The included original logo comes back, if the platform has one."), _ =>
                             {
                                 _database.Shelves.SetLogo(selected.Key, null);
                                 _xmbLogos.Clear();
@@ -203,51 +194,6 @@ public partial class ProfilesScreen
                     break;
                 }
             }
-        }
-
-        // The original platform logos (R6-03), downloaded gently from Wikimedia Commons; the panel may be gone meanwhile.
-        async Task DownloadLogos((ShelfRow Row, PlatformLogo? Logo)[] known)
-        {
-            downloading = true;
-            logosStatus = "";
-            panel.Rebuild("XmbEditLogosDownload");
-            int saved = 0, failed = 0;
-            string folder = Path.Combine(_dataDirectory, "cache", "logos");
-            var stored = _database.Shelves.Logos();
-            void Say(string text)
-            {
-                logosStatus = text;
-                if (panel.IsOpen && panel.Body.FindChild("XmbEditLogosStatus", true, false) is Label shown)
-                    shown.Text = text;
-            }
-            foreach (var (row, logo) in known.Where(item => replaceLogos || !stored.ContainsKey(item.Row.Key)))
-            {
-                Say(T($"Descargando {row.Name}…", $"Downloading {row.Name}…"));
-                try
-                {
-                    string file = await PlatformLogos.DownloadAsync(DownloadClient, logo!, folder);
-                    _database.Shelves.SetLogo(row.Key, file);
-                    File.Delete(file);
-                    saved++;
-                    GD.Print($"XMB logo saved for {row.Name} from {logo!.Page}");
-                }
-                catch (Exception error) when (error is HttpRequestException or IOException or InvalidDataException or TaskCanceledException
-                    or MetadataThrottledException or ArgumentException or System.Text.Json.JsonException)
-                {
-                    failed++;
-                    GD.Print($"XMB logo unavailable for {row.Name}: {error.GetType().Name}");
-                }
-                // Commons asks automated clients to go gently.
-                await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
-            }
-            downloading = false;
-            _xmbLogos.Clear();
-            string done = failed == 0
-                ? T($"Logotipos guardados: {saved}.", $"Logos saved: {saved}.")
-                : T($"Logotipos guardados: {saved}. Sin conexión o no disponibles: {failed}.", $"Logos saved: {saved}. Offline or unavailable: {failed}.");
-            logosStatus = done;
-            if (panel.IsOpen)
-                panel.Live(hooks.Reload, "XmbEditLogosDownload", rebuild: true);
         }
     }
 }

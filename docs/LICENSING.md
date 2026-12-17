@@ -14,11 +14,11 @@ El launcher de desarrollo lee los recortes PNG de `build/personal-clock-art`. El
 ## 1. Logotipos originales de las plataformas
 
 - **Autorización:** el usuario autoriza expresamente los logotipos originales de las plataformas para su **instalación personal** y no quiere que se sustituyan por símbolos genéricos (R6, especificación 14).
-- **Origen de los logotipos de XMB y Librero:** Wikimedia Commons. Se descargan cuando el usuario lo pide desde la XMB (Triángulo → «Logotipos de las categorías…» → «Descargar logotipos originales»), a sus datos (`shelf_logos`, almacén compartido con las placas del Librero).
-- **Logotipos incluidos en las placas del Librero (2026-12-17):** por instrucción del usuario, el programa trae los mismos PNG de Commons (500–640 px) en `src/ProjectLauncher/PlatformLogos/`, incrustados en el ensamblado, y las placas de plataforma los muestran desde el primer arranque. Un logotipo propio o descargado los sustituye. `scripts/PlatformLogoAssets.ps1` los vuelve a descargar desde la misma tabla. **Esto sí redistribuye los archivos:** antes de publicar, revisar las marcas y la atribución CC BY-SA 4.0 de Xbox Series X/S.
+- **Origen de los logotipos de XMB y Librero:** Wikimedia Commons.
+- **Incluidos en el programa (2026-12-17):** por instrucción del usuario, el programa trae los PNG de Commons (500–640 px) en `src/ProjectLauncher/PlatformLogos/`, incrustados en el ensamblado. La XMB y las placas del Librero los usan desde el primer arranque; la XMB ya no los descarga. Un logotipo propio (`shelf_logos`) los sustituye. `scripts/PlatformLogoAssets.ps1` los vuelve a descargar desde la misma tabla. **Esto sí redistribuye los archivos:** antes de publicar, revisar las marcas y la atribución CC BY-SA 4.0 de Xbox Series X/S.
 - **Reloj PlayStation de la Cuadrícula:** incluye el pictograma monocromático de [Simple Icons 5.0.0](https://app.unpkg.com/simple-icons%405.0.0/files/icons/playstation.js) para la instalación personal. PlayStation es una marca de Sony Interactive Entertainment.
-- **Formato:** Commons dibuja el SVG original como PNG de 640 px (miniatura oficial). La XMB lo muestra en blanco, como los iconos de PS3, sin alterar su forma.
-- **Tabla:** `src/ProjectLauncher.Core/PlatformLogos.cs` (archivo de Commons, licencia indicada por Commons y alias de plataforma). Cada descarga registra en el registro técnico la página de origen.
+- **Formato:** Commons dibuja el SVG original como PNG de 640 px (miniatura oficial; algunos a 500 px). La XMB lo muestra en blanco, como los iconos de PS3, sin alterar su forma.
+- **Tabla:** `src/ProjectLauncher.Core/PlatformLogos.cs` (archivo de Commons, licencia indicada por Commons y alias de plataforma). `scripts/PlatformLogoAssets.ps1` descarga desde ella los PNG incluidos.
 
 | Plataformas | Archivo de Commons | Licencia según Commons |
 | --- | --- | --- |
@@ -63,7 +63,6 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 - **Consideraciones antes de publicar:**
   - «Dominio público» en Commons (PD-textlogo) se refiere al derecho de autor. Todos son **marcas registradas** de sus propietarios (Sony, Nintendo, Sega, Microsoft, Atari, SNK, Valve, Epic Games): su uso en un producto distribuido puede sugerir respaldo o afiliación y requiere revisión legal.
   - Xbox Series X/S (CC BY-SA 4.0) exige atribución y compartir igual si se redistribuye la imagen.
-  - La descarga desde la XMB es a petición del usuario; los logotipos de las placas sí van incluidos en el programa (ver arriba).
   - Las capturas de `docs/archive/redesign/screenshots/R6/` muestran logotipos descargados así; no publicar esas capturas sin la misma revisión.
 
 ## 2. Sonidos originales de PS3

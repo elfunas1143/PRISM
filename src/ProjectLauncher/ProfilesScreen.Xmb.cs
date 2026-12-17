@@ -1405,11 +1405,14 @@ public partial class ProfilesScreen
                 }), start);
         }
 
-        // The category's icon: its original logo in white when the user has one (R6-03), its family's glyph otherwise.
+        // The category's icon, in white: the user's own logo, else the platform's original logo included with the program
+        // (2026-12-17), else its family's glyph.
         Texture2D CategoryTexture(ShelfRow row)
         {
             if (!display.HighContrast && logos.TryGetValue(row.Key, out var media) && XmbLogo(media) is { } logo)
                 return logo;
+            if (!display.HighContrast && row.Collection is null && row.Key.StartsWith("platform:", StringComparison.Ordinal) && XmbIncludedLogo(row.Name) is { } included)
+                return included;
             return XmbIcon(CategoryIcon(row));
         }
 
@@ -1583,6 +1586,22 @@ public partial class ProfilesScreen
             using (image)
                 white = XmbKit.WhiteLogo(image);
         _xmbLogos[media] = white;
+        return white;
+    }
+
+    /// <summary>The original logo of a platform included with the program, as a white category icon.</summary>
+    private ImageTexture? XmbIncludedLogo(string platform)
+    {
+        if (PlatformLogos.For(platform) is not { } original)
+            return null;
+        string key = "included:" + original.Aliases[0];
+        if (_xmbLogos.TryGetValue(key, out var cached) && (cached is null || IsInstanceValid(cached)))
+            return cached;
+        ImageTexture? white = null;
+        if (PlatformLogoAssets.For(platform)?.GetImage() is { } image)
+            using (image)
+                white = XmbKit.WhiteLogo(image);
+        _xmbLogos[key] = white;
         return white;
     }
 

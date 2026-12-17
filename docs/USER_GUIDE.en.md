@@ -139,7 +139,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Theme:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave and background colours.
   - **Background:** brightness and your own image.
   - **Games:** what appears after three seconds on a game and whether its music plays.
-  - **Logos:** downloads the original platform logos from Wikimedia Commons (for your own installation only), or lets you pick your own image for the selected category. They also replace the included logo on the Shelf's plaques.
+  - **Logos:** platforms already show their original logo, included with the program. Here you can pick your own image for the selected category, or remove it to go back to the original; it is also used on the Shelf's plaques.
   - **Collections:** create, edit or delete.
 - The personal portable build uses PS3 navigation sounds by default. Adjust their volume in the general interface audio settings.
 - **Play:** the icon grows and the screen darkens while the game starts. When you come back, the same game is still selected.

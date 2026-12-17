@@ -2422,9 +2422,9 @@ public partial class ProfilesScreen
             await Frame();
             var slots = FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal) && button.Visible).ToArray();
             Require(slots.Length > 1 && slots.All(slot => slot.Icon is not null && slot.Text.Length == 0 && slot.TooltipText.Length > 0)
-                && slots.Single(slot => slot.TooltipText == "Windows").Icon == XmbIcon(XmbIconKind.Computer)
+                && slots.Single(slot => slot.TooltipText == "Windows").Icon == XmbIncludedLogo("Windows") && XmbIncludedLogo("Windows") is not null
                 && FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbCategoryName").Text == "Windows",
-                "XMB categories are icons; only the selected one is named");
+                "XMB categories are icons, platforms with their included original logo; only the selected one is named");
             Require(Title().Text == windows.Title && !View().Visible && Delay().TimeLeft > 2.5, "opening a game starts its delay without a presentation");
             await Presented(wait: true);
             Require(View().Visible && HasPart("XmbModel") && Turntable().Position.X > 0.01f,
@@ -2981,15 +2981,16 @@ public partial class ProfilesScreen
             _xmbLogos.Clear();
             ShowXmb(profile, "Windows", windows.Id);
             await Settle();
-            Require(SelectedCategory().TooltipText == "Windows" && SelectedCategory().Icon is ImageTexture logo && logo != XmbIcon(XmbIconKind.Computer),
-                "a category with a logo shows the logo");
-            Require(PlatformLogos.For("Windows") is not null && PlatformLogos.For(windows.Platform) is not null, "Windows has an original logo to download");
+            Require(SelectedCategory().TooltipText == "Windows" && SelectedCategory().Icon is ImageTexture logo && logo != XmbIcon(XmbIconKind.Computer)
+                && logo != XmbIncludedLogo("Windows"), "a category with an own logo shows it instead of the included one");
             dialog = await OpenEditPanel("Logos");
+            Require(!FindChildrenIn<Button>(dialog).Any(button => button.Name.ToString().Contains("Download", StringComparison.Ordinal)),
+                "the XMB no longer offers to download logos");
             PanelPress(dialog, "XmbEditLogoClear");
             await Frame();
             await SaveEdit(dialog);
-            Require(_database.Shelves.Logo(ShelfStore.PlatformKey("Windows")) is null && SelectedCategory().Icon == XmbIcon(XmbIconKind.Computer),
-                "the logo can be removed from the XMB");
+            Require(_database.Shelves.Logo(ShelfStore.PlatformKey("Windows")) is null && SelectedCategory().Icon == XmbIncludedLogo("Windows"),
+                "removing the own logo brings back the included one");
 
             // White logos: a filled logo (four coloured squares) is drawn whole; a dark badge keeps its light mark.
             using (var squares = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8))

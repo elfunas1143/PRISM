@@ -139,7 +139,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Tema:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas y del fondo.
   - **Fondo:** brillo y una imagen propia.
   - **Juegos:** qué aparece tras tres segundos en un juego y si suena su música.
-  - **Logotipos:** descarga los logotipos originales de las plataformas desde Wikimedia Commons (solo para tu instalación), o elige una imagen propia para la categoría seleccionada. También sustituyen al logotipo incluido en las placas del Librero.
+  - **Logotipos:** las plataformas ya muestran su logotipo original, incluido con el programa. Aquí puedes elegir una imagen propia para la categoría seleccionada o quitarla para volver al original; también se usa en las placas del Librero.
   - **Colecciones:** crear, editar o eliminar.
 - El portable personal usa los sonidos de navegación de PS3 de forma predeterminada. Ajusta el volumen en la configuración general de audio de la interfaz.
 - **Jugar:** el icono crece y la pantalla se oscurece mientras el juego se inicia. Al volver, sigue seleccionado el mismo juego.

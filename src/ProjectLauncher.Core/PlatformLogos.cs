@@ -1,6 +1,3 @@
-using System.Net;
-using System.Text.Json;
-
 namespace ProjectLauncher.Core;
 
 /// <summary>An original platform logo on Wikimedia Commons, with the names of the platforms it stands for.</summary>
@@ -11,8 +8,8 @@ public sealed record PlatformLogo(string File, string License, string[] Aliases)
 
 /// <summary>
 /// The original platform logos the XMB uses as category icons (R6-03). The user authorised them for their personal
-/// installation (P-PLAN-03): they are downloaded on request from Wikimedia Commons into the user's data. Since 2026-12-17
-/// the same files also ship inside the program for the Shelf's plaques (PlatformLogos/, scripts/PlatformLogoAssets.ps1). Commons marks most of them as public domain (too simple for copyright), but they remain
+/// installation (P-PLAN-03): since 2026-12-17 they ship inside the program (PlatformLogos/,
+/// regenerated from this table by scripts/PlatformLogoAssets.ps1) for the XMB and the Shelf's plaques. Commons marks most of them as public domain (too simple for copyright), but they remain
 /// trademarks of their owners; see docs/LICENSING.md before any public distribution.
 /// </summary>
 public static class PlatformLogos
@@ -64,51 +61,5 @@ public static class PlatformLogos
     {
         string key = PhysicalFormats.Fold(platform);
         return key.Length == 0 ? null : All.FirstOrDefault(logo => logo.Aliases.Contains(key));
-    }
-
-    /// <summary>
-    /// Downloads the logo as a PNG rendered by Commons (its SVG drawn at <paramref name="width"/> pixels) into
-    /// <paramref name="folder"/>, and returns the file. Only images from Wikimedia's image servers are accepted.
-    /// </summary>
-    public static async Task<string> DownloadAsync(HttpClient client, PlatformLogo logo, string folder, int width = 640,
-        CancellationToken cancellation = default)
-    {
-        string url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Cmime"
-            + $"&iiurlwidth={Math.Clamp(width, 64, 2048)}&titles={Uri.EscapeDataString(logo.File)}";
-        Uri image;
-        using (var request = new HttpRequestMessage(HttpMethod.Get, url))
-        {
-            request.Headers.UserAgent.ParseAdd(CommonsArtwork.UserAgent);
-            using var response = await client.SendAsync(request, cancellation).ConfigureAwait(false);
-            if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
-                throw new MetadataThrottledException(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
-            response.EnsureSuccessStatusCode();
-            await response.Content.LoadIntoBufferAsync(512 * 1024, cancellation).ConfigureAwait(false);
-            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false));
-            if (!document.RootElement.TryGetProperty("query", out var query) || !query.TryGetProperty("pages", out var pages)
-                || pages.GetArrayLength() == 0 || !pages[0].TryGetProperty("imageinfo", out var info) || info.GetArrayLength() == 0)
-                throw new InvalidDataException("Commons does not have the logo.");
-            var first = info[0];
-            string? address = first.TryGetProperty("thumburl", out var thumb) ? thumb.GetString()
-                : first.TryGetProperty("url", out var original) ? original.GetString() : null;
-            if (!Uri.TryCreate(address, UriKind.Absolute, out image!) || image.Scheme != Uri.UriSchemeHttps || image.Host is not ("upload.wikimedia.org" or "thumb.wikimedia.org"))
-                throw new InvalidDataException("Unexpected logo address.");
-        }
-        byte[] bytes;
-        using (var request = new HttpRequestMessage(HttpMethod.Get, image))
-        {
-            request.Headers.UserAgent.ParseAdd(CommonsArtwork.UserAgent);
-            using var response = await client.SendAsync(request, cancellation).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            await response.Content.LoadIntoBufferAsync(8 * 1024 * 1024, cancellation).ConfigureAwait(false);
-            bytes = await response.Content.ReadAsByteArrayAsync(cancellation).ConfigureAwait(false);
-        }
-        ReadOnlySpan<byte> png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-        if (bytes.Length < png.Length || !bytes.AsSpan(0, png.Length).SequenceEqual(png))
-            throw new InvalidDataException("The logo is not a PNG image.");
-        Directory.CreateDirectory(folder);
-        string file = Path.Combine(folder, "logo-" + PhysicalFormats.Fold(logo.File) + ".png");
-        await File.WriteAllBytesAsync(file, bytes, cancellation).ConfigureAwait(false);
-        return file;
     }
 }

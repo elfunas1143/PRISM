@@ -99,7 +99,7 @@ public sealed class XmbTests : IDisposable
     }
 
     [Fact]
-    public async Task PlatformLogosMatchTheirPlatformsAndDownloadOnlyPngFromCommons()
+    public void PlatformLogosMatchTheirPlatformsAndAreIncludedWithTheProgram()
     {
         Assert.Equal("File:PlayStation 2 logo.svg", PlatformLogos.For("PlayStation 2")?.File);
         Assert.Equal("File:PlayStation 2 logo.svg", PlatformLogos.For("ps2")?.File);
@@ -112,32 +112,18 @@ public sealed class XmbTests : IDisposable
         Assert.Equal(aliases.Length, aliases.Distinct().Count());
         Assert.Equal("https://commons.wikimedia.org/wiki/File:PSP_Logo.svg", PlatformLogos.For("PSP")!.Page.ToString());
 
-        byte[] png = Png();
-        var requests = new List<Uri>();
-        using var client = new HttpClient(new Routes(request =>
+        // 2026-12-17: every logo of the table ships with the program as a PNG, so nothing is downloaded.
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "AGENTS.md")))
+            root = root.Parent ?? throw new DirectoryNotFoundException("repository root");
+        string folder = Path.Combine(root.FullName, "src", "ProjectLauncher", "PlatformLogos");
+        ReadOnlySpan<byte> signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        foreach (var logo in PlatformLogos.All)
         {
-            requests.Add(request.RequestUri!);
-            return request.RequestUri!.Host == "commons.wikimedia.org"
-                ? new StringContent("{\"query\":{\"pages\":[{\"title\":\"File:PSP Logo.svg\",\"imageinfo\":[{\"thumburl\":\"https://upload.wikimedia.org/psp.png\"}]}]}}")
-                : new ByteArrayContent(png);
-        }));
-        string file = await PlatformLogos.DownloadAsync(client, PlatformLogos.For("PSP")!, _temp.FullName);
-        Assert.Equal(png, File.ReadAllBytes(file));
-        Assert.Contains("iiurlwidth=640", requests[0].Query);
-        // Commons now serves its thumbnails from thumb.wikimedia.org (seen on 2026-12-09).
-        using var thumbs = new HttpClient(new Routes(request => request.RequestUri!.Host == "commons.wikimedia.org"
-            ? new StringContent("{\"query\":{\"pages\":[{\"imageinfo\":[{\"thumburl\":\"https://thumb.wikimedia.org/psp.png?utm_source=commons\"}]}]}}")
-            : new ByteArrayContent(png)));
-        Assert.Equal(png, File.ReadAllBytes(await PlatformLogos.DownloadAsync(thumbs, PlatformLogos.For("PSP")!, _temp.FullName)));
-
-        using var wrongHost = new HttpClient(new Routes(request => request.RequestUri!.Host == "commons.wikimedia.org"
-            ? new StringContent("{\"query\":{\"pages\":[{\"imageinfo\":[{\"thumburl\":\"https://example.com/psp.png\"}]}]}}")
-            : new ByteArrayContent(png)));
-        await Assert.ThrowsAsync<InvalidDataException>(() => PlatformLogos.DownloadAsync(wrongHost, PlatformLogos.For("PSP")!, _temp.FullName));
-        using var notPng = new HttpClient(new Routes(request => request.RequestUri!.Host == "commons.wikimedia.org"
-            ? new StringContent("{\"query\":{\"pages\":[{\"imageinfo\":[{\"thumburl\":\"https://upload.wikimedia.org/psp.png\"}]}]}}")
-            : new StringContent("<html>")));
-        await Assert.ThrowsAsync<InvalidDataException>(() => PlatformLogos.DownloadAsync(notPng, PlatformLogos.For("PSP")!, _temp.FullName));
+            string file = Path.Combine(folder, logo.Aliases[0] + ".png");
+            Assert.True(File.Exists(file), file);
+            Assert.True(File.ReadAllBytes(file).AsSpan().StartsWith(signature), file);
+        }
     }
 
     [Fact]
@@ -176,12 +162,6 @@ public sealed class XmbTests : IDisposable
         Assert.Empty(XmbSoundFiles.Import(Directory.CreateDirectory(Path.Combine(_temp.FullName, "empty")).FullName, folder));
         XmbSoundFiles.Clear(folder);
         Assert.Empty(XmbSoundFiles.Installed(folder));
-    }
-
-    private sealed class Routes(Func<HttpRequestMessage, HttpContent> content) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { RequestMessage = request, Content = content(request) });
     }
 
     [Fact]
