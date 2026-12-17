@@ -11,8 +11,8 @@ public sealed record PlatformLogo(string File, string License, string[] Aliases)
 
 /// <summary>
 /// The original platform logos the XMB uses as category icons (R6-03). The user authorised them for their personal
-/// installation (P-PLAN-03): they are downloaded on request from Wikimedia Commons into the user's data and never ship
-/// with the program. Commons marks most of them as public domain (too simple for copyright), but they remain
+/// installation (P-PLAN-03): they are downloaded on request from Wikimedia Commons into the user's data. Since 2026-12-17
+/// the same files also ship inside the program for the Shelf's plaques (PlatformLogos/, scripts/PlatformLogoAssets.ps1). Commons marks most of them as public domain (too simple for copyright), but they remain
 /// trademarks of their owners; see docs/LICENSING.md before any public distribution.
 /// </summary>
 public static class PlatformLogos
