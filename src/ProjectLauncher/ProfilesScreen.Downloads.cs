@@ -61,27 +61,32 @@ public partial class ProfilesScreen
         }
     }
 
+    /// <summary>
+    /// A direct HTTPS link as a resource of the game, in a page of the game library (2026-12-18): the type, the link and
+    /// the file name, then «Añadir a la cola» or «Descargar ahora», which open Downloads.
+    /// </summary>
     private void ShowLinkDownload(LauncherProfile active, GameEntry game, Action returnToResources)
     {
-        ClearScreen();
+        var page = BeginUniversalPage("LinkDownload", "download", T("Añadir enlace HTTPS", "Add HTTPS link"), GameCaption(game));
         _back = returnToResources;
-        AddHeading(T("Añadir enlace HTTPS", "Add HTTPS link"));
         var types = ResourceKinds.Where(kind => active.Settings.Resources.Allows(active.Settings.Interfaces, kind)).ToArray();
+        PageSection(page, page.Side, T("Enlace directo", "Direct link"));
+        PageNote(page.Side, "LinkDownloadHelp", T("Pega el enlace HTTPS del archivo (no el de una página web) y su nombre con la extensión, por ejemplo portada.png. La descarga aparece en Descargas.",
+            "Paste the HTTPS link of the file (not of a web page) and its name with the extension, for example cover.png. The download appears in Downloads."));
         if (types.Length == 0)
         {
-            _content.AddChild(new Label { Text = T("Activa algún tipo de recurso en el perfil.", "Enable at least one resource type in the profile.") });
-            AddButton(T("Volver", "Back"), returnToResources).GrabFocus();
+            PageNote(page.Main, "LinkDownloadStatus", T("Activa algún tipo de recurso en el perfil.", "Enable at least one resource type in the profile."));
+            PageButton(page, page.Actions, "LinkDownloadBack", "back", T("Volver", "Back"), returnToResources).GrabFocus();
             return;
         }
 
-        var kindPicker = AddOptions(T("Tipo", "Type"), types.Select(ResourceName).ToArray());
-        var url = AddTextField(T("Enlace directo al archivo", "Direct file URL"));
-        var name = AddTextField(T("Nombre con extensión", "File name with extension"), maxLength: 255);
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(status);
-        AddButton(T("Añadir a la cola", "Add to queue"), () => Queue(false));
-        AddButton(T("Descargar ahora", "Download now"), () => Queue(true));
-        AddButton(T("Volver", "Back"), returnToResources);
+        var kindPicker = PagePicker(page, page.Main, "LinkDownloadKind", T("Tipo", "Type"), types.Select(ResourceName));
+        var url = PageFormField(page, page.Main, "LinkDownloadUrl", T("Enlace directo al archivo", "Direct file URL"), "https://");
+        var name = PageFormField(page, page.Main, "LinkDownloadName", T("Nombre con extensión", "File name with extension"), maxLength: 255);
+        var status = PageNote(page.Main, "LinkDownloadStatus");
+        PageButton(page, page.Actions, "LinkDownloadQueue", "plus", T("Añadir a la cola", "Add to queue"), () => Queue(false), primary: true);
+        PageButton(page, page.Actions, "LinkDownloadNow", "download", T("Descargar ahora", "Download now"), () => Queue(true));
+        PageButton(page, page.Actions, "LinkDownloadBack", "back", T("Volver", "Back"), returnToResources);
         kindPicker.GrabFocus();
 
         void Queue(bool immediate)

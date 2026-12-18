@@ -1004,6 +1004,13 @@ public partial class ProfilesScreen
                     // 9. A page of the library: where a game comes from.
                     ShowImportMenu(() => ShowLibrary(profile));
                     await Shot("import", 0.8);
+                    // 10. The game's resources, and adding a local file and an HTTPS link to them.
+                    ShowResources(profile, game, () => ShowLibrary(profile));
+                    await Shot("resources", 0.8);
+                    ShowResourceImport(game, () => ShowLibrary(profile));
+                    await Shot("resource-file", 0.8);
+                    ShowLinkDownload(profile, game, () => ShowLibrary(profile));
+                    await Shot("resource-link", 0.8);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;

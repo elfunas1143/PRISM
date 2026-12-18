@@ -155,25 +155,45 @@ public partial class ProfilesScreen
         }
     }
 
+    /// <summary>A picker of a library page with its caption above (the type of a resource).</summary>
+    private OptionButton PagePicker(UniversalPage page, Container parent, string name, string caption, IEnumerable<string> values)
+    {
+        parent.AddChild(new Label { Text = caption, ThemeTypeVariation = "UniversalCaption" });
+        var picker = new OptionButton
+        {
+            Name = name, AccessibilityName = caption, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, page.Px(42))
+        };
+        foreach (string value in values)
+            picker.AddItem(value);
+        parent.AddChild(picker);
+        return picker;
+    }
+
+    /// <summary>
+    /// A local file as a resource of the game, in a page of the game library (2026-12-18): the type, the file with
+    /// «Explorar…», a note on what it replaces, and Save. The card on the right says where the game is.
+    /// </summary>
     private void ShowResourceImport(GameEntry game, Action returnToResources)
     {
-        ClearScreen();
+        var page = BeginUniversalPage("ResourceImport", "image", T("Añadir recurso local", "Add local resource"), GameCaption(game));
         _back = returnToResources;
-        AddHeading(T("Añadir recurso local", "Add local resource"));
-        var kind = AddOptions(T("Tipo", "Type"), ResourceKinds.Select(ResourceName).ToArray());
-        var location = AddTextField(T("Archivo", "File"));
-        var browse = AddButton(T("Explorar…", "Browse…"), () => SelectPath(location, GameSource.Rom, false));
-        var status = new Label
-        {
-            Text = T("Un recurso nuevo del mismo tipo reemplaza al anterior, salvo capturas y discos.",
-                     "A new resource replaces the previous item of that type, except screenshots and discs."),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        };
-        _content.AddChild(status);
-        var submit = new Button { Text = T("Guardar recurso", "Save resource") };
-        _content.AddChild(submit);
-        var back = AddButton(T("Volver", "Back"), returnToResources);
-        submit.Pressed += async () =>
+        var kind = PagePicker(page, page.Main, "ResourceImportKind", T("Tipo", "Type"), ResourceKinds.Select(ResourceName));
+        page.Main.AddChild(new Label { Text = T("Archivo", "File"), ThemeTypeVariation = "UniversalCaption" });
+        var fileRow = new HBoxContainer();
+        fileRow.AddThemeConstantOverride("separation", page.Px(10));
+        page.Main.AddChild(fileRow);
+        var fieldBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        fileRow.AddChild(fieldBox);
+        var location = PageField(page, fieldBox, "ResourceImportFile", T("Ruta del archivo", "File path"), icon: null);
+        var browse = PageButton(page, fileRow, "ResourceImportBrowse", "folder", T("Explorar…", "Browse…"), () => { });
+        browse.Pressed += () => SelectPath(location, GameSource.Rom, false);
+        var status = PageNote(page.Main, "ResourceImportStatus", T("Un recurso nuevo del mismo tipo reemplaza al anterior, salvo capturas y discos.",
+            "A new resource replaces the previous item of that type, except screenshots and discs."));
+        PageSection(page, page.Side, T("Recursos del juego", "Game resources"));
+        PageNote(page.Side, "ResourceImportHelp", T("Portadas, logotipos, fondos, discos, manuales y más. El archivo se copia en los datos de PRISM; el original no se toca.",
+            "Covers, logos, backgrounds, discs, manuals and more. The file is copied into PRISM's data; the original is not touched."));
+        Button submit = null!, back = null!;
+        submit = PageButton(page, page.Actions, "ResourceImportSave", "check", T("Guardar recurso", "Save resource"), async () =>
         {
             string file = location.Text.Trim();
             ResourceKind selected = ResourceKinds[kind.Selected];
@@ -193,7 +213,8 @@ public partial class ProfilesScreen
                 submit.Disabled = back.Disabled = browse.Disabled = false;
                 _back = returnToResources;
             }
-        };
+        }, primary: true);
+        back = PageButton(page, page.Actions, "ResourceImportBack", "back", T("Volver", "Back"), returnToResources);
         kind.GrabFocus();
     }
 
