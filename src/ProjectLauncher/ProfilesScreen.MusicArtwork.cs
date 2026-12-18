@@ -40,6 +40,23 @@ public partial class ProfilesScreen
                     taken.Add(kept);
                 continue;
             }
+            // The record: cut out of the photos of the vinyl editions, applied only with high confidence.
+            if (art == MusicArt.Vinyl)
+            {
+                try
+                {
+                    var (line, applied) = await CompleteVinylArt(album, before, cancellation);
+                    lines.Add(line);
+                    changedAny |= applied;
+                }
+                catch (Exception error) when (error is HttpRequestException or IOException or UnauthorizedAccessException or InvalidDataException
+                    or Microsoft.Data.Sqlite.SqliteException || error is OperationCanceledException && !cancellation.IsCancellationRequested)
+                {
+                    GD.PushWarning($"Album art: the record search failed ({error.GetType().Name}).");
+                    lines.Add(T($"{part}: los proveedores no respondieron; se podrá reintentar.", $"{part}: the providers did not answer; it can be retried."));
+                }
+                continue;
+            }
             MusicArtChoice choice;
             try
             {
@@ -117,6 +134,21 @@ public partial class ProfilesScreen
             PlayingAlbumChanged(albumId);
         GD.Print($"Album art: automatic search for album {albumId} ({string.Join(", ", parts)}) done.");
         return string.Join(" ", lines);
+    }
+
+    /// <summary>The description and original kept with an applied record go when the record changes or is removed.</summary>
+    private void ForgetVinylArchive(long albumId)
+    {
+        try
+        {
+            string folder = VinylArchive.Folder(_dataDirectory, albumId);
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, recursive: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Album art: the record's description could not be removed ({error.GetType().Name}).");
+        }
     }
 
     private string PartName(MusicArt art) => art switch

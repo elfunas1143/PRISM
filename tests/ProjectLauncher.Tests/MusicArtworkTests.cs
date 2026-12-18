@@ -422,7 +422,7 @@ public sealed class MusicArtworkTests : IDisposable
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "order.sqlite"));
         Assert.Equal(["discogs", "musicbrainz", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"], database.Providers.MusicOrder(MusicArt.Cover).Select(item => item.Id));
         Assert.Equal(["discogs", "musicbrainz", "theaudiodb", "bing"], database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
-        Assert.Equal(["discogs", "musicbrainz", "bing"], database.Providers.MusicOrder(MusicArt.Vinyl).Select(item => item.Id));
+        Assert.Equal(["discogs", "musicbrainz", "brave", "bing"], database.Providers.MusicOrder(MusicArt.Vinyl).Select(item => item.Id));
         database.Providers.SaveMusicOrder(MusicArt.Back, ["theaudiodb", "musicbrainz"]);
         Assert.Equal(["theaudiodb", "musicbrainz", "discogs", "bing"], database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
         // A provider that does not offer the part cannot be put in its order.

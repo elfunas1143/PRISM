@@ -22,6 +22,27 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Cajas
 - Las portadas de SteamGridDB de 600 × 900 ya no se recortan en la caja de DVD: la caja se estrecha un poco para que la portada quepa entera.
 
+### Arte del vinilo
+- La pestaña «Arte del vinilo» busca fotos del disco en muchas más fuentes:
+  - Más ediciones de Discogs (antes solo tres).
+  - Todas las fotos de MusicBrainz y Cover Art Archive, no solo las marcadas como disco.
+  - Tiendas de videojuegos y bandas sonoras (iam8bit, Mondo, Fangamer, Laced Records, Materia, Black Screen Records, Data Discs, Ship to Shore, Limited Run Games).
+  - Bandcamp, VGMdb y tiendas de música (Light in the Attic, Vinyl Me, Please, Rough Trade, Turntable Lab).
+  - Las tiendas oficiales del artista y del sello, y búsqueda general con Brave Search.
+- Ya no hace falta que la foto muestre el disco solo: PRISM encuentra el vinilo en fotos de producto o promocionales, aunque esté junto a la funda, sobre una mesa o inclinado. Lo recorta, lo endereza y le quita el fondo.
+- Si una foto tiene varios discos, cada uno aparece por separado.
+- Los CD, DVD, Blu-ray y las etiquetas sueltas ya no aparecen como vinilos.
+- Cada disco muestra su confianza, el proveedor, la edición y la resolución. Puedes compararlo con la foto original, abrir la página de donde viene o volver a procesarlo antes de usarlo.
+- Los resultados aparecen conforme se encuentran y la búsqueda se puede cancelar. «Búsqueda ampliada» y «Búsqueda profunda» buscan en más ediciones, tiendas e idiomas.
+- «Completar el álbum» solo pone un disco cuando está muy seguro de que es un vinilo del álbum, y nunca cambia uno que hayas elegido tú.
+- En Ajustes › Proveedores de imágenes, la nueva sección «Búsqueda de vinilos» permite:
+  - Activar, desactivar y ordenar cada fuente (también arrastrándola).
+  - Ver si cada fuente funcionó en la última búsqueda.
+  - Poner límites a las consultas de Brave Search por álbum y al mes.
+  - Añadir tiendas propias.
+- La clave de Brave Search se pone y se comprueba en la lista de proveedores. Sin ella, Discogs y MusicBrainz siguen funcionando.
+- Bing Imágenes empieza desactivado en la búsqueda de vinilos: lee la página de resultados de Bing, algo que sus condiciones no permiten. Puedes volver a activarlo en Ajustes; en el resto de imágenes no cambia nada.
+
 ### Música
 - Las portadas de los álbumes en el mueble de vinilos del Librero y en la inspección de vinilos se ven nítidas: antes se mostraba una copia reducida y pixelada.
 

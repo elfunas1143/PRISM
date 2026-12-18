@@ -454,11 +454,16 @@ public partial class ProfilesScreen
                     // Chosen here by the user: the automatic search keeps it.
                     try { _database.Music.SetArt(album.Id, art, file, new MusicArtOrigin(true, origin?.Provider, origin?.Image, origin?.Label)); }
                     finally { File.Delete(file); }
+                    // A record of another origin: the description of the previous one no longer applies.
+                    if (art == MusicArt.Vinyl)
+                        ForgetVinylArchive(album.Id);
                     PlayingAlbumChanged(album.Id);
                 },
                 () =>
                 {
                     _database.Music.SetArt(album.Id, art, null);
+                    if (art == MusicArt.Vinyl)
+                        ForgetVinylArchive(album.Id);
                     PlayingAlbumChanged(album.Id);
                 }, () => _database.Music.ArtOrigin(album.Id, art) is { Provider: { } provider } known
                     ? new ResourceOrigin(provider, known.Image ?? "", known.Label ?? "") : null)
@@ -502,7 +507,7 @@ public partial class ProfilesScreen
                 bool has = target.HasCurrent();
                 var origin = target.Origin();
                 string size = texture is null ? "" : $"{texture.GetWidth()} × {texture.GetHeight()}";
-                string provider = origin is null ? "" : ArtworkProviders.Find(origin.Provider)?.Name ?? origin.Provider;
+                string provider = origin is null ? "" : ArtworkProviders.Find(origin.Provider)?.Name ?? VinylSources.Find(origin.Provider)?.Name ?? origin.Provider;
                 caption.Text = !has ? T("Sin imagen", "No image") : origin is { Label.Length: > 0 } ? origin.Label : T("Imagen propia", "Your own image");
                 string where = origin is null ? size : T($"{size} de {provider}", $"{size} from {provider}");
                 info.Text = target.Note ?? (has && target.IsAutomatic?.Invoke() == true
@@ -665,14 +670,16 @@ public partial class ProfilesScreen
                     : "",
                 13, ManagerMuted, name: "ResourceStatus");
             right.AddChild(status);
-            // A game's music is searched on YouTube instead of among images (its panel is added once the tab is built).
-            if (music && album is null)
+            // A game's music is searched on YouTube instead of among images (its panel is added once the tab is built), and
+            // an album's record has a search of its own that cuts the record out of photos.
+            bool recordSearch = album is not null && target.Request.Music == MusicArt.Vinyl;
+            if (music && album is null || recordSearch)
                 filters.Visible = false;
 
             var resultsScroll = new ScrollContainer { Name = "ResourceResultsScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 CustomMinimumSize = new Vector2(0, ScaledWidth(120)), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
             right.AddChild(resultsScroll);
-            resultsScroll.Visible = !(music && album is null);
+            resultsScroll.Visible = !(music && album is null) && !recordSearch;
             int cell = target.Aspect < 0.4f ? ScaledWidth(150) : target.Round || target.Aspect <= 1.2f ? ScaledWidth(250) : ScaledWidth(330);
             // The picture fits the card: as wide as the card for landscape shapes, as tall as allowed for portrait ones.
             int inner = cell - 20;
@@ -793,7 +800,7 @@ public partial class ProfilesScreen
             {
                 preview.Visible = false;
                 resultsScroll.Visible = true;
-                filters.Visible = true;
+                filters.Visible = !recordSearch;
                 pending = null;
                 chosen = null;
                 back = null;
@@ -1279,6 +1286,20 @@ public partial class ProfilesScreen
 
             if (music && album is null)
                 BuildThemeMusicPanel(dialog, right, status, game, store => Apply(store));
+            if (recordSearch)
+            {
+                status.Text = "";
+                BuildVinylSearchPanel(dialog, right, status, album!, target.Current, candidate => Apply(() =>
+                {
+                    // The processed record (square, transparent around it) is what the album wears; its description and,
+                    // when the provider allows it, the original photo are kept beside it.
+                    string label = string.Join(" · ", new[] { candidate.Origin.Edition, ConfidenceName(candidate.Evaluation.Confidence) }.Where(text => text.Length > 0));
+                    using (var input = new MemoryStream(candidate.ProcessedPng))
+                        target.Store($"vinyl-{candidate.Key}.png", input, null, new ResourceOrigin(candidate.Origin.SourceId, candidate.Origin.Image.Image.AbsoluteUri, label));
+                    VinylArchive.Save(_dataDirectory, album!.Id, candidate, manual: true);
+                    GD.Print($"Vinyl search: a {candidate.Evaluation.Confidence} record from {candidate.Origin.SourceId} applied to album {album.Id}.");
+                }), action => back = action);
+            }
 
             void Apply(Action store)
             {
@@ -1349,7 +1370,7 @@ public partial class ProfilesScreen
             // The versions appear at once: the search starts by itself (once per tab in this visit).
             if (found.TryGetValue(key, out var earlier))
                 Show(earlier, false);
-            else if (usable.Length > 0 && !music)
+            else if (usable.Length > 0 && !music && !recordSearch)
                 Callable.From(() =>
                 {
                     if (IsInstanceValid(results))
@@ -2164,8 +2185,10 @@ public partial class ProfilesScreen
                             test.Disabled = true;
                             state.Text = T("Comprobando…", "Checking…");
                             string typed = keys.TryGetValue(provider.Id, out var key) ? key.Field.Text.Trim() : "";
+                            // The check asks for a part the provider offers (Brave only searches records).
+                            var checkPart = AlbumParts.First(art => provider.Supports(ArtworkRequest.ForAlbum(art)));
                             var result = await ArtworkProviders.SearchAsync(DownloadClient, [provider], new ArtworkQuery("Abbey Road", Artist: "The Beatles"),
-                                ArtworkRequest.ForAlbum(MusicArt.Cover), id => typed.Length > 0 ? typed : _database.Credentials.Get(id));
+                                ArtworkRequest.ForAlbum(checkPart), id => typed.Length > 0 ? typed : _database.Credentials.Get(id));
                             if (!IsInstanceValid(state))
                                 return;
                             test.Disabled = false;
@@ -2208,7 +2231,8 @@ public partial class ProfilesScreen
         });
         var musicOrders = AlbumParts.ToDictionary(art => art, art => _database.Providers.MusicOrder(art, enabledOnly: false).Select(item => item.Id).ToList());
         var musicPart = new OptionButton { Name = "ProviderMusicPart" };
-        foreach (var art in AlbumParts)
+        // The record has a search of its own, below.
+        foreach (var art in AlbumParts.Where(art => art != MusicArt.Vinyl))
             musicPart.AddItem(PartName(art), (int)art);
         body.AddChild(musicPart);
         var musicList = new VBoxContainer { Name = "ProviderMusicList" };
@@ -2238,6 +2262,7 @@ public partial class ProfilesScreen
         }
         musicPart.ItemSelected += _ => RenderMusic();
         RenderMusic();
+        var vinylSettings = BuildVinylSearchSettings(body);
 
         // The automatic search over the whole music library: only empty parts, or parts it set itself.
         var libraryRow = new HBoxContainer { Name = "ProviderMusicLibraryRow" };
@@ -2293,6 +2318,7 @@ public partial class ProfilesScreen
                 _database.Providers.Save([.. order.Select(item => (item.Provider.Id, item.Enabled))]);
                 foreach (var (art, ids) in musicOrders)
                     _database.Providers.SaveMusicOrder(art, ids);
+                _database.VinylSearch.Save(vinylSettings());
                 foreach (var (id, (field, clear)) in keys)
                 {
                     if (clear.ButtonPressed)

@@ -463,7 +463,9 @@ internal sealed class MusicBrainzProvider : IArtworkProvider
                 {
                     MusicArt.Cover => front,
                     MusicArt.Back => back && !front,
-                    _ => types.Contains("Medium") && !front && !back && release?.Format == MusicFormat.Vinyl
+                    // The record: «Medium» first, but a photo filed as «Other» or unclassified may show it too (to review).
+                    _ => (types.Contains("Medium") || types.Contains("Other") || types.Contains("Raw/Unedited") || types.Count == 0) && !front && !back
+                        && release?.Format == MusicFormat.Vinyl
                 };
                 if (!matches)
                     continue;
@@ -474,7 +476,7 @@ internal sealed class MusicBrainzProvider : IArtworkProvider
                     continue;
                 string comment = ArtworkProviders.Text(image, "comment");
                 // A photo with its case, sticker or shrink wrap, or an unedited scan, is for the user to judge.
-                bool doubtful = Doubtful.Any(types.Contains) || types.Count > 2
+                bool doubtful = Doubtful.Any(types.Contains) || types.Count > 2 || part == MusicArt.Vinyl && !types.Contains("Medium")
                     || System.Text.RegularExpressions.Regex.IsMatch(comment, @"\b(case|jewel|shrink|sticker|hype|obi|photo)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 found.Add(new ArtworkCandidate(Id, release?.Title ?? group.Title, thumb, full, 0, 0,
                     "Cover Art Archive: derechos de sus titulares · rights of their owners", new Uri($"https://musicbrainz.org/{scope}/{id}"))
@@ -540,7 +542,8 @@ internal sealed class DiscogsProvider : IArtworkProvider
             return new MusicReply(true, candidates);
         }
         // The other photos of the best editions; for the record, of vinyl editions only.
-        foreach (var edition in ordered.Where(edition => art != MusicArt.Vinyl || edition.Format == MusicFormat.Vinyl).Take(3))
+        // Five editions (the record search of VinylArtworkSearch goes on to ten and twenty when it needs more).
+        foreach (var edition in ordered.Where(edition => art != MusicArt.Vinyl || edition.Format == MusicFormat.Vinyl).Take(5))
         {
             using var details = await ArtworkProviders.GetJsonAsync(client, $"https://api.discogs.com/releases/{edition.Id}", cancellation,
                 Authorize, gate: Gate).ConfigureAwait(false);
@@ -939,7 +942,7 @@ public static class MusicArtworkPriority
     public static IReadOnlyList<string> Default(MusicArt art) => art switch
     {
         MusicArt.Back => ["discogs", "musicbrainz", "theaudiodb", "bing"],
-        MusicArt.Vinyl => ["discogs", "musicbrainz", "bing"],
+        MusicArt.Vinyl => ["discogs", "musicbrainz", "brave", "bing"],
         _ => ["discogs", "musicbrainz", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"]
     };
 

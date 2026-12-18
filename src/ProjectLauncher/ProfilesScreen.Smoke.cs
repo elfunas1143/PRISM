@@ -2855,22 +2855,39 @@ public partial class ProfilesScreen
                     && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderMusicLibrary"),
                     "the album art providers show their parts, state, check, order and the ones not integrated");
                 var musicPart = InWindow<OptionButton>(providers, "ProviderMusicPart");
-                musicPart.Select(2);
-                musicPart.EmitSignal(OptionButton.SignalName.ItemSelected, 2);
+                // 2026-12-18: the record has a search of its own (sources, depth, Brave's budget), not a provider order.
+                Require(musicPart.ItemCount == 2, "the album art order lists the front and the back; the record has its own search");
+                musicPart.Select(1);
+                musicPart.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
                 await Frame();
                 Require(FindChildrenIn<HBoxContainer>(providers).Where(row => row.Name.ToString().StartsWith("ProviderMusic", StringComparison.Ordinal)
                     && !row.Name.ToString().StartsWith("ProviderMusicLibrary", StringComparison.Ordinal)).Select(row => row.Name.ToString()).SequenceEqual(
-                    ["ProviderMusicdiscogs", "ProviderMusicmusicbrainz", "ProviderMusicbing"]), "the record's order lists only the providers that offer it");
+                    ["ProviderMusicdiscogs", "ProviderMusicmusicbrainz", "ProviderMusictheaudiodb", "ProviderMusicbing"]), "the back's order lists only the providers that offer it");
                 InWindow<Button>(providers, "ProviderMusicDowndiscogs").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                // The record search: its sources in their default order (Bing off), moved with ▲ ▼, Brave's key and limits.
+                var vinylRows = FindChildrenIn<VinylSourceRow>(providers).Select(row => row.SourceId).ToArray();
+                Require(vinylRows.SequenceEqual(VinylSources.All.Select(source => source.Id))
+                    && !InWindow<CheckBox>(providers, "VinylSourceEnabledbing").ButtonPressed && InWindow<CheckBox>(providers, "VinylSourceEnablediam8bit").ButtonPressed
+                    && InWindow<LineEdit>(providers, "ProviderKeybrave").Secret && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderTestbrave")
+                    && FindChildrenIn<SpinBox>(providers).Any(spin => spin.Name == "VinylBraveMonthly") && InWindow<OptionButton>(providers, "VinylLevel").Selected == 0,
+                    $"the record search lists its sources in order with Bing off, Brave's key, check and limits ({string.Join(",", vinylRows)})");
+                InWindow<Button>(providers, "VinylSourceUpmusicbrainz").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                InWindow<CheckBox>(providers, "VinylSourceEnabledroughtrade").ButtonPressed = false;
                 await Frame();
                 InWindow<Button>(providers, "ProviderDownmusicbrainz").EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
                 InWindow<Button>(providers, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
                 await Until(() => !IsInstanceValid(providers) || !providers.Visible, "saving the providers closes their window");
                 string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
-                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,bing,archive", $"the providers keep the new order ({order})");
-                string recordOrder = string.Join(",", _database.Providers.MusicOrder(MusicArt.Vinyl).Select(item => item.Id));
-                Require(recordOrder == "musicbrainz,discogs,bing", $"the record keeps its own order ({recordOrder})");
+                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,brave,bing,archive", $"the providers keep the new order ({order})");
+                string backOrder = string.Join(",", _database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
+                Require(backOrder == "musicbrainz,discogs,theaudiodb,bing", $"the back keeps its own order ({backOrder})");
+                var vinylSaved = _database.VinylSearch.Settings();
+                Require(vinylSaved.Sources[0].Id == "musicbrainz" && vinylSaved.Sources[1].Id == "discogs"
+                    && !vinylSaved.Sources.Single(item => item.Id == "roughtrade").Enabled, "the record search keeps its new order and switches");
+                _database.VinylSearch.Save(new VinylSearchSettings());
                 _database.Providers.Save([]);
                 foreach (var art in new[] { MusicArt.Cover, MusicArt.Back, MusicArt.Vinyl })
                     _database.Providers.SaveMusicOrder(art, []);
@@ -5447,21 +5464,40 @@ public partial class ProfilesScreen
                 && !FindChildrenIn<Button>(albumImages).Any(tab => tab.Name == "ResourceTabAlbumCd")
                 && FindChildrenIn<Label>(albumImages).Any(label => label.Name == "ResourceTitle" && label.Text == lights.Title),
                 "the record's options open the front cover, back cover and vinyl artwork");
-            ArtworkRequest? recordRequest = null;
-            ArtworkQuery? recordQuery = null;
-            _artworkSearchOverride = (query, request) =>
+            // 2026-12-18: the vinyl art tab searches photos of the record and cuts the record out of them; here the search
+            // answers with a drawn photo (it never reaches a provider).
+            var recordCandidates = SmokeRecordCandidates();
+            var recordSearches = new List<(VinylAlbum Album, VinylSearchLevel Level)>();
+            _vinylSearchOverride = (wanted, level, _) =>
             {
-                recordQuery = query;
-                recordRequest = request;
-                return new ArtworkSearchResult([], []);
+                recordSearches.Add((wanted, level));
+                return Task.FromResult(recordCandidates);
             };
             try
             {
                 InWindow<Button>(albumImages, "ResourceTabAlbumVinyl").EmitSignal(BaseButton.SignalName.Pressed);
-                InWindow<Button>(albumImages, "ResourceSearch").EmitSignal(BaseButton.SignalName.Pressed);
-                Require(recordRequest?.Music == MusicArt.Vinyl && recordQuery?.Title == lights.Title
-                    && recordQuery.Artist == lights.Artist && recordQuery.Part == "vinyl record disc",
-                    "the vinyl art tab looks for the record itself with the album title and artist");
+                await Until(() => FindChildrenIn<Button>(albumImages).Any(button => button.Name == "VinylResult0"), "the vinyl art tab searches by itself and shows the records found");
+                Require(recordSearches.Count == 1 && recordSearches[0].Album.Title == lights.Title && recordSearches[0].Album.Artist == lights.Artist
+                    && recordSearches[0].Level == VinylSearchLevel.Quick && !InWindow<Control>(albumImages, "ResourceResultsScroll").Visible,
+                    "the vinyl art tab looks for the record itself with the album title and artist, at the quick level");
+                var recordCard = InWindow<Button>(albumImages, "VinylResult0");
+                Require(recordCard.AccessibilityName.StartsWith(T("Alta confianza", "High confidence")) && recordCard.AccessibilityName.Contains("MusicBrainz")
+                    && FindChildrenIn<Button>(albumImages).Count(button => button.Name.ToString().StartsWith("VinylResult", StringComparison.Ordinal)
+                        && button.Name.ToString()[11..].All(char.IsDigit)) == 1,
+                    $"each record shows its confidence and provider; the CD in the photo is left out ({recordCard.AccessibilityName})");
+                recordCard.EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                Require(InWindow<Control>(albumImages, "VinylPreview").Visible && !InWindow<Button>(albumImages, "VinylUse").Disabled
+                    && InWindow<Control>(albumImages, "VinylCompareCurrent").IsVisibleInTree() && InWindow<Control>(albumImages, "VinylCompareProcessed").IsVisibleInTree(),
+                    "a record opens beside the one in use, ready to use");
+                InWindow<Button>(albumImages, "VinylViewCompare").EmitSignal(BaseButton.SignalName.Pressed);
+                Require(InWindow<Control>(albumImages, "VinylCompareOriginal").IsVisibleInTree() && InWindow<Control>(albumImages, "VinylCompareProcessed").IsVisibleInTree()
+                    && !InWindow<Control>(albumImages, "VinylCompareCurrent").IsVisibleInTree(), "the original photo and the processed record can be compared");
+                await Tap((JoyButton)_controls.Back);
+                Require(!InWindow<Control>(albumImages, "VinylPreview").Visible && albumImages.Visible, "Back returns from the preview to the records");
+                InWindow<Button>(albumImages, "VinylDeep").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => recordSearches.Count == 2, "the deep search can be started by hand");
+                Require(recordSearches[1].Level == VinylSearchLevel.Deep, "the deep search runs at the deep level");
                 // User's instruction (2026-12-13): the back cover tab also offers the fronts, after the backs.
                 _artworkSearchOverride = (query, request) => new ArtworkSearchResult(
                 [
@@ -5501,7 +5537,9 @@ public partial class ProfilesScreen
                 autoPart.EmitSignal(BaseButton.SignalName.Pressed);
                 await Until(() => _database.Music.ArtOrigin(lights.Id, MusicArt.Vinyl) is { Manual: false, Provider: "musicbrainz" },
                     "the automatic choice applies the vinyl edition's record and remembers it as automatic");
-                Require(InWindow<Label>(albumImages, "ResourceStatus").Text.Contains(T("Vinilo", "Vinyl")), "the automatic search says what it applied");
+                Require(InWindow<Label>(albumImages, "ResourceStatus").Text.Contains(PartName(MusicArt.Vinyl)), "the automatic search says what it applied");
+                Require(VinylArchive.Load(_dataDirectory, lights.Id) is { Manual: false, Provider: "musicbrainz" },
+                    "the applied record keeps where it came from and how it was processed");
                 _database.Music.SetArt(lights.Id, MusicArt.Cover, recordPicture);
                 InWindow<Button>(albumImages, "ResourceAutoAlbum").EmitSignal(BaseButton.SignalName.Pressed);
                 await Until(() => InWindow<Label>(albumImages, "ResourceStatus").Text.Contains(T("se conserva tu elección", "your choice is kept")),
@@ -5512,6 +5550,7 @@ public partial class ProfilesScreen
             {
                 _musicAutoOverride = null;
                 _artworkFetchOverride = null;
+                _vinylSearchOverride = null;
                 foreach (var (art, media) in new[] { (MusicArt.Cover, lightsBefore.Cover), (MusicArt.Back, lightsBefore.Back), (MusicArt.Vinyl, lightsBefore.Vinyl) })
                 {
                     string? path = media is null ? null : _database.GridMedia.PathOf(media);
@@ -8486,5 +8525,40 @@ public partial class ProfilesScreen
             progress?.Report(1);
             return new VideoStreams(target + ".video.avi", target + ".audio.wav", Math.Min(maxHeight, 480));
         }
+    }
+    /// <summary>
+    /// What the record search answers in the regression: a drawn photo of a black record on white (free of any rights),
+    /// cut out by the real detection, and the same disc as a CD, which is never shown among the records.
+    /// </summary>
+    private static IReadOnlyList<VinylCandidate> SmokeRecordCandidates()
+    {
+        var photo = new RgbaImage(1000, 1000);
+        for (int y = 0; y < 1000; y++)
+            for (int x = 0; x < 1000; x++)
+            {
+                float radius = MathF.Sqrt((x - 500) * (x - 500) + (y - 500) * (y - 500));
+                if (radius > 470 || radius < 12)
+                    photo.Set(x, y, 245, 245, 242);
+                else if (radius < 155)
+                    photo.Set(x, y, 235, 200, 64);
+                else
+                {
+                    byte groove = (byte)(16 + 6 * MathF.Sin(radius * 2.8f));
+                    photo.Set(x, y, groove, groove, (byte)(groove + 2));
+                }
+            }
+        byte[] png = PngCodec.Encode(photo);
+        var hints = new DiscHints(MusicFormat.Vinyl, "Vinyl, LP, Album", 100);
+        var origin = new VinylImageRef("musicbrainz", "MusicBrainz · Cover Art Archive", new ArtworkCandidate("musicbrainz", "Smoke record",
+            new Uri("https://coverartarchive.org/release/smoke/1-500.jpg"), new Uri("https://coverartarchive.org/release/smoke/1.jpg"), 1000, 1000,
+            "Cover Art Archive", new Uri("https://musicbrainz.org/release/smoke")), hints, Web: false) { Edition = "1983 · GB", KeepOriginal = true };
+        var analysis = DiscDetector.Analyse(photo, hints);
+        var found = VinylArtworkSearch.CandidatesOf(origin, analysis, png, ".png", ImageFingerprint.Exact(png)).ToList();
+        if (found.FirstOrDefault() is { } record)
+        {
+            var cd = record.Disc with { Kind = DiscKind.Cd };
+            found.Add(record with { Key = record.Key + "-cd", Extracted = record.Extracted with { Disc = cd }, Evaluation = DiscEvaluator.Evaluate(cd, 100, true) });
+        }
+        return found;
     }
 }

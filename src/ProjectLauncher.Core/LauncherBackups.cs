@@ -110,6 +110,8 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM shelf_logos;
             DELETE FROM artwork_providers;
             DELETE FROM music_artwork_priority;
+            DELETE FROM vinyl_search_settings;
+            DELETE FROM vinyl_search_usage;
             DELETE FROM game_display_platforms;
             DELETE FROM game_artwork_locks;
             DELETE FROM physical_preferences;

@@ -357,7 +357,9 @@ public sealed class ShelfTests : IDisposable
                 );
                 INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
                 DROP TABLE game_theme_streams;
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 5};
+                DROP TABLE vinyl_search_settings;
+                DROP TABLE vinyl_search_usage;
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 6};
                 """, connection);
             command.ExecuteNonQuery();
         }

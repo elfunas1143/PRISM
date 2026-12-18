@@ -132,8 +132,8 @@ public static class ArtworkProviders
     /// <summary>The integrated providers, in their default priority.</summary>
     public static IReadOnlyList<IArtworkProvider> All { get; } =
         [new LaunchBoxProvider(), new SteamGridDbProvider(), new CommonsProvider(), new MusicBrainzProvider(), new DiscogsProvider(),
-            new ITunesProvider(), new FanartTvProvider(), new TheAudioDbProvider(), new DeezerProvider(), new BingImagesProvider(),
-            new InternetArchiveManualProvider()];
+            new ITunesProvider(), new FanartTvProvider(), new TheAudioDbProvider(), new DeezerProvider(), new BraveImagesProvider(),
+            new BingImagesProvider(), new InternetArchiveManualProvider()];
 
     public static IArtworkProvider? Find(string id) => All.FirstOrDefault(provider => provider.Id == id);
 
@@ -145,9 +145,13 @@ public static class ArtworkProviders
             "No search API: its public database (Metadata.zip, about 110 MB, updated daily) is downloaded and searched on your computer, as other programs do. Images come from images.launchbox-app.com.",
             new Uri("https://gamesdb.launchbox-app.com")),
         new("bing", "Bing Imágenes", ProviderDecision.Integrated,
-            "Búsqueda web automática con el título, la plataforma y la parte buscada. Lee la página pública de resultados, contra las condiciones de Bing, por decisión expresa del usuario para su uso personal (D-R7-07); si Bing bloquea la búsqueda, se detiene sin reintentar.",
-            "Automatic web search with the title, platform and part. It reads the public results page, against Bing's terms, by the user's express decision for personal use (D-R7-07); if Bing blocks the search, it stops without retrying.",
+            "Búsqueda web automática con el título, la plataforma y la parte buscada. No usa una API: lee la página pública de resultados, contra las condiciones de Bing (su API oficial se retiró el 11 de agosto de 2025), por decisión expresa del usuario para su uso personal (D-R7-07); si Bing bloquea la búsqueda, se detiene sin reintentar. En la búsqueda de vinilos queda desactivado por defecto y lo sustituye Brave Search; puedes volver a activarlo allí.",
+            "Automatic web search with the title, platform and part. It uses no API: it reads the public results page, against Bing's terms (its official API was retired on 11 August 2025), by the user's express decision for personal use (D-R7-07); if Bing blocks the search, it stops without retrying. In the record search it is off by default and Brave Search replaces it; you can turn it back on there.",
             new Uri("https://www.bing.com/images")),
+        new("brave", "Brave Search", ProviderDecision.IntegratedWithCredential,
+            "API oficial de búsqueda de imágenes con tu clave personal (api-dashboard.search.brave.com). Solo para el vinilo: búsqueda general y búsquedas limitadas a tiendas especializadas. Respeta los límites de consultas por álbum y al mes que configures; sus resultados no se guardan en disco (sus condiciones solo permiten un almacenamiento temporal).",
+            "Official image search API with your personal key (api-dashboard.search.brave.com). For the record only: a general search and searches limited to specialised shops. It keeps the per-album and monthly limits you set; its results are not written to disk (its terms only allow transient storage).",
+            new Uri("https://brave.com/search/api/")),
         new("google", "Google Imágenes", ProviderDecision.Blocked,
             "Su API de búsqueda está cerrada a clientes nuevos y se apaga el 1 de enero de 2027, y la web solo responde a navegadores con JavaScript. Sustituida por Bing (decisión del usuario).",
             "Its search API is closed to new customers and shuts down on 1 January 2027, and the site only answers browsers with JavaScript. Replaced by Bing (the user's decision).",

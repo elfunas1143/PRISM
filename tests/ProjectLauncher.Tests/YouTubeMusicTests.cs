@@ -520,7 +520,7 @@ public sealed class YouTubeMusicTests : IDisposable
             connection.Open();
             using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 1);
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 2);
                 transaction.Commit();
             }
             using var rows = new Microsoft.Data.Sqlite.SqliteCommand("""

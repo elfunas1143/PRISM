@@ -877,6 +877,20 @@ public sealed class LauncherDatabase
         INSERT INTO physical_preferences_new(id, pc_format) SELECT id, pc_format FROM physical_preferences WHERE pc_format = 1;
         DROP TABLE physical_preferences;
         ALTER TABLE physical_preferences_new RENAME TO physical_preferences;
+        """,
+        // 2026-12-18: the record search (vinyl photos from catalogues, shops and the web): its settings as JSON, and the
+        // requests made each month to paid services (Brave), to keep the user's budget.
+        """
+        CREATE TABLE vinyl_search_settings (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            settings TEXT NOT NULL CHECK(length(settings) <= 65536)
+        );
+        CREATE TABLE vinyl_search_usage (
+            month TEXT NOT NULL CHECK(length(month) = 7),
+            provider TEXT NOT NULL CHECK(length(provider) BETWEEN 1 AND 40),
+            requests INTEGER NOT NULL CHECK(requests >= 0),
+            PRIMARY KEY(month, provider)
+        );
         """
     ];
 
@@ -919,6 +933,7 @@ public sealed class LauncherDatabase
         Xmb = new XmbStore(this);
         Providers = new ArtworkProviderSettings(this);
         Credentials = new ProviderCredentials(Path.GetDirectoryName(FilePath)!);
+        VinylSearch = new VinylSearchStore(this);
         LaunchBox = new LaunchBoxIndex(Path.GetDirectoryName(FilePath)!);
         Music = new MusicStore(this);
         Videos = new GameVideoStore(this);
@@ -949,6 +964,8 @@ public sealed class LauncherDatabase
     public ShelfStore Shelves { get; }
     /// <summary>The order and switch of the artwork providers (R7).</summary>
     public ArtworkProviderSettings Providers { get; }
+    /// <summary>The settings and monthly budget of the record search.</summary>
+    public VinylSearchStore VinylSearch { get; }
     /// <summary>The user's provider keys, encrypted with DPAPI outside the database (R7).</summary>
     public ProviderCredentials Credentials { get; }
 
