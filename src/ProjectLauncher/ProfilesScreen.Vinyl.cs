@@ -172,9 +172,15 @@ public partial class ProfilesScreen
     /// 2026-12-18): Confirm slides the record out of its sleeve and brings it to the centre while the sleeve leaves; Back
     /// puts it away, then closes.
     /// </summary>
-    private void ShowVinylInspection(LauncherProfile profile, MusicAlbum album, Control? opener)
+    /// <param name="siblings">The albums around this one where the inspection was opened, to go to the previous or next without closing.</param>
+    /// <param name="turntable">Opened from the Shelf's cabinet: Play puts the record on the turntable, which plays it.</param>
+    private void ShowVinylInspection(LauncherProfile profile, MusicAlbum album, Control? opener, IReadOnlyList<MusicAlbum>? siblings = null,
+        bool turntable = false) =>
+        ShowInspection(profile, VinylInspection(profile, album, siblings, turntable), opener);
+
+    private InspectionSubject VinylInspection(LauncherProfile profile, MusicAlbum album, IReadOnlyList<MusicAlbum>? siblings, bool onTurntable)
     {
-        var subject = new InspectionSubject("VinylInspection", album.Title, T($"Vinilo de {album.Title}", $"Record of {album.Title}"),
+        return new InspectionSubject("VinylInspection", album.Title, T($"Vinilo de {album.Title}", $"Record of {album.Title}"),
             turntable =>
             {
                 var vinyl = BuildVinyl(turntable, album, profile.Settings.Display.HighContrast);
@@ -187,15 +193,26 @@ public partial class ProfilesScreen
             _ => T($"Disco de vinilo de 12 pulgadas\nFunda de {SleeveSize * 100:0} × {SleeveSize * 100:0} mm · disco de {RecordRadius * 200:0} mm",
                 $"12-inch vinyl record\n{SleeveSize * 100:0} × {SleeveSize * 100:0} mm sleeve · {RecordRadius * 200:0} mm record"),
             T("Ficha del álbum", "Album record"), InfoText,
-            () => T("Sacar vinilo", "Take record out"), T("Reproducir álbum", "Play album"), (_, _) =>
+            () => T("Sacar vinilo", "Take record out"),
+            onTurntable ? T("Poner en la tornamesa", "Put on the turntable") : T("Reproducir álbum", "Play album"), (_, _, _) =>
             {
+                // On the Shelf the inspection closes and the turntable takes the record and plays it (instrucción del
+                // usuario, 2026-12-18); the album already on it keeps playing where it was.
+                if (onTurntable && _music.Album?.Id == album.Id)
+                {
+                    if (!_music.Playing)
+                        _music.Toggle();
+                    return true;
+                }
                 var tracks = _database.Music.Tracks(album.Id).Select(track => track.Id).ToArray();
                 if (tracks.Length > 0)
                     _music.Play(tracks);
+                return onTurntable && tracks.Length > 0;
             }, PlayNeedsMedium: false,
             "VinylColorButton", T("Cambiar color de vinilo", "Change record colour"), (button, _) => ShowVinylColor(album, button),
-            Open: true, SpineYaw: -90);
-        ShowInspection(profile, subject, opener);
+            Open: true, SpineYaw: -90, InsideTakesOut: true,
+            Neighbour: InspectionNeighbours(siblings, siblings?.ToList().FindIndex(item => item.Id == album.Id) ?? -1,
+                item => VinylInspection(profile, item, siblings, onTurntable)));
 
         string InfoText()
         {

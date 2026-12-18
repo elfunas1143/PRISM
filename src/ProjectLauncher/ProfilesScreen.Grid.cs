@@ -1194,8 +1194,13 @@ public partial class ProfilesScreen
 
         void Inspect()
         {
-            if (byId.TryGetValue(SelectedGame(), out var game))
-                ShowInspection(profile!, game, surface);
+            if (!byId.TryGetValue(SelectedGame(), out var game))
+                return;
+            // The previous and next games are those of the open folder, or of the grid in its order.
+            IReadOnlyList<GameEntry> around = surface.FolderExpanded ? expandedGames
+                : [.. Enumerable.Range(0, surface.TileCount).Select(slot => surface.GameAt(slot)).OfType<long>()
+                    .Select(id => byId.GetValueOrDefault(id)).OfType<GameEntry>()];
+            ShowInspection(profile!, game, surface, siblings: around);
         }
     }
 

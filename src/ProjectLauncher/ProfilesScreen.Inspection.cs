@@ -42,12 +42,29 @@ public partial class ProfilesScreen
     /// </summary>
     /// <param name="Open">Whether the media come out without opening anything first (a record slides out of its sleeve).</param>
     /// <param name="PlayNeedsMedium">Whether Play waits until the medium is out of the case.</param>
+    /// <param name="Play">Plays the subject from the surface, with the launch status and a refresh of the texts; true closes the inspection.</param>
+    /// <param name="InsideTakesOut">The fourth view is the medium itself (the record), taken out to look at it.</param>
+    /// <param name="Neighbour">The previous (−1) or next (+1) item of the collection the inspection was opened from, or null.</param>
     private sealed record InspectionSubject(string Name, string Title, string AccessibleName, Func<Node3D, PhysicalModel> Build,
         Func<PhysicalModel, string> Subtitle, string FormatHeading, Func<PhysicalModel, string> FormatText, string InfoHeading, Func<string> InfoText,
-        Func<string> TakeOutText, string PlayText, Action<Control, Label> Play, bool PlayNeedsMedium, string ExtraName, string ExtraText, Action<Button, Action> Extra,
-        GameEntry? Game = null, bool Open = false, float SpineYaw = 90);
+        Func<string> TakeOutText, string PlayText, Func<Control, Label, Action, bool> Play, bool PlayNeedsMedium, string ExtraName, string ExtraText,
+        Action<Button, Action> Extra, GameEntry? Game = null, bool Open = false, float SpineYaw = 90, bool InsideTakesOut = false,
+        Func<int, InspectionSubject?>? Neighbour = null);
 
-    private void ShowInspection(LauncherProfile profile, GameEntry game, Control? opener, Action? refreshStats = null, Action? closed = null)
+    /// <summary>
+    /// The neighbour of the item at <paramref name="index"/> in a collection, going round at the ends; null when the
+    /// collection has a single item or the item is not in it.
+    /// </summary>
+    private static Func<int, InspectionSubject?>? InspectionNeighbours<T>(IReadOnlyList<T>? items, int index, Func<T, InspectionSubject> subject) =>
+        items is null || items.Count < 2 || index < 0 ? null
+            : delta => subject(items[((index + delta) % items.Count + items.Count) % items.Count]);
+
+    /// <param name="siblings">The games around this one where the inspection was opened, to go to the previous or next without closing.</param>
+    private void ShowInspection(LauncherProfile profile, GameEntry game, Control? opener, Action? refreshStats = null, Action? closed = null,
+        IReadOnlyList<GameEntry>? siblings = null) =>
+        ShowInspection(profile, GameInspection(profile, game, refreshStats, siblings), opener, closed);
+
+    private InspectionSubject GameInspection(LauncherProfile profile, GameEntry game, Action? refreshStats, IReadOnlyList<GameEntry>? siblings)
     {
         var assignment = _database.PhysicalFormats.Assign(game);
         var details = _database.Metadata.GetDetails(game.Id);
@@ -61,13 +78,33 @@ public partial class ProfilesScreen
                 PhysicalMedia.Umd => T("Sacar UMD", "Take out UMD"),
                 _ => T("Sacar cartucho", "Take out cartridge")
             },
-            T("Jugar", "Play"), (surface, status) => PlayGame(profile, game, surface, status, refreshStats ?? (() => { })), PlayNeedsMedium: true,
-            "InspectionFormatButton", T("Formato físico", "Physical format"), ChooseFormat, Game: game);
-        ShowInspection(profile, subject, opener, closed);
+            T("Jugar", "Play"), (surface, status, refresh) =>
+            {
+                PlayGame(profile, game, surface, status, () =>
+                {
+                    refreshStats?.Invoke();
+                    refresh();
+                });
+                return false;
+            }, PlayNeedsMedium: true,
+            "InspectionFormatButton", T("Formato físico", "Physical format"), ChooseFormat, Game: game,
+            Neighbour: InspectionNeighbours(siblings, siblings?.ToList().FindIndex(item => item.Id == game.Id) ?? -1,
+                item => GameInspection(profile, item, refreshStats, siblings)));
+        return subject;
 
         string InspectionText()
         {
             var lines = new List<string>();
+            // The player's own sessions come first (instrucción del usuario, 2026-12-18).
+            var stats = _database.Sessions.Get(profile.Id, game.Id);
+            if (stats.Launches == 0)
+                lines.Add(InspectionLine(profile, T("Tus partidas", "Your sessions"), T("Aún no lo has jugado.", "Not played yet.")));
+            else
+            {
+                lines.Add(InspectionLine(profile, T("Tiempo jugado", "Time played"), FormatPlayTime(stats.Observed)));
+                lines.Add(InspectionLine(profile, T("Última partida", "Last session"), FormatDate(stats.LastLaunched!.Value)));
+                lines.Add(InspectionLine(profile, T("Partidas", "Sessions"), stats.Launches.ToString(System.Globalization.CultureInfo.CurrentCulture)));
+            }
             foreach (var (label, value) in new[]
             {
                 (T("Año", "Year"), details.ReleaseYear), (T("Desarrollador", "Developer"), details.Developer),
@@ -79,7 +116,7 @@ public partial class ProfilesScreen
                 if (value.Length > 0)
                     lines.Add(InspectionLine(profile, label, value));
             }
-            return lines.Count == 0 ? T("Sin metadatos guardados. El reverso queda vacío hasta que los confirmes en la ficha.",
+            return lines.Count == 1 ? lines[0] + "\n\n" + T("Sin metadatos guardados. El reverso queda vacío hasta que los confirmes en la ficha.",
                 "No saved metadata. The back stays empty until you confirm it in the details.") : string.Join("\n\n", lines);
         }
 
@@ -187,7 +224,8 @@ public partial class ProfilesScreen
         ? $"[b]{label}[/b]  {value.Replace("[", "[lb]")}"
         : $"[color=#8f9bab]{label}[/color]\n{value.Replace("[", "[lb]")}";
 
-    private void ShowInspection(LauncherProfile profile, InspectionSubject subject, Control? opener, Action? closed = null)
+    /// <param name="enter">−1 or +1 when it comes from the previous or next item: the new object slides in from that side.</param>
+    private void ShowInspection(LauncherProfile profile, InspectionSubject subject, Control? opener, Action? closed = null, int enter = 0)
     {
         CloseInspection();
         var previousBack = _back;
@@ -210,7 +248,7 @@ public partial class ProfilesScreen
         overlay.AddChild(stage);
         var backdrop = new UniversalBackdrop();
         stage.AddChild(backdrop);
-        backdrop.FadeTo(true, UniversalMotion.Scaled(UniversalMotion.WindowOpen, reduceMotion), contrast);
+        backdrop.FadeTo(true, enter != 0 ? 0 : UniversalMotion.Scaled(UniversalMotion.WindowOpen, reduceMotion), contrast);
 
         var surface = new SubViewportContainer
         {
@@ -231,7 +269,9 @@ public partial class ProfilesScreen
         // The camera looks slightly down on the object, so the floor and its reflection read; it stays on that line as it zooms.
         const float CameraTilt = 9;
         float lift = Mathf.Tan(Mathf.DegToRad(CameraTilt));
-        Vector3 Orbit(float z) => new(0, z * lift, z);
+        // Zooming with the wheel moves towards the cursor: the camera shifts sideways by pan as it comes closer.
+        var pan = Vector2.Zero;
+        Vector3 Orbit(float z) => new(pan.X, z * lift + pan.Y, z);
         var camera = new Camera3D { Name = "InspectionCamera", Fov = 30, Current = true, RotationDegrees = new Vector3(-CameraTilt, 0, 0) };
         scene.AddChild(camera);
         // A fixed studio light: a soft key with shadows, a fill from the other side and a rim from behind.
@@ -405,7 +445,10 @@ public partial class ProfilesScreen
         // The distance for the case in view: the case itself, or the jewel case once it is out of its long box.
         float caseRange = 3;
         Tween? motion = null;
-        Button openButton = null!, formatButton = null!, mediaButton = null!, playButton = null!, infoButton = null!, manualButton = null!;
+        // The turn a mouse drag leaves when it is released, in degrees per second, which slows down little by little.
+        var inertia = Vector2.Zero;
+        ulong lastDrag = 0;
+        Button viewButton = null!, openButton = null!, formatButton = null!, mediaButton = null!, playButton = null!, infoButton = null!, manualButton = null!;
         Button Action(string name, string text, System.Action pressed)
         {
             var button = new Button { Name = name, Text = text };
@@ -425,20 +468,30 @@ public partial class ProfilesScreen
         playButton = Action("InspectionPlay", subject.PlayText, Play);
         manualButton = Action("InspectionManual", T("Leer manual", "Read manual"), () => ShowManual(profile.Id, game!, manualButton));
         manualButton.Visible = game is not null && HasManual(game);
-        Action("InspectionViewPreset", T("Cambiar vista", "Change view"), () => SetView((InspectionView)(((int)view + 1) % 4)));
+        viewButton = Action("InspectionViewPreset", "", () => SetView((InspectionView)(((int)view + 1) % 4)));
         infoButton = Action("InspectionInfoToggle", "", () => ShowInfo(!panel.Visible));
         formatButton = Action(subject.ExtraName, subject.ExtraText, () => subject.Extra(formatButton, () =>
         {
             Build();
             SetView(InspectionView.Front);
         }));
+        // Through the collection without closing (instrucción del usuario, 2026-12-18).
+        var previousButton = Action("InspectionPrevious", T("Anterior", "Previous"), () => Step(-1));
+        var nextButton = Action("InspectionNext", T("Siguiente", "Next"), () => Step(1));
+        previousButton.Visible = nextButton.Visible = subject.Neighbour is not null;
         var closeButton = Action("InspectionClose", T("Volver", "Back"), Close);
 
         Build();
         ShowInfo(_inspectionInfoShown);
         SetView(InspectionView.Front);
-        // A gentle approach when the inspection opens.
-        if (!reduceMotion)
+        // The next or previous item slides in from its side; otherwise a gentle approach when the inspection opens.
+        if (enter != 0 && !reduceMotion)
+        {
+            turntable.Position = new Vector3(enter * Offscreen() * 0.6f, 0, 0);
+            caseMotion = turntable.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            caseMotion.TweenProperty(turntable, "position", Vector3.Zero, 0.4);
+        }
+        else if (!reduceMotion)
         {
             camera.Position = Orbit(distance * 1.3f);
             CameraTo(distance * zoom, 0.6);
@@ -573,8 +626,17 @@ public partial class ProfilesScreen
 
         bool HoldsManual() => manualNode is not null && extracted == media.Count;
 
+        string ViewName(InspectionView shown) => shown switch
+        {
+            InspectionView.Back => T("reverso", "back"),
+            InspectionView.Spine => T("lomo", "spine"),
+            InspectionView.Inside => subject.InsideTakesOut ? T("disco", "record") : T("interior", "inside"),
+            _ => T("portada", "cover")
+        };
+
         void RefreshActions()
         {
+            viewButton.Text = T($"Vista: {ViewName(view)}", $"View: {ViewName(view)}");
             bool hasMedia = media.Count > 0;
             openButton.Visible = hinge is not null;
             openButton.Text = open ? T("Cerrar caja", "Close case") : T("Abrir caja", "Open case");
@@ -635,8 +697,10 @@ public partial class ProfilesScreen
                 hints.Add(new(controller ? T("Stick der.", "R stick") : T("Flechas", "Arrows"),
                     extracted >= 0 ? T("Girar objeto", "Turn item") : T("Girar", "Turn"), null));
                 hints.Add(new(controller ? Shoulders(symbols, trigger: true) : "+ / −", T("Acercar", "Zoom"), null));
-                if (controller)
-                    hints.Add(new(Shoulders(symbols, trigger: false), T("Vista", "View"), () => SetView((InspectionView)(((int)view + 1) % 4))));
+                hints.Add(new(controller ? LauncherInput.ButtonName(LauncherInput.Button(ShortcutAction.Inspect), symbols) : "V",
+                    T($"Vista: {ViewName(view)}", $"View: {ViewName(view)}"), () => SetView((InspectionView)(((int)view + 1) % 4))));
+                if (subject.Neighbour is not null)
+                    hints.Add(new(controller ? Shoulders(symbols, trigger: false) : "Q / E", T("Anterior / siguiente", "Previous / next"), () => Step(1)));
                 if (confirmText.Length > 0)
                     hints.Add(new(confirm, confirmText, () => Advance(fromButton: false)));
             }
@@ -661,34 +725,79 @@ public partial class ProfilesScreen
                 Turn(0, 15);
             else if (input.IsActionPressed("ui_accept", exactMatch: true))
                 Advance(fromButton: false);
-            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder })
+            // The shoulders go through the collection; the inspect button (V on the keyboard) goes through the views.
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.E })
+                Step(1);
+            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q })
+                Step(-1);
+            else if (input is InputEventJoypadButton { Pressed: true } && input.IsActionPressed(LauncherInput.ActionName(ShortcutAction.Inspect), false, true)
+                     || input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.V })
                 SetView((InspectionView)(((int)view + 1) % 4));
-            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder })
-                SetView((InspectionView)(((int)view + 3) % 4));
             else if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerRight, AxisValue: > 0.5f }
-                     or InputEventKey { Pressed: true, Keycode: Key.Equal or Key.KpAdd or Key.Pageup }
-                     or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp })
+                     or InputEventKey { Pressed: true, Keycode: Key.Equal or Key.KpAdd or Key.Pageup })
                 Zoom(0.88f);
             else if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft, AxisValue: > 0.5f }
-                     or InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract or Key.Pagedown }
-                     or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })
+                     or InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract or Key.Pagedown })
                 Zoom(1 / 0.88f);
+            else if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
+                Zoom(wheel.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f, wheel.Position);
+            // A double click goes back to the first view; a click stops the turn a drag left.
+            else if (input is InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left })
+            {
+                inertia = Vector2.Zero;
+                SetView(InspectionView.Front);
+            }
+            else if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+            {
+                inertia = Vector2.Zero;
+                handled = false;
+            }
             else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.I })
                 ShowInfo(!panel.Visible);
             else if (input is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
+            {
                 Turn(drag.Relative.X * 0.4f, drag.Relative.Y * 0.4f);
+                // On release the object keeps the speed of the drag and slows down; a drag that stopped leaves none.
+                inertia = (drag.Velocity * 0.4f).LimitLength(900);
+                lastDrag = Time.GetTicksMsec();
+            }
+            else if (input is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
+            {
+                if (Time.GetTicksMsec() - lastDrag > 80)
+                    inertia = Vector2.Zero;
+                handled = false;
+            }
             else
                 handled = false;
             if (handled)
                 surface.AcceptEvent();
         }
 
+        void Step(int delta)
+        {
+            if (_inspection != overlay || subject.Neighbour?.Invoke(delta) is not { } next)
+                return;
+            CloseInspection();
+            _back = previousBack;
+            _viewOptions = previousOptions;
+            _inspect = previousInspect;
+            _interfaceShortcut = previousShortcut;
+            ShowInspection(profile, next, opener, closed, Math.Sign(delta));
+        }
+
         // The right stick rotates continuously, as the controls proposal asks.
         void Stick()
         {
+            float delta = (float)GetProcessDeltaTime();
+            if (inertia != Vector2.Zero && !Input.IsMouseButtonPressed(MouseButton.Left))
+            {
+                Turn(inertia.X * delta, inertia.Y * delta);
+                inertia *= Mathf.Exp(-3.5f * delta);
+                if (inertia.Length() < 4)
+                    inertia = Vector2.Zero;
+            }
             if (!surface.HasFocus() || ControllerHeldBack)
                 return;
-            float delta = (float)GetProcessDeltaTime();
             foreach (int device in Input.GetConnectedJoypads())
             {
                 float x = Input.GetJoyAxis(device, JoyAxis.RightX), y = Input.GetJoyAxis(device, JoyAxis.RightY);
@@ -723,9 +832,18 @@ public partial class ProfilesScreen
 
         Quaternion HeldTurn() => Quaternion.FromEuler(new Vector3(Mathf.DegToRad(heldPitch), Mathf.DegToRad(heldYaw), 0));
 
-        void Zoom(float factor)
+        void Zoom(float factor, Vector2? at = null)
         {
+            float before = range * zoom;
             zoom = Math.Clamp(zoom * factor, 0.35f, 1.8f);
+            float after = range * zoom, tan = Mathf.Tan(Mathf.DegToRad(camera.Fov / 2));
+            // The point under the cursor stays under it; the shift fades out as the view goes back to its distance.
+            if (at is { } point && surface.Size.Y > 0)
+            {
+                var offset = (point - surface.Size / 2) / (surface.Size.Y / 2);
+                pan += new Vector2(offset.X, -offset.Y) * (before - after) * tan;
+            }
+            pan = pan.LimitLength(range * tan * Math.Max(0, 1 - zoom) * 1.2f);
             cameraMotion?.Kill();
             camera.Position = Orbit(range * zoom);
         }
@@ -745,6 +863,22 @@ public partial class ProfilesScreen
         void SetView(InspectionView target)
         {
             view = target;
+            viewButton.Text = T($"Vista: {ViewName(target)}", $"View: {ViewName(target)}");
+            pan = Vector2.Zero;
+            inertia = Vector2.Zero;
+            // The record view takes the record out to look at it; the other views of a record put it back in its sleeve.
+            if (subject.InsideTakesOut && open)
+            {
+                if (target == InspectionView.Inside && extracted < 0 && NextItem() >= 0)
+                {
+                    zoom = 1;
+                    NextMedium();
+                    RefreshActions();
+                    return;
+                }
+                if (target != InspectionView.Inside && extracted >= 0)
+                    Extract(-1);
+            }
             var (presetPitch, presetYaw) = target switch
             {
                 InspectionView.Back => (0f, 180f),
@@ -938,6 +1072,7 @@ public partial class ProfilesScreen
         // Puts away what is out and takes out <paramref name="index"/> (−1 takes nothing out). Returns how long it takes.
         double Extract(int index)
         {
+            pan = Vector2.Zero;
             int previous = extracted;
             extracted = index;
             heldYaw = heldPitch = 0;
@@ -1120,7 +1255,8 @@ public partial class ProfilesScreen
         {
             if (playButton.Disabled)
                 return;
-            subject.Play(surface, status);
+            if (subject.Play(surface, status, RefreshTexts))
+                Close();
         }
 
         void StepBack()

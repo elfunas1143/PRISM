@@ -1282,12 +1282,14 @@ public partial class ProfilesScreen
         {
             if (!preview && profile is not null && CurrentAlbum() is { } album)
             {
-                ShowVinylInspection(profile, album, GetViewport().GuiGetFocusOwner() ?? surface);
+                IReadOnlyList<MusicAlbum>? albums = openAlbum == 0 && openPlaylist == 0
+                    ? [.. Enumerable.Range(0, games.Count).Select(AlbumAt).OfType<MusicAlbum>()] : null;
+                ShowVinylInspection(profile, album, GetViewport().GuiGetFocusOwner() ?? surface, albums);
                 return;
             }
             if (preview || games.Count == 0 || profile is null || InMusic() || InVideos())
                 return;
-            ShowInspection(profile, games[current], GetViewport().GuiGetFocusOwner() ?? surface);
+            ShowInspection(profile, games[current], GetViewport().GuiGetFocusOwner() ?? surface, siblings: games);
         }
 
         void OpenDetails()

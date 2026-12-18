@@ -334,7 +334,7 @@ public partial class ProfilesScreen
         inspect = Action("MusicInspect", "disc", T("Inspeccionar vinilo", "Inspect record"), () =>
         {
             if (open?.Album is { } album)
-                ShowVinylInspection(profile, album, inspect);
+                ShowVinylInspection(profile, album, inspect, [.. entries.Select(entry => entry.Album).OfType<MusicAlbum>()]);
         });
         vinylColor = Action("MusicVinylColor", "palette", T("Cambiar color de vinilo", "Change record colour"), () =>
         {

@@ -5514,19 +5514,42 @@ public partial class ProfilesScreen
                 "another album is inspected while the music keeps playing");
             // R9-03.4: preset views with the shoulders; the record view takes the record out.
             var held = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "InspectionTurntable");
-            await Tap(JoyButton.RightShoulder);
+            await Tap(LauncherInput.Button(ShortcutAction.Inspect));
             await ToSignal(GetTree().CreateTimer(0.45), SceneTreeTimer.SignalName.Timeout);
             Require(Mathf.IsEqualApprox(held.RotationDegrees.Y, 180f, 1f), "the next view shows the sleeve's back");
-            await Tap((JoyButton)_controls.Confirm);
+            // The bumpers go through the compartment without closing (2026-12-18).
+            Control Inspection() => GetChildren().OfType<Control>().Single(child => child.Name == "VinylInspection" && !child.IsQueuedForDeletion());
+            if (FindChildrenIn<Button>(inspection).Single(button => button.Name == "InspectionNext").Visible)
+            {
+                await Tap(JoyButton.RightShoulder);
+                Require(Inspection() != inspection && !FindChildrenIn<Label>(Inspection()).Any(label => label.Text == quest.Title), "a bumper shows the next record");
+                await Tap(JoyButton.LeftShoulder);
+                inspection = Inspection();
+                Require(FindChildrenIn<Label>(inspection).Any(label => label.Text == quest.Title), "the other bumper comes back to the record");
+                GD.Print("Controller smoke: inspection neighbours OK (Shelf records).");
+            }
+            // The record view takes the record out, as a disc out of its case.
+            for (int step = 0; step < 4 && !FindChildrenIn<Button>(inspection).Single(button => button.Name == "InspectionViewPreset").Text.Contains(T("disco", "record")); step++)
+                await Tap(LauncherInput.Button(ShortcutAction.Inspect));
             await ToSignal(GetTree().CreateTimer(1.3), SceneTreeTimer.SignalName.Timeout);
             var vinyl = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylRecord");
-            Require(vinyl.GetParent().Name == "InspectionHeld", "Confirm takes the record out, as a disc out of its case");
+            Require(vinyl.GetParent().Name == "InspectionHeld"
+                && FindChildrenIn<Button>(inspection).Single(button => button.Name == "InspectionPlay").Text == T("Poner en la tornamesa", "Put on the turntable"),
+                "the record view takes the record out, ready for the turntable");
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(inspection) || inspection.IsQueuedForDeletion(), "Back puts the record away, then closes the inspection");
             Require(FindChildrenIn<SubViewportContainer>(browser).Any(view => view.HasFocus()), "the Shelf keeps the focus after the inspection (P-R0-04)");
             await Tap(JoyButton.DpadUp);
             Require(Title().Text == lights.Title && InfoButton("ShelfPlay").Text == T("Pausa", "Pause"), "up again reaches the turntable with the current album");
+            // The record on the turntable, inspected and put back on it, keeps playing where it was.
+            await Tap(JoyButton.X);
+            var onDeck = GetChildren().OfType<Control>().Single(child => child.Name == "VinylInspection" && !child.IsQueuedForDeletion());
+            var heardBefore = _music.Track;
+            FindChildrenIn<Button>(onDeck).Single(button => button.Name == "InspectionPlay").EmitSignal(BaseButton.SignalName.Pressed);
+            Require((!IsInstanceValid(onDeck) || onDeck.IsQueuedForDeletion()) && _music.Playing && _music.Album?.Id == lights.Id && _music.Track == heardBefore,
+                "putting the current record on the turntable closes the inspection and keeps the song");
+            await Frame();
             await Tap((JoyButton)_controls.Confirm);
             Require(!_music.Playing, "Confirm on the turntable pauses");
             // Left and right no longer change the song (right goes to the controls, 2026-12-13); up and down move along the
@@ -6677,6 +6700,10 @@ public partial class ProfilesScreen
             _library.Import(new GameImport(GameSource.Rom, rom, "PlayStation", Title: "Inspect Fixture"));
             var game = _library.ListPage("Inspect Fixture").Entries.Single();
             _database.Metadata.SaveDetails(game.Id, new GameDetails(DiscCount: "2", Developer: "Fixture Studio", Description: "Synthetic game."));
+            // A second PlayStation game, for going to the next game without closing the inspection.
+            string neighbourRom = Path.Combine(directory, "Inspection", "Neighbour Fixture.cue");
+            File.WriteAllText(neighbourRom, "Synthetic cue sheet.");
+            _library.Import(new GameImport(GameSource.Rom, neighbourRom, "PlayStation", Title: "Neighbour Fixture"));
             string fixture = Path.Combine(directory, "fixture.png");
             _database.Resources.Import(game.Id, ResourceKind.FrontCover, fixture);
             _database.Resources.Import(game.Id, ResourceKind.Disc, fixture);
@@ -6696,11 +6723,23 @@ public partial class ProfilesScreen
                 && FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains(T("multidisco", "Multi-disc")),
                 "a two-disc PlayStation game uses the multi-disc jewel case with its cover and every disc inside");
             Require(!FindChildrenIn<Node3D>(Overlay()).Any(node => node.Name == "BackCover"), "a surface without artwork stays empty");
+            // 2026-12-18: the bumpers go to the previous and next game of the XMB without closing the inspection.
+            Require(Action("InspectionNext").Visible && Action("InspectionPrevious").Visible, "the inspection offers the previous and next games of the XMB");
+            {
+                string Shown() => FindChildrenIn<Label>(Overlay()).First(label => label.GetParent().Name == "InspectionTitle").Text;
+                await Tap(JoyButton.RightShoulder);
+                Require(Overlay() is not null && Shown() != game.Title && FindChildrenIn<SubViewportContainer>(Overlay()).Single().HasFocus(),
+                    "a bumper shows the next game without closing the inspection");
+                await Tap(JoyButton.LeftShoulder);
+                Require(Shown() == game.Title, "the other bumper comes back to the game");
+                GD.Print("Controller smoke: inspection neighbours OK (XMB games).");
+            }
             var turntable = Part("InspectionTurntable");
             await Tap(JoyButton.DpadRight);
             Require(Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 15), "the D-pad rotates the model freely");
-            await Tap(JoyButton.RightShoulder);
-            await Until(() => Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 180), "a bumper moves to the next preset view");
+            await Tap(inspect);
+            await Until(() => Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 180) && Action("InspectionViewPreset").Text == T("Vista: reverso", "View: back"),
+                "the inspect button moves to the next view, named on its button");
             float distance = Part("InspectionCamera").Position.Z;
             Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 1 });
             Input.FlushBufferedEvents();

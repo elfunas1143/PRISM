@@ -31,7 +31,7 @@ Ejecuta con `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<X>.ps1
 - `Test.ps1 -Filter "FullyQualifiedName~<Clase>"`: pruebas .NET filtradas y regresión con mando sin ventana (`-NoController` para omitirla).
 - `Package.ps1`: crea el portable en `build/portable-<hash>` y lo comprueba. Entrega el enlace a esa carpeta, con `ProjectLauncher.exe` listo para abrir. No generes un ZIP.
 - `Installer.ps1`: instalador `build/PRISM-Setup-<versión>.exe` a partir del último portable.
-- `Release.ps1 [-Notes "…"] [-Publish]`: ZIP del portable, instalador y `update-feed.json` firmado en `build/release-<versión>`; con `-Publish`, la versión `v<versión>` en GitHub. Antes, sube `LauncherVersion.Current` (`WindowsIntegration.cs`). La clave privada de firma está en `Documentos\PRISM-release\update-signing-key.pem`, fuera del repositorio; sin ella las copias publicadas no aceptan actualizaciones.
+- `Release.ps1 [-Notes "…"] [-Publish]` (antes, sigue «Registro de cambios»): ZIP del portable, instalador y `update-feed.json` firmado en `build/release-<versión>`; con `-Publish`, la versión `v<versión>` en GitHub. Antes, sube `LauncherVersion.Current` (`WindowsIntegration.cs`). La clave privada de firma está en `Documentos\PRISM-release\update-signing-key.pem`, fuera del repositorio; sin ella las copias publicadas no aceptan actualizaciones.
 - Resto de scripts y qué prueba corresponde a cada sistema: [TESTING.md](docs/TESTING.md).
 
 ## Método de corrección
@@ -44,7 +44,7 @@ Ejecuta con `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/<X>.ps1
 6. Conserva el comportamiento existente. Cada cambio de interfaz debe funcionar desde Cuadrícula, Librero y XMB, y mantener verde la regresión con mando (`ProfilesScreen.Smoke.cs`).
 7. Ejecuta las pruebas específicas y comprueba las regresiones relacionadas (reglas en TESTING.md).
 8. Actualiza la documentación solo si cambia algo que describe: DESIGN_SPEC, PENDING o ARCHITECTURE.
-9. Haz un commit local por corrección o grupo de correcciones relacionadas.
+9. Anota el cambio en CHANGELOG.md si el usuario lo notará (ver «Registro de cambios») y haz un commit local por corrección o grupo de correcciones relacionadas.
 10. Informa brevemente.
 
 Agrupa las correcciones que comparten componentes. Genera el portable una vez al final de cada conjunto. Haz capturas solo de cambios visuales: una o dos, cinco como máximo por conjunto, en `build/screenshots/`.
@@ -75,6 +75,12 @@ Agrupa las correcciones que comparten componentes. Genera el portable una vez al
 - El historial está en Git: consúltalo con `git log` o `git show` en vez de guardar copias. No consultes el archivo histórico sin motivo.
 - Antes de que se compacte el contexto, deja en HANDOFF solo lo necesario para continuar.
 - El ahorro debe salir de evitar redundancias, nunca de omitir comprobaciones necesarias.
+
+## Registro de cambios
+
+- Todo cambio que el usuario note (corrección, función nueva, cambio de comportamiento o de controles) se anota en [CHANGELOG.md](CHANGELOG.md), sección «Sin publicar», en el mismo commit que lo introduce. Los cambios internos sin efecto visible (pruebas, refactorizaciones, documentación para agentes) no se anotan.
+- Redacción: en español, para el usuario y no para programadores; una línea por cambio que diga qué cambió y cómo se usa, agrupada por sistema (Inspección 3D, Librero, Música…). Sin nombres de archivos, clases ni identificadores internos.
+- **Al publicar una versión:** cuando el usuario pida subir una versión nueva a GitHub, antes de ejecutar `Release.ps1` muéstrale el texto completo de «Sin publicar» con el número de versión propuesto y espera a que apruebe la redacción o pida cambios. Solo con su aprobación: renombra la sección a `## <versión> — <fecha>`, deja una «Sin publicar» vacía, haz el commit y usa ese texto como `-Notes`.
 
 ## Continuidad y commits
 

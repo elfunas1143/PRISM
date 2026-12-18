@@ -2658,7 +2658,7 @@ public partial class ProfilesScreen
             {
                 // During playback any album can be inspected, and the turntable inspects the current sleeve.
                 if ((records.Row == ShelfRecords.Turntable ? _music.Album : records.Selected) is { } album)
-                    ShowVinylInspection(profile!, album, surface);
+                    ShowVinylInspection(profile!, album, surface, records.Row == ShelfRecords.Turntable ? null : records.Compartment(records.Row), turntable: true);
                 return;
             }
             if (atTop && !preview && !samples && mode == ShelfMode.Browse && topCursor >= 0 && topCursor < decorations.Count
@@ -2678,7 +2678,7 @@ public partial class ProfilesScreen
             {
                 if (IsInstanceValid(surface) && surface.IsInsideTree())
                     Reload(key, slot.Game.Id);
-            });
+            }, siblings: [.. layout.Lines[row].Slots.Select(item => item.Game)]);
         }
 
         // User's instruction (2026-12-14): the colour of the record on the turntable or of the selected sleeve.
