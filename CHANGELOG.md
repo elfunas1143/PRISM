@@ -22,6 +22,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Cajas
 - Las portadas de SteamGridDB de 600 × 900 ya no se recortan en la caja de DVD: la caja se estrecha un poco para que la portada quepa entera.
 
+### Música
+- Las portadas de los álbumes en el mueble de vinilos del Librero y en la inspección de vinilos se ven nítidas: antes se mostraba una copia reducida y pixelada.
+
 ### Mando
 - Al mantener la palanca izquierda, la selección avanza a un ritmo fijo en lugar de acelerarse, para que sea fácil pararse en el juego que buscas. La cruceta sigue acelerando como antes.
 

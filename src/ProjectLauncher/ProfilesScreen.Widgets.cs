@@ -72,6 +72,14 @@ public partial class ProfilesScreen
     private (Texture2D[] Frames, float[] Delays)? LoadGridMedia(string? name, bool reduceMotion) =>
         LoadManagedMedia(name, reduceMotion, widgetQuality: false) is { } loaded ? (loaded.Frames, loaded.Delays) : null;
 
+    /// <summary>
+    /// An album's art for a sleeve or a record seen up close (the Shelf's chosen sleeve, the inspection): up to 1024 px
+    /// with a fine resize and mipmaps, not the 256 px of the Grid's small pictures, which looked pixelated there.
+    /// </summary>
+    private Texture2D? LoadAlbumArt(string? name) => LoadManagedMedia(name, reduceMotion: true, widgetQuality: true, AlbumArtPixels)?.Frames[0];
+
+    private const int AlbumArtPixels = 1024;
+
     private GridWidgetMedia? LoadManagedMedia(string? name, bool reduceMotion, bool widgetQuality, int? limit = null)
     {
         if (name is null)

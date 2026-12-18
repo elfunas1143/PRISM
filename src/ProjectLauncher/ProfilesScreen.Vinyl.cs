@@ -22,8 +22,8 @@ public partial class ProfilesScreen
         root.AddChild(sleeve);
         // The sleeve wears the album's front and back (of a vinyl, CD or digital edition). The CD's disc art is a picture
         // of the CD itself: it never dresses the sleeve or the record, which keep their default look without art.
-        var coverTexture = LoadGridMedia(album.Cover, reduceMotion: true)?.Frames[0];
-        var backTexture = LoadGridMedia(album.Back, reduceMotion: true)?.Frames[0];
+        var coverTexture = LoadAlbumArt(album.Cover);
+        var backTexture = LoadAlbumArt(album.Back);
         var palette = coverTexture is null ? CoverPalette.Neutral : PaletteOf(coverTexture);
         var card = PhysicalMaterial(contrast ? Colors.White : ToColor(palette.Background, 1).Lightened(0.12f), contrast, 0.85f);
         Box(sleeve, "SleeveBody", new Vector3(SleeveSize, SleeveSize, SleeveDepth), Vector3.Zero, card);
@@ -48,7 +48,7 @@ public partial class ProfilesScreen
 
         var record = new Node3D { Name = "VinylRecord" };
         root.AddChild(record);
-        var recordArt = LoadGridMedia(album.Vinyl, reduceMotion: true)?.Frames[0];
+        var recordArt = LoadAlbumArt(album.Vinyl);
         // Without record art, the vinyl takes a deep tone of the cover; black in high contrast.
         var pressing = contrast ? Colors.Black : recordArt is not null ? new Color("0d0d0f") : ToColor(palette.Deep, 1).Lerp(ToColor(palette.Accent, 1), 0.18f).Darkened(0.35f);
         record.SetMeta("pressing", pressing);

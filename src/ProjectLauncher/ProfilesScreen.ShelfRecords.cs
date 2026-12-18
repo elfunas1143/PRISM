@@ -187,7 +187,7 @@ public partial class ProfilesScreen
                             hover.TweenProperty(sleeve, "position:y", y + 0.05f, 1.4);
                             hover.TweenProperty(sleeve, "position:y", y - 0.05f, 1.4);
                         }
-                        if (_owner.LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0] is { } cover)
+                        if (_owner.LoadAlbumArt(album.Cover ?? album.Cd) is { } cover)
                             Quad(sleeve, "ShelfSleeveCover", cover, new Vector2(SleeveSize, SleeveSize), new Vector3(SleeveThickness / 2 + 0.003f, 0, 0), new Vector3(0, 90, 0), false);
                         else
                             sleeve.AddChild(new Label3D
