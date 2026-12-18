@@ -21,6 +21,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ### Administrador de imágenes
 - Al buscar imágenes de juegos o de álbumes, las que ya ves no se mueven cuando cargan más: las nuevas se añaden siempre debajo y la imagen en la que estabas sigue en su sitio.
+- Las pestañas (portada, contraportada, disco…; en los álbumes, portada, contraportada y arte del vinilo) se cambian también con Q y E en el teclado, además de LB y RB en el mando. Mientras escribes en el buscador, Q y E escriben con normalidad.
 
 ### Cajas
 - Las portadas de SteamGridDB de 600 × 900 ya no se recortan en la caja de DVD: la caja se estrecha un poco para que la portada quepa entera.

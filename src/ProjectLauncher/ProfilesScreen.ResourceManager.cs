@@ -327,9 +327,11 @@ public partial class ProfilesScreen
             tabActions[index]();
         }
 
-        // LB / RB (and Page Up / Page Down) change tab, as in the PS5 pickers; F goes to the filters.
+        // LB / RB (and Q / E or Page Up / Page Down) change tab, as in the PS5 pickers; F goes to the filters.
+        // Q and E only while nothing is being typed.
         dialog.WindowInput += input =>
         {
+            bool typing = dialog.GuiGetFocusOwner() is LineEdit or TextEdit;
             if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F } && dialog.GuiGetFocusOwner() is not LineEdit
                 && page.FindChild("ResourceRegionFilter", true, false) is Control filters && filters.IsVisibleInTree())
             {
@@ -343,6 +345,8 @@ public partial class ProfilesScreen
                 InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } => 1,
                 InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pageup } => -1,
                 InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pagedown } => 1,
+                InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.Q } when !typing => -1,
+                InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.E } when !typing => 1,
                 _ => 0
             };
             if (step == 0 || tabButtons.Count == 0)

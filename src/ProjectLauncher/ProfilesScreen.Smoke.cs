@@ -2712,6 +2712,18 @@ public partial class ProfilesScreen
                 await Tap(JoyButton.LeftShoulder);
                 await Tap(JoyButton.LeftShoulder);
                 Require(Pressed(manager).Text == T("Portada", "Front cover"), "LB goes back");
+                // User's instruction (2026-12-18): Q / E change tab too, but not while typing in the search box.
+                await PressKey(Key.E);
+                Require(Pressed(manager).Text == T("Contraportada", "Back cover"), "E moves to the next tab");
+                await PressKey(Key.Q);
+                Require(Pressed(manager).Text == T("Portada", "Front cover"), "Q goes back");
+                var typed = InWindow<LineEdit>(manager, "ResourceQuery");
+                string typedBefore = typed.Text;
+                typed.GrabFocus();
+                await PressKey(Key.E);
+                Require(Pressed(manager).Text == T("Portada", "Front cover"), "E does not change tab while typing in the search box");
+                typed.Text = typedBefore;
+                Pressed(manager).GrabFocus();
                 var cover = InWindow<AspectRatioContainer>(manager, "ResourceCurrent");
                 var front = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game)).Single(tab => tab.Kind == ResourceKind.FrontCover);
                 Require(Math.Abs(cover.Ratio - front.Aspect) < 0.01f && cover.Ratio > 1, $"the current cover keeps the shape of the jewel case ({cover.Ratio})");
@@ -5450,6 +5462,16 @@ public partial class ProfilesScreen
                     new("musicbrainz", request.Music == MusicArt.Back ? "Back" : "Front", new Uri($"https://coverartarchive.org/release/x/{request.Music}-500.jpg"),
                         new Uri($"https://coverartarchive.org/release/x/{request.Music}.jpg"), 1200, 1200, "", null) { Format = MusicFormat.Vinyl, Album = lights.Title, Match = 100 }
                 ], [new ProviderOutcome("musicbrainz", ProviderOutcomeKind.Found, 1)]);
+                // User's instruction (2026-12-18): the album's tabs also change with LB / RB and Q / E.
+                Button AlbumTab() => FindChildrenIn<Button>(albumImages).Single(tab => tab.Name.ToString().StartsWith("ResourceTabAlbum") && tab.ButtonPressed && !tab.IsQueuedForDeletion());
+                await Tap(JoyButton.LeftShoulder);
+                Require(AlbumTab().Name == "ResourceTabAlbumBack", "LB moves to the album's previous tab");
+                await PressKey(Key.Q);
+                Require(AlbumTab().Name == "ResourceTabAlbumCover", "Q moves to the album's previous tab");
+                await PressKey(Key.E);
+                Require(AlbumTab().Name == "ResourceTabAlbumBack", "E moves to the album's next tab");
+                await Tap(JoyButton.RightShoulder);
+                Require(AlbumTab().Name == "ResourceTabAlbumVinyl", "RB moves to the album's next tab");
                 InWindow<Button>(albumImages, "ResourceTabAlbumBack").EmitSignal(BaseButton.SignalName.Pressed);
                 InWindow<Button>(albumImages, "ResourceSearch").EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
