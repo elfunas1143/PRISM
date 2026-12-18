@@ -45,7 +45,7 @@ public partial class ProfilesScreen
     /// </summary>
     private void ShowYouTubeImport(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab, Action? previous = null)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicYouTubeDialog", T("Importar desde YouTube", "Import from YouTube"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicYouTubeDialog", T("Importar desde YouTube", "Import from YouTube"), opener);
         apply.Visible = false;
         apply.Disabled = true;
         cancel.Text = T("Cerrar", "Close");
@@ -135,7 +135,7 @@ public partial class ProfilesScreen
     /// <summary>A soundtrack is looked for from a game of the library or from any game typed by name.</summary>
     private void ShowYouTubeSoundtrackSource(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab, Action? previous = null)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicYouTubeSoundtrackSource", T("Bandas sonoras", "Soundtracks"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicYouTubeSoundtrackSource", T("Bandas sonoras", "Soundtracks"), opener);
         apply.Visible = false;
         apply.Disabled = true;
         if (previous is not null)
@@ -256,7 +256,7 @@ public partial class ProfilesScreen
     /// <summary>The link of a playlist, a YouTube Music album or a video, classified before it is stored.</summary>
     private void ShowYouTubeLinkImport(Control opener, Action done, Action? previous = null)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicYouTubeLinkDialog", T("Pegar un enlace de YouTube", "Paste a YouTube link"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicYouTubeLinkDialog", T("Pegar un enlace de YouTube", "Paste a YouTube link"), opener);
         if (previous is not null)
             BackToPreviousWindow(dialog, cancel, previous);
         apply.Text = T("Leer", "Read");

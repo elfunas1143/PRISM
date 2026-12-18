@@ -19,7 +19,7 @@ public partial class ProfilesScreen
         long profileId = profile.Id;
         var stored = _database.Music.GetPreferences(profileId);
         string? before = stored.VinylColors.GetValueOrDefault(album.Id);
-        var window = CreateUniversalWindow("VinylColor", T("Cambiar color de vinilo", "Change record colour"), opener);
+        var window = CreateMusicWindow("VinylColor", T("Cambiar color de vinilo", "Change record colour"), opener);
         var dialog = window.Dialog;
         dialog.SetMeta(WindowSideMeta, true);
         var body = window.Body;

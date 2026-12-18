@@ -637,19 +637,38 @@ public partial class ProfilesScreen
 
                     T Find<T>(string name) where T : Node => FindChildrenIn<T>(_interfaceBrowser!).First(node => node.Name == name && !node.IsQueuedForDeletion());
                     void Click(string name) => Find<Button>(name).EmitSignal(BaseButton.SignalName.Pressed);
-                    ShowMusic(profile, () => ShowGrid(profile), MusicTab.Albums);
-                    await Shot("albums", 1.4);
-                    Click("MusicSoundtracks");
-                    Click("MusicCard0");
+                    // 2026-12-18: the library (grid and list), an album's page, its «Más…» and its details.
                     _music.Play(_database.Music.Tracks(imported[0]).Select(track => track.Id).ToArray(), 1);
                     await Wait(1.0);
                     _music.Seek(62_000);
-                    await Shot("album", 1.6);
-                    Click("MusicPlaylists");
-                    await Shot("playlists", 1.4);
-                    Click("MusicFullPlayerButton");
-                    await Shot("player", 1.8);
+                    ShowMusic(profile, () => ShowGrid(profile), MusicTab.All);
+                    await Wait(0.6);
+                    Find<Button>("MusicCard1").GrabFocus();
+                    await Shot("library", 1.2);
+                    Click("MusicViewList");
+                    await Wait(0.4);
+                    Find<Button>("MusicCard1").GrabFocus();
+                    await Shot("list", 1.0);
+                    Click("MusicViewGrid");
+                    Click("MusicSoundtracks");
+                    Click("MusicCard0");
+                    await Shot("album", 1.4);
+                    Click("MusicMore");
+                    await Shot("more", 0.8);
+                    Click("MusicRename");
+                    await Shot("rename", 0.8);
                     CloseAllWindows();
+                    Click("MusicMore");
+                    Click("MusicEdit");
+                    await Shot("edit-album", 0.8);
+                    CloseAllWindows();
+                    Click("MusicTabInfo");
+                    await Shot("details", 0.8);
+                    Click("MusicTabArt");
+                    await Shot("art", 1.0);
+                    _back?.Invoke();
+                    Click("MusicPlaylists");
+                    await Shot("playlists", 1.2);
                     // Back to the games: the music keeps playing and the next song is announced over the Grid.
                     ShowGrid(profile);
                     await Wait(1.2);

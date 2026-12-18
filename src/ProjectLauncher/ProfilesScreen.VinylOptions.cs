@@ -10,7 +10,7 @@ public partial class ProfilesScreen
 {
     private void ShowVinylOptions(InterfaceContext context, MusicAlbum album, Control? opener, Action play, Action refresh)
     {
-        var window = CreateUniversalWindow("VinylOptions", album.Title, opener);
+        var window = CreateMusicWindow("VinylOptions", album.Title, opener);
         var dialog = window.Dialog;
         window.Apply.Hide();
         window.Cancel.Text = T("Cerrar", "Close");

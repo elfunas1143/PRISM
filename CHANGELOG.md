@@ -4,6 +4,14 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
+### Música
+- Nueva biblioteca de música: pestañas Todo, Álbumes, Bandas sonoras y Playlists con su recuento, buscador, ordenar, filtros de Favoritos y Sin conexión, y vista en cuadrícula o en lista. Ya no hay barra lateral.
+- Al seleccionar un álbum, el vinilo asoma de la funda y un panel a la derecha muestra sus datos y primeras canciones para reproducirlo sin entrar.
+- La ficha del álbum tiene Reproducir, Aleatorio, Favorito y «Más…», y pestañas Canciones, Información, Arte y Versiones. Las bandas sonoras de tus juegos tienen «Ir al juego».
+- Los álbumes se pueden renombrar desde «Más…» o en la pestaña Información.
+- El reproductor de la biblioteca es más sencillo: canción, progreso, Anterior, Pausar y Siguiente. Las estadísticas de música están en la pantalla de Estadísticas.
+- Las ventanas de Música tienen el mismo estilo que la biblioteca.
+
 ## 1.1.0 — 2026-12-18
 
 ### Inspección 3D

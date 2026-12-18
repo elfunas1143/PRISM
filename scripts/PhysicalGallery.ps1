@@ -5,7 +5,7 @@
     # ps1: los modelos de PlayStation (R4.2); formats: el resto de consolas (R4.2); shelf: la habitación del librero (R5, cinco capturas);
     # xmb: la XMB (R6, cinco capturas; descarga los logotipos originales de Wikimedia Commons a la carpeta desechable).
     # resources: el administrador de recursos (R7, cinco capturas; las búsquedas responden con el arte de prueba, sin red).
-    # music: la biblioteca musical (R8, cinco capturas; álbumes de prueba con el arte de Hades y tonos generados, sin red).
+    # music: la biblioteca musical (R8, diez capturas: biblioteca, lista, ficha, «Más…», ventanas, información, arte y playlists; álbumes de prueba con el arte de Hades y tonos generados, sin red).
     # records: el mueble de vinilos y las tres tornamesas del Librero (R9, cinco capturas; los mismos álbumes de prueba).
     # xmbmusic: la categoría Música de la XMB, su reproductor y los visualizadores (R10, cinco capturas; los mismos álbumes).
     # tv: el televisor del Librero y los tráilers en las tres interfaces (R11, cinco capturas; un tráiler generado con el arte de prueba).

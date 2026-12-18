@@ -8,7 +8,7 @@ using ProjectLauncher.Vlc;
 /// </summary>
 public partial class ProfilesScreen
 {
-    private enum MusicTab { Albums, Soundtracks, Playlists, Favorites, Search, Statistics }
+    private enum MusicTab { All, Albums, Soundtracks, Playlists }
 
     private string MusicKindName(MusicKind kind) => kind switch
     {
@@ -36,7 +36,7 @@ public partial class ProfilesScreen
 
     private void ShowMusicQueue(Control opener)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicQueue", T("Cola de reproducción", "Play queue"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicQueue", T("Cola de reproducción", "Play queue"), opener);
         apply.Text = T("Reproducir", "Play");
         cancel.Text = T("Cerrar", "Close");
         var items = new ItemList { AccessibilityName = T("Cola de reproducción", "Play queue"), Name = "MusicQueueList", CustomMinimumSize = new Vector2(0, 240), SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -106,7 +106,7 @@ public partial class ProfilesScreen
     private void ShowMusicQuickMenu(LauncherProfile profile)
     {
         var opener = GetViewport().GuiGetFocusOwner();
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicQuickMenu", T("Música", "Music"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicQuickMenu", T("Música", "Music"), opener);
         apply.Text = T("Abrir Música", "Open Music");
         cancel.Text = T("Cerrar", "Close");
         BuildMusicBar(body, profile);
@@ -136,7 +136,7 @@ public partial class ProfilesScreen
     /// </summary>
     private void ShowMusicImport(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicImportDialog", T("Importar música", "Import music"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicImportDialog", T("Importar música", "Import music"), opener);
         apply.Text = T("Buscar", "Search");
         body.AddChild(new Label
         {
@@ -198,7 +198,7 @@ public partial class ProfilesScreen
     private void ShowMusicClassification(Control opener, IReadOnlyList<MusicAlbumProposal> proposals, Action done, Action<IReadOnlyList<long>>? imported = null,
         MusicSection? section = null)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicClassify", T("Clasificar antes de importar", "Classify before importing"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicClassify", T("Clasificar antes de importar", "Classify before importing"), opener);
         apply.Text = T("Importar", "Import");
         body.AddChild(new Label
         {
@@ -257,7 +257,7 @@ public partial class ProfilesScreen
 
     private void ShowMusicAlbumEditor(LauncherProfile profile, Control opener, MusicAlbum album, Action saved)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicAlbumEditor", T("Editar álbum", "Edit album"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicAlbumEditor", T("Editar álbum", "Edit album"), opener);
         apply.Text = T("Guardar", "Save");
         var fields = new List<Control>();
         LineEdit Field(string name, string caption, string value)
@@ -339,7 +339,7 @@ public partial class ProfilesScreen
 
     private void ShowMusicTrackEditor(Control opener, MusicTrack track, Action saved)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicTrackEditor", T("Editar canción", "Edit song"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicTrackEditor", T("Editar canción", "Edit song"), opener);
         apply.Text = T("Guardar", "Save");
         body.AddChild(new Label { Text = T("Título", "Title") });
         var title = new LineEdit { Name = "MusicTrackTitle", Text = track.Title };
@@ -372,7 +372,7 @@ public partial class ProfilesScreen
 
     private void ShowPlaylistName(long profileId, Control opener, MusicPlaylist? existing, Action<long> saved)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicPlaylistName",
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicPlaylistName",
             existing is null ? T("Nueva lista", "New playlist") : T("Renombrar lista", "Rename playlist"), opener);
         apply.Text = T("Guardar", "Save");
         var row = new HBoxContainer();
@@ -395,16 +395,47 @@ public partial class ProfilesScreen
             }
             catch (InvalidPlaylistNameException error)
             {
-                status.Text = error.Message switch
-                {
-                    "duplicate" => T("Ya existe una lista con ese nombre.", "A playlist with that name already exists."),
-                    "limit" => T("Has alcanzado el límite de listas.", "You have reached the playlist limit."),
-                    _ => T("Escribe un nombre para la lista.", "Enter a name for the playlist.")
-                };
+                status.Text = PlaylistNameError(error.Message);
             }
         };
         SetPreferencesFocus(apply, cancel, name);
         OpenPreferencesDialog(dialog, new Vector2I(480, 260), name);
+    }
+
+    private string PlaylistNameError(string reason) => reason switch
+    {
+        "duplicate" => T("Ya existe una lista con ese nombre.", "A playlist with that name already exists."),
+        "limit" => T("Has alcanzado el límite de listas.", "You have reached the playlist limit."),
+        _ => T("Escribe un nombre para la lista.", "Enter a name for the playlist.")
+    };
+
+    /// <summary>Renames an album (2026-12-18): one field with its title, from «Más…» in its page.</summary>
+    private void ShowAlbumRename(Control opener, MusicAlbum album, Action saved)
+    {
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicAlbumRename", T("Renombrar álbum", "Rename album"), opener);
+        apply.Text = T("Guardar", "Save");
+        body.AddChild(new Label { Text = T("Título", "Title") });
+        var name = new LineEdit { Name = "MusicAlbumRenameTitle", Text = album.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill, SelectAllOnFocus = true };
+        body.AddChild(name);
+        var status = new Label { Name = "MusicAlbumRenameStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        body.AddChild(status);
+        void Save()
+        {
+            if (name.Text.Trim().Length == 0)
+            {
+                status.Text = T("Escribe un título.", "Enter a title.");
+                return;
+            }
+            var current = _database.Music.Album(album.Id) ?? album;
+            _database.Music.UpdateAlbum(album.Id, name.Text, current.Artist, current.Year, current.Genre, current.Kind);
+            PlayingAlbumChanged(album.Id);
+            dialog.Hide();
+            saved();
+        }
+        apply.Pressed += Save;
+        name.TextSubmitted += _ => Save();
+        SetPreferencesFocus(apply, cancel, name);
+        OpenPreferencesDialog(dialog, new Vector2I(520, 260), name);
     }
 
     private void ShowAddToPlaylist(long profileId, Control opener, IReadOnlyList<long> tracks, Action added)
@@ -419,7 +450,7 @@ public partial class ProfilesScreen
             });
             return;
         }
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicAddToPlaylistDialog", T("Añadir a una lista", "Add to a playlist"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicAddToPlaylistDialog", T("Añadir a una lista", "Add to a playlist"), opener);
         apply.Text = T("Añadir", "Add");
         body.AddChild(new Label { Text = T($"{tracks.Count} canción(es)", $"{tracks.Count} song(s)") });
         var choice = new OptionButton { Name = "MusicPlaylistChoice", AccessibilityName = T("Lista", "Playlist") };
@@ -439,7 +470,7 @@ public partial class ProfilesScreen
 
     private void ConfirmMusic(Control opener, string name, string question, Action confirmed)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog(name, T("Confirmar", "Confirm"), opener);
+        var (dialog, body, apply, cancel) = CreateMusicDialog(name, T("Confirmar", "Confirm"), opener);
         apply.Text = T("Sí", "Yes");
         body.AddChild(new Label { Text = question, AutowrapMode = TextServer.AutowrapMode.WordSmart });
         apply.Pressed += () =>
