@@ -38,6 +38,8 @@ Write-Output "Versión $version preparada en $release (portable: $Portable)"
 if ($Publish) {
     $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
     if (!$gh) { $gh = Join-Path $env:ProgramFiles 'GitHub CLI\gh.exe' }
+    # Common.ps1 points APPDATA at .tools: gh keeps its sign-in in the real one.
+    if (!$env:GH_CONFIG_DIR) { $env:GH_CONFIG_DIR = Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'GitHub CLI' }
     $body = if ($Notes) { $Notes } else { "PRISM $version" }
     Invoke-Checked $gh @('release', 'create', "v$version", '--repo', $repository, '--title', "PRISM $version", '--notes', $body,
         $zip, (Join-Path $release (Split-Path -Leaf $setup)), $feed)
