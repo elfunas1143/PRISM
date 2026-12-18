@@ -114,12 +114,22 @@ internal static class LauncherInput
         JoyButton.Back => symbols == ControllerSymbols.PlayStation ? "Share" : symbols == ControllerSymbols.Nintendo ? "−" : "View",
         JoyButton.Guide => symbols == ControllerSymbols.PlayStation ? "PS" : symbols == ControllerSymbols.Nintendo ? "Home" : "Xbox",
         JoyButton.Start => symbols == ControllerSymbols.PlayStation ? "Options" : symbols == ControllerSymbols.Nintendo ? "+" : "Menu",
+        JoyButton.LeftShoulder => symbols == ControllerSymbols.PlayStation ? "L1" : symbols == ControllerSymbols.Nintendo ? "L" : "LB",
+        JoyButton.RightShoulder => symbols == ControllerSymbols.PlayStation ? "R1" : symbols == ControllerSymbols.Nintendo ? "R" : "RB",
         JoyButton.LeftStick => "L3",
         JoyButton.RightStick => "R3",
         JoyButton.Misc1 => symbols == ControllerSymbols.Nintendo ? "Capture" : symbols == ControllerSymbols.PlayStation ? "Mic" : "Share",
         JoyButton.Touchpad => "Touchpad",
         >= JoyButton.Paddle1 and <= JoyButton.Paddle4 => $"P{(int)button - (int)JoyButton.Paddle1 + 1}",
         _ => button.ToString()
+    };
+
+    /// <summary>A trigger's name in the symbols in use: L2 / R2, ZL / ZR or LT / RT.</summary>
+    public static string TriggerName(bool left, ControllerSymbols symbols) => symbols switch
+    {
+        ControllerSymbols.PlayStation => left ? "L2" : "R2",
+        ControllerSymbols.Nintendo => left ? "ZL" : "ZR",
+        _ => left ? "LT" : "RT"
     };
 
     private static void ReplaceButton(StringName action, JoyButton button)

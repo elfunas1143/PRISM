@@ -407,6 +407,26 @@ public partial class ProfilesScreen
             _hintBar.AddChild(HintItem(hint, style, size));
         FitHints();
         MirrorCharacterHints(hints);
+        MirrorWindowHints(hints);
+    }
+
+    /// <summary>Full screens that cover the hint bar and show the same hints at their own foot, by window.</summary>
+    private readonly Dictionary<ulong, HBoxContainer> _windowHintRows = [];
+
+    private void MirrorWindowHints(List<ControlHint> hints)
+    {
+        if (_windowLayer.Active is not { } window || !_windowHintRows.TryGetValue(window.GetInstanceId(), out var row) || !IsInstanceValid(row))
+            return;
+        foreach (Node child in row.GetChildren())
+        {
+            row.RemoveChild(child);
+            child.QueueFree();
+        }
+        int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
+        var style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
+        row.AddThemeConstantOverride("separation", style.HintSpacing);
+        foreach (var hint in hints)
+            row.AddChild(HintItem(hint, style, size));
     }
 
     /// <summary>A discreet key and a word, in the given style; a click runs the action, for the mouse.</summary>

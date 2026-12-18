@@ -455,7 +455,7 @@ public partial class ProfilesScreen
                     var outcome = result.Outcomes.FirstOrDefault();
                     state.Text = outcome is null ? "" : outcome.Kind is ProviderOutcomeKind.Found or ProviderOutcomeKind.AlbumNotFound or ProviderOutcomeKind.NoImages or ProviderOutcomeKind.LowQuality
                         ? T($"Conexión correcta ({outcome.Count} imágenes de prueba).", $"Connection works ({outcome.Count} test images).")
-                        : Summary(result);
+                        : ProviderOutcomeText(outcome);
                 });
                 test.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
                 controls.Add(test);

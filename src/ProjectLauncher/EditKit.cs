@@ -50,6 +50,7 @@ public static class EditKit
         int unit = Math.Max(4, size / 4);
         Labels(theme, size, ShelfCream, ShelfDim, new Color("ffe2b8"), ShelfSerif, null);
         theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+        LauncherStyles.ReadableTooltips(theme);
         var panel = Box(new Color(0.07f, 0.052f, 0.038f, 0.94f), 12, 1, new Color(ShelfBrass, 0.55f), 0);
         panel.BorderWidthLeft = 4;
         panel.BorderColor = ShelfBrass;
@@ -84,6 +85,7 @@ public static class EditKit
         var dim = new Color(1, 1, 1, 0.62f);
         Labels(theme, size, Colors.White, dim, Colors.White, XmbKit.Medium, XmbKit.Regular);
         theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+        LauncherStyles.ReadableTooltips(theme);
         // The band of the PS3 options menu: no corners, a hairline on its left edge and a long soft shadow.
         var panel = new StyleBoxFlat
         {

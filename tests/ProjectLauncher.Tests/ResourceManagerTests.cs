@@ -117,6 +117,27 @@ public sealed class ResourceManagerTests : IDisposable
         Assert.True(tabs.Single(tab => tab.Kind == ResourceKind.Spine).Aspect < 0.1f);
         Assert.Equal(ResourceKind.FrontCover, tabs[ResourceCatalog.Default(tabs)].Kind);
         Assert.Equal(ResourceKind.Logo, tabs[ResourceCatalog.Default(tabs, ResourceKind.Logo)].Kind);
+        // No screenshots tab (2026-12-18): a request for one opens the front cover.
+        Assert.DoesNotContain(tabs, tab => tab.Kind == ResourceKind.Screenshot);
+        Assert.Equal(ResourceKind.FrontCover, tabs[ResourceCatalog.Default(tabs, ResourceKind.Screenshot)].Kind);
+    }
+
+    [Fact]
+    public void TabsAreGroupedAndFollowEachInterface()
+    {
+        Assert.Equal(ResourceGroup.Box, ResourceCatalog.Group(ResourceKind.Spine));
+        Assert.Equal(ResourceGroup.Media, ResourceCatalog.Group(ResourceKind.Manual));
+        Assert.Equal(ResourceGroup.Screen, ResourceCatalog.Group(ResourceKind.Logo));
+        Assert.Equal(ResourceGroup.More, ResourceCatalog.Group(ResourceKind.Music));
+        // Each interface keeps what it draws on its own screen; the front cover is the Grid's and the Shelf's.
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Grid, ResourceKind.Icon));
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Grid, ResourceKind.FrontCover));
+        Assert.False(ResourceCatalog.ShownIn(LauncherInterface.Grid, ResourceKind.Spine));
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Shelf, ResourceKind.Spine));
+        Assert.False(ResourceCatalog.ShownIn(LauncherInterface.Shelf, ResourceKind.Icon));
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Xmb, ResourceKind.Music));
+        Assert.False(ResourceCatalog.ShownIn(LauncherInterface.Xmb, ResourceKind.FrontCover));
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.All, ResourceKind.Manual));
     }
 
     [Fact]

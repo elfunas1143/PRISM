@@ -22,6 +22,19 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Administrador de imágenes
 - Al buscar imágenes de juegos o de álbumes, las que ya ves no se mueven cuando cargan más: las nuevas se añaden siempre debajo y la imagen en la que estabas sigue en su sitio.
 - Las pestañas (portada, contraportada, disco…; en los álbumes, portada, contraportada y arte del vinilo) se cambian también con Q y E en el teclado, además de LB y RB en el mando. Mientras escribes en el buscador, Q y E escriben con normalidad.
+- Las pestañas de un juego se agrupan en Caja, Soportes, Pantalla y Más. LB y RB (Q y E) recorren las pestañas y LT y RT (Mayús + Q y Mayús + E) cambian de grupo. A los lados se ven esos botones y la posición, por ejemplo «2 / 14».
+- Ya no hay pestaña de capturas de pantalla.
+- Un nuevo selector de interfaz (empieza en «Todas las interfaces») muestra solo las categorías que usa la Cuadrícula, el Librero o la XMB. La interfaz en la que estás dice «(En uso)».
+- Cada pestaña lleva un punto que dice si ya tiene imagen; en los álbumes dice además si la eligió la búsqueda automática o tú.
+- Abajo se ven los botones disponibles: pestaña, grupo, filtros, ver y cerrar.
+- Al moverte por los resultados, la versión seleccionada aparece a la izquierda, junto a la que está en uso, con su tamaño y su proveedor.
+- «Desde un archivo…» sustituye al campo de ruta y a «Usar este archivo»: abre el explorador y pasa directo a la comparación. «Quitar» y «Editar, dividir…» quedan en una fila más discreta.
+- Región, tipo, año, edición y resolución están en «Filtros», que dice cuántos hay activos. Fuera quedan el buscador y «Buscar en».
+- Cada proveedor es un chip con las imágenes que encontró o el problema que tuvo (por ejemplo, «necesita clave»). Al pulsar uno ves solo sus imágenes.
+- Las tarjetas muestran el tamaño real en vez de «Baja resolución»; solo las HD llevan etiqueta.
+- La cuadrícula de resultados ocupa todo el ancho, y las tarjetas cuya imagen aún no ha llegado parpadean suavemente.
+- En los álbumes, el título de la sección dice la parte (Portada, Contraportada, Arte del vinilo) en vez del nombre del álbum, y los filtros ya no se salen de la pantalla.
+- Los textos de ayuda que aparecen al pasar el ratón tienen fondo y ya no se encima el texto.
 
 ### Cajas
 - Las portadas de SteamGridDB de 600 × 900 ya no se recortan en la caja de DVD: la caja se estrecha un poco para que la portada quepa entera.

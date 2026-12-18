@@ -58,6 +58,7 @@ public static class GridKit
         theme.SetColor("font_color", "UniversalCaption", InkSoft);
         theme.SetColor("font_color", "Label", Ink);
         theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+        LauncherStyles.ReadableTooltips(theme);
         var panel = Box(new Color(0.972f, 0.98f, 0.995f, 0.97f), 30, 2, new Color(1, 1, 1, 0.9f), 0);
         theme.SetStylebox("panel", "UniversalPanel", panel);
         foreach (string type in new[] { "Button", "OptionButton", "CheckBox", "CheckButton", "MenuButton" })

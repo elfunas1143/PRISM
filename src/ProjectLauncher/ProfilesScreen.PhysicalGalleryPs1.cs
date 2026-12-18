@@ -388,10 +388,16 @@ public partial class ProfilesScreen
                     void Click(string name) => Find<Button>(name).EmitSignal(BaseButton.SignalName.Pressed);
                     Button TabNamed(string text) => FindChildrenIn<Button>(manager).First(button => button.Text == text && !button.IsQueuedForDeletion());
                     Click("ResourceSearch");
-                    await Shot("search-results", 2.0);
+                    await Wait(1.2);
+                    // The version under the cursor is compared beside the one in use (2026-12-18).
+                    Find<Button>("ResourceResult1").GrabFocus();
+                    await Shot("search-results", 1.0);
                     Click("ResourceResult0");
                     await Shot("preview-compare", 1.6);
                     Click("ResourcePreviewBack");
+                    Click("ResourceFiltersToggle");
+                    await Shot("filters", 1.0);
+                    Click("ResourceFiltersToggle");
                     Click("ResourceTabSets");
                     await Shot("sets", 1.6);
                     TabNamed("Disco 2").EmitSignal(BaseButton.SignalName.Pressed);

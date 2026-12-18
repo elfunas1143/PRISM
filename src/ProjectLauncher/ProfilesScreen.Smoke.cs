@@ -2683,8 +2683,10 @@ public partial class ProfilesScreen
                     await Until(() => AllPopups().Any(panel => panel.Name == "ResourceManager" && panel.Visible), $"the resource manager opens from the {type}");
                     return Dialog("ResourceManager");
                 }
+                // Every tab, of every group (only the open group's are shown).
                 Button[] Tabs(PopupPanel window) => [.. FindChildrenIn<Button>(window).Where(button => button.Name.ToString().StartsWith("ResourceTab", StringComparison.Ordinal)
-                    && button.Visible && !button.IsQueuedForDeletion())];
+                    && !button.IsQueuedForDeletion())];
+                string[] Shown(PopupPanel window) => [.. Tabs(window).Where(button => button.Visible).Select(button => button.Text)];
                 Button Pressed(PopupPanel window) => Tabs(window).Single(button => button.ButtonPressed);
                 async Task Close(PopupPanel window)
                 {
@@ -2705,6 +2707,21 @@ public partial class ProfilesScreen
                     && names.Contains(T("Formato y estante", "Format and shelf")) && names[0] == T("Conjuntos", "Sets") && !names.Contains(T("Etiqueta del cartucho", "Cartridge label")),
                     $"the tabs follow the multi-disc jewel case ({string.Join(", ", names)})");
                 Require(Pressed(manager).Text == T("Portada", "Front cover"), "the manager opens on the front cover");
+                // The screen covers the hint bar, so it shows the hints at its own foot: tab, group, filters, select, close.
+                await Until(() => InWindow<HBoxContainer>(manager, "ResourceHints").GetChildren().OfType<HBoxContainer>().Count() >= 4,
+                    "the manager shows its hints at its foot");
+                // Two levels (instrucción del usuario, 2026-12-18): the box's tabs only, with their place among all of them.
+                Require(Shown(manager).SequenceEqual([T("Conjuntos", "Sets"), T("Portada", "Front cover"), T("Contraportada", "Back cover"), T("Lomo", "Spine")]),
+                    $"only the box's tabs are shown ({string.Join(", ", Shown(manager))})");
+                Require(InWindow<Label>(manager, "ResourceTabCounter").Text == $"2 / {Tabs(manager).Length}"
+                    && FindChildrenIn<Button>(manager).Count(button => button.Name.ToString().StartsWith("ResourceGroup", StringComparison.Ordinal) && button.Name != "ResourceGroupPrevious"
+                        && button.Name != "ResourceGroupNext") == 4,
+                    $"the counter says where the tab is and the four groups are there ({InWindow<Label>(manager, "ResourceTabCounter").Text})");
+                Require(InWindow<Button>(manager, "ResourceStepPrevious").Text == LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols()),
+                    $"the glyphs show the controller's shoulder buttons ({InWindow<Button>(manager, "ResourceStepPrevious").Text})");
+                // Each tab says whether it has its image: the disc 1 label does, the back cover does not.
+                int State(string text) => Tabs(manager).Single(button => button.Text == text).GetNode<Panel>("ResourceTabState").GetMeta("state").AsInt32();
+                Require(State(T("Disco 1", "Disc 1")) != State(T("Contraportada", "Back cover")), "each tab says whether it has its image");
                 await Tap(JoyButton.RightShoulder);
                 Require(Pressed(manager).Text == T("Contraportada", "Back cover"), "RB moves to the next tab");
                 await PressKey(Key.Pagedown);
@@ -2717,6 +2734,36 @@ public partial class ProfilesScreen
                 Require(Pressed(manager).Text == T("Contraportada", "Back cover"), "E moves to the next tab");
                 await PressKey(Key.Q);
                 Require(Pressed(manager).Text == T("Portada", "Front cover"), "Q goes back");
+                // LT / RT (Shift + Q / E) change group, to its first tab.
+                await Pull(JoyAxis.TriggerRight);
+                Require(Pressed(manager).Text == T("Disco 1", "Disc 1") && Shown(manager).Contains(T("Disco 2", "Disc 2")) && !Shown(manager).Contains(T("Portada", "Front cover")),
+                    $"RT moves to the media group ({Pressed(manager).Text}: {string.Join(", ", Shown(manager))})");
+                await Pull(JoyAxis.TriggerLeft);
+                Require(Pressed(manager).Text == T("Conjuntos", "Sets"), "LT goes back to the box group");
+                Input.ParseInputEvent(new InputEventKey { Keycode = Key.E, PhysicalKeycode = Key.E, ShiftPressed = true, Pressed = true });
+                Input.FlushBufferedEvents();
+                await Frame();
+                Input.ParseInputEvent(new InputEventKey { Keycode = Key.E, PhysicalKeycode = Key.E, ShiftPressed = true, Pressed = false });
+                Input.FlushBufferedEvents();
+                await Frame();
+                Require(Pressed(manager).Text == T("Disco 1", "Disc 1"), "Shift + E moves to the next group");
+                // The interface filter: the one in use says so; the Grid's categories leave the box with its front only.
+                var shownIn = InWindow<OptionButton>(manager, "ResourceInterfaceFilter");
+                Require(shownIn.ItemCount == 4 && shownIn.GetItemText(1) == T("Cuadrícula (En uso)", "Grid (In use)") && shownIn.GetItemText(2) == T("Librero", "Shelf"),
+                    $"the interface filter marks the one in use ({shownIn.GetItemText(1)})");
+                shownIn.Select(1);
+                shownIn.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
+                await Frame();
+                string[] gridTabs = [.. Tabs(manager).Select(button => button.Text)];
+                Require(gridTabs.Contains(T("Portada", "Front cover")) && gridTabs.Contains(T("Icono", "Icon")) && !gridTabs.Contains(T("Lomo", "Spine"))
+                    && !gridTabs.Contains(T("Conjuntos", "Sets")) && !gridTabs.Contains(T("Disco 1", "Disc 1")) && !gridTabs.Contains(T("Captura de pantalla", "Screenshot")),
+                    $"only the Grid's categories are left ({string.Join(", ", gridTabs)})");
+                shownIn.Select(0);
+                shownIn.EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
+                await Frame();
+                Tabs(manager).Single(button => button.Text == T("Portada", "Front cover")).EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                Tabs(manager).Single(button => button.Text == T("Portada", "Front cover")).GrabFocus();
                 var typed = InWindow<LineEdit>(manager, "ResourceQuery");
                 string typedBefore = typed.Text;
                 typed.GrabFocus();
@@ -2729,6 +2776,7 @@ public partial class ProfilesScreen
                 Require(Math.Abs(cover.Ratio - front.Aspect) < 0.01f && cover.Ratio > 1, $"the current cover keeps the shape of the jewel case ({cover.Ratio})");
 
                 // Disc 2: no label of its own yet, then one from the results grid.
+                await Pull(JoyAxis.TriggerRight);
                 var discTwo = Tabs(manager).Single(button => button.Text == T("Disco 2", "Disc 2"));
                 discTwo.GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
@@ -2737,10 +2785,34 @@ public partial class ProfilesScreen
                 await Tap((JoyButton)_controls.Confirm);
                 await Until(() => FindChildrenIn<Button>(manager).Count(button => button.Name.ToString().StartsWith("ResourceResult", StringComparison.Ordinal)) == 2,
                     "the search fills the grid of results");
-                Require(InWindow<Label>(manager, "ResourceStatus").Text.Contains("SteamGridDB"), "the search says which providers need a key");
+                // Each provider is a chip with its count or its problem (instrucción del usuario, 2026-12-18).
+                await Until(() => FindChildrenIn<Button>(manager).Any(button => button.Name == "ResourceProviderChipsteamgriddb"), "the providers' chips are painted");
+                var keyChip = InWindow<Button>(manager, "ResourceProviderChipsteamgriddb");
+                var commonsChip = InWindow<Button>(manager, "ResourceProviderChipcommons");
+                Require(keyChip.Text.Contains(T("necesita clave", "needs a key")) && commonsChip.Text.EndsWith("· 2"),
+                    $"the chips say which provider found what and which needs a key ({keyChip.Text}; {commonsChip.Text})");
                 await Until(() => FindChildrenIn<TextureRect>(manager).Any(picture => picture.GetParent()?.Name == "ResourceResultArt0" && picture.Texture is not null),
                     "the result thumbnails load");
                 Require(InWindow<Button>(manager, "ResourceResult0").HasFocus(), "the first result takes the focus");
+                await Until(() => InWindow<Control>(manager, "ResourceFocusCompare").Visible
+                    && FindChildrenIn<TextureRect>(manager).Any(picture => picture.GetParent()?.Name == "ResourceFocusPreview" && picture.Texture is not null),
+                    "the selected version is shown beside the one in use");
+                Require(InWindow<Label>(manager, "ResourceFocusInfo").Text.Contains("48 × 48"), $"with its size ({InWindow<Label>(manager, "ResourceFocusInfo").Text})");
+                Require(FindChildrenIn<Label>(manager).Any(label => label.Name == "ResourceSize" && label.Text == "48 × 48")
+                    && !FindChildrenIn<Label>(manager).Any(label => label.Text == T("Baja resolución", "Low-res")), "the cards show the real size instead of «Low-res»");
+                // The filters live in their panel; F opens it and the chip of a provider narrows the versions to its own.
+                Require(!InWindow<Control>(manager, "ResourceFilterPanel").Visible, "the filters start folded");
+                await PressKey(Key.F);
+                Require(InWindow<Control>(manager, "ResourceFilterPanel").Visible, "F opens the filters");
+                await PressKey(Key.F);
+                commonsChip = InWindow<Button>(manager, "ResourceProviderChipcommons");
+                commonsChip.EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                Require(InWindow<Button>(manager, "ResourceFiltersToggle").Text == T("Filtros (1)", "Filters (1)"), "the provider chip counts as a filter");
+                InWindow<Button>(manager, "ResourceProviderChipcommons").EmitSignal(BaseButton.SignalName.Pressed);
+                await Frame();
+                Require(InWindow<Button>(manager, "ResourceFiltersToggle").Text == T("Filtros", "Filters"), "pressing the chip again shows them all");
+                InWindow<Button>(manager, "ResourceResult0").GrabFocus();
                 Require(FindChildrenIn<Control>(manager).Any(control => control.Name == "ResourceBadgeBest"), "the first result is marked as the best match");
                 // Back leaves the preview first; the manager stays open.
                 await Tap((JoyButton)_controls.Confirm);
@@ -2784,10 +2856,11 @@ public partial class ProfilesScreen
                 // The front cover from a local file, then replaced after a confirmation.
                 Tabs(manager).Single(button => button.Text == T("Portada", "Front cover")).EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
+                // One button, «From a file…»: the file browser, then the comparison (here the browser is replaced).
                 async Task UseLocal(string file)
                 {
-                    InWindow<LineEdit>(manager, "ResourceLocalPath").Text = file;
-                    InWindow<Button>(manager, "ResourceUseLocal").GrabFocus();
+                    _resourceFileOverride = () => file;
+                    InWindow<Button>(manager, "ResourceFromFile").GrabFocus();
                     await Tap((JoyButton)_controls.Confirm);
                     Require(InWindow<Control>(manager, "ResourcePreview").Visible && InWindow<Button>(manager, "ResourceUse").HasFocus(), "a local file is previewed before use");
                     await Tap((JoyButton)_controls.Confirm);
@@ -2928,6 +3001,7 @@ public partial class ProfilesScreen
                 _artworkSearchOverride = null;
                 _artworkFetchOverride = null;
                 _artworkSetsOverride = null;
+                _resourceFileOverride = null;
                 _database.Shelves.SetDisplayPlatform(game.Id, null);
                 _library.Remove(game.Id);
                 _database.PhysicalFormats.PcDefault = PcPresentation.Dvd;
@@ -5473,6 +5547,8 @@ public partial class ProfilesScreen
                 await Tap(JoyButton.RightShoulder);
                 Require(AlbumTab().Name == "ResourceTabAlbumVinyl", "RB moves to the album's next tab");
                 InWindow<Button>(albumImages, "ResourceTabAlbumBack").EmitSignal(BaseButton.SignalName.Pressed);
+                Require(InWindow<Label>(albumImages, "ResourceSection").Text == T("Contraportada", "Back cover"), "the album's section is titled by its part");
+                Require(!InWindow<Control>(albumImages, "ResourceGroupsBar").Visible, "an album has no groups nor interface filter");
                 InWindow<Button>(albumImages, "ResourceSearch").EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
                 var backResults = FindChildrenIn<Button>(albumImages).Where(button => button.Name.ToString() is { Length: > 14 } name && name.StartsWith("ResourceResult") && name[14..].All(char.IsDigit)).ToList();
@@ -7468,6 +7544,18 @@ public partial class ProfilesScreen
             for (int frame = 0; (frame < 120 || waited.Elapsed.TotalSeconds < 4) && !condition(); frame++)
                 await Frame();
             Require(condition(), checkpoint);
+        }
+
+        // A trigger pulled and let go (the triggers are axes).
+        async Task Pull(JoyAxis axis)
+        {
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = 1 });
+            Input.FlushBufferedEvents();
+            await Frame();
+            Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = axis, AxisValue = 0 });
+            Input.FlushBufferedEvents();
+            await Frame();
+            await Frame();
         }
 
         async Task Tap(JoyButton button)

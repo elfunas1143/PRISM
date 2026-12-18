@@ -785,6 +785,9 @@ public sealed record ResourceTab(ResourceKind Kind, int Slot, string Spanish, st
     public string Name(LauncherLanguage language) => language == LauncherLanguage.Spanish ? Spanish : English;
 }
 
+/// <summary>The groups of the resource manager's tabs: the box, its media, the interfaces' pictures and the rest.</summary>
+public enum ResourceGroup { Box, Media, Screen, More }
+
 /// <summary>The tabs of the resource manager, derived from the physical format assigned to the game (R7-03.1).</summary>
 public static class ResourceCatalog
 {
@@ -806,7 +809,7 @@ public static class ResourceCatalog
             new(ResourceKind.Logo, 0, "Logotipo", "Logo", 2.4f),
             new(ResourceKind.Card, 0, "Tarjeta", "Card", 92 / 43f),
             new(ResourceKind.Background, 0, "Fondo", "Background", 16 / 9f),
-            new(ResourceKind.Screenshot, 0, "Capturas", "Screenshots", 16 / 9f),
+            // No screenshots tab (instrucción del usuario, 2026-12-18): the ones stored before are still used.
             new(ResourceKind.FrontCover, 0, "Portada", "Front cover", cover)
         };
         tabs.Add(new(ResourceKind.BackCover, 0, "Contraportada", "Back cover", cover));
@@ -838,6 +841,29 @@ public static class ResourceCatalog
         tabs.Add(new(ResourceKind.Music, 0, "Música", "Music", 1));
         return tabs;
     }
+
+    /// <summary>The group of the manager's tabs a resource belongs to (instrucción del usuario, 2026-12-18).</summary>
+    public static ResourceGroup Group(ResourceKind kind) => kind switch
+    {
+        ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover or ResourceKind.Interior => ResourceGroup.Box,
+        ResourceKind.Disc or ResourceKind.Manual or ResourceKind.Booklet => ResourceGroup.Media,
+        ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Screenshot => ResourceGroup.Screen,
+        _ => ResourceGroup.More
+    };
+
+    /// <summary>
+    /// Whether an interface draws this resource on its own screen, for the manager's «Interfaz» filter: the Grid its
+    /// icons, logos, cards, backgrounds and covers; the Shelf the physical box, its media and manual; the XMB its icons,
+    /// cards, logos, backgrounds and music. The 3D box of the inspection is common to the three and does not count.
+    /// </summary>
+    public static bool ShownIn(LauncherInterface type, ResourceKind kind) => type switch
+    {
+        LauncherInterface.Grid => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.FrontCover,
+        LauncherInterface.Shelf => kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover
+            or ResourceKind.Interior or ResourceKind.Disc or ResourceKind.Manual,
+        LauncherInterface.Xmb => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music,
+        _ => true
+    };
 
     /// <summary>The tab that opens first: the front cover when the game has a physical object, otherwise its icon.</summary>
     public static int Default(IReadOnlyList<ResourceTab> tabs, ResourceKind? wanted = null)

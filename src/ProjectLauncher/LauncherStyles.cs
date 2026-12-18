@@ -73,6 +73,24 @@ public static class LauncherStyles
     };
 
     /// <summary>
+    /// The engine's tooltip takes the popup's panel, which the windows leave empty: without a panel of its own, its text
+    /// floated over whatever was under it (instrucción del usuario, 2026-12-18).
+    /// </summary>
+    public static void ReadableTooltips(Theme theme, bool highContrast = false)
+    {
+        var box = new StyleBoxFlat
+        {
+            BgColor = highContrast ? Colors.Black : new Color(0.07f, 0.08f, 0.12f, 0.97f),
+            BorderColor = highContrast ? Colors.Yellow : new Color(1, 1, 1, 0.16f),
+            BorderWidthLeft = highContrast ? 2 : 1, BorderWidthTop = highContrast ? 2 : 1, BorderWidthRight = highContrast ? 2 : 1, BorderWidthBottom = highContrast ? 2 : 1,
+            CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8,
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6
+        };
+        theme.SetStylebox("panel", "TooltipPanel", box);
+        theme.SetColor("font_color", "TooltipLabel", Colors.White);
+    }
+
+    /// <summary>
     /// The theme of universal menus and windows (R2): the identity inspired by the PlayStation 5, the same over every
     /// interface. Dark, slightly blue panels with moderate transparency over a blurred background, rounded corners, white
     /// text with grey descriptions, pill buttons and rows whose selection is a soft highlight (drawn by
@@ -98,6 +116,7 @@ public static class LauncherStyles
         if (highContrast)
         {
             theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+            ReadableTooltips(theme, highContrast);
             theme.SetStylebox("panel", "UniversalPanel", Flat(Colors.Black, 2, Colors.Yellow, 0, 0));
             theme.SetStylebox("panel", "UniversalSide", Flat(Colors.Black, 2, Colors.Yellow, 0, 0));
             theme.SetStylebox("panel", "SelectionIndicator", Flat(new Color(1, 1, 0, 0.18f), 3, Colors.Yellow, 0, 0));
@@ -112,6 +131,7 @@ public static class LauncherStyles
         var white = (float alpha) => new Color(1, 1, 1, alpha);
         // Windows draw their own rounded panel inside a transparent popup, so the panel fades with the content.
         theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
+        ReadableTooltips(theme, highContrast);
         // No drop shadow: the popup clips it to its rectangle, which left dark squares around the rounded corners.
         // A faint border separates the panel instead, and the dimmed window underneath (R2) sets the active one apart.
         var panel = Flat(style.Panel, 1, white(0.12f), 20, 0);

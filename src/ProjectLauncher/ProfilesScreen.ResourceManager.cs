@@ -55,6 +55,15 @@ public partial class ProfilesScreen
             : T($"Al aplicarla se eliminarán {joined} que ya descargaste.", $"Applying it removes {joined} you already downloaded.");
     }
 
+    /// <summary>Whether a tab of the manager has its image, and who chose it.</summary>
+    private enum ManagerTabState { None, Missing, Present, Automatic, Chosen }
+
+    /// <summary>The interface whose categories the manager shows (all by default); kept for the session.</summary>
+    private LauncherInterface _resourceInterfaceFilter = LauncherInterface.All;
+
+    /// <summary>The regression replaces the file browser of «From a file…» with this.</summary>
+    private Func<string?>? _resourceFileOverride;
+
     /// <summary>The regression and the gallery replace the network with these (they never reach a real provider).</summary>
     private Func<ArtworkQuery, ArtworkRequest, ArtworkSearchResult>? _artworkSearchOverride;
     private Func<ArtworkCandidate, bool, (byte[] Bytes, string Extension)>? _artworkFetchOverride;
@@ -200,10 +209,51 @@ public partial class ProfilesScreen
         window.Body.AddChild(crumbs);
         window.Body.AddChild(ManagerText(game.Title, 44, bold: true, name: "ResourceTitle"));
 
-        // Tabs as cards with the current image and, for a PC game, its box or booklet switch at the right.
+        // Two levels of tabs for a game (instrucción del usuario, 2026-12-18): the groups (box, media, the interfaces'
+        // pictures, more) between the trigger glyphs, with the «Interfaz» filter at their right; below, the tabs of the
+        // group between the LB / RB glyphs, with «3 / 12». An album has only its three tabs. The glyphs are buttons too.
+        Button Glyph(string name)
+        {
+            var glyph = new Button { Name = name, FocusMode = Control.FocusModeEnum.None, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+                CustomMinimumSize = new Vector2(ScaledWidth(46), ScaledWidth(34)) };
+            glyph.AddThemeStyleboxOverride("normal", Rounded(new Color(1, 1, 1, 0.1f), 8, new Color(1, 1, 1, 0.24f), 1, 4));
+            glyph.AddThemeStyleboxOverride("hover", Rounded(new Color(1, 1, 1, 0.18f), 8, new Color(1, 1, 1, 0.4f), 1, 4));
+            glyph.AddThemeStyleboxOverride("pressed", Rounded(new Color(1, 1, 1, 0.26f), 8, new Color(1, 1, 1, 0.5f), 1, 4));
+            return glyph;
+        }
+        var groupsBar = new HBoxContainer { Name = "ResourceGroupsBar", Visible = album is null };
+        groupsBar.AddThemeConstantOverride("separation", 10);
+        window.Body.AddChild(groupsBar);
+        var groupPrevious = Glyph("ResourceGroupPrevious");
+        groupsBar.AddChild(groupPrevious);
+        var groupsRow = new HBoxContainer { Name = "ResourceGroups" };
+        groupsRow.AddThemeConstantOverride("separation", 8);
+        groupsBar.AddChild(groupsRow);
+        var groupNext = Glyph("ResourceGroupNext");
+        groupsBar.AddChild(groupNext);
+        groupsBar.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        // Only the categories one interface uses; the one in use says so (instrucción del usuario, 2026-12-18).
+        LauncherInterface[] interfaceChoices = [LauncherInterface.All, LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb];
+        var interfaceFilter = new OptionButton
+        {
+            Name = "ResourceInterfaceFilter", AccessibilityName = T("Categorías de la interfaz", "Categories of the interface"), FitToLongestItem = false,
+            CustomMinimumSize = new Vector2(ScaledWidth(290), ScaledWidth(44)),
+            TooltipText = T("Muestra solo las categorías que usa una interfaz en su pantalla.", "Shows only the categories an interface uses on its screen.")
+        };
+        foreach (var choice in interfaceChoices)
+        {
+            string name = choice == LauncherInterface.All ? T("Todas las interfaces", "All interfaces") : InterfaceName(choice);
+            interfaceFilter.AddItem(choice == context.Type ? T($"{name} (En uso)", $"{name} (In use)") : name);
+        }
+        interfaceFilter.Select(Math.Max(0, Array.IndexOf(interfaceChoices, _resourceInterfaceFilter)));
+        CardStyle(interfaceFilter, 999);
+        groupsBar.AddChild(interfaceFilter);
+
         var tabsBar = new HBoxContainer { Name = "ResourceTabsBar" };
         tabsBar.AddThemeConstantOverride("separation", 12);
         window.Body.AddChild(tabsBar);
+        var tabPrevious = Glyph("ResourceStepPrevious");
+        tabsBar.AddChild(tabPrevious);
         var tabsScroll = new ScrollContainer
         {
             Name = "ResourceTabsScroll", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
@@ -213,6 +263,31 @@ public partial class ProfilesScreen
         var tabsRow = new HBoxContainer { Name = "ResourceTabs" };
         tabsRow.AddThemeConstantOverride("separation", 10);
         tabsScroll.AddChild(tabsRow);
+        var tabCounter = ManagerText("", 14, ManagerMuted, bold: true, name: "ResourceTabCounter");
+        tabCounter.AutowrapMode = TextServer.AutowrapMode.Off;
+        tabCounter.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        tabsBar.AddChild(tabCounter);
+        var tabNext = Glyph("ResourceStepNext");
+        tabsBar.AddChild(tabNext);
+        void PaintGlyphs()
+        {
+            if (!IsInstanceValid(tabPrevious))
+                return;
+            bool controller = _lastInput == InputKind.Controller;
+            var symbols = CurrentSymbols();
+            tabPrevious.Text = controller ? LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols) : "Q";
+            tabNext.Text = controller ? LauncherInput.ButtonName(JoyButton.RightShoulder, symbols) : "E";
+            groupPrevious.Text = controller ? LauncherInput.TriggerName(true, symbols) : "⇧Q";
+            groupNext.Text = controller ? LauncherInput.TriggerName(false, symbols) : "⇧E";
+            tabPrevious.TooltipText = T("Pestaña anterior", "Previous tab");
+            tabNext.TooltipText = T("Pestaña siguiente", "Next tab");
+            groupPrevious.TooltipText = T("Grupo anterior", "Previous group");
+            groupNext.TooltipText = T("Grupo siguiente", "Next group");
+        }
+        PaintGlyphs();
+        InputKindChanged += PaintGlyphs;
+        dialog.TreeExiting += () => InputKindChanged -= PaintGlyphs;
+
         // Each PC game chooses its own presentation, whatever the default of Settings › Artwork: the DVD case, the PC
         // big box or the digital booklet (instrucción del usuario, 2026-12-18; before, a big box or booklet switch).
         OptionButton? boxButton = null;
@@ -238,8 +313,16 @@ public partial class ProfilesScreen
         var page = new VBoxContainer { Name = "ResourcePage", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         page.AddThemeConstantOverride("separation", 10);
         window.Body.AddChild(page);
+        // The screen covers the launcher's hint bar: the same hints, at its own foot.
+        var hintRow = new HBoxContainer { Name = "ResourceHints", Alignment = BoxContainer.AlignmentMode.End, MouseFilter = Control.MouseFilterEnum.Ignore,
+            CustomMinimumSize = new Vector2(0, ScaledWidth(30)) };
+        window.Body.AddChild(hintRow);
+        _windowHintRows[dialog.GetInstanceId()] = hintRow;
+        dialog.TreeExiting += () => _windowHintRows.Remove(dialog.GetInstanceId());
         var group = new ButtonGroup();
         var tabButtons = new List<Button>();
+        var tabGroups = new List<ResourceGroup>();
+        var tabStates = new List<Func<ManagerTabState>?>();
         int current = -1;
         var tabActions = new List<Action>();
         IReadOnlyList<ResourceTab> tabs = [];
@@ -250,50 +333,85 @@ public partial class ProfilesScreen
         dialog.PopupHide += () => activeSearch?.Cancel();
         Func<bool>? back = null;
         _windowBack[dialog.GetInstanceId()] = () => back?.Invoke() ?? false;
+        // What the open tab offers the hints and the filters key: set by a tab of versions, cleared by the others.
+        Action? toggleFilters = null;
+        Func<string>? confirmHint = null;
+        // The game's resources, read once per painting of the tabs' states.
+        IReadOnlyList<GameResource>? storedNow = null;
 
-        void BuildTabs(int keep)
+        string GroupName(ResourceGroup value) => value switch
+        {
+            ResourceGroup.Box => T("Caja", "Box"),
+            ResourceGroup.Media => T("Soportes", "Media"),
+            ResourceGroup.Screen => T("Pantalla", "Screen"),
+            _ => T("Más", "More")
+        };
+
+        void BuildTabs(string? keep)
         {
             // Out of the tree first, so the new tabs keep their names.
-            foreach (var child in tabsRow.GetChildren())
-            {
-                tabsRow.RemoveChild(child);
-                child.QueueFree();
-            }
+            foreach (var row in new Container[] { tabsRow, groupsRow })
+                foreach (var child in row.GetChildren())
+                {
+                    row.RemoveChild(child);
+                    child.QueueFree();
+                }
             tabButtons.Clear();
             tabActions.Clear();
+            tabGroups.Clear();
+            tabStates.Clear();
             if (album is not null)
             {
                 foreach (var (art, name) in new[] { (MusicArt.Cover, T("Portada", "Front cover")), (MusicArt.Back, T("Contraportada", "Back cover")),
                     (MusicArt.Vinyl, T("Arte del vinilo", "Vinyl art")) })
                 {
-                    var target = AlbumTarget(album, art);
-                    AddTab($"ResourceTabAlbum{art}", name, target.Current(), () => ShowResourceTab(AlbumTarget(album, art)), null);
+                    var target = AlbumTarget(album, art, name);
+                    AddTab($"ResourceTabAlbum{art}", name, target.Current(), () => ShowResourceTab(AlbumTarget(album, art, name)), null, ResourceGroup.More,
+                        () => !target.HasCurrent() ? ManagerTabState.Missing : target.IsAutomatic?.Invoke() == true ? ManagerTabState.Automatic : ManagerTabState.Chosen);
                 }
-                Select(Math.Clamp(keep, 0, tabButtons.Count - 1));
+                SelectNamed(keep);
                 return;
             }
             var assignment = _database.PhysicalFormats.Assign(game);
             tabs = ResourceCatalog.Tabs(assignment);
-            // The box and its media first, as on the shelf; then the rest.
-            bool Boxed(ResourceTab tab) => tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover
-                or ResourceKind.Interior or ResourceKind.Disc or ResourceKind.Manual;
-            var order = Enumerable.Range(0, tabs.Count).OrderBy(index => Boxed(tabs[index]) ? 0 : 1).ToArray();
-            if (tabs.Any(tab => tab.Kind == ResourceKind.FrontCover) && assignment.Format.Key != PhysicalFormats.CodeCardKey)
-                AddTab("ResourceTabSets", T("Conjuntos", "Sets"), UniversalIcons.Get("sets", 30), () => ShowSetsTab(), null);
-            foreach (int index in order)
-            {
-                var tab = tabs[index];
-                var art = tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(game.Id, tab.Kind, tab.Slot);
-                AddTab($"ResourceTab{index}", tab.Name(_language), art, () => ShowResourceTab(GameTarget(tab)), tab.Kind);
-            }
+            var shown = interfaceChoices[Math.Max(0, interfaceFilter.Selected)];
+            // Sets fill the box: they belong to the Shelf.
+            if (tabs.Any(tab => tab.Kind == ResourceKind.FrontCover) && assignment.Format.Key != PhysicalFormats.CodeCardKey
+                && shown is LauncherInterface.All or LauncherInterface.Shelf)
+                AddTab("ResourceTabSets", T("Conjuntos", "Sets"), UniversalIcons.Get("sets", 30), () => ShowSetsTab(), null, ResourceGroup.Box, null);
+            foreach (var part in Enum.GetValues<ResourceGroup>())
+                for (int index = 0; index < tabs.Count; index++)
+                {
+                    var tab = tabs[index];
+                    if (ResourceCatalog.Group(tab.Kind) != part || !ResourceCatalog.ShownIn(shown, tab.Kind))
+                        continue;
+                    var art = tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(game.Id, tab.Kind, tab.Slot);
+                    AddTab($"ResourceTab{index}", tab.Name(_language), art, () => ShowResourceTab(GameTarget(tab)), tab.Kind, part, () => GameState(tab));
+                }
             var albums = _database.Music.GameAlbums(game.Id);
             if (albums.Count > 0)
-                AddTab("ResourceTabSoundtrack", T("Banda sonora", "Soundtrack"), UniversalIcons.Get("music", 30), () => ShowSoundtrackTab(albums), null);
-            AddTab("ResourceTabFormat", T("Formato y estante", "Format and shelf"), UniversalIcons.Get("shelf", 30), ShowFormatTab, null);
-            Select(Math.Clamp(keep, 0, tabButtons.Count - 1));
+                AddTab("ResourceTabSoundtrack", T("Banda sonora", "Soundtrack"), UniversalIcons.Get("music", 30), () => ShowSoundtrackTab(albums), null, ResourceGroup.More, null);
+            AddTab("ResourceTabFormat", T("Formato y estante", "Format and shelf"), UniversalIcons.Get("shelf", 30), ShowFormatTab, null, ResourceGroup.More, null);
+            foreach (var part in tabGroups.Distinct())
+            {
+                var button = new Button { Name = $"ResourceGroup{part}", Text = GroupName(part), ToggleMode = true, AccessibilityName = GroupName(part),
+                    CustomMinimumSize = new Vector2(ScaledWidth(120), ScaledWidth(44)) };
+                CardStyle(button, 999, toggle: true);
+                button.Pressed += () => Select(tabGroups.IndexOf(part));
+                groupsRow.AddChild(button);
+            }
+            SelectNamed(keep);
         }
 
-        void AddTab(string name, string text, Texture2D? art, Action open, ResourceKind? kind)
+        // A game's tab: an image of its own (or, for a later disc, the first disc's label) or nothing yet.
+        ManagerTabState GameState(ResourceTab tab)
+        {
+            storedNow ??= _database.Resources.List(game.Id);
+            bool Has(int slot) => storedNow.Any(item => item.Kind == tab.Kind && item.Slot == slot && item.Present);
+            return Has(tab.Slot) || tab.Kind == ResourceKind.Disc && tab.Slot > 0 && Has(0) ? ManagerTabState.Present : ManagerTabState.Missing;
+        }
+
+        void AddTab(string name, string text, Texture2D? art, Action open, ResourceKind? kind, ResourceGroup part, Func<ManagerTabState>? state)
         {
             var button = new Button
             {
@@ -307,6 +425,64 @@ public partial class ProfilesScreen
             tabsRow.AddChild(button);
             tabButtons.Add(button);
             tabActions.Add(open);
+            tabGroups.Add(part);
+            tabStates.Add(state);
+        }
+
+        // Whether each tab has its image: a ring when it is missing, a dot when it has one (blue: chosen by the
+        // automatic search; green: chosen by you). Said in the tooltip and to screen readers too.
+        void PaintTabStates()
+        {
+            storedNow = null;
+            for (int index = 0; index < tabButtons.Count; index++)
+            {
+                var button = tabButtons[index];
+                var state = tabStates[index]?.Invoke() ?? ManagerTabState.None;
+                var dot = button.GetNodeOrNull<Panel>("ResourceTabState");
+                if (state == ManagerTabState.None)
+                {
+                    if (dot is not null)
+                        dot.Visible = false;
+                    continue;
+                }
+                if (dot is null)
+                {
+                    int side = Math.Max(10, ScaledWidth(12));
+                    dot = new Panel { Name = "ResourceTabState", MouseFilter = Control.MouseFilterEnum.Ignore };
+                    button.AddChild(dot);
+                    dot.SetAnchorsPreset(Control.LayoutPreset.TopRight);
+                    dot.OffsetLeft = -side - 8;
+                    dot.OffsetRight = -8;
+                    dot.OffsetTop = 8;
+                    dot.OffsetBottom = 8 + side;
+                }
+                dot.Visible = true;
+                var color = state switch
+                {
+                    ManagerTabState.Automatic => ManagerAccent,
+                    ManagerTabState.Chosen => new Color(0.36f, 0.82f, 0.52f),
+                    ManagerTabState.Present => new Color(1, 1, 1, 0.85f),
+                    _ => Colors.Transparent
+                };
+                dot.AddThemeStyleboxOverride("panel", Rounded(color, 999, state == ManagerTabState.Missing ? new Color(1, 0.72f, 0.3f) : null,
+                    state == ManagerTabState.Missing ? 2 : 0));
+                string said = state switch
+                {
+                    ManagerTabState.Missing => T("Falta la imagen", "No image yet"),
+                    ManagerTabState.Automatic => T("Elegida automáticamente", "Chosen automatically"),
+                    ManagerTabState.Chosen => T("Elegida por ti", "Chosen by you"),
+                    _ => T("Con imagen", "Has an image")
+                };
+                dot.SetMeta("state", (int)state);
+                button.TooltipText = said;
+                button.AccessibilityName = $"{button.Text} · {said}";
+            }
+        }
+
+        void SelectNamed(string? name)
+        {
+            int index = name is null ? -1 : tabButtons.FindIndex(button => button.Name == name);
+            Select(Math.Max(0, index));
         }
 
         void Select(int index)
@@ -316,9 +492,22 @@ public partial class ProfilesScreen
             activeSearch?.Cancel();
             current = index;
             back = null;
-            // Without signals the button group does not release the others, so each tab is set here.
+            toggleFilters = null;
+            confirmHint = null;
+            // Without signals the button group does not release the others, so each tab is set here. Only the tabs of
+            // the tab's group are shown.
             for (int other = 0; other < tabButtons.Count; other++)
+            {
                 tabButtons[other].SetPressedNoSignal(other == index);
+                tabButtons[other].Visible = tabGroups[other] == tabGroups[index];
+            }
+            foreach (var button in groupsRow.GetChildren().OfType<Button>())
+                button.SetPressedNoSignal(button.Name == $"ResourceGroup{tabGroups[index]}");
+            tabCounter.Text = $"{index + 1} / {tabButtons.Count}";
+            bool several = tabButtons.Count > 1;
+            tabPrevious.Visible = tabNext.Visible = tabCounter.Visible = several;
+            groupPrevious.Visible = groupNext.Visible = groupsRow.GetChildCount() > 1;
+            PaintTabStates();
             foreach (var child in page.GetChildren())
             {
                 page.RemoveChild(child);
@@ -327,16 +516,85 @@ public partial class ProfilesScreen
             tabActions[index]();
         }
 
-        // LB / RB (and Q / E or Page Up / Page Down) change tab, as in the PS5 pickers; F goes to the filters.
-        // Q and E only while nothing is being typed.
+        void Step(int step)
+        {
+            if (tabButtons.Count == 0)
+                return;
+            Select((current + step + tabButtons.Count) % tabButtons.Count);
+            tabButtons[current].GrabFocus();
+        }
+
+        // To the first tab of the previous or next group.
+        void StepGroup(int step)
+        {
+            var groups = tabGroups.Distinct().ToList();
+            if (album is not null || groups.Count < 2 || current < 0)
+                return;
+            int at = groups.IndexOf(tabGroups[current]);
+            Select(tabGroups.IndexOf(groups[(at + step + groups.Count) % groups.Count]));
+            tabButtons[current].GrabFocus();
+        }
+        tabPrevious.Pressed += () => Step(-1);
+        tabNext.Pressed += () => Step(1);
+        groupPrevious.Pressed += () => StepGroup(-1);
+        groupNext.Pressed += () => StepGroup(1);
+        interfaceFilter.ItemSelected += choice =>
+        {
+            _resourceInterfaceFilter = interfaceChoices[(int)choice];
+            // The tab stays when the interface uses it; otherwise the first of the ones left.
+            BuildTabs(current >= 0 && current < tabButtons.Count ? tabButtons[current].Name : null);
+            interfaceFilter.GrabFocus();
+        };
+
+        // LB / RB (and Q / E or Page Up / Page Down) change tab, as in the PS5 pickers; LT / RT (Shift + Q / E) change
+        // group; F (or the view options button) opens the filters. Q and E only while nothing is being typed.
+        bool leftTrigger = false, rightTrigger = false;
         dialog.WindowInput += input =>
         {
             bool typing = dialog.GuiGetFocusOwner() is LineEdit or TextEdit;
-            if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F } && dialog.GuiGetFocusOwner() is not LineEdit
-                && page.FindChild("ResourceRegionFilter", true, false) is Control filters && filters.IsVisibleInTree())
+            bool filtersKey = input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.F, CtrlPressed: false, AltPressed: false } && !typing
+                || input is InputEventJoypadButton { Pressed: true } pressed && pressed.ButtonIndex == LauncherInput.Button(ShortcutAction.ViewOptions);
+            if (filtersKey && toggleFilters is { } toggle)
             {
                 dialog.SetInputAsHandled();
-                filters.GrabFocus();
+                toggle();
+                return;
+            }
+            if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } trigger)
+            {
+                bool left = trigger.Axis == JoyAxis.TriggerLeft;
+                bool held = left ? leftTrigger : rightTrigger;
+                if (trigger.AxisValue > 0.6f && !held)
+                {
+                    if (left)
+                        leftTrigger = true;
+                    else
+                        rightTrigger = true;
+                    if (album is null)
+                    {
+                        dialog.SetInputAsHandled();
+                        StepGroup(left ? -1 : 1);
+                    }
+                }
+                else if (trigger.AxisValue < 0.3f)
+                {
+                    if (left)
+                        leftTrigger = false;
+                    else
+                        rightTrigger = false;
+                }
+                return;
+            }
+            int groupStep = typing ? 0 : input switch
+            {
+                InputEventKey { Pressed: true, Echo: false, ShiftPressed: true, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.Q } => -1,
+                InputEventKey { Pressed: true, Echo: false, ShiftPressed: true, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.E } => 1,
+                _ => 0
+            };
+            if (groupStep != 0)
+            {
+                dialog.SetInputAsHandled();
+                StepGroup(groupStep);
                 return;
             }
             int step = input switch
@@ -345,16 +603,35 @@ public partial class ProfilesScreen
                 InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } => 1,
                 InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pageup } => -1,
                 InputEventKey { Pressed: true, Echo: false, Keycode: Key.Pagedown } => 1,
-                InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.Q } when !typing => -1,
-                InputEventKey { Pressed: true, Echo: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.E } when !typing => 1,
+                InputEventKey { Pressed: true, Echo: false, ShiftPressed: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.Q } when !typing => -1,
+                InputEventKey { Pressed: true, Echo: false, ShiftPressed: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.E } when !typing => 1,
                 _ => 0
             };
             if (step == 0 || tabButtons.Count == 0)
                 return;
             dialog.SetInputAsHandled();
-            Select((current + step + tabButtons.Count) % tabButtons.Count);
-            tabButtons[current].GrabFocus();
+            Step(step);
         };
+
+        // The hints at the foot of the screen, with the device in use (instrucción del usuario, 2026-12-18).
+        _windowHints[dialog.GetInstanceId()] = () =>
+        {
+            bool controller = _lastInput == InputKind.Controller;
+            var symbols = CurrentSymbols();
+            var hints = new List<ControlHint>();
+            if (tabButtons.Count > 1)
+                hints.Add(new(controller ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols)} {LauncherInput.ButtonName(JoyButton.RightShoulder, symbols)}" : "Q E",
+                    T("Pestaña", "Tab"), () => Step(1)));
+            if (album is null && groupsRow.GetChildCount() > 1)
+                hints.Add(new(controller ? $"{LauncherInput.TriggerName(true, symbols)} {LauncherInput.TriggerName(false, symbols)}" : "⇧Q ⇧E",
+                    T("Grupo", "Group"), () => StepGroup(1)));
+            if (toggleFilters is { } filters)
+                hints.Add(new(controller ? HintKey(ShortcutAction.ViewOptions) : "F", T("Filtros", "Filters"), filters));
+            hints.Add(new(controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter", confirmHint?.Invoke() ?? T("Seleccionar", "Select"), null));
+            hints.Add(new(controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc", back is null ? T("Cerrar", "Close") : T("Volver", "Back"), null));
+            return hints;
+        };
+        dialog.PopupHide += () => _windowHints.Remove(dialog.GetInstanceId());
 
         ArtworkQuery QueryFor(string part) => new(game.Title, shownPlatform, game.SteamAppId, Part: part,
             OtherPlatform: displayPlatform is null ? "" : game.Platform, Region: details.Region);
@@ -436,7 +713,8 @@ public partial class ProfilesScreen
             }
         }
 
-        ManagerTarget AlbumTarget(MusicAlbum album, MusicArt art)
+        // The album's own manager titles each part by its tab; a game's soundtrack tab, by the album.
+        ManagerTarget AlbumTarget(MusicAlbum album, MusicArt art, string? name = null)
         {
             string? Stored()
             {
@@ -445,7 +723,7 @@ public partial class ProfilesScreen
             }
             // The web search is told which part it looks for; the music providers know it from the request.
             string part = art switch { MusicArt.Back => "back cover", MusicArt.Vinyl => "vinyl record disc", _ => "album cover" };
-            return new ManagerTarget(album.Title, ArtworkRequest.ForAlbum(art), 1, art == MusicArt.Vinyl,
+            return new ManagerTarget(name ?? album.Title, ArtworkRequest.ForAlbum(art), 1, art == MusicArt.Vinyl,
                 new ArtworkQuery(album.Title, Artist: album.Artist, Part: part),
                 () => Stored() is { } media && _database.GridMedia.PathOf(media) is { } path ? LoadLocalTexture(path) : null,
                 () => Stored() is not null,
@@ -525,16 +803,19 @@ public partial class ProfilesScreen
         }
 
         /// <summary>The spines of the games beside this one on its shelf, this one in the middle (the reference's «next to its neighbours»).</summary>
-        void Neighbours(VBoxContainer body)
+        Control? Neighbours(VBoxContainer body)
         {
             var row = _database.Shelves.Rows(profile.Id).FirstOrDefault(item => item.Games.Any(entry => entry.Id == game.Id));
             if (row is null)
-                return;
+                return null;
             int at = row.Games.ToList().FindIndex(entry => entry.Id == game.Id);
-            body.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
+            var holder = new VBoxContainer { Name = "ResourceNeighboursBox", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
+            holder.AddThemeConstantOverride("separation", 10);
+            body.AddChild(holder);
+            holder.AddChild(new Control { SizeFlagsVertical = Control.SizeFlags.ExpandFill });
             var spines = new HBoxContainer { Name = "ResourceNeighbours", Alignment = BoxContainer.AlignmentMode.Center };
             spines.AddThemeConstantOverride("separation", 4);
-            body.AddChild(spines);
+            holder.AddChild(spines);
             float aspect = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game)).FirstOrDefault(tab => tab.Kind == ResourceKind.Spine)?.Aspect ?? 0.1f;
             for (int index = Math.Max(0, at - 2); index <= Math.Min(row.Games.Count - 1, at + 2); index++)
             {
@@ -550,7 +831,8 @@ public partial class ProfilesScreen
             }
             var label = ManagerText(T("Junto a sus vecinos", "Next to its neighbours"), 12, ManagerMuted, bold: true, caps: true);
             label.HorizontalAlignment = HorizontalAlignment.Center;
-            body.AddChild(label);
+            holder.AddChild(label);
+            return holder;
         }
 
         // ---- A resource: its versions from the providers ----
@@ -565,30 +847,12 @@ public partial class ProfilesScreen
             bool music = target.Request.Kind == ResourceKind.Music;
             bool manual = target.Request.Kind == ResourceKind.Manual;
 
-            // Your own file, removing, and the older tools (edit, split, Steam, HTTPS link).
-            var path = new LineEdit { Name = "ResourceLocalPath", PlaceholderText = T("Archivo de tu equipo", "File on your computer"),
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            left.AddChild(path);
-            var localRow = new HBoxContainer();
-            localRow.AddThemeConstantOverride("separation", 8);
-            left.AddChild(localRow);
-            var browse = new Button { Name = "ResourceBrowse", Text = T("Explorar…", "Browse…"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false,
-                music ? "*.flac,*.wav,*.mp3,*.ogg,*.m4a,*.aac,*.webm,*.opus" : manual ? "*.pdf,*.cbz,*.png,*.jpg,*.jpeg,*.webp" : "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif",
-                music ? T("Audio", "Audio") : T("Imágenes", "Images"));
-            var useLocal = new Button { Name = "ResourceUseLocal", Text = T("Usar este archivo", "Use this file"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            localRow.AddChild(browse);
-            localRow.AddChild(useLocal);
-            var toolsRow = new HBoxContainer();
-            toolsRow.AddThemeConstantOverride("separation", 8);
-            left.AddChild(toolsRow);
-            var remove = new Button { Name = "ResourceRemove", Text = T("Quitar", "Remove"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            var tools = new Button { Name = "ResourceTools", Text = T("Editar, dividir…", "Edit, split…"), Visible = target.Request.Kind is not null,
-                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            toolsRow.AddChild(remove);
-            toolsRow.AddChild(tools);
-            foreach (var button in new[] { browse, useLocal, remove, tools })
-                CardStyle(button, 10);
+            // A file of your own: one button that opens the launcher's file browser and then the comparison
+            // (instrucción del usuario, 2026-12-18; before, a path, «Browse…» and «Use this file»).
+            var fromFile = new Button { Name = "ResourceFromFile", Text = T("Desde un archivo…", "From a file…"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                TooltipText = music ? T("Un audio de tu equipo.", "An audio file on your computer.") : T("Una imagen de tu equipo.", "A picture on your computer.") };
+            CardStyle(fromFile, 10);
+            left.AddChild(fromFile);
             // Album art: the automatic choice of this part (it stops being the user's) and of the whole album.
             Button? autoPart = null, autoAlbum = null;
             if (target.Automatic is not null && target.AutomaticAlbum is not null)
@@ -608,8 +872,58 @@ public partial class ProfilesScreen
                 autoRow.AddChild(autoPart);
                 autoRow.AddChild(autoAlbum);
             }
-            if (target.OnShelf)
-                Neighbours(left);
+            // Removing and the older tools (edit, split, Steam, HTTPS link), quieter, in a row of their own.
+            var toolsRow = new HBoxContainer { Name = "ResourceToolsRow" };
+            toolsRow.AddThemeConstantOverride("separation", 8);
+            left.AddChild(toolsRow);
+            var remove = new Button { Name = "ResourceRemove", Text = T("Quitar", "Remove"), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            var tools = new Button { Name = "ResourceTools", Text = T("Editar, dividir…", "Edit, split…"), Visible = target.Request.Kind is not null,
+                SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            foreach (var button in new[] { remove, tools })
+            {
+                CardStyle(button, 10);
+                button.AddThemeStyleboxOverride("normal", Rounded(Colors.Transparent, 10, null, 0, 6));
+                button.AddThemeColorOverride("font_color", ManagerMuted);
+                button.AddThemeFontSizeOverride("font_size", Math.Max(12, 14 * Math.Max(16, Theme?.DefaultFontSize ?? 16) / 16));
+                toolsRow.AddChild(button);
+            }
+
+            // The version under the cursor, beside the one in use, without opening the preview (instrucción del usuario,
+            // 2026-12-18). It takes the place of the neighbours' spines while a version is selected.
+            var focusCompare = new VBoxContainer { Name = "ResourceFocusCompare", Visible = false };
+            focusCompare.AddThemeConstantOverride("separation", 8);
+            left.AddChild(focusCompare);
+            focusCompare.AddChild(new HSeparator());
+            focusCompare.AddChild(ManagerText(T("Versión seleccionada", "Selected version"), 13, ManagerMuted, bold: true, caps: true));
+            var focusFrame = ArtFrame("ResourceFocusPreview", target.Aspect, ScaledWidth(target.Round || target.Aspect <= 1.2f ? 170 : 240));
+            focusFrame.Box.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+            focusCompare.AddChild(focusFrame.Box);
+            var focusCaption = ManagerText("", 17, bold: true, name: "ResourceFocusCaption");
+            focusCaption.HorizontalAlignment = HorizontalAlignment.Center;
+            focusCompare.AddChild(focusCaption);
+            var focusInfo = ManagerText("", 13, ManagerMuted, name: "ResourceFocusInfo");
+            focusInfo.HorizontalAlignment = HorizontalAlignment.Center;
+            focusCompare.AddChild(focusInfo);
+            var neighbours = target.OnShelf ? Neighbours(left) : null;
+            ArtworkCandidate? focusedCandidate = null;
+            TextureRect? focusedPicture = null;
+            void ShowFocused(ArtworkCandidate candidate, TextureRect picture)
+            {
+                if (!IsInstanceValid(focusCompare))
+                    return;
+                focusedCandidate = candidate;
+                focusedPicture = picture;
+                var texture = IsInstanceValid(picture) ? picture.Texture : null;
+                focusFrame.Picture.Texture = texture;
+                focusCaption.Text = CandidateLabel(candidate);
+                var measured = texture is not null && texture.HasMeta("full") ? texture.GetMeta("full").AsVector2I() : default;
+                int width = measured.X > 0 ? measured.X : candidate.Width, height = measured.Y > 0 ? measured.Y : candidate.Height;
+                string provider = ArtworkProviders.Find(candidate.Provider)?.Name ?? candidate.Provider;
+                focusInfo.Text = width > 0 && height > 0 ? T($"{width} × {height} de {provider}", $"{width} × {height} from {provider}") : provider;
+                focusCompare.Visible = true;
+                if (neighbours is not null)
+                    neighbours.Visible = false;
+            }
 
             // Right: the versions.
             var right = new VBoxContainer { Name = "ResourceSearchColumn", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
@@ -626,10 +940,24 @@ public partial class ProfilesScreen
             counter.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             head.AddChild(counter);
 
+            // The search, its filters and the providers' answers (instrucción del usuario, 2026-12-18): the search box,
+            // «Search», «Filters (n)» and where to search stay in sight; region, type, year, edition and resolution go in a
+            // panel that «Filters» (F, or the view options button) opens; each provider is a chip with its count or state.
+            var searchHeader = new VBoxContainer { Name = "ResourceSearchHeader" };
+            searchHeader.AddThemeConstantOverride("separation", 8);
+            right.AddChild(searchHeader);
             var filters = new HBoxContainer { Name = "ResourceFilters" };
             filters.AddThemeConstantOverride("separation", 8);
-            right.AddChild(filters);
-            OptionButton Chip(string name, string accessible)
+            searchHeader.AddChild(filters);
+            var filterPanel = new HFlowContainer { Name = "ResourceFilterPanel", Visible = false };
+            filterPanel.AddThemeConstantOverride("h_separation", 8);
+            filterPanel.AddThemeConstantOverride("v_separation", 8);
+            searchHeader.AddChild(filterPanel);
+            var providerChips = new HFlowContainer { Name = "ResourceProviderChips" };
+            providerChips.AddThemeConstantOverride("h_separation", 6);
+            providerChips.AddThemeConstantOverride("v_separation", 6);
+            searchHeader.AddChild(providerChips);
+            OptionButton Chip(string name, string accessible, Container parent)
             {
                 var chip = new OptionButton { Name = name, AccessibilityName = accessible, FitToLongestItem = false };
                 chip.AddThemeStyleboxOverride("normal", Rounded(new Color(1, 1, 1, 0.07f), 999, ManagerCardBorder, 1, 6));
@@ -637,12 +965,12 @@ public partial class ProfilesScreen
                 var focus = Rounded(Colors.Transparent, 999, Colors.White, 2);
                 focus.DrawCenter = false;
                 chip.AddThemeStyleboxOverride("focus", focus);
-                filters.AddChild(chip);
+                parent.AddChild(chip);
                 return chip;
             }
-            var regionFilter = Chip("ResourceRegionFilter", T("Región", "Region"));
-            var typeFilter = Chip("ResourceTypeFilter", T("Tipo", "Type"));
-            var provider = Chip("ResourceProvider", T("Proveedor", "Provider"));
+            var query = new LineEdit { Name = "ResourceQuery", Text = target.Query.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+                AccessibilityName = T("Buscar", "Search") };
+            filters.AddChild(query);
             // Album art follows the order of the providers for that part (front, back or record).
             var usable = (target.Request.Music is { } albumPart ? _database.Providers.MusicOrder(albumPart)
                 : _database.Providers.Enabled().Where(item => item.Supports(target.Request))).ToArray();
@@ -652,22 +980,42 @@ public partial class ProfilesScreen
             if (fronts)
                 usable = usable.Concat(_database.Providers.MusicOrder(MusicArt.Cover).Where(item => usable.All(other => other.Id != item.Id))).ToArray();
             bool albumArt = target.Request.Music is not null;
-            // Album art can also be narrowed by year, edition and resolution.
-            var yearFilter = Chip("ResourceYearFilter", T("Año", "Year"));
-            var editionFilter = Chip("ResourceEditionFilter", T("Edición", "Edition"));
-            var resolutionFilter = Chip("ResourceResolutionFilter", T("Resolución", "Resolution"));
-            foreach (var chip in new[] { yearFilter, editionFilter, resolutionFilter })
-                chip.Visible = false;
-            filters.MoveChild(provider, filters.GetChildCount() - 1);
-            provider.AddItem(T("Proveedor: todos", "Provider: all"));
-            foreach (var item in usable)
-                provider.AddItem(item.Name);
-            var query = new LineEdit { Name = "ResourceQuery", Text = target.Query.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-                AccessibilityName = T("Buscar", "Search") };
-            filters.AddChild(query);
             var search = new Button { Name = "ResourceSearch", Text = T("Buscar", "Search"), Disabled = usable.Length == 0 };
             CardStyle(search, 999);
             filters.AddChild(search);
+            var filtersToggle = new Button { Name = "ResourceFiltersToggle", Text = T("Filtros", "Filters"), ToggleMode = true,
+                TooltipText = T("Región, tipo, año, edición y resolución.", "Region, type, year, edition and resolution.") };
+            CardStyle(filtersToggle, 999, toggle: true);
+            filters.AddChild(filtersToggle);
+            var provider = Chip("ResourceProvider", T("Buscar en", "Search in"), filters);
+            provider.AddItem(T("Buscar en: todos", "Search in: all"));
+            foreach (var item in usable)
+                provider.AddItem(item.Name);
+            var regionFilter = Chip("ResourceRegionFilter", T("Región", "Region"), filterPanel);
+            var typeFilter = Chip("ResourceTypeFilter", T("Tipo", "Type"), filterPanel);
+            // Album art can also be narrowed by year, edition and resolution.
+            var yearFilter = Chip("ResourceYearFilter", T("Año", "Year"), filterPanel);
+            var editionFilter = Chip("ResourceEditionFilter", T("Edición", "Edition"), filterPanel);
+            var resolutionFilter = Chip("ResourceResolutionFilter", T("Resolución", "Resolution"), filterPanel);
+            foreach (var chip in new[] { yearFilter, editionFilter, resolutionFilter })
+                chip.Visible = false;
+            var clearFilters = new Button { Name = "ResourceClearFilters", Text = T("Quitar filtros", "Clear filters") };
+            CardStyle(clearFilters, 999);
+            filterPanel.AddChild(clearFilters);
+            // Only the versions of one provider, chosen on its chip (no new search).
+            string? providerView = null;
+            void ToggleFilters()
+            {
+                if (!IsInstanceValid(filterPanel))
+                    return;
+                filterPanel.Visible = !filterPanel.Visible;
+                filtersToggle.SetPressedNoSignal(filterPanel.Visible);
+                if (filterPanel.Visible)
+                    filterPanel.GetChildren().OfType<Control>().FirstOrDefault(control => control.Visible)?.GrabFocus();
+                else
+                    filtersToggle.GrabFocus();
+            }
+            filtersToggle.Pressed += ToggleFilters;
             var status = ManagerText(usable.Length == 0 && !music
                     ? T("Ningún proveedor activo ofrece este recurso. Puedes usar un archivo tuyo.", "No active provider offers this resource. You can use your own file.")
                     : "",
@@ -676,9 +1024,8 @@ public partial class ProfilesScreen
             // A game's music is searched on YouTube instead of among images (its panel is added once the tab is built), and
             // an album's record has a search of its own that cuts the record out of photos.
             bool recordSearch = album is not null && target.Request.Music == MusicArt.Vinyl;
-            if (music && album is null || recordSearch)
-                filters.Visible = false;
-
+            bool versions = !(music && album is null) && !recordSearch;
+            searchHeader.Visible = versions;
             var resultsScroll = new ScrollContainer { Name = "ResourceResultsScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
                 CustomMinimumSize = new Vector2(0, ScaledWidth(120)), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
             right.AddChild(resultsScroll);
@@ -695,12 +1042,20 @@ public partial class ProfilesScreen
                 resultsMargin.AddThemeConstantOverride($"margin_{edge}", 6);
             resultsMargin.AddChild(results);
             resultsScroll.AddChild(resultsMargin);
-            // As many columns as fit the space beside the current image.
+            // As many columns as fit the space beside the current image, the cards widened to fill it (2026-12-18).
+            int cardWidth = cell;
             resultsScroll.Resized += () =>
             {
-                int fit = Math.Max(1, (int)((resultsScroll.Size.X - 20) / (cell + 16)));
+                float room = resultsScroll.Size.X - 32;
+                int fit = Math.Max(1, (int)((room + 16) / (cell + 16)));
+                int width = Math.Max(cell, (int)((room - 16 * (fit - 1)) / fit));
                 if (fit != results.Columns)
                     results.Columns = fit;
+                if (width == cardWidth)
+                    return;
+                cardWidth = width;
+                foreach (var card in results.GetChildren().OfType<Control>())
+                    card.CustomMinimumSize = new Vector2(cardWidth, card.CustomMinimumSize.Y);
             };
 
             // The enlarged preview that compares, over the results.
@@ -747,6 +1102,13 @@ public partial class ProfilesScreen
                 previewActions.AddChild(button);
             }
 
+            if (versions)
+            {
+                toggleFilters = ToggleFilters;
+                confirmHint = () => preview.Visible ? T("Usar", "Use")
+                    : dialog.GuiGetFocusOwner() is { } owner && owner.GetParent() == results ? T("Ver", "View") : T("Seleccionar", "Select");
+            }
+
             ArtworkCandidate? chosen = null;
             (byte[] Bytes, string Extension, string Name)? pending = null;
             string lastResultImage = "";
@@ -788,7 +1150,7 @@ public partial class ProfilesScreen
                 sourcePage.Visible = source is not null;
                 sourcePage.SetMeta("uri", source?.AbsoluteUri ?? "");
                 resultsScroll.Visible = false;
-                filters.Visible = false;
+                searchHeader.Visible = false;
                 preview.Visible = true;
                 use.Disabled = pending is null;
                 use.GrabFocus();
@@ -803,7 +1165,7 @@ public partial class ProfilesScreen
             {
                 preview.Visible = false;
                 resultsScroll.Visible = true;
-                filters.Visible = !recordSearch;
+                searchHeader.Visible = versions;
                 pending = null;
                 chosen = null;
                 back = null;
@@ -812,7 +1174,7 @@ public partial class ProfilesScreen
                     refreshAfterPreview = false;
                     Render(false);
                 }
-                var lastResult = lastResultWasLocal ? useLocal
+                var lastResult = lastResultWasLocal ? fromFile
                     : results.GetChildren().OfType<Button>().FirstOrDefault(item => item.GetMeta("image").AsString() == lastResultImage);
                 if (lastResult is not null && lastResult.IsVisibleInTree())
                     lastResult.GrabFocus();
@@ -979,7 +1341,7 @@ public partial class ProfilesScreen
                     if (moreSearch == request)
                         moreSearch = null;
                     if (IsInstanceValid(status) && status.Text == T("Cargando más resultados…", "Loading more results…"))
-                        status.Text = shown is null ? "" : Summary(shown);
+                        status.Text = "";
                 }
                 if (!request.IsCancellationRequested)
                     Callable.From(LoadMoreWhenNearEnd).CallDeferred();
@@ -1022,7 +1384,10 @@ public partial class ProfilesScreen
                 }
                 bool imagesChanged = shown is null || !shown.Candidates.SequenceEqual(result.Candidates);
                 shown = result;
-                status.Text = Summary(result, remaining);
+                // The providers' answers are on their chips; the line below only says what the chips cannot.
+                PaintProviderChips(result, remaining);
+                status.Text = remaining > 0 ? T("Buscando…", "Searching…")
+                    : result.Candidates.Count == 0 && result.Outcomes.All(outcome => outcome.Kind == ProviderOutcomeKind.Empty) ? T("No se encontraron imágenes.", "No images found.") : "";
                 if (!imagesChanged && !focusResults)
                     return;
                 string Region(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : albumArt ? CountryName(item.Region) : "";
@@ -1109,6 +1474,8 @@ public partial class ProfilesScreen
                 if (shown is null)
                     return;
                 bool narrowed = Narrowed();
+                int narrowing = NarrowedCount();
+                filtersToggle.Text = narrowing == 0 ? T("Filtros", "Filters") : T($"Filtros ({narrowing})", $"Filters ({narrowing})");
                 string inUse = target.Origin()?.Image ?? "";
                 counter.Text = list.Length == 0 ? "" : T($"{list.Length} {(list.Length == 1 ? "versión" : "versiones")} · la mejor coincidencia primero",
                     $"{list.Length} {(list.Length == 1 ? "version" : "versions")} · best match first");
@@ -1117,7 +1484,7 @@ public partial class ProfilesScreen
                 Button? restoreFocus = null;
                 foreach (var candidate in list.Skip(index))
                 {
-                    var card = ResultCard(candidate, index, target.Aspect, cell, pictureLongest,
+                    var card = ResultCard(candidate, index, target.Aspect, cardWidth, pictureLongest,
                         index == 0 && !narrowed && !(albumArt && (MusicArtworkPriority.NeedsReview(candidate) || candidate.OfferedFront)), candidate.Image.AbsoluteUri == inUse);
                     results.AddChild(card.Button);
                     first ??= card.Button;
@@ -1165,7 +1532,18 @@ public partial class ProfilesScreen
                                 previewInfo.Text = T("No se pudo descargar la imagen. Prueba con otra o más tarde.", "Could not download the image. Try another or later.");
                         }
                     };
-                    LoadThumbnail(candidate, picture, card.Quality);
+                    card.Button.FocusEntered += () => ShowFocused(candidate, picture);
+                    card.Button.MouseEntered += () => ShowFocused(candidate, picture);
+                    // While its thumbnail arrives, the card's frame breathes softly (not with reduced motion).
+                    Tween? pulse = null;
+                    if (picture.GetParent()?.GetNodeOrNull<Control>("Backdrop") is { } backdrop && !_display.ReduceMotion
+                        && !thumbnails.ContainsKey(candidate.Thumbnail.AbsoluteUri))
+                    {
+                        pulse = backdrop.CreateTween().SetLoops();
+                        pulse.TweenProperty(backdrop, "modulate:a", 0.35f, 0.7);
+                        pulse.TweenProperty(backdrop, "modulate:a", 1f, 0.7);
+                    }
+                    LoadThumbnail(candidate, picture, card.Quality, pulse);
                     index++;
                 }
                 // Cards only added after the others: the focus and the scroll stay where the user left them.
@@ -1176,8 +1554,9 @@ public partial class ProfilesScreen
             string RegionText(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : albumArt ? CountryName(item.Region) : "";
             string Picked(OptionButton chip) => chip.Visible && chip.Selected > 0 ? chip.GetItemText(chip.Selected) : "";
             int? PickedVariant() => typeFilter.Selected > 0 ? typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
-            bool Narrowed() => regionFilter.Selected > 0 || PickedVariant() is not null || Picked(yearFilter).Length > 0
-                || Picked(editionFilter).Length > 0 || Picked(resolutionFilter).Length > 0;
+            int NarrowedCount() => new[] { regionFilter.Selected > 0, PickedVariant() is not null, Picked(yearFilter).Length > 0,
+                Picked(editionFilter).Length > 0, Picked(resolutionFilter).Length > 0, providerView is not null }.Count(on => on);
+            bool Narrowed() => NarrowedCount() > 0;
 
             // What the region, type, year, edition and resolution filters leave of the results.
             ArtworkCandidate[] Filtered()
@@ -1190,7 +1569,74 @@ public partial class ProfilesScreen
                 return shown.Candidates.Where(item => (region.Length == 0 || RegionText(item) == region)
                     && (variant is null || (albumArt ? (int)item.Format : (int)item.Variant) == variant)
                     && (year.Length == 0 || item.Year == year) && (edition.Length == 0 || item.Edition == edition)
-                    && (resolution.Length == 0 || ResolutionClass(item) == resolution)).ToArray();
+                    && (resolution.Length == 0 || ResolutionClass(item) == resolution)
+                    && (providerView is null || item.Provider == providerView)).ToArray();
+            }
+            clearFilters.Pressed += () =>
+            {
+                foreach (var chip in new[] { regionFilter, typeFilter, yearFilter, editionFilter, resolutionFilter })
+                    if (chip.ItemCount > 0)
+                        chip.Select(0);
+                providerView = null;
+                Render(false);
+                if (shown is not null)
+                    PaintProviderChips(shown, 0);
+                filtersToggle.GrabFocus();
+            };
+
+            // One chip per provider asked: its count, «…» while it answers, or its problem (the whole reason in the
+            // tooltip). A chip with versions shows only that provider's when pressed, and again all when pressed again.
+            void PaintProviderChips(ArtworkSearchResult result, int remaining)
+            {
+                if (!IsInstanceValid(providerChips))
+                    return;
+                foreach (var child in providerChips.GetChildren())
+                {
+                    providerChips.RemoveChild(child);
+                    child.QueueFree();
+                }
+                // The ones asked, in their order, then any other that answered (a key it lacks, for instance).
+                var ids = searched.Select(item => item.Id).Concat(result.Outcomes.Select(outcome => outcome.Provider)).Distinct().ToList();
+                foreach (string id in ids)
+                {
+                    var outcome = result.Outcomes.FirstOrDefault(item => item.Provider == id);
+                    string name = ArtworkProviders.Find(id)?.Name ?? id;
+                    bool found = outcome is { Kind: ProviderOutcomeKind.Found, Count: > 0 };
+                    string text = outcome is null ? remaining > 0 ? $"{name} …" : $"{name} —"
+                        : found ? $"{name} · {outcome.Count}" : $"{name} · {ProviderOutcomeShort(outcome)}";
+                    bool problem = outcome is not null && !found && outcome.Kind != ProviderOutcomeKind.Empty;
+                    var chip = new Button
+                    {
+                        Name = $"ResourceProviderChip{id}", Text = text, ToggleMode = found, ButtonPressed = found && providerView == id,
+                        FocusMode = found ? Control.FocusModeEnum.All : Control.FocusModeEnum.None,
+                        TooltipText = outcome is null ? T("Aún no ha respondido.", "It has not answered yet.") : ProviderOutcomeText(outcome)
+                            + (found ? T(" · Pulsa para ver solo las suyas.", " · Press to show only its own.") : ""),
+                        AccessibilityName = outcome is null ? text : ProviderOutcomeText(outcome)
+                    };
+                    var fill = found ? new Color(0.35f, 0.4f, 0.95f, 0.22f) : problem ? new Color(1, 0.72f, 0.3f, 0.12f) : new Color(1, 1, 1, 0.05f);
+                    var line = found ? new Color(0.55f, 0.63f, 1, 0.5f) : problem ? new Color(1, 0.72f, 0.3f, 0.45f) : ManagerCardBorder;
+                    chip.AddThemeStyleboxOverride("normal", Rounded(fill, 999, line, 1, 4));
+                    chip.AddThemeStyleboxOverride("hover", Rounded(fill.Lightened(0.1f), 999, line, 1, 4));
+                    var on = Rounded(ManagerAccent, 999, Colors.White, 1, 4);
+                    chip.AddThemeStyleboxOverride("pressed", on);
+                    chip.AddThemeStyleboxOverride("hover_pressed", on);
+                    var ring = Rounded(Colors.Transparent, 999, Colors.White, 2);
+                    ring.DrawCenter = false;
+                    chip.AddThemeStyleboxOverride("focus", ring);
+                    chip.AddThemeColorOverride("font_color", found ? Colors.White : problem ? new Color(1, 0.85f, 0.6f) : ManagerMuted);
+                    chip.AddThemeFontSizeOverride("font_size", Math.Max(11, 13 * Math.Max(16, Theme?.DefaultFontSize ?? 16) / 16));
+                    if (found)
+                        chip.Pressed += () =>
+                        {
+                            providerView = providerView == id ? null : id;
+                            Render(false);
+                            if (shown is not null)
+                                PaintProviderChips(shown, 0);
+                            if (IsInstanceValid(providerChips) && providerChips.GetNodeOrNull<Button>($"ResourceProviderChip{id}") is { } again)
+                                again.GrabFocus();
+                        };
+                    providerChips.AddChild(chip);
+                }
             }
             regionFilter.ItemSelected += _ => Render(false);
             typeFilter.ItemSelected += _ => Render(false);
@@ -1198,13 +1644,33 @@ public partial class ProfilesScreen
             editionFilter.ItemSelected += _ => Render(false);
             resolutionFilter.ItemSelected += _ => Render(false);
 
-            async void LoadThumbnail(ArtworkCandidate candidate, TextureRect picture, Control quality)
+            async void LoadThumbnail(ArtworkCandidate candidate, TextureRect picture, Control quality, Tween? pulse = null)
             {
+                // Loaded or not, the pulse stops; a picture that never came says so.
+                void Done()
+                {
+                    pulse?.Kill();
+                    if (!IsInstanceValid(picture))
+                        return;
+                    if (picture.GetParent()?.GetNodeOrNull<Control>("Backdrop") is { } backdrop)
+                        backdrop.Modulate = Colors.White;
+                    if (picture.Texture is null && picture.GetParent() is Control frame && frame.GetNodeOrNull("ResourceNoPreview") is null)
+                    {
+                        var missing = ManagerText(T("Sin vista previa", "No preview"), 12, ManagerMuted, name: "ResourceNoPreview");
+                        missing.HorizontalAlignment = HorizontalAlignment.Center;
+                        missing.VerticalAlignment = VerticalAlignment.Center;
+                        missing.MouseFilter = Control.MouseFilterEnum.Ignore;
+                        frame.AddChild(missing);
+                    }
+                    if (focusedPicture == picture && focusedCandidate is { } focused)
+                        ShowFocused(focused, picture);
+                }
                 string cacheKey = candidate.Thumbnail.AbsoluteUri;
                 if (thumbnails.TryGetValue(cacheKey, out var cached))
                 {
                     picture.Texture = cached;
                     SetQuality(quality, candidate, cached.HasMeta("full") ? cached.GetMeta("full").AsVector2I() : default);
+                    Done();
                     return;
                 }
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -1235,6 +1701,7 @@ public partial class ProfilesScreen
                 {
                     if (IsInstanceValid(picture))
                         picture.TreeExiting -= deadline.Cancel;
+                    Done();
                 }
             }
 
@@ -1287,9 +1754,27 @@ public partial class ProfilesScreen
             if (autoAlbum is not null && target.AutomaticAlbum is { } automaticAlbum)
                 autoAlbum.Pressed += () => RunAutomatic(automaticAlbum, album: true);
 
-            useLocal.Pressed += () =>
+            fromFile.Pressed += () =>
             {
-                string file = path.Text.Trim();
+                if (_resourceFileOverride is { } pick)
+                {
+                    if (pick() is { } picked)
+                        UseFile(picked);
+                    return;
+                }
+                string filter = music ? "*.flac,*.wav,*.mp3,*.ogg,*.m4a,*.aac,*.webm,*.opus" : manual ? "*.pdf,*.cbz,*.png,*.jpg,*.jpeg,*.webp" : "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif";
+                string start = System.Environment.GetFolderPath(music ? System.Environment.SpecialFolder.MyMusic : System.Environment.SpecialFolder.MyPictures);
+                ShowFileBrowser("ResourceFileBrowser", music ? T("Elegir un audio", "Choose an audio file") : T("Elegir una imagen", "Choose a picture"), fromFile,
+                    FileBrowserMode.OpenFile, [.. FileBrowsing.FromFilter(filter)], Directory.Exists(start) ? start : null, null,
+                    picked => Callable.From(() =>
+                    {
+                        if (IsInstanceValid(fromFile))
+                            UseFile(picked);
+                    }).CallDeferred());
+            };
+
+            void UseFile(string file)
+            {
                 if (!Path.IsPathFullyQualified(file) || !File.Exists(file))
                 {
                     status.Text = T("Elige un archivo que exista.", "Choose a file that exists.");
@@ -1314,7 +1799,7 @@ public partial class ProfilesScreen
                 lastResultWasLocal = true;
                 ShowPreview(image is null ? null : ImageTexture.CreateFromImage(image),
                     T($"Archivo de tu equipo: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}", $"File on your computer: {Path.GetFileName(file)} · {FormatBytes(bytes.Length)}"), null);
-            };
+            }
 
             use.Pressed += () =>
             {
@@ -1377,7 +1862,7 @@ public partial class ProfilesScreen
                     if (displaced.Count > 0)
                         text = (text.Length > 0 ? text + " " : "") + DisplacedText(displaced);
                     ShowConfirm("ResourceReplaceConfirm", replaces ? T("¿Reemplazar el recurso?", "Replace the resource?") : T("¿Aplicar el recurso?", "Apply the resource?"),
-                        text, replaces ? T("Reemplazar", "Replace") : T("Aplicar", "Apply"), Run, use.Visible && preview.Visible ? use : useLocal);
+                        text, replaces ? T("Reemplazar", "Replace") : T("Aplicar", "Apply"), Run, use.Visible && preview.Visible ? use : fromFile);
                 }
                 else
                     Run();
@@ -1431,6 +1916,7 @@ public partial class ProfilesScreen
                     && AlbumTarget(album, art).Current() is { } image)
                     button.Icon = ThumbnailIcon(image, ScaledWidth(40));
             }
+            PaintTabStates();
         }
 
         void RefreshTabIcon()
@@ -1441,6 +1927,8 @@ public partial class ProfilesScreen
             if (int.TryParse(name["ResourceTab".Length..], out int index) && index < tabs.Count && tabs[index].Kind != ResourceKind.Music
                 && LoadPresentationArt(game.Id, tabs[index].Kind, tabs[index].Slot) is { } art)
                 tabButtons[current].Icon = ThumbnailIcon(art, ScaledWidth(40));
+            PaintTabStates();
+            RefreshAlbumIcons();
         }
 
         // ---- Sets: a whole edition at once ----
@@ -1609,6 +2097,7 @@ public partial class ProfilesScreen
                         && int.TryParse(name["ResourceTab".Length..], out int at) && at < tabs.Count && tabs[at].Kind != ResourceKind.Music
                         && LoadPresentationArt(game.Id, tabs[at].Kind, tabs[at].Slot) is { } art)
                         tabButtons[index].Icon = ThumbnailIcon(art, ScaledWidth(40));
+                PaintTabStates();
                 found.Clear();
             }
             string pieces = string.Join(", ", set.Pieces.Select(piece => tabs.FirstOrDefault(tab => tab.Kind == piece.Kind && tab.Slot == piece.Slot)?.Name(_language)
@@ -1718,7 +2207,7 @@ public partial class ProfilesScreen
                 changed = true;
                 GD.Print("Resource manager: format and shelf saved.");
                 // The tabs follow the format and its number of discs; the format stays selected.
-                BuildTabs(tabButtons.Count);
+                BuildTabs("ResourceTabFormat");
                 if (page.FindChild("ResourceFormatStatus", true, false) is Label saved)
                     saved.Text = T("Guardado.", "Saved.");
             };
@@ -1792,7 +2281,7 @@ public partial class ProfilesScreen
                 found.Clear();
                 GD.Print($"Resource manager: PC game shown as {chosen}.");
                 // The tabs follow the new format; the front cover stays selected.
-                BuildTabs(0);
+                BuildTabs(null);
                 int front = tabs.ToList().FindIndex(tab => tab.Kind == ResourceKind.FrontCover);
                 int frontButton = tabButtons.FindIndex(button => button.Name == $"ResourceTab{front}");
                 if (frontButton >= 0)
@@ -1802,12 +2291,12 @@ public partial class ProfilesScreen
 
         if (album is not null)
         {
-            BuildTabs(0);
+            BuildTabs(null);
             OpenFullScreenWindow(dialog, tabButtons[Math.Max(0, current)]);
             return;
         }
         var initialTabs = ResourceCatalog.Tabs(_database.PhysicalFormats.Assign(game));
-        BuildTabs(0);
+        BuildTabs(null);
         // The tab of the wanted resource (the front cover by default).
         int wanted = ResourceCatalog.Default(initialTabs, select);
         int start = tabButtons.FindIndex(button => button.Name == $"ResourceTab{wanted}");
@@ -1880,13 +2369,17 @@ public partial class ProfilesScreen
         int width = measured.X > 0 ? measured.X : candidate.Width, height = measured.Y > 0 ? measured.Y : candidate.Height;
         if (width <= 0 || height <= 0)
             return;
-        int longest = Math.Max(width, height);
-        var (text, color) = longest >= 1400 ? ("HD", new Color(0.35f, 0.4f, 0.95f, 0.55f))
-            : longest >= 700 ? (T("Nítida", "Sharp"), new Color(1, 1, 1, 0.14f))
-            : (T("Baja resolución", "Low-res"), new Color(1, 1, 1, 0.08f));
-        var pill = Pill(text, color, Colors.White);
-        pill.TooltipText = $"{width} × {height}";
-        holder.AddChild(pill);
+        // The real size, quietly; only HD stands out (instrucción del usuario, 2026-12-18: «Baja resolución» on almost
+        // every card said nothing).
+        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 6);
+        if (Math.Max(width, height) >= 1400)
+            row.AddChild(Pill("HD", new Color(0.35f, 0.4f, 0.95f, 0.55f), Colors.White, "ResourceHd"));
+        var size = ManagerText($"{width} × {height}", 12, ManagerMuted, name: "ResourceSize");
+        size.AutowrapMode = TextServer.AutowrapMode.Off;
+        size.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+        row.AddChild(size);
+        holder.AddChild(row);
     }
 
     private ImageTexture ThumbnailIcon(Texture2D art, int height)
@@ -2014,35 +2507,45 @@ public partial class ProfilesScreen
         return new ArtworkSearchResult(candidates, outcomes);
     }
 
-    private string Summary(ArtworkSearchResult found, int remaining = 0)
+    /// <summary>What a provider answered, in full: the tooltip of its chip.</summary>
+    private string ProviderOutcomeText(ProviderOutcome outcome)
     {
-        var parts = found.Outcomes.Select(outcome =>
+        string name = ArtworkProviders.Find(outcome.Provider)?.Name ?? outcome.Provider;
+        return outcome.Kind switch
         {
-            string name = ArtworkProviders.Find(outcome.Provider)?.Name ?? outcome.Provider;
-            return outcome.Kind switch
-            {
-                ProviderOutcomeKind.Found => $"{name}: {outcome.Count}",
-                ProviderOutcomeKind.Empty => T($"{name}: sin resultados", $"{name}: no results"),
-                ProviderOutcomeKind.NeedsCredential => T($"{name}: necesita tu clave (Ajustes › Recursos gráficos)", $"{name}: needs your key (Settings › Artwork)"),
-                ProviderOutcomeKind.NeedsDownload => T($"{name}: descarga su base en Ajustes › Recursos gráficos", $"{name}: download its database in Settings › Artwork"),
-                ProviderOutcomeKind.Rejected when ArtworkProviders.Find(outcome.Provider)?.Access == ProviderAccess.Credential =>
-                    T($"{name}: clave incorrecta (rechazada)", $"{name}: wrong key (refused)"),
-                ProviderOutcomeKind.Rejected => T($"{name}: rechazó la consulta", $"{name}: refused the request"),
-                ProviderOutcomeKind.AlbumNotFound => T($"{name}: no conoce el álbum", $"{name}: album not found"),
-                ProviderOutcomeKind.NoImages => T($"{name}: tiene el álbum, sin esta imagen", $"{name}: has the album, not this image"),
-                ProviderOutcomeKind.LowQuality => T($"{name}: solo imágenes de baja calidad (descartadas)", $"{name}: only low quality images (dropped)"),
-                ProviderOutcomeKind.Throttled => T($"{name}: límite de consultas alcanzado{RetryText(outcome)}", $"{name}: request limit reached{RetryText(outcome)}"),
-                ProviderOutcomeKind.Unavailable => T($"{name}: servicio no disponible ahora{RetryText(outcome)}", $"{name}: service unavailable now{RetryText(outcome)}"),
-                ProviderOutcomeKind.Offline => T($"{name}: sin conexión o sin respuesta", $"{name}: offline or no answer"),
-                _ => T($"{name}: respuesta inesperada o error interno", $"{name}: unexpected answer or internal error")
-            };
-        });
-        string text = string.Join(" · ", parts);
-        if (remaining > 0)
-            return string.Join(" · ", new[] { T("Buscando…", "Searching…"), text }.Where(part => part.Length > 0));
-        return found.Candidates.Count == 0 && found.Outcomes.All(outcome => outcome.Kind == ProviderOutcomeKind.Empty)
-            ? T("No se encontraron imágenes. ", "No images found. ") + text : text;
+            ProviderOutcomeKind.Found => $"{name}: {outcome.Count}",
+            ProviderOutcomeKind.Empty => T($"{name}: sin resultados", $"{name}: no results"),
+            ProviderOutcomeKind.NeedsCredential => T($"{name}: necesita tu clave (Ajustes › Recursos gráficos)", $"{name}: needs your key (Settings › Artwork)"),
+            ProviderOutcomeKind.NeedsDownload => T($"{name}: descarga su base en Ajustes › Recursos gráficos", $"{name}: download its database in Settings › Artwork"),
+            ProviderOutcomeKind.Rejected when ArtworkProviders.Find(outcome.Provider)?.Access == ProviderAccess.Credential =>
+                T($"{name}: clave incorrecta (rechazada)", $"{name}: wrong key (refused)"),
+            ProviderOutcomeKind.Rejected => T($"{name}: rechazó la consulta", $"{name}: refused the request"),
+            ProviderOutcomeKind.AlbumNotFound => T($"{name}: no conoce el álbum", $"{name}: album not found"),
+            ProviderOutcomeKind.NoImages => T($"{name}: tiene el álbum, sin esta imagen", $"{name}: has the album, not this image"),
+            ProviderOutcomeKind.LowQuality => T($"{name}: solo imágenes de baja calidad (descartadas)", $"{name}: only low quality images (dropped)"),
+            ProviderOutcomeKind.Throttled => T($"{name}: límite de consultas alcanzado{RetryText(outcome)}", $"{name}: request limit reached{RetryText(outcome)}"),
+            ProviderOutcomeKind.Unavailable => T($"{name}: servicio no disponible ahora{RetryText(outcome)}", $"{name}: service unavailable now{RetryText(outcome)}"),
+            ProviderOutcomeKind.Offline => T($"{name}: sin conexión o sin respuesta", $"{name}: offline or no answer"),
+            _ => T($"{name}: respuesta inesperada o error interno", $"{name}: unexpected answer or internal error")
+        };
     }
+
+    /// <summary>What a provider answered, in a word or two: the text of its chip after its name.</summary>
+    private string ProviderOutcomeShort(ProviderOutcome outcome) => outcome.Kind switch
+    {
+        ProviderOutcomeKind.Found or ProviderOutcomeKind.Empty => T("sin resultados", "no results"),
+        ProviderOutcomeKind.NeedsCredential => T("necesita clave", "needs a key"),
+        ProviderOutcomeKind.NeedsDownload => T("sin descargar", "not downloaded"),
+        ProviderOutcomeKind.Rejected when ArtworkProviders.Find(outcome.Provider)?.Access == ProviderAccess.Credential => T("clave incorrecta", "wrong key"),
+        ProviderOutcomeKind.Rejected => T("rechazada", "refused"),
+        ProviderOutcomeKind.AlbumNotFound => T("no conoce el álbum", "album not found"),
+        ProviderOutcomeKind.NoImages => T("sin esta imagen", "not this image"),
+        ProviderOutcomeKind.LowQuality => T("baja calidad", "low quality"),
+        ProviderOutcomeKind.Throttled => T("límite alcanzado", "limit reached"),
+        ProviderOutcomeKind.Unavailable => T("no disponible", "unavailable"),
+        ProviderOutcomeKind.Offline => T("sin conexión", "offline"),
+        _ => T("error", "error")
+    };
 
     /// <summary>A provider's state in this session: unchecked, working, or its last error and when it is tried again.</summary>
     private string ProviderStateText(string provider) => ProviderHealth.Last(provider) switch
