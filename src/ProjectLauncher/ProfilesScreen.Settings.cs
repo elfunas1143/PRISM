@@ -572,8 +572,8 @@ public partial class ProfilesScreen
                             SettingsChanged(view, "ResourcesPcFormat");
                         }),
                     new("ResourcesProviders", "download", T("Proveedores de imágenes", "Image providers"), null,
-                        T("Base de LaunchBox, orden de búsqueda y claves opcionales", "LaunchBox database, search order and optional keys"), SettingsStep.Window,
-                        row => ShowProviderSettings(row, () => { }))
+                        T("Orden, claves, LaunchBox, arte musical y búsqueda de vinilos", "Order, keys, LaunchBox, album art and record search"), SettingsStep.Screen,
+                        _ => ShowProviderSettings())
                 ]),
             new("SettingsStorage", "storage", T("Almacenamiento y descargas", "Storage and downloads"),
                 T("Espacio que ocupa el launcher y cola de descargas.", "Space used by the launcher and the download queue."), () =>

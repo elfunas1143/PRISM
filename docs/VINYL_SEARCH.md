@@ -11,7 +11,8 @@ Referencia técnica de la búsqueda de fotos de discos de vinilo y del recorte d
 | `ProjectLauncher.Core/VinylCatalog.cs` | `DiscogsVinyl`, `MusicBrainzVinyl` (con Cover Art Archive) y `VinylQueries` (generador de consultas). |
 | `ProjectLauncher.Core/VinylSources.cs` | Fuentes y su orden (`VinylSources.All`), ajustes (`VinylSearchSettings`, `VinylSearchStore`), presupuesto de Brave (`IVinylUsage`), `BraveImageSearch`, `PublicWeb` (descargas de la web con protección SSRF), `RobotsRules`, `PageImages` (Open Graph y JSON-LD). |
 | `ProjectLauncher.Core/VinylArtworkSearch.cs` | Orquestador: niveles, colas de descarga y análisis, deduplicación, candidatos, `Automatic`, `Reprocess`, `AnalysisCache` y `VinylArchive`. |
-| `ProjectLauncher/ProfilesScreen.VinylSearch.cs` | Pestaña «Arte del vinilo», completado automático (`CompleteVinylArt`) y sección de Ajustes. |
+| `ProjectLauncher/ProfilesScreen.VinylSearch.cs` | Pestaña «Arte del vinilo» y completado automático (`CompleteVinylArt`). |
+| `ProjectLauncher/ProfilesScreen.ProviderSettings.cs` | Pantalla de proveedores de imágenes, con la sección «Búsqueda de vinilos». |
 | `ProjectLauncher/VinylSourceRow.cs` | Fila arrastrable de una fuente en Ajustes. |
 
 ## Fuentes y orden predeterminado

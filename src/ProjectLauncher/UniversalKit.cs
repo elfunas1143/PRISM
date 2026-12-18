@@ -53,6 +53,8 @@ public static class UniversalIcons
         ["power"] = "<path d=\"M12 2v10\"/><path d=\"M6.3 6.3a8 8 0 1 0 11.4 0\"/>",
         ["back"] = "<path d=\"M15 18l-6-6 6-6\"/>",
         ["chevron"] = "<path d=\"M9 6l6 6-6 6\"/>",
+        ["up"] = "<path d=\"M6 15l6-6 6 6\"/>",
+        ["down"] = "<path d=\"M6 9l6 6 6-6\"/>",
         ["play"] = "<path d=\"M7 4l13 8-13 8z\"/>",
         ["inspect"] = "<path d=\"M12 2l9 5v10l-9 5-9-5V7z\"/><path d=\"M3 7l9 5 9-5M12 12v10\"/>",
         ["info"] = "<circle cx=\"12\" cy=\"12\" r=\"9.5\"/><path d=\"M12 11v6M12 7.5v.01\"/>",

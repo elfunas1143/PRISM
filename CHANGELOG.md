@@ -43,6 +43,13 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - La clave de Brave Search se pone y se comprueba en la lista de proveedores. Sin ella, Discogs y MusicBrainz siguen funcionando.
 - Bing Imágenes empieza desactivado en la búsqueda de vinilos: lee la página de resultados de Bing, algo que sus condiciones no permiten. Puedes volver a activarlo en Ajustes; en el resto de imágenes no cambia nada.
 
+### Ajustes
+- «Proveedores de imágenes» se abre ahora a pantalla completa, con el mismo diseño que Ajustes:
+  - Secciones a la izquierda: Proveedores, LaunchBox, Arte musical, Búsqueda de vinilos y No integrados.
+  - Opciones a la derecha, cada una con su icono, descripción y valor.
+- En Proveedores, Confirmar activa o desactiva un proveedor y las flechas lo suben o bajan. La tarjeta de la derecha muestra qué ofrece el proveedor y su estado, el botón «Comprobar la conexión» y tu clave.
+- Los cambios se guardan al momento, como en el resto de Ajustes; ya no hay botón «Guardar». Atrás vuelve a Ajustes.
+
 ### Música
 - Las portadas de los álbumes en el mueble de vinilos del Librero y en la inspección de vinilos se ven nítidas: antes se mostraba una copia reducida y pixelada.
 

@@ -396,8 +396,13 @@ public partial class ProfilesScreen
                     await Shot("sets", 1.6);
                     TabNamed("Disco 2").EmitSignal(BaseButton.SignalName.Pressed);
                     await Shot("disc-two", 1.4);
-                    ShowProviderSettings(Find<Button>("ResourceSearch"), () => { });
+                    // 2026-12-18: a full screen with the layout of Settings; the card of a provider with a key, and the record search.
+                    ShowProviderSettings();
+                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                    FindChildrenIn<Button>(_interfaceBrowser!).First(node => node.Name == "ProviderEnabledsteamgriddb").GrabFocus();
                     await Shot("providers", 1.2);
+                    RenderProviderSection(_providersView!, "ProvidersVinyl", focus: true);
+                    await Shot("providers-vinyl", 1.2);
                     _artworkSearchOverride = null;
                     _artworkFetchOverride = null;
                     _artworkSetsOverride = null;

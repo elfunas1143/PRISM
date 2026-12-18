@@ -2836,61 +2836,7 @@ public partial class ProfilesScreen
                 Require(SettingsCategories(profile).Single(category => category.Name == "SettingsResources").Options().Any(option => option.Name == "ResourcesProviders"),
                     "the providers are in Settings › Artwork");
                 Require(!FindChildrenIn<Button>(manager).Any(button => button.Name == "ResourceProvidersButton"), "the manager no longer opens the providers");
-                ShowProviderSettings(InWindow<Button>(manager, "ResourceSearch"), () => { });
-                var providers = Dialog("ResourceProviders");
-                Require(InWindow<LineEdit>(providers, "ProviderKeysteamgriddb").Secret && InWindow<LineEdit>(providers, "ProviderKeydiscogs").Secret
-                    && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderLaunchBoxUpdate")
-                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedscreenscraper")
-                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedgoogle")
-                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedthecoverproject"),
-                    "the providers show LaunchBox, their optional hidden keys and why the others are not integrated");
-                // Album art: Fanart.tv's key, each provider's parts and state with a check button, the order per part, and
-                // why VGMdb, Spotify and Bandcamp are not integrated.
-                Require(InWindow<LineEdit>(providers, "ProviderKeyfanarttv").Secret
-                    && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderTestmusicbrainz")
-                    && FindChildrenIn<Label>(providers).Single(label => label.Name == "ProviderStatetheaudiodb").Text.Contains(T("Contraportada", "Back cover"))
-                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedvgmdb")
-                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedspotify")
-                    && FindChildrenIn<Label>(providers).Any(label => label.Name == "ProviderBlockedbandcamp")
-                    && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderMusicLibrary"),
-                    "the album art providers show their parts, state, check, order and the ones not integrated");
-                var musicPart = InWindow<OptionButton>(providers, "ProviderMusicPart");
-                // 2026-12-18: the record has a search of its own (sources, depth, Brave's budget), not a provider order.
-                Require(musicPart.ItemCount == 2, "the album art order lists the front and the back; the record has its own search");
-                musicPart.Select(1);
-                musicPart.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
-                await Frame();
-                Require(FindChildrenIn<HBoxContainer>(providers).Where(row => row.Name.ToString().StartsWith("ProviderMusic", StringComparison.Ordinal)
-                    && !row.Name.ToString().StartsWith("ProviderMusicLibrary", StringComparison.Ordinal)).Select(row => row.Name.ToString()).SequenceEqual(
-                    ["ProviderMusicdiscogs", "ProviderMusicmusicbrainz", "ProviderMusictheaudiodb", "ProviderMusicbing"]), "the back's order lists only the providers that offer it");
-                InWindow<Button>(providers, "ProviderMusicDowndiscogs").EmitSignal(BaseButton.SignalName.Pressed);
-                await Frame();
-                // The record search: its sources in their default order (Bing off), moved with ▲ ▼, Brave's key and limits.
-                var vinylRows = FindChildrenIn<VinylSourceRow>(providers).Select(row => row.SourceId).ToArray();
-                Require(vinylRows.SequenceEqual(VinylSources.All.Select(source => source.Id))
-                    && !InWindow<CheckBox>(providers, "VinylSourceEnabledbing").ButtonPressed && InWindow<CheckBox>(providers, "VinylSourceEnablediam8bit").ButtonPressed
-                    && InWindow<LineEdit>(providers, "ProviderKeybrave").Secret && FindChildrenIn<Button>(providers).Any(button => button.Name == "ProviderTestbrave")
-                    && FindChildrenIn<SpinBox>(providers).Any(spin => spin.Name == "VinylBraveMonthly") && InWindow<OptionButton>(providers, "VinylLevel").Selected == 0,
-                    $"the record search lists its sources in order with Bing off, Brave's key, check and limits ({string.Join(",", vinylRows)})");
-                InWindow<Button>(providers, "VinylSourceUpmusicbrainz").EmitSignal(BaseButton.SignalName.Pressed);
-                await Frame();
-                InWindow<CheckBox>(providers, "VinylSourceEnabledroughtrade").ButtonPressed = false;
-                await Frame();
-                InWindow<Button>(providers, "ProviderDownmusicbrainz").EmitSignal(BaseButton.SignalName.Pressed);
-                await Frame();
-                InWindow<Button>(providers, "Apply").EmitSignal(BaseButton.SignalName.Pressed);
-                await Until(() => !IsInstanceValid(providers) || !providers.Visible, "saving the providers closes their window");
-                string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
-                Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,brave,bing,archive", $"the providers keep the new order ({order})");
-                string backOrder = string.Join(",", _database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
-                Require(backOrder == "musicbrainz,discogs,theaudiodb,bing", $"the back keeps its own order ({backOrder})");
-                var vinylSaved = _database.VinylSearch.Settings();
-                Require(vinylSaved.Sources[0].Id == "musicbrainz" && vinylSaved.Sources[1].Id == "discogs"
-                    && !vinylSaved.Sources.Single(item => item.Id == "roughtrade").Enabled, "the record search keeps its new order and switches");
-                _database.VinylSearch.Save(new VinylSearchSettings());
-                _database.Providers.Save([]);
-                foreach (var art in new[] { MusicArt.Cover, MusicArt.Back, MusicArt.Vinyl })
-                    _database.Providers.SaveMusicOrder(art, []);
+                // 2026-12-18: they are a full screen, checked from Settings (CheckProviderSettings).
 
                 // Format and shelf: shown with PlayStation 2 games while it runs as the PlayStation game it is.
                 Tabs(manager).Single(button => button.Name == "ResourceTabFormat").EmitSignal(BaseButton.SignalName.Pressed);
@@ -7932,6 +7878,101 @@ public partial class ProfilesScreen
             _database.Apps.Remove(appId);
         }
 
+        // The providers screen: sections, rows with their value, the card of the selected provider, the order of the album
+        // art and the record search, every change saved at once.
+        async Task CheckProviderSettings()
+        {
+            Control Live(string name) => FindChildrenIn<Control>(SmokeScreen).Single(node => node.Name == name && !node.IsQueuedForDeletion());
+            bool Has(string name) => FindChildrenIn<Control>(SmokeScreen).Any(node => node.Name == name && !node.IsQueuedForDeletion());
+            async Task Focus(string name)
+            {
+                await Until(() => Has(name), $"the providers screen shows {name}");
+                Live(name).GrabFocus();
+                await Frame();
+            }
+            async Task Press(string name)
+            {
+                await Focus(name);
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+            }
+            async Task Section(string name)
+            {
+                await Focus(name);
+                await Until(() => _providersView!.Section == name, $"the providers screen shows the section {name}");
+            }
+            Require(_providersView!.Sections.GetChildren().OfType<UniversalRow>().Select(row => row.Name.ToString())
+                .SequenceEqual(["ProvidersOrder", "ProvidersLaunchBox", "ProvidersMusic", "ProvidersVinyl", "ProvidersBlocked"]), "the providers screen lists its five sections");
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProviderEnabledlaunchbox", "right enters the providers, on the first one");
+            var rows = _providersView.Content.GetChildren().OfType<HBoxContainer>().Select(row => row.Name.ToString()).ToArray();
+            Require(rows.SequenceEqual(_database.Providers.Order().Select(item => "Provider" + item.Provider.Id)), $"every provider has its row in order ({string.Join(",", rows)})");
+            Require(((UniversalRow)Live("ProviderEnabledlaunchbox")).Value == OnOff(true), "each provider shows whether it is on");
+            await Focus("ProviderEnabledsteamgriddb");
+            Require(((LineEdit)Live("ProviderKeysteamgriddb")).Secret, "the card of a provider with a key shows the key hidden");
+            await Focus("ProviderEnabledtheaudiodb");
+            Require(((Label)Live("ProviderStatetheaudiodb")).Text.Contains(T("Contraportada", "Back cover")), "the card says which album images a provider offers");
+            await Focus("ProviderEnabledmusicbrainz");
+            Require(Has("ProviderTestmusicbrainz"), "the card can check the connection");
+            await Focus("ProviderEnabledbrave");
+            Require(((LineEdit)Live("ProviderKeybrave")).Secret && Has("ProviderTestbrave"), "Brave Search has its key and its check");
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProviderUpbrave", "right goes from a provider to its arrows");
+            await Tap(JoyButton.DpadLeft);
+            await Press("ProviderEnabledbing");
+            await Until(() => !_database.Providers.Order().Single(item => item.Provider.Id == "bing").Enabled
+                && GetViewport().GuiGetFocusOwner()?.Name == "ProviderEnabledbing" && ((UniversalRow)Live("ProviderEnabledbing")).Value == OnOff(false),
+                "Confirm switches a provider off at once and keeps it selected");
+            await Press("ProviderEnabledbing");
+            await Until(() => _database.Providers.Order().Single(item => item.Provider.Id == "bing").Enabled, "and on again");
+            await Press("ProviderDownmusicbrainz");
+            string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
+            Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,brave,bing,archive", $"the providers keep the new order at once ({order})");
+            await Tap((JoyButton)_controls.Back);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProvidersOrder", "Back goes from the rows to their section");
+
+            await Section("ProvidersLaunchBox");
+            Require(Has("ProviderLaunchBoxUpdate") && Has("ProviderLaunchBoxInfo"), "LaunchBox has its database and its state");
+
+            await Section("ProvidersMusic");
+            Require(((UniversalRow)Live("ProviderMusicPart")).Value == PartName(MusicArt.Cover), "the album art order starts on the front");
+            await Press("ProviderMusicPart");
+            await Until(() => Has("ProviderMusicPart") && ((UniversalRow)Live("ProviderMusicPart")).Value == PartName(MusicArt.Back), "Confirm goes on to the back");
+            var music = Live("ProviderMusicList").GetChildren().OfType<HBoxContainer>().Select(row => row.Name.ToString()).ToArray();
+            Require(music.SequenceEqual(["ProviderMusicdiscogs", "ProviderMusicmusicbrainz", "ProviderMusictheaudiodb", "ProviderMusicbing"]),
+                $"the back's order lists only the providers that offer it; the record has its own search ({string.Join(",", music)})");
+            await Press("ProviderMusicDowndiscogs");
+            string backOrder = string.Join(",", _database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
+            Require(backOrder == "musicbrainz,discogs,theaudiodb,bing" && Has("ProviderMusicLibrary"), $"the back keeps its own order at once ({backOrder})");
+
+            await Section("ProvidersVinyl");
+            var vinylRows = FindChildrenIn<VinylSourceRow>(SmokeScreen).Where(row => !row.IsQueuedForDeletion()).Select(row => row.SourceId).ToArray();
+            Require(vinylRows.SequenceEqual(VinylSources.All.Select(source => source.Id))
+                && ((UniversalRow)Live("VinylSourceEnabledbing")).Value == OnOff(false) && ((UniversalRow)Live("VinylSourceEnablediam8bit")).Value == OnOff(true)
+                && Has("VinylBraveMonthly") && ((UniversalRow)Live("VinylLevel")).Value == T("Rápida", "Quick"),
+                $"the record search lists its sources in order with Bing off, its level and Brave's limits ({string.Join(",", vinylRows)})");
+            await Press("VinylSourceUpmusicbrainz");
+            await Press("VinylSourceEnabledroughtrade");
+            await Until(() => !_database.VinylSearch.Settings().Sources.Single(item => item.Id == "roughtrade").Enabled, "a record source switches off at once");
+            var vinylSaved = _database.VinylSearch.Settings();
+            Require(vinylSaved.Sources[0].Id == "musicbrainz" && vinylSaved.Sources[1].Id == "discogs", "the record search keeps its new order");
+            await Press("VinylSourcesReset");
+            await Until(() => _database.VinylSearch.Settings().Sources[0].Id == "discogs"
+                && _database.VinylSearch.Settings().Sources.Single(item => item.Id == "roughtrade").Enabled, "the default order of the sources can be restored");
+
+            await Section("ProvidersBlocked");
+            Require(new[] { "screenscraper", "google", "thecoverproject", "vgmdb", "spotify", "bandcamp" }.All(id => Has("ProviderBlocked" + id)),
+                "the screen says why the other services are not integrated");
+            await Press("ProviderBlockedvgmdb");
+            Require(Has("ProviderBlockedReason"), "the card explains the reason");
+            await Tap((JoyButton)_controls.Back);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProvidersBlocked", "Back returns to the section");
+            _database.VinylSearch.Save(new VinylSearchSettings());
+            _database.Providers.Save([]);
+            foreach (var art in new[] { MusicArt.Cover, MusicArt.Back, MusicArt.Vinyl })
+                _database.Providers.SaveMusicOrder(art, []);
+        }
+
         async Task CheckSettingsR12(LauncherProfile profile)
         {
             await PressMenuRow("UniversalUser");
@@ -8001,6 +8042,16 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => _store.GetActiveProfile()!.Settings.StartupInterface != startup, "the startup interface changes in place and is saved");
             SaveProfileSettings(profile.Id, settings => settings with { StartupInterface = startup });
+
+            // 2026-12-18: the image providers are a full screen with the layout of Settings; Back returns to their option.
+            SettingsRows("categories").Single(row => row.Name == "SettingsResources").GrabFocus();
+            await Until(() => _settingsView!.Category == "SettingsResources", "Artwork is selected");
+            await PressSettingsRow("ResourcesProviders");
+            await Until(() => ProvidersShown && GetViewport().GuiGetFocusOwner()?.Name == "ProvidersOrder", "the image providers open as a full screen on their first section");
+            await CheckProviderSettings();
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => SettingsShown && !ProvidersShown && GetViewport().GuiGetFocusOwner()?.Name == "ResourcesProviders",
+                "Back from the providers returns to their option in Settings");
 
             // A window opened from Settings returns to its option.
             SettingsRows("categories").Single(row => row.Name == "SettingsMetadata").GrabFocus();
