@@ -477,11 +477,7 @@ public partial class ProfilesScreen
                     : T("Sin clave: el proveedor no se consulta", "No key: the provider is not queried")
             };
             keyRow.AddChild(keyField);
-            var keyboard = TextEntry.KeyboardButton(keyField, () => _language == LauncherLanguage.Spanish);
-            keyboard.CustomMinimumSize = new Vector2(0, view.Px(42));
-            keyRow.AddChild(keyboard);
             controls.Add(keyField);
-            controls.Add(keyboard);
             var keyActions = new HFlowContainer();
             keyActions.AddThemeConstantOverride("h_separation", view.Px(8));
             holder.AddChild(keyActions);

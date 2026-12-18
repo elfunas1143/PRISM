@@ -665,7 +665,6 @@ public partial class ProfilesScreen
             var query = new LineEdit { Name = "ResourceQuery", Text = target.Query.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
                 AccessibilityName = T("Buscar", "Search") };
             filters.AddChild(query);
-            filters.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
             var search = new Button { Name = "ResourceSearch", Text = T("Buscar", "Search"), Disabled = usable.Length == 0 };
             CardStyle(search, 999);
             filters.AddChild(search);

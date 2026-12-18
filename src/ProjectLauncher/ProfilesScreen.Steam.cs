@@ -55,7 +55,7 @@ public partial class ProfilesScreen
         var submit = PageButton(page, page.Actions, "StoreImportSubmit", "import", T("Importar instalados", "Import installed games"), () => { }, primary: true);
         submit.Disabled = true;
         var close = PageButton(page, page.Actions, "StoreImportBack", "back", T("Volver", "Back"), () => back());
-        SetFocusRows(scan, [folder, folder.GetParent().GetChild<Control>(1), browse, scan], [list], [submit, close]);
+        SetFocusRows(scan, [folder, browse, scan], [list], [submit, close]);
         // The card's options are reached with Right from the list and Left back to it.
         list.FocusNeighborRight = list.GetPathTo(auto);
         auto.FocusNeighborLeft = auto.GetPathTo(list);

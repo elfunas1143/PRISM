@@ -159,7 +159,7 @@ public partial class ProfilesScreen
         return label;
     }
 
-    /// <summary>A search or filter field with its on-screen keyboard button, in a row of its own.</summary>
+    /// <summary>A search or filter field in a row of its own; Confirm on the controller opens the on-screen keyboard.</summary>
     private LineEdit PageField(UniversalPage page, Container parent, string name, string placeholder, string text = "", int maxLength = 0, string? icon = "search")
     {
         var row = new HBoxContainer();
@@ -172,14 +172,11 @@ public partial class ProfilesScreen
             RightIcon = icon is null ? null : UniversalIcons.Get(icon, page.Px(18))
         };
         row.AddChild(field);
-        var keyboard = TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish);
-        keyboard.CustomMinimumSize = new Vector2(0, page.Px(42));
-        row.AddChild(keyboard);
         return field;
     }
 
     /// <summary>
-    /// A form field: a caption above and the field with its keyboard button below. <see cref="SetFieldVisible"/> shows
+    /// A form field: a caption above and the field below. <see cref="SetFieldVisible"/> shows
     /// or hides both.
     /// </summary>
     private LineEdit PageFormField(UniversalPage page, Container parent, string name, string caption, string placeholder = "", string text = "", int maxLength = 0)

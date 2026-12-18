@@ -48,6 +48,9 @@ public partial class ProfilesScreen
         _connectedControllers.UnionWith(Input.GetConnectedJoypads());
         Input.JoyConnectionChanged += ControllerConnectionChanged;
         GetTree().NodeAdded += TrackSubwindow;
+        // Every text field, also those built before this point, opens the on-screen keyboard with Confirm.
+        foreach (var field in GetTree().Root.FindChildren("*", nameof(LineEdit), true, false).OfType<LineEdit>())
+            TextEntry.Attach(field);
         _controlsConnected = true;
         ApplyControls(_database.Preferences.GetControls());
     }
@@ -74,6 +77,8 @@ public partial class ProfilesScreen
     {
         if (node is BaseButton or Godot.Range or LineEdit or TextEdit or ItemList or Tree or TabBar or SubViewportContainer)
             NameForAccessibility((Control)node);
+        if (node is LineEdit field)
+            TextEntry.Attach(field);
         // A window carried by a closing window's afterimage is already tracked, and goes away with it.
         // A tooltip (the full text or a hint shown under the mouse) is not a window: it must not dim nor blur the screen
         // (instrucción del usuario, 2026-12-14).

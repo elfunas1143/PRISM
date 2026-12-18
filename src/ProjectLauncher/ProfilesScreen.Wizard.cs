@@ -219,13 +219,6 @@ public partial class ProfilesScreen
         name.AddThemeStyleboxOverride("focus", Padded(Box(Colors.Transparent, 25, 2, White(0.92f)), 20));
         name.AddThemeStyleboxOverride("read_only", Padded(Box(White(0.04f), 25, 1, White(0.1f)), 20));
         nameRow.AddChild(name);
-        var keyboard = editing is null ? TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish) : null;
-        if (keyboard is not null)
-        {
-            keyboard.AddThemeFontSizeOverride("font_size", Px(18));
-            Outlined(keyboard);
-            nameRow.AddChild(keyboard);
-        }
         var nameLabel = Section(sections, "user", nameRow);
         nameLabel.Name = "WizardNameLabel";
         ProfileAvatar avatar = editing is null ? ProfileAvatar.Initial : _store.GetAvatar(editing.Id);
@@ -321,8 +314,6 @@ public partial class ProfilesScreen
             }
             // Down from the name goes to the chosen avatar; up from below the avatars, back to it.
             name.FocusNeighborBottom = name.GetPathTo(ChosenTile());
-            if (keyboard is not null)
-                keyboard.FocusNeighborBottom = keyboard.GetPathTo(ChosenTile());
             restore.FocusNeighborTop = restore.GetPathTo(ChosenTile());
         }
         foreach (var preset in AvatarPresets)
@@ -601,7 +592,7 @@ public partial class ProfilesScreen
             switch (index)
             {
                 case 0:
-                    SetFocusRows(next, [languagePicker], [name, keyboard], [avatarButton, charactersButton, .. tiles.Select(tile => tile.Button)], [restore], footerRow);
+                    SetFocusRows(next, [languagePicker], [name], [avatarButton, charactersButton, .. tiles.Select(tile => tile.Button)], [restore], footerRow);
                     ShowAvatar();
                     break;
                 case 1:
@@ -651,8 +642,6 @@ public partial class ProfilesScreen
             languageLabel.Text = T("Idioma", "Language");
             nameLabel.Text = T("Nombre", "Name");
             name.PlaceholderText = T("Nombre del perfil", "Profile name");
-            if (keyboard is not null)
-                TextEntry.UpdateLabel(keyboard, _language == LauncherLanguage.Spanish);
             avatarButton.Text = T("Elegir avatar", "Choose avatar");
             charactersButton.Text = T("Avatares de personajes", "Character avatars");
             avatarLabel.Text = T("Avatar", "Avatar");

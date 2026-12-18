@@ -281,7 +281,7 @@ public partial class ProfilesScreen
         var actionsRow = page.Actions;
         cancel.Disabled = true;
         // By rows: the search, the console, the actions, then the results beside their songs.
-        SetFocusRows(find, [query, query.GetParent().GetChild<Control>(1), suggestions, find], [usePlatform], [results, tracks], actionsRow.GetChildren().OfType<Control>());
+        SetFocusRows(find, [query, suggestions, find], [usePlatform], [results, tracks], actionsRow.GetChildren().OfType<Control>());
 
         suggestions.ItemSelected += index => query.Text = suggestions.GetItemText((int)index);
         query.TextSubmitted += _ => Search();
@@ -750,9 +750,9 @@ public partial class ProfilesScreen
             }
         }
         if (library)
-            SetFocusRows(null, [query, query.GetParent().GetChild<Control>(1)], [list], [choose, back]);
+            SetFocusRows(null, [query], [list], [choose, back]);
         else
-            SetFocusRows(null, kindButtons, [query, query.GetParent().GetChild<Control>(1)], [list], [choose, back]);
+            SetFocusRows(null, kindButtons, [query], [list], [choose, back]);
         ShowKind();
         list.ItemSelected += index => ShowGame((int)index);
         card(0, null, "", "");

@@ -104,7 +104,6 @@ public partial class ProfilesScreen
         var query = new LineEdit { Name = "VinylQuery", Text = album.Title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
             AccessibilityName = T("Álbum que se busca", "Album searched") };
         searchRow.AddChild(query);
-        searchRow.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
         var quick = new Button { Name = "VinylSearch", Text = T("Buscar", "Search"),
             TooltipText = T("Búsqueda rápida: las ediciones más relevantes; se amplía sola si encuentra poco.", "Quick search: the most relevant editions; it widens by itself if it finds little.") };
         var extended = new Button { Name = "VinylExtended", Text = T("Búsqueda ampliada", "Extended search"),

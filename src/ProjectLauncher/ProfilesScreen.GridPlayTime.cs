@@ -89,9 +89,6 @@ public partial class ProfilesScreen
             SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true
         };
         header.AddChild(search);
-        var keyboard = new Button { Name = "GridPlayTimeKeyboard", Text = T("Teclado", "Keyboard") };
-        keyboard.Pressed += () => OpenKeyboard(search, keyboard);
-        header.AddChild(keyboard);
         var results = new VBoxContainer();
         results.AddThemeConstantOverride("separation", 6);
         picker.Body.AddChild(results);
@@ -113,7 +110,7 @@ public partial class ProfilesScreen
                 results.RemoveChild(control);
                 control.QueueFree();
             }
-            var rows = new List<IEnumerable<Control?>> { new Control[] { search, keyboard } };
+            var rows = new List<IEnumerable<Control?>> { new Control[] { search } };
             GridChoiceRow? chosen = null;
             string query = search.Text.Trim();
             foreach (var game in games.Where(entry => PlayCulture().CompareInfo.IndexOf(entry.Title, query,

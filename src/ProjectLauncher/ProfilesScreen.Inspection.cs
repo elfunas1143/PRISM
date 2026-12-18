@@ -173,10 +173,7 @@ public partial class ProfilesScreen
                 var field = new LineEdit { Name = name, Text = initial.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
                     AccessibilityName = caption, MaxLength = 12, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 row.AddChild(field);
-                var keyboard = TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish);
-                row.AddChild(keyboard);
                 fieldRoute.Add(field);
-                fieldRoute.Add(keyboard);
                 return field;
             }
             var width = Dimension("PhysicalWidth", T("Ancho", "Width"), assignment.Format.Width);

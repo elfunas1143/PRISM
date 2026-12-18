@@ -52,6 +52,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Las portadas de los álbumes en el mueble de vinilos del Librero y en la inspección de vinilos se ven nítidas: antes se mostraba una copia reducida y pixelada.
 
 ### Mando
+- Se quitan los botones «Teclado en pantalla» de todo el programa. Con el mando, sitúate sobre cualquier cuadro de texto y pulsa Confirmar para abrir el teclado.
 - Al mantener la palanca izquierda, la selección avanza a un ritmo fijo en lugar de acelerarse, para que sea fácil pararse en el juego que buscas. La cruceta sigue acelerando como antes.
 
 ## 1.0.0 — 2026-12-17

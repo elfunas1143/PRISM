@@ -259,17 +259,15 @@ public partial class ProfilesScreen
     {
         var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicAlbumEditor", T("Editar álbum", "Edit album"), opener);
         apply.Text = T("Guardar", "Save");
-        var fields = new List<BaseButton>();
+        var fields = new List<Control>();
         LineEdit Field(string name, string caption, string value)
         {
             body.AddChild(new Label { Text = caption });
             var row = new HBoxContainer();
             var edit = new LineEdit { Name = name, Text = value, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             row.AddChild(edit);
-            var keyboard = TextEntry.KeyboardButton(edit, () => _language == LauncherLanguage.Spanish);
-            row.AddChild(keyboard);
             body.AddChild(row);
-            fields.Add(keyboard);
+            fields.Add(edit);
             return edit;
         }
         var titleField = Field("MusicAlbumTitle", T("Título", "Title"), album.Title);
@@ -355,8 +353,6 @@ public partial class ProfilesScreen
         body.AddChild(number);
         var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
-        var keyboard = TextEntry.KeyboardButton(title, () => _language == LauncherLanguage.Spanish);
-        body.AddChild(keyboard);
         apply.Pressed += () =>
         {
             try
@@ -370,7 +366,7 @@ public partial class ProfilesScreen
                 status.Text = T("La canción necesita un título.", "The song needs a title.");
             }
         };
-        SetPreferencesFocus(apply, cancel, keyboard);
+        SetPreferencesFocus(apply, cancel, title, artist);
         OpenPreferencesDialog(dialog, new Vector2I(520, 480), title);
     }
 
@@ -382,8 +378,6 @@ public partial class ProfilesScreen
         var row = new HBoxContainer();
         var name = new LineEdit { Name = "MusicPlaylistNameField", Text = existing?.Name ?? "", MaxLength = MusicStore.NameLimit, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         row.AddChild(name);
-        var keyboard = TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish);
-        row.AddChild(keyboard);
         body.AddChild(row);
         var status = new Label { Name = "MusicPlaylistStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
@@ -409,8 +403,7 @@ public partial class ProfilesScreen
                 };
             }
         };
-        SetPreferencesFocus(apply, cancel, keyboard);
-        name.FocusNeighborRight = name.GetPathTo(keyboard);
+        SetPreferencesFocus(apply, cancel, name);
         OpenPreferencesDialog(dialog, new Vector2I(480, 260), name);
     }
 

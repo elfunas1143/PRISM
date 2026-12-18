@@ -30,7 +30,6 @@ public partial class ProfilesScreen
             fileName = new LineEdit { Name = "FileBrowserName", Text = suggestedName ?? "", SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 PlaceholderText = T("Nombre del archivo", "File name"), AccessibilityName = T("Nombre del archivo", "File name") };
             nameRow.AddChild(fileName);
-            nameRow.AddChild(TextEntry.KeyboardButton(fileName, () => _language == LauncherLanguage.Spanish));
             window.Frame.AddChild(nameRow);
             window.Frame.MoveChild(nameRow, window.Frame.GetChildCount() - 2);
         }

@@ -73,9 +73,8 @@ public partial class ProfilesScreen
             games.ItemActivated += _ => Toggle();
             select.Pressed += Toggle;
             apply.Pressed += Confirm;
-            var keyboard = filterInput.GetParent().GetChild<Control>(1);
-            SetFocusRows(null, [filterInput, keyboard, search], [games], listActions.GetChildren().OfType<Control>(),
-                [field, value, value.GetParent().GetChild<Control>(1)], [apply, back]);
+            SetFocusRows(null, [filterInput, search], [games], listActions.GetChildren().OfType<Control>(),
+                [field, value], [apply, back]);
             RefreshSelection();
             (games.ItemCount > 0 ? (Control)games : filterInput).GrabFocus();
 

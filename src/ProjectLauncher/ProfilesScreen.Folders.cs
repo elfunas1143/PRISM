@@ -38,8 +38,6 @@ public partial class ProfilesScreen
         var nameRow = new HBoxContainer();
         nameRow.AddThemeConstantOverride("separation", 8);
         nameRow.AddChild(name);
-        var keyboard = TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish);
-        nameRow.AddChild(keyboard);
         body.AddChild(nameRow);
         // The console look of earlier folders is shown as thumbnails.
         bool ownImage = existing?.Look == GridFolderLook.Image;
@@ -100,7 +98,7 @@ public partial class ProfilesScreen
         void Refresh()
         {
             imageRow.Visible = look.Index == 1;
-            SetFocusRows(apply, [name, keyboard], [look], imageRow.Visible ? [lookImage, lookBrowse] : [], [cancel, apply]);
+            SetFocusRows(apply, [name], [look], imageRow.Visible ? [lookImage, lookBrowse] : [], [cancel, apply]);
         }
     }
 

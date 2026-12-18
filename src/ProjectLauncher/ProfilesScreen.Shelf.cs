@@ -3228,8 +3228,6 @@ public partial class ProfilesScreen
             SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var nameRow = new HBoxContainer();
         nameRow.AddChild(name);
-        var keyboard = TextEntry.KeyboardButton(name, () => _language == LauncherLanguage.Spanish);
-        nameRow.AddChild(keyboard);
         body.AddChild(nameRow);
         var kind = new OptionButton { Name = "ShelfCollectionKind", AccessibilityName = T("Tipo", "Type") };
         kind.AddItem(T("Solo los juegos que añadas", "Only the games you add"));
@@ -3269,10 +3267,9 @@ public partial class ProfilesScreen
         void Refresh()
         {
             filterBox.Visible = kind.Selected == 1;
-            BaseButton[] fields = filterBox.Visible ? [keyboard, kind, .. editor.Fields] : [keyboard, kind];
+            Control[] fields = filterBox.Visible ? [name, kind, .. editor.Fields] : [name, kind];
             SetPreferencesFocus(apply, cancel, fields);
             name.FocusNeighborBottom = name.FocusNext = name.GetPathTo(kind);
-            name.FocusNeighborRight = name.GetPathTo(keyboard);
             kind.FocusNeighborTop = kind.FocusPrevious = kind.GetPathTo(name);
         }
     }

@@ -529,7 +529,7 @@ public partial class ProfilesScreen
         var card = PageGameCard(page, active);
         Button choose = PageButton(page, page.Actions, "TrailerGameChoose", "search", T("Buscar sus tráilers", "Find its trailers"), () => Choose(), primary: true);
         Button back = PageButton(page, page.Actions, "TrailerGameBack", "back", T("Volver", "Back"), () => _back!());
-        SetFocusRows(null, [query, query.GetParent().GetChild<Control>(1)], [list], [choose, back]);
+        SetFocusRows(null, [query], [list], [choose, back]);
         var counts = _database.Videos.Counts();
         list.ItemSelected += index => ShowGame((int)index);
         var games = _library.ListAll(active.Id).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
@@ -642,7 +642,7 @@ public partial class ProfilesScreen
             status.Text = T("Búsqueda cancelada.", "Search cancelled.");
         });
         Action(page.Actions, "VideoSearchBack", "back", T("Volver", "Back"), () => _back!());
-        SetFocusRows(null, [query, query.GetParent().GetChild<Control>(1), suggestions, searchButton], [results], page.Actions.GetChildren().OfType<Control>());
+        SetFocusRows(null, [query, suggestions, searchButton], [results], page.Actions.GetChildren().OfType<Control>());
         cancel.Disabled = true;
         suggestions.ItemSelected += index => query.Text = suggestions.GetItemText((int)index);
         query.TextSubmitted += _ => Search([query.Text]);

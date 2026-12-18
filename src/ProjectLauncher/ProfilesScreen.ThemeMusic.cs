@@ -32,7 +32,6 @@ public partial class ProfilesScreen
         var query = new LineEdit { Name = "ThemeMusicQuery", Text = queries.FirstOrDefault() ?? $"{game.Title} original soundtrack",
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, AccessibilityName = T("Buscar banda sonora", "Search soundtrack") };
         searchRow.AddChild(query);
-        searchRow.AddChild(TextEntry.KeyboardButton(query, () => _language == LauncherLanguage.Spanish));
         var search = new Button { Name = "ThemeMusicSearch", Text = T("Buscar en YouTube", "Search YouTube") };
         CardStyle(search, 999);
         searchRow.AddChild(search);

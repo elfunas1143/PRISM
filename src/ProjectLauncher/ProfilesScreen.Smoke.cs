@@ -1866,7 +1866,7 @@ public partial class ProfilesScreen
                     InWindow<Button>(dialog, "GridPlayTimeChoose").GrabFocus();
                     await Tap((JoyButton)_controls.Confirm);
                     var picker = Dialog("GridPlayTimeGamePicker");
-                    InWindow<Button>(picker, "GridPlayTimeKeyboard").GrabFocus();
+                    InWindow<LineEdit>(picker, "GridPlayTimeSearch").GrabFocus();
                     await Tap(JoyButton.DpadDown);
                     var chosen = FindChildrenIn<GridChoiceRow>(picker).Single(row => row.HasFocus());
                     await Tap((JoyButton)_controls.Confirm);
@@ -7584,8 +7584,16 @@ public partial class ProfilesScreen
             await Move(JoyButton.DpadUp, options[0], "up from the second row goes to the first");
             await Move(JoyButton.DpadDown, options[7], "down from the first row goes to the second");
             await Move(JoyButton.DpadDown, FindChildrenIn<LineEdit>(picker).Single(field => field.Name == "AvatarPath"), "down from the last row goes to the picture row, from its left");
-            await Move(JoyButton.DpadRight, InWindow<Button>(picker, "KeyboardForAvatar"), "right moves along the picture row");
-            await Move(JoyButton.DpadRight, InWindow<Button>(picker, "AvatarBrowse"), "right moves along the picture buttons");
+            // User's instruction (2026-12-18): no «On-screen keyboard» buttons; Confirm on a text field opens the keyboard.
+            Require(!FindChildrenIn<Button>(picker).Any(button => button.Text == T("Teclado en pantalla", "On-screen keyboard")),
+                "the picture row has no on-screen keyboard button");
+            var avatarPath = FindChildrenIn<LineEdit>(picker).Single(field => field.Name == "AvatarPath");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => AllPopups().Any(popup => popup.Name == "OnScreenKeyboard" && popup.Visible), "Confirm on the picture path opens the on-screen keyboard");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => !AllPopups().Any(popup => popup.Name == "OnScreenKeyboard" && popup.Visible) && avatarPath.HasFocus(),
+                "Back closes the keyboard and returns to the picture path");
+            await Move(JoyButton.DpadRight, InWindow<Button>(picker, "AvatarBrowse"), "right moves from the picture path to its buttons");
             await Move(JoyButton.DpadDown, InWindow<Button>(picker, "Apply"), "down from the picture buttons goes to Apply");
             await Move(JoyButton.DpadUp, InWindow<Button>(picker, "AvatarLoad"), "up from Apply goes back to the picture buttons");
             // Holding a direction on the controller repeats it (after a pause), and letting go stops it.

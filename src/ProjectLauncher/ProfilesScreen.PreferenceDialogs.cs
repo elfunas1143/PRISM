@@ -314,9 +314,9 @@ public partial class ProfilesScreen
         tween.TweenCallback(Callable.From(ghost.QueueFree));
     }
 
-    private static void SetPreferencesFocus(Button apply, Button cancel, params BaseButton[] fields)
+    private static void SetPreferencesFocus(Button apply, Button cancel, params Control[] fields)
     {
-        BaseButton[] route = [.. fields.Where(field => !field.Disabled), .. new[] { cancel, apply }.Where(button => !button.Disabled)];
+        Control[] route = [.. fields.Where(field => field is not BaseButton { Disabled: true }), .. new[] { cancel, apply }.Where(button => !button.Disabled)];
         // Coming down to the window's buttons selects Apply, as before.
         SetFocusCycle(route, apply.Disabled ? cancel : apply);
     }

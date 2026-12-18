@@ -640,13 +640,10 @@ public partial class ProfilesScreen
                     card.AddChild(GridOptionHeading(label));
                     var field = new LineEdit { Name = name, Text = value, MaxLength = 44, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                     field.TextChanged += value => change(value);
-                    var keyboard = new Button { Text = T("Teclado", "Keyboard") };
-                    keyboard.Pressed += () => OpenKeyboard(field, keyboard);
                     var row = new HBoxContainer();
                     row.AddChild(field);
-                    row.AddChild(keyboard);
                     card.AddChild(row);
-                    rows.Add([field, keyboard]);
+                    rows.Add([field]);
                 },
                 (updated, focus) =>
                 {
@@ -721,9 +718,6 @@ public partial class ProfilesScreen
                 SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true
             };
             header.AddChild(search);
-            var keyboard = new Button { Name = "GridWidgetMusicKeyboard", Text = T("Teclado", "Keyboard") };
-            keyboard.Pressed += () => OpenKeyboard(search, keyboard);
-            header.AddChild(keyboard);
             var results = new VBoxContainer();
             results.AddThemeConstantOverride("separation", 6);
             picker.Body.AddChild(results);
@@ -737,7 +731,7 @@ public partial class ProfilesScreen
                     results.RemoveChild(control);
                     control.QueueFree();
                 }
-                var rows = new List<IEnumerable<Control?>> { new Control[] { search, keyboard } };
+                var rows = new List<IEnumerable<Control?>> { new Control[] { search } };
                 string query = search.Text.Trim();
                 var matches = musicTargets.Select((target, index) => (target, index))
                     .Where(item => item.target.Group == musicGroup && (query.Length == 0 || Matches(item.target.Title) || Matches(item.target.Detail))).ToList();

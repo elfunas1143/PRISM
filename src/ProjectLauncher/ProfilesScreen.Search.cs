@@ -40,9 +40,6 @@ public partial class ProfilesScreen
         };
         field.AddThemeFontSizeOverride("font_size", Px(20));
         row.AddChild(field);
-        var keyboard = TextEntry.KeyboardButton(field, () => Spanish);
-        keyboard.Name = "GlobalSearchKeyboard";
-        row.AddChild(keyboard);
         // The header holds the field, so it stays on top while the results scroll under it.
         window.Frame.AddChild(row);
         window.Frame.MoveChild(row, window.Header.GetIndex() + 1);

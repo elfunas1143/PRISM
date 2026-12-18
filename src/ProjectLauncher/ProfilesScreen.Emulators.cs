@@ -209,7 +209,6 @@ public partial class ProfilesScreen
         var arguments = new LineEdit { Name = "GameEmulatorArguments", MaxLength = 1000, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var row = new HBoxContainer();
         row.AddChild(arguments);
-        row.AddChild(TextEntry.KeyboardButton(arguments, () => _language == LauncherLanguage.Spanish));
         body.AddChild(row);
         var notice = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(notice);

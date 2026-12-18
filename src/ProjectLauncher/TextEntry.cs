@@ -2,8 +2,9 @@ using Godot;
 
 /// <summary>
 /// The on-screen keyboard of every text field (R13-02). The screen sets <see cref="Host"/> with its universal keyboard
-/// window; a field gets it from its «On-screen keyboard» button, from Confirm on the controller, and, for the fields
-/// marked with <see cref="OpenOnFocus"/> (the searches), as soon as the controller reaches them.
+/// window; every field of the program gets it from Confirm on the controller (<see cref="Attach"/>, called for each field
+/// that enters the tree) and, for the fields marked with <see cref="OpenOnFocus"/> (the searches), as soon as the
+/// controller reaches them. There are no «On-screen keyboard» buttons (instrucción del usuario, 2026-12-18).
 /// </summary>
 internal static class TextEntry
 {
@@ -16,24 +17,22 @@ internal static class TextEntry
     private const string SkipMeta = "keyboard_skip_focus";
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<LineEdit, Func<IEnumerable<string>>> Suggestions = new();
 
-    public static Button KeyboardButton(LineEdit field, Func<bool> spanish)
+    private const string AttachedMeta = "keyboard_attached";
+
+    /// <summary>Confirm on the controller over the field opens the keyboard. A spin box's own field is left alone.</summary>
+    public static void Attach(LineEdit field)
     {
-        var opener = new Button();
-        UpdateLabel(opener, spanish());
-        opener.Pressed += () => Host?.Invoke(field, opener);
-        // A on the field itself also works, without going through the extra button.
+        if (field.HasMeta(AttachedMeta) || field.GetParent() is SpinBox)
+            return;
+        field.SetMeta(AttachedMeta, true);
         field.GuiInput += input =>
         {
-            if (input is not InputEventJoypadButton || !input.IsActionPressed("ui_accept"))
+            if (input is not InputEventJoypadButton || !input.IsActionPressed("ui_accept") || !field.Editable)
                 return;
             field.AcceptEvent();
             Host?.Invoke(field, field);
         };
-        return opener;
     }
-
-    public static void UpdateLabel(Button button, bool spanish) =>
-        button.Text = spanish ? "Teclado en pantalla" : "On-screen keyboard";
 
     /// <summary>With the controller, the keyboard appears as soon as the field is reached (R13 §5).</summary>
     public static void OpenOnFocus(LineEdit field) => field.FocusEntered += () =>

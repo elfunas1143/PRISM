@@ -96,9 +96,6 @@ public partial class ProfilesScreen
         filters.AddChild(field);
         TextEntry.SetSuggestions(field, () => all.Select(game => game.Title));
         TextEntry.OpenOnFocus(field);
-        var keyboard = TextEntry.KeyboardButton(field, () => Spanish);
-        keyboard.Name = "LibraryKeyboard";
-        filters.AddChild(keyboard);
         var debounce = new Godot.Timer { OneShot = true, WaitTime = 0.35 };
         field.AddChild(debounce);
         field.TextChanged += _ => debounce.Start();
@@ -442,16 +439,15 @@ public partial class ProfilesScreen
             ShowPlatformFields();
         }
         // Up and down go row by row; the location row and the title/edition pair are one row each.
-        var rows = new List<IEnumerable<Control>> { browse is null ? [location, location.GetParent().GetChild<Control>(1)]
-            : [location, location.GetParent().GetChild<Control>(1), browse] };
+        var rows = new List<IEnumerable<Control>> { browse is null ? [location] : [location, browse] };
         if (platformChoice is not null)
             rows.Add([platformChoice]);
         if (platform is not null)
-            rows.Add([platform, platform.GetParent().GetChild<Control>(1)]);
+            rows.Add([platform]);
         if (title is not null && edition is not null)
-            rows.Add([title, title.GetParent().GetChild<Control>(1), edition, edition.GetParent().GetChild<Control>(1)]);
+            rows.Add([title, edition]);
         if (extensions is not null)
-            rows.Add([extensions, extensions.GetParent().GetChild<Control>(1)]);
+            rows.Add([extensions]);
         if (recursive is not null)
             rows.Add([recursive]);
         rows.Add([submit, back]);
@@ -571,7 +567,6 @@ public partial class ProfilesScreen
             Text = value, MaxLength = maxLength, PlaceholderText = caption, SizeFlagsHorizontal = SizeFlags.ExpandFill
         };
         row.AddChild(field);
-        row.AddChild(TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish));
         parent.AddChild(row);
         return field;
     }

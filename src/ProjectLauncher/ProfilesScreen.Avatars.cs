@@ -201,9 +201,6 @@ public partial class ProfilesScreen
             SizeFlagsHorizontal = SizeFlags.ExpandFill, MaxLength = 1024
         };
         row.AddChild(path);
-        var keyboard = TextEntry.KeyboardButton(path, () => Spanish);
-        keyboard.Name = "KeyboardForAvatar";
-        row.AddChild(keyboard);
         var load = new Button { Name = "AvatarLoad", Text = T("Usar imagen", "Use picture") };
         // R18: the picture is chosen with the launcher's own file browser, usable with the controller.
         var browse = new Button { Name = "AvatarBrowse", Text = T("Explorar…", "Browse…") };
@@ -252,7 +249,7 @@ public partial class ProfilesScreen
             dialog.Hide();
         };
         // The avatars move as the grid they form; below them the picture buttons, then Cancel and Apply.
-        void WireFocus() => SetPreferencesFocus(apply, cancel, [.. buttons, keyboard, browse, load]);
+        void WireFocus() => SetPreferencesFocus(apply, cancel, [.. buttons, path, browse, load]);
         WireFocus();
         OpenPreferencesDialog(dialog, new Vector2I(760, 520), buttons.FirstOrDefault(button => button.ButtonPressed) ?? buttons[0]);
     }

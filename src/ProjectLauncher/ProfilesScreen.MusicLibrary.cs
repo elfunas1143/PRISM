@@ -159,7 +159,6 @@ public partial class ProfilesScreen
         search.AddThemeStyleboxOverride("normal", MusicBox(new Color(1, 1, 1, 0.08f), Px(10), padding: Px(8), left: Px(14)));
         search.AddThemeStyleboxOverride("focus", MusicFocus(Px(10)));
         searchRow.AddChild(search);
-        searchRow.AddChild(TextEntry.KeyboardButton(search, () => _language == LauncherLanguage.Spanish));
         var empty = new Label { Name = "MusicEmpty", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         empty.AddThemeColorOverride("font_color", style.TextDim);
         empty.AddThemeFontSizeOverride("font_size", Px(18));
