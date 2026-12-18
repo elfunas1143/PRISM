@@ -3241,12 +3241,16 @@ public partial class ProfilesScreen
                 && FindChildrenIn<Label3D>(inspection).Single(label => label.Name == "RecordLabelTitle").Visible
                 && FindChildrenIn<SubViewportContainer>(inspection).Single().HasFocus(),
                 "CD disc art never dresses the sleeve, and the record keeps a generated label");
+            // 2026-12-18: the record is inspected as a game is, full screen, and comes to the centre while the sleeve leaves.
+            Require(inspection.Size.IsEqualApprox(GetViewportRect().Size) && FindChildrenIn<Button>(inspection).Any(button => button.Name == "InspectionInfoToggle"),
+                "the record inspection fills the window with the shared viewer");
             await Tap((JoyButton)_controls.Confirm);
-            await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
-            Require(record.Position.X > 2, "Confirm takes the record out of the sleeve");
+            await ToSignal(GetTree().CreateTimer(1.3), SceneTreeTimer.SignalName.Timeout);
+            Require(record.GetParent().Name == "InspectionHeld" && record.Position.IsZeroApprox(), "Confirm takes the record out of the sleeve to the centre");
             await Tap((JoyButton)_controls.Back);
-            await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
-            Require(record.Position.IsZeroApprox() && IsInstanceValid(inspection) && !inspection.IsQueuedForDeletion(), "Back puts the record away first");
+            await ToSignal(GetTree().CreateTimer(1.3), SceneTreeTimer.SignalName.Timeout);
+            Require(record.GetParent().Name == "VinylModel" && record.Position.IsZeroApprox() && IsInstanceValid(inspection) && !inspection.IsQueuedForDeletion(),
+                "Back puts the record away first");
             await Tap((JoyButton)_controls.Back);
             Require(!IsInstanceValid(inspection) || inspection.IsQueuedForDeletion(), "a second Back closes the record inspection");
             // R1 (P-R0-04): the inspection was opened from a row of the player; the focus goes to a control in it.
@@ -5509,16 +5513,14 @@ public partial class ProfilesScreen
             Require(_music.Playing && _music.Album?.Id == lights.Id && FindChildrenIn<Label>(inspection).Any(label => label.Text.StartsWith(quest.Title)),
                 "another album is inspected while the music keeps playing");
             // R9-03.4: preset views with the shoulders; the record view takes the record out.
-            var held = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylTurntable");
+            var held = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "InspectionTurntable");
             await Tap(JoyButton.RightShoulder);
             await ToSignal(GetTree().CreateTimer(0.45), SceneTreeTimer.SignalName.Timeout);
             Require(Mathf.IsEqualApprox(held.RotationDegrees.Y, 180f, 1f), "the next view shows the sleeve's back");
-            await Tap(JoyButton.LeftShoulder);
-            await Tap(JoyButton.LeftShoulder);
-            await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
+            await Tap((JoyButton)_controls.Confirm);
+            await ToSignal(GetTree().CreateTimer(1.3), SceneTreeTimer.SignalName.Timeout);
             var vinyl = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylRecord");
-            Require(vinyl.Position.X > 2 && FindChildrenIn<Button>(inspection).Single(button => button.Name == "VinylViewPreset").Text.Contains(T("disco", "record")),
-                "the record view takes the record out");
+            Require(vinyl.GetParent().Name == "InspectionHeld", "Confirm takes the record out, as a disc out of its case");
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(inspection) || inspection.IsQueuedForDeletion(), "Back puts the record away, then closes the inspection");

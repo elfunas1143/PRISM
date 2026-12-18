@@ -168,239 +168,50 @@ public partial class ProfilesScreen
     }
 
     /// <summary>
-    /// Inspects an album's sleeve and record: turn it, zoom, take the record out and play the album. Back puts the
-    /// record away, then closes.
+    /// Inspects an album's sleeve and record in the shared inspection, exactly as a game's case (instrucción del usuario,
+    /// 2026-12-18): Confirm slides the record out of its sleeve and brings it to the centre while the sleeve leaves; Back
+    /// puts it away, then closes.
     /// </summary>
     private void ShowVinylInspection(LauncherProfile profile, MusicAlbum album, Control? opener)
     {
-        CloseInspection();
-        var previousBack = _back;
-        var previousOptions = _viewOptions;
-        var previousInspect = _inspect;
-        bool previousShortcut = _interfaceShortcut;
-        bool reduceMotion = profile.Settings.Display.ReduceMotion;
-        var overlay = new PanelContainer { Name = "VinylInspection", MouseFilter = MouseFilterEnum.Stop };
-        overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        using (var backdrop = new StyleBoxFlat { BgColor = profile.Settings.Display.HighContrast ? Colors.Black : new Color("101217") })
-            overlay.AddThemeStyleboxOverride("panel", backdrop);
-        _inspection = overlay;
-        AddChild(overlay);
-        var columns = new VBoxContainer();
-        overlay.AddChild(columns);
-        var surface = new SubViewportContainer
-        {
-            Name = "VinylView", Stretch = true, FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill,
-            AccessibilityName = T($"Vinilo de {album.Title}", $"Record of {album.Title}")
-        };
-        columns.AddChild(surface);
-        var viewport = new SubViewport { OwnWorld3D = true, Msaa3D = Viewport.Msaa.Msaa4X, RenderTargetUpdateMode = SubViewport.UpdateMode.WhenVisible };
-        surface.AddChild(viewport);
-        var scene = new Node3D { Name = "VinylScene" };
-        viewport.AddChild(scene);
-        var camera = new Camera3D { Name = "VinylCamera", Fov = 32, Current = true, Position = new Vector3(0, 0, 13) };
-        scene.AddChild(camera);
-        scene.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-38, -28, 0), LightEnergy = 1.1f });
-        scene.AddChild(new DirectionalLight3D { RotationDegrees = new Vector3(-10, 150, 0), LightEnergy = 0.35f });
-        var environment = new WorldEnvironment();
-        using (var settings = new Godot.Environment
-        {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color("15181d"),
-            AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color("e8edf5"), AmbientLightEnergy = 0.55f
-        })
-            environment.Environment = settings;
-        scene.AddChild(environment);
-        var turntable = new Node3D { Name = "VinylTurntable" };
-        scene.AddChild(turntable);
-        var model = BuildVinyl(turntable, album, profile.Settings.Display.HighContrast);
-        var heading = new Label { Text = $"{album.Title}{(album.Artist.Length > 0 ? " — " + album.Artist : "")} · {MusicKindName(album.Kind)}",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        columns.AddChild(heading);
-        var instructions = new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Cruceta o arrastrar: girar libremente · Hombros: vistas (portada, reverso, lomo, disco) · Gatillos o rueda: acercar · Confirmar: sacar o guardar el vinilo · Atrás: guardar y volver",
-                "D-pad or drag: turn freely · Shoulders: views (cover, back, spine, record) · Triggers or wheel: zoom · Confirm: take out or put away the record · Back: put away and return")
-        };
-        columns.AddChild(instructions);
-        var bar = new HFlowContainer { Name = "VinylActions" };
-        columns.AddChild(bar);
-        bool outside = false;
-        float yaw = 0, pitch = 0, zoom = 1;
-        Tween? motion = null;
-        Button extract = null!;
-        // R9-03.4: preset views, as in the universal inspection (R4.2).
-        int view = 0;
-        Button viewButton = null!;
-        Button Action(string name, string text, Action pressed)
-        {
-            var button = new Button { Name = name, Text = text };
-            button.Pressed += pressed;
-            bar.AddChild(button);
-            return button;
-        }
-        extract = Action("VinylExtract", "", Toggle);
-        viewButton = Action("VinylViewPreset", "", () => SetView((view + 1) % 4));
-        // The information (title and instructions) starts hidden, as in the inspection of games, until the user shows it.
-        Button infoButton = null!;
-        void ShowInfo(bool shown)
-        {
-            _inspectionInfoShown = shown;
-            heading.Visible = instructions.Visible = shown;
-            infoButton.Text = shown ? T("Ocultar información", "Hide information") : T("Mostrar información", "Show information");
-        }
-        infoButton = Action("VinylInfoToggle", "", () => ShowInfo(!heading.Visible));
-        ShowInfo(_inspectionInfoShown);
-        Action("VinylPlay", T("Reproducir álbum", "Play album"), () =>
-        {
-            var tracks = _database.Music.Tracks(album.Id).Select(track => track.Id).ToArray();
-            if (tracks.Length > 0)
-                _music.Play(tracks);
-        });
-        Action("VinylClose", T("Volver", "Back"), Close);
-        // The bar is gone through in reading order and up goes to the record; nothing leads behind the inspection.
-        var barButtons = bar.GetChildren().OfType<Button>().ToArray();
-        for (int index = 0; index < barButtons.Length; index++)
-        {
-            var button = barButtons[index];
-            button.FocusNeighborLeft = button.GetPathTo(barButtons[Math.Max(0, index - 1)]);
-            button.FocusNeighborRight = button.GetPathTo(barButtons[Math.Min(barButtons.Length - 1, index + 1)]);
-            button.FocusNeighborTop = button.GetPathTo(surface);
-            button.FocusNeighborBottom = button.GetPathTo(button);
-            button.FocusPrevious = button.GetPathTo(index == 0 ? surface : barButtons[index - 1]);
-            button.FocusNext = button.GetPathTo(index == barButtons.Length - 1 ? surface : barButtons[index + 1]);
-        }
-        surface.FocusNeighborBottom = surface.GetPathTo(barButtons[0]);
-        // The record turns with the other directions.
-        surface.FocusNeighborTop = surface.FocusNeighborLeft = surface.FocusNeighborRight = surface.GetPathTo(surface);
-        surface.FocusNext = surface.GetPathTo(barButtons[0]);
-        surface.FocusPrevious = surface.GetPathTo(barButtons[^1]);
-        Refresh();
-        _back = StepBack;
-        _inspect = null;
-        _interfaceShortcut = false;
-        _viewOptions = _ =>
-        {
-            if (surface.HasFocus())
-                extract.GrabFocus();
-            else
-                surface.GrabFocus();
-        };
-        surface.GuiInput += input =>
-        {
-            bool handled = true;
-            if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
-                Turn(-15, 0);
-            else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
-                Turn(15, 0);
-            else if (input.IsActionPressed("ui_up", allowEcho: true, exactMatch: true))
-                Turn(0, -15);
-            else if (input.IsActionPressed("ui_down", allowEcho: true, exactMatch: true))
-                Turn(0, 15);
-            else if (input.IsActionPressed("ui_accept", exactMatch: true))
-                Toggle();
-            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } or InputEventKey { Pressed: true, Keycode: Key.E })
-                SetView((view + 1) % 4);
-            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Pressed: true, Keycode: Key.Q })
-                SetView((view + 3) % 4);
-            else if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerRight, AxisValue: > 0.5f }
-                     or InputEventKey { Pressed: true, Keycode: Key.Equal or Key.KpAdd }
-                     or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp })
-                zoom = Math.Max(0.4f, zoom * 0.88f);
-            else if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft, AxisValue: > 0.5f }
-                     or InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract }
-                     or InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown })
-                zoom = Math.Min(2f, zoom / 0.88f);
-            else if (input is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
-                Turn(drag.Relative.X * 0.4f, drag.Relative.Y * 0.4f);
-            else
-                handled = false;
-            if (!handled)
-                return;
-            camera.Position = new Vector3(0, 0, 13 * zoom);
-            surface.AcceptEvent();
-        };
-        surface.GrabFocus();
-
-        void Turn(float x, float y)
-        {
-            yaw = Mathf.Wrap(yaw + x, -180, 180);
-            pitch = Math.Clamp(pitch + y, -80, 80);
-            turntable.RotationDegrees = new Vector3(pitch, yaw, 0);
-        }
-
-        void Toggle()
-        {
-            outside = !outside;
-            var target = outside ? model.RecordOut : Vector3.Zero;
-            motion?.Kill();
-            if (reduceMotion)
-                model.Record.Position = target;
-            else
+        var subject = new InspectionSubject("VinylInspection", album.Title, T($"Vinilo de {album.Title}", $"Record of {album.Title}"),
+            turntable =>
             {
-                motion = overlay.CreateTween();
-                motion.TweenProperty(model.Record, "position", target, 0.6).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+                var vinyl = BuildVinyl(turntable, album, profile.Settings.Display.HighContrast);
+                return new PhysicalModel(vinyl.Root, new Vector3(SleeveSize, SleeveSize, SleeveDepth), null, 0, Vector3.Up,
+                    [(vinyl.Record, Vector3.Zero)], Vector3.Zero, null, null, new Dictionary<Node3D, AnimationPlayer>(),
+                    Exits: new Dictionary<Node3D, Vector3> { [vinyl.Record] = vinyl.RecordOut });
+            },
+            _ => string.Join(" · ", new[] { album.Artist, MusicKindName(album.Kind) }.Where(value => value.Length > 0)),
+            T("Objeto físico", "Physical object"),
+            _ => T($"Disco de vinilo de 12 pulgadas\nFunda de {SleeveSize * 100:0} × {SleeveSize * 100:0} mm · disco de {RecordRadius * 200:0} mm",
+                $"12-inch vinyl record\n{SleeveSize * 100:0} × {SleeveSize * 100:0} mm sleeve · {RecordRadius * 200:0} mm record"),
+            T("Ficha del álbum", "Album record"), InfoText,
+            () => T("Sacar vinilo", "Take record out"), T("Reproducir álbum", "Play album"), (_, _) =>
+            {
+                var tracks = _database.Music.Tracks(album.Id).Select(track => track.Id).ToArray();
+                if (tracks.Length > 0)
+                    _music.Play(tracks);
+            }, PlayNeedsMedium: false,
+            "VinylColorButton", T("Cambiar color de vinilo", "Change record colour"), (button, _) => ShowVinylColor(album, button),
+            Open: true, SpineYaw: -90);
+        ShowInspection(profile, subject, opener);
+
+        string InfoText()
+        {
+            var lines = new List<string>();
+            foreach (var (label, value) in new[]
+            {
+                (T("Artista", "Artist"), album.Artist), (T("Año", "Year"), album.Year), (T("Género", "Genre"), album.Genre),
+                (T("Tipo", "Type"), MusicKindName(album.Kind)), (T("Juego", "Game"), album.GameTitle ?? ""),
+                (T("Canciones", "Songs"), album.TrackCount > 0
+                    ? T($"{album.TrackCount} canción(es) · {MusicTime(album.DurationMs)}", $"{album.TrackCount} song(s) · {MusicTime(album.DurationMs)}") : "")
+            })
+            {
+                if (value.Length > 0)
+                    lines.Add(InspectionLine(profile, label, value));
             }
-            Refresh();
-        }
-
-        void Refresh()
-        {
-            extract.Text = outside ? T("Guardar vinilo", "Put record away") : T("Sacar vinilo", "Take record out");
-            viewButton.Text = T($"Vista: {ViewName(view)}", $"View: {ViewName(view)}");
-        }
-
-        string ViewName(int index) => index switch
-        {
-            1 => T("reverso", "back"),
-            2 => T("lomo", "spine"),
-            3 => T("disco", "record"),
-            _ => T("portada", "cover")
-        };
-
-        // Cover, back and spine turn the sleeve; the record view takes the record out and looks at it from above.
-        void SetView(int target)
-        {
-            view = target;
-            (pitch, yaw) = target switch
-            {
-                1 => (0f, 180f),
-                2 => (0f, -90f),
-                3 => (-62f, -20f),
-                _ => (0f, 0f)
-            };
-            if ((target == 3) != outside)
-                Toggle();
-            zoom = target == 3 ? 0.85f : 1;
-            camera.Position = new Vector3(0, 0, 13 * zoom);
-            var goal = new Vector3(pitch, yaw, 0);
-            if (reduceMotion)
-                turntable.RotationDegrees = goal;
-            else
-            {
-                var turn = overlay.CreateTween();
-                turn.TweenProperty(turntable, "rotation_degrees", goal, 0.35).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-            }
-            Refresh();
-        }
-
-        void StepBack()
-        {
-            if (outside)
-                Toggle();
-            else
-                Close();
-        }
-
-        void Close()
-        {
-            if (_inspection != overlay)
-                return;
-            CloseInspection();
-            _back = previousBack;
-            _viewOptions = previousOptions;
-            _inspect = previousInspect;
-            _interfaceShortcut = previousShortcut;
-            RestoreFocus(opener);
+            return string.Join("\n\n", lines);
         }
     }
 }

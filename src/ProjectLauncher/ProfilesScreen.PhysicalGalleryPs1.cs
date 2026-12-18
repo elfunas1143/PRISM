@@ -616,9 +616,7 @@ public partial class ProfilesScreen
                         await Act("ui_down");
                         ShelfButton("ShelfInspect").EmitSignal(BaseButton.SignalName.Pressed);
                         await Wait(0.6);
-                        var preset = FindChildrenIn<Button>(this).First(button => button.Name == "VinylViewPreset");
-                        for (int view = 0; view < 3; view++)
-                            preset.EmitSignal(BaseButton.SignalName.Pressed);
+                        FindChildrenIn<Button>(this).First(button => button.Name == "InspectionMedia").EmitSignal(BaseButton.SignalName.Pressed);
                         await Shot("record-view", 1.6);
                         _music.Stop();
                         GD.Print("PROJECT_LAUNCHER_GALLERY_OK");

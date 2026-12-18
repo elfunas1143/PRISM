@@ -34,7 +34,160 @@ public partial class ProfilesScreen
     /// <summary>The control hints of the open inspection, which replace the generic ones while it is in front.</summary>
     private Func<List<ControlHint>>? _inspectionHints;
 
+    /// <summary>
+    /// What the shared inspection shows: a game's case or an album's record (instrucción del usuario, 2026-12-18: the
+    /// record is inspected exactly as a game is). <paramref name="Build"/> makes the model under the turntable; the
+    /// texts fill the title and the information panel; <paramref name="Extra"/> is the subject's own action
+    /// (the physical format of a game, the colour of a record), which may rebuild the model.
+    /// </summary>
+    /// <param name="Open">Whether the media come out without opening anything first (a record slides out of its sleeve).</param>
+    /// <param name="PlayNeedsMedium">Whether Play waits until the medium is out of the case.</param>
+    private sealed record InspectionSubject(string Name, string Title, string AccessibleName, Func<Node3D, PhysicalModel> Build,
+        Func<PhysicalModel, string> Subtitle, string FormatHeading, Func<PhysicalModel, string> FormatText, string InfoHeading, Func<string> InfoText,
+        Func<string> TakeOutText, string PlayText, Action<Control, Label> Play, bool PlayNeedsMedium, string ExtraName, string ExtraText, Action<Button, Action> Extra,
+        GameEntry? Game = null, bool Open = false, float SpineYaw = 90);
+
     private void ShowInspection(LauncherProfile profile, GameEntry game, Control? opener, Action? refreshStats = null, Action? closed = null)
+    {
+        var assignment = _database.PhysicalFormats.Assign(game);
+        var details = _database.Metadata.GetDetails(game.Id);
+        var subject = new InspectionSubject("GameInspection", game.Title, T($"Inspección 3D de {game.Title}", $"3D inspection of {game.Title}"),
+            turntable => BuildPhysicalModel(turntable, "InspectionModel", profile, game, assignment, details, manual: HasManual(game)),
+            _ => $"{game.Platform} · {assignment.Format.Name(_language)}",
+            T("Objeto físico", "Physical object"), FormatSummary, T("Ficha del juego", "Game record"), InspectionText,
+            () => assignment.Format.Media switch
+            {
+                PhysicalMedia.Disc => T("Sacar disco", "Take out disc"),
+                PhysicalMedia.Umd => T("Sacar UMD", "Take out UMD"),
+                _ => T("Sacar cartucho", "Take out cartridge")
+            },
+            T("Jugar", "Play"), (surface, status) => PlayGame(profile, game, surface, status, refreshStats ?? (() => { })), PlayNeedsMedium: true,
+            "InspectionFormatButton", T("Formato físico", "Physical format"), ChooseFormat, Game: game);
+        ShowInspection(profile, subject, opener, closed);
+
+        string InspectionText()
+        {
+            var lines = new List<string>();
+            foreach (var (label, value) in new[]
+            {
+                (T("Año", "Year"), details.ReleaseYear), (T("Desarrollador", "Developer"), details.Developer),
+                (T("Editor", "Publisher"), details.Publisher), (T("Género", "Genre"), details.Genre),
+                (T("Jugadores", "Players"), details.Players), (T("Región", "Region"), details.Region),
+                (T("Descripción", "Description"), details.Description)
+            })
+            {
+                if (value.Length > 0)
+                    lines.Add(InspectionLine(profile, label, value));
+            }
+            return lines.Count == 0 ? T("Sin metadatos guardados. El reverso queda vacío hasta que los confirmes en la ficha.",
+                "No saved metadata. The back stays empty until you confirm it in the details.") : string.Join("\n\n", lines);
+        }
+
+        string FormatSummary(PhysicalModel built)
+        {
+            var format = assignment.Format;
+            string origin = assignment.Manual ? T("elegido por ti", "chosen by you") : T("propuesta automática", "automatic proposal");
+            string mediaText = format.Media switch
+            {
+                PhysicalMedia.Disc => T($" · {assignment.MediaCount} disco(s)", $" · {assignment.MediaCount} disc(s)"),
+                PhysicalMedia.Cartridge => T(" · cartucho", " · cartridge"),
+                PhysicalMedia.Umd => " · UMD",
+                _ => ""
+            };
+            string size = $"{format.Width:0.#} × {format.Height:0.#} × {format.Depth:0.#} mm";
+            string classification = format.DimensionSource switch
+            {
+                DimensionSource.Custom => T("medidas personalizadas", "custom dimensions"),
+                DimensionSource.Verified => T("medidas verificadas", "verified dimensions"),
+                DimensionSource.Design => T("plantilla virtual", "virtual template"),
+                _ => T("medidas aproximadas", "approximate dimensions")
+            };
+            string reference = format.Source(_language);
+            string source = built.File is null ? T("Modelo procedural", "Procedural model") : T($"Modelo 3D: {Path.GetFileName(built.File)}", $"3D model: {Path.GetFileName(built.File)}");
+            return $"{format.Name(_language)} ({origin}){mediaText}\n{size} · {classification}\n{T("Fuente", "Source")}: {reference}\n{source}";
+        }
+
+        void ChooseFormat(Button formatButton, Action rebuild)
+        {
+            var (dialog, body, apply, cancel) = CreatePreferencesDialog("InspectionFormatDialog", T("Formato físico", "Physical format"), formatButton);
+            body.AddChild(new Label
+            {
+                AutowrapMode = TextServer.AutowrapMode.WordSmart,
+                Text = T("La propuesta automática usa la plataforma, el número de discos y el origen del juego. Puedes corregirla aquí.",
+                    "The automatic proposal uses the platform, the number of discs and where the game comes from. You can correct it here.")
+            });
+            var choice = new OptionButton { Name = "InspectionFormatChoice", AccessibilityName = T("Formato", "Format") };
+            choice.AddItem(T($"Automático: {assignment.Proposed.Name(_language)}", $"Automatic: {assignment.Proposed.Name(_language)}"));
+            foreach (var format in PhysicalFormats.All)
+                choice.AddItem(format.Name(_language));
+            choice.Select(assignment.Manual ? PhysicalFormats.All.ToList().FindIndex(format => format.Key == assignment.Format.Key) + 1 : 0);
+            body.AddChild(choice);
+            var custom = new CheckBox { Name = "CustomDimensions", Text = T("Usar medidas personalizadas", "Use custom dimensions"),
+                ButtonPressed = assignment.Format.DimensionSource == DimensionSource.Custom };
+            body.AddChild(custom);
+            var fields = new VBoxContainer { Visible = custom.ButtonPressed };
+            body.AddChild(fields);
+            var fieldRoute = new List<Control>();
+            LineEdit Dimension(string name, string caption, float initial)
+            {
+                var row = new HBoxContainer();
+                fields.AddChild(row);
+                row.AddChild(new Label { Text = caption + " (mm)" });
+                var field = new LineEdit { Name = name, Text = initial.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
+                    AccessibilityName = caption, MaxLength = 12, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                row.AddChild(field);
+                var keyboard = TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish);
+                row.AddChild(keyboard);
+                fieldRoute.Add(field);
+                fieldRoute.Add(keyboard);
+                return field;
+            }
+            var width = Dimension("PhysicalWidth", T("Ancho", "Width"), assignment.Format.Width);
+            var height = Dimension("PhysicalHeight", T("Alto", "Height"), assignment.Format.Height);
+            var depth = Dimension("PhysicalDepth", T("Grosor", "Depth"), assignment.Format.Depth);
+            var error = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            fields.AddChild(error);
+            void UpdateRoute()
+            {
+                fields.Visible = custom.ButtonPressed;
+                SetFocusCycle([choice, custom, .. (custom.ButtonPressed ? fieldRoute : []), apply, cancel]);
+            }
+            PhysicalFormat Selected() => choice.Selected <= 0 ? assignment.Proposed : PhysicalFormats.All[choice.Selected - 1];
+            choice.ItemSelected += _ =>
+            {
+                if (custom.ButtonPressed) return;
+                var format = Selected();
+                width.Text = format.Width.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                height.Text = format.Height.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                depth.Text = format.Depth.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            };
+            custom.Toggled += _ => UpdateRoute();
+            static float Parse(LineEdit field) => float.TryParse(field.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint,
+                System.Globalization.CultureInfo.InvariantCulture, out float value) ? value : 0;
+            apply.Pressed += () =>
+            {
+                var dimensions = custom.ButtonPressed ? new PhysicalDimensions(Parse(width), Parse(height), Parse(depth)) : null;
+                try { _database.PhysicalFormats.Choose(game.Id, choice.Selected <= 0 ? null : Selected().Key, dimensions); }
+                catch (ArgumentOutOfRangeException)
+                {
+                    error.Text = T("Ancho y alto: 1–600 mm. Grosor: 0,5–600 mm.", "Width and height: 1–600 mm. Depth: 0.5–600 mm.");
+                    return;
+                }
+                assignment = _database.PhysicalFormats.Assign(game);
+                dialog.Hide();
+                rebuild();
+            };
+            UpdateRoute();
+            OpenPreferencesDialog(dialog, new Vector2I(680, 520), choice);
+        }
+    }
+
+    /// <summary>A line of the information panel: its label over its value, or on one line in high contrast.</summary>
+    private static string InspectionLine(LauncherProfile profile, string label, string value) => profile.Settings.Display.HighContrast
+        ? $"[b]{label}[/b]  {value.Replace("[", "[lb]")}"
+        : $"[color=#8f9bab]{label}[/color]\n{value.Replace("[", "[lb]")}";
+
+    private void ShowInspection(LauncherProfile profile, InspectionSubject subject, Control? opener, Action? closed = null)
     {
         CloseInspection();
         var previousBack = _back;
@@ -43,11 +196,10 @@ public partial class ProfilesScreen
         bool previousShortcut = _interfaceShortcut;
         bool reduceMotion = profile.Settings.Display.ReduceMotion;
         bool contrast = profile.Settings.Display.HighContrast;
-        var assignment = _database.PhysicalFormats.Assign(game);
-        var details = _database.Metadata.GetDetails(game.Id);
+        var game = subject.Game;
 
         // R4: the object is shown full screen over the interface, which stays in place blurred and dimmed behind it.
-        var overlay = new PanelContainer { Name = "GameInspection", MouseFilter = MouseFilterEnum.Stop };
+        var overlay = new PanelContainer { Name = subject.Name, MouseFilter = MouseFilterEnum.Stop };
         overlay.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         using (var empty = new StyleBoxEmpty())
             overlay.AddThemeStyleboxOverride("panel", empty);
@@ -63,7 +215,7 @@ public partial class ProfilesScreen
         var surface = new SubViewportContainer
         {
             Name = "InspectionView", Stretch = true, MouseTarget = true, ClipContents = true, FocusMode = FocusModeEnum.All,
-            AccessibilityName = T($"Inspección 3D de {game.Title}", $"3D inspection of {game.Title}")
+            AccessibilityName = subject.AccessibleName
         };
         surface.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stage.AddChild(surface);
@@ -115,7 +267,7 @@ public partial class ProfilesScreen
         titleCard.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
         titleCard.Position = new Vector2(36, 28);
         stage.AddChild(titleCard);
-        var heading = new Label { Text = game.Title, MouseFilter = MouseFilterEnum.Ignore };
+        var heading = new Label { Text = subject.Title, MouseFilter = MouseFilterEnum.Ignore };
         heading.AddThemeFontSizeOverride("font_size", HeadingSize);
         var subtitle = new Label { Name = "InspectionSubtitle", MouseFilter = MouseFilterEnum.Ignore };
         subtitle.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("b4bcc8"));
@@ -162,7 +314,7 @@ public partial class ProfilesScreen
             side.AddChild(heading);
             return heading;
         }
-        Heading("InspectionFormatHeading", T("Objeto físico", "Physical object"));
+        Heading("InspectionFormatHeading", subject.FormatHeading);
         var formatLabel = new Label { Name = "InspectionFormat", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         formatLabel.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("dfe5ee"));
         formatLabel.AddThemeConstantOverride("line_spacing", 4);
@@ -174,7 +326,7 @@ public partial class ProfilesScreen
             separator.AddThemeConstantOverride("separation", 14);
             side.AddChild(separator);
         }
-        Heading("InspectionInfoHeading", T("Ficha del juego", "Game record"));
+        Heading("InspectionInfoHeading", subject.InfoHeading);
         var info = new RichTextLabel
         {
             Name = "InspectionInfo", FitContent = true, ScrollActive = false, SelectionEnabled = false, FocusMode = FocusModeEnum.None,
@@ -237,7 +389,7 @@ public partial class ProfilesScreen
         bool caseAside = false;
         int sequence = 0;
         Tween? caseMotion = null;
-        string? modelFile = null;
+        PhysicalModel built = null!;
         // Animations included in a GLB/glTF model: Open for the lid and Medium<N>Extract for each medium.
         AnimationPlayer? openAnimation = null;
         var mediumAnimations = new Dictionary<Node3D, AnimationPlayer>();
@@ -270,12 +422,16 @@ public partial class ProfilesScreen
         }
         openButton = Action("InspectionOpen", "", () => Advance(fromButton: true));
         mediaButton = Action("InspectionMedia", "", NextMedium);
-        playButton = Action("InspectionPlay", T("Jugar", "Play"), Play);
-        manualButton = Action("InspectionManual", T("Leer manual", "Read manual"), () => ShowManual(profile.Id, game, manualButton));
-        manualButton.Visible = HasManual(game);
+        playButton = Action("InspectionPlay", subject.PlayText, Play);
+        manualButton = Action("InspectionManual", T("Leer manual", "Read manual"), () => ShowManual(profile.Id, game!, manualButton));
+        manualButton.Visible = game is not null && HasManual(game);
         Action("InspectionViewPreset", T("Cambiar vista", "Change view"), () => SetView((InspectionView)(((int)view + 1) % 4)));
         infoButton = Action("InspectionInfoToggle", "", () => ShowInfo(!panel.Visible));
-        formatButton = Action("InspectionFormatButton", T("Formato físico", "Physical format"), ChooseFormat);
+        formatButton = Action(subject.ExtraName, subject.ExtraText, () => subject.Extra(formatButton, () =>
+        {
+            Build();
+            SetView(InspectionView.Front);
+        }));
         var closeButton = Action("InspectionClose", T("Volver", "Back"), Close);
 
         Build();
@@ -315,7 +471,7 @@ public partial class ProfilesScreen
                 node.GetParent().RemoveChild(node);
                 node.QueueFree();
             }
-            open = false;
+            open = subject.Open;
             extracted = -1;
             sequence++;
             caseMotion?.Kill();
@@ -325,7 +481,7 @@ public partial class ProfilesScreen
             homes.Clear();
             exitPoses.Clear();
             asideHomes.Clear();
-            var built = BuildPhysicalModel(turntable, "InspectionModel", profile, game, assignment, details, manual: HasManual(game));
+            built = subject.Build(turntable);
             model = built.Root;
             hinge = built.Hinge;
             hingeOpen = built.HingeOpen;
@@ -339,7 +495,6 @@ public partial class ProfilesScreen
             media.Clear();
             media.AddRange(built.Media);
             openShift = built.OpenShift;
-            modelFile = built.File;
             openAnimation = built.OpenAnimation;
             mediumAnimations.Clear();
             foreach (var (node, player) in built.MediumAnimations)
@@ -347,9 +502,7 @@ public partial class ProfilesScreen
             modelSize = built.Size;
             caseRange = range = distance = Math.Max(built.Size.X, built.Size.Y) * 2.6f + built.Size.Z;
             BuildStand(built.Size);
-            subtitle.Text = $"{game.Platform} · {assignment.Format.Name(_language)}";
-            formatLabel.Text = FormatSummary();
-            info.Text = InspectionText();
+            RefreshTexts();
             RefreshActions();
         }
 
@@ -411,54 +564,17 @@ public partial class ProfilesScreen
             infoButton.Text = shown ? T("Ocultar información", "Hide information") : T("Mostrar información", "Show information");
         }
 
-        string InspectionText()
+        void RefreshTexts()
         {
-            var lines = new List<string>();
-            foreach (var (label, value) in new[]
-            {
-                (T("Año", "Year"), details.ReleaseYear), (T("Desarrollador", "Developer"), details.Developer),
-                (T("Editor", "Publisher"), details.Publisher), (T("Género", "Genre"), details.Genre),
-                (T("Jugadores", "Players"), details.Players), (T("Región", "Region"), details.Region),
-                (T("Descripción", "Description"), details.Description)
-            })
-            {
-                if (value.Length > 0)
-                    lines.Add(contrast ? $"[b]{label}[/b]  {value.Replace("[", "[lb]")}"
-                        : $"[color=#8f9bab]{label}[/color]\n{value.Replace("[", "[lb]")}");
-            }
-            return lines.Count == 0 ? T("Sin metadatos guardados. El reverso queda vacío hasta que los confirmes en la ficha.",
-                "No saved metadata. The back stays empty until you confirm it in the details.") : string.Join("\n\n", lines);
-        }
-
-        string FormatSummary()
-        {
-            var format = assignment.Format;
-            string origin = assignment.Manual ? T("elegido por ti", "chosen by you") : T("propuesta automática", "automatic proposal");
-            string mediaText = format.Media switch
-            {
-                PhysicalMedia.Disc => T($" · {assignment.MediaCount} disco(s)", $" · {assignment.MediaCount} disc(s)"),
-                PhysicalMedia.Cartridge => T(" · cartucho", " · cartridge"),
-                PhysicalMedia.Umd => " · UMD",
-                _ => ""
-            };
-            string size = $"{format.Width:0.#} × {format.Height:0.#} × {format.Depth:0.#} mm";
-            string classification = format.DimensionSource switch
-            {
-                DimensionSource.Custom => T("medidas personalizadas", "custom dimensions"),
-                DimensionSource.Verified => T("medidas verificadas", "verified dimensions"),
-                DimensionSource.Design => T("plantilla virtual", "virtual template"),
-                _ => T("medidas aproximadas", "approximate dimensions")
-            };
-            string reference = format.Source(_language);
-            string source = modelFile is null ? T("Modelo procedural", "Procedural model") : T($"Modelo 3D: {Path.GetFileName(modelFile)}", $"3D model: {Path.GetFileName(modelFile)}");
-            return $"{format.Name(_language)} ({origin}){mediaText}\n{size} · {classification}\n{T("Fuente", "Source")}: {reference}\n{source}";
+            subtitle.Text = subject.Subtitle(built);
+            formatLabel.Text = subject.FormatText(built);
+            info.Text = subject.InfoText();
         }
 
         bool HoldsManual() => manualNode is not null && extracted == media.Count;
 
         void RefreshActions()
         {
-            var format = assignment.Format;
             bool hasMedia = media.Count > 0;
             openButton.Visible = hinge is not null;
             openButton.Text = open ? T("Cerrar caja", "Close case") : T("Abrir caja", "Open case");
@@ -467,10 +583,9 @@ public partial class ProfilesScreen
             mediaButton.Text = next < 0 ? T("Guardar", "Put back")
                 : next == media.Count ? T("Sacar manual", "Take out manual")
                 : extracted >= 0 ? T($"Siguiente disco ({next + 1} de {media.Count})", $"Next disc ({next + 1} of {media.Count})")
-                : format.Media == PhysicalMedia.Disc ? T("Sacar disco", "Take out disc")
-                : format.Media == PhysicalMedia.Umd ? T("Sacar UMD", "Take out UMD") : T("Sacar cartucho", "Take out cartridge");
+                : subject.TakeOutText();
             // Physical media launch from the disc or cartridge taken out of the case; digital templates launch directly.
-            playButton.Disabled = hasMedia && (extracted < 0 || extracted >= media.Count);
+            playButton.Disabled = subject.PlayNeedsMedium && hasMedia && (extracted < 0 || extracted >= media.Count);
             ConnectBar();
         }
 
@@ -498,6 +613,8 @@ public partial class ProfilesScreen
             }
             surface.FocusNext = surface.GetPathTo(buttons[0]);
             surface.FocusPrevious = surface.GetPathTo(buttons[^1]);
+            // The directions turn the object; nothing leads behind the inspection.
+            surface.FocusNeighborTop = surface.FocusNeighborBottom = surface.FocusNeighborLeft = surface.FocusNeighborRight = surface.GetPathTo(surface);
         }
 
         // The hints of the inspection, with the action Confirm and Back take at each moment.
@@ -510,8 +627,8 @@ public partial class ProfilesScreen
             string confirmText = hinge is not null && !open ? T("Abrir", "Open")
                 : HoldsManual() ? T("Leer", "Read")
                 : extracted < 0 && NextItem() >= 0 ? T("Sacar", "Take out")
-                : !playButton.Disabled ? T("Jugar", "Play") : "";
-            string backText = extracted >= 0 ? T("Guardar", "Put back") : open ? T("Cerrar", "Close") : T("Volver", "Back");
+                : !playButton.Disabled ? subject.PlayText : "";
+            string backText = extracted >= 0 ? T("Guardar", "Put back") : open && hinge is not null ? T("Cerrar", "Close") : T("Volver", "Back");
             var hints = new List<ControlHint>();
             if (surface.HasFocus())
             {
@@ -631,7 +748,7 @@ public partial class ProfilesScreen
             var (presetPitch, presetYaw) = target switch
             {
                 InspectionView.Back => (0f, 180f),
-                InspectionView.Spine => (0f, 90f),
+                InspectionView.Spine => (0f, subject.SpineYaw),
                 InspectionView.Inside => (-25f, 28f),
                 _ => (0f, 0f)
             };
@@ -656,7 +773,7 @@ public partial class ProfilesScreen
             else if (fromButton && hinge is not null)
                 SetOpen(false);
             else if (HoldsManual())
-                ShowManual(profile.Id, game, manualButton.Visible ? manualButton : surface);
+                ShowManual(profile.Id, game!, manualButton.Visible ? manualButton : surface);
             else if (extracted < 0 && NextItem() >= 0)
                 NextMedium();
             else
@@ -1003,89 +1120,14 @@ public partial class ProfilesScreen
         {
             if (playButton.Disabled)
                 return;
-            PlayGame(profile, game, surface, status, refreshStats ?? (() => { }));
-        }
-
-        void ChooseFormat()
-        {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("InspectionFormatDialog", T("Formato físico", "Physical format"), formatButton);
-            body.AddChild(new Label
-            {
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = T("La propuesta automática usa la plataforma, el número de discos y el origen del juego. Puedes corregirla aquí.",
-                    "The automatic proposal uses the platform, the number of discs and where the game comes from. You can correct it here.")
-            });
-            var choice = new OptionButton { Name = "InspectionFormatChoice", AccessibilityName = T("Formato", "Format") };
-            choice.AddItem(T($"Automático: {assignment.Proposed.Name(_language)}", $"Automatic: {assignment.Proposed.Name(_language)}"));
-            foreach (var format in PhysicalFormats.All)
-                choice.AddItem(format.Name(_language));
-            choice.Select(assignment.Manual ? PhysicalFormats.All.ToList().FindIndex(format => format.Key == assignment.Format.Key) + 1 : 0);
-            body.AddChild(choice);
-            var custom = new CheckBox { Name = "CustomDimensions", Text = T("Usar medidas personalizadas", "Use custom dimensions"),
-                ButtonPressed = assignment.Format.DimensionSource == DimensionSource.Custom };
-            body.AddChild(custom);
-            var fields = new VBoxContainer { Visible = custom.ButtonPressed };
-            body.AddChild(fields);
-            var fieldRoute = new List<Control>();
-            LineEdit Dimension(string name, string caption, float initial)
-            {
-                var row = new HBoxContainer();
-                fields.AddChild(row);
-                row.AddChild(new Label { Text = caption + " (mm)" });
-                var field = new LineEdit { Name = name, Text = initial.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-                    AccessibilityName = caption, MaxLength = 12, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-                row.AddChild(field);
-                var keyboard = TextEntry.KeyboardButton(field, () => _language == LauncherLanguage.Spanish);
-                row.AddChild(keyboard);
-                fieldRoute.Add(field);
-                fieldRoute.Add(keyboard);
-                return field;
-            }
-            var width = Dimension("PhysicalWidth", T("Ancho", "Width"), assignment.Format.Width);
-            var height = Dimension("PhysicalHeight", T("Alto", "Height"), assignment.Format.Height);
-            var depth = Dimension("PhysicalDepth", T("Grosor", "Depth"), assignment.Format.Depth);
-            var error = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            fields.AddChild(error);
-            void UpdateRoute()
-            {
-                fields.Visible = custom.ButtonPressed;
-                SetFocusCycle([choice, custom, .. (custom.ButtonPressed ? fieldRoute : []), apply, cancel]);
-            }
-            PhysicalFormat Selected() => choice.Selected <= 0 ? assignment.Proposed : PhysicalFormats.All[choice.Selected - 1];
-            choice.ItemSelected += _ =>
-            {
-                if (custom.ButtonPressed) return;
-                var format = Selected();
-                width.Text = format.Width.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                height.Text = format.Height.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                depth.Text = format.Depth.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            };
-            custom.Toggled += _ => UpdateRoute();
-            static float Parse(LineEdit field) => float.TryParse(field.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint,
-                System.Globalization.CultureInfo.InvariantCulture, out float value) ? value : 0;
-            apply.Pressed += () =>
-            {
-                var dimensions = custom.ButtonPressed ? new PhysicalDimensions(Parse(width), Parse(height), Parse(depth)) : null;
-                try { _database.PhysicalFormats.Choose(game.Id, choice.Selected <= 0 ? null : Selected().Key, dimensions); }
-                catch (ArgumentOutOfRangeException)
-                {
-                    error.Text = T("Ancho y alto: 1–600 mm. Grosor: 0,5–600 mm.", "Width and height: 1–600 mm. Depth: 0.5–600 mm.");
-                    return;
-                }
-                assignment = _database.PhysicalFormats.Assign(game);
-                dialog.Hide();
-                Build();
-                SetView(InspectionView.Front);
-            };
-            UpdateRoute();
-            OpenPreferencesDialog(dialog, new Vector2I(680, 520), choice);
+            subject.Play(surface, status);
         }
 
         void StepBack()
         {
             if (extracted >= 0)
                 Extract(-1);
-            else if (open)
+            else if (open && hinge is not null)
                 SetOpen(false);
             else
                 Close();
