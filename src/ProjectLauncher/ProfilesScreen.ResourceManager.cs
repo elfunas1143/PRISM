@@ -869,7 +869,7 @@ public partial class ProfilesScreen
                             found[key] = result;
                         bool focus = focusResults && results.GetChildCount() == 0 && dialog.GuiGetFocusOwner() is var owner
                             && (owner == search || owner == query || owner is null);
-                        Show(result, focus, running.Count);
+                        Show(result, focus, running.Count, keepOrder: Browsing());
                     }
                 }
                 finally
@@ -967,7 +967,8 @@ public partial class ProfilesScreen
                     {
                         var result = Combined();
                         found[key] = result;
-                        Show(result, false);
+                        // The next pages go below what is shown: nothing the user was looking at moves.
+                        Show(result, false, keepOrder: true);
                     }
                 }
                 finally
@@ -1003,11 +1004,19 @@ public partial class ProfilesScreen
             }
 
             // The region and type filters only narrow what was found.
-            void Show(ArtworkSearchResult result, bool focusResults, int remaining = 0)
+            // keepOrder: the results already shown stay where they are and the new ones are added after them.
+            void Show(ArtworkSearchResult result, bool focusResults, int remaining = 0, bool keepOrder = false)
             {
                 // Album art: certain results first, by the edition's format (vinyl, CD, other, digital) before the provider.
                 if (albumArt)
                     result = result with { Candidates = MusicArtworkPriority.Rank(result.Candidates, usable.Select(item => item.Id).ToArray()) };
+                if (keepOrder && shown is { Candidates.Count: > 0 })
+                {
+                    var known = shown.Candidates.Select(item => item.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+                    var present = result.Candidates.Select(item => item.Image.AbsoluteUri).ToHashSet(StringComparer.Ordinal);
+                    result = result with { Candidates = shown.Candidates.Where(item => present.Contains(item.Image.AbsoluteUri))
+                        .Concat(result.Candidates.Where(item => !known.Contains(item.Image.AbsoluteUri))).ToArray() };
+                }
                 bool imagesChanged = shown is null || !shown.Candidates.SequenceEqual(result.Candidates);
                 shown = result;
                 status.Text = Summary(result, remaining);
@@ -1044,7 +1053,17 @@ public partial class ProfilesScreen
                 if (preview.Visible)
                     refreshAfterPreview = true;
                 else
-                    Render(focusResults);
+                    Render(focusResults, append: keepOrder);
+            }
+
+            // The user is looking at the results (scrolled, on a card past the first, or comparing one): what arrives must not move them.
+            bool Browsing()
+            {
+                if (results.GetChildCount() == 0)
+                    return false;
+                if (preview.Visible || resultsScroll.GetVScrollBar().Value > 0)
+                    return true;
+                return dialog.GuiGetFocusOwner() is { } owner && owner.GetParent() == results && owner.GetIndex() > 0;
             }
 
             void Fill(OptionButton chip, string all, IEnumerable<string> values)
@@ -1069,34 +1088,31 @@ public partial class ProfilesScreen
                 _ => T("Sin dato de tamaño", "Size not given")
             };
 
-            void Render(bool focusResults)
+            // append: when the cards shown are the start of the new list, only the rest is added (no card is rebuilt or moves).
+            void Render(bool focusResults, bool append = false)
             {
                 var focused = dialog.GuiGetFocusOwner();
                 string? focusedImage = focused?.GetParent() == results ? focused.GetMeta("image").AsString() : null;
-                foreach (var child in results.GetChildren())
-                {
-                    results.RemoveChild(child);
-                    child.QueueFree();
-                }
+                var existing = results.GetChildren().OfType<Button>().ToArray();
+                var list = Filtered();
+                bool extend = append && existing.Length > 0 && existing.Length <= list.Length
+                    && existing.Select(item => item.GetMeta("image").AsString()).SequenceEqual(list.Take(existing.Length).Select(item => item.Image.AbsoluteUri));
+                if (!extend)
+                    foreach (var child in results.GetChildren())
+                    {
+                        results.RemoveChild(child);
+                        child.QueueFree();
+                    }
                 if (shown is null)
                     return;
-                string region = regionFilter.Selected > 0 ? regionFilter.GetItemText(regionFilter.Selected) : "";
-                int? variant = typeFilter.Selected > 0 ? typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
-                string year = yearFilter.Visible && yearFilter.Selected > 0 ? yearFilter.GetItemText(yearFilter.Selected) : "";
-                string edition = editionFilter.Visible && editionFilter.Selected > 0 ? editionFilter.GetItemText(editionFilter.Selected) : "";
-                string resolution = resolutionFilter.Visible && resolutionFilter.Selected > 0 ? resolutionFilter.GetItemText(resolutionFilter.Selected) : "";
-                var list = shown.Candidates.Where(item => (region.Length == 0 || (item.Provider == "launchbox" ? RegionName(item.Region) : albumArt ? CountryName(item.Region) : "") == region)
-                    && (variant is null || (albumArt ? (int)item.Format : (int)item.Variant) == variant)
-                    && (year.Length == 0 || item.Year == year) && (edition.Length == 0 || item.Edition == edition)
-                    && (resolution.Length == 0 || ResolutionClass(item) == resolution)).ToArray();
-                bool narrowed = region.Length > 0 || variant is not null || year.Length > 0 || edition.Length > 0 || resolution.Length > 0;
+                bool narrowed = Narrowed();
                 string inUse = target.Origin()?.Image ?? "";
                 counter.Text = list.Length == 0 ? "" : T($"{list.Length} {(list.Length == 1 ? "versión" : "versiones")} · la mejor coincidencia primero",
                     $"{list.Length} {(list.Length == 1 ? "version" : "versions")} · best match first");
-                int index = 0;
-                Button? first = null;
+                int index = extend ? existing.Length : 0;
+                Button? first = extend ? existing[0] : null;
                 Button? restoreFocus = null;
-                foreach (var candidate in list)
+                foreach (var candidate in list.Skip(index))
                 {
                     var card = ResultCard(candidate, index, target.Aspect, cell, pictureLongest,
                         index == 0 && !narrowed && !(albumArt && (MusicArtworkPriority.NeedsReview(candidate) || candidate.OfferedFront)), candidate.Image.AbsoluteUri == inUse);
@@ -1149,7 +1165,29 @@ public partial class ProfilesScreen
                     LoadThumbnail(candidate, picture, card.Quality);
                     index++;
                 }
-                (restoreFocus ?? (focusResults || focusedImage is not null ? first ?? search : null))?.GrabFocus();
+                // Cards only added after the others: the focus and the scroll stay where the user left them.
+                if (!extend)
+                    (restoreFocus ?? (focusResults || focusedImage is not null ? first ?? search : null))?.GrabFocus();
+            }
+
+            string RegionText(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : albumArt ? CountryName(item.Region) : "";
+            string Picked(OptionButton chip) => chip.Visible && chip.Selected > 0 ? chip.GetItemText(chip.Selected) : "";
+            int? PickedVariant() => typeFilter.Selected > 0 ? typeFilter.GetItemMetadata(typeFilter.Selected).AsInt32() : null;
+            bool Narrowed() => regionFilter.Selected > 0 || PickedVariant() is not null || Picked(yearFilter).Length > 0
+                || Picked(editionFilter).Length > 0 || Picked(resolutionFilter).Length > 0;
+
+            // What the region, type, year, edition and resolution filters leave of the results.
+            ArtworkCandidate[] Filtered()
+            {
+                if (shown is null)
+                    return [];
+                string region = regionFilter.Selected > 0 ? regionFilter.GetItemText(regionFilter.Selected) : "";
+                int? variant = PickedVariant();
+                string year = Picked(yearFilter), edition = Picked(editionFilter), resolution = Picked(resolutionFilter);
+                return shown.Candidates.Where(item => (region.Length == 0 || RegionText(item) == region)
+                    && (variant is null || (albumArt ? (int)item.Format : (int)item.Variant) == variant)
+                    && (year.Length == 0 || item.Year == year) && (edition.Length == 0 || item.Edition == edition)
+                    && (resolution.Length == 0 || ResolutionClass(item) == resolution)).ToArray();
             }
             regionFilter.ItemSelected += _ => Render(false);
             typeFilter.ItemSelected += _ => Render(false);

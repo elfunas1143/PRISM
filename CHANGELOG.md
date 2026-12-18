@@ -19,6 +19,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - En Ajustes › Recursos gráficos › Juegos de PC puedes elegir entre caja de DVD, Big Box de PC o folleto digital.
 - En el administrador de imágenes, el antiguo interruptor «Caja 3D» es ahora un selector con las tres opciones para cada juego.
 
+### Administrador de imágenes
+- Al buscar imágenes de juegos o de álbumes, las que ya ves no se mueven cuando cargan más: las nuevas se añaden siempre debajo y la imagen en la que estabas sigue en su sitio.
+
 ### Cajas
 - Las portadas de SteamGridDB de 600 × 900 ya no se recortan en la caja de DVD: la caja se estrecha un poco para que la portada quepa entera.
 
