@@ -8,27 +8,24 @@ using static ProjectLauncher.Tests.SyntheticDiscs;
 namespace ProjectLauncher.Tests;
 
 /// <summary>
-/// The record search against simulated providers (cases 16–26 of the vinyl search): editions, mixed and missing vinyl
-/// editions, Japanese titles, soundtracks, missing keys, failing providers, spent quotas, duplicates, cancellation and
-/// the user's own choice. Every answer and photo is made here; nothing goes to the network.
+/// The record search against simulated providers: editions, mixed and missing vinyl editions, Japanese titles,
+/// soundtracks, missing keys, failing providers, duplicates, cancellation and the user's own choice. Every answer and photo is made here; nothing goes to the network.
 /// </summary>
 [Collection("ProviderHealth")]
 public sealed class VinylSearchTests : IDisposable
 {
     private readonly DirectoryInfo _temp = Directory.CreateTempSubdirectory("launcher-vinyl-search-");
-    private readonly RateGate _discogsGate = DiscogsVinyl.Gate, _braveGate = BraveImageSearch.Gate;
+    private readonly RateGate _discogsGate = DiscogsVinyl.Gate;
 
     public VinylSearchTests()
     {
         DiscogsVinyl.Gate = new RateGate(TimeSpan.Zero);
-        BraveImageSearch.Gate = new RateGate(TimeSpan.Zero);
         Reset();
     }
 
     public void Dispose()
     {
         DiscogsVinyl.Gate = _discogsGate;
-        BraveImageSearch.Gate = _braveGate;
         Reset();
         try { _temp.Delete(recursive: true); }
         catch (IOException) { }
@@ -37,8 +34,6 @@ public sealed class VinylSearchTests : IDisposable
 
     private static void Reset()
     {
-        BraveImageSearch.Reset();
-        RobotsRules.Reset();
         AnalysisCache.Reset();
         ProviderHealth.Reset();
     }
@@ -134,8 +129,8 @@ public sealed class VinylSearchTests : IDisposable
         }
     }
 
-    private static VinylSearchServices Services(Web web, Photos photos, Func<string, string?>? keys = null, IVinylUsage? usage = null) =>
-        new(new HttpClient(web), new HttpClient(web), keys ?? (_ => null), (bytes, _) => PngCodec.Decode(bytes), usage ?? new MemoryVinylUsage())
+    private static VinylSearchServices Services(Web web, Photos photos, Func<string, string?>? keys = null) =>
+        new(new HttpClient(web), new HttpClient(web), keys ?? (_ => null), (bytes, _) => PngCodec.Decode(bytes))
         {
             Download = photos.Download
         };
@@ -320,135 +315,31 @@ public sealed class VinylSearchTests : IDisposable
     // ---- 19. Japanese title ----
 
     [Fact]
-    public void JapaneseTitlesAreSearchedInJapaneseAndRecognised()
+    public void JapaneseTitlesAreRecognised()
     {
         var japanese = new VinylAlbum("ペルソナ5 オリジナル・サウンドトラック", Soundtrack: true);
-        var quick = VinylQueries.Build(japanese, new VinylMetadata(), VinylSearchLevel.Quick);
-        Assert.DoesNotContain(quick, query => query.Language == "ja");
-        var deep = VinylQueries.Build(japanese, new VinylMetadata(), VinylSearchLevel.Deep);
-        Assert.Contains(deep, query => query.Text.EndsWith("アナログレコード", StringComparison.Ordinal) && query.Language == "ja");
-        Assert.Contains(deep, query => query.Text.Contains("LP盤", StringComparison.Ordinal));
-        Assert.Contains(deep, query => query.Language == "es");
         Assert.Equal(100, VinylQueries.Relevance(japanese, "ペルソナ5 オリジナル・サウンドトラック アナログ盤"));
         Assert.Equal(0, VinylQueries.Relevance(japanese, "ペルソナ3 オリジナル・サウンドトラック"));
-
-        // An English album whose original title (from MusicBrainz) is Japanese keeps it for its searches.
-        var metadata = new VinylMetadata();
-        metadata.Add(VinylMetadata.Title, "ペルソナ5 オリジナル・サウンドトラック");
-        var extended = VinylQueries.Build(Persona, metadata, VinylSearchLevel.Extended);
-        Assert.Contains(extended, query => query.Text == "ペルソナ5 オリジナル・サウンドトラック vinyl" && query.Language == "ja");
-        var all = VinylQueries.Build(Persona, metadata, VinylSearchLevel.Deep);
-        Assert.Contains(all, query => query.Text == "ペルソナ5 オリジナル・サウンドトラック レコード");
     }
 
     // ---- 20. Game soundtrack ----
 
     [Fact]
-    public void SoundtracksAreSearchedByTheirGameFirst()
+    public void SoundtracksAreRecognisedByTheirGame()
     {
         Assert.Equal("Persona 5", Persona.Game);
         Assert.Equal("NieR:Automata", new VinylAlbum("NieR:Automata Original Soundtrack", Soundtrack: true).Game);
         Assert.Equal("Hollow Knight", new VinylAlbum("Hollow Knight (Original Soundtrack)", Soundtrack: true).Game);
-        var metadata = new VinylMetadata();
-        metadata.Add(VinylMetadata.CatalogNumber, "8BIT-8048");
-        var quick = VinylQueries.Build(Persona, metadata, VinylSearchLevel.Quick).Select(query => query.Text).ToArray();
-        // The exact edition first, then the game's words.
-        Assert.Equal("Persona 5 Original Soundtrack 8BIT-8048 vinyl", quick[0]);
-        Assert.Equal("Persona 5 soundtrack vinyl record", quick[1]);
-        Assert.Contains("Persona 5 OST vinyl LP", quick);
-        Assert.Contains("Shoji Meguro Persona 5 Original Soundtrack vinyl record", quick);
-        var extended = VinylQueries.Build(Persona, metadata, VinylSearchLevel.Extended).Select(query => query.Text).ToArray();
-        Assert.Contains("Persona 5 collector edition vinyl", extended);
-        Assert.Contains("Persona 5 vinyl box set", extended);
-        Assert.Contains("Persona 5 vinyl 8BIT-8048", extended);
-        Assert.Equal("Persona 5 vinyl site:iam8bit.com", VinylQueries.ForSite(Persona, "iam8bit.com"));
-        Assert.Equal("Daft Punk Discovery vinyl site:roughtrade.com", VinylQueries.ForSite(Discovery, "roughtrade.com"));
         // Another number is another game.
         Assert.Equal(0, VinylQueries.Relevance(Persona, "Persona 3 Reload Vinyl Soundtrack"));
         Assert.Equal(100, VinylQueries.Relevance(Persona, "Persona 5 Vinyl Soundtrack 4xLP Box Set"));
         Assert.Equal(0, VinylQueries.Relevance(Discovery, "Homework vinyl"));
-        // The levels grow: every quick query is in the extended ones, and those in the deep ones.
-        var deep = VinylQueries.Build(Persona, metadata, VinylSearchLevel.Deep).Select(query => query.Text).ToArray();
-        Assert.Subset(deep.ToHashSet(), extended.ToHashSet());
-        Assert.Subset(extended.ToHashSet(), quick.ToHashSet());
-        Assert.True(deep.Length > extended.Length && extended.Length > quick.Length);
-        Assert.All(deep, query => Assert.True(query.Length <= 400));
-    }
-
-    [Fact]
-    public async Task GameShopsAreSearchedThroughBraveAndTheirProductPagesAddTheirGallery()
-    {
-        const string page = "https://iam8bit.com/products/persona-5-vinyl";
-        var web = new Web(request =>
-        {
-            string url = request.RequestUri!.AbsoluteUri;
-            if (url.StartsWith(BraveImageSearch.Endpoint, StringComparison.Ordinal))
-                return (HttpStatusCode.OK, $$"""
-                    {"type":"images","results":[
-                      {"title":"Persona 5 Vinyl Soundtrack 4xLP","url":"{{page}}","source":"iam8bit.com","thumbnail":{"src":"https://imgs.search.brave.com/p5-small.jpg"},"properties":{"url":"https://cdn.shopify.com/s/files/p5.png","width":1000,"height":1000},"confidence":"high"},
-                      {"title":"Persona 3 Vinyl Soundtrack","url":"https://iam8bit.com/products/persona-3-vinyl","source":"iam8bit.com","thumbnail":{"src":"https://imgs.search.brave.com/p3-small.jpg"},"properties":{"url":"https://cdn.shopify.com/s/files/p3.png"} },
-                      {"title":"Persona 5 vinyl at another shop","url":"https://othershop.example.com/p5","source":"othershop.example.com","thumbnail":{"src":"https://imgs.search.brave.com/x.jpg"},"properties":{"url":"https://othershop.example.com/p5.png"} }]}
-                    """);
-            if (url == "https://iam8bit.com/robots.txt")
-                return (HttpStatusCode.OK, "User-agent: *\nDisallow: /cart\nDisallow: /checkout\n");
-            if (url == page)
-                return (HttpStatusCode.OK, """
-                    <html><head><meta property="og:image" content="https://cdn.shopify.com/s/files/p5-gallery.png">
-                    <script type="application/ld+json">{"@type":"Product","name":"Persona 5","image":["https://cdn.shopify.com/s/files/p5-box.png"]}</script></head></html>
-                    """);
-            return (HttpStatusCode.NotFound, "");
-        });
-        var photos = new Photos();
-        photos.Images["https://cdn.shopify.com/s/files/p5.png"] = Photo(0);
-        photos.Images["https://cdn.shopify.com/s/files/p5-gallery.png"] = Photo(1);
-        photos.Images["https://cdn.shopify.com/s/files/p5-box.png"] = Photo(3);
-        var search = new VinylArtworkSearch(Services(web, photos, id => id == "brave" ? "brave-key" : null), Only("iam8bit"));
-        var report = await search.RunAsync(Persona, VinylSearchLevel.Quick, CancellationToken.None);
-
-        var brave = Assert.Single(web.Messages, message => message.RequestUri!.AbsoluteUri.StartsWith(BraveImageSearch.Endpoint, StringComparison.Ordinal));
-        Assert.Contains("site%3Aiam8bit.com", brave.RequestUri!.AbsoluteUri);
-        Assert.Equal("brave-key", brave.Headers.GetValues("X-Subscription-Token").Single());
-        Assert.DoesNotContain("brave-key", brave.RequestUri.AbsoluteUri);
-        // The original (not Brave's thumbnail) of the right game in the right shop, and the page's gallery.
-        Assert.Equal(["https://cdn.shopify.com/s/files/p5-box.png", "https://cdn.shopify.com/s/files/p5-gallery.png", "https://cdn.shopify.com/s/files/p5.png"],
-            photos.Downloaded.Order(StringComparer.Ordinal));
-        Assert.Equal(3, search.Candidates.Count);
-        Assert.All(search.Candidates, item =>
-        {
-            Assert.Equal("iam8bit", item.Origin.SourceId);
-            Assert.Equal(page, item.Origin.Image.Page!.AbsoluteUri);
-            Assert.True(item.Origin.Web);
-            Assert.False(item.Origin.KeepOriginal);
-        });
-        Assert.Equal(1, report.Requests["brave"]);
-        Assert.Equal(1, report.Requests["pages"]);
-    }
-
-    [Fact]
-    public async Task APageTheSiteDisallowsIsNotRead()
-    {
-        const string page = "https://www.fangamer.com/products/undertale-vinyl";
-        var web = new Web(request => request.RequestUri!.AbsoluteUri switch
-        {
-            var url when url.StartsWith(BraveImageSearch.Endpoint, StringComparison.Ordinal) => (HttpStatusCode.OK, $$"""
-                {"results":[{"title":"Undertale Vinyl Soundtrack","url":"{{page}}","source":"fangamer.com","properties":{"url":"https://cdn.fangamer.com/u.png"} }]}
-                """),
-            "https://www.fangamer.com/robots.txt" => (HttpStatusCode.OK, "User-agent: *\nDisallow: /products/\n"),
-            _ => (HttpStatusCode.OK, """<meta property="og:image" content="https://cdn.fangamer.com/never.png">""")
-        });
-        var photos = new Photos();
-        photos.Images["https://cdn.fangamer.com/u.png"] = Photo(2);
-        var search = new VinylArtworkSearch(Services(web, photos, id => id == "brave" ? "key" : null), Only("fangamer"));
-        var report = await search.RunAsync(new VinylAlbum("Undertale Soundtrack", "Toby Fox", Soundtrack: true), VinylSearchLevel.Quick, CancellationToken.None);
-        Assert.Equal(0, web.Count(page));
-        Assert.Equal(["https://cdn.fangamer.com/u.png"], photos.Downloaded);
-        Assert.False(report.Requests.ContainsKey("pages"));
     }
 
     // ---- 21. Providers without credentials ----
 
     [Fact]
-    public async Task WithoutKeysDiscogsAndBraveAreSkippedAndMusicBrainzStillSearches()
+    public async Task WithoutKeysDiscogsIsSkippedAndMusicBrainzStillSearches()
     {
         var web = new Web(request => MusicBrainz(request.RequestUri!.AbsoluteUri) ?? (HttpStatusCode.NotFound, "{}"));
         var photos = new Photos();
@@ -459,12 +350,9 @@ public sealed class VinylSearchTests : IDisposable
         var report = await search.RunAsync(Persona with { Title = "Discovery", Artist = "Daft Punk", Soundtrack = false }, VinylSearchLevel.Quick, CancellationToken.None);
 
         Assert.Equal(0, web.Count("discogs.com"));
-        Assert.Equal(0, web.Count("search.brave.com"));
         Assert.Equal(0, web.Count("bing.com"));
         Assert.Equal("needs-credential", report.Errors["discogs"]);
         Assert.Equal(2, search.Candidates.Count(item => item.Valid));
-        // The first vinyl edition's details (labels, catalogue numbers, official sites) are read for the other searches.
-        Assert.Equal(1, web.Count("musicbrainz.org/ws/2/release/"));
     }
 
     // ---- 22. A provider temporarily unavailable ----
@@ -507,87 +395,6 @@ public sealed class VinylSearchTests : IDisposable
         await search.RunAsync(Discovery, VinylSearchLevel.Quick, CancellationToken.None);
         var found = Assert.Single(search.Candidates, item => item.Origin.Image.Image.AbsoluteUri.StartsWith("https://coverartarchive.org/release/" + VinylOnly, StringComparison.Ordinal));
         Assert.Equal(Caa(VinylOnly, "good"), found.Origin.Image.Image.AbsoluteUri);
-    }
-
-    // ---- 23. Spent quota and budgets ----
-
-    [Fact]
-    public async Task ASpentBraveQuotaStopsEveryBraveSearchAfterTheFirstAnswer()
-    {
-        var web = new Web(_ => (HttpStatusCode.TooManyRequests, """{"type":"ErrorResponse","error":{"code":"QUOTA_LIMITED","status":429,"detail":"Quota exceeded"}}"""));
-        var search = new VinylArtworkSearch(Services(web, new Photos(), id => id == "brave" ? "key" : null), Only("iam8bit", "laced", "limitedrun", "brave"));
-        var report = await search.RunAsync(Persona, VinylSearchLevel.Quick, CancellationToken.None);
-        Assert.Equal(1, web.Count("search.brave.com"));
-        Assert.Equal("quota", report.Errors["brave"]);
-    }
-
-    [Fact]
-    public async Task BraveKeepsTheAlbumsAndTheMonthsBudget()
-    {
-        var web = new Web(_ => (HttpStatusCode.OK, """{"results":[]}"""));
-        var usage = new MemoryVinylUsage();
-        var settings = Only("iam8bit", "mondo", "fangamer", "laced", "brave") with { BraveQuick = 2, BraveMonthly = 3 };
-        var report = await new VinylArtworkSearch(Services(web, new Photos(), id => id == "brave" ? "key" : null, usage), settings)
-            .RunAsync(Persona, VinylSearchLevel.Quick, CancellationToken.None);
-        Assert.Equal(2, web.Count("search.brave.com"));
-        Assert.Equal(2, usage.Used("brave"));
-        Assert.Equal(2, report.Requests["brave"]);
-
-        // The month allows one more request; then nothing is sent and the reason is said.
-        BraveImageSearch.Reset();
-        var again = await new VinylArtworkSearch(Services(web, new Photos(), id => id == "brave" ? "key" : null, usage), settings)
-            .RunAsync(Persona with { Title = "Persona 4 Original Soundtrack" }, VinylSearchLevel.Quick, CancellationToken.None);
-        Assert.Equal(3, web.Count("search.brave.com"));
-        Assert.Equal(3, usage.Used("brave"));
-        Assert.Equal("monthly-limit", again.Errors["brave"]);
-
-        // A budget of zero sends nothing at all.
-        var none = new Web(_ => (HttpStatusCode.OK, """{"results":[]}"""));
-        await new VinylArtworkSearch(Services(none, new Photos(), id => id == "brave" ? "key" : null), settings with { BraveQuick = 0 })
-            .RunAsync(Persona, VinylSearchLevel.Quick, CancellationToken.None);
-        Assert.Empty(none.Requests);
-    }
-
-    [Fact]
-    public async Task BraveAnswersAreReadAndItsErrorsNamed()
-    {
-        var found = BraveImageSearch.Parse("""
-            {"type":"images","results":[
-              {"title":"A","url":"https://shop.example.com/a","source":"shop.example.com","thumbnail":{"src":"https://imgs.search.brave.com/a.jpg"},"properties":{"url":"https://cdn.example.com/a.png","width":1600,"height":1600},"confidence":"high"},
-              {"title":"Plain HTTP page","url":"http://shop.example.com/b","thumbnail":{"src":"https://imgs.search.brave.com/b.jpg"}},
-              {"title":"No original","url":"https://shop.example.com/c","thumbnail":{"src":"https://imgs.search.brave.com/c.jpg"}}]}
-            """);
-        Assert.Equal(2, found.Count);
-        Assert.Equal(("https://cdn.example.com/a.png", 1600, 1600), (found[0].Original!.AbsoluteUri, found[0].Width, found[0].Height));
-        Assert.Null(found[1].Original);
-        Assert.Equal(400, BraveImageSearch.Query(new string('a', 500)).Length);
-        Assert.Equal(50, BraveImageSearch.Query(string.Join(' ', Enumerable.Repeat("word", 80))).Split(' ').Length);
-
-        async Task<Exception> Error(HttpStatusCode status, string body, TimeSpan? retry = null)
-        {
-            BraveImageSearch.Reset();
-            var handler = new Answer(status, body, retry);
-            return await Assert.ThrowsAnyAsync<Exception>(() => BraveImageSearch.SearchAsync(new HttpClient(handler), "key", "test " + status + body.Length, 20, CancellationToken.None));
-        }
-        Assert.Equal("SUBSCRIPTION_TOKEN_INVALID", Assert.IsType<BraveRejectedException>(await Error((HttpStatusCode)422, """{"error":{"code":"SUBSCRIPTION_TOKEN_INVALID"}}""")).Code);
-        Assert.Equal("OPTION_NOT_IN_PLAN", Assert.IsType<BraveRejectedException>(await Error(HttpStatusCode.BadRequest, """{"error":{"code":"OPTION_NOT_IN_PLAN"}}""")).Code);
-        Assert.IsType<BraveQuotaException>(await Error(HttpStatusCode.PaymentRequired, "{}"));
-        Assert.IsType<ProviderUnavailableException>(await Error(HttpStatusCode.BadGateway, ""));
-        // The rate limit is waited out (with its Retry-After) a few times, then given up.
-        var started = DateTimeOffset.UtcNow;
-        Assert.IsType<MetadataThrottledException>(await Error(HttpStatusCode.TooManyRequests, """{"error":{"code":"RATE_LIMITED"}}""", TimeSpan.FromSeconds(1)));
-        Assert.InRange(DateTimeOffset.UtcNow - started, TimeSpan.FromSeconds(1.8), TimeSpan.FromSeconds(8));
-    }
-
-    private sealed class Answer(HttpStatusCode status, string body, TimeSpan? retry) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            var response = new HttpResponseMessage(status) { RequestMessage = request, Content = new StringContent(body) };
-            if (retry is { } wait)
-                response.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(wait);
-            return Task.FromResult(response);
-        }
     }
 
     // ---- 24. Duplicate images ----
@@ -678,7 +485,7 @@ public sealed class VinylSearchTests : IDisposable
 
         var high = Candidate(Photo(0), keep: true);
         Assert.Equal(DiscConfidence.High, high.Evaluation.Confidence);
-        var medium = Candidate(Photo(2), keep: false, match: 70, source: "brave");
+        var medium = Candidate(Photo(2), keep: false, match: 70, source: "bing");
         Assert.NotEqual(DiscConfidence.High, medium.Evaluation.Confidence);
         Assert.Same(high, VinylArtworkSearch.Automatic([medium, high]));
         Assert.Null(VinylArtworkSearch.Automatic([medium]));
@@ -686,7 +493,7 @@ public sealed class VinylSearchTests : IDisposable
         // The user chooses the medium one: it is theirs, and the automatic search may not replace it.
         string texture = Path.Combine(_temp.FullName, "record.png");
         File.WriteAllBytes(texture, medium.ProcessedPng);
-        database.Music.SetArt(album, MusicArt.Vinyl, texture, new MusicArtOrigin(true, "brave", medium.Origin.Image.Image.AbsoluteUri, "Discovery"));
+        database.Music.SetArt(album, MusicArt.Vinyl, texture, new MusicArtOrigin(true, "bing", medium.Origin.Image.Image.AbsoluteUri, "Discovery"));
         var record = VinylArchive.Save(data, album, medium, manual: true, new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         var reopened = new LauncherDatabase(Path.Combine(data, "launcher.sqlite"));
         Assert.False(reopened.Music.AutomaticMay(album, MusicArt.Vinyl));
@@ -711,44 +518,27 @@ public sealed class VinylSearchTests : IDisposable
     // ---- Settings, web safety and page reading ----
 
     [Fact]
-    public void SettingsKeepTheOrderAndBudgetsAndBingStartsOff()
+    public void SettingsKeepTheOrderAndBingStartsOff()
     {
         var defaults = new VinylSearchSettings().Normalised();
-        Assert.Equal(VinylSources.All.Select(source => source.Id), defaults.Sources.Select(item => item.Id));
+        Assert.Equal(["discogs", "musicbrainz", "bing"], defaults.Sources.Select(item => item.Id));
         Assert.False(defaults.Sources.Single(item => item.Id == "bing").Enabled);
         Assert.All(defaults.Sources.Where(item => item.Id != "bing"), item => Assert.True(item.Enabled));
         Assert.Equal(VinylSearchLevel.Quick, defaults.Level);
-        Assert.Equal(["discogs", "musicbrainz"], VinylSources.All.Take(2).Select(source => source.Id));
-        Assert.Equal("brave", VinylSources.All[^2].Id);
-        Assert.All(VinylSources.All.Where(source => source.Group is VinylSourceGroup.GameStores or VinylSourceGroup.Databases or VinylSourceGroup.MusicStores),
-            source => Assert.True(source.UsesBrave && source.Domains.Count > 0));
 
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "settings.sqlite"));
         Assert.Equal(defaults.Sources, database.VinylSearch.Settings().Sources);
-        // An old order without a new source gets it in its default place; unknown ones go.
+        // An old order without a source gets it in its default place; sources that no longer exist (the shops and
+        // Brave of an earlier version) go.
         database.VinylSearch.Save(defaults with
         {
             Level = VinylSearchLevel.Extended,
-            Sources = [new("brave", true), new("discogs", false), new("gone", true), new("musicbrainz", true)],
-            BraveQuick = 5000, BraveMonthly = -3,
-            CustomDomains = ["https://www.Shop.Example.com/records", "localhost", "not a domain", "shop.example.com"]
+            Sources = [new("brave", true), new("musicbrainz", true), new("iam8bit", true), new("discogs", false)]
         });
         var stored = database.VinylSearch.Settings();
         Assert.Equal(VinylSearchLevel.Extended, stored.Level);
-        Assert.Equal(["brave", "discogs", "musicbrainz"], stored.Sources.Select(item => item.Id).Where(id => id is "brave" or "discogs" or "musicbrainz"));
-        Assert.Equal("brave", stored.Sources[0].Id);
+        Assert.Equal(["musicbrainz", "discogs", "bing"], stored.Sources.Select(item => item.Id));
         Assert.False(stored.Sources.Single(item => item.Id == "discogs").Enabled);
-        Assert.Equal(VinylSources.All.Count, stored.Sources.Count);
-        Assert.DoesNotContain(stored.Sources, item => item.Id == "gone");
-        Assert.Equal((200, 0), (stored.BraveQuick, stored.BraveMonthly));
-        Assert.Equal(["shop.example.com"], stored.CustomDomains);
-
-        // Requests are counted per month.
-        var december = new DateTimeOffset(2026, 12, 18, 0, 0, 0, TimeSpan.Zero);
-        database.VinylSearch.Count("brave", 3, december);
-        database.VinylSearch.Count("brave", 2, december);
-        Assert.Equal(5, database.VinylSearch.Used("brave", december));
-        Assert.Equal(0, database.VinylSearch.Used("brave", december.AddMonths(1)));
     }
 
     [Fact]
@@ -765,40 +555,5 @@ public sealed class VinylSearchTests : IDisposable
 
         Assert.Equal("png", PublicWeb.Validate(Photo(0)).TrimStart('.'));
         Assert.Throws<InvalidDataException>(() => PublicWeb.Validate("<html>not an image</html>"u8.ToArray()));
-        Assert.Equal("shop.example.com", VinylDomains.Normalise("HTTPS://WWW.shop.example.com/a?b"));
-        Assert.Null(VinylDomains.Normalise("192.168.1.1"));
-        Assert.True(VinylDomains.Within(new Uri("https://store.iam8bit.com/x"), "iam8bit.com"));
-        Assert.False(VinylDomains.Within(new Uri("https://notiam8bit.com/x"), "iam8bit.com"));
-        Assert.True(VinylDomains.NotAShop("www.facebook.com"));
-        Assert.False(VinylDomains.NotAShop("store.daftpunk.com"));
-    }
-
-    [Fact]
-    public void RobotsRulesAndProductPagesAreRead()
-    {
-        var rules = RobotsRules.Parse("""
-            User-agent: Googlebot
-            Disallow: /
-
-            User-agent: *
-            Disallow: /cart
-            Disallow: /products/*.json$
-            Allow: /cart/public
-            # comment
-            """);
-        Assert.True(RobotsRules.Allows(rules, "/products/persona-5"));
-        Assert.False(RobotsRules.Allows(rules, "/cart/items"));
-        Assert.True(RobotsRules.Allows(rules, "/cart/public/a"));
-        Assert.False(RobotsRules.Allows(rules, "/products/a.json"));
-        Assert.True(RobotsRules.Allows(rules, "/products/a.json5"));
-
-        var images = PageImages.Read("""
-            <meta property="og:image" content="//cdn.example.com/og.jpg"><meta name="twitter:image" content="/relative.jpg">
-            <meta property="og:image" content="http://insecure.example.com/x.jpg"><meta property="og:image" content="https://192.168.1.2/x.jpg">
-            <script type="application/ld+json">[{"@type":"Product","image":[{"url":"https://cdn.example.com/a.jpg"},"https://cdn.example.com/b.jpg"],"offers":{"image":"https://cdn.example.com/c.jpg"}}]</script>
-            <script type="application/ld+json">{ broken</script>
-            """, new Uri("https://shop.example.com/products/p"));
-        Assert.Equal(["https://cdn.example.com/og.jpg", "https://shop.example.com/relative.jpg", "https://cdn.example.com/a.jpg", "https://cdn.example.com/b.jpg", "https://cdn.example.com/c.jpg"],
-            images.Select(uri => uri.AbsoluteUri));
     }
 }

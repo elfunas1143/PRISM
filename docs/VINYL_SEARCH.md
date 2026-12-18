@@ -8,81 +8,43 @@ Referencia técnica de la búsqueda de fotos de discos de vinilo y del recorte d
 | --- | --- |
 | `ProjectLauncher.Core/VinylImaging.cs` | `RgbaImage` (límite de 8192 px por lado y 40 Mpx), códec PNG propio (lectura y escritura con alfa) y huellas: SHA-256 exacto y dHash perceptual (`Similar` con distancia ≤ 6). |
 | `ProjectLauncher.Core/VinylDetection.cs` | Detección y extracción en C# puro, sin GPU: `DiscDetector.Analyse`, `DiscEvaluator`, `IDiscSegmenter` (punto de extensión opcional para SAM 2). |
-| `ProjectLauncher.Core/VinylCatalog.cs` | `DiscogsVinyl`, `MusicBrainzVinyl` (con Cover Art Archive) y `VinylQueries` (generador de consultas). |
-| `ProjectLauncher.Core/VinylSources.cs` | Fuentes y su orden (`VinylSources.All`), ajustes (`VinylSearchSettings`, `VinylSearchStore`), presupuesto de Brave (`IVinylUsage`), `BraveImageSearch`, `PublicWeb` (descargas de la web con protección SSRF), `RobotsRules`, `PageImages` (Open Graph y JSON-LD). |
+| `ProjectLauncher.Core/VinylCatalog.cs` | `DiscogsVinyl`, `MusicBrainzVinyl` (con Cover Art Archive) y `VinylQueries.Relevance` (si un texto de la web nombra el álbum). |
+| `ProjectLauncher.Core/VinylSources.cs` | Fuentes y su orden (`VinylSources.All`), ajustes (`VinylSearchSettings`, `VinylSearchStore`), `WebImage` y `PublicWeb` (descargas de la web con protección SSRF). |
 | `ProjectLauncher.Core/VinylArtworkSearch.cs` | Orquestador: niveles, colas de descarga y análisis, deduplicación, candidatos, `Automatic`, `Reprocess`, `AnalysisCache` y `VinylArchive`. |
 | `ProjectLauncher/ProfilesScreen.VinylSearch.cs` | Pestaña «Arte del vinilo» y completado automático (`CompleteVinylArt`). |
-| `ProjectLauncher/ProfilesScreen.ProviderSettings.cs` | Pantalla de proveedores de imágenes, con la sección «Búsqueda de vinilos». |
-| `ProjectLauncher/VinylSourceRow.cs` | Fila arrastrable de una fuente en Ajustes. |
+| `ProjectLauncher/ProfilesScreen.ProviderSettings.cs` | Pantalla de proveedores de imágenes; la página Álbumes › Vinilo tiene el orden y las opciones de esta búsqueda. |
+| `ProjectLauncher/VinylSourceRow.cs` | Fila arrastrable de un proveedor del vinilo en Ajustes. |
 
 ## Fuentes y orden predeterminado
 
 1. **Discogs** (API oficial, token personal). Busca por título, artista, sello, número de catálogo y código de barras; solo ediciones cuyo formato incluye vinilo. Recorre las versiones del master y abre 5 ediciones, luego 10 y 20 si faltan discos aprovechables (búsqueda rápida: 5; ampliada: 10; profunda: 20). Revisa todas las imágenes de cada edición, principales y secundarias, y lee colores y variantes de las descripciones. Respeta 1 petición por segundo y el 429 con `Retry-After`. Sin token no se consulta.
-2. **MusicBrainz · Cover Art Archive** (sin cuenta, User-Agent de PRISM, 1 petición por segundo). Busca el grupo de lanzamiento, ordena sus ediciones (primero las que son solo vinilo; las mixtas solo si sus imágenes indican el soporte) y revisa las imágenes Medium primero, y después Other, Front, Back y el resto. Una imagen Medium no se da por vinilo sin el análisis visual. Las ediciones sin vinilo no se usan. También aporta metadatos (catálogo, código de barras, sello, títulos originales y enlaces a las tiendas oficiales) para el resto de fuentes.
-3. **Tiendas de videojuegos y bandas sonoras**: iam8bit, Mondo, Fangamer, Laced Records, Materia Store, Black Screen Records, Data Discs, Ship to Shore y Limited Run Games.
-4. **Bandcamp y VGMdb.**
-5. **Tiendas de música**: Light in the Attic, Vinyl Me, Please, Rough Trade y Turntable Lab.
-6. **Tiendas oficiales**: los dominios de tienda que MusicBrainz enlaza al artista y al sello (relaciones «online store» y similares), más los dominios que el usuario añade en Ajustes.
-7. **Brave Search**: búsqueda general de imágenes.
-8. **Bing Imágenes (no oficial)**: desactivada por defecto (ver más abajo).
+2. **MusicBrainz · Cover Art Archive** (sin cuenta, User-Agent de PRISM, 1 petición por segundo). Busca el grupo de lanzamiento, ordena sus ediciones (primero las que son solo vinilo; las mixtas solo si sus imágenes indican el soporte) y revisa las imágenes Medium primero, y después Other, Front, Back y el resto. Una imagen Medium no se da por vinilo sin el análisis visual. Las ediciones sin vinilo no se usan. Recorre 4, 8 o 16 ediciones según el nivel.
+3. **Bing Imágenes (no oficial)**: desactivada por defecto (ver más abajo). Sus resultados pasan por la misma detección; su relevancia se comprueba con `VinylQueries.Relevance`.
 
-Las fuentes 3 a 6 **no son APIs**: son búsquedas de Brave limitadas a sus dominios (`site:dominio`) y comparten su clave y su presupuesto. Como la API no documenta el operador `site:`, además se descartan los resultados de otros dominios. Cuando el `robots.txt` del sitio lo permite, se lee la página de producto del resultado, solo sus metadatos públicos (`og:image` y `image` en JSON-LD de tipo Product), para encontrar más fotos. VGMdb responde 403 a cualquier lector automático (Cloudflare), así que sus páginas nunca se leen y solo se usan las imágenes que devuelve Brave. Los once dominios se comprobaron activos el 2026-12-18.
-
-### Brave Search
-
-- `GET https://api.search.brave.com/res/v1/images/search?q=…&count=…&safesearch=strict`, con la clave en la cabecera `X-Subscription-Token`.
-- De cada resultado se usa `properties.url` (la imagen original); `thumbnail.src` solo si no hay original. También se guardan la página de origen, el título y las dimensiones.
-- Errores:
-  - 401, 403 o 422 (clave no válida o plan sin búsqueda de imágenes): `BraveRejectedException`, y no se insiste.
-  - 402, o 429 con `QUOTA_LIMITED` (cuota agotada): `BraveQuotaException`, y Brave no se vuelve a consultar en esta búsqueda.
-  - 429 `RATE_LIMITED`: espera `Retry-After` (como máximo 10 s) y reintenta hasta 3 veces.
-- Presupuesto: un máximo de consultas por álbum según el nivel (6, 15 y 40 por defecto) y un máximo mensual (900 por defecto) contado en `vinyl_search_usage`. Al llegar al límite no se envían más consultas. Así no hay gastos que el usuario no haya configurado.
-- Las condiciones de Brave solo permiten guardar los resultados de forma transitoria. Por eso no se escriben en disco: las respuestas viven en memoria durante la sesión, y del disco aplicado solo se guarda la textura procesada (que es del usuario), con la URL de procedencia.
+**Instrucción del usuario (2026-12-18):** se retiraron Brave Search y todo lo que dependía de él: las búsquedas en tiendas (iam8bit, Mondo, Fangamer, Laced Records, Materia, Black Screen Records, Data Discs, Ship to Shore, Limited Run Games, Bandcamp, VGMdb, Light in the Attic, Vinyl Me, Please, Rough Trade, Turntable Lab), las tiendas oficiales y los dominios propios, los límites y el contador de consultas, el generador de consultas web, la lectura de `robots.txt` y de las páginas de producto. Un orden guardado con esas fuentes las pierde al leerse (`VinylSearchSettings.Ordered`); la tabla `vinyl_search_usage` de la migración 60 queda sin uso.
 
 ### Bing
 
 La API oficial de Bing Search se retiró el 11 de agosto de 2025. El proveedor «bing» de PRISM no usa esa API: lee la página pública de resultados de Bing (decisión D-R7-07), y las condiciones de Bing no permiten ese uso. Por eso:
 
-- En la búsqueda de vinilos queda **desactivado por defecto**, aunque puede activarse en Ajustes. No se borra ninguna configuración del usuario.
+- En la búsqueda de vinilos queda **desactivado por defecto**, aunque puede activarse en Ajustes › Proveedores de imágenes › Álbumes › Vinilo. No se borra ninguna configuración del usuario.
 - En el resto del arte (juegos, portadas) sigue igual que antes.
 
 No se usa Google Custom Search JSON API (se retirará en enero de 2027).
 
-## Consultas (`VinylQueries`)
-
-Las consultas se generan por niveles, y cada nivel añade las suyas a las del anterior. Primero va la edición exacta:
-
-- **Rápida**:
-  - El número de catálogo (si se conoce).
-  - Para una banda sonora, «juego soundtrack vinyl record» y «juego OST vinyl LP».
-  - «artista álbum vinyl record», «… vinyl LP», «… vinyl product photo» y «… vinyl record isolated».
-- **Ampliada**:
-  - Código de barras, sello, color, nombre de la edición y año.
-  - Para una banda sonora, «… original soundtrack LP», «… collector edition vinyl», «… game soundtrack record», «… vinyl box set», «… vinyl catálogo» y «… vinyl pressing».
-  - «… vinyl disc», «… vinyl pressing» y «… vinyl record transparent PNG».
-  - Los títulos alternativos u originales de MusicBrainz.
-- **Profunda**:
-  - «… vinyl mockup», «… unboxing», «… side A», «… side B» y «… vinyl record label». La de etiqueta solo sirve de referencia: una foto que únicamente muestra la etiqueta se clasifica como «Etiqueta» y no es válida.
-  - En español: «… disco de vinilo» y «… vinilo LP».
-  - En japonés (レコード, アナログレコード, LP盤, サウンドトラック): cuando hay un título japonés o el álbum es una banda sonora, con el nombre original.
-
-Las tiendas se consultan con `VinylQueries.ForSite`: «juego vinyl site:dominio» para una banda sonora, o «artista álbum vinyl site:dominio».
-
-Cada consulta se envía una sola vez por búsqueda: las repetidas se descartan. La relevancia de cada resultado se comprueba con las palabras del título, y los números cuentan: «Persona 3» no coincide con «Persona 5».
-
 ## Niveles
 
-| Nivel | Discogs | Cover Art Archive | Tiendas (vía Brave) |
-| --- | --- | --- | --- |
-| Rápida (predeterminada) | 5 ediciones | 4 ediciones | solo las de videojuegos, y solo para bandas sonoras |
-| Ampliada | 10 ediciones | 8 ediciones | todas las activas (las de videojuegos, solo para bandas sonoras) y las oficiales |
-| Profunda (manual) | 20 ediciones | 16 ediciones | todas las activas |
+| Nivel | Discogs | Cover Art Archive |
+| --- | --- | --- |
+| Rápida (predeterminada) | 5 ediciones | 4 ediciones |
+| Ampliada | 10 ediciones | 8 ediciones |
+| Profunda (manual) | 20 ediciones | 16 ediciones |
 
-Brave general se consulta en todos los niveles con las consultas del nivel, dentro del presupuesto. VGMdb solo se consulta para bandas sonoras.
+Bing, si está activado, se consulta una vez por búsqueda con el título del álbum.
 
 Cuándo se amplía o se para:
 
-- La rápida pasa sola a la ampliada si encuentra menos de `Enough` (6) discos aprovechables y el ajuste «ampliar sola» está activo, siempre dentro del presupuesto de Brave.
+- La rápida pasa sola a la ampliada si encuentra menos de `Enough` (6) discos aprovechables y el ajuste «ampliar sola» está activo.
 - La búsqueda se detiene en cuanto hay bastantes discos, salvo en la profunda.
 - Si se repite la búsqueda con el mismo título a un nivel mayor, se reutiliza el estado y no se vuelven a descargar ni analizar las mismas fotos.
 
@@ -173,7 +135,7 @@ Lo que se descarta y lo que no se aplica solo:
 - Filtros: proveedor, edición, calidad y «Mostrar inciertos».
 - Cada tarjeta muestra:
   - El disco procesado y su confianza.
-  - El proveedor y la fuente (Brave Search · tienda), y la edición.
+  - El proveedor y la edición.
   - La resolución y el estado (recortado, perspectiva corregida, parcialmente oculto, translúcido). Si la foto tenía varios discos, cuál de ellos es.
 - Al abrir un disco:
   - Vistas: el disco en uso junto al procesado, la foto original, o la comparación entre la original y el procesado.
@@ -183,27 +145,24 @@ Lo que se descarta y lo que no se aplica solo:
 
 **Completado automático** («Completar el álbum» y la biblioteca):
 
-- Solo consulta Discogs y MusicBrainz, en la búsqueda rápida y sin ampliar. Así no gasta consultas de pago de Brave sin que el usuario lo pida.
+- Solo consulta Discogs y MusicBrainz, en la búsqueda rápida y sin ampliar.
 - Solo aplica un disco de alta confianza. Si no hay, dice cuántos quedan para revisar a mano.
 
-**Ajustes › Proveedores de imágenes › Búsqueda de vinilos**:
+**Ajustes › Proveedores de imágenes › Álbumes › Vinilo**:
 
+- Discogs, MusicBrainz · Cover Art Archive y Bing con interruptor (solo para el vinilo), orden por arrastre o ▲ ▼, y «Restablecer el orden predeterminado».
+- Estado y último error de cada proveedor en la última búsqueda, y su tarjeta con la clave y «Comprobar la conexión».
 - Nivel predeterminado, «ampliar sola» y «mostrar inciertos».
-- Fuentes con interruptor, orden por arrastre o ▲ ▼, y «Restablecer el orden predeterminado».
-- Estado y último error de cada fuente.
-- Límites de Brave por álbum y al mes, y el uso de este mes.
-- Dominios propios.
-- La clave de Brave y su botón de comprobación están en la lista de proveedores, junto a las demás claves, cifradas en `credentials/providers.dat`.
 
 ## Almacenamiento
 
-- Ajustes: tabla `vinyl_search_settings` (JSON); uso mensual de Brave: tabla `vinyl_search_usage`. Ambas en la migración 60, y la restauración de fábrica las vacía.
+- Ajustes: tabla `vinyl_search_settings` (JSON), de la migración 60; la restauración de fábrica la vacía. La tabla `vinyl_search_usage` de esa migración ya no se usa.
 - La textura aplicada es la imagen «vinyl» del álbum en `MusicStore`, con su origen (proveedor, URL y edición · confianza).
 - `music-art/vinyl/<álbum>/vinyl.json` (`VinylArchive`) guarda:
   - Proveedor y fuente, URL de la imagen y de la página, edición y fecha.
   - Dimensiones originales y procesadas, y las transformaciones.
   - Puntuación, razones, si la elección fue manual y el hash del original.
-- La foto original solo se guarda si el proveedor lo permite (Cover Art Archive, con licencias abiertas). La de Discogs y la de la web no: Discogs pide no almacenar sus imágenes fuera de su servicio y Brave solo permite el almacenamiento transitorio.
+- La foto original solo se guarda si el proveedor lo permite (Cover Art Archive, con licencias abiertas). La de Discogs y la de la web no: Discogs pide no almacenar sus imágenes fuera de su servicio y las de la web son de sus titulares.
 - Al cambiar o quitar el disco se borra su carpeta.
 
 ## Pruebas
@@ -213,9 +172,8 @@ Lo que se descarta y lo que no se aplica solo:
   - Disco inclinado, con su funda, varios separados, superpuestos y parcialmente oculto.
   - CD, DVD y etiqueta suelta.
   - Funcionamiento sin segmentador.
-- `VinylSearchTests` (21): respuestas simuladas de Discogs, MusicBrainz, CAA y Brave. Cubren:
+- `VinylSearchTests` (15): respuestas simuladas de Discogs, MusicBrainz y CAA. Cubren:
   - 5, 10 y 20 ediciones; ediciones mixtas; álbum sin vinilo; título japonés; banda sonora.
-  - Tiendas vía Brave y `robots.txt`; sin credenciales; proveedor caído; cuota agotada; presupuesto mensual.
-  - Errores de Brave; imagen duplicada; cancelación; selección manual; ajustes; SSRF; Open Graph y JSON-LD.
-- Regresión con mando (`ProfilesScreen.Smoke.cs`): la pestaña del vinilo con una foto dibujada analizada por el detector real, la vista previa y la comparación, la búsqueda profunda, el completado automático y la sección de Ajustes.
-- Las pruebas contra los servicios reales (`Category=Live`) no se han ejecutado: hacen falta claves de Discogs y Brave.
+  - Sin credenciales; proveedor caído; imagen corrupta; imagen duplicada; cancelación; selección manual; ajustes (y órdenes antiguos con fuentes retiradas); SSRF.
+- Regresión con mando (`ProfilesScreen.Smoke.cs`): la pestaña del vinilo con una foto dibujada analizada por el detector real, la vista previa y la comparación, la búsqueda profunda, el completado automático y la página Álbumes › Vinilo de Ajustes.
+- Las pruebas contra los servicios reales (`Category=Live`) no se han ejecutado: hace falta un token de Discogs.

@@ -123,12 +123,12 @@ public sealed class ResourceManagerTests : IDisposable
     public void ProvidersKeepTheUsersOrderAndKeysAreEncrypted()
     {
         var (database, _, _) = Library();
-        Assert.Equal(["launchbox", "steamgriddb", "commons", "musicbrainz", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "brave", "bing", "archive"],
+        Assert.Equal(["launchbox", "steamgriddb", "commons", "musicbrainz", "discogs", "itunes", "theaudiodb", "deezer", "bing", "archive"],
             database.Providers.Order().Select(item => item.Provider.Id).ToArray());
         database.Providers.Save([("musicbrainz", true), ("commons", false)]);
-        Assert.Equal(["musicbrainz", "commons", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "brave", "bing", "archive"],
+        Assert.Equal(["musicbrainz", "commons", "launchbox", "steamgriddb", "discogs", "itunes", "theaudiodb", "deezer", "bing", "archive"],
             database.Providers.Order().Select(item => item.Provider.Id).ToArray());
-        Assert.Equal(["musicbrainz", "launchbox", "steamgriddb", "discogs", "itunes", "fanarttv", "theaudiodb", "deezer", "brave", "bing", "archive"],
+        Assert.Equal(["musicbrainz", "launchbox", "steamgriddb", "discogs", "itunes", "theaudiodb", "deezer", "bing", "archive"],
             database.Providers.Enabled().Select(provider => provider.Id).ToArray());
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("unknown", true)]));
         Assert.Throws<ArgumentException>(() => database.Providers.Save([("commons", true), ("commons", false)]));
@@ -238,18 +238,17 @@ public sealed class ResourceManagerTests : IDisposable
     }
 
     [Fact]
-    public void EveryEvaluatedProviderHasADecisionAndTheIntegratedOnesExist()
+    public void EveryProviderIsDescribedAndOnlyIntegratedOnesAreListed()
     {
-        Assert.Equal(18, ArtworkProviders.Evaluated.Count);
+        // The list only holds the providers the launcher uses: no Fanart.tv, Brave Search nor services that were not integrated.
+        Assert.Equal(ArtworkProviders.All.Select(provider => provider.Id).Order(), ArtworkProviders.Evaluated.Select(item => item.Id).Order());
+        Assert.Equal(10, ArtworkProviders.Evaluated.Count);
         foreach (var evaluation in ArtworkProviders.Evaluated)
         {
             Assert.False(string.IsNullOrWhiteSpace(evaluation.Spanish));
             Assert.False(string.IsNullOrWhiteSpace(evaluation.English));
-            bool integrated = evaluation.Decision is ProviderDecision.Integrated or ProviderDecision.IntegratedWithCredential;
-            Assert.Equal(integrated, ArtworkProviders.Find(evaluation.Id) is not null);
-            if (integrated)
-                Assert.Equal(evaluation.Decision == ProviderDecision.IntegratedWithCredential,
-                    ArtworkProviders.Find(evaluation.Id)!.Access == ProviderAccess.Credential);
+            Assert.DoesNotContain("Brave", evaluation.Spanish + evaluation.English, StringComparison.Ordinal);
+            Assert.Equal(evaluation.Decision == ProviderDecision.IntegratedWithCredential, ArtworkProviders.Find(evaluation.Id)!.Access == ProviderAccess.Credential);
         }
     }
 
@@ -518,7 +517,6 @@ public sealed class ResourceProvidersLiveTests
     [Theory]
     [InlineData("https://www.steamgriddb.com/api/v2/search/autocomplete/hades", HttpStatusCode.Unauthorized)]
     [InlineData("https://api.discogs.com/database/search?q=hades&type=release", HttpStatusCode.Unauthorized)]
-    [InlineData("https://api.screenscraper.fr/api2/jeuInfos.php?output=json&romnom=test.zip&systemeid=1", HttpStatusCode.Forbidden)]
     public async Task ProvidersThatNeedCredentialsRefuseWithoutThem(string url, HttpStatusCode expected)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, url);

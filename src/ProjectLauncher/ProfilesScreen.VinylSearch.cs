@@ -4,7 +4,7 @@ using ProjectLauncher.Core;
 
 /// <summary>
 /// The record search in the album's «Vinyl art» tab and in Settings (docs/VINYL_SEARCH.md): photos from Discogs,
-/// MusicBrainz and the Cover Art Archive, the shops and the web, each record cut out of its photo, rated and shown as
+/// MusicBrainz and the Cover Art Archive (and Bing when the user turns it on), each record cut out of its photo, rated and shown as
 /// soon as it is ready. The user compares the original and the cut-out record and confirms before anything is applied;
 /// the automatic completion applies only a high-confidence record from the catalogues and never replaces a choice of
 /// the user's.
@@ -22,7 +22,7 @@ public partial class ProfilesScreen
     private static readonly ConcurrentDictionary<string, string> VinylSourceStates = new(StringComparer.Ordinal);
 
     private VinylSearchServices VinylServices() =>
-        new(DownloadClient, VinylWebClient, _database.Credentials.Get, DecodeVinylImage, new StoredVinylUsage(_database.VinylSearch));
+        new(DownloadClient, VinylWebClient, _database.Credentials.Get, DecodeVinylImage);
 
     private static VinylAlbum VinylAlbumOf(MusicAlbum album) =>
         new(album.Title, album.Artist, album.Year, album.GameTitle, album.Section == MusicSection.Soundtracks);
@@ -76,11 +76,7 @@ public partial class ProfilesScreen
     /// <summary>What a source's error means, in words.</summary>
     private string VinylErrorText(string source, string error) => VinylSourceName(source) + ": " + error switch
     {
-        "needs-credential" => source == "discogs" ? T("necesita un token personal (Ajustes › Proveedores)", "needs a personal token (Settings › Providers)")
-            : T("necesita una clave de Brave Search (Ajustes › Proveedores)", "needs a Brave Search key (Settings › Providers)"),
-        "monthly-limit" => T("límite mensual de consultas alcanzado", "monthly request limit reached"),
-        "quota" => T("cuota del servicio agotada", "the service's quota is spent"),
-        _ when error.StartsWith("rejected", StringComparison.Ordinal) => T("la clave no es válida o el plan no incluye imágenes", "the key is not valid or the plan has no image search"),
+        "needs-credential" => T("necesita una clave personal (Ajustes › Proveedores de imágenes)", "needs a personal key (Settings › Image providers)"),
         _ when error.StartsWith("HTTP", StringComparison.Ordinal) => T($"no disponible ({error})", $"unavailable ({error})"),
         "Throttled" => T("pide esperar; se podrá reintentar", "asks to wait; it can be retried"),
         "Offline" => T("sin conexión", "offline"),
@@ -112,9 +108,9 @@ public partial class ProfilesScreen
         var quick = new Button { Name = "VinylSearch", Text = T("Buscar", "Search"),
             TooltipText = T("Búsqueda rápida: las ediciones más relevantes; se amplía sola si encuentra poco.", "Quick search: the most relevant editions; it widens by itself if it finds little.") };
         var extended = new Button { Name = "VinylExtended", Text = T("Búsqueda ampliada", "Extended search"),
-            TooltipText = T("Más ediciones, metadatos de la edición, tiendas especializadas y consultas alternativas.", "More editions, edition metadata, specialised shops and alternative queries.") };
+            TooltipText = T("Hasta diez ediciones de Discogs y ocho de MusicBrainz.", "Up to ten Discogs editions and eight MusicBrainz ones.") };
         var deep = new Button { Name = "VinylDeep", Text = T("Búsqueda profunda", "Deep search"),
-            TooltipText = T("Hasta veinte ediciones de Discogs, otros idiomas y todas las fuentes activas. Usa más consultas.", "Up to twenty Discogs editions, other languages and every active source. Uses more requests.") };
+            TooltipText = T("Hasta veinte ediciones de Discogs y dieciséis de MusicBrainz. Tarda más.", "Up to twenty Discogs editions and sixteen MusicBrainz ones. Takes longer.") };
         var cancel = new Button { Name = "VinylCancel", Text = T("Cancelar", "Cancel"), Disabled = true };
         foreach (var button in new[] { quick, extended, deep, cancel })
         {
@@ -532,7 +528,7 @@ public partial class ProfilesScreen
     private Button VinylCard(VinylCandidate candidate, int index, int cell, Texture2D? texture)
     {
         string source = candidate.Origin.SourceName;
-        string provider = candidate.Origin.Web && candidate.Origin.SourceId != "bing" ? $"Brave Search · {source}" : source;
+        string provider = source;
         var button = new Button { Name = $"VinylResult{index}", CustomMinimumSize = new Vector2(cell, 0),
             AccessibilityName = $"{ConfidenceName(candidate.Evaluation.Confidence)} · {provider} · {candidate.Resolution} px" };
         CardStyle(button);

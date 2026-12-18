@@ -396,7 +396,7 @@ public partial class ProfilesScreen
                     await Shot("sets", 1.6);
                     TabNamed("Disco 2").EmitSignal(BaseButton.SignalName.Pressed);
                     await Shot("disc-two", 1.4);
-                    // 2026-12-18: a full screen with the layout of Settings; the card of a provider with a key, and the record search.
+                    // 2026-12-18: a full screen with the layout of Settings; the games with a provider's card, and the album's record.
                     ShowProviderSettings();
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                     FindChildrenIn<Button>(_interfaceBrowser!).First(node => node.Name == "ProviderEnabledsteamgriddb").GrabFocus();

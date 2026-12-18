@@ -277,7 +277,7 @@ public static class ProviderHealth
 
 /// <summary>
 /// The album as MusicBrainz knows it: its release groups (the album) and their releases (each edition, with country,
-/// date, media formats and which Cover Art Archive images exist). Shared by the Cover Art Archive and Fanart.tv
+/// date, media formats and which Cover Art Archive images exist). Used by the Cover Art Archive
 /// (which looks albums up by release group MBID), and kept for an hour so the three parts reuse it.
 /// </summary>
 internal static class MusicBrainzIdentity
@@ -775,49 +775,6 @@ internal sealed class TheAudioDbProvider : IArtworkProvider
 }
 
 /// <summary>
-/// Fanart.tv (https://fanart.tv/api-docs/), with the user's API key: the album covers its community uploads, looked up
-/// by the release group MBID that MusicBrainz gives. Its «cdart» is the CD, never used for the record.
-/// </summary>
-internal sealed class FanartTvProvider : IArtworkProvider
-{
-    private static readonly RateGate Gate = new(TimeSpan.FromMilliseconds(250));
-    public string Id => "fanarttv";
-    public string Name => "Fanart.tv";
-    public ProviderAccess Access => ProviderAccess.Credential;
-    public bool Supports(ArtworkRequest request) => request.Music == MusicArt.Cover;
-    public bool Serves(Uri image) => ArtworkProviders.HostIs(image, "assets.fanart.tv");
-
-    public async Task<IReadOnlyList<ArtworkCandidate>> SearchAsync(HttpClient client, ArtworkQuery query, ArtworkRequest request,
-        string? credential, CancellationToken cancellation)
-    {
-        var album = await MusicBrainzIdentity.FindAsync(client, query, cancellation).ConfigureAwait(false);
-        if (album.Groups.Count == 0)
-            return new MusicReply(false, []);
-        var candidates = new List<ArtworkCandidate>();
-        foreach (var group in album.Groups)
-        {
-            using var document = await ArtworkProviders.GetJsonAsync(client, $"https://webservice.fanart.tv/v3/music/albums/{group.Id}?api_key="
-                + Uri.EscapeDataString(credential ?? ""), cancellation, gate: Gate).ConfigureAwait(false);
-            if (!document.RootElement.TryGetProperty("albums", out var albums) || albums.ValueKind != JsonValueKind.Object
-                || !albums.TryGetProperty(group.Id, out var art))
-                continue;
-            foreach (var cover in MusicBrainzIdentity.Items(art, "albumcover"))
-            {
-                if (ArtworkProviders.Https(ArtworkProviders.Text(cover, "url")) is not { } full)
-                    continue;
-                var thumb = ArtworkProviders.Https(full.AbsoluteUri.Replace("/fanart/", "/preview/", StringComparison.Ordinal)) ?? full;
-                candidates.Add(new ArtworkCandidate(Id, group.Title, thumb, full, 0, 0, "Fanart.tv: obra de su autor · its author's work",
-                    new Uri($"https://fanart.tv/music/{group.Id}"))
-                {
-                    Album = group.Title, Artist = group.Artist, Match = group.Match, Review = !group.ArtistFits || group.Match < 90
-                });
-            }
-        }
-        return new MusicReply(true, candidates);
-    }
-}
-
-/// <summary>
 /// The real size of album images, read from the first bytes of each file (PNG, JPEG, GIF, WebP) with a ranged request,
 /// so that low quality images are dropped before they are offered: a side under <see cref="MinimumSide"/> pixels.
 /// An image whose size cannot be read is kept with its size unknown; the automatic search checks it after the download.
@@ -942,8 +899,8 @@ public static class MusicArtworkPriority
     public static IReadOnlyList<string> Default(MusicArt art) => art switch
     {
         MusicArt.Back => ["discogs", "musicbrainz", "theaudiodb", "bing"],
-        MusicArt.Vinyl => ["discogs", "musicbrainz", "brave", "bing"],
-        _ => ["discogs", "musicbrainz", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"]
+        MusicArt.Vinyl => ["discogs", "musicbrainz", "bing"],
+        _ => ["discogs", "musicbrainz", "itunes", "theaudiodb", "deezer", "bing"]
     };
 
     /// <summary>

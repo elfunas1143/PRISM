@@ -20,9 +20,8 @@ public sealed record VinylAlbum(string Title, string Artist = "", string Year = 
 }
 
 /// <summary>
-/// What the catalogues tell about the album's physical editions, gathered while searching and used for the next
-/// queries (section 4.2): catalogue numbers, barcodes, labels, years, edition names, colours, other titles and the
-/// artist's or label's official sites.
+/// What the catalogues tell about the album's physical editions, gathered while searching: catalogue numbers,
+/// barcodes, labels, years, edition names, colours and other titles.
 /// </summary>
 public sealed class VinylMetadata
 {
@@ -30,7 +29,7 @@ public sealed class VinylMetadata
     private readonly Dictionary<string, HashSet<string>> _values = new(StringComparer.Ordinal);
 
     public const string CatalogNumber = "catno", Barcode = "barcode", Label = "label", Year = "year", Edition = "edition", Colour = "colour",
-        Title = "title", OfficialDomain = "official", Store = "store";
+        Title = "title", Store = "store";
 
     public void Add(string kind, string? value)
     {
@@ -235,45 +234,6 @@ internal static class MusicBrainzVinyl
             .ThenByDescending(release => release.Count).ToArray();
     }
 
-    /// <summary>The labels, catalogue numbers, barcode and official links of one release and its first artist.</summary>
-    public static async Task DetailsAsync(HttpClient client, MusicBrainzIdentity.Release release, VinylMetadata metadata, Action counted, CancellationToken cancellation)
-    {
-        counted();
-        using var document = await ArtworkProviders.GetJsonAsync(client,
-            $"{MusicBrainzIdentity.Api}/release/{release.Id}?inc=labels+url-rels+artist-credits&fmt=json", cancellation, attempts: 4, gate: MusicBrainzIdentity.Gate).ConfigureAwait(false);
-        var root = document.RootElement;
-        metadata.Add(VinylMetadata.Barcode, ArtworkProviders.Text(root, "barcode"));
-        foreach (var info in MusicBrainzIdentity.Items(root, "label-info"))
-        {
-            metadata.Add(VinylMetadata.CatalogNumber, ArtworkProviders.Text(info, "catalog-number"));
-            if (info.TryGetProperty("label", out var label))
-                metadata.Add(VinylMetadata.Label, ArtworkProviders.Text(label, "name"));
-        }
-        Links(root);
-        var artist = MusicBrainzIdentity.Items(root, "artist-credit").Select(part => part.TryGetProperty("artist", out var who) ? ArtworkProviders.Text(who, "id") : "")
-            .FirstOrDefault(id => Guid.TryParse(id, out _));
-        if (artist is not null)
-        {
-            counted();
-            using var person = await ArtworkProviders.GetJsonAsync(client, $"{MusicBrainzIdentity.Api}/artist/{artist}?inc=url-rels&fmt=json", cancellation,
-                attempts: 4, gate: MusicBrainzIdentity.Gate).ConfigureAwait(false);
-            Links(person.RootElement);
-        }
-
-        void Links(JsonElement element)
-        {
-            foreach (var relation in MusicBrainzIdentity.Items(element, "relations"))
-            {
-                string type = ArtworkProviders.Text(relation, "type");
-                if (type is not ("official homepage" or "purchase for mail-order" or "bandcamp" or "purchase for download"))
-                    continue;
-                if (relation.TryGetProperty("url", out var url) && ArtworkProviders.Https(ArtworkProviders.Text(url, "resource")) is { } link
-                    && VinylDomains.Normalise(link.Host) is { } domain && !VinylDomains.NotAShop(domain) && domain != "bandcamp.com")
-                    metadata.Add(VinylMetadata.OfficialDomain, domain);
-            }
-        }
-    }
-
     /// <summary>Every image of one release in the archive, «Medium» first, then «Other» and the rest; PDFs never.</summary>
     public static async Task<IReadOnlyList<VinylImageRef>> ImagesAsync(HttpClient client, MusicBrainzIdentity.Release release, VinylAlbum album,
         Action counted, CancellationToken cancellation)
@@ -314,106 +274,9 @@ internal static class MusicBrainzVinyl
     }
 }
 
-/// <summary>One search of the web: its words, what it is based on, and the language.</summary>
-public sealed record VinylQuery(string Text, string Kind, string Language = "en");
-
-/// <summary>
-/// The queries for the web sources (section 4), most useful first: the exact edition (catalogue number, barcode),
-/// then the album's words with «vinyl», then the game's for a soundtrack, then other languages. Each level uses more of
-/// them; the budget of requests decides how many are really sent.
-/// </summary>
+/// <summary>How well a text found on the web names the album.</summary>
 public static class VinylQueries
 {
-    public static IReadOnlyList<VinylQuery> Build(VinylAlbum album, VinylMetadata metadata, VinylSearchLevel level)
-    {
-        var list = new List<VinylQuery>();
-        string artist = album.SearchArtist;
-        string title = album.Title.Trim();
-        string both = string.Join(' ', new[] { artist, title }.Where(text => text.Length > 0));
-        void Add(string text, string kind, string language = "en")
-        {
-            text = Regex.Replace(text, @"\s+", " ").Trim();
-            if (text.Length > 0 && list.All(item => !item.Text.Equals(text, StringComparison.OrdinalIgnoreCase)))
-                list.Add(new VinylQuery(text, kind, language));
-        }
-        var catalog = metadata.Get(VinylMetadata.CatalogNumber).Where(value => value.Length >= 3 && !value.Equals("none", StringComparison.OrdinalIgnoreCase)).Take(3).ToArray();
-        var barcodes = metadata.Get(VinylMetadata.Barcode).Where(value => value.Length >= 8).Take(2).ToArray();
-        string game = album.Soundtrack || album.GameTitle is not null ? album.Game : "";
-
-        // The exact edition first: it finds that pressing's own photos.
-        foreach (string number in catalog.Take(level == VinylSearchLevel.Quick ? 1 : 3))
-            Add($"{title} {number} vinyl", "catalog");
-        if (game.Length > 0)
-        {
-            Add($"{game} soundtrack vinyl record", "game");
-            Add($"{game} OST vinyl LP", "game");
-        }
-        Add($"{both} vinyl record", "basic");
-        Add($"{both} vinyl LP", "basic");
-        Add($"{both} vinyl product photo", "basic");
-        Add($"{both} vinyl record isolated", "basic");
-        if (level == VinylSearchLevel.Quick)
-            return list;
-
-        foreach (string barcode in barcodes)
-            Add(barcode, "barcode");
-        foreach (string label in metadata.Get(VinylMetadata.Label).Take(2))
-            Add($"{label} {title} vinyl", "label");
-        foreach (string colour in metadata.Get(VinylMetadata.Colour).Take(3))
-            Add($"{title} {colour} vinyl", "colour");
-        foreach (string edition in metadata.Get(VinylMetadata.Edition).Take(2))
-            Add($"{title} {edition} vinyl", "edition");
-        foreach (string year in metadata.Get(VinylMetadata.Year).OrderBy(value => value).Take(2))
-            Add($"{both} {year} vinyl", "year");
-        if (game.Length > 0)
-        {
-            Add($"{game} original soundtrack LP", "game");
-            Add($"{game} collector edition vinyl", "game");
-            Add($"{game} game soundtrack record", "game");
-            Add($"{game} vinyl box set", "game");
-            foreach (string number in catalog.Take(1))
-                Add($"{game} vinyl {number}", "game");
-            Add($"{game} vinyl pressing", "game");
-        }
-        Add($"{both} vinyl disc", "basic");
-        Add($"{both} vinyl pressing", "basic");
-        Add($"{both} vinyl record transparent PNG", "basic");
-        foreach (string other in metadata.Get(VinylMetadata.Title).Where(text => !text.Equals(title, StringComparison.OrdinalIgnoreCase)).Take(2))
-            Add($"{other} vinyl", "title", Latin(other) ? "en" : "ja");
-        if (level == VinylSearchLevel.Extended)
-            return list;
-
-        Add($"{both} vinyl mockup", "basic");
-        Add($"{both} vinyl unboxing", "basic");
-        Add($"{both} vinyl side A", "basic");
-        Add($"{both} vinyl side B", "basic");
-        Add($"{both} vinyl record label", "label-photo");
-        // Other languages (section 4.4): Spanish always; Japanese for a soundtrack or an original title in Japanese.
-        Add($"{both} disco de vinilo", "language", "es");
-        Add($"{title} vinilo LP", "language", "es");
-        var japanese = metadata.Get(VinylMetadata.Title).FirstOrDefault(text => Regex.IsMatch(text, @"[\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}]"))
-            ?? (Regex.IsMatch(title, @"[\p{IsHiragana}\p{IsKatakana}\p{IsCJKUnifiedIdeographs}]") ? title : null);
-        if (japanese is not null || game.Length > 0)
-        {
-            string name = japanese ?? (game.Length > 0 ? game : title);
-            Add($"{name} レコード", "language", "ja");
-            Add($"{name} アナログレコード", "language", "ja");
-            Add($"{name} LP盤", "language", "ja");
-            Add($"{name} サウンドトラック レコード", "language", "ja");
-        }
-        return list;
-    }
-
-    /// <summary>The query for one shop: the best words for it plus «site:» (the results are filtered by the site anyway).</summary>
-    public static string ForSite(VinylAlbum album, string domain, int variant = 0)
-    {
-        string game = album.Soundtrack || album.GameTitle is not null ? album.Game : "";
-        string words = variant == 0
-            ? game.Length > 0 ? $"{game} vinyl" : $"{album.SearchArtist} {album.Title} vinyl"
-            : $"{album.Title} vinyl record";
-        return Regex.Replace($"{words} site:{domain}", @"\s+", " ").Trim();
-    }
-
     /// <summary>How much of the album's title (or game) a web text names, from 0 to 100.</summary>
     public static int Relevance(VinylAlbum album, string text)
     {

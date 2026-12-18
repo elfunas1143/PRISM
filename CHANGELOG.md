@@ -26,29 +26,23 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - La pestaña «Arte del vinilo» busca fotos del disco en muchas más fuentes:
   - Más ediciones de Discogs (antes solo tres).
   - Todas las fotos de MusicBrainz y Cover Art Archive, no solo las marcadas como disco.
-  - Tiendas de videojuegos y bandas sonoras (iam8bit, Mondo, Fangamer, Laced Records, Materia, Black Screen Records, Data Discs, Ship to Shore, Limited Run Games).
-  - Bandcamp, VGMdb y tiendas de música (Light in the Attic, Vinyl Me, Please, Rough Trade, Turntable Lab).
-  - Las tiendas oficiales del artista y del sello, y búsqueda general con Brave Search.
 - Ya no hace falta que la foto muestre el disco solo: PRISM encuentra el vinilo en fotos de producto o promocionales, aunque esté junto a la funda, sobre una mesa o inclinado. Lo recorta, lo endereza y le quita el fondo.
 - Si una foto tiene varios discos, cada uno aparece por separado.
 - Los CD, DVD, Blu-ray y las etiquetas sueltas ya no aparecen como vinilos.
 - Cada disco muestra su confianza, el proveedor, la edición y la resolución. Puedes compararlo con la foto original, abrir la página de donde viene o volver a procesarlo antes de usarlo.
-- Los resultados aparecen conforme se encuentran y la búsqueda se puede cancelar. «Búsqueda ampliada» y «Búsqueda profunda» buscan en más ediciones, tiendas e idiomas.
+- Los resultados aparecen conforme se encuentran y la búsqueda se puede cancelar. «Búsqueda ampliada» y «Búsqueda profunda» buscan en más ediciones.
 - «Completar el álbum» solo pone un disco cuando está muy seguro de que es un vinilo del álbum, y nunca cambia uno que hayas elegido tú.
-- En Ajustes › Proveedores de imágenes, la nueva sección «Búsqueda de vinilos» permite:
-  - Activar, desactivar y ordenar cada fuente (también arrastrándola).
-  - Ver si cada fuente funcionó en la última búsqueda.
-  - Poner límites a las consultas de Brave Search por álbum y al mes.
-  - Añadir tiendas propias.
-- La clave de Brave Search se pone y se comprueba en la lista de proveedores. Sin ella, Discogs y MusicBrainz siguen funcionando.
-- Bing Imágenes empieza desactivado en la búsqueda de vinilos: lee la página de resultados de Bing, algo que sus condiciones no permiten. Puedes volver a activarlo en Ajustes; en el resto de imágenes no cambia nada.
+- Bing Imágenes empieza desactivado en la búsqueda de vinilos: lee la página de resultados de Bing, algo que sus condiciones no permiten. Puedes activarlo en Ajustes › Proveedores de imágenes › Vinilo; en el resto de imágenes no cambia nada.
 
 ### Ajustes
-- «Proveedores de imágenes» se abre ahora a pantalla completa, con el mismo diseño que Ajustes:
-  - Secciones a la izquierda: Proveedores, LaunchBox, Arte musical, Búsqueda de vinilos y No integrados.
-  - Opciones a la derecha, cada una con su icono, descripción y valor.
-- En Proveedores, Confirmar activa o desactiva un proveedor y las flechas lo suben o bajan. La tarjeta de la derecha muestra qué ofrece el proveedor y su estado, el botón «Comprobar la conexión» y tu clave.
+- «Proveedores de imágenes» se abre ahora a pantalla completa, con el mismo diseño que Ajustes. Los proveedores están separados en dos:
+  - **Juegos:** un solo orden para todas las imágenes de los juegos, y la base de LaunchBox.
+  - **Álbumes:** Portada, Contraportada y Vinilo, cada una con su propio orden. En Vinilo están también las opciones de la búsqueda del disco: el nivel con el que empieza, si se amplía sola y si muestra los discos de formato incierto.
+- Confirmar activa o desactiva un proveedor y las flechas lo suben o bajan; en Vinilo también se puede arrastrar. Cada orden se puede restablecer.
+- La tarjeta de la derecha muestra qué ofrece el proveedor y su estado, el botón «Comprobar la conexión» y tu clave.
 - Los cambios se guardan al momento, como en el resto de Ajustes; ya no hay botón «Guardar». Atrás vuelve a Ajustes.
+- Fanart.tv deja de ser un proveedor de portadas de álbumes. Si habías guardado su clave, sigue cifrada en tu equipo pero ya no se usa.
+- Se quita la lista de servicios que no se pudieron integrar.
 
 ### Música
 - Las portadas de los álbumes en el mueble de vinilos del Librero y en la inspección de vinilos se ven nítidas: antes se mostraba una copia reducida y pixelada.

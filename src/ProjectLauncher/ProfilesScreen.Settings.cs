@@ -572,7 +572,7 @@ public partial class ProfilesScreen
                             SettingsChanged(view, "ResourcesPcFormat");
                         }),
                     new("ResourcesProviders", "download", T("Proveedores de imágenes", "Image providers"), null,
-                        T("Orden, claves, LaunchBox, arte musical y búsqueda de vinilos", "Order, keys, LaunchBox, album art and record search"), SettingsStep.Screen,
+                        T("Orden y claves de los proveedores de juegos y de álbumes", "Order and keys of the game and album providers"), SettingsStep.Screen,
                         _ => ShowProviderSettings())
                 ]),
             new("SettingsStorage", "storage", T("Almacenamiento y descargas", "Storage and downloads"),

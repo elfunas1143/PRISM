@@ -220,12 +220,12 @@ public sealed class MusicArtworkTests : IDisposable
         {
             using var client = new HttpClient(new Routes(request => request.RequestUri!.Host == "musicbrainz.org"
                 ? Json($$$"""{"release-groups":[{"id":"{{{Group}}}","score":100,"title":"Album"}]}""")
-                : request.RequestUri.Host == "webservice.fanart.tv" ? (HttpStatusCode.Unauthorized, new StringContent("""{"error":"invalid key"}"""))
+                : request.RequestUri.Host == "api.discogs.com" ? (HttpStatusCode.Unauthorized, new StringContent("""{"message":"You must authenticate to access this resource."}"""))
                 : Json("""{"releases":[]}""")));
-            var providers = new[] { ArtworkProviders.Find("discogs")!, ArtworkProviders.Find("fanarttv")! };
+            var providers = new[] { ArtworkProviders.Find("discogs")! };
             var none = await ArtworkProviders.SearchAsync(client, providers, new ArtworkQuery("Album"), ArtworkRequest.ForAlbum(MusicArt.Cover), _ => null);
             Assert.All(none.Outcomes, outcome => Assert.Equal(ProviderOutcomeKind.NeedsCredential, outcome.Kind));
-            var wrong = await ArtworkProviders.SearchAsync(client, [providers[1]], new ArtworkQuery("Album"), ArtworkRequest.ForAlbum(MusicArt.Cover), _ => "secret-key-123");
+            var wrong = await ArtworkProviders.SearchAsync(client, [providers[0]], new ArtworkQuery("Album"), ArtworkRequest.ForAlbum(MusicArt.Cover), _ => "secret-key-123");
             Assert.Equal(ProviderOutcomeKind.Rejected, Assert.Single(wrong.Outcomes).Kind);
             Assert.NotEmpty(log);
             Assert.DoesNotContain(log, line => line.Contains("secret-key-123", StringComparison.Ordinal) || line.Contains("http", StringComparison.OrdinalIgnoreCase));
@@ -252,7 +252,7 @@ public sealed class MusicArtworkTests : IDisposable
     }
 
     [Fact]
-    public async Task TheAudioDbOffersFrontAndBackButNeverItsCdArtAndFanartNeverItsCdArt()
+    public async Task TheAudioDbOffersFrontAndBackButNeverItsCdArt()
     {
         using var client = new HttpClient(new Routes(request => request.RequestUri!.Host switch
         {
@@ -263,7 +263,6 @@ public sealed class MusicArtworkTests : IDisposable
 """),
             "musicbrainz.org" when request.RequestUri.AbsolutePath == "/ws/2/release-group/" => Json($$$"""{"release-groups":[{"id":"{{{Group}}}","score":100,"title":"Album","artist-credit":[{"name":"Band"}]}]}"""),
             "musicbrainz.org" => Json("""{"releases":[]}"""),
-            "webservice.fanart.tv" => Json($$$$"""{"albums":{"{{{{Group}}}}":{"albumcover":[{"url":"https://assets.fanart.tv/fanart/music/x/albumcover/a.jpg"}],"cdart":[{"url":"https://assets.fanart.tv/fanart/music/x/cdart/c.png"}]}}}"""),
             _ => (HttpStatusCode.NotFound, new StringContent(""))
         }));
         var query = new ArtworkQuery("Album", Artist: "Band");
@@ -274,11 +273,6 @@ public sealed class MusicArtworkTests : IDisposable
         Assert.Equal("https://r2.theaudiodb.com/a/front.jpg/preview", front.Candidates[0].Thumbnail.AbsoluteUri);
         var back = await ArtworkProviders.SearchAsync(client, [audioDb], query, ArtworkRequest.ForAlbum(MusicArt.Back), _ => null);
         Assert.Equal("https://r2.theaudiodb.com/a/back.jpg", Assert.Single(back.Candidates).Image.AbsoluteUri);
-
-        var fanart = await ArtworkProviders.SearchAsync(client, [ArtworkProviders.Find("fanarttv")!], query, ArtworkRequest.ForAlbum(MusicArt.Cover), _ => "key");
-        var cover = Assert.Single(fanart.Candidates);
-        Assert.Equal("https://assets.fanart.tv/preview/music/x/albumcover/a.jpg", cover.Thumbnail.AbsoluteUri);
-        Assert.False(ArtworkProviders.Find("fanarttv")!.Supports(ArtworkRequest.ForAlbum(MusicArt.Vinyl)));
     }
 
     [Fact]
@@ -420,9 +414,9 @@ public sealed class MusicArtworkTests : IDisposable
     public void EachPartHasItsOwnProviderOrderThatCanBeChanged()
     {
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "order.sqlite"));
-        Assert.Equal(["discogs", "musicbrainz", "itunes", "fanarttv", "theaudiodb", "deezer", "bing"], database.Providers.MusicOrder(MusicArt.Cover).Select(item => item.Id));
+        Assert.Equal(["discogs", "musicbrainz", "itunes", "theaudiodb", "deezer", "bing"], database.Providers.MusicOrder(MusicArt.Cover).Select(item => item.Id));
         Assert.Equal(["discogs", "musicbrainz", "theaudiodb", "bing"], database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
-        Assert.Equal(["discogs", "musicbrainz", "brave", "bing"], database.Providers.MusicOrder(MusicArt.Vinyl).Select(item => item.Id));
+        Assert.Equal(["discogs", "musicbrainz", "bing"], database.Providers.MusicOrder(MusicArt.Vinyl).Select(item => item.Id));
         database.Providers.SaveMusicOrder(MusicArt.Back, ["theaudiodb", "musicbrainz"]);
         Assert.Equal(["theaudiodb", "musicbrainz", "discogs", "bing"], database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
         // A provider that does not offer the part cannot be put in its order.
@@ -541,7 +535,6 @@ public sealed class MusicArtworkLiveTests(ITestOutputHelper output)
 
     [Theory]
     [InlineData("discogs")]
-    [InlineData("fanarttv")]
     public async Task WrongKeysAreRefused(string provider) =>
         Assert.Equal(ProviderOutcomeKind.Rejected, (await Search(provider, "Abbey Road", "The Beatles", MusicArt.Cover, "wrong-key-0000")).Outcomes[0].Kind);
 }

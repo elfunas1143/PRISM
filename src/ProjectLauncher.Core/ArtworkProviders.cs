@@ -117,8 +117,8 @@ public sealed class MusicReply(bool albumFound, IEnumerable<ArtworkCandidate> im
 }
 public sealed record ArtworkSearchResult(IReadOnlyList<ArtworkCandidate> Candidates, IReadOnlyList<ProviderOutcome> Outcomes);
 
-/// <summary>A provider the R7 evaluation looked at, with its decision and why (shown in the provider settings).</summary>
-public enum ProviderDecision { Integrated, IntegratedWithCredential, Blocked, Discarded }
+/// <summary>What an integrated provider offers and how it is reached (shown in the provider settings).</summary>
+public enum ProviderDecision { Integrated, IntegratedWithCredential }
 public sealed record ProviderEvaluation(string Id, string Name, ProviderDecision Decision, string Spanish, string English, Uri Site);
 
 public static class ArtworkProviders
@@ -132,8 +132,7 @@ public static class ArtworkProviders
     /// <summary>The integrated providers, in their default priority.</summary>
     public static IReadOnlyList<IArtworkProvider> All { get; } =
         [new LaunchBoxProvider(), new SteamGridDbProvider(), new CommonsProvider(), new MusicBrainzProvider(), new DiscogsProvider(),
-            new ITunesProvider(), new FanartTvProvider(), new TheAudioDbProvider(), new DeezerProvider(), new BraveImagesProvider(),
-            new BingImagesProvider(), new InternetArchiveManualProvider()];
+            new ITunesProvider(), new TheAudioDbProvider(), new DeezerProvider(), new BingImagesProvider(), new InternetArchiveManualProvider()];
 
     public static IArtworkProvider? Find(string id) => All.FirstOrDefault(provider => provider.Id == id);
 
@@ -145,17 +144,9 @@ public static class ArtworkProviders
             "No search API: its public database (Metadata.zip, about 110 MB, updated daily) is downloaded and searched on your computer, as other programs do. Images come from images.launchbox-app.com.",
             new Uri("https://gamesdb.launchbox-app.com")),
         new("bing", "Bing Imágenes", ProviderDecision.Integrated,
-            "Búsqueda web automática con el título, la plataforma y la parte buscada. No usa una API: lee la página pública de resultados, contra las condiciones de Bing (su API oficial se retiró el 11 de agosto de 2025), por decisión expresa del usuario para su uso personal (D-R7-07); si Bing bloquea la búsqueda, se detiene sin reintentar. En la búsqueda de vinilos queda desactivado por defecto y lo sustituye Brave Search; puedes volver a activarlo allí.",
-            "Automatic web search with the title, platform and part. It uses no API: it reads the public results page, against Bing's terms (its official API was retired on 11 August 2025), by the user's express decision for personal use (D-R7-07); if Bing blocks the search, it stops without retrying. In the record search it is off by default and Brave Search replaces it; you can turn it back on there.",
+            "Búsqueda web automática con el título, la plataforma y la parte buscada. No usa una API: lee la página pública de resultados, contra las condiciones de Bing (su API oficial se retiró el 11 de agosto de 2025), por decisión expresa del usuario para su uso personal (D-R7-07); si Bing bloquea la búsqueda, se detiene sin reintentar. En la búsqueda del vinilo queda desactivado por defecto; puedes activarlo en el orden del vinilo.",
+            "Automatic web search with the title, platform and part. It uses no API: it reads the public results page, against Bing's terms (its official API was retired on 11 August 2025), by the user's express decision for personal use (D-R7-07); if Bing blocks the search, it stops without retrying. In the record search it is off by default; you can turn it on in the record's order.",
             new Uri("https://www.bing.com/images")),
-        new("brave", "Brave Search", ProviderDecision.IntegratedWithCredential,
-            "API oficial de búsqueda de imágenes con tu clave personal (api-dashboard.search.brave.com). Solo para el vinilo: búsqueda general y búsquedas limitadas a tiendas especializadas. Respeta los límites de consultas por álbum y al mes que configures; sus resultados no se guardan en disco (sus condiciones solo permiten un almacenamiento temporal).",
-            "Official image search API with your personal key (api-dashboard.search.brave.com). For the record only: a general search and searches limited to specialised shops. It keeps the per-album and monthly limits you set; its results are not written to disk (its terms only allow transient storage).",
-            new Uri("https://brave.com/search/api/")),
-        new("google", "Google Imágenes", ProviderDecision.Blocked,
-            "Su API de búsqueda está cerrada a clientes nuevos y se apaga el 1 de enero de 2027, y la web solo responde a navegadores con JavaScript. Sustituida por Bing (decisión del usuario).",
-            "Its search API is closed to new customers and shuts down on 1 January 2027, and the site only answers browsers with JavaScript. Replaced by Bing (the user's decision).",
-            new Uri("https://images.google.com")),
         new("archive", "Internet Archive", ProviderDecision.Integrated,
             "Manuales de juegos escaneados en PDF, de sus colecciones de manuales (consolas, PC y Xbox). API pública sin clave; el manual elegido se descarga entero (hasta 200 MB).",
             "Scanned game manuals as PDF, from its manual collections (consoles, PC and Xbox). Public API without a key; the chosen manual is downloaded whole (up to 200 MB).",
@@ -179,10 +170,6 @@ public static class ArtworkProviders
             "API pública sin clave (unas 20 consultas por minuto). Portadas de las ediciones digitales.",
             "Public API without a key (about 20 requests a minute). Fronts of the digital editions.",
             new Uri("https://performance-partners.apple.com/search-api")),
-        new("fanarttv", "Fanart.tv", ProviderDecision.IntegratedWithCredential,
-            "Necesita tu clave de API personal (cuenta de Fanart.tv → API). Usa el álbum que identifica MusicBrainz. Solo portadas: su «cdart» es el disco CD y no se usa.",
-            "Needs your personal API key (Fanart.tv account → API). Uses the album MusicBrainz identifies. Fronts only: its «cdart» is the CD and is not used.",
-            new Uri("https://fanart.tv/api-docs/")),
         new("theaudiodb", "TheAudioDB", ProviderDecision.Integrated,
             "API con la clave gratuita pública (30 consultas por minuto). Portada y contraportada; su «CDart» y sus cajas 3D no se usan.",
             "API with the free public key (30 requests a minute). Front and back; its «CDart» and 3D cases are not used.",
@@ -190,27 +177,7 @@ public static class ArtworkProviders
         new("deezer", "Deezer", ProviderDecision.Integrated,
             "API pública sin clave (50 consultas cada 5 segundos). Portadas digitales de 1000 × 1000.",
             "Public API without a key (50 requests every 5 seconds). Digital fronts of 1000 × 1000.",
-            new Uri("https://developers.deezer.com/api")),
-        new("vgmdb", "VGMdb", ProviderDecision.Blocked,
-            "Sin API oficial; la web exige un desafío de navegador de Cloudflare a todo cliente automático (comprobado el 2026-12-13, incluso robots.txt) y la réplica no oficial vgmdb.info no responde. No se salta esa protección. Puedes importar sus imágenes como archivo local.",
-            "No official API; the site puts every automated client through a Cloudflare browser challenge (checked on 2026-12-13, even robots.txt) and the unofficial mirror vgmdb.info does not answer. That protection is not bypassed. You can import its images as a local file.",
-            new Uri("https://vgmdb.net")),
-        new("spotify", "Spotify", ProviderDecision.Blocked,
-            "Exige Client ID y Client Secret de una app propia, y su política de desarrolladores solo permite mostrar las portadas junto al contenido de Spotify y sin recortarlas ni modificarlas; usarlas como textura de una funda propia lo incumple.",
-            "Needs the Client ID and Client Secret of your own app, and its developer policy only allows showing covers alongside Spotify content and without cropping or changing them; using them as the texture of a sleeve breaks it.",
-            new Uri("https://developer.spotify.com/documentation/web-api")),
-        new("bandcamp", "Bandcamp", ProviderDecision.Blocked,
-            "Sin API pública de búsqueda (su API es solo para sellos aprobados) y su robots.txt prohíbe /search y /api a los clientes automáticos. Puedes importar sus portadas como archivo local.",
-            "No public search API (its API is only for approved labels) and its robots.txt forbids /search and /api to automated clients. You can import its covers as a local file.",
-            new Uri("https://bandcamp.com")),
-        new("screenscraper", "ScreenScraper", ProviderDecision.Blocked,
-            "La API exige credenciales de desarrollador del programa (devid y devpassword), que concede ScreenScraper; sin ellas responde 403. No se integra hasta tenerlas.",
-            "The API needs the program's developer credentials (devid and devpassword), granted by ScreenScraper; without them it answers 403. Not integrated until they exist.",
-            new Uri("https://www.screenscraper.fr")),
-        new("thecoverproject", "The Cover Project", ProviderDecision.Discarded,
-            "Sin API; la web exige un desafío de navegador (Cloudflare) a los clientes automáticos. No se salta esa protección; el usuario decidió dejarlo descartado (2026-12-10).",
-            "No API; the site puts automated clients through a browser challenge (Cloudflare). That protection is not bypassed; the user chose to leave it out (2026-12-10).",
-            new Uri("https://www.thecoverproject.net"))
+            new Uri("https://developers.deezer.com/api"))
     ];
 
     /// <summary>

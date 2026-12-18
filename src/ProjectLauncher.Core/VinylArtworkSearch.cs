@@ -47,17 +47,16 @@ public sealed record VinylSearchReport
     public int TotalRequests => Requests.Values.Sum();
 }
 
-/// <summary>What the search needs from the launcher: the network, the keys, a decoder and where to count paid requests.</summary>
-public sealed record VinylSearchServices(HttpClient Api, HttpClient Web, Func<string, string?> Credential, Func<byte[], string, RgbaImage?> Decode,
-    IVinylUsage Usage)
+/// <summary>What the search needs from the launcher: the network, the keys and a decoder.</summary>
+public sealed record VinylSearchServices(HttpClient Api, HttpClient Web, Func<string, string?> Credential, Func<byte[], string, RgbaImage?> Decode)
 {
     /// <summary>Overrides the downloads (tests).</summary>
     public Func<VinylImageRef, CancellationToken, Task<(byte[] Bytes, string Extension)>>? Download { get; init; }
 }
 
 /// <summary>
-/// The record search (sections 3 to 8): every enabled source in the user's order, from the exact editions (Discogs,
-/// MusicBrainz) to the shops and the general web search, deeper at each level and only while not enough records were
+/// The record search: every enabled source in the user's order (the editions of Discogs and MusicBrainz, and Bing when
+/// the user turns it on), deeper at each level and only while not enough records were
 /// found. Every image goes through the detection; each record found is handed over as soon as it is ready. One
 /// source's failure never stops the others. Downloads and analyses run in the background with limits, and everything
 /// stops when the search is cancelled.
@@ -79,7 +78,6 @@ public sealed class VinylArtworkSearch
     private int _processingRuns;
     private int _images, _downloaded, _duplicates, _withoutDisc, _discs, _rejected, _uncertain;
     private long _peak;
-    private int _braveUsed;
     private CancellationToken _token;
 
     /// <summary>Each record found, from a background thread, as soon as it is ready.</summary>
@@ -154,11 +152,9 @@ public sealed class VinylArtworkSearch
 
     private void Fail(string source, Exception error)
     {
-        var kind = error is BraveQuotaException ? ProviderOutcomeKind.Throttled : ArtworkProviders.Classify(error);
+        var kind = ArtworkProviders.Classify(error);
         string text = error switch
         {
-            BraveQuotaException => "quota",
-            BraveRejectedException rejected => "rejected " + rejected.Code,
             HttpRequestException { StatusCode: { } status } => $"HTTP {(int)status}",
             _ => kind.ToString()
         };
@@ -172,7 +168,6 @@ public sealed class VinylArtworkSearch
 
     private async Task Pass(VinylAlbum album, VinylMetadata metadata, VinylSearchLevel level, CancellationToken cancellation)
     {
-        int braveBudget = _settings.BraveBudget(level);
         foreach (var setting in _settings.Ordered().Where(item => item.Enabled))
         {
             cancellation.ThrowIfCancellationRequested();
@@ -190,20 +185,6 @@ public sealed class VinylArtworkSearch
                     case VinylSourceGroup.MusicBrainz:
                         await MusicBrainzPass(album, metadata, level, cancellation).ConfigureAwait(false);
                         break;
-                    case VinylSourceGroup.GameStores or VinylSourceGroup.Databases or VinylSourceGroup.MusicStores:
-                        if (Wanted(source, album, level))
-                            foreach (string domain in source.Domains)
-                                await SitePass(source, domain, album, braveBudget, cancellation).ConfigureAwait(false);
-                        break;
-                    case VinylSourceGroup.OfficialStores:
-                        if (level != VinylSearchLevel.Quick)
-                            foreach (string domain in metadata.Get(VinylMetadata.OfficialDomain).Concat(_settings.CustomDomains)
-                                .Distinct(StringComparer.OrdinalIgnoreCase).Take(level == VinylSearchLevel.Deep ? 8 : 3))
-                                await SitePass(source, domain, album, braveBudget, cancellation).ConfigureAwait(false);
-                        break;
-                    case VinylSourceGroup.WebSearch:
-                        await WebPass(source, album, metadata, level, braveBudget, cancellation).ConfigureAwait(false);
-                        break;
                     case VinylSourceGroup.Unofficial:
                         await BingPass(album, cancellation).ConfigureAwait(false);
                         break;
@@ -218,18 +199,6 @@ public sealed class VinylArtworkSearch
             // The images of this source are looked at before deciding whether the next one is needed.
             await Settle(cancellation).ConfigureAwait(false);
         }
-    }
-
-    /// <summary>Which shops a level asks: game shops for soundtracks first; the others from the extended search on.</summary>
-    private static bool Wanted(VinylSource source, VinylAlbum album, VinylSearchLevel level)
-    {
-        bool game = album.Soundtrack || album.GameTitle is not null;
-        return level switch
-        {
-            VinylSearchLevel.Deep => true,
-            VinylSearchLevel.Extended => game || source.Group != VinylSourceGroup.GameStores,
-            _ => game && source.Group == VinylSourceGroup.GameStores
-        } && (source.Id != "vgmdb" || game);
     }
 
     private async Task DiscogsPass(VinylAlbum album, VinylMetadata metadata, VinylSearchLevel level, CancellationToken cancellation)
@@ -274,15 +243,6 @@ public sealed class VinylArtworkSearch
         Report("musicbrainz", "Buscando en MusicBrainz y Cover Art Archive…", "Searching MusicBrainz and the Cover Art Archive…");
         var releases = await MusicBrainzVinyl.ReleasesAsync(_services.Api, album, metadata, () => Count("musicbrainz"), cancellation).ConfigureAwait(false);
         int limit = level switch { VinylSearchLevel.Deep => 16, VinylSearchLevel.Extended => 8, _ => 4 };
-        // The catalogue numbers and official sites of the first editions feed the other searches.
-        foreach (var release in releases.Where(item => item.Format == MusicFormat.Vinyl).Take(level == VinylSearchLevel.Quick ? 1 : 2))
-        {
-            try { await MusicBrainzVinyl.DetailsAsync(_services.Api, release, metadata, () => Count("musicbrainz"), cancellation).ConfigureAwait(false); }
-            catch (Exception error) when (!cancellation.IsCancellationRequested && error is HttpRequestException or JsonException or MetadataThrottledException or OperationCanceledException)
-            {
-                Fail("musicbrainz", error);
-            }
-        }
         foreach (var release in releases.Take(limit))
         {
             cancellation.ThrowIfCancellationRequested();
@@ -301,92 +261,6 @@ public sealed class VinylArtworkSearch
         }
     }
 
-    /// <summary>A Brave request within the album's and the month's budget; null when the budget or the key is missing.</summary>
-    private async Task<IReadOnlyList<BraveImage>?> Brave(string terms, int budget, CancellationToken cancellation)
-    {
-        if (_services.Credential("brave") is not { Length: > 0 } key)
-        {
-            _errors["brave"] = "needs-credential";
-            return null;
-        }
-        if (_braveUsed >= budget)
-            return null;
-        if (_services.Usage.Used("brave") >= _settings.BraveMonthly)
-        {
-            _errors["brave"] = "monthly-limit";
-            return null;
-        }
-        if (_errors.TryGetValue("brave", out var known) && (known == "quota" || known.StartsWith("rejected", StringComparison.Ordinal)))
-            return null;
-        _braveUsed++;
-        Count("brave");
-        _services.Usage.Count("brave", 1);
-        return await BraveImageSearch.SearchAsync(_services.Api, key, terms, 40, cancellation).ConfigureAwait(false);
-    }
-
-    private async Task SitePass(VinylSource source, string domain, VinylAlbum album, int budget, CancellationToken cancellation)
-    {
-        Report(source.Id, $"Buscando en {domain}…", $"Searching {domain}…");
-        IReadOnlyList<BraveImage>? found;
-        try { found = await Brave(VinylQueries.ForSite(album, domain), budget, cancellation).ConfigureAwait(false); }
-        catch (Exception error) when (!cancellation.IsCancellationRequested && error is HttpRequestException or UnauthorizedAccessException or JsonException or MetadataThrottledException or OperationCanceledException)
-        {
-            Fail("brave", error);
-            return;
-        }
-        if (found is null)
-            return;
-        // Brave may or may not honour «site:»; only the site's own results are kept.
-        var own = found.Where(item => VinylDomains.Within(item.Page, domain) || item.Source.EndsWith(domain, StringComparison.OrdinalIgnoreCase))
-            .Where(item => VinylQueries.Relevance(album, item.Title + " " + item.Page.AbsolutePath.Replace('-', ' ')) >= 50).ToArray();
-        foreach (var item in own.Take(12))
-            EnqueueWeb(source, item, album);
-        // The product pages publish their gallery for sharing (Open Graph, JSON-LD): read when the site allows it.
-        if (!source.ReadsPages)
-            return;
-        foreach (var page in own.Select(item => item.Page).Distinct().Take(3))
-        {
-            cancellation.ThrowIfCancellationRequested();
-            try
-            {
-                if (!await RobotsRules.AllowsAsync(_services.Web, page, cancellation).ConfigureAwait(false))
-                    continue;
-                Count("pages");
-                if (await PublicWeb.PageAsync(_services.Web, page, cancellation).ConfigureAwait(false) is not { } html)
-                    continue;
-                foreach (var image in PageImages.Read(html, page).Take(8))
-                    EnqueueWeb(source, new BraveImage(album.Title, page, domain, image, image, 0, 0, ""), album);
-            }
-            catch (Exception error) when (!cancellation.IsCancellationRequested && error is HttpRequestException or IOException or OperationCanceledException)
-            {
-                Diagnostics?.Invoke($"Vinyl search: a product page of {source.Id} could not be read ({error.GetType().Name}).");
-            }
-        }
-    }
-
-    private async Task WebPass(VinylSource source, VinylAlbum album, VinylMetadata metadata, VinylSearchLevel level, int budget, CancellationToken cancellation)
-    {
-        foreach (var query in VinylQueries.Build(album, metadata, level))
-        {
-            cancellation.ThrowIfCancellationRequested();
-            if (Enough(level))
-                return;
-            Report("brave", $"Buscando en la web: «{query.Text}»…", $"Searching the web: “{query.Text}”…");
-            IReadOnlyList<BraveImage>? found;
-            try { found = await Brave(query.Text, budget, cancellation).ConfigureAwait(false); }
-            catch (Exception error) when (!cancellation.IsCancellationRequested && error is HttpRequestException or UnauthorizedAccessException or JsonException or MetadataThrottledException or OperationCanceledException)
-            {
-                Fail("brave", error);
-                return;
-            }
-            if (found is null)
-                return;
-            foreach (var item in found.Where(item => VinylQueries.Relevance(album, item.Title + " " + item.Page.AbsolutePath.Replace('-', ' ')) >= 50).Take(15))
-                EnqueueWeb(source, item, album);
-            await Settle(cancellation).ConfigureAwait(false);
-        }
-    }
-
     private async Task BingPass(VinylAlbum album, CancellationToken cancellation)
     {
         if (ArtworkProviders.Find("bing") is not { } bing)
@@ -395,10 +269,10 @@ public sealed class VinylArtworkSearch
         Count("bing");
         var found = await bing.SearchAsync(_services.Api, album.Query, ArtworkRequest.ForAlbum(MusicArt.Vinyl), null, cancellation).ConfigureAwait(false);
         foreach (var item in found.Take(20))
-            EnqueueWeb(VinylSources.Find("bing")!, new BraveImage(item.Title, item.Page ?? item.Image, item.Region, item.Thumbnail, item.Image, 0, 0, ""), album);
+            EnqueueWeb(VinylSources.Find("bing")!, new WebImage(item.Title, item.Page ?? item.Image, item.Region, item.Thumbnail, item.Image), album);
     }
 
-    private void EnqueueWeb(VinylSource source, BraveImage item, VinylAlbum album)
+    private void EnqueueWeb(VinylSource source, WebImage item, VinylAlbum album)
     {
         var original = item.Original ?? item.Thumbnail;
         if (original is null || !PublicWeb.Allowed(original))
@@ -406,7 +280,7 @@ public sealed class VinylArtworkSearch
         // A thumbnail is only the last resort when there is no original.
         var thumbnail = item.Thumbnail is { } thumb && PublicWeb.Allowed(thumb) ? thumb : original;
         int match = VinylQueries.Relevance(album, item.Title + " " + item.Page.AbsolutePath.Replace('-', ' '));
-        var candidate = new ArtworkCandidate(source.Id, item.Title.Length > 0 ? item.Title : item.Source, thumbnail, original, item.Width, item.Height,
+        var candidate = new ArtworkCandidate(source.Id, item.Title.Length > 0 ? item.Title : item.Source, thumbnail, original, 0, 0,
             "Web: derechos de sus titulares · rights of their owners", item.Page)
         { Variant = ArtworkVariant.Web, Region = item.Source, Review = true, Match = match };
         Enqueue(new VinylImageRef(source.Id, source.Name, candidate, new DiscHints(MusicFormat.Unknown, item.Title + " " + item.Page.AbsolutePath, match), Web: true)
@@ -593,7 +467,7 @@ internal static class AnalysisCache
 /// What is kept of an applied record (section 5.9): the processed texture goes into the album like any image; next to
 /// it, in «music-art/vinyl/&lt;album&gt;», a description (provider, page, edition, date, sizes, transformations,
 /// confidence, whether the user chose it) and the original photo only when its provider allows keeping it (the Cover
-/// Art Archive). Web search results are never kept (Brave's terms allow only transient storage).
+/// Art Archive). Web search results are never kept (their sites' terms do not allow keeping them).
 /// </summary>
 public static class VinylArchive
 {

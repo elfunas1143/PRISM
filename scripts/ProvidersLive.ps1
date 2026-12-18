@@ -1,6 +1,6 @@
 ﻿# R7: verificación real de los proveedores de recursos (requiere conexión). No forma parte de Test.ps1.
 # Busca y descarga de verdad en los proveedores sin clave (MusicBrainz, Cover Art Archive, Wikimedia Commons) y
-# comprueba que los que necesitan credenciales (SteamGridDB, Discogs, ScreenScraper) las piden.
+# comprueba que los que necesitan credenciales (SteamGridDB, Discogs) las piden.
 # R14: -Filter limita la verificación (por ejemplo -Filter ResourceQueueLiveTests: una descarga real pequeña con cancelación y reintento).
 param([string]$Filter)
 . "$PSScriptRoot/Common.ps1"

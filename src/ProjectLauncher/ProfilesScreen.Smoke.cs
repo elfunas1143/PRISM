@@ -7901,23 +7901,22 @@ public partial class ProfilesScreen
                 await Focus(name);
                 await Until(() => _providersView!.Section == name, $"the providers screen shows the section {name}");
             }
+            string Names(Node parent, string prefix) => string.Join(",", parent.GetChildren().OfType<HBoxContainer>().Select(row => row.Name.ToString())
+                .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)).Select(name => name[prefix.Length..]));
             Require(_providersView!.Sections.GetChildren().OfType<UniversalRow>().Select(row => row.Name.ToString())
-                .SequenceEqual(["ProvidersOrder", "ProvidersLaunchBox", "ProvidersMusic", "ProvidersVinyl", "ProvidersBlocked"]), "the providers screen lists its five sections");
+                .SequenceEqual(["ProvidersGames", "ProvidersCover", "ProvidersBack", "ProvidersVinyl"]) && Has("ProvidersCoverGroup"),
+                "the providers screen has the games and the album's front, back and record");
+
+            // Games: one order for every image.
             await Tap(JoyButton.DpadRight);
-            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProviderEnabledlaunchbox", "right enters the providers, on the first one");
-            var rows = _providersView.Content.GetChildren().OfType<HBoxContainer>().Select(row => row.Name.ToString()).ToArray();
-            Require(rows.SequenceEqual(_database.Providers.Order().Select(item => "Provider" + item.Provider.Id)), $"every provider has its row in order ({string.Join(",", rows)})");
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProviderEnabledlaunchbox", "right enters the game providers, on the first one");
+            string games = Names(_providersView.Content, "Provider");
+            Require(games == "launchbox,steamgriddb,commons,bing,archive", $"the games list only the providers of game images, in order ({games})");
             Require(((UniversalRow)Live("ProviderEnabledlaunchbox")).Value == OnOff(true), "each provider shows whether it is on");
             await Focus("ProviderEnabledsteamgriddb");
-            Require(((LineEdit)Live("ProviderKeysteamgriddb")).Secret, "the card of a provider with a key shows the key hidden");
-            await Focus("ProviderEnabledtheaudiodb");
-            Require(((Label)Live("ProviderStatetheaudiodb")).Text.Contains(T("Contraportada", "Back cover")), "the card says which album images a provider offers");
-            await Focus("ProviderEnabledmusicbrainz");
-            Require(Has("ProviderTestmusicbrainz"), "the card can check the connection");
-            await Focus("ProviderEnabledbrave");
-            Require(((LineEdit)Live("ProviderKeybrave")).Secret && Has("ProviderTestbrave"), "Brave Search has its key and its check");
+            Require(((LineEdit)Live("ProviderKeysteamgriddb")).Secret && Has("ProviderTeststeamgriddb"), "the card of a provider with a key shows the key hidden and its check");
             await Tap(JoyButton.DpadRight);
-            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProviderUpbrave", "right goes from a provider to its arrows");
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProviderUpsteamgriddb", "right goes from a provider to its arrows");
             await Tap(JoyButton.DpadLeft);
             await Press("ProviderEnabledbing");
             await Until(() => !_database.Providers.Order().Single(item => item.Provider.Id == "bing").Enabled
@@ -7925,48 +7924,49 @@ public partial class ProfilesScreen
                 "Confirm switches a provider off at once and keeps it selected");
             await Press("ProviderEnabledbing");
             await Until(() => _database.Providers.Order().Single(item => item.Provider.Id == "bing").Enabled, "and on again");
-            await Press("ProviderDownmusicbrainz");
+            await Press("ProviderDownsteamgriddb");
             string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
-            Require(order == "launchbox,steamgriddb,commons,discogs,musicbrainz,itunes,fanarttv,theaudiodb,deezer,brave,bing,archive", $"the providers keep the new order at once ({order})");
+            Require(order == "launchbox,commons,steamgriddb,musicbrainz,discogs,itunes,theaudiodb,deezer,bing,archive", $"the games keep the new order at once ({order})");
+            Require(Has("ProviderLaunchBoxUpdate") && Has("ProviderLaunchBoxInfo"), "the games have the LaunchBox database and its state");
             await Tap((JoyButton)_controls.Back);
-            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProvidersOrder", "Back goes from the rows to their section");
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProvidersGames", "Back goes from the rows to their section");
 
-            await Section("ProvidersLaunchBox");
-            Require(Has("ProviderLaunchBoxUpdate") && Has("ProviderLaunchBoxInfo"), "LaunchBox has its database and its state");
-
-            await Section("ProvidersMusic");
-            Require(((UniversalRow)Live("ProviderMusicPart")).Value == PartName(MusicArt.Cover), "the album art order starts on the front");
-            await Press("ProviderMusicPart");
-            await Until(() => Has("ProviderMusicPart") && ((UniversalRow)Live("ProviderMusicPart")).Value == PartName(MusicArt.Back), "Confirm goes on to the back");
-            var music = Live("ProviderMusicList").GetChildren().OfType<HBoxContainer>().Select(row => row.Name.ToString()).ToArray();
-            Require(music.SequenceEqual(["ProviderMusicdiscogs", "ProviderMusicmusicbrainz", "ProviderMusictheaudiodb", "ProviderMusicbing"]),
-                $"the back's order lists only the providers that offer it; the record has its own search ({string.Join(",", music)})");
-            await Press("ProviderMusicDowndiscogs");
+            // Albums: the front and the back, each with its order.
+            await Section("ProvidersCover");
+            string cover = Names(Live("ProviderMusicList"), "Provider");
+            Require(cover == "discogs,musicbrainz,itunes,theaudiodb,deezer,bing" && Has("ProviderMusicLibrary"), $"the front lists its providers in its order ({cover})");
+            await Focus("ProviderEnabledtheaudiodb");
+            Require(((Label)Live("ProviderStatetheaudiodb")).Text.Contains(T("Contraportada", "Back cover")) && Has("ProviderTesttheaudiodb"),
+                "the card says which album images a provider offers and can check it");
+            await Section("ProvidersBack");
+            string back = Names(Live("ProviderMusicList"), "Provider");
+            Require(back == "discogs,musicbrainz,theaudiodb,bing", $"the back lists only the providers that offer it ({back})");
+            await Press("ProviderDowndiscogs");
             string backOrder = string.Join(",", _database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id));
-            Require(backOrder == "musicbrainz,discogs,theaudiodb,bing" && Has("ProviderMusicLibrary"), $"the back keeps its own order at once ({backOrder})");
+            Require(backOrder == "musicbrainz,discogs,theaudiodb,bing", $"the back keeps its own order at once ({backOrder})");
+            Require(string.Join(",", _database.Providers.MusicOrder(MusicArt.Cover).Select(item => item.Id)) == cover, "and the front keeps its own");
+            await Press("ProviderMusicReset");
+            await Until(() => string.Join(",", _database.Providers.MusicOrder(MusicArt.Back).Select(item => item.Id)) == back, "the back's default order can be restored");
 
+            // The record: its own order and switches, and the options of its search.
             await Section("ProvidersVinyl");
             var vinylRows = FindChildrenIn<VinylSourceRow>(SmokeScreen).Where(row => !row.IsQueuedForDeletion()).Select(row => row.SourceId).ToArray();
-            Require(vinylRows.SequenceEqual(VinylSources.All.Select(source => source.Id))
-                && ((UniversalRow)Live("VinylSourceEnabledbing")).Value == OnOff(false) && ((UniversalRow)Live("VinylSourceEnablediam8bit")).Value == OnOff(true)
-                && Has("VinylBraveMonthly") && ((UniversalRow)Live("VinylLevel")).Value == T("Rápida", "Quick"),
-                $"the record search lists its sources in order with Bing off, its level and Brave's limits ({string.Join(",", vinylRows)})");
+            Require(vinylRows.SequenceEqual(["discogs", "musicbrainz", "bing"]) && ((UniversalRow)Live("VinylSourceEnabledbing")).Value == OnOff(false)
+                && ((UniversalRow)Live("VinylLevel")).Value == T("Rápida", "Quick") && Has("VinylEscalate") && Has("VinylUncertainDefault") && Has("ProviderMusicLibrary"),
+                $"the record lists its providers in order with Bing off, and its search options ({string.Join(",", vinylRows)})");
+            await Focus("VinylSourceEnableddiscogs");
+            Require(((LineEdit)Live("ProviderKeydiscogs")).Secret, "the record's providers have their card with the key");
             await Press("VinylSourceUpmusicbrainz");
-            await Press("VinylSourceEnabledroughtrade");
-            await Until(() => !_database.VinylSearch.Settings().Sources.Single(item => item.Id == "roughtrade").Enabled, "a record source switches off at once");
+            await Press("VinylSourceEnabledbing");
+            await Until(() => _database.VinylSearch.Settings().Sources.Single(item => item.Id == "bing").Enabled, "a record provider switches on at once");
             var vinylSaved = _database.VinylSearch.Settings();
-            Require(vinylSaved.Sources[0].Id == "musicbrainz" && vinylSaved.Sources[1].Id == "discogs", "the record search keeps its new order");
+            Require(vinylSaved.Sources[0].Id == "musicbrainz" && vinylSaved.Sources[1].Id == "discogs", "the record keeps its new order");
+            Require(_database.Providers.Order().Single(item => item.Provider.Id == "bing").Enabled, "the record's switches do not touch the other images");
             await Press("VinylSourcesReset");
             await Until(() => _database.VinylSearch.Settings().Sources[0].Id == "discogs"
-                && _database.VinylSearch.Settings().Sources.Single(item => item.Id == "roughtrade").Enabled, "the default order of the sources can be restored");
-
-            await Section("ProvidersBlocked");
-            Require(new[] { "screenscraper", "google", "thecoverproject", "vgmdb", "spotify", "bandcamp" }.All(id => Has("ProviderBlocked" + id)),
-                "the screen says why the other services are not integrated");
-            await Press("ProviderBlockedvgmdb");
-            Require(Has("ProviderBlockedReason"), "the card explains the reason");
+                && !_database.VinylSearch.Settings().Sources.Single(item => item.Id == "bing").Enabled, "the default order of the record can be restored");
             await Tap((JoyButton)_controls.Back);
-            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProvidersBlocked", "Back returns to the section");
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "ProvidersVinyl", "Back returns to the section");
             _database.VinylSearch.Save(new VinylSearchSettings());
             _database.Providers.Save([]);
             foreach (var art in new[] { MusicArt.Cover, MusicArt.Back, MusicArt.Vinyl })
@@ -8047,7 +8047,7 @@ public partial class ProfilesScreen
             SettingsRows("categories").Single(row => row.Name == "SettingsResources").GrabFocus();
             await Until(() => _settingsView!.Category == "SettingsResources", "Artwork is selected");
             await PressSettingsRow("ResourcesProviders");
-            await Until(() => ProvidersShown && GetViewport().GuiGetFocusOwner()?.Name == "ProvidersOrder", "the image providers open as a full screen on their first section");
+            await Until(() => ProvidersShown && GetViewport().GuiGetFocusOwner()?.Name == "ProvidersGames", "the image providers open as a full screen on their first section");
             await CheckProviderSettings();
             await Tap((JoyButton)_controls.Back);
             await Until(() => SettingsShown && !ProvidersShown && GetViewport().GuiGetFocusOwner()?.Name == "ResourcesProviders",

@@ -174,15 +174,16 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Presentation** (PC games only): choose whether the game shows as a DVD case, a PC big box or a digital booklet. It applies only to that game, whatever the general setting.
   - You can also use a file from your computer or remove the image. A disc without its own label uses disc 1's.
 - **PC games** (universal menu › Settings › Artwork): choose whether PC games without a format of their own show as a DVD case (the default), a PC big box or a digital booklet; each press goes to the next. When the game's data names its edition (big box, DVD, jewel case), that one is used.
-- **Image providers** (universal menu › Settings › Artwork):
-  - **LaunchBox**: press "Download the database" (about 110 MB) to search its fronts, spines, discs and sets on your computer.
-  - Turn on, turn off and order LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs, iTunes, Fanart.tv, TheAudioDB, Deezer and Bing Images (web search with the title and the part being looked for). Each provider says which album images it offers and its state; **Check** runs a real search.
-  - SteamGridDB, Discogs and Fanart.tv only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
+- **Image providers** (universal menu › Settings › Artwork) opens as a full screen with two groups on the left:
+  - **Games**: LaunchBox, SteamGridDB, Wikimedia Commons, Bing Images and Internet Archive (manuals), in one order for every game image. Below, "Download the database" of LaunchBox (about 110 MB) to search its fronts, spines, discs and sets on your computer.
+  - **Albums › Front cover** and **Albums › Back cover**: MusicBrainz/Cover Art Archive, Discogs, iTunes, TheAudioDB, Deezer and Bing, each image with its own order. The edition's format counts before the provider (vinyl, CD, others, digital).
+  - **Albums › Record**: Discogs, MusicBrainz/Cover Art Archive and Bing (off at first), with their own order and switches, and the options of the record search: starting level, widen by itself and show uncertain.
+  - Confirm turns a provider on or off and the arrows move it up or down. The switch in Games, Front cover and Back cover applies to every image the provider offers; the one in Record, only to the record. Each order can be restored.
+  - The card on the right says what the provider offers and its state; **Check the connection** runs a real search.
+  - SteamGridDB and Discogs only work with your own free key; it is stored encrypted for your Windows user and is never included in backups.
     - **Discogs:** sign in at discogs.com › Settings › Developers › «Generate new token» and paste the token.
-    - **Fanart.tv:** create an account at fanart.tv, open your profile › API and copy your «Personal API Key».
     - iTunes, Deezer, TheAudioDB and MusicBrainz/Cover Art Archive need no key.
-  - **Album art order:** pick Front cover, Back cover or Record and order its providers. The edition's format counts before the provider (vinyl, CD, others, digital).
-  - **Complete the library** searches the missing fronts, backs and records of every album, without touching the ones you chose.
+  - **Complete the library** (on the three Albums pages) searches the missing fronts, backs and records of every album, without touching the ones you chose.
   - **Format and shelf**: format, region, edition, number of discs and which shelf shows the game (for example, a PC game among the PlayStation 2 ones). The game still runs the same way.
 - **Read manual:** opens the game's PDF, CBZ or image and remembers the page per profile.
 

@@ -174,15 +174,16 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Presentación** (solo juegos de PC): elige si el juego se muestra como caja de DVD, Big Box de PC o folleto digital. Vale solo para ese juego, sea cual sea el ajuste general.
   - También puedes usar un archivo de tu equipo o quitar la imagen. Un disco sin etiqueta propia usa la del disco 1.
 - **Juegos de PC** (menú universal › Ajustes › Recursos gráficos): elige si los juegos de PC sin formato propio se muestran como caja de DVD (por defecto), Big Box de PC o folleto digital; cada pulsación pasa a la siguiente. Si los datos del juego indican su edición (big box, DVD, caja jewel), se usa esa.
-- **Proveedores de imágenes** (menú universal › Ajustes › Recursos gráficos):
-  - **LaunchBox**: pulsa «Descargar la base» (unos 110 MB) para buscar sus portadas, lomos, discos y conjuntos en tu equipo.
-  - Activa, desactiva y ordena LaunchBox, SteamGridDB, Wikimedia Commons, MusicBrainz/Cover Art Archive, Discogs, iTunes, Fanart.tv, TheAudioDB, Deezer y Bing Imágenes (búsqueda web con el título y la parte buscada). Cada proveedor dice qué imágenes de álbum ofrece y su estado; **Comprobar** hace una búsqueda real.
-  - SteamGridDB, Discogs y Fanart.tv solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
+- **Proveedores de imágenes** (menú universal › Ajustes › Recursos gráficos) se abre a pantalla completa, con dos grupos a la izquierda:
+  - **Juegos**: LaunchBox, SteamGridDB, Wikimedia Commons, Bing Imágenes e Internet Archive (manuales), en un solo orden para todas las imágenes de los juegos. Debajo, «Descargar la base» de LaunchBox (unos 110 MB) para buscar sus portadas, lomos, discos y conjuntos en tu equipo.
+  - **Álbumes › Portada** y **Álbumes › Contraportada**: MusicBrainz/Cover Art Archive, Discogs, iTunes, TheAudioDB, Deezer y Bing, cada imagen con su propio orden. El formato de la edición cuenta antes que el proveedor (vinilo, CD, otros, digital).
+  - **Álbumes › Vinilo**: Discogs, MusicBrainz/Cover Art Archive y Bing (desactivado al principio), con su orden e interruptores propios, y las opciones de la búsqueda del disco: nivel inicial, ampliar sola y mostrar inciertos.
+  - Confirmar activa o desactiva un proveedor y las flechas lo suben o bajan. El interruptor de Juegos, Portada y Contraportada vale para todas las imágenes que ofrece el proveedor; el de Vinilo, solo para el disco. Cada orden se puede restablecer.
+  - La tarjeta de la derecha dice qué ofrece el proveedor y su estado; **Comprobar la conexión** hace una búsqueda real.
+  - SteamGridDB y Discogs solo funcionan si introduces tu propia clave gratuita; se guarda cifrada en tu usuario de Windows y no entra en las copias de seguridad.
     - **Discogs:** inicia sesión en discogs.com › Settings › Developers › «Generate new token» y pega el token.
-    - **Fanart.tv:** crea una cuenta en fanart.tv, abre tu perfil › API y copia tu «Personal API Key».
     - iTunes, Deezer, TheAudioDB y MusicBrainz/Cover Art Archive no necesitan clave.
-  - **Orden del arte musical:** elige Portada, Contraportada o Vinilo y ordena sus proveedores. El formato de la edición cuenta antes que el proveedor (vinilo, CD, otros, digital).
-  - **Completar la biblioteca** busca las portadas, contraportadas y vinilos que falten en todos los álbumes, sin tocar los que elegiste tú.
+  - **Completar la biblioteca** (en las tres páginas de Álbumes) busca las portadas, contraportadas y vinilos que falten en todos los álbumes, sin tocar los que elegiste tú.
   - **Formato y estante**: formato, región, edición, número de discos y en qué estante se muestra el juego (por ejemplo, un juego de PC entre los de PlayStation 2). El juego se sigue ejecutando igual.
 - **Leer manual:** abre el PDF, CBZ o imagen del juego y recuerda la página por perfil.
 

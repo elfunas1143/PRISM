@@ -879,7 +879,8 @@ public sealed class LauncherDatabase
         ALTER TABLE physical_preferences_new RENAME TO physical_preferences;
         """,
         // 2026-12-18: the record search (vinyl photos from catalogues, shops and the web): its settings as JSON, and the
-        // requests made each month to paid services (Brave), to keep the user's budget.
+        // requests made each month to paid services. The shops and the paid service were removed the same day, so the
+        // second table is no longer used (a migration is never rewritten).
         """
         CREATE TABLE vinyl_search_settings (
             id INTEGER PRIMARY KEY CHECK(id = 1),

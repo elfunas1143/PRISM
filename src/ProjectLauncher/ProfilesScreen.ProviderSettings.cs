@@ -2,11 +2,11 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// Settings › Artwork › Image providers (instrucción del usuario, 2026-12-18): a full screen with the layout of Settings
-/// instead of a window. Its sections are on the left (providers, LaunchBox, album art, record search and the ones not
-/// integrated) and their rows on the right, each with its icon, description and value; the providers and the ones not
-/// integrated have a card with the details of the selected one (state, check, personal key). Every change is saved at
-/// once, as in Settings; Back returns to the option of Settings that opened it.
+/// Settings › Artwork › Image providers (instrucción del usuario, 2026-12-18): a full screen with the layout of Settings.
+/// Its sections are on the left: the games, with one order for every image and the LaunchBox database, and the albums,
+/// split into front, back and record, each with its own order (the record with its search options). The rows are on the
+/// right, each with its icon, description and value, and a card with the details of the selected provider (state,
+/// check, personal key). Every change is saved at once, as in Settings; Back returns to the option that opened it.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -34,22 +34,31 @@ public partial class ProfilesScreen
 
     private bool ProvidersShown => _providersView is not null && _interfaceBrowser is { } browser && IsInstanceValid(browser) && browser.Name == ProvidersScreenName;
 
-    private (string Name, string Icon, string Title, string Caption)[] ProviderSections() =>
+    /// <summary>The sections on the left; <c>Group</c> starts a titled group of them (the album's three images).</summary>
+    private (string Name, string Icon, string Title, string Caption, string? Group)[] ProviderSections() =>
     [
-        ("ProvidersOrder", "layers", T("Proveedores", "Providers"),
-            T("Se consultan de arriba abajo. Las claves son opcionales y personales: se guardan cifradas para tu usuario de Windows y nunca van a las copias de seguridad.",
-                "They are queried top to bottom. Keys are optional and personal: they are stored encrypted for your Windows user and never go into backups.")),
-        ("ProvidersLaunchBox", "storage", "LaunchBox Games Database",
-            T("La base de LaunchBox se descarga a tu equipo y sus imágenes se buscan sin conexión.", "The LaunchBox database is downloaded to your computer and its images are searched offline.")),
-        ("ProvidersMusic", "music", T("Arte musical", "Album art"),
-            T("Cada imagen tiene su propio orden. Antes que el proveedor cuenta el formato de la edición: vinilo, CD, otros formatos físicos y digital.",
-                "Each image has its own order. The edition's format counts before the provider: vinyl, CD, other physical formats and digital.")),
-        ("ProvidersVinyl", "disc", T("Búsqueda de vinilos", "Record search"),
-            T("Las fotos del disco se buscan en este orden y cada disco se recorta de la foto. Las tiendas y la búsqueda general usan la clave de Brave Search; sin ella, Discogs y MusicBrainz siguen funcionando.",
-                "The photos of the record are searched in this order and each record is cut out of its photo. The shops and the general search use the Brave Search key; without it, Discogs and MusicBrainz keep working.")),
-        ("ProvidersBlocked", "info", T("No integrados", "Not integrated"),
-            T("Servicios evaluados que no se pueden usar y por qué.", "Services that were evaluated and cannot be used, and why."))
+        ("ProvidersGames", "controller", T("Juegos", "Games"),
+            T("Se consultan de arriba abajo para todas las imágenes de los juegos. Las claves son opcionales y personales: se guardan cifradas para tu usuario de Windows y nunca van a las copias de seguridad.",
+                "They are queried top to bottom for every image of the games. Keys are optional and personal: they are stored encrypted for your Windows user and never go into backups."), null),
+        ("ProvidersCover", "image", T("Portada", "Front cover"),
+            T("Se consultan de arriba abajo. Antes que el proveedor cuenta el formato de la edición: vinilo, CD, otros formatos físicos y digital. El interruptor de un proveedor vale para todas las imágenes que ofrece, menos el vinilo.",
+                "They are queried top to bottom. The edition's format counts before the provider: vinyl, CD, other physical formats and digital. A provider's switch applies to every image it offers except the record."),
+            T("Álbumes", "Albums")),
+        ("ProvidersBack", "image", T("Contraportada", "Back cover"),
+            T("Se consultan de arriba abajo. Antes que el proveedor cuenta el formato de la edición: vinilo, CD, otros formatos físicos y digital. El interruptor de un proveedor vale para todas las imágenes que ofrece, menos el vinilo.",
+                "They are queried top to bottom. The edition's format counts before the provider: vinyl, CD, other physical formats and digital. A provider's switch applies to every image it offers except the record."), null),
+        ("ProvidersVinyl", "disc", T("Vinilo", "Record"),
+            T("Las fotos del disco se buscan en este orden y cada disco se recorta de su foto. Estos interruptores solo valen para el vinilo.",
+                "The photos of the record are searched in this order and each record is cut out of its photo. These switches only apply to the record."), null)
     ];
+
+    private static MusicArt? ProviderSectionPart(string section) => section switch
+    {
+        "ProvidersCover" => MusicArt.Cover,
+        "ProvidersBack" => MusicArt.Back,
+        "ProvidersVinyl" => MusicArt.Vinyl,
+        _ => null
+    };
 
     /// <summary>Opens the providers screen; from Settings, Back returns to its option.</summary>
     private void ShowProviderSettings(string? section = null)
@@ -133,8 +142,17 @@ public partial class ProfilesScreen
         _providersView = view;
         var group = new ButtonGroup { AllowUnpress = false };
         var rows = new List<UniversalRow>();
-        foreach (var (name, icon, text, _) in ProviderSections())
+        foreach (var (name, icon, text, _, groupTitle) in ProviderSections())
         {
+            if (groupTitle is not null)
+            {
+                var groupLabel = new Label { Name = name + "Group", Text = groupTitle, ThemeTypeVariation = "UniversalCaption" };
+                var groupMargin = new MarginContainer();
+                groupMargin.AddThemeConstantOverride("margin_top", Px(14));
+                groupMargin.AddThemeConstantOverride("margin_left", Px(8));
+                groupMargin.AddChild(groupLabel);
+                sections.AddChild(groupMargin);
+            }
             var row = new UniversalRow(name, icon, text) { ToggleMode = true, ButtonGroup = group, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             sections.AddChild(row);
             rows.Add(row);
@@ -210,13 +228,11 @@ public partial class ProfilesScreen
         view.Leading.Clear();
         view.Ticker?.QueueFree();
         view.Ticker = null;
-        switch (section)
+        switch (ProviderSectionPart(section))
         {
-            case "ProvidersOrder": BuildProvidersOrder(view); break;
-            case "ProvidersLaunchBox": BuildProvidersLaunchBox(view); break;
-            case "ProvidersMusic": BuildProvidersMusic(view); break;
-            case "ProvidersVinyl": BuildProvidersVinyl(view); break;
-            default: BuildProvidersBlocked(view); break;
+            case null: BuildProvidersGames(view); break;
+            case MusicArt.Vinyl: BuildProvidersVinyl(view); break;
+            case { } part: BuildProvidersAlbumPart(view, part); break;
         }
         // Left from any row goes back to its section; the selection is remembered per section.
         var back = view.Sections.GetNodeOrNull<UniversalRow>(section);
@@ -229,6 +245,12 @@ public partial class ProfilesScreen
         }
         if (back is not null && view.Leading.Count > 0)
             back.FocusNeighborRight = back.GetPathTo(view.Leading[0]);
+        // Up from the first row and down from the last stay in the list instead of jumping to the sections.
+        if (view.Leading.Count > 0)
+        {
+            view.Leading[0].FocusNeighborTop = view.Leading[0].GetPathTo(view.Leading[0]);
+            view.Leading[^1].FocusNeighborBottom = view.Leading[^1].GetPathTo(view.Leading[^1]);
+        }
         view.ContentScroll.ScrollVertical = 0;
         if (focus)
             (view.Leading.FirstOrDefault(control => control.Name == select) ?? view.Leading.FirstOrDefault())?.GrabFocus();
@@ -319,53 +341,74 @@ public partial class ProfilesScreen
         _ => "cloud"
     };
 
-    // ---- Providers: order, switches and the card with state, check and key ----
+    // ---- Games: one order for every image, switches, and the LaunchBox database ----
 
-    private void BuildProvidersOrder(ProvidersView view)
+    private static readonly ResourceKind[] GameKinds = [.. Enum.GetValues<ResourceKind>().Where(kind => kind != ResourceKind.Music)];
+
+    private static bool ForGames(IArtworkProvider provider) => GameKinds.Any(kind => provider.Supports(ArtworkRequest.For(kind)));
+
+    /// <summary>The value of a provider's row: off, on, or on but without the key it needs.</summary>
+    private string ProviderValue(IArtworkProvider provider, bool enabled) => !enabled ? OnOff(false)
+        : provider.Access == ProviderAccess.Credential && !_database.Credentials.Has(provider.Id) ? T("Sin clave", "No key") : OnOff(true);
+
+    private string ProviderAccessText(IArtworkProvider provider) => provider.Access switch
     {
-        var order = _database.Providers.Order().Select(item => (item.Provider, item.Enabled)).ToList();
-        void Save()
-        {
-            _database.Providers.Save([.. order.Select(item => (item.Provider.Id, item.Enabled))]);
-            GD.Print("Providers: order and switches saved.");
-        }
+        ProviderAccess.LocalBase => T("Base descargada en tu equipo", "Database downloaded to your computer"),
+        ProviderAccess.Credential => T("Con tu clave personal", "With your personal key"),
+        _ => T("Sin cuenta", "No account")
+    };
+
+    /// <summary>Turns a provider on or off everywhere (the record has switches of its own).</summary>
+    private void SwitchProvider(string id)
+    {
+        var order = _database.Providers.Order().Select(item => (item.Provider.Id, Enabled: item.Provider.Id == id ? !item.Enabled : item.Enabled)).ToArray();
+        _database.Providers.Save(order);
+        GD.Print($"Providers: switch of {id} saved.");
+    }
+
+    private void BuildProvidersGames(ProvidersView view)
+    {
+        // The general order holds every provider; the games' ones move among their own places in it.
+        var all = _database.Providers.Order().Select(item => (item.Provider, item.Enabled)).ToList();
+        var places = Enumerable.Range(0, all.Count).Where(index => ForGames(all[index].Provider)).ToList();
         void Again(string focus) => RenderProviderSection(view, view.Section, focus: true, select: focus);
-        for (int index = 0; index < order.Count; index++)
+        void Move(int from, int to, string id, string button)
+        {
+            (all[places[from]], all[places[to]]) = (all[places[to]], all[places[from]]);
+            _database.Providers.Save([.. all.Select(item => (item.Provider.Id, item.Enabled))]);
+            GD.Print("Providers: games order saved.");
+            Again($"ProviderEnabled{id}");
+            FocusIn(view.Content, $"Provider{id}/{button}{id}");
+        }
+        for (int index = 0; index < places.Count; index++)
         {
             int at = index;
-            var (provider, enabled) = order[index];
+            var (provider, enabled) = all[places[index]];
             var line = ProviderLine(view.Content, $"Provider{provider.Id}");
-            string value = !enabled ? OnOff(false)
-                : provider.Access == ProviderAccess.Credential && !_database.Credentials.Has(provider.Id) ? T("Sin clave", "No key") : OnOff(true);
-            var parts = AlbumParts.Where(art => provider.Supports(ArtworkRequest.ForAlbum(art))).Select(PartName).ToArray();
-            string description = parts.Length > 0 ? T($"Arte musical: {string.Join(", ", parts)}", $"Album art: {string.Join(", ", parts)}")
-                : provider.Access == ProviderAccess.LocalBase ? T("Base local de juegos", "Local game database") : T("Juegos", "Games");
-            var row = ProviderRow(view, line, $"ProviderEnabled{provider.Id}", ProviderIcon(provider), $"{index + 1}. {provider.Name}", description, value);
+            string description = ProviderAccessText(provider) + (AlbumParts.Any(art => provider.Supports(ArtworkRequest.ForAlbum(art)))
+                ? T(" · también busca arte de álbumes", " · also searches album art") : "");
+            var row = ProviderRow(view, line, $"ProviderEnabled{provider.Id}", ProviderIcon(provider), $"{index + 1}. {provider.Name}", description,
+                ProviderValue(provider, enabled));
             row.Pressed += () =>
             {
-                order[at] = (provider, !order[at].Enabled);
-                Save();
+                SwitchProvider(provider.Id);
                 Again($"ProviderEnabled{provider.Id}");
             };
-            row.FocusEntered += () => ShowProviderCard(view, provider, row);
-            ProviderIconButton(view, line, $"ProviderUp{provider.Id}", "up", T("Subir", "Move up"), index == 0, () =>
-            {
-                (order[at - 1], order[at]) = (order[at], order[at - 1]);
-                Save();
-                Again($"ProviderEnabled{provider.Id}");
-                FocusIn(view.Content, $"Provider{provider.Id}/ProviderUp{provider.Id}");
-            });
-            ProviderIconButton(view, line, $"ProviderDown{provider.Id}", "down", T("Bajar", "Move down"), index == order.Count - 1, () =>
-            {
-                (order[at + 1], order[at]) = (order[at], order[at + 1]);
-                Save();
-                Again($"ProviderEnabled{provider.Id}");
-                FocusIn(view.Content, $"Provider{provider.Id}/ProviderDown{provider.Id}");
-            });
+            row.FocusEntered += () => ShowProviderCard(view, provider, row, GameCheck(provider));
+            ProviderIconButton(view, line, $"ProviderUp{provider.Id}", "up", T("Subir", "Move up"), index == 0, () => Move(at, at - 1, provider.Id, "ProviderUp"));
+            ProviderIconButton(view, line, $"ProviderDown{provider.Id}", "down", T("Bajar", "Move down"), index == places.Count - 1,
+                () => Move(at, at + 1, provider.Id, "ProviderDown"));
         }
-        if (order.Count > 0)
-            ShowProviderCard(view, order[0].Provider, null);
+        if (places.Count > 0)
+            ShowProviderCard(view, all[places[0]].Provider, null, GameCheck(all[places[0]].Provider));
+        ProviderGroup(view, view.Content, "LaunchBox Games Database");
+        BuildProvidersLaunchBox(view);
     }
+
+    /// <summary>The request a provider's check makes for the games: the first image it offers.</summary>
+    private static ArtworkRequest GameCheck(IArtworkProvider provider) =>
+        ArtworkRequest.For(new[] { ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Logo, ResourceKind.Icon, ResourceKind.Background, ResourceKind.Manual }
+            .FirstOrDefault(kind => provider.Supports(ArtworkRequest.For(kind)), ResourceKind.FrontCover));
 
     private static void FocusIn(Node parent, string path)
     {
@@ -374,7 +417,7 @@ public partial class ProfilesScreen
     }
 
     /// <summary>The card of a provider: what it offers, its state in this session, a real check and its personal key.</summary>
-    private void ShowProviderCard(ProvidersView view, IArtworkProvider provider, UniversalRow? row)
+    private void ShowProviderCard(ProvidersView view, IArtworkProvider provider, UniversalRow? row, ArtworkRequest check)
     {
         if (view.CardBody.GetNodeOrNull($"ProviderCard{provider.Id}") is not null)
             return;
@@ -395,7 +438,6 @@ public partial class ProfilesScreen
         {
             var state = ProviderNote(holder, $"ProviderState{provider.Id}",
                 (parts.Length > 0 ? T($"Arte musical: {string.Join(", ", parts)}. ", $"Album art: {string.Join(", ", parts)}. ") : "") + ProviderStateText(provider.Id));
-            if (parts.Length > 0)
             {
                 Button? test = null;
                 test = ProviderPill(view, holder, $"ProviderTest{provider.Id}", "refresh", T("Comprobar la conexión", "Check the connection"), async () =>
@@ -403,10 +445,10 @@ public partial class ProfilesScreen
                     test!.Disabled = true;
                     state.Text = T("Comprobando…", "Checking…");
                     string typed = keyField?.Text.Trim() ?? "";
-                    // The check asks for a part the provider offers (Brave only searches records).
-                    var checkPart = AlbumParts.First(art => provider.Supports(ArtworkRequest.ForAlbum(art)));
-                    var result = await ArtworkProviders.SearchAsync(DownloadClient, [provider], new ArtworkQuery("Abbey Road", Artist: "The Beatles"),
-                        ArtworkRequest.ForAlbum(checkPart), id => typed.Length > 0 ? typed : _database.Credentials.Get(id));
+                    // The check asks for an image of the section it was opened from: an album or a game.
+                    var query = check.Music is not null ? new ArtworkQuery("Abbey Road", Artist: "The Beatles") : new ArtworkQuery("Portal 2", "Windows", 620);
+                    var result = await ArtworkProviders.SearchAsync(DownloadClient, [provider], query, check,
+                        id => typed.Length > 0 ? typed : _database.Credentials.Get(id));
                     if (!IsInstanceValid(state))
                         return;
                     test.Disabled = false;
@@ -485,9 +527,10 @@ public partial class ProfilesScreen
             }
         }
         // Right from the provider's line goes to its card; Left from the first control of each line of the card returns to it.
-        if (row is not null && controls.Count > 0 && row.GetParent() is HBoxContainer line && line.GetNodeOrNull<Button>($"ProviderDown{provider.Id}") is { } down)
+        if (row is not null && controls.Count > 0 && row.GetParent() is HBoxContainer line
+            && line.GetChildren().OfType<Button>().Where(button => button != row).ToArray() is [var up, .., var down])
         {
-            row.FocusNeighborRight = row.GetPathTo(line.GetNode<Button>($"ProviderUp{provider.Id}"));
+            row.FocusNeighborRight = row.GetPathTo(up);
             down.FocusNeighborRight = down.GetPathTo(controls[0]);
             foreach (var control in controls.Where(control => control.GetParent().GetChild(0) == control || control.GetParent() == holder))
                 control.FocusNeighborLeft = control.GetPathTo(row);
@@ -540,48 +583,57 @@ public partial class ProfilesScreen
         };
     }
 
-    // ---- Album art: the order per image and completing the library ----
+    // ---- Albums: front and back, each with its own order ----
 
-    private void BuildProvidersMusic(ProvidersView view)
+    private void BuildProvidersAlbumPart(ProvidersView view, MusicArt part)
     {
-        // The record has a search of its own (its section).
-        MusicArt[] parts = [.. AlbumParts.Where(art => art != MusicArt.Vinyl)];
-        var part = _providersMusicPart is { } remembered && parts.Contains(remembered) ? remembered : parts[0];
-        var partRow = ProviderRow(view, view.Content, "ProviderMusicPart", "image", T("Imagen", "Image"),
-            T("Elige la imagen cuyo orden quieres cambiar", "Choose the image whose order you want to change"), PartName(part));
-        partRow.Pressed += () =>
-        {
-            _providersMusicPart = parts[(Array.IndexOf(parts, part) + 1) % parts.Length];
-            RenderProviderSection(view, view.Section, focus: true, select: "ProviderMusicPart");
-        };
-        ProviderGroup(view, view.Content, T($"Orden de {PartName(part).ToLowerInvariant()}", $"{PartName(part)} order"));
         var ids = _database.Providers.MusicOrder(part, enabledOnly: false).Select(item => item.Id).ToList();
+        var enabled = _database.Providers.Order().ToDictionary(item => item.Provider.Id, item => item.Enabled);
         var list = new VBoxContainer { Name = "ProviderMusicList" };
         list.AddThemeConstantOverride("separation", view.Px(2));
         view.Content.AddChild(list);
-        void Move(int from, int to, string focus)
+        void Move(int from, int to, string id, string button)
         {
             (ids[from], ids[to]) = (ids[to], ids[from]);
             _database.Providers.SaveMusicOrder(part, ids);
             GD.Print($"Providers: album art order of {part} saved.");
-            RenderProviderSection(view, view.Section, focus: true, select: "ProviderMusicPart");
-            FocusIn(view.Content, focus);
+            RenderProviderSection(view, view.Section, focus: true, select: $"ProviderEnabled{id}");
+            FocusIn(view.Content, $"ProviderMusicList/Provider{id}/{button}{id}");
         }
         for (int index = 0; index < ids.Count; index++)
         {
             int at = index;
             string id = ids[index];
-            var provider = ArtworkProviders.Find(id);
-            var line = ProviderLine(list, $"ProviderMusic{id}");
-            ProviderRow(view, line, $"ProviderMusicRow{id}", provider is null ? "cloud" : ProviderIcon(provider), $"{index + 1}. {provider?.Name ?? id}", null);
-            ProviderIconButton(view, line, $"ProviderMusicUp{id}", "up", T("Subir", "Move up"), index == 0,
-                () => Move(at, at - 1, $"ProviderMusicList/ProviderMusic{id}/ProviderMusicUp{id}"));
-            ProviderIconButton(view, line, $"ProviderMusicDown{id}", "down", T("Bajar", "Move down"), index == ids.Count - 1,
-                () => Move(at, at + 1, $"ProviderMusicList/ProviderMusic{id}/ProviderMusicDown{id}"));
+            if (ArtworkProviders.Find(id) is not { } provider)
+                continue;
+            var line = ProviderLine(list, $"Provider{id}");
+            var row = ProviderRow(view, line, $"ProviderEnabled{id}", ProviderIcon(provider), $"{index + 1}. {provider.Name}", ProviderAccessText(provider),
+                ProviderValue(provider, enabled.GetValueOrDefault(id, true)));
+            row.Pressed += () =>
+            {
+                SwitchProvider(id);
+                RenderProviderSection(view, view.Section, focus: true, select: $"ProviderEnabled{id}");
+            };
+            row.FocusEntered += () => ShowProviderCard(view, provider, row, ArtworkRequest.ForAlbum(part));
+            ProviderIconButton(view, line, $"ProviderUp{id}", "up", T("Subir", "Move up"), index == 0, () => Move(at, at - 1, id, "ProviderUp"));
+            ProviderIconButton(view, line, $"ProviderDown{id}", "down", T("Bajar", "Move down"), index == ids.Count - 1, () => Move(at, at + 1, id, "ProviderDown"));
         }
-        ProviderNote(view.Content, "ProviderMusicNote", T("Solo aparecen los proveedores que ofrecen esta imagen.", "Only the providers that offer this image are listed."));
+        if (ids.Count > 0 && ArtworkProviders.Find(ids[0]) is { } first)
+            ShowProviderCard(view, first, null, ArtworkRequest.ForAlbum(part));
+        var reset = ProviderRow(view, view.Content, "ProviderMusicReset", "refresh", T("Restablecer el orden predeterminado", "Restore the default order"),
+            string.Join(", ", MusicArtworkPriority.Default(part).Select(id => ArtworkProviders.Find(id)?.Name).OfType<string>()));
+        reset.Pressed += () =>
+        {
+            _database.Providers.SaveMusicOrder(part, []);
+            GD.Print($"Providers: album art order of {part} restored.");
+            RenderProviderSection(view, view.Section, focus: true, select: "ProviderMusicReset");
+        };
+        BuildLibraryCompletion(view);
+    }
 
-        // The automatic search over the whole music library: only empty parts, or parts it set itself.
+    /// <summary>The automatic search over the whole music library: only empty parts, or parts it set itself.</summary>
+    private void BuildLibraryCompletion(ProvidersView view)
+    {
         ProviderGroup(view, view.Content, T("Biblioteca", "Library"));
         var library = ProviderRow(view, view.Content, "ProviderMusicLibrary", "refresh", T("Completar la biblioteca", "Complete the library"),
             T("Pone la portada, la contraportada y el vinilo que falten; nunca cambia lo que elegiste tú", "Adds the missing front, back and record; never changes what you chose"));
@@ -616,10 +668,9 @@ public partial class ProfilesScreen
         };
     }
 
-    private MusicArt? _providersMusicPart;
     private CancellationTokenSource? _libraryArtRun;
 
-    // ---- The record search ----
+    // ---- Albums: the record, with its own order, switches and search options ----
 
     private void BuildProvidersVinyl(ProvidersView view)
     {
@@ -630,45 +681,29 @@ public partial class ProfilesScreen
             GD.Print("Providers: record search settings saved.");
             RenderProviderSection(view, view.Section, focus: true, select: focus);
         }
-        string LevelName(VinylSearchLevel level) => level switch
-        {
-            VinylSearchLevel.Deep => T("Profunda", "Deep"),
-            VinylSearchLevel.Extended => T("Ampliada", "Extended"),
-            _ => T("Rápida", "Quick")
-        };
-        var level = ProviderRow(view, view.Content, "VinylLevel", "search", T("Nivel predeterminado", "Default level"),
-            T("La búsqueda con la que empieza la pestaña «Arte del vinilo»", "The search the «Vinyl art» tab starts with"), LevelName(settings.Level));
-        level.Pressed += () => Save(settings with { Level = (VinylSearchLevel)(((int)settings.Level + 1) % 3) }, "VinylLevel");
-        var escalate = ProviderRow(view, view.Content, "VinylEscalate", "layers", T("Ampliar sola", "Widen by itself"),
-            T("Si la búsqueda rápida encuentra poco, pasa a la ampliada dentro del límite", "If the quick search finds little, it goes on to the extended one within the limit"),
-            OnOff(settings.Escalate));
-        escalate.Pressed += () => Save(settings with { Escalate = !settings.Escalate }, "VinylEscalate");
-        var uncertain = ProviderRow(view, view.Content, "VinylUncertainDefault", "eye", T("Mostrar inciertos", "Show uncertain"),
-            T("Discos cuyo formato no se pudo confirmar (podrían ser un CD o una etiqueta)", "Records whose format could not be confirmed (they could be a CD or a label)"),
-            OnOff(settings.ShowUncertain));
-        uncertain.Pressed += () => Save(settings with { ShowUncertain = !settings.ShowUncertain }, "VinylUncertainDefault");
 
-        // The sources, in order: Confirm switches one on or off; the arrows or a drag move it.
-        ProviderGroup(view, view.Content, T("Fuentes", "Sources"));
+        // The providers, in order: Confirm switches one on or off; the arrows or a drag move it.
         var order = settings.Ordered().ToList();
         var list = new VBoxContainer { Name = "VinylSourceList" };
         list.AddThemeConstantOverride("separation", view.Px(2));
         view.Content.AddChild(list);
-        bool braveKey = _database.Credentials.Has("brave");
-        void Reorder(int from, int to, string focus)
+        void Reorder(int from, int to, string id, string? button)
         {
             var moving = order[from];
             order.RemoveAt(from);
             order.Insert(to, moving);
             _database.VinylSearch.Save(settings with { Sources = [.. order] });
-            RenderProviderSection(view, view.Section, focus: true, select: "VinylLevel");
-            FocusIn(view.Content, focus);
+            GD.Print("Providers: record order saved.");
+            RenderProviderSection(view, view.Section, focus: true, select: $"VinylSourceEnabled{id}");
+            if (button is not null)
+                FocusIn(view.Content, $"VinylSourceList/VinylSource{id}/{button}{id}");
         }
         for (int index = 0; index < order.Count; index++)
         {
             int at = index;
             var item = order[index];
             var source = VinylSources.Find(item.Id)!;
+            var provider = ArtworkProviders.Find(item.Id);
             var line = new VinylSourceRow { Name = $"VinylSource{item.Id}", SourceId = item.Id, Title = source.Name, MouseFilter = Control.MouseFilterEnum.Pass,
                 TooltipText = T("Arrastra para cambiar el orden", "Drag to change the order") };
             line.AddThemeConstantOverride("separation", 6);
@@ -676,7 +711,7 @@ public partial class ProfilesScreen
             {
                 int from = order.FindIndex(entry => entry.Id == dragged), to = order.FindIndex(entry => entry.Id == onto);
                 if (from >= 0 && to >= 0)
-                    Callable.From(() => Reorder(from, to, $"VinylSourceList/VinylSource{dragged}/VinylSourceEnabled{dragged}")).CallDeferred();
+                    Callable.From(() => Reorder(from, to, dragged, null)).CallDeferred();
             };
             list.AddChild(line);
             string state = VinylSourceStates.TryGetValue(item.Id, out var last) ? last == "ok" ? T("Respondió en la última búsqueda", "Answered in the last search") : VinylErrorText(item.Id, last) : "";
@@ -684,10 +719,7 @@ public partial class ProfilesScreen
             {
                 VinylSourceGroup.Unofficial => T("No oficial: lee la página de resultados de Bing", "Unofficial: reads Bing's results page"),
                 VinylSourceGroup.Discogs when !_database.Credentials.Has("discogs") => T("Necesita el token personal de Discogs", "Needs the Discogs personal token"),
-                _ when source.UsesBrave && !braveKey => T("Necesita la clave de Brave Search", "Needs the Brave Search key"),
-                VinylSourceGroup.OfficialStores => T("Tiendas del artista y del sello, y las tuyas", "The artist's and label's shops, and yours"),
-                _ when source.Domains.Count > 0 => string.Join(", ", source.Domains) + (source.ReadsPages ? "" : T(" · solo resultados de búsqueda", " · search results only")),
-                _ => ""
+                _ => provider is null ? "" : ProviderAccessText(provider)
             };
             string description = string.Join(" · ", new[] { note, state }.Where(text => text.Length > 0));
             var row = ProviderRow(view, line, $"VinylSourceEnabled{item.Id}", source.Group == VinylSourceGroup.Unofficial ? "warning" : "disc",
@@ -698,91 +730,37 @@ public partial class ProfilesScreen
                 order[at] = order[at] with { Enabled = !order[at].Enabled };
                 Save(settings with { Sources = [.. order] }, $"VinylSourceEnabled{item.Id}");
             };
-            ProviderIconButton(view, line, $"VinylSourceUp{item.Id}", "up", T("Subir", "Move up"), index == 0,
-                () => Reorder(at, at - 1, $"VinylSourceList/VinylSource{item.Id}/VinylSourceUp{item.Id}"));
+            if (provider is not null)
+                row.FocusEntered += () => ShowProviderCard(view, provider, row, ArtworkRequest.ForAlbum(MusicArt.Vinyl));
+            ProviderIconButton(view, line, $"VinylSourceUp{item.Id}", "up", T("Subir", "Move up"), index == 0, () => Reorder(at, at - 1, item.Id, "VinylSourceUp"));
             ProviderIconButton(view, line, $"VinylSourceDown{item.Id}", "down", T("Bajar", "Move down"), index == order.Count - 1,
-                () => Reorder(at, at + 1, $"VinylSourceList/VinylSource{item.Id}/VinylSourceDown{item.Id}"));
+                () => Reorder(at, at + 1, item.Id, "VinylSourceDown"));
         }
+        if (order.Count > 0 && ArtworkProviders.Find(order[0].Id) is { } first)
+            ShowProviderCard(view, first, null, ArtworkRequest.ForAlbum(MusicArt.Vinyl));
         var reset = ProviderRow(view, view.Content, "VinylSourcesReset", "refresh", T("Restablecer el orden predeterminado", "Restore the default order"),
-            T("Discogs, MusicBrainz, tiendas, Brave Search y Bing desactivado", "Discogs, MusicBrainz, shops, Brave Search and Bing off"));
+            T("Discogs, MusicBrainz y Bing desactivado", "Discogs, MusicBrainz and Bing off"));
         reset.Pressed += () => Save(settings with { Sources = VinylSearchSettings.Defaults() }, "VinylSourcesReset");
 
-        // Brave's budget: requests per album at each level and per month for every search together.
-        ProviderGroup(view, view.Content, T("Límites de Brave Search", "Brave Search limits"));
-        void Limit(string name, string title, string description, int value, int max, Func<int, VinylSearchSettings> update)
+        // The options of the record search.
+        ProviderGroup(view, view.Content, T("Búsqueda del vinilo", "Record search"));
+        string LevelName(VinylSearchLevel level) => level switch
         {
-            var line = ProviderLine(view.Content, name + "Line");
-            ProviderRow(view, line, name + "Row", "stats", title, description).FocusMode = Control.FocusModeEnum.None;
-            view.Leading.Remove(line.GetNode<Control>(name + "Row"));
-            var spin = new SpinBox { Name = name, MinValue = 0, MaxValue = max, Step = 1, Value = value, CustomMinimumSize = new Vector2(view.Px(150), view.Px(42)),
-                SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, AccessibilityName = title };
-            spin.ValueChanged += changed =>
-            {
-                settings = update((int)changed);
-                _database.VinylSearch.Save(settings);
-            };
-            line.AddChild(spin);
-            view.Leading.Add(spin.GetLineEdit());
-            spin.GetLineEdit().Name = name + "Field";
-        }
-        Limit("VinylBraveQuick", T("Por álbum, búsqueda rápida", "Per album, quick search"), T("Consultas como máximo", "Requests at most"),
-            settings.BraveQuick, 200, value => settings with { BraveQuick = value });
-        Limit("VinylBraveExtended", T("Por álbum, búsqueda ampliada", "Per album, extended search"), T("Consultas como máximo", "Requests at most"),
-            settings.BraveExtended, 400, value => settings with { BraveExtended = value });
-        Limit("VinylBraveDeep", T("Por álbum, búsqueda profunda", "Per album, deep search"), T("Consultas como máximo", "Requests at most"),
-            settings.BraveDeep, 1000, value => settings with { BraveDeep = value });
-        Limit("VinylBraveMonthly", T("Al mes, en total", "A month, in total"),
-            T($"Este mes: {_database.VinylSearch.Used("brave")} consultas", $"This month: {_database.VinylSearch.Used("brave")} requests"),
-            settings.BraveMonthly, 1_000_000, value => settings with { BraveMonthly = value });
-        ProviderNote(view.Content, "VinylBraveUsage", T("Al llegar al límite no se envía ninguna consulta más hasta el mes siguiente. Revisa en tu panel de Brave lo que incluye tu plan.",
-            "Once the limit is reached no request is sent until next month. Check in your Brave dashboard what your plan includes."));
-
-        ProviderGroup(view, view.Content, T("Tus tiendas", "Your shops"));
-        var domainsRow = new HBoxContainer();
-        domainsRow.AddThemeConstantOverride("separation", view.Px(8));
-        view.Content.AddChild(domainsRow);
-        var domains = new LineEdit
-        {
-            Name = "VinylDomains", Text = string.Join(", ", settings.CustomDomains), PlaceholderText = "shop.example.com, label.example.org",
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, view.Px(42)), AccessibilityName = T("Tus tiendas", "Your shops")
+            VinylSearchLevel.Deep => T("Profunda", "Deep"),
+            VinylSearchLevel.Extended => T("Ampliada", "Extended"),
+            _ => T("Rápida", "Quick")
         };
-        domainsRow.AddChild(domains);
-        var keyboard = TextEntry.KeyboardButton(domains, () => _language == LauncherLanguage.Spanish);
-        keyboard.CustomMinimumSize = new Vector2(0, view.Px(42));
-        domainsRow.AddChild(keyboard);
-        view.Leading.Add(domains);
-        void SaveDomains()
-        {
-            settings = settings with { CustomDomains = domains.Text.Split([',', ';', ' ', '\n'], StringSplitOptions.RemoveEmptyEntries) };
-            _database.VinylSearch.Save(settings);
-        }
-        domains.TextSubmitted += _ => SaveDomains();
-        domains.FocusExited += SaveDomains;
-        ProviderNote(view.Content, "VinylDomainsNote", T("Dominios separados por comas. Se buscan en la búsqueda ampliada con tu clave de Brave.",
-            "Domains separated by commas. They are searched in the extended search with your Brave key."));
-    }
-
-    // ---- Not integrated ----
-
-    private void BuildProvidersBlocked(ProvidersView view)
-    {
-        foreach (var evaluation in ArtworkProviders.Evaluated.Where(item => item.Decision is ProviderDecision.Blocked or ProviderDecision.Discarded))
-        {
-            string decision = evaluation.Decision == ProviderDecision.Blocked ? T("Bloqueado", "Blocked") : T("Descartado", "Discarded");
-            string reason = T(evaluation.Spanish, evaluation.English);
-            var row = ProviderRow(view, view.Content, $"ProviderBlocked{evaluation.Id}", evaluation.Decision == ProviderDecision.Blocked ? "lock" : "error",
-                evaluation.Name, reason, decision);
-            row.TooltipText = reason;
-            row.FocusEntered += () =>
-            {
-                ClearProviderCard(view);
-                view.Card.Visible = true;
-                var name = new Label { Text = evaluation.Name, ThemeTypeVariation = "UniversalHeader", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-                name.AddThemeFontSizeOverride("font_size", view.Px(24));
-                view.CardBody.AddChild(name);
-                ProviderNote(view.CardBody, "ProviderBlockedDecision", decision);
-                ProviderNote(view.CardBody, "ProviderBlockedReason", reason);
-            };
-        }
+        var level = ProviderRow(view, view.Content, "VinylLevel", "search", T("Nivel predeterminado", "Default level"),
+            T("La búsqueda con la que empieza la pestaña «Arte del vinilo»", "The search the «Vinyl art» tab starts with"), LevelName(settings.Level));
+        level.Pressed += () => Save(settings with { Level = (VinylSearchLevel)(((int)settings.Level + 1) % 3) }, "VinylLevel");
+        var escalate = ProviderRow(view, view.Content, "VinylEscalate", "layers", T("Ampliar sola", "Widen by itself"),
+            T("Si la búsqueda rápida encuentra poco, pasa a la ampliada", "If the quick search finds little, it goes on to the extended one"),
+            OnOff(settings.Escalate));
+        escalate.Pressed += () => Save(settings with { Escalate = !settings.Escalate }, "VinylEscalate");
+        var uncertain = ProviderRow(view, view.Content, "VinylUncertainDefault", "eye", T("Mostrar inciertos", "Show uncertain"),
+            T("Discos cuyo formato no se pudo confirmar (podrían ser un CD o una etiqueta)", "Records whose format could not be confirmed (they could be a CD or a label)"),
+            OnOff(settings.ShowUncertain));
+        uncertain.Pressed += () => Save(settings with { ShowUncertain = !settings.ShowUncertain }, "VinylUncertainDefault");
+        BuildLibraryCompletion(view);
     }
 }
