@@ -975,7 +975,13 @@ public partial class ProfilesScreen
                     OpenKeyboard(searchField, searchField);
                     await Shot("keyboard", 0.8);
                     CloseAllWindows();
-                    // 3. The library as a grid of covers, with the selected game on the right (2026-12-18).
+                    // 3. The library as a grid of covers, with the selected game on the right (2026-12-18). Without the
+                    // Grid's art loader, as when PRISM starts on the Shelf or the XMB: the library must load its pictures.
+                    CloseAllWindows();
+                    ShowLibrary(profile);
+                    await Wait(0.2);
+                    _gridArt?.QueueFree();
+                    _gridArt = null;
                     _libraryGrid = true;
                     ShowLibraryScreen(profile, new LibraryState("", 0, null, null, 0, null, 0, LibraryInstallFilter.All), null, game.Id);
                     await Shot("library-grid", 1.5);

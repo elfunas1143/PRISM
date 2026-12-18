@@ -11,6 +11,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Abajo: Añadir juego, Buscar juegos instalados, Metadatos en lote… y Volver.
 - Nueva ficha del juego: el arte del juego de fondo, la caja 3D, cuatro cifras (tiempo jugado, última partida, partidas y estado), Jugar, Favorito, Mis datos y «Más…» con editar título, historial, colecciones, imágenes, abrir la carpeta, ocultar y quitar.
 - En la ficha, la pestaña General muestra la descripción, los datos, tu valoración y las últimas partidas; Bandas sonoras abre cada álbum en la biblioteca de música.
+- Las imágenes de la biblioteca y de la ficha se ven también si PRISM empieza en el Librero o la XMB; los títulos largos ya no se montan sobre la portada de al lado.
 - Las ventanas y páginas de la biblioteca y de la ficha tienen el mismo estilo. Editar el título, Recursos del juego, Añadir recurso local y Añadir enlace HTTPS ya no tienen el aspecto antiguo.
 
 ### Música

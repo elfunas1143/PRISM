@@ -42,7 +42,7 @@ public partial class ProfilesScreen
         };
         backdrop.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stage.AddChild(backdrop);
-        RequestGameArt(active, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover], 1600, (texture, _) =>
+        RequestGameArt(null, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover], 1600, (texture, _) =>
         {
             if (IsInstanceValid(backdrop))
                 backdrop.Texture = texture;
@@ -446,7 +446,7 @@ public partial class ProfilesScreen
             caption2.AddThemeFontSizeOverride("font_size", Px(13));
             caption2.AddThemeColorOverride("font_color", dim);
             tile.AddChild(caption2);
-            RequestGameArt(active, game.Id, [kind], 360, (texture, _) =>
+            RequestGameArt(null, game.Id, [kind], 360, (texture, _) =>
             {
                 if (IsInstanceValid(picture) && texture is not null)
                 {

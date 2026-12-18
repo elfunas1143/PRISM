@@ -379,8 +379,9 @@ public partial class ProfilesScreen
             top.AddThemeFontSizeOverride("font_size", Px(11));
             top.AddThemeColorOverride("font_color", dim);
             lines.AddChild(top);
-            var value = new Label { ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-            value.AddThemeFontSizeOverride("font_size", Px(16));
+            // Two lines at most, so «menos de 1 min» or a long date is read whole.
+            var value = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2 };
+            value.AddThemeFontSizeOverride("font_size", Px(15));
             value.AddThemeColorOverride("font_color", text);
             lines.AddChild(value);
             statsRow.AddChild(card);
@@ -487,32 +488,38 @@ public partial class ProfilesScreen
                 ringBox.ExpandMarginLeft = ringBox.ExpandMarginRight = ringBox.ExpandMarginTop = ringBox.ExpandMarginBottom = 4;
                 ring.AddThemeStyleboxOverride("panel", ringBox);
                 card.AddChild(ring);
+                // The title and its caption in a box as wide as the cover: a container keeps a long title inside
+                // the card (cut with an ellipsis) instead of running over the next one.
+                var under = new VBoxContainer { Name = "LibraryCardText", MouseFilter = MouseFilterEnum.Ignore };
+                under.AddThemeConstantOverride("separation", 0);
+                under.SetAnchorsPreset(LayoutPreset.FullRect);
+                under.OffsetTop = height + Px(8);
+                card.AddChild(under);
+                var titleLine = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+                titleLine.AddThemeConstantOverride("separation", Px(6));
+                under.AddChild(titleLine);
                 var name = new Label
                 {
-                    Name = "LibraryCardTitle", Text = game.Title, Position = new Vector2(0, height + Px(8)),
-                    ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore
+                    Name = "LibraryCardTitle", Text = game.Title, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                    MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill
                 };
-                // The size goes after ClipText: before it, the label would grow to its whole text.
-                name.Size = new Vector2(width - Px(22), Px(22));
                 name.AddThemeFontSizeOverride("font_size", Px(14));
                 name.AddThemeColorOverride("font_color", text);
-                card.AddChild(name);
-                var caption = new Label
-                {
-                    Name = "LibraryCardCaption", Position = new Vector2(0, height + Px(28)), ClipText = true,
-                    TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore,
-                    Text = stats is null ? T("Sin jugar", "Not played") : T($"{FormatPlayTime(stats.Observed)} jugadas", $"{FormatPlayTime(stats.Observed)} played")
-                };
-                caption.Size = new Vector2(width, Px(18));
-                caption.AddThemeFontSizeOverride("font_size", Px(12));
-                caption.AddThemeColorOverride("font_color", dim);
-                card.AddChild(caption);
+                titleLine.AddChild(name);
                 if (game.Personal.Favorite)
-                    card.AddChild(new TextureRect
+                    titleLine.AddChild(new TextureRect
                     {
                         Name = "LibraryCardFavorite", Texture = UniversalIcons.Get("heart", Px(15)), MouseFilter = MouseFilterEnum.Ignore,
-                        Position = new Vector2(width - Px(16), height + Px(11)), Modulate = new Color("#ff7a90")
+                        StretchMode = TextureRect.StretchModeEnum.KeepCentered, Modulate = new Color("#ff7a90")
                     });
+                var caption = new Label
+                {
+                    Name = "LibraryCardCaption", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore,
+                    Text = stats is null ? T("Sin jugar", "Not played") : T($"{FormatPlayTime(stats.Observed)} jugadas", $"{FormatPlayTime(stats.Observed)} played")
+                };
+                caption.AddThemeFontSizeOverride("font_size", Px(12));
+                caption.AddThemeColorOverride("font_color", dim);
+                under.AddChild(caption);
                 Tween? lift = null;
                 void Lift(bool on)
                 {
@@ -591,7 +598,7 @@ public partial class ProfilesScreen
                 });
             }
             var shownPicture = picture;
-            RequestGameArt(active, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], _libraryGrid ? 360 : 128, (texture, _) =>
+            RequestGameArt(null, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], _libraryGrid ? 360 : 128, (texture, _) =>
             {
                 if (IsInstanceValid(shownPicture))
                     shownPicture.Texture = texture ?? UniversalIcons.Get("controller", Px(48));
@@ -669,12 +676,12 @@ public partial class ProfilesScreen
             bannerArt.Texture = null;
             bannerCover.Texture = null;
             long id = game.Id;
-            RequestGameArt(active, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover], 640, (texture, _) =>
+            RequestGameArt(null, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover], 640, (texture, _) =>
             {
                 if (IsInstanceValid(bannerArt) && previewGame == id)
                     bannerArt.Texture = texture;
             });
-            RequestGameArt(active, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], 240, (texture, _) =>
+            RequestGameArt(null, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], 240, (texture, _) =>
             {
                 if (IsInstanceValid(bannerCover) && previewGame == id)
                 {

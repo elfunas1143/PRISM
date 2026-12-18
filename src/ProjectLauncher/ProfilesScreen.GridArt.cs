@@ -119,9 +119,16 @@ public partial class ProfilesScreen
     /// <summary>The icon resolution for a tile side: sharp on large icons and 4K, light on small ones.</summary>
     private static int IconLimit(float side) => side > 300 ? 768 : side > 170 ? 512 : 320;
 
-    /// <summary>Loads the first of <paramref name="kinds"/> the game has, then calls <paramref name="found"/>.</summary>
+    /// <summary>
+    /// Loads the first of <paramref name="kinds"/> the game has, then calls <paramref name="found"/>. With a profile, only the
+    /// kinds its Grid shows; the library and the game details pass none.
+    /// </summary>
     private void RequestGameArt(LauncherProfile? profile, long game, ResourceKind[] kinds, int limit, Action<Texture2D?, ResourceKind?> found, int index = 0)
     {
+        // The library and the game details use the loader too, also when the Grid has not been opened yet
+        // (starting on the Shelf or the XMB, 2026-12-18): without it, no picture was ever loaded.
+        if (_gridArt is null || !IsInstanceValid(_gridArt))
+            GridServices();
         if (index >= kinds.Length || game <= 0 || _gridArt is null)
         {
             found(null, null);
