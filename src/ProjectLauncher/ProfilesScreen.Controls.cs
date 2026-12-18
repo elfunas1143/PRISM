@@ -228,6 +228,8 @@ public partial class ProfilesScreen
     private StringName? _heldDirection;
     private double _heldFor, _nextHeldRepeat;
     private int _heldRepeats;
+    /// <summary>Whether the last direction pressed came from a stick, which repeats at an even pace.</summary>
+    private bool _directionFromStick;
 
     /// <summary>
     /// A held key repeats by itself (the system sends its repeats); a controller does not. Holding a direction on the
@@ -241,7 +243,7 @@ public partial class ProfilesScreen
         {
             _heldDirection = held;
             _heldFor = 0;
-            _nextHeldRepeat = HeldRepeatDelay;
+            _nextHeldRepeat = _directionFromStick ? LauncherInput.StickRepeatDelay : HeldRepeatDelay;
             _heldRepeats = 0;
             return;
         }
@@ -251,7 +253,8 @@ public partial class ProfilesScreen
         if (_heldFor < _nextHeldRepeat)
             return;
         _heldRepeats++;
-        _nextHeldRepeat = _heldFor + Math.Max(HeldRepeatFastest, HeldRepeatStart - _heldRepeats * 0.004);
+        _nextHeldRepeat = _heldFor + (_directionFromStick ? LauncherInput.StickRepeatEvery
+            : Math.Max(HeldRepeatFastest, HeldRepeatStart - _heldRepeats * 0.004));
         var repeat = new InputEventAction { Action = held, Pressed = true };
         repeat.SetMeta(LauncherInput.RepeatMeta, true);
         // Straight to the windows and controls: the state of the held direction stays as the controller has it.
@@ -319,7 +322,11 @@ public partial class ProfilesScreen
         // R16: fast navigation shortens the animations; each input sounds with the set of the active interface.
         if (input.IsActionPressed("ui_up", true) || input.IsActionPressed("ui_down", true) || input.IsActionPressed("ui_left", true)
             || input.IsActionPressed("ui_right", true))
+        {
             UniversalMotion.Navigated(Time.GetTicksMsec());
+            if (!LauncherInput.IsRepeat(input))
+                _directionFromStick = LauncherInput.FromStick(input);
+        }
         RouteInterfaceSound(input);
     }
 

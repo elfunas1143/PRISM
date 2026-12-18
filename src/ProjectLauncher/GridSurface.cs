@@ -25,6 +25,7 @@ public partial class GridSurface : Control
     private const double RepeatDelay = 0.34;
     private const double RepeatStart = 0.085;
     private const double RepeatFastest = 0.045;
+    private bool _heldFromStick;
     private readonly Control _content = new() { Name = "GridContent", MouseFilter = MouseFilterEnum.Ignore };
     private readonly Control _bandBack = new() { Name = "GridFolderBand", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
     private readonly GridSelectionGlow _glow = new();
@@ -1218,7 +1219,8 @@ public partial class GridSurface : Control
                 Move(SideOf(action));
                 _heldAction = action;
                 _heldTime = 0;
-                _nextRepeat = RepeatDelay;
+                _heldFromStick = LauncherInput.FromStick(input);
+                _nextRepeat = _heldFromStick ? LauncherInput.StickRepeatDelay : RepeatDelay;
                 _repeats = 0;
                 return;
             }
@@ -1275,7 +1277,7 @@ public partial class GridSurface : Control
         _ => Side.Down
     };
 
-    /// <summary>Holding a direction repeats it, faster the longer it is held; a release stops it at once.</summary>
+    /// <summary>Holding a direction repeats it, faster the longer it is held (evenly on a stick); a release stops it at once.</summary>
     private void RepeatHeld(double delta)
     {
         if (_heldAction is null)
@@ -1289,7 +1291,8 @@ public partial class GridSurface : Control
         if (_heldTime < _nextRepeat)
             return;
         _repeats++;
-        _nextRepeat = _heldTime + Math.Max(RepeatFastest, RepeatStart - _repeats * 0.004);
+        // A stick repeats at an even pace; the D-pad and the keys speed up.
+        _nextRepeat = _heldTime + (_heldFromStick ? LauncherInput.StickRepeatEvery : Math.Max(RepeatFastest, RepeatStart - _repeats * 0.004));
         if (!Move(SideOf(_heldAction)))
             _heldAction = null;
     }

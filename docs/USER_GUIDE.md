@@ -159,7 +159,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 - **Ficha:** datos (con búsqueda en Wikidata o en tu propia biblioteca), tus datos personales (favorito, valoración, estado), recursos, bandas sonoras, vídeos, emulador e historial de partidas.
 - **Inspección 3D:**
-  - gira la caja con la cruceta o el stick derecho; con el ratón, arrástrala y suéltala para que siga girando un poco;
+  - gira la caja con la cruceta o el stick derecho (la palanca izquierda no la gira: abajo baja a los botones y arriba vuelve a la caja); con el ratón, arrástrala y suéltala para que siga girando un poco;
   - acerca con los gatillos o la rueda (la rueda acerca hacia donde está el cursor); doble clic vuelve a la vista inicial;
   - Inspeccionar (X / V) pasa por las vistas: portada, reverso, lomo e interior (en un vinilo, el disco); el botón dice en cuál estás;
   - los hombros (LB / RB; Q / E en el teclado) pasan al juego o álbum anterior o siguiente sin cerrar la inspección;

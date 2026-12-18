@@ -6751,6 +6751,15 @@ public partial class ProfilesScreen
                 GD.Print("Controller smoke: inspection neighbours OK (XMB games).");
             }
             var turntable = Part("InspectionTurntable");
+            // 2026-12-18: the left stick does not turn the model; down goes to the actions under it, up comes back.
+            await MoveStick(JoyAxis.LeftX, 1);
+            Require(Mathf.IsZeroApprox(turntable.RotationDegrees.Y) && FindChildrenIn<SubViewportContainer>(Overlay()).Single().HasFocus(),
+                "the left stick leaves the model where it is");
+            await MoveStick(JoyAxis.LeftY, 1);
+            Require(GetViewport().GuiGetFocusOwner() is Button { Name: var first } && first == "InspectionOpen", "the left stick goes down to the actions");
+            await MoveStick(JoyAxis.LeftY, -1);
+            Require(FindChildrenIn<SubViewportContainer>(Overlay()).Single().HasFocus() && Mathf.IsZeroApprox(turntable.RotationDegrees.Y),
+                "the left stick goes back up to the model without turning it");
             await Tap(JoyButton.DpadRight);
             Require(Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 15), "the D-pad rotates the model freely");
             await Tap(inspect);

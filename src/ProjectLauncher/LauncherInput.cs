@@ -64,6 +64,16 @@ internal static class LauncherInput
 
     public static string KeyName(Key key) => OS.GetKeycodeString(key);
 
+    /// <summary>
+    /// A held left stick repeats at an even pace, without the speeding up of the D-pad and the keys: a stick is held
+    /// slightly off centre and has no click, so a growing pace runs past the game the player wanted (instrucción del
+    /// usuario, 2026-12-18). Seconds to the first repeat and between repeats.
+    /// </summary>
+    public const double StickRepeatDelay = 0.42, StickRepeatEvery = 0.2;
+
+    /// <summary>Whether a direction press comes from a stick rather than the D-pad or a key.</summary>
+    public static bool FromStick(InputEvent input) => input is InputEventJoypadMotion;
+
     /// <summary>Marks the repeats of a held controller direction, which the controller itself never sends.</summary>
     public static readonly StringName RepeatMeta = "launcher_repeat";
 

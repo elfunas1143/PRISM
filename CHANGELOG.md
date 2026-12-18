@@ -12,11 +12,18 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Con el ratón, el objeto sigue girando un poco al soltarlo, la rueda acerca hacia donde está el cursor y un doble clic vuelve a la portada.
 - El panel de información de un juego muestra tu tiempo jugado, tu última partida y cuántas partidas llevas.
 - En el mueble de vinilos del Librero, «Poner en la tornamesa» cierra la inspección y pone el disco a sonar en la tornamesa.
+- La palanca izquierda del mando ya no gira la caja: abajo baja a los botones de debajo y arriba vuelve a la caja. La caja se sigue girando con la cruceta y la palanca derecha.
 
 ### Juegos de PC
 - Los juegos de PC se muestran por defecto en caja de DVD. Si tenías puesto el folleto digital como opción general, pasa a DVD; si habías elegido la Big Box, se queda.
 - En Ajustes › Recursos gráficos › Juegos de PC puedes elegir entre caja de DVD, Big Box de PC o folleto digital.
 - En el administrador de imágenes, el antiguo interruptor «Caja 3D» es ahora un selector con las tres opciones para cada juego.
+
+### Cajas
+- Las portadas de SteamGridDB de 600 × 900 ya no se recortan en la caja de DVD: la caja se estrecha un poco para que la portada quepa entera.
+
+### Mando
+- Al mantener la palanca izquierda, la selección avanza a un ritmo fijo en lugar de acelerarse, para que sea fácil pararse en el juego que buscas. La cruceta sigue acelerando como antes.
 
 ## 1.0.0 — 2026-12-17
 

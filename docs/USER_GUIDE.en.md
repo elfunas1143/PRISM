@@ -159,7 +159,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 - **Details:** information (with lookup in Wikidata or in your own library), your personal data (favourite, rating, status), resources, soundtracks, videos, emulator and play history.
 - **3D inspection:**
-  - rotate the box with the D-pad or the right stick; with the mouse, drag it and let go so it keeps turning a little;
+  - rotate the box with the D-pad or the right stick (the left stick does not turn it: down goes to the buttons and up comes back to the box); with the mouse, drag it and let go so it keeps turning a little;
   - zoom with the triggers or the wheel (the wheel zooms towards the cursor); a double click goes back to the first view;
   - Inspect (X / V) goes through the views: front, back, spine and inside (on a record, the record); the button says which one you are on;
   - the shoulders (LB / RB; Q / E on the keyboard) go to the previous or next game or album without closing the inspection;

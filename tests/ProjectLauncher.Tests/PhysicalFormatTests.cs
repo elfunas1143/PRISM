@@ -230,6 +230,12 @@ public sealed class PhysicalFormatTests : IDisposable
         // Moulded cases keep their real size and custom dimensions always win.
         formats.Choose(game.Id, "dvd-case");
         Assert.Equal(135f, formats.Assign(game).Format.Width);
+        // 2026-12-18: a DVD case narrows to a SteamGridDB 600 × 900 cover instead of cropping it, and never further.
+        database.Resources.Import(game.Id, ResourceKind.FrontCover, Cover(600, 900));
+        Assert.Equal(126.7f, formats.Assign(game).Format.Width);
+        var dvd = PhysicalFormats.Find("dvd-case")!;
+        Assert.Equal(126.7f, PhysicalFormats.FitToCover(dvd, 0.4f).Width);
+        Assert.Same(dvd, PhysicalFormats.FitToCover(dvd, 135f / 190));
         formats.Choose(game.Id, "pc-bigbox", new PhysicalDimensions(190, 240, 50));
         Assert.Equal(190f, formats.Assign(game).Format.Width);
         // A console box follows its cover within a quarter of its own shape and never gets narrower than its cartridge.

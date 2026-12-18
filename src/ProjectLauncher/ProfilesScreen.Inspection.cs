@@ -503,10 +503,11 @@ public partial class ProfilesScreen
         _inspect = null;
         _interfaceShortcut = false;
         _inspectionHints = Hints;
+        Button FirstAction() => bar.GetChildren().OfType<Button>().FirstOrDefault(button => button.Visible && !button.Disabled) ?? closeButton;
         _viewOptions = _ =>
         {
             if (surface.HasFocus())
-                (bar.GetChildren().OfType<Button>().FirstOrDefault(button => button.Visible && !button.Disabled) ?? closeButton).GrabFocus();
+                FirstAction().GrabFocus();
             else
                 surface.GrabFocus();
         };
@@ -715,6 +716,25 @@ public partial class ProfilesScreen
         void OnInput(InputEvent input)
         {
             bool handled = true;
+            // The controller never carries the spin of a mouse drag.
+            if (input is InputEventJoypadButton or InputEventJoypadMotion)
+                inertia = Vector2.Zero;
+            // The repeats of a held left stick do not turn it either.
+            if (_directionFromStick && LauncherInput.IsRepeat(input))
+            {
+                surface.AcceptEvent();
+                return;
+            }
+            // The left stick does not turn the object: down goes to the actions under it (instrucción del usuario,
+            // 2026-12-18). The D-pad, the arrows and the right stick turn it.
+            if (input is InputEventJoypadMotion && (input.IsActionPressed("ui_left", true, true) || input.IsActionPressed("ui_right", true, true)
+                || input.IsActionPressed("ui_up", true, true) || input.IsActionPressed("ui_down", true, true)))
+            {
+                if (input.IsActionPressed("ui_down", false, true))
+                    FirstAction().GrabFocus();
+                surface.AcceptEvent();
+                return;
+            }
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
                 Turn(-15, 0);
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
@@ -803,6 +823,7 @@ public partial class ProfilesScreen
                 float x = Input.GetJoyAxis(device, JoyAxis.RightX), y = Input.GetJoyAxis(device, JoyAxis.RightY);
                 if (Math.Abs(x) > 0.25f || Math.Abs(y) > 0.25f)
                 {
+                    inertia = Vector2.Zero;
                     Turn(x * 140 * delta, y * 110 * delta);
                     return;
                 }

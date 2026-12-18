@@ -344,7 +344,10 @@ public sealed class PhysicalFormats
     /// cardboard boxes of the consoles, whose sizes are estimates. Moulded cases keep their real size.
     /// </summary>
     public static bool Adapts(PhysicalFormat format) =>
-        format.Template is PhysicalTemplate.CardboardBox or PhysicalTemplate.CodeCard && format.DimensionSource != DimensionSource.Custom;
+        (format.Template is PhysicalTemplate.CardboardBox or PhysicalTemplate.CodeCard || format.Key == DvdCaseKey) && format.DimensionSource != DimensionSource.Custom;
+
+    /// <summary>The DVD keep case, which narrows to a SteamGridDB 600 × 900 cover (2:3) instead of cropping it.</summary>
+    public const string DvdCaseKey = "dvd-case";
 
     /// <summary>
     /// The format with the width that gives the front the cover's proportions (width over height), keeping its height.
@@ -355,7 +358,10 @@ public sealed class PhysicalFormats
     {
         float nominal = format.Width / format.Height;
         bool pc = format.Key is "pc-bigbox" or CodeCardKey;
+        // A DVD case only narrows, down to a 2:3 cover (instrucción del usuario, 2026-12-18): a wider cover is a real
+        // DVD print and keeps the real case; a narrower one is cropped at 2:3 as before.
         float wanted = pc ? Math.Clamp(aspect, 0.5f, format.Key == CodeCardKey ? 1f : 1.5f)
+            : format.Key == DvdCaseKey ? Math.Clamp(aspect, 2f / 3, nominal)
             : Math.Clamp(aspect, nominal * 0.8f, nominal * 1.25f);
         float width = format.Height * wanted;
         if (format.Media != PhysicalMedia.None)
