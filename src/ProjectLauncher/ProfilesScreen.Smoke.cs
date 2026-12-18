@@ -500,7 +500,10 @@ public partial class ProfilesScreen
             await CheckXmbMusic();
             await CheckStrayBackdrop();
             await CheckYouTubeMusic();
-            await CheckShelf();
+            // The Shelf checks measure the digital booklet of the PC game, no longer the PC default (2026-12-18).
+            _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
+            try { await CheckShelf(); }
+            finally { _database.PhysicalFormats.PcDefault = PcPresentation.Dvd; }
             await CheckGameSoundtracks();
             await CheckYouTubeImportChoices();
             await CheckResourceManagerR7();
@@ -2896,19 +2899,32 @@ public partial class ProfilesScreen
                 File.WriteAllText(exe, "Synthetic file; never execute.");
                 _library.Import(new GameImport(GameSource.Windows, exe, "Windows", Title: "R7 PC"));
                 var pc = _library.ListAll(profile.Id).Single(entry => entry.Title == "R7 PC");
-                Require(_database.PhysicalFormats.Assign(pc).Format.Key == PhysicalFormats.CodeCardKey, "a PC game is a digital booklet by default");
+                Require(_database.PhysicalFormats.PcDefault == PcPresentation.Dvd && _database.PhysicalFormats.Assign(pc).Format.Key == "dvd-case",
+                    "a PC game is a DVD case by default (2026-12-18)");
                 var pcManager = await Open(LauncherInterface.Grid, pc);
-                var pcBox = InWindow<CheckButton>(pcManager, "ResourcePcBox");
-                Require(!pcBox.ButtonPressed && !Tabs(pcManager).Any(button => button.Name == "ResourceTabSets"), "the switch starts off for a booklet");
-                pcBox.GrabFocus();
-                await Tap((JoyButton)_controls.Confirm);
+                var pcBox = InWindow<OptionButton>(pcManager, "ResourcePcBox");
+                Require(pcBox.ItemCount == 3 && pcBox.Selected == 0 && pcBox.GetItemText(0) == T("Caja de DVD", "DVD case"),
+                    "the presentation chooser offers the three and starts on the DVD case");
+                // Chosen with the controller: Confirm opens the list, down and Confirm take the next item.
+                async Task Choose(int index)
+                {
+                    pcBox.GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                    await Until(() => pcBox.GetPopup().Visible, "the presentation list opens");
+                    pcBox.GetPopup().SetFocusedItem(index);
+                    await Tap((JoyButton)_controls.Confirm);
+                }
+                await Choose(1);
                 await Until(() => _database.PhysicalFormats.Assign(pc).Format.Key == "pc-bigbox" && Tabs(pcManager).Any(button => button.Name == "ResourceTabSets")
-                    && Pressed(pcManager).Text == T("Portada", "Front cover"), "turning the switch on makes the game a PC big box and its tabs follow");
+                    && Pressed(pcManager).Text == T("Portada", "Front cover"), "choosing the big box makes the game a PC big box and its tabs follow");
+                await Choose(2);
+                await Until(() => _database.PhysicalFormats.Assign(pc).Format.Key == PhysicalFormats.CodeCardKey && !Tabs(pcManager).Any(button => button.Name == "ResourceTabSets"),
+                    "choosing the booklet makes it a digital booklet");
                 _database.PhysicalFormats.PcDefault = PcPresentation.BigBox;
-                pcBox.GrabFocus();
-                await Tap((JoyButton)_controls.Confirm);
-                await Until(() => _database.PhysicalFormats.Assign(pc).Format.Key == PhysicalFormats.CodeCardKey, "turning it off keeps the booklet even with the big box default");
-                _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
+                Require(_database.PhysicalFormats.Assign(pc).Format.Key == PhysicalFormats.CodeCardKey, "the game's own choice wins over the big box default");
+                await Choose(0);
+                await Until(() => _database.PhysicalFormats.Assign(pc).Format.Key == "dvd-case", "choosing the DVD case makes it a DVD case again");
+                _database.PhysicalFormats.PcDefault = PcPresentation.Dvd;
                 await Close(pcManager);
                 await Until(() => _windowLayer.Count == 0, "the PC game's manager closes");
 
@@ -2939,7 +2955,7 @@ public partial class ProfilesScreen
                 _artworkSetsOverride = null;
                 _database.Shelves.SetDisplayPlatform(game.Id, null);
                 _library.Remove(game.Id);
-                _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
+                _database.PhysicalFormats.PcDefault = PcPresentation.Dvd;
                 if (_library.ListAll(profile.Id).FirstOrDefault(entry => entry.Title == "R7 PC") is { } pcGame)
                     _library.Remove(pcGame.Id);
             }
@@ -7893,6 +7909,11 @@ public partial class ProfilesScreen
                 "UniversalMonitor", "UniversalAudio", "SettingsMusic", "SettingsVideo", "ControlsOpen", "EmulatorsOpen", "MetadataSources", "ResourcesRegion",
                 "ResourcesPerInterface", "ResourcesPcFormat", "ResourcesProviders", "StorageOpen", "StorageDownloads", "UniversalSettings", "SystemBackup", "SystemWizard", "SystemAbout" })
                 Require(every.Contains(name), $"Settings keeps {name}");
+            string PcFormatValue() => SettingsCategories(_store.GetActiveProfile()!).SelectMany(category => category.Options()).Single(option => option.Name == "ResourcesPcFormat").Value!;
+            Require(PcFormatValue() == T("Caja de DVD", "DVD case"), "Settings shows the DVD case as the PC default (2026-12-18)");
+            _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
+            Require(PcFormatValue() == T("Folleto digital", "Digital booklet"), "Settings shows the booklet once chosen");
+            _database.PhysicalFormats.PcDefault = PcPresentation.Dvd;
             Require(!SettingsCategories(_store.GetActiveProfile()!).SelectMany(category => category.Options().Select(option => option.Title + option.Description).Append(category.Title + category.Description))
                 .Any(text => text.Contains("omunitari", StringComparison.OrdinalIgnoreCase) || text.Contains("ommunity", StringComparison.OrdinalIgnoreCase)
                     || text.Contains("paquete", StringComparison.OrdinalIgnoreCase) || text.Contains("package", StringComparison.OrdinalIgnoreCase)),

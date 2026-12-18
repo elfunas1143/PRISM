@@ -13,6 +13,11 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - El panel de información de un juego muestra tu tiempo jugado, tu última partida y cuántas partidas llevas.
 - En el mueble de vinilos del Librero, «Poner en la tornamesa» cierra la inspección y pone el disco a sonar en la tornamesa.
 
+### Juegos de PC
+- Los juegos de PC se muestran por defecto en caja de DVD. Si tenías puesto el folleto digital como opción general, pasa a DVD; si habías elegido la Big Box, se queda.
+- En Ajustes › Recursos gráficos › Juegos de PC puedes elegir entre caja de DVD, Big Box de PC o folleto digital.
+- En el administrador de imágenes, el antiguo interruptor «Caja 3D» es ahora un selector con las tres opciones para cada juego.
+
 ## 1.0.0 — 2026-12-17
 
 - Primera versión publicada con el nombre PRISM: pantalla de arranque, icono nuevo y actualizaciones automáticas firmadas.

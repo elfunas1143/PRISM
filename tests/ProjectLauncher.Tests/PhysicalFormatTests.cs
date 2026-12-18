@@ -55,7 +55,7 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("vita-case", Proposed("PS Vita"));
         Assert.Equal(PhysicalMedia.Umd, PhysicalFormats.Find("psp-case")!.Media);
         Assert.Equal(PhysicalFormats.VirtualCaseKey, Proposed("Super Console"));
-        Assert.Equal(PhysicalFormats.CodeCardKey,
+        Assert.Equal("dvd-case",
             PhysicalFormats.Propose(new GameEntry(1, GameSource.Windows, "game.exe", "Game", "PlayStation", ""), new GameDetails()).Key);
 
         Assert.Equal(1, PhysicalFormats.DiscCount(new GameDetails()));
@@ -148,9 +148,9 @@ public sealed class PhysicalFormatTests : IDisposable
         Assert.Equal("cd-jewel-multi", Discs("NTSC-U"));
         Assert.Equal("cd-jewel-multi", Discs("PAL"));
         Assert.Equal("cd-jewel", Format("PC", "", "Jewel case"));
-        // A Windows game keeps the digital booklet unless its edition names a physical PC package.
+        // A Windows game takes the DVD case by default (2026-12-18) unless its edition names another PC package.
         string Windows(string edition) => PhysicalFormats.Propose(new GameEntry(1, GameSource.Windows, "game.exe", "Game", "PC", edition), new GameDetails()).Key;
-        Assert.Equal(PhysicalFormats.CodeCardKey, Windows(""));
+        Assert.Equal("dvd-case", Windows(""));
         Assert.Equal("pc-bigbox", Windows("Big Box"));
         Assert.Equal("switch-case", Format("Switch", "JP", "SteelBook"));
         Assert.Equal("bluray-game", Format("PS5", "", "SteelBook Edition"));

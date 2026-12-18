@@ -865,6 +865,18 @@ public sealed class LauncherDatabase
             album TEXT NOT NULL CHECK(length(album) <= 300),
             added INTEGER NOT NULL
         );
+        """,
+        // 2026-12-18 (instrucción del usuario): PC games show as a DVD case by default (2), or as a big box (1) or a digital
+        // booklet (0) when Settings says so. A stored booklet was the former default and cannot be told from a choice, so
+        // it gives way to the new default; a stored big box was chosen and stays.
+        """
+        CREATE TABLE physical_preferences_new (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            pc_format INTEGER NOT NULL DEFAULT 2 CHECK (pc_format IN (0, 1, 2))
+        );
+        INSERT INTO physical_preferences_new(id, pc_format) SELECT id, pc_format FROM physical_preferences WHERE pc_format = 1;
+        DROP TABLE physical_preferences;
+        ALTER TABLE physical_preferences_new RENAME TO physical_preferences;
         """
     ];
 

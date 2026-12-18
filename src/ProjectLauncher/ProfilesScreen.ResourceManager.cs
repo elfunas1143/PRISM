@@ -88,6 +88,13 @@ public partial class ProfilesScreen
     }
 
     /// <summary>A card style for a button: soft fill, lighter on hover, a white ring with a glow when focused.</summary>
+    private string PcPresentationName(PcPresentation presentation) => presentation switch
+    {
+        PcPresentation.BigBox => T("Big Box de PC", "PC big box"),
+        PcPresentation.Booklet => T("Folleto digital", "Digital booklet"),
+        _ => T("Caja de DVD", "DVD case")
+    };
+
     private static void CardStyle(Button button, int radius = 12, bool toggle = false)
     {
         button.AddThemeStyleboxOverride("normal", Rounded(ManagerCard, radius, ManagerCardBorder, 1, 8));
@@ -206,19 +213,24 @@ public partial class ProfilesScreen
         var tabsRow = new HBoxContainer { Name = "ResourceTabs" };
         tabsRow.AddThemeConstantOverride("separation", 10);
         tabsScroll.AddChild(tabsRow);
-        // User's decision (2026-12-12): each PC game chooses its own 3D box (PC big box) or digital booklet, whatever
-        // the default of Settings › Artwork. It replaces the former «Lock this game».
-        CheckButton? boxButton = null;
+        // Each PC game chooses its own presentation, whatever the default of Settings › Artwork: the DVD case, the PC
+        // big box or the digital booklet (instrucción del usuario, 2026-12-18; before, a big box or booklet switch).
+        OptionButton? boxButton = null;
+        PcPresentation[] presentations = [PcPresentation.Dvd, PcPresentation.BigBox, PcPresentation.Booklet];
         if (album is null && PhysicalFormats.IsPc(game))
         {
-            boxButton = new CheckButton
+            boxButton = new OptionButton
             {
-                Name = "ResourcePcBox", Text = T("Caja 3D", "3D box"),
-                ButtonPressed = _database.PhysicalFormats.Assign(game).Format.Template != PhysicalTemplate.CodeCard,
-                Icon = UniversalIcons.Get("shelf", 22), CustomMinimumSize = new Vector2(ScaledWidth(230), ScaledWidth(58)),
-                TooltipText = T("Activado: Big Box de PC. Desactivado: folleto digital. Solo para este juego, sea cual sea el ajuste general.",
-                    "On: PC big box. Off: digital booklet. Only for this game, whatever the general setting.")
+                Name = "ResourcePcBox", AccessibilityName = T("Presentación del juego de PC", "PC game presentation"),
+                Icon = UniversalIcons.Get("shelf", 22), CustomMinimumSize = new Vector2(ScaledWidth(260), ScaledWidth(58)), FitToLongestItem = false,
+                TooltipText = T("Caja de DVD, Big Box de PC o folleto digital. Solo para este juego, sea cual sea el ajuste general.",
+                    "DVD case, PC big box or digital booklet. Only for this game, whatever the general setting.")
             };
+            foreach (var presentation in presentations)
+                boxButton.AddItem(PcPresentationName(presentation));
+            // A format from the game's metadata or the format tab (a jewel case) is none of the three until one is chosen.
+            string currentKey = _database.PhysicalFormats.Assign(game).Format.Key;
+            boxButton.Select(Array.FindIndex(presentations, presentation => PhysicalFormats.PcFormatKey(presentation) == currentKey));
             CardStyle(boxButton);
             tabsBar.AddChild(boxButton);
         }
@@ -1710,12 +1722,13 @@ public partial class ProfilesScreen
 
         if (boxButton is not null)
         {
-            boxButton.Toggled += box =>
+            boxButton.ItemSelected += index =>
             {
-                _database.PhysicalFormats.Choose(game.Id, box ? "pc-bigbox" : PhysicalFormats.CodeCardKey);
+                var chosen = presentations[index];
+                _database.PhysicalFormats.Choose(game.Id, PhysicalFormats.PcFormatKey(chosen));
                 changed = true;
                 found.Clear();
-                GD.Print($"Resource manager: PC game shown as {(box ? "a big box" : "a digital booklet")}.");
+                GD.Print($"Resource manager: PC game shown as {chosen}.");
                 // The tabs follow the new format; the front cover stays selected.
                 BuildTabs(0);
                 int front = tabs.ToList().FindIndex(tab => tab.Kind == ResourceKind.FrontCover);

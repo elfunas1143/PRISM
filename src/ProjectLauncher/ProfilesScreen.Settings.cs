@@ -556,14 +556,19 @@ public partial class ProfilesScreen
                         T("Qué se descarga y se muestra en cada interfaz", "What is downloaded and shown in each interface"), SettingsStep.Window,
                         row => ShowResourcePreferences(Profile(), Profile().Settings.Interfaces, Profile().Settings.Resources,
                             resources => SaveProfileSettings(id, settings => settings with { Resources = resources }), row)),
-                    // User's decision (2026-12-12): PC games without a format of their own show as a booklet or a big box.
-                    new("ResourcesPcFormat", "image", T("Juegos de PC", "PC games"),
-                        _database.PhysicalFormats.PcDefault == PcPresentation.BigBox ? T("Big Box de PC", "PC big box") : T("Folleto digital", "Digital booklet"),
+                    // PC games without a format of their own show as a DVD case (the default), a big box or a booklet
+                    // (instrucción del usuario, 2026-12-18); Confirm goes to the next of the three.
+                    new("ResourcesPcFormat", "image", T("Juegos de PC", "PC games"), PcPresentationName(_database.PhysicalFormats.PcDefault),
                         T("Cómo se muestran por defecto los juegos de PC sin formato propio", "How PC games without a format of their own are shown by default"),
                         SettingsStep.Inline, _ =>
                         {
                             var view = View();
-                            _database.PhysicalFormats.PcDefault = _database.PhysicalFormats.PcDefault == PcPresentation.BigBox ? PcPresentation.Booklet : PcPresentation.BigBox;
+                            _database.PhysicalFormats.PcDefault = _database.PhysicalFormats.PcDefault switch
+                            {
+                                PcPresentation.Dvd => PcPresentation.BigBox,
+                                PcPresentation.BigBox => PcPresentation.Booklet,
+                                _ => PcPresentation.Dvd
+                            };
                             SettingsChanged(view, "ResourcesPcFormat");
                         }),
                     new("ResourcesProviders", "download", T("Proveedores de imágenes", "Image providers"), null,

@@ -51,7 +51,7 @@ public sealed class ResourceManagerTests : IDisposable
     {
         var (database, profile, games) = Library();
         long delta = games["Delta"];
-        Assert.Equal(PhysicalFormats.CodeCardKey, database.PhysicalFormats.Assign(Game(database, profile, delta)).Format.Key);
+        Assert.Equal("dvd-case", database.PhysicalFormats.Assign(Game(database, profile, delta)).Format.Key);
 
         database.Shelves.SetDisplayPlatform(delta, "PlayStation 2");
         var rows = database.Shelves.Rows(profile);
@@ -367,8 +367,10 @@ public sealed class ResourceManagerTests : IDisposable
 
         Assert.True(PhysicalFormats.IsPc(Entry(GameSource.Steam, "")) && PhysicalFormats.IsPc(Entry(GameSource.Rom, "MS-DOS")));
         Assert.False(PhysicalFormats.IsPc(Entry(GameSource.Rom, "PlayStation")) || PhysicalFormats.IsPc(Entry(GameSource.Cloud, "Xbox")));
-        // The digital booklet by default, as before; the big box when Settings asks for it.
-        Assert.Equal(PcPresentation.Booklet, formats.PcDefault);
+        // The DVD case by default (2026-12-18); the big box or the digital booklet when Settings asks for it.
+        Assert.Equal(PcPresentation.Dvd, formats.PcDefault);
+        Assert.Equal("dvd-case", Key("Delta"));
+        formats.PcDefault = PcPresentation.Booklet;
         Assert.Equal(PhysicalFormats.CodeCardKey, Key("Delta"));
         formats.PcDefault = PcPresentation.BigBox;
         Assert.Equal(PcPresentation.BigBox, formats.PcDefault);
@@ -376,9 +378,9 @@ public sealed class ResourceManagerTests : IDisposable
         Assert.Equal("cd-jewel", Key("Alpha"));
         // The edition in the metadata still wins, and a PC ROM follows the default instead of the virtual case.
         Assert.Equal("dvd-case", PhysicalFormats.Propose(Entry(GameSource.Steam, "Windows", "DVD"), new GameDetails(), PcPresentation.BigBox).Key);
-        Assert.Equal(PhysicalFormats.CodeCardKey, PhysicalFormats.Propose(Entry(GameSource.Rom, "DOS"), new GameDetails()).Key);
+        Assert.Equal("dvd-case", PhysicalFormats.Propose(Entry(GameSource.Rom, "DOS"), new GameDetails()).Key);
         Assert.Equal(PhysicalFormats.VirtualCaseKey, PhysicalFormats.Propose(Entry(GameSource.Rom, "Amiga"), new GameDetails(), PcPresentation.BigBox).Key);
-        // A game's own choice (the «3D box» switch) ignores the default.
+        // A game's own choice (the presentation chooser of the resource manager) ignores the default.
         formats.Choose(games["Delta"], PhysicalFormats.CodeCardKey);
         Assert.Equal(PhysicalFormats.CodeCardKey, Key("Delta"));
         formats.PcDefault = PcPresentation.Booklet;

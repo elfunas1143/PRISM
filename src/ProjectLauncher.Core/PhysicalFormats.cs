@@ -50,7 +50,8 @@ public sealed record PhysicalAssignment(PhysicalFormat Format, int MediaCount, b
 }
 
 /// <summary>How a PC game without a format of its own is shown (user's decision, 2026-12-12).</summary>
-public enum PcPresentation { Booklet, BigBox }
+/// <summary>How PC games without a format of their own are shown; stored as 0, 1 and 2.</summary>
+public enum PcPresentation { Booklet, BigBox, Dvd }
 
 public sealed class PhysicalFormats
 {
@@ -187,7 +188,7 @@ public sealed class PhysicalFormats
                 INSERT INTO physical_preferences(id, pc_format) VALUES(1, $format)
                 ON CONFLICT(id) DO UPDATE SET pc_format=excluded.pc_format;
                 """, connection);
-            command.Parameters.AddWithValue("$format", value == PcPresentation.BigBox ? 1 : 0);
+            command.Parameters.AddWithValue("$format", (int)value);
             command.ExecuteNonQuery();
         }
     }
@@ -195,10 +196,19 @@ public sealed class PhysicalFormats
     private static PcPresentation ReadPcDefault(SqliteConnection connection)
     {
         using var command = new SqliteCommand("SELECT pc_format FROM physical_preferences WHERE id=1;", connection);
-        return command.ExecuteScalar() is long value && value == 1 ? PcPresentation.BigBox : PcPresentation.Booklet;
+        // Without a stored choice, the DVD case (instrucción del usuario, 2026-12-18).
+        return command.ExecuteScalar() is long value && value is >= 0 and <= 2 ? (PcPresentation)value : PcPresentation.Dvd;
     }
 
     /// <summary>A PC game: a PC platform, or an executable or a PC store game (Steam, Epic).</summary>
+    /// <summary>The format of a PC presentation: the DVD case, the PC big box or the digital booklet.</summary>
+    public static string PcFormatKey(PcPresentation presentation) => presentation switch
+    {
+        PcPresentation.BigBox => "pc-bigbox",
+        PcPresentation.Booklet => CodeCardKey,
+        _ => "dvd-case"
+    };
+
     public static bool IsPc(GameEntry game) =>
         Key(game.Platform) is "pc" or "windows" or "dos" or "msdos" or "ibmpc"
         || game.Source is GameSource.Windows or GameSource.Steam or GameSource.Epic;
@@ -239,11 +249,11 @@ public sealed class PhysicalFormats
 
     /// <summary>
     /// The automatic proposal: PC games get the edition their metadata names (big box, DVD, jewel case) or else the
-    /// default chosen in Settings (digital booklet or PC big box); other digital games get the digital booklet; ROMs get
+    /// default chosen in Settings (DVD case, PC big box or digital booklet); other digital games get the digital booklet; ROMs get
     /// the format of their console, a multi-disc case when the metadata lists more discs than the single case holds,
     /// or the virtual case when the console is unknown.
     /// </summary>
-    public static PhysicalFormat Propose(GameEntry game, GameDetails details, PcPresentation pcDefault = PcPresentation.Booklet)
+    public static PhysicalFormat Propose(GameEntry game, GameDetails details, PcPresentation pcDefault = PcPresentation.Dvd)
     {
         string platform = Key(game.Platform);
         string edition = Key(game.Edition + " " + details.DistributionFormat);
@@ -252,7 +262,7 @@ public sealed class PhysicalFormats
             if (edition.Contains("bigbox")) return Find("pc-bigbox")!;
             if (edition.Contains("dvd")) return Find("dvd-case")!;
             if (edition.Contains("jewel")) return Find("cd-jewel")!;
-            return Find(pcDefault == PcPresentation.BigBox ? "pc-bigbox" : CodeCardKey)!;
+            return Find(PcFormatKey(pcDefault))!;
         }
         if (game.Source != GameSource.Rom) return Find(CodeCardKey)!;
         var key = Proposals.FirstOrDefault(entry => entry.Platforms.Contains(platform)).Format ?? VirtualCaseKey;
