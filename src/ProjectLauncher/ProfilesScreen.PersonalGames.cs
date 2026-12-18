@@ -21,7 +21,7 @@ public partial class ProfilesScreen
     private void ShowPersonalGameDetails(LauncherProfile profile, GameEntry game, Button opener, Action<PersonalGameDetails> onSave)
     {
         var current = _library.GetPersonalDetails(profile.Id, game.Id);
-        var (dialog, body, save, cancel) = CreatePreferencesDialog("PersonalGameDetails", T("Mis datos del juego", "My game details"), opener);
+        var (dialog, body, save, cancel) = CreateGameDialog("PersonalGameDetails", T("Mis datos del juego", "My game details"), opener);
         save.Text = T("Guardar", "Save");
         body.AddChild(new Label { Text = T($"Perfil · {profile.Name}", $"Profile · {profile.Name}"),
             AutowrapMode = TextServer.AutowrapMode.WordSmart });

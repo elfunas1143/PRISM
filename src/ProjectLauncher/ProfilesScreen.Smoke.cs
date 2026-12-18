@@ -254,11 +254,7 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(_library.GetPersonalDetails(profile.Id, imported.Id).Favorite, "cancelling preserves the saved favorite");
             await Tap((JoyButton)_controls.Back);
-            var personalFilter = FindChildrenIn<OptionButton>(SmokeScreen).Single(option => option.Name == "LibraryPersonalFilter");
-            personalFilter.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
+            await PickLibraryFilter("LibraryPersonalFilter", 1);
             Require(LibraryRows().Single().AccessibilityName.Contains('★'),
                 "the controller filters to the favorite and the list marks it");
             string image = Path.Combine(directory, "fixture.png");
@@ -433,7 +429,7 @@ public partial class ProfilesScreen
             FindChildrenIn<LineEdit>(SmokeScreen).Single().Text = image;
             await FocusAndConfirm("Guardar recurso", "Save resource");
             await Until(() => _database.Resources.Usage().Bytes > 0 && _back is not null
-                && _content.GetChildren().OfType<Button>().Any(button => button.Text is "Añadir enlace HTTPS" or "Add HTTPS link"),
+                && FindChildrenIn<Button>(SmokeScreen).Any(button => button.Text is "Añadir enlace HTTPS" or "Add HTTPS link"),
                 "the game resource is copied and referenced");
             await FocusAndConfirm("Añadir enlace HTTPS", "Add HTTPS link");
             var linkFields = FindChildrenIn<LineEdit>(SmokeScreen).ToArray();
@@ -635,6 +631,28 @@ public partial class ProfilesScreen
             var button = matching.Count == 1 ? matching[0] : matching.Single(button => button.IsVisibleInTree());
             Reveal(button).GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+        }
+
+        /// <summary>
+        /// The library's filters live in a window since 2026-12-18: the controller opens it, moves <paramref name="steps"/>
+        /// options down in a picker and applies them.
+        /// </summary>
+        async Task PickLibraryFilter(string picker, int steps)
+        {
+            var open = FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "LibraryFilters");
+            open.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var popup = AllPopups().Single(panel => panel.Name == "LibraryFiltersDialog" && panel.Visible);
+            var option = FindChildrenIn<OptionButton>(popup).Single(node => node.Name == picker);
+            option.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            for (int index = 0; index < steps; index++)
+                await Tap(JoyButton.DpadDown);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(option.HasFocus(), $"the controller picks a value in {picker}");
+            FindChildrenIn<Button>(popup).Single(button => button.Name == "Apply").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
         }
 
         async Task OpenCompactSources()
@@ -6559,12 +6577,7 @@ public partial class ProfilesScreen
             await Until(() => _database.Steam.GetSettings()?.AutoRefresh == false && _back is not null, "the same screen can disable automatic refresh");
             await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
-            var source = FindChildrenIn<OptionButton>(SmokeScreen).Single(node => node.Name == "LibrarySource");
-            source.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            for (int index = 0; index < 4; index++)
-                await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
+            await PickLibraryFilter("LibrarySource", 4);
             var filtered = LibraryRows();
             Require(filtered.Count == 1 && filtered[0].AccessibilityName.StartsWith("Steam fixture game", StringComparison.Ordinal),
                 "the controller applies the Steam source filter to the shared library");
@@ -6635,12 +6648,7 @@ public partial class ProfilesScreen
                 && _back is not null, "the controller imports the detected Epic game");
             ShowLibrary(_store.GetActiveProfile()!);
             await Frame();
-            var selector = FindChildrenIn<OptionButton>(SmokeScreen).Single(node => node.Name == "LibrarySource");
-            selector.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            for (int index = 0; index < 5; index++)
-                await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
+            await PickLibraryFilter("LibrarySource", 5);
             var filtered = LibraryRows();
             Require(filtered.Count == 1 && filtered[0].AccessibilityName.StartsWith("Epic fixture game", StringComparison.Ordinal),
                 "the controller applies the Epic source filter");

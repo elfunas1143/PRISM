@@ -194,7 +194,7 @@ public partial class ProfilesScreen
     private void ShowGameEmulator(GameEntry game, Button opener, Label summary)
     {
         var emulators = _database.Emulators.ForPlatform(game.Platform);
-        var (dialog, body, save, cancel) = CreatePreferencesDialog("GameEmulator", T("Emulador del juego", "Game emulator"), opener);
+        var (dialog, body, save, cancel) = CreateGameDialog("GameEmulator", T("Emulador del juego", "Game emulator"), opener);
         save.Text = T("Guardar", "Save");
         body.AddChild(new Label { Text = $"{game.Title} · {game.Platform}", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         var choice = new OptionButton { Name = "GameEmulatorChoice", AccessibilityName = T("Emulador", "Emulator") };

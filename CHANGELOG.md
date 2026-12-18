@@ -4,6 +4,15 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
+### Biblioteca de juegos
+- Nueva biblioteca: vistas rápidas Todos, Jugados recientemente, Favoritos e Instalados con su recuento, plataformas en chips, orden y una ventana «Filtros» con origen, colección, estado e instalación.
+- La cuadrícula de portadas es la vista predeterminada y llena el ancho; también hay lista con columnas. Ya no hay páginas: los juegos se cargan al desplazarte, y LT / RT (Re Pág / Av Pág) saltan de letra.
+- Al seleccionar un juego, un panel a la derecha muestra su arte, tu tiempo jugado y su estado, con Jugar, Favorito y Abrir ficha.
+- Abajo: Añadir juego, Buscar juegos instalados, Metadatos en lote… y Volver.
+- Nueva ficha del juego: el arte del juego de fondo, la caja 3D, cuatro cifras (tiempo jugado, última partida, partidas y estado), Jugar, Favorito, Mis datos y «Más…» con editar título, historial, colecciones, imágenes, abrir la carpeta, ocultar y quitar.
+- En la ficha, la pestaña General muestra la descripción, los datos, tu valoración y las últimas partidas; Bandas sonoras abre cada álbum en la biblioteca de música.
+- Las ventanas y páginas de la biblioteca y de la ficha tienen el mismo estilo. Editar el título y Recursos del juego ya no son pantallas aparte con el aspecto antiguo.
+
 ### Música
 - Nueva biblioteca de música: pestañas Todo, Álbumes, Bandas sonoras y Playlists con su recuento, buscador, ordenar, filtros de Favoritos y Sin conexión, y vista en cuadrícula o en lista. Ya no hay barra lateral.
 - Al seleccionar un álbum, el vinilo asoma de la funda y un panel a la derecha muestra sus datos y primeras canciones para reproducirlo sin entrar.

@@ -2,14 +2,16 @@
 
 Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye cada apartado con el estado actual. El historial está en Git.
 
-- **Última tarea (2026-12-18)** Rediseño de la sección Música como biblioteca (instrucción del usuario). Maqueta aprobada: https://claude.ai/artifact/LLGEH5zfaa1pEeypu9vahM («perfecto», sin «Editar en lote», álbumes renombrables, y las ventanas de la sección con el mismo estilo).
-  - `ProfilesScreen.MusicLibrary.cs`: `ShowMusic` reescrito (pestañas Todo/Álbumes/Bandas sonoras/Playlists, búsqueda, orden, filtros Favoritos y Sin conexión, cuadrícula o lista, panel de vista previa, ficha con pestañas Canciones/Información/Arte/Versiones y panel «Más…»). Barra de la biblioteca sencilla (`BuildMusicBar(library: true)`). `ShowMusicPlayer` se conserva: lo usan el mini reproductor y la XMB.
-  - `ProfilesScreen.Music.cs`: `MusicTab { All, Albums, Soundtracks, Playlists }`, `ShowAlbumRename`. Nuevo `ProfilesScreen.MusicWindows.cs` (`CreateMusicDialog` / `CreateMusicWindow`) da el estilo de la biblioteca a todas las ventanas de Música, YouTube, color y opciones del vinilo.
-  - Regresión con mando (`CheckMusic`, YouTube y versiones) adaptada; capturas `PhysicalGallery.ps1 -Set music` en `build/screenshots/music` (r8-01…10).
-- **Estado** Versión 1.1.0 publicada; el rediseño de Música va en «Sin publicar».
-- **Cambios sin terminar** Ninguno tras el commit local del rediseño.
+- **Última tarea (2026-12-18)** Rediseño de la biblioteca de juegos, su ficha y sus ventanas (instrucción del usuario, maqueta aprobada https://claude.ai/artifact/UbyLYTs3PToGMtjF89LU6y). Antes, el de Música (commit `b5b2172`, maqueta https://claude.ai/artifact/LLGEH5zfaa1pEeypu9vahM).
+  - Nuevo `ProfilesScreen.LibraryScreen.cs`: `ShowLibraryScreen` (vistas rápidas, chips de plataforma, orden, ventana `LibraryFiltersDialog`, cuadrícula o lista sin páginas con carga continua, riel de letras y LT / RT, panel `LibraryPreview`, barra con `LibraryAdd`, `LibraryScan`, `LibraryBatch`, `LibraryBack`). `LibraryState` lleva además `View` y `Sort`. Botones redondeados comunes en `LibraryPill` / `StyleLibraryPill`.
+  - Nuevo `ProfilesScreen.GameDetails.cs`: `ShowMetadata` (la ficha) reescrita; conserva `PlayGame`, `LaunchStatus`, `PlayStats` (oculta), `DetailsTitle`, `DetailsTab*`, `DetailsPage*`, `InspectGame`, `PersonalDetails`, `GameResources`, `GameEmulator`, `GameVideos` y `GameSoundtracks`. «Más…» es `DetailsPageMore`: `_detailsSelectTab("More")` lo abre, y así `Reveal` de la regresión llega a `SessionHistory` y `EditTitle`.
+  - Nuevo `ProfilesScreen.GameWindows.cs` (`CreateGameDialog` / `CreateGameWindow`, `StyleLibraryPage`). El estilo común está en `StyleSectionWindow` / `StyleSectionTheme` (`ProfilesScreen.MusicWindows.cs`), que también usa Música. `BeginUniversalPage` aplica el estilo de la biblioteca a todas sus páginas. `ShowTitleEditor` es ahora una ventana; `ShowResources` es una página universal; `ConfirmRemoveGame(game, opener, removed)`.
+  - Regresión con mando: `PickLibraryFilter` abre la ventana de filtros. Galería `-Set library` (r13-01…09).
+- **Estado** Versión 1.1.0 publicada; los rediseños de Música y de la biblioteca de juegos van en «Sin publicar».
+- **Cambios sin terminar** Ninguno tras el commit local.
 - **Sin verificar**
-  - La nueva biblioteca de música no se ha probado con un mando físico ni con ventana real; solo con la regresión y las capturas.
+  - Las nuevas bibliotecas de música y de juegos no se han probado con un mando físico ni con ventana real; solo con la regresión y las capturas. El riel de letras y LT / RT no se ven en la galería (todos los títulos de prueba empiezan por H).
+  - Las subpantallas «Añadir recurso local» y «Añadir enlace HTTPS» de Recursos del juego conservan el aspecto antiguo de formulario.
   - El administrador de imágenes de los álbumes no se ha visto con ventana ni probado con un mando físico.
   - La búsqueda de vinilos no se ha probado contra los servicios reales: no hay token de Discogs (P-VIN-01).
   - Fallaban antes de estos cambios: `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform`, `ShelfTests.LayoutKeepsRealSizesAndSharesWidthAndHeight` y `MetadataTests.ExpandedDetailsReadLegacyJson…`.
@@ -18,6 +20,6 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Discogs sin una clave válida (P-MUS-01, P-VIN-01).
   - No pidas credenciales hasta que el usuario lo indique.
 - **Últimas pruebas**
-  - `Test.ps1 -Filter "FullyQualifiedName~MusicTests&FullyQualifiedName!~YouTubeMusicTests"`: 21 de 21 y regresión con mando correcta (`PROJECT_LAUNCHER_CONTROLLER_OK`). Con `~Music` falla solo `YouTubeMusicTests.SoundtracksAlreadyAssociatedWithAGameTakeItsTitleAndPlatform`, que ya fallaba antes.
-  - `PhysicalGallery.ps1 -Set music`: 10 capturas revisadas.
+  - `Test.ps1 -Filter "FullyQualifiedName~LibraryBrowsingTests|FullyQualifiedName~LibraryStoreTests"`: 14 de 14 y regresión con mando correcta (`PROJECT_LAUNCHER_CONTROLLER_OK`).
+  - `PhysicalGallery.ps1 -Set library`: 9 capturas revisadas (cuadrícula, lista, filtros, ficha, «Más…», ventana de la ficha, importar).
 - **Siguiente tarea** Esperar las indicaciones del usuario. Con claves, ejecutar las búsquedas reales de P-VIN-01 y ajustar los pesos de `DiscDetector` con fotos reales.

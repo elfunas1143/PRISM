@@ -3193,7 +3193,7 @@ public partial class ProfilesScreen
 
     private void ShowAddToCollection(long profileId, Control opener, GameEntry game, UserCollection[] manual, Action added)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfAddToCollection", T("Añadir a una colección", "Add to a collection"), opener);
+        var (dialog, body, apply, cancel) = CreateGameDialog("ShelfAddToCollection", T("Añadir a una colección", "Add to a collection"), opener);
         apply.Text = T("Añadir", "Add");
         body.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
         var choice = new OptionButton { Name = "ShelfCollectionChoice", AccessibilityName = T("Colección", "Collection") };
@@ -3220,7 +3220,7 @@ public partial class ProfilesScreen
 
     private void ShowCollectionEditor(long profileId, Control opener, UserCollection? existing, Action<long> saved)
     {
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("ShelfCollectionEditor",
+        var (dialog, body, apply, cancel) = CreateGameDialog("ShelfCollectionEditor",
             existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection"), opener);
         apply.Text = T("Guardar", "Save");
         body.AddChild(new Label { Text = T("Nombre", "Name") });

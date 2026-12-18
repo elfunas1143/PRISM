@@ -40,6 +40,7 @@ public partial class ProfilesScreen
             CustomMinimumSize = new Vector2(Px(52), Px(52))
         });
         header.AddChild(badge);
+        StyleLibraryPage(browser, badge);
         var titles = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         titles.AddThemeConstantOverride("separation", 0);
         header.AddChild(titles);
@@ -119,23 +120,12 @@ public partial class ProfilesScreen
             Name = name, Text = text, Icon = UniversalIcons.Has(icon) ? UniversalIcons.Get(icon, page.Px(20)) : null,
             CustomMinimumSize = new Vector2(0, page.Px(42)), ExpandIcon = false
         };
-        if (primary && !_display.HighContrast)
-        {
-            int padding = Math.Max(4, page.Px(16) / 4) + 2;
-            button.AddThemeStyleboxOverride("normal", Padded(PageBox(_style.Selection.Darkened(0.1f), 22, 0), padding));
-            button.AddThemeStyleboxOverride("hover", Padded(PageBox(_style.Selection, 22, 0), padding));
-            button.AddThemeStyleboxOverride("disabled", Padded(PageBox(new Color(_style.Selection, 0.25f), 22, 0), padding));
-        }
+        // The main action in the library's blue (2026-12-18).
+        if (primary)
+            StyleLibraryPrimary(button);
         button.Pressed += pressed;
         parent.AddChild(button);
         return button;
-
-        static StyleBoxFlat Padded(StyleBoxFlat box, int padding)
-        {
-            box.ContentMarginLeft = box.ContentMarginRight = padding * 2;
-            box.ContentMarginTop = box.ContentMarginBottom = padding;
-            return box;
-        }
     }
 
     /// <summary>A game's name and platform, for a page's caption.</summary>

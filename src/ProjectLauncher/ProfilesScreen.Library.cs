@@ -6,270 +6,22 @@ public partial class ProfilesScreen
 {
     /// <summary>The filters and view of the library screen, kept while its own screens open and close.</summary>
     private sealed record LibraryState(string Search, int Page, Action? ReturnTo, GameSource? Source, int Personal, string? Platform,
-        long Collection, LibraryInstallFilter Install);
+        long Collection, LibraryInstallFilter Install)
+    {
+        /// <summary>The quick view: 0 all, 1 recently played, 2 favourites, 3 installed (2026-12-18).</summary>
+        public int View { get; init; }
+        /// <summary>The order: 0 title, 1 last played, 2 time played, 3 recently added (2026-12-18).</summary>
+        public int Sort { get; init; }
+    }
 
-    /// <summary>R13: the library shows a list (default) or a grid of covers; the choice lasts the session.</summary>
-    private bool _libraryGrid;
-    private const int LibraryPageSize = 48;
+    /// <summary>The library shows a grid of covers (default since 2026-12-18) or a list; the choice lasts the session.</summary>
+    private bool _libraryGrid = true;
 
     /// <param name="focusSearch">The library opens on its search field.</param>
     private void ShowLibrary(LauncherProfile active, string search = "", int page = 0, Action? returnTo = null, GameSource? source = null,
         int personalFilter = 0, bool focusSearch = false) =>
         ShowLibraryScreen(active, new LibraryState(search, page, returnTo, source, personalFilter, null, 0, LibraryInstallFilter.All),
             focusSearch ? "LibrarySearch" : null);
-
-    /// <summary>
-    /// The library (R13-03): a full screen in the universal style with the search and the filters on top (origin,
-    /// platform, collection, favourites and status, installation), the games as a list or as a grid of covers, and the
-    /// library's own actions below. Confirming a game opens its details (R13-05); every import, detection, edition and
-    /// launch of before stays where it was.
-    /// </summary>
-    private void ShowLibraryScreen(LauncherProfile active, LibraryState state, string? focus = null, long focusGame = 0)
-    {
-        active = FreshProfile(active);
-        var browser = BeginInterface(active, "LibraryScreen", null, StyleScope.Universal);
-        browser.Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast);
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
-        Action close = state.ReturnTo ?? (() => ReturnToLauncher(active));
-        void Reopen(LibraryState next, string? focusName = null, long game = 0) => ShowLibraryScreen(active, next, focusName, game);
-        _back = close;
-
-        var all = _library.ListAll(active.Id);
-        var collections = _database.UserCollections.List(active.Id);
-        IReadOnlySet<long>? members = null;
-        if (state.Collection != 0 && collections.FirstOrDefault(item => item.Id == state.Collection) is { } chosen)
-            members = _database.UserCollections.Games(active.Id, chosen, all).Select(game => game.Id).ToHashSet();
-        var query = new LibraryQuery
-        {
-            Text = state.Search, Source = state.Source, Platform = state.Platform, Collection = members, Install = state.Install,
-            FavoritesOnly = state.Personal == 1, Status = state.Personal >= 2 ? (GameStatus)(state.Personal - 2) : null
-        };
-        var games = LibraryBrowsing.Apply(all, query);
-        int pages = Math.Max(1, (games.Count + LibraryPageSize - 1) / LibraryPageSize);
-        int page = Math.Clamp(state.Page, 0, pages - 1);
-        state = state with { Page = page };
-        var shown = games.Skip(page * LibraryPageSize).Take(LibraryPageSize).ToList();
-
-        var margin = new MarginContainer { Name = "LibraryMargin", SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var (edge, value) in new[] { ("left", 56), ("right", 56), ("top", 34), ("bottom", 60) })
-            margin.AddThemeConstantOverride($"margin_{edge}", Px(value));
-        browser.AddChild(margin);
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", Px(12));
-        margin.AddChild(column);
-
-        var top = new HBoxContainer();
-        top.AddThemeConstantOverride("separation", Px(14));
-        column.AddChild(top);
-        var heading = new Label { Name = "LibraryHeading", Text = T("Biblioteca de juegos", "Game library"), ThemeTypeVariation = "UniversalHeader" };
-        heading.AddThemeFontSizeOverride("font_size", Px(32));
-        top.AddChild(heading);
-        top.AddChild(new Label
-        {
-            Name = "LibraryCount", ThemeTypeVariation = "UniversalCaption", SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center,
-            Text = query.IsEmpty ? T($"{all.Count} juegos", $"{all.Count} games") : T($"{games.Count} de {all.Count} juegos", $"{games.Count} of {all.Count} games")
-        });
-        var view = new Button
-        {
-            Name = "LibraryView", Text = _libraryGrid ? T("Ver como lista", "Show as list") : T("Ver como cuadrícula", "Show as grid"),
-            Icon = UniversalIcons.Get(_libraryGrid ? "queue" : "grid", Px(22))
-        };
-        view.Pressed += () =>
-        {
-            _libraryGrid = !_libraryGrid;
-            Reopen(state, "LibraryView");
-        };
-        top.AddChild(view);
-
-        // ---- Search and filters ----
-        var filters = new HFlowContainer { Name = "LibraryFilters" };
-        filters.AddThemeConstantOverride("h_separation", Px(10));
-        filters.AddThemeConstantOverride("v_separation", Px(8));
-        column.AddChild(filters);
-        var field = new LineEdit
-        {
-            Name = "LibrarySearch", Text = state.Search, MaxLength = 160, PlaceholderText = T("Buscar por título", "Search by title"),
-            CustomMinimumSize = new Vector2(Px(320), Px(42)), ClearButtonEnabled = true
-        };
-        filters.AddChild(field);
-        TextEntry.SetSuggestions(field, () => all.Select(game => game.Title));
-        TextEntry.OpenOnFocus(field);
-        var debounce = new Godot.Timer { OneShot = true, WaitTime = 0.35 };
-        field.AddChild(debounce);
-        field.TextChanged += _ => debounce.Start();
-        debounce.Timeout += () => Reopen(state with { Search = field.Text, Page = 0 }, "LibrarySearch");
-        field.TextSubmitted += text => Reopen(state with { Search = text, Page = 0 }, "LibrarySearch");
-
-        OptionButton Picker(string name, string caption)
-        {
-            var picker = new OptionButton { Name = name, TooltipText = caption, AccessibilityName = caption, CustomMinimumSize = new Vector2(Px(190), Px(42)) };
-            filters.AddChild(picker);
-            return picker;
-        }
-        var sourcePicker = Picker("LibrarySource", T("Origen", "Source"));
-        sourcePicker.AddItem(T("Todos los orígenes", "All sources"), 0);
-        sourcePicker.AddItem(T("Ejecutables y accesos directos", "Executables and shortcuts"), (int)GameSource.Windows);
-        sourcePicker.AddItem("ROM / ISO", (int)GameSource.Rom);
-        sourcePicker.AddItem(T("Enlaces cloud", "Cloud links"), (int)GameSource.Cloud);
-        sourcePicker.AddItem("Steam", (int)GameSource.Steam);
-        sourcePicker.AddItem("Epic Games", (int)GameSource.Epic);
-        sourcePicker.Select(state.Source is null ? 0 : sourcePicker.GetItemIndex((int)state.Source.Value));
-        sourcePicker.ItemSelected += _ =>
-        {
-            int id = sourcePicker.GetSelectedId();
-            Reopen(state with { Source = id == 0 ? null : (GameSource)id, Page = 0 }, "LibrarySource");
-        };
-
-        var platforms = LibraryBrowsing.Platforms(all);
-        var platformPicker = Picker("LibraryPlatform", T("Plataforma", "Platform"));
-        platformPicker.AddItem(T("Todas las plataformas", "All platforms"));
-        foreach (string platform in platforms)
-            platformPicker.AddItem(platform);
-        platformPicker.Select(state.Platform is null ? 0 : Math.Max(0, platforms.ToList().FindIndex(item => string.Equals(item, state.Platform, StringComparison.OrdinalIgnoreCase)) + 1));
-        platformPicker.ItemSelected += index => Reopen(state with { Platform = index == 0 ? null : platforms[(int)index - 1], Page = 0 }, "LibraryPlatform");
-
-        var collectionPicker = Picker("LibraryCollection", T("Colección", "Collection"));
-        collectionPicker.AddItem(T("Todas las colecciones", "All collections"), 0);
-        foreach (var collection in collections)
-            collectionPicker.AddItem(collection.Name, (int)collection.Id);
-        collectionPicker.Select(state.Collection == 0 ? 0 : Math.Max(0, collectionPicker.GetItemIndex((int)state.Collection)));
-        collectionPicker.Disabled = collections.Count == 0;
-        collectionPicker.ItemSelected += _ => Reopen(state with { Collection = collectionPicker.GetSelectedId(), Page = 0 }, "LibraryCollection");
-
-        var personal = Picker("LibraryPersonalFilter", T("Favoritos y estado", "Favourites and status"));
-        personal.AddItem(T("Todos los juegos", "All games"));
-        personal.AddItem(T("Favoritos", "Favorites"));
-        foreach (GameStatus status in Enum.GetValues<GameStatus>())
-            personal.AddItem(GameStatusLabel(status));
-        personal.Select(state.Personal);
-        personal.ItemSelected += index => Reopen(state with { Personal = (int)index, Page = 0 }, "LibraryPersonalFilter");
-
-        var install = Picker("LibraryInstall", T("Instalación", "Installation"));
-        install.AddItem(T("Instalados y sin instalar", "Installed and not installed"));
-        install.AddItem(T("Instalados", "Installed"));
-        install.AddItem(T("Sin instalar", "Not installed"));
-        install.Select((int)state.Install);
-        install.ItemSelected += index => Reopen(state with { Install = (LibraryInstallFilter)(int)index, Page = 0 }, "LibraryInstall");
-
-        // ---- Games ----
-        var scroll = new ScrollContainer
-        {
-            Name = "LibraryScroll", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true
-        };
-        column.AddChild(scroll);
-        Container items = _libraryGrid ? new HFlowContainer { Name = "LibraryGames", SizeFlagsHorizontal = SizeFlags.ExpandFill }
-            : new VBoxContainer { Name = "LibraryGames", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        items.AddThemeConstantOverride(_libraryGrid ? "h_separation" : "separation", Px(_libraryGrid ? 12 : 4));
-        if (_libraryGrid)
-            items.AddThemeConstantOverride("v_separation", Px(12));
-        scroll.AddChild(items);
-        GridServices();
-        Button? first = null, wanted = null;
-        foreach (var game in shown)
-        {
-            string availability = LibraryAvailability(game);
-            string favorite = game.Personal.Favorite ? " · ★" : "";
-            string status = game.Personal.Status == GameStatus.Pending ? "" : " · " + GameStatusLabel(game.Personal.Status);
-            string edition = game.Edition.Length == 0 ? "" : " · " + game.Edition;
-            Button item;
-            TextureRect picture;
-            if (_libraryGrid)
-            {
-                var flow = (HFlowContainer)items;
-                item = SearchTile(flow, $"LibraryGame{game.Id}", game.Title + favorite, game.Platform + status, value => Px(value), wide: false);
-                picture = TilePicture(item);
-            }
-            else
-            {
-                item = new Button
-                {
-                    Name = $"LibraryGame{game.Id}", CustomMinimumSize = new Vector2(0, Px(64)), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    AccessibilityName = $"{game.Title}. {game.Platform}{edition}. {availability}{status}{favorite}", TooltipText = game.Title
-                };
-                var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-                line.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-                line.OffsetLeft = Px(8);
-                line.OffsetRight = -Px(14);
-                line.AddThemeConstantOverride("separation", Px(14));
-                item.AddChild(line);
-                picture = new TextureRect
-                {
-                    Name = "Picture", CustomMinimumSize = new Vector2(Px(44), Px(56)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter
-                };
-                line.AddChild(picture);
-                var title = new Label
-                {
-                    Name = "Title", Text = game.Title + favorite, SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center,
-                    ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore
-                };
-                title.AddThemeFontSizeOverride("font_size", Px(18));
-                line.AddChild(title);
-                line.AddChild(new Label
-                {
-                    Name = "Caption", Text = $"{game.Platform}{edition} · {availability}{status}", ThemeTypeVariation = "UniversalCaption",
-                    VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore
-                });
-                items.AddChild(item);
-            }
-            var target = game;
-            var shownPicture = picture;
-            RequestGameArt(active, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], _libraryGrid ? 320 : 128, (texture, _) =>
-            {
-                if (IsInstanceValid(shownPicture))
-                    shownPicture.Texture = texture ?? UniversalIcons.Get("controller", Px(48));
-            });
-            item.Pressed += () => ShowMetadata(active, target, () => ShowLibraryScreen(active, state, null, target.Id));
-            first ??= item;
-            if (game.Id == focusGame)
-                wanted = item;
-        }
-        if (shown.Count == 0)
-            items.AddChild(new Label
-            {
-                Name = "LibraryEmpty", ThemeTypeVariation = "UniversalCaption",
-                Text = all.Count == 0 ? T("Todavía no hay juegos. Usa «Añadir juego».", "There are no games yet. Use Add game.") : T("Sin juegos en esta vista.", "No games in this view.")
-            });
-
-        // ---- Pages and actions ----
-        var actions = new HFlowContainer { Name = "LibraryActions" };
-        actions.AddThemeConstantOverride("h_separation", Px(10));
-        column.AddChild(actions);
-        Button Action(string name, string icon, string text, Action run)
-        {
-            var button = new Button { Name = name, Text = text, Icon = UniversalIcons.Get(icon, Px(22)) };
-            button.Pressed += run;
-            actions.AddChild(button);
-            return button;
-        }
-        if (pages > 1)
-        {
-            var previous = Action("LibraryPrevious", "previous", T("Anterior", "Previous"), () => Reopen(state with { Page = page - 1 }, "LibraryPrevious"));
-            previous.Disabled = page == 0;
-            actions.AddChild(new Label { Name = "LibraryPage", Text = $"{page + 1} / {pages}", VerticalAlignment = VerticalAlignment.Center });
-            var next = Action("LibraryNext", "next", T("Siguiente", "Next"), () => Reopen(state with { Page = page + 1 }, "LibraryNext"));
-            next.Disabled = page >= pages - 1;
-        }
-        Action reopenHere = () => ShowLibraryScreen(active, state);
-        var import = Action("LibraryAdd", "import", T("Añadir juego", "Add game"), () => ShowImportMenu(reopenHere));
-        Action("LibraryBatchReview", "document", T("Revisar metadatos en lote", "Review metadata in batch"), () => ShowMetadataBatch(reopenHere));
-        Action("LibraryBatchEdit", "text", T("Editar metadatos en lote", "Edit metadata in batch"), () => ShowBulkMetadataEdit(reopenHere));
-        Action("LibraryBack", "back", T("Volver", "Back"), close);
-
-        Control? named = focus is null ? null : browser.FindChild(focus, true, false) as Control;
-        if (named is LineEdit typing)
-        {
-            // Rebuilding after a search keeps typing where it was; it does not open the keyboard again.
-            typing.CaretColumn = typing.Text.Length;
-            if (focus != null && state.Search.Length > 0)
-                TextEntry.SkipNextFocus(typing);
-        }
-        (wanted ?? named ?? (Control?)first ?? import).GrabFocus();
-        if (wanted is not null)
-            Callable.From(() => { if (IsInstanceValid(wanted)) scroll.EnsureControlVisible(wanted); }).CallDeferred();
-    }
 
     private string LibraryAvailability(GameEntry game) => game.Availability switch
     {
@@ -525,19 +277,27 @@ public partial class ProfilesScreen
         location.GrabFocus();
     }
 
+    /// <summary>The game's title, in a window of the game library (2026-12-18; before, a screen of its own).</summary>
     private void ShowTitleEditor(GameEntry entry, Action returnToLibrary)
     {
-        ClearScreen();
-        _back = returnToLibrary;
-        AddHeading(T("Editar título", "Edit title"));
-        var title = AddTextField(T("Título", "Title"), entry.Title, 160);
-        var status = new Label();
-        _content.AddChild(status);
-        AddButton(T("Guardar", "Save"), () =>
+        var opener = GetViewport().GuiGetFocusOwner();
+        var (dialog, body, save, cancel) = CreateGameDialog("TitleEditor", T("Editar título", "Edit title"), opener);
+        save.Text = T("Guardar", "Save");
+        body.AddChild(new Label { Text = T("Título", "Title"), ThemeTypeVariation = "UniversalCaption" });
+        var title = new LineEdit
+        {
+            Name = "TitleEditorField", Text = entry.Title, MaxLength = 160, AccessibilityName = T("Título", "Title"),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
+        };
+        body.AddChild(title);
+        var status = new Label { Name = "TitleEditorStatus", ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        body.AddChild(status);
+        save.Pressed += () =>
         {
             try
             {
                 _library.UpdateTitle(entry.Id, title.Text);
+                dialog.Hide();
                 returnToLibrary();
             }
             catch (Exception error)
@@ -545,9 +305,9 @@ public partial class ProfilesScreen
                 GD.PushWarning($"Title update failed ({error.GetType().Name}).");
                 status.Text = T("No se pudo guardar. Escribe un título válido.", "Could not save. Enter a valid title.");
             }
-        });
-        AddButton(T("Volver", "Back"), returnToLibrary);
-        title.GrabFocus();
+        };
+        SetPreferencesFocus(save, cancel, title);
+        OpenPreferencesDialog(dialog, new Vector2I(560, 340), title);
     }
 
     private void AddHeading(string text)

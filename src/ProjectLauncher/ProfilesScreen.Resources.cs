@@ -11,46 +11,37 @@ public partial class ProfilesScreen
 
     private void ShowResources(LauncherProfile active, GameEntry game, Action returnToLibrary, ResourceKind? select = null)
     {
-        ClearScreen();
+        // A page in the style of the game library (2026-12-18): the list on the left, the actions below.
+        var page = BeginUniversalPage("GameResourcesPage", "image", T("Recursos del juego", "Game resources"), GameCaption(game), side: false);
         _back = returnToLibrary;
         Action reopen = () => ShowResources(active, game, returnToLibrary);
-        AddHeading(T("Recursos del juego", "Game resources"));
-        _content.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        Button Act(string text, string icon, Action run, bool primary = false) => PageButton(page, page.Actions, "", icon, text, run, primary);
         var resources = _database.Resources.List(game.Id);
         var usage = _database.Resources.Usage(gameId: game.Id);
-        _content.AddChild(new Label { Text = FormatUsage(usage) });
-        var list = new ItemList { AccessibilityName = T("Recursos del juego", "Game resources"), CustomMinimumSize = new Vector2(0, 190) };
+        PageNote(page.Main, "GameResourcesUsage", FormatUsage(usage));
+        var list = PageList(page, page.Main, "GameResourcesList", T("Recursos del juego", "Game resources"));
         foreach (var item in resources)
             list.AddItem($"{ResourceName(item.Kind)} · {item.Name} · {(item.Present ? FormatBytes(item.Bytes) : T("Ausente", "Missing"))}"
                 + (item.Edited ? T(" · Editada", " · Edited") : ""));
-        _content.AddChild(list);
         if (list.ItemCount > 0)
             list.Select(Math.Max(0, resources.ToList().FindIndex(resource => resource.Kind == select)));
 
-        var add = AddButton(T("Añadir recurso", "Add resource"), () => ShowResourceImport(game, reopen));
-        AddButton(T("Añadir enlace HTTPS", "Add HTTPS link"), () => ShowLinkDownload(active, game, reopen));
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        var commons = new Button { Text = T("Buscar imágenes en Commons", "Find images on Commons") };
-        _content.AddChild(commons);
+        var add = Act(T("Añadir recurso", "Add resource"), "plus", () => ShowResourceImport(game, reopen), primary: true);
+        Act(T("Añadir enlace HTTPS", "Add HTTPS link"), "download", () => ShowLinkDownload(active, game, reopen));
+        var status = PageNote(page.Main, "GameResourcesStatus");
+        var commons = Act(T("Buscar imágenes en Commons", "Find images on Commons"), "search", () => { });
         commons.Pressed += () => ShowCommonsArtwork(active, game, commons, status);
         if (game.SteamAppId is { } appId)
         {
-            var artworkRegion = new Button { Text = T("Región del arte de este juego", "Artwork region for this game") };
-            _content.AddChild(artworkRegion);
+            var artworkRegion = Act(T("Región del arte de este juego", "Artwork region for this game"), "globe", () => { });
             artworkRegion.Pressed += () => ShowArtworkRegion(game, artworkRegion);
-            var steamArt = new Button { Text = T("Buscar arte local de Steam", "Find local Steam artwork") };
-            _content.AddChild(steamArt);
+            var steamArt = Act(T("Buscar arte local de Steam", "Find local Steam artwork"), "controller", () => { });
             steamArt.Pressed += () => ShowSteamArtwork(active, game, appId, resources, steamArt, reopen, status);
         }
-        var edit = new Button { Text = T("Editar imagen", "Edit image") };
-        var split = new Button { Text = T("Dividir carátula", "Split cover") };
-        var restore = new Button { Text = T("Restaurar original", "Restore original") };
-        var sourcePage = new Button { Text = T("Abrir fuente de Commons", "Open Commons source") };
-        _content.AddChild(edit);
-        _content.AddChild(split);
-        _content.AddChild(restore);
-        _content.AddChild(sourcePage);
-        _content.AddChild(status);
+        var edit = Act(T("Editar imagen", "Edit image"), "edit", () => { });
+        var split = Act(T("Dividir carátula", "Split cover"), "layers", () => { });
+        var restore = Act(T("Restaurar original", "Restore original"), "back", () => { });
+        var sourcePage = Act(T("Abrir fuente de Commons", "Open Commons source"), "globe", () => { });
         edit.Pressed += () =>
         {
             if (Selected() is not { CanEdit: true } item)
@@ -114,7 +105,7 @@ public partial class ProfilesScreen
         };
         list.ItemSelected += _ => RefreshImageActions();
         RefreshImageActions();
-        var remove = AddButton(T("Quitar recurso", "Remove resource"), () =>
+        var remove = Act(T("Quitar recurso", "Remove resource"), "trash", () =>
         {
             int[] selected = list.GetSelectedItems();
             if (selected.Length == 0)
@@ -133,12 +124,12 @@ public partial class ProfilesScreen
                     catch (Exception error)
                     {
                         GD.PushWarning($"Resource removal failed ({error.GetType().Name}).");
-                        _content.AddChild(new Label { Text = T("No se pudo quitar el recurso.", "Could not remove the resource.") });
+                        status.Text = T("No se pudo quitar el recurso.", "Could not remove the resource.");
                     }
                 });
         });
         remove.Disabled = list.ItemCount == 0;
-        AddButton(T("Volver a la biblioteca", "Back to library"), returnToLibrary);
+        Act(T("Volver", "Back"), "back", returnToLibrary);
         (list.ItemCount > 0 ? (Control)list : add).GrabFocus();
 
         GameResource? Selected()

@@ -84,7 +84,7 @@ public partial class ProfilesScreen
             context.ReturnToSelection()();
         });
         var remove = Item("GameOptionsRemove", "trash", T("Eliminar de la biblioteca", "Remove from the library"),
-            row => ConfirmRemoveGame(context, game, row), T("No desinstala el juego", "Does not uninstall the game"), keepOpen: true);
+            row => ConfirmRemoveGame(game, row, () => context.ReturnToSelection()()), T("No desinstala el juego", "Does not uninstall the game"), keepOpen: true);
         remove.Destructive = true;
 
         indicator.Scope = window.Scroll;
@@ -242,7 +242,8 @@ public partial class ProfilesScreen
         OpenPreferencesDialog(window.Dialog, new Vector2I(500, 620), rows[0]);
     }
 
-    private void ConfirmRemoveGame(InterfaceContext context, GameEntry game, Control opener)
+    /// <param name="removed">Where to go once the game is gone (the interface reloads without it).</param>
+    private void ConfirmRemoveGame(GameEntry game, Control opener, Action removed)
     {
         var exclude = new CheckBox { Name = "GameRemoveExclude", Text = T("Excluir de futuras detecciones e importaciones", "Exclude from future scans and imports") };
         ShowConfirm("GameRemoveConfirm", T("¿Eliminar de la biblioteca?", "Remove from the library?"),
@@ -266,7 +267,7 @@ public partial class ProfilesScreen
                 }
                 CloseAllWindows();
                 // The interface reloads without the game; its neighbour takes the selection.
-                context.ReturnToSelection()();
+                removed();
             }, opener, choice: exclude);
     }
 

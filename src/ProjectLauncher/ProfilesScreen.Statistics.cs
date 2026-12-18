@@ -223,7 +223,7 @@ public partial class ProfilesScreen
 
     private void ShowSessionHistory(LauncherProfile profile, GameEntry game, Button opener)
     {
-        var (dialog, body, close, cancel) = CreatePreferencesDialog("SessionHistory", T("Historial de partidas", "Session history"), opener);
+        var (dialog, body, close, cancel) = CreateGameDialog("SessionHistory", T("Historial de partidas", "Session history"), opener);
         close.Text = T("Cerrar", "Close");
         cancel.Visible = false;
         close.Pressed += dialog.Hide;

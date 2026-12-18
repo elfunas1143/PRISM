@@ -975,18 +975,35 @@ public partial class ProfilesScreen
                     OpenKeyboard(searchField, searchField);
                     await Shot("keyboard", 0.8);
                     CloseAllWindows();
-                    // 3. The library as a list, filtered by platform.
+                    // 3. The library as a grid of covers, with the selected game on the right (2026-12-18).
+                    _libraryGrid = true;
+                    ShowLibraryScreen(profile, new LibraryState("", 0, null, null, 0, null, 0, LibraryInstallFilter.All), null, game.Id);
+                    await Shot("library-grid", 1.5);
+                    // 4. The library as a list, filtered by platform.
                     _libraryGrid = false;
                     ShowLibraryScreen(profile, new LibraryState("", 0, null, null, 0, "PlayStation 2", 0, LibraryInstallFilter.All));
                     await Shot("library-list", 1.2);
-                    // 4. The library as a grid of covers.
+                    // 5. The filters window over the library.
+                    _viewOptions?.Invoke(null);
+                    await Shot("library-filters", 0.8);
+                    CloseAllWindows();
                     _libraryGrid = true;
-                    ShowLibraryScreen(profile, new LibraryState("", 0, null, null, 0, null, 0, LibraryInstallFilter.All));
-                    await Shot("library-grid", 1.5);
-                    _libraryGrid = false;
-                    // 5. The game details: the 3D box beside the information, in tabs.
+                    // 6. The game details: the art behind, the 3D box, the figures, Play and the tabs.
                     ShowMetadata(profile, game, () => ShowGrid(profile));
                     await Shot("details", 1.8);
+                    // 7. «Más…» of the game details.
+                    _detailsSelectTab?.Invoke("More");
+                    await Shot("details-more", 0.6);
+                    // 8. A window of the game details («Mis datos del juego») in the library's look.
+                    ShowMetadata(profile, game, () => ShowGrid(profile));
+                    await Wait(0.6);
+                    var personalButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "PersonalDetails");
+                    ShowPersonalGameDetails(profile, game, personalButton, _ => { });
+                    await Shot("details-window", 0.8);
+                    CloseAllWindows();
+                    // 9. A page of the library: where a game comes from.
+                    ShowImportMenu(() => ShowLibrary(profile));
+                    await Shot("import", 0.8);
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
                     return;
