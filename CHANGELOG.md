@@ -22,9 +22,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Administrador de imágenes
 - Al buscar imágenes de juegos o de álbumes, las que ya ves no se mueven cuando cargan más: las nuevas se añaden siempre debajo y la imagen en la que estabas sigue en su sitio.
 - Las pestañas (portada, contraportada, disco…; en los álbumes, portada, contraportada y arte del vinilo) se cambian también con Q y E en el teclado, además de LB y RB en el mando. Mientras escribes en el buscador, Q y E escriben con normalidad.
-- Las pestañas de un juego se agrupan en Caja, Soportes, Pantalla y Más. LB y RB (Q y E) recorren las pestañas y LT y RT (Mayús + Q y Mayús + E) cambian de grupo. A los lados se ven esos botones y la posición, por ejemplo «2 / 14».
+- Las pestañas de un juego se agrupan en Caja, Soportes, Pantalla y Más. LB y RB (Q y E) recorren las pestañas y LT y RT (A y D en el teclado) cambian de grupo. A los lados se ven esos botones y la posición, por ejemplo «2 / 14».
 - Ya no hay pestaña de capturas de pantalla.
-- Un nuevo selector de interfaz (empieza en «Todas las interfaces») muestra solo las categorías que usa la Cuadrícula, el Librero o la XMB. La interfaz en la que estás dice «(En uso)».
+- Un nuevo selector de interfaz (empieza en «Todas las interfaces») muestra solo las categorías que usa la Cuadrícula, el Librero o la XMB. La interfaz en la que estás dice «(En uso)». La Cuadrícula y la XMB incluyen además las partes de la caja 3D (portada, contraportada, lomo, disco…) mientras tengas activadas sus cajas 3D.
 - Cada pestaña lleva un punto que dice si ya tiene imagen; en los álbumes dice además si la eligió la búsqueda automática o tú.
 - Abajo se ven los botones disponibles: pestaña, grupo, filtros, ver y cerrar.
 - Con el mando, Izquierda en la primera pestaña y Derecha en la última dejan el foco en la fila de pestañas en vez de saltar a «Desde un archivo…».

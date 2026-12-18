@@ -2734,30 +2734,52 @@ public partial class ProfilesScreen
                 Require(Pressed(manager).Text == T("Contraportada", "Back cover"), "E moves to the next tab");
                 await PressKey(Key.Q);
                 Require(Pressed(manager).Text == T("Portada", "Front cover"), "Q goes back");
-                // LT / RT (Shift + Q / E) change group, to its first tab.
+                // LT / RT (A / D) change group, to its first tab.
                 await Pull(JoyAxis.TriggerRight);
                 Require(Pressed(manager).Text == T("Disco 1", "Disc 1") && Shown(manager).Contains(T("Disco 2", "Disc 2")) && !Shown(manager).Contains(T("Portada", "Front cover")),
                     $"RT moves to the media group ({Pressed(manager).Text}: {string.Join(", ", Shown(manager))})");
                 await Pull(JoyAxis.TriggerLeft);
                 Require(Pressed(manager).Text == T("Conjuntos", "Sets"), "LT goes back to the box group");
-                Input.ParseInputEvent(new InputEventKey { Keycode = Key.E, PhysicalKeycode = Key.E, ShiftPressed = true, Pressed = true });
-                Input.FlushBufferedEvents();
-                await Frame();
-                Input.ParseInputEvent(new InputEventKey { Keycode = Key.E, PhysicalKeycode = Key.E, ShiftPressed = true, Pressed = false });
-                Input.FlushBufferedEvents();
-                await Frame();
-                Require(Pressed(manager).Text == T("Disco 1", "Disc 1"), "Shift + E moves to the next group");
-                // The interface filter: the one in use says so; the Grid's categories leave the box with its front only.
+                await PressKey(Key.D);
+                Require(Pressed(manager).Text == T("Disco 1", "Disc 1"), "D moves to the next group");
+                await PressKey(Key.A);
+                Require(Pressed(manager).Text == T("Conjuntos", "Sets"), "A goes back to the previous group");
+                Require(InWindow<Button>(manager, "ResourceGroupPrevious").Text is "A" or "LT" or "L2" or "ZL", "the group glyph names A or the trigger");
+                // The interface filter: the one in use says so. The Grid and the XMB keep the 3D box's parts while their
+                // 3D cases are on, and lose them when they are off.
                 var shownIn = InWindow<OptionButton>(manager, "ResourceInterfaceFilter");
                 Require(shownIn.ItemCount == 4 && shownIn.GetItemText(1) == T("Cuadrícula (En uso)", "Grid (In use)") && shownIn.GetItemText(2) == T("Librero", "Shelf"),
                     $"the interface filter marks the one in use ({shownIn.GetItemText(1)})");
-                shownIn.Select(1);
-                shownIn.EmitSignal(OptionButton.SignalName.ItemSelected, 1L);
-                await Frame();
-                string[] gridTabs = [.. Tabs(manager).Select(button => button.Text)];
+                var gridBefore = _database.Collections.GetGridPreferences(profile.Id);
+                async Task<string[]> TabsFor(int choice)
+                {
+                    shownIn.Select(choice);
+                    shownIn.EmitSignal(OptionButton.SignalName.ItemSelected, (long)choice);
+                    await Frame();
+                    return [.. Tabs(manager).Select(button => button.Text)];
+                }
+                _database.Collections.SaveGridPreferences(profile.Id, gridBefore with { Appearance = gridBefore.Appearance with { ShowCases = true, Distribution = GridDistribution.Presentation } });
+                string[] gridTabs = await TabsFor(1);
+                Require(gridTabs.Contains(T("Portada", "Front cover")) && gridTabs.Contains(T("Icono", "Icon")) && gridTabs.Contains(T("Lomo", "Spine"))
+                    && gridTabs.Contains(T("Conjuntos", "Sets")) && gridTabs.Contains(T("Disco 1", "Disc 1")) && !gridTabs.Contains(T("Manual", "Manual"))
+                    && !gridTabs.Contains(T("Captura de pantalla", "Screenshot")),
+                    $"the Grid with 3D cases keeps the box's parts ({string.Join(", ", gridTabs)})");
+                _database.Collections.SaveGridPreferences(profile.Id, gridBefore with { Appearance = gridBefore.Appearance with { ShowCases = false } });
+                gridTabs = await TabsFor(1);
                 Require(gridTabs.Contains(T("Portada", "Front cover")) && gridTabs.Contains(T("Icono", "Icon")) && !gridTabs.Contains(T("Lomo", "Spine"))
-                    && !gridTabs.Contains(T("Conjuntos", "Sets")) && !gridTabs.Contains(T("Disco 1", "Disc 1")) && !gridTabs.Contains(T("Captura de pantalla", "Screenshot")),
-                    $"only the Grid's categories are left ({string.Join(", ", gridTabs)})");
+                    && !gridTabs.Contains(T("Conjuntos", "Sets")) && !gridTabs.Contains(T("Disco 1", "Disc 1")),
+                    $"the Grid without 3D cases leaves the box with its front only ({string.Join(", ", gridTabs)})");
+                _database.Collections.SaveGridPreferences(profile.Id, gridBefore);
+                var xmbBefore = _database.Xmb.GetException(profile.Id, game.Id);
+                _database.Xmb.SetException(profile.Id, game.Id, XmbRepresentation.Physical);
+                string[] xmbTabs = await TabsFor(3);
+                Require(xmbTabs.Contains(T("Lomo", "Spine")) && xmbTabs.Contains(T("Música", "Music")) && !xmbTabs.Contains(T("Manual", "Manual")),
+                    $"the XMB with the physical case keeps the box's parts ({string.Join(", ", xmbTabs)})");
+                _database.Xmb.SetException(profile.Id, game.Id, XmbRepresentation.None);
+                xmbTabs = await TabsFor(3);
+                Require(!xmbTabs.Contains(T("Lomo", "Spine")) && !xmbTabs.Contains(T("Portada", "Front cover")) && xmbTabs.Contains(T("Música", "Music")),
+                    $"the XMB without the case leaves the box out ({string.Join(", ", xmbTabs)})");
+                _database.Xmb.SetException(profile.Id, game.Id, xmbBefore);
                 shownIn.Select(0);
                 shownIn.EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
                 await Frame();

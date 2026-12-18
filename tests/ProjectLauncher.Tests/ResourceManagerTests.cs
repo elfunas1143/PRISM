@@ -138,6 +138,12 @@ public sealed class ResourceManagerTests : IDisposable
         Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Xmb, ResourceKind.Music));
         Assert.False(ResourceCatalog.ShownIn(LauncherInterface.Xmb, ResourceKind.FrontCover));
         Assert.True(ResourceCatalog.ShownIn(LauncherInterface.All, ResourceKind.Manual));
+        // With their 3D cases on, the Grid and the XMB also draw the box's parts and its disc, never the manual.
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Grid, ResourceKind.Spine, cases: true));
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Grid, ResourceKind.Disc, cases: true));
+        Assert.False(ResourceCatalog.ShownIn(LauncherInterface.Grid, ResourceKind.Manual, cases: true));
+        Assert.True(ResourceCatalog.ShownIn(LauncherInterface.Xmb, ResourceKind.BackCover, cases: true));
+        Assert.False(ResourceCatalog.ShownIn(LauncherInterface.Xmb, ResourceKind.Disc));
     }
 
     [Fact]

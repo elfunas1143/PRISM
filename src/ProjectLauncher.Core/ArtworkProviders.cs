@@ -854,16 +854,21 @@ public static class ResourceCatalog
     /// <summary>
     /// Whether an interface draws this resource on its own screen, for the manager's «Interfaz» filter: the Grid its
     /// icons, logos, cards, backgrounds and covers; the Shelf the physical box, its media and manual; the XMB its icons,
-    /// cards, logos, backgrounds and music. The 3D box of the inspection is common to the three and does not count.
+    /// cards, logos, backgrounds and music. The Grid and the XMB also draw the 3D box, when <paramref name="cases"/> says
+    /// they do (instrucción del usuario, 2026-12-18): then the box's parts and its disc are theirs too.
     /// </summary>
-    public static bool ShownIn(LauncherInterface type, ResourceKind kind) => type switch
+    public static bool ShownIn(LauncherInterface type, ResourceKind kind, bool cases = false) => type switch
     {
-        LauncherInterface.Grid => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.FrontCover,
-        LauncherInterface.Shelf => kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover
-            or ResourceKind.Interior or ResourceKind.Disc or ResourceKind.Manual,
-        LauncherInterface.Xmb => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music,
+        LauncherInterface.Grid => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.FrontCover
+            || cases && IsCasePart(kind),
+        LauncherInterface.Shelf => IsCasePart(kind) || kind is ResourceKind.Manual,
+        LauncherInterface.Xmb => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music
+            || cases && IsCasePart(kind),
         _ => true
     };
+
+    /// <summary>The parts of the 3D box: its covers, spine, inside and disc.</summary>
+    public static bool IsCasePart(ResourceKind kind) => Group(kind) == ResourceGroup.Box || kind == ResourceKind.Disc;
 
     /// <summary>The tab that opens first: the front cover when the game has a physical object, otherwise its icon.</summary>
     public static int Default(IReadOnlyList<ResourceTab> tabs, ResourceKind? wanted = null)

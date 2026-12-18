@@ -277,8 +277,8 @@ public partial class ProfilesScreen
             var symbols = CurrentSymbols();
             tabPrevious.Text = controller ? LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols) : "Q";
             tabNext.Text = controller ? LauncherInput.ButtonName(JoyButton.RightShoulder, symbols) : "E";
-            groupPrevious.Text = controller ? LauncherInput.TriggerName(true, symbols) : "⇧Q";
-            groupNext.Text = controller ? LauncherInput.TriggerName(false, symbols) : "⇧E";
+            groupPrevious.Text = controller ? LauncherInput.TriggerName(true, symbols) : "A";
+            groupNext.Text = controller ? LauncherInput.TriggerName(false, symbols) : "D";
             tabPrevious.TooltipText = T("Pestaña anterior", "Previous tab");
             tabNext.TooltipText = T("Pestaña siguiente", "Next tab");
             groupPrevious.TooltipText = T("Grupo anterior", "Previous group");
@@ -375,15 +375,23 @@ public partial class ProfilesScreen
             var assignment = _database.PhysicalFormats.Assign(game);
             tabs = ResourceCatalog.Tabs(assignment);
             var shown = interfaceChoices[Math.Max(0, interfaceFilter.Selected)];
-            // Sets fill the box: they belong to the Shelf.
+            // The Grid and the XMB draw the 3D box unless this profile turned it off there (instrucción del usuario,
+            // 2026-12-18): the Grid's «Cajas 3D» of its presentation, the XMB's «Caja o formato físico» for this game.
+            bool cases = shown switch
+            {
+                LauncherInterface.Grid => _database.Collections.GetGridPreferences(profile.Id).Appearance is { ShowCases: true, Distribution: GridDistribution.Presentation },
+                LauncherInterface.Xmb => _database.Xmb.Effective(profile.Id, game.Id) == XmbRepresentation.Physical,
+                _ => false
+            };
+            // Sets fill the box: they belong to whichever interface draws it.
             if (tabs.Any(tab => tab.Kind == ResourceKind.FrontCover) && assignment.Format.Key != PhysicalFormats.CodeCardKey
-                && shown is LauncherInterface.All or LauncherInterface.Shelf)
+                && (shown is LauncherInterface.All or LauncherInterface.Shelf || cases))
                 AddTab("ResourceTabSets", T("Conjuntos", "Sets"), UniversalIcons.Get("sets", 30), () => ShowSetsTab(), null, ResourceGroup.Box, null);
             foreach (var part in Enum.GetValues<ResourceGroup>())
                 for (int index = 0; index < tabs.Count; index++)
                 {
                     var tab = tabs[index];
-                    if (ResourceCatalog.Group(tab.Kind) != part || !ResourceCatalog.ShownIn(shown, tab.Kind))
+                    if (ResourceCatalog.Group(tab.Kind) != part || !ResourceCatalog.ShownIn(shown, tab.Kind, cases))
                         continue;
                     var art = tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(game.Id, tab.Kind, tab.Slot);
                     AddTab($"ResourceTab{index}", tab.Name(_language), art, () => ShowResourceTab(GameTarget(tab)), tab.Kind, part, () => GameState(tab));
@@ -553,7 +561,7 @@ public partial class ProfilesScreen
             interfaceFilter.GrabFocus();
         };
 
-        // LB / RB (and Q / E or Page Up / Page Down) change tab, as in the PS5 pickers; LT / RT (Shift + Q / E) change
+        // LB / RB (and Q / E or Page Up / Page Down) change tab, as in the PS5 pickers; LT / RT (A / D) change
         // group; F (or the view options button) opens the filters. Q and E only while nothing is being typed.
         bool leftTrigger = false, rightTrigger = false;
         dialog.WindowInput += input =>
@@ -594,8 +602,8 @@ public partial class ProfilesScreen
             }
             int groupStep = typing ? 0 : input switch
             {
-                InputEventKey { Pressed: true, Echo: false, ShiftPressed: true, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.Q } => -1,
-                InputEventKey { Pressed: true, Echo: false, ShiftPressed: true, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.E } => 1,
+                InputEventKey { Pressed: true, Echo: false, ShiftPressed: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.A } => -1,
+                InputEventKey { Pressed: true, Echo: false, ShiftPressed: false, CtrlPressed: false, AltPressed: false, MetaPressed: false, Keycode: Key.D } => 1,
                 _ => 0
             };
             if (groupStep != 0)
@@ -630,7 +638,7 @@ public partial class ProfilesScreen
                 hints.Add(new(controller ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols)} {LauncherInput.ButtonName(JoyButton.RightShoulder, symbols)}" : "Q E",
                     T("Pestaña", "Tab"), () => Step(1)));
             if (album is null && groupsRow.GetChildCount() > 1)
-                hints.Add(new(controller ? $"{LauncherInput.TriggerName(true, symbols)} {LauncherInput.TriggerName(false, symbols)}" : "⇧Q ⇧E",
+                hints.Add(new(controller ? $"{LauncherInput.TriggerName(true, symbols)} {LauncherInput.TriggerName(false, symbols)}" : "A D",
                     T("Grupo", "Group"), () => StepGroup(1)));
             if (toggleFilters is { } filters)
                 hints.Add(new(controller ? HintKey(ShortcutAction.ViewOptions) : "F", T("Filtros", "Filters"), filters));
