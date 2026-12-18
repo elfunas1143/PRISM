@@ -501,6 +501,13 @@ public partial class ProfilesScreen
                 tabButtons[other].SetPressedNoSignal(other == index);
                 tabButtons[other].Visible = tabGroups[other] == tabGroups[index];
             }
+            // The row's ends stop the focus: past them Left / Right would drop to the column below («Desde un archivo…»).
+            var shown = tabButtons.Where(button => button.Visible).ToList();
+            foreach (var button in shown)
+            {
+                button.FocusNeighborLeft = button == shown[0] ? new NodePath(".") : new NodePath();
+                button.FocusNeighborRight = button == shown[^1] ? new NodePath(".") : new NodePath();
+            }
             foreach (var button in groupsRow.GetChildren().OfType<Button>())
                 button.SetPressedNoSignal(button.Name == $"ResourceGroup{tabGroups[index]}");
             tabCounter.Text = $"{index + 1} / {tabButtons.Count}";

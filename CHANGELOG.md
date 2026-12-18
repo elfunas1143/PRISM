@@ -27,6 +27,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Un nuevo selector de interfaz (empieza en «Todas las interfaces») muestra solo las categorías que usa la Cuadrícula, el Librero o la XMB. La interfaz en la que estás dice «(En uso)».
 - Cada pestaña lleva un punto que dice si ya tiene imagen; en los álbumes dice además si la eligió la búsqueda automática o tú.
 - Abajo se ven los botones disponibles: pestaña, grupo, filtros, ver y cerrar.
+- Con el mando, Izquierda en la primera pestaña y Derecha en la última dejan el foco en la fila de pestañas en vez de saltar a «Desde un archivo…».
 - Al moverte por los resultados, la versión seleccionada aparece a la izquierda, junto a la que está en uso, con su tamaño y su proveedor.
 - «Desde un archivo…» sustituye al campo de ruta y a «Usar este archivo»: abre el explorador y pasa directo a la comparación. «Quitar» y «Editar, dividir…» quedan en una fila más discreta.
 - Región, tipo, año, edición y resolución están en «Filtros», que dice cuántos hay activos. Fuera quedan el buscador y «Buscar en».
