@@ -556,17 +556,17 @@ public partial class ProfilesScreen
         {
             await Tap(LauncherInput.Button(ShortcutAction.Universal));
             await Until(() => _menu is { Closing: false }, "the universal shortcut opens the menu");
-            if (item is "UniversalAudio" or "UniversalMonitor" or "UniversalSettings")
-                await PressMenuRow("UniversalQuick");
             await PressMenuRow(item);
         }
 
         UniversalRow[] MenuRows() => _menu is { } menu ? [.. menu.Rows.GetChildren().OfType<UniversalRow>()] : [];
+        // 2026-12-18: every option of the page, the rows and, on the root page, the profile, the tiles, the music and the footer.
+        Button[] MenuOptions() => _menu is { } menu ? [.. menu.Options.OfType<Button>().Where(IsInstanceValid)] : [];
 
         async Task PressMenuRow(string name)
         {
-            await Until(() => _menu is { Closing: false } && MenuRows().Any(row => row.Name == name), $"the universal menu shows {name}");
-            MenuRows().Single(row => row.Name == name).GrabFocus();
+            await Until(() => _menu is { Closing: false } && MenuOptions().Any(row => row.Name == name), $"the universal menu shows {name}");
+            MenuOptions().Single(row => row.Name == name).GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
         }
@@ -4357,9 +4357,12 @@ public partial class ProfilesScreen
             // R1: the three interfaces fill the window with their own style and no shared toolbar; the universal menu,
             // the search and the hints work the same in each, and a press in a window never reaches the interface below.
             string[] toolbarNames = ["InterfaceDetails", "InterfaceMusic", "InterfaceUniversal", "ShelfOptionsButton", "XmbOptionsButton"];
-            // The eleven sections, in the order the user set (2026-12-12).
-            string[] universalItems = ["UniversalLibrary", "UniversalMusic", "UniversalApps", "UniversalSearch", "UniversalInterface",
-                "UniversalInterfaceOptions", "UniversalQuick", "UniversalDownloads", "UniversalUser", "UniversalDesktop", "UniversalExit"];
+            // The sections in their groups (redesign of 2026-12-18): the profile, the quick settings, Desktop and Exit and power
+            // are above and below the list.
+            string[] universalItems = ["UniversalLibrary", "UniversalMusic", "UniversalApps", "UniversalInterface", "UniversalInterfaceOptions",
+                "UniversalSearch", "UniversalDownloads"];
+            string[] universalExtras = ["UniversalUser", "UniversalSwitchUser", "UniversalAudio", "UniversalGraphics", "UniversalMonitor", "UniversalSettings",
+                "UniversalDesktop", "UniversalExit"];
             Require(Enum.GetValues<StyleScope>().Select(scope => LauncherStyles.For(scope).Background).Distinct().Count() == Enum.GetValues<StyleScope>().Length,
                 "the Grid, Shelf, XMB, universal and music (R8) styles are independent");
             foreach (var (type, show) in new (LauncherInterface, Action)[]
@@ -4384,8 +4387,8 @@ public partial class ProfilesScreen
                 await Tap(LauncherInput.Button(ShortcutAction.Universal));
                 var menu = Dialog("UniversalMenu");
                 var items = MenuRows().Select(row => row.Name.ToString()).ToArray();
-                Require(items.SequenceEqual(universalItems),
-                    $"the universal menu offers its eleven sections in order in {type} ({string.Join(", ", items)})");
+                Require(items.SequenceEqual(universalItems) && universalExtras.All(extra => MenuOptions().Any(option => option.Name == extra)),
+                    $"the universal menu offers its sections in order, the profile, the quick settings and the footer in {type} ({string.Join(", ", items)})");
                 await Until(() => _menu!.Motion is not { } motion || !motion.IsRunning(), "the menu has slid in");
                 var side = _menu!.Side;
                 if (DisplayServer.GetName() != "headless")
@@ -4464,7 +4467,6 @@ public partial class ProfilesScreen
 
             // Audio: Windows volume, applications and the launcher's own output.
             await MenuTo();
-            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalAudio");
             var master = InDialog<HSlider>("AudioPanel", "AudioMaster");
             Require(Math.Abs(master.Value - 50) < 0.5 && master.HasFocus(), "the audio panel shows the Windows volume");
@@ -4499,7 +4501,6 @@ public partial class ProfilesScreen
                 "the suspended performance panel does not open");
             LauncherFeatures.PerformanceMonitor = true;
             await MenuTo();
-            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalPerformance");
             Require(InDialog<Label>("PerformancePanel", "PerformanceCpu").Text.Contains("37", StringComparison.Ordinal)
                 && InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8.0", StringComparison.Ordinal) | InDialog<Label>("PerformancePanel", "PerformanceMemory").Text.Contains("8,0", StringComparison.Ordinal)
@@ -4509,7 +4510,6 @@ public partial class ProfilesScreen
 
             // Monitor.
             await MenuTo();
-            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalMonitor");
             InDialog<OptionButton>("MonitorChoice", "MonitorList").Select(1);
             await Apply(Dialog("MonitorChoice"));
@@ -4517,7 +4517,6 @@ public partial class ProfilesScreen
 
             // Windows settings: console mode, start with Windows, power plan, Windows pages and updates.
             await MenuTo();
-            await Open("UniversalMenu", "UniversalQuick");
             await Open("UniversalMenu", "UniversalSettings");
             InDialog<OptionButton>("WindowsSettings", "WindowsMode").Select((int)LauncherMode.Console);
             InDialog<CheckBox>("WindowsSettings", "WindowsAutoStart").ButtonPressed = true;
@@ -5918,9 +5917,9 @@ public partial class ProfilesScreen
                 ShowXmb(profile, null, game.Id);
                 await Menu("r2-03-menu-xmb");
                 await Menu("r2-04-switch-interface", "UniversalInterface");
-                await Menu("r2-05-quick-settings", "UniversalQuick");
+                await Menu("r2-05-switch-user", "UniversalSwitchUser");
                 await Menu("r2-06-settings", "UniversalUser");
-                await Menu("r2-12-nested-audio", "UniversalQuick", "UniversalAudio");
+                await Menu("r2-12-nested-audio", "UniversalAudio");
                 await Clear();
                 ShowGrid(profile, -1, game.Id);
                 for (int frame = 0; frame < 10; frame++)
@@ -8251,15 +8250,15 @@ public partial class ProfilesScreen
             }
             await Tap(LauncherInput.Button(ShortcutAction.Universal));
             await Until(() => _menu is { Closing: false }, "Menu opens the universal menu");
-            Require(MenuRows().Length == 11 && MenuRows()[0].HasFocus(), "the menu opens with its eleven sections and the first one selected");
+            Require(MenuRows().Length == 7 && MenuRows()[0].HasFocus(), "the menu opens with its seven sections and the first one selected");
             await Frame();
             Require(Stacked(MenuRows()), $"the menu rows are laid out one below the other ({string.Join(", ", MenuRows().Select(row => row.GetGlobalRect()))})");
             await Tap(JoyButton.DpadDown);
             Require(MenuRows()[1].HasFocus() && _interfaceBrowser == browser, "the controller moves in the menu, not in the interface below");
-            await PressMenuRow("UniversalQuick");
-            Require(_menu!.Path.Select(step => step.Key).SequenceEqual(["root", "quick"]) && _menu.Title.Text == T("Ajustes rápidos", "Quick settings")
-                && MenuRows().Select(row => row.Name.ToString()).SequenceEqual(["UniversalAudio", "UniversalGraphics", "UniversalMonitor", "UniversalSettings"]),
-                "Quick settings replaces the panel's content with Audio, graphics performance, Monitor and Windows settings (power is in Exit and power)");
+            // 2026-12-18: the quick settings are four tiles in a row above the sections (no power: it is in Exit and power).
+            Require(FindChildrenIn<Button>(_menu!.Side).Select(button => button.Name.ToString()).Where(name => name is "UniversalAudio" or "UniversalGraphics"
+                    or "UniversalMonitor" or "UniversalSettings").SequenceEqual(["UniversalAudio", "UniversalGraphics", "UniversalMonitor", "UniversalSettings"]),
+                "the quick settings are Audio, graphics performance, Monitor and Windows settings, side by side");
             // R12: the quick graphics settings save at once.
             int savedFps = _store.GetActiveProfile()!.Settings.Display.Fps;
             await PressMenuRow("UniversalGraphics");
@@ -8277,18 +8276,25 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(graphics) || !graphics.Visible, "Back closes the graphics window");
             await Until(() => _menu is { Closing: false } menu && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalGraphics", "the menu selects graphics again");
-            MenuRows().Single(row => row.Name == "UniversalMonitor").GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            Require(_menu!.Dialog.GuiGetFocusOwner()?.Name == "UniversalMonitor", "right moves along the quick settings");
+            await Tap(JoyButton.DpadUp);
+            Require(_menu.Dialog.GuiGetFocusOwner()?.Name.ToString() is "UniversalUser" or "UniversalSwitchUser", "up goes from the tiles to the profile");
+            // Switch user: the profiles with the active one marked; Back returns to the root on Switch user.
+            await PressMenuRow("UniversalSwitchUser");
+            await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "profiles", "Switch user opens the profiles in the panel");
+            Require(MenuRows().Single(row => row.Name == $"UniversalProfile{profile.Id}").Trail == RowTrail.Current && MenuRows().Any(row => row.Name == "UniversalProfileNew"),
+                "the profiles show the active one marked and a new profile");
             await Tap((JoyButton)_controls.Back);
-            await Until(() => _menu is { Closing: false } menu && menu.Path.Count == 1 && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalQuick",
-                "Back returns to the root with Quick settings selected");
-            await PressMenuRow("UniversalQuick");
-            await Until(() => _menu!.Dialog.GuiGetFocusOwner()?.Name == "UniversalMonitor", "the menu remembers the last option of a section");
+            await Until(() => _menu is { Closing: false } menu && menu.Path.Count == 1 && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalSwitchUser",
+                "Back returns to the root with Switch user selected");
+            await PressMenuRow("UniversalSwitchUser");
             await PressKey(Key.Escape);
             await Until(() => _menu is { } menu && menu.Path.Count == 1, "Esc goes back one level too");
             Require(!new[] { "root", "library", "quick" }.SelectMany(page => MenuPageFor(page, profile)!.Entries.Select(entry => entry.Title))
                 .Any(title => title.Contains(T("comunitario", "Community"), StringComparison.Ordinal) || title == T("Rendimiento", "Performance")),
                 "no page of the menu offers the suspended community content or performance monitor");
-            await PressMenuRow("UniversalQuick");
+            await PressMenuRow("UniversalSwitchUser");
             await Tap(LauncherInput.Button(ShortcutAction.Universal));
             await Until(() => _menu is null && _windowLayer.Count == 0, "Menu closes the whole menu from a submenu");
             Require(GetViewport().GuiGetFocusOwner() == focus && _hintBar.Visible, "closing the menu returns the focus and the hints to the interface");

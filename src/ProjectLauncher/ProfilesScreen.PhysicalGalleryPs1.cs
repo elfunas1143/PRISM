@@ -674,6 +674,12 @@ public partial class ProfilesScreen
                     await Wait(1.2);
                     _music.Next();
                     await Shot("toast-over-grid", 0.9);
+                    // 2026-12-18: the universal menu while it plays: the card with the song and its controls.
+                    await Wait(2.5);
+                    ShowUniversalMenu(profile, null);
+                    await Shot("menu-playing", 0.9);
+                    if (_menu is { } playingMenu)
+                        FinishMenuClose(playingMenu);
                     _music.Stop();
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();
@@ -1052,9 +1058,23 @@ public partial class ProfilesScreen
                     _settingsView = null;
                     ShowGrid(profile, -1, game.Id);
                     await Wait(1.0);
-                    ShowUniversalMenu(profile, null, "quick");
+                    // 2026-12-18: the menu's root page (the profile, the quick settings as tiles, the sections in groups),
+                    // Switch user with two more profiles, and a tile's window over it.
+                    ShowUniversalMenu(profile, null);
+                    await Shot("menu", 0.9);
+                    if (_menu is { } shownMenu)
+                        FinishMenuClose(shownMenu);
+                    foreach (string other in new[] { "Ana", "Invitado" })
+                        _store.CreateAndActivate(other, profile.Settings);
+                    _store.Activate(profile.Id);
+                    profile = _store.GetActiveProfile()!;
+                    ShowUniversalMenu(profile, null, "profiles");
+                    await Shot("menu-profiles", 0.9);
+                    if (_menu is { } profilesMenu)
+                        FinishMenuClose(profilesMenu);
+                    ShowUniversalMenu(profile, null);
                     await Wait(0.8);
-                    ShowGraphicsQuick(profile, _menu!.Rows.GetChildren().OfType<UniversalRow>().First(row => row.Name == "UniversalGraphics"));
+                    ShowGraphicsQuick(profile, FindChildrenIn<Button>(_menu!.Side).First(tile => tile.Name == "UniversalGraphics"));
                     await Shot("quick-graphics", 0.8);
                     CloseAllWindows();
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");

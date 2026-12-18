@@ -4,6 +4,12 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
+### Menú
+- El menú lateral muestra arriba tu foto de perfil: al pulsarla abre Usuario y configuración. A su lado, «Cambiar de usuario» muestra los perfiles con su foto para cambiar sin salir del menú.
+- Ajustes rápidos son ahora cuatro mosaicos bajo tu perfil (Volumen, Rendimiento, Monitor y Windows) que muestran su valor actual.
+- Si suena música, una tarjeta muestra la portada y la canción con Anterior, Pausar y Siguiente.
+- Las secciones se agrupan en Biblioteca, Interfaz y Herramientas, con datos útiles: cuántos juegos tienes, la interfaz activa y las descargas en curso. Escritorio y Salir y energía quedan fijos abajo.
+
 ### Biblioteca de juegos
 - Nueva biblioteca: vistas rápidas Todos, Jugados recientemente, Favoritos e Instalados con su recuento, plataformas en chips, orden y una ventana «Filtros» con origen, colección, estado e instalación.
 - La cuadrícula de portadas es la vista predeterminada y llena el ancho; también hay lista con columnas. Ya no hay páginas: los juegos se cargan al desplazarte, y LT / RT (Re Pág / Av Pág) saltan de letra.

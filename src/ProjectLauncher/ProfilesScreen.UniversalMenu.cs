@@ -18,6 +18,12 @@ public partial class ProfilesScreen
         public bool Current { get; init; }
         public bool Disabled { get; init; }
         public bool Destructive { get; init; }
+        /// <summary>The heading the option is listed under, on the root page (2026-12-18).</summary>
+        public string? Group { get; init; }
+        /// <summary>A short value at the end of the row (downloads in progress).</summary>
+        public string? Value { get; init; }
+        /// <summary>A picture in place of the icon (a profile's photo).</summary>
+        public Texture2D? Picture { get; init; }
     }
 
     private sealed record MenuPage(string Key, string Title, IReadOnlyList<MenuEntry> Entries, string? Caption = null, string? Empty = null);
@@ -27,6 +33,12 @@ public partial class ProfilesScreen
         public required PopupPanel Dialog { get; init; }
         public required Control Root { get; init; }
         public required PanelContainer Side { get; init; }
+        public required Control Header { get; init; }
+        public required HSeparator HeaderLine { get; init; }
+        /// <summary>Desktop and Exit and power, under the list on the root page.</summary>
+        public required HBoxContainer Footer { get; init; }
+        /// <summary>Every option of the page shown, rows and the root page's tiles, in the order of the focus route.</summary>
+        public List<Control> Options { get; } = [];
         public required Label Title { get; init; }
         public required Label Caption { get; init; }
         public required Button Back { get; init; }
@@ -112,7 +124,8 @@ public partial class ProfilesScreen
         titles.AddChild(caption);
         header.AddChild(titles);
         frame.AddChild(header);
-        frame.AddChild(new HSeparator());
+        var headerLine = new HSeparator();
+        frame.AddChild(headerLine);
 
         // The selection glides under the rows; the list scrolls when it does not fit.
         var listArea = new Control { Name = "UniversalMenuList", SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
@@ -130,12 +143,15 @@ public partial class ProfilesScreen
         indicator.Scope = scroll;
         frame.AddChild(listArea);
         frame.AddChild(new HSeparator());
+        var footer = new HBoxContainer { Name = "UniversalMenuFooter" };
+        footer.AddThemeConstantOverride("separation", MenuPx(8));
+        frame.AddChild(footer);
         var hints = new HBoxContainer { Name = "UniversalMenuHints", Alignment = BoxContainer.AlignmentMode.End };
         frame.AddChild(hints);
 
         var menu = new UniversalMenu
         {
-            Dialog = dialog, Root = root, Side = side, Title = title, Caption = caption, Back = back, Rows = rows, Scroll = scroll,
+            Dialog = dialog, Root = root, Side = side, Header = header, HeaderLine = headerLine, Footer = footer, Title = title, Caption = caption, Back = back, Rows = rows, Scroll = scroll,
             Hints = hints, Indicator = indicator, Profile = profile
         };
         _menu = menu;
@@ -300,14 +316,14 @@ public partial class ProfilesScreen
         if (_menu is not { Closing: false } menu || MenuPageFor(key, menu.Profile) is null)
             return;
         RememberMenuSelection(menu);
-        menu.Path[^1] = (menu.Path[^1].Key, menu.Dialog.GuiGetFocusOwner() is UniversalRow focused ? focused.Name.ToString() : menu.Path[^1].Selected);
+        menu.Path[^1] = (menu.Path[^1].Key, menu.Dialog.GuiGetFocusOwner() is Control focused && menu.Options.Contains(focused) ? focused.Name.ToString() : menu.Path[^1].Selected);
         menu.Path.Add((key, null));
         RenderMenuPage(menu, animate: true, forward);
     }
 
     private void RememberMenuSelection(UniversalMenu menu)
     {
-        if (IsInstanceValid(menu.Dialog) && menu.Dialog.GuiGetFocusOwner() is UniversalRow row && menu.Rows.IsAncestorOf(row) && menu.Path.Count > 0)
+        if (IsInstanceValid(menu.Dialog) && menu.Dialog.GuiGetFocusOwner() is Control row && menu.Options.Contains(row) && menu.Path.Count > 0)
         {
             _menuMemory[menu.Path[^1].Key] = row.Name;
             menu.Path[^1] = (menu.Path[^1].Key, row.Name);
@@ -334,18 +350,45 @@ public partial class ProfilesScreen
             menu.Rows.RemoveChild(child);
             child.QueueFree();
         }
+        // 2026-12-18: the root page shows the profile instead of a title, and Desktop and Exit and power under the list.
+        bool home = page.Key == "root";
+        menu.Header.Visible = !home;
+        menu.HeaderLine.Visible = !home;
+        var lines = home ? BuildMenuHome(menu, page) : new List<List<Control>>();
         var built = new List<UniversalRow>();
+        string? group = null;
         foreach (var entry in page.Entries)
         {
+            if (entry.Group is { } heading && heading != group)
+            {
+                group = heading;
+                var label = new Label
+                {
+                    Name = $"UniversalMenuGroup{built.Count}", Text = heading.ToUpperInvariant(), ThemeTypeVariation = "UniversalCaption",
+                    CustomMinimumSize = new Vector2(0, MenuPx(34)), VerticalAlignment = VerticalAlignment.Bottom
+                };
+                label.AddThemeFontSizeOverride("font_size", MenuPx(12));
+                menu.Rows.AddChild(label);
+            }
             var row = new UniversalRow(entry.Name, entry.Icon, entry.Title, entry.Description,
                 entry.Current ? RowTrail.Current : entry.Step == MenuStep.Page ? RowTrail.Submenu : RowTrail.None)
             {
                 Disabled = entry.Disabled, Destructive = entry.Destructive, SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = FocusModeEnum.All
             };
+            if (entry.Value is { } value)
+                row.Value = value;
+            if (entry.Picture is { } picture)
+                row.Picture = picture;
             row.Pressed += () => RunMenuEntry(menu, page, entry, row);
             menu.Rows.AddChild(row);
             built.Add(row);
+            lines.Add([row]);
         }
+        menu.Footer.Visible = home;
+        if (home)
+            lines.Add(BuildMenuFooter(menu, page));
+        menu.Options.Clear();
+        menu.Options.AddRange(lines.SelectMany(line => line));
         if (built.Count == 0)
             menu.Rows.AddChild(new Label
             {
@@ -354,9 +397,11 @@ public partial class ProfilesScreen
             });
         if (built.Count > 0)
         {
-            SetFocusCycle(built);
+            // Rows of the route: the profile, the tiles and the music are each one row, left and right move along it.
+            SetFocusRows(null, lines.Select(line => (IEnumerable<Control?>)line).ToArray());
             string? wanted = select ?? _menuMemory.GetValueOrDefault(page.Key);
-            var focus = built.FirstOrDefault(row => wanted is not null && row.Name.ToString() == wanted) ?? built.FirstOrDefault(row => !row.Disabled) ?? built[0];
+            var focus = menu.Options.FirstOrDefault(option => wanted is not null && option.Name.ToString() == wanted)
+                ?? built.FirstOrDefault(row => !row.Disabled) ?? built[0];
             focus.GrabFocus();
         }
         else
@@ -377,7 +422,7 @@ public partial class ProfilesScreen
             menu.Rows.Modulate = Colors.White;
     }
 
-    private void RunMenuEntry(UniversalMenu menu, MenuPage page, MenuEntry entry, UniversalRow row)
+    private void RunMenuEntry(UniversalMenu menu, MenuPage page, MenuEntry entry, Control row)
     {
         if (menu.Closing || entry.Disabled || _menu != menu)
             return;
@@ -473,6 +518,7 @@ public partial class ProfilesScreen
         "apps" => AppsPage(profile),
         "quick" => QuickPage(profile),
         "power" => PowerPage(),
+        "profiles" => ProfilesPage(profile),
         _ => null
     };
 
@@ -482,21 +528,32 @@ public partial class ProfilesScreen
     private MenuPage RootPage(LauncherProfile profile)
     {
         var type = MenuInterface();
-        // Order set by the user (2026-12-12): library, music, applications, search, interfaces, interface options, quick
-        // settings, downloads, user and settings, show desktop, exit and power.
+        // Order set by the user (2026-12-12), regrouped in the redesign of 2026-12-18 (mockup approved by the user): the
+        // library, interface and tools sections under headings; the profile (User and settings, Switch user) and the quick
+        // settings are above them, Desktop and Exit and power under the list (UniversalMenuHome.cs).
+        string library = T("Biblioteca", "Library"), shown = T("Interfaz", "Interface"), tools = T("Herramientas", "Tools");
+        int games = 0, apps = 0;
+        try
+        {
+            games = _library.ListAll(profile.Id).Count;
+            apps = _database.Apps.List().Count;
+        }
+        catch (Exception error) when (error is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            GD.PushWarning($"Menu counts unavailable ({error.GetType().Name}).");
+        }
         var entries = new List<MenuEntry>
         {
             Sub("UniversalLibrary", "library", T("Biblioteca de juegos", "Game library"), "library",
-                T("Administrar, importar, metadatos y estadísticas", "Manage, import, metadata and statistics")),
-            // Music opens the music library directly; the controls of what plays are in the mini player of each interface.
+                games > 0 ? T($"{games} juegos · Administrar, importar y estadísticas", $"{games} games · Manage, import and statistics")
+                    : T("Administrar, importar, metadatos y estadísticas", "Manage, import, metadata and statistics")) with { Group = library },
+            // Music opens the music library directly; what plays is in the card above and in each interface's mini player.
             new("UniversalMusic", "music", T("Música", "Music"), MenuStep.Screen, _ => ShowMusic(profile, ReturnFromMenu(profile)),
-                _music.Track is { } track ? (_music.Playing ? T("Sonando: ", "Playing: ") : T("En pausa: ", "Paused: ")) + track.Title
-                    : T("Álbumes, bandas sonoras y listas", "Albums, soundtracks and playlists")),
-            Sub("UniversalApps", "apps", T("Aplicaciones", "Applications"), "apps", T("Programas añadidos al launcher", "Programs added to the launcher")),
-            new("UniversalSearch", "search", T("Buscar", "Search"), MenuStep.Close,
-                _ => OpenSearchFromMenu(profile), T("Juegos, música y aplicaciones", "Games, music and applications")),
+                T("Álbumes, bandas sonoras y playlists", "Albums, soundtracks and playlists")) { Group = library },
+            Sub("UniversalApps", "apps", T("Aplicaciones", "Applications"), "apps",
+                apps > 0 ? T($"{apps} programas añadidos", $"{apps} programs added") : T("Programas añadidos al launcher", "Programs added to the launcher")) with { Group = library },
             Sub("UniversalInterface", "interfaces", T("Cambiar de interfaz", "Switch interface"), "interfaces",
-                type is { } shown ? T($"Ahora: {InterfaceName(shown)}", $"Now: {InterfaceName(shown)}") : null)
+                type is { } current ? T($"Ahora: {InterfaceName(current)}", $"Now: {InterfaceName(current)}") : null) with { Group = shown }
         };
         // 2026-12-15: «Editar interfaz». An interface with a panel of its own (the Grid; the Shelf and the XMB since
         // 2026-12-16) opens it over itself and the menu closes.
@@ -506,21 +563,28 @@ public partial class ProfilesScreen
                 LauncherInterface.Shelf => T("Estantes, habitación, luz, vinilos, televisor y decoración", "Shelves, room, light, records, television and decoration"),
                 LauncherInterface.Xmb => T("Tema, fondo, presentación, logotipos y colecciones", "Theme, background, presentation, logos and collections"),
                 _ => T("Distribución, fondo, iconos, carpetas y widgets", "Layout, background, icons, folders and widgets")
-            }));
+            }) { Group = shown });
         else if (type is not null)
             entries.Add(Sub("UniversalInterfaceOptions", "options", T("Editar interfaz", "Edit interface"), "options",
-                T("Distribución, organización y personalización", "Layout, organisation and customisation")));
-        entries.Add(Sub("UniversalQuick", "quick", T("Ajustes rápidos", "Quick settings"), "quick", T("Audio, rendimiento, monitor y Windows", "Audio, performance, monitor and Windows")));
+                T("Distribución, organización y personalización", "Layout, organisation and customisation")) with { Group = shown });
+        entries.Add(new("UniversalSearch", "search", T("Buscar", "Search"), MenuStep.Close,
+            _ => OpenSearchFromMenu(profile), T("Juegos, música y aplicaciones", "Games, music and applications")) { Group = tools });
         // Suspended by the user in the redesign (R0): only with LauncherFeatures.CommunityContent on.
         if (LauncherFeatures.CommunityContent)
-            entries.Add(new("UniversalPackages", "collection", T("Contenido comunitario", "Community content"), MenuStep.Window, row => ShowPackages(profile, row)));
+            entries.Add(new("UniversalPackages", "collection", T("Contenido comunitario", "Community content"), MenuStep.Window, row => ShowPackages(profile, row)) { Group = tools });
+        int downloading = 0;
+        try
+        {
+            downloading = DownloadCards(profile).Count(card => card.State is DownloadState.Active or DownloadState.Pending);
+        }
+        catch (Exception error) when (error is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            GD.PushWarning($"Download count unavailable ({error.GetType().Name}).");
+        }
         entries.Add(new("UniversalDownloads", "download", T("Descargas", "Downloads"), MenuStep.Screen,
-            _ => ShowDownloads(profile, ReturnFromMenu(profile)), T("Recursos gráficos y otras descargas", "Artwork and other downloads")));
-        // R12: the general settings are a full screen of their own, in the identity of the universal menu.
-        entries.Add(new("UniversalUser", "settings", T("Usuario y configuración", "User and settings"), MenuStep.Screen, _ => OpenSettingsFromMenu(profile),
-            T($"Ajustes · Perfil: {profile.Name}", $"Settings · Profile: {profile.Name}")));
-        entries.Add(new("UniversalDesktop", "desktop", T("Mostrar escritorio", "Show desktop"), MenuStep.Close, _ => ShowDesktop()));
-        entries.Add(Sub("UniversalExit", "power", T("Salir y energía", "Exit and power"), "power"));
+            _ => ShowDownloads(profile, ReturnFromMenu(profile)),
+            downloading > 0 ? T($"{downloading} en curso o en cola", $"{downloading} in progress or queued") : T("Recursos gráficos y otras descargas", "Artwork and other downloads"))
+            { Group = tools, Value = downloading > 0 ? downloading.ToString(PlayCulture()) : null });
         return new MenuPage("root", T("Menú", "Menu"), entries, T($"{profile.Name} · {(type is { } t ? InterfaceName(t) : "PRISM")}",
             $"{profile.Name} · {(type is { } u ? InterfaceName(u) : "PRISM")}"));
     }
