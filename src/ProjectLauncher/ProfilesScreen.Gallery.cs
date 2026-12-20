@@ -416,25 +416,48 @@ public partial class ProfilesScreen
 
             if (OS.GetCmdlineUserArgs().Contains("--grid-analog-clocks-only"))
             {
+                // Every analog design in 1 × 1 and 2 × 1, seven designs a page (2026-12-20).
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
-                var ids = new List<long>();
-                foreach (var style in Enum.GetValues<GridAnalogStyle>().Where(value => value <= GridAnalogStyle.GameBoy))
+                var designs = new List<GridAnalogClock>();
+                foreach (var style in Enum.GetValues<GridAnalogStyle>())
                 {
-                    var analogLook = new GridAnalogClock { Style = style, Sweep = true };
-                    if (style == GridAnalogStyle.Glass)
-                        analogLook = analogLook.With("opacity", "4").With("blur", "3");
-                    if (style == GridAnalogStyle.PlayStation)
-                        analogLook = analogLook.With("design", "2");
-                    ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: ids.Count,
-                        arrangement: layouts.Arrange(profile.Id, []), analog: analogLook));
+                    var look = new GridAnalogClock { Style = style, Sweep = true, ShowSecondHand = designs.Count % 3 != 2 };
+                    if (look.Theme is { } theme)
+                    {
+                        for (int variant = 0; variant < (theme == GridClockTheme.Jewel ? 8 : 4); variant++)
+                            designs.Add(look with { Themes = new GridClockThemes().For(theme).Set("variant", variant.ToString(CultureInfo.InvariantCulture)) });
+                        continue;
+                    }
+                    designs.Add(style == GridAnalogStyle.Glass ? look.With("opacity", "4").With("blur", "3") : look);
                 }
-                Show("", slot: 0);
-                await Shot("relojes-analogicos", () =>
+                int page = 0;
+                for (int start = 0; start < designs.Count; start += 7)
                 {
-                    if (_gridSurface is not { } surface ||
-                        ids.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
-                        throw new InvalidOperationException("The 16 analog styles did not all appear on the first page.");
-                });
+                    foreach (var widget in layouts.Widgets(profile.Id))
+                        layouts.DeleteWidget(profile.Id, widget.Id);
+                    var ids = new List<long>();
+                    int slot = 0;
+                    foreach (var design in designs.Skip(start).Take(7))
+                    {
+                        ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: slot++, arrangement: layouts.Arrange(profile.Id, []), analog: design));
+                        long wide = layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: slot, arrangement: layouts.Arrange(profile.Id, []), analog: design);
+                        layouts.ResizeWidget(profile.Id, wide, 2, 1);
+                        ids.Add(wide);
+                        slot += 2;
+                    }
+                    Show("", slot: 0);
+                    await Shot($"relojes-analogicos-{++page}", () =>
+                    {
+                        if (_gridSurface is not { } surface ||
+                            ids.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
+                            throw new InvalidOperationException("The analog clock designs did not all appear on the first page.");
+                    });
+                }
+                foreach (var widget in layouts.Widgets(profile.Id))
+                    layouts.DeleteWidget(profile.Id, widget.Id);
+                layouts.CreateWidget(profile.Id, GridWidgetKind.AnalogClock, slot: 0, arrangement: layouts.Arrange(profile.Id, []),
+                    analog: new GridAnalogClock { Style = GridAnalogStyle.Glass }.With("opacity", "4").With("blur", "3"));
+                Show("", slot: 0);
                 var glass = layouts.Widgets(profile.Id).Single(widget => widget.AnalogClock?.Style == GridAnalogStyle.Glass);
                 ShowGridWidgetEditor(profile, glass, _gridSurface, layouts.Arrange(profile.Id, []), null, _ => { });
                 await Shot("reloj-analogico-editor", () =>

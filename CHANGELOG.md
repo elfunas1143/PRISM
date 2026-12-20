@@ -10,6 +10,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Doce estilos nuevos de reloj digital: Línea del día, Reloj de palabras, Panel de estación, Anillos, Terminal, Dos zonas horarias, HUD, Píxel 8 bits, Pantalla de carga, Marcador, Nota adhesiva y Cielo del momento. Dos zonas horarias deja elegir la ciudad y Nota adhesiva el color del papel.
 - Las variantes de Hora oscura y Niebla del reloj digital están rediseñadas, con la hora y la fecha siempre en el mismo sitio.
 - Joya preciosa usa ilustraciones nuevas de Bijou en Cristales, Biboo Clock, Pebble Clock y Corazón de cristal, y suma cuatro variantes: Stickers del momento, Ilustración, Sigilo y Biboo animada.
+- El reloj analógico se ha rediseñado por completo en 1 × 1 y 2 × 1: los dieciséis estilos tienen esfera nueva y, en 2 × 1, un panel propio (la fecha, la fase de la luna con la salida y la puesta del sol, un manómetro de segundos, la tarjeta de aviso…).
+- Doce estilos analógicos nuevos: Reloj mundial, Complicaciones, Tarta de minutos, Anillo giratorio, Órbitas, Radar, Velocímetro, Runas, Vinilo (muestra la canción que suena en la Música), Bauhaus, Papel recortado y Brújula.
+- Hora oscura y Niebla tienen cuatro relojes analógicos cada uno (la luna verde, la torre, la calle abandonada, la linterna, el punto de guardado…) y Joya preciosa pasa a ocho, con las mismas variantes que el reloj digital y las ilustraciones nuevas.
 
 ### Menú
 - El menú lateral muestra arriba tu foto de perfil: al pulsarla abre Usuario y configuración. A su lado, «Cambiar de usuario» muestra los perfiles con su foto para cambiar sin salir del menú.

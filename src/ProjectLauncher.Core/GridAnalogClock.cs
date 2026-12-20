@@ -6,7 +6,8 @@ namespace ProjectLauncher.Core;
 public enum GridAnalogStyle
 {
     Classic, Minimal, Retro, Elegant, Skeleton, Neon, Pixel, Terminal, Astronomical, Steampunk, Holographic,
-    Glass, DayNight, Phantom, PlayStation, GameBoy, DarkHour, Fog, Jewel
+    Glass, DayNight, Phantom, PlayStation, GameBoy, DarkHour, Fog, Jewel,
+    WorldClock, Complications, MinutePie, RotatingRing, Orbits, Radar, Speedometer, Runes, Vinyl, Bauhaus, PaperCut, Compass
 }
 
 public sealed record GridAnalogClock
@@ -26,7 +27,9 @@ public sealed record GridAnalogClock
         _ => null
     };
 
-    public bool SupportsDate => Style is GridAnalogStyle.Elegant or GridAnalogStyle.Phantom or GridAnalogStyle.DarkHour;
+    /// <summary>The designs whose date can be hidden; the rest always show it or have none, and the themes keep their own option.</summary>
+    public bool SupportsDate => Style is not (GridAnalogStyle.DayNight or GridAnalogStyle.Phantom or GridAnalogStyle.Terminal
+        or GridAnalogStyle.Holographic or GridAnalogStyle.Glass or GridAnalogStyle.GameBoy) && Theme is null;
 
     public string Colour(string option, string fallback) => GridColors.Valid(Value(option), fallback);
     public bool Toggle(string option, bool fallback = true) => bool.TryParse(Value(option), out bool value) ? value : fallback;

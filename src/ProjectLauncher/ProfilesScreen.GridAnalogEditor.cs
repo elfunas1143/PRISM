@@ -13,7 +13,10 @@ public partial class ProfilesScreen
                 T("Mecánico Skeleton", "Mechanical Skeleton"), T("Neón", "Neon"), "Pixel Art", "Pip-Boy",
                 T("Astronómico", "Astronomical"), "Steampunk", T("Holográfico", "Holographic"), "Glassmorphism",
                 T("Día y noche", "Day and night"), T("Ladrón fantasma", "Phantom thief"), "PlayStation", "Game Boy",
-                T("Hora oscura", "Dark Hour"), T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel")],
+                T("Hora oscura", "Dark Hour"), T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel"),
+                T("Reloj mundial", "World clock"), T("Complicaciones", "Complications"), T("Tarta de minutos", "Minute pie"),
+                T("Anillo giratorio", "Rotating ring"), T("Órbitas", "Orbits"), T("Radar", "Radar"), T("Velocímetro", "Speedometer"),
+                T("Runas", "Runes"), T("Vinilo", "Vinyl"), "Bauhaus", T("Papel recortado", "Paper cut"), T("Brújula", "Compass")],
             (int)clock.Style, value => change(read() with { Style = (GridAnalogStyle)value }));
         Bool("GridAnalogSecondHand", T("Mostrar segundero", "Show second hand"), clock.ShowSecondHand,
             value => change(read() with { ShowSecondHand = value }));
@@ -33,34 +36,32 @@ public partial class ProfilesScreen
         {
             case GridAnalogStyle.Classic:
                 Hex("face", face, "ffffff");
-                Hex("hand", hands, "131313");
-                Hex("second", T("Color del segundero", "Second hand colour"), "b62534");
-                Hex("frame", frame, "b3bac3");
+                Hex("hand", hands, "16191d");
+                Hex("second", T("Color del segundero", "Second hand colour"), "c62a3a");
+                Hex("frame", frame, "c9d0d8");
                 Choice("numbers", T("Numeración", "Numerals"), 0, [T("Arábiga", "Arabic"), T("Romana", "Roman")]);
                 Toggle("rim", T("Mostrar marco", "Show frame"));
                 break;
             case GridAnalogStyle.Minimal:
-                Hex("face", face, "ffffff");
-                Hex("hand", hands, "17191b");
-                Hex("marks", T("Color de las marcas", "Tick colour"), "777c85");
+                Hex("face", face, "f4f1ea");
+                Hex("hand", hands, "1d1d1b");
+                Hex("marks", T("Color de las marcas", "Tick colour"), "1d1d1b");
                 Toggle("ticks", T("Mostrar marcas", "Show ticks"));
                 Choice("weight", T("Grosor de las manecillas", "Hand weight"), 1, [T("Fino", "Thin"), T("Medio", "Medium"), T("Grueso", "Heavy")]);
                 break;
             case GridAnalogStyle.Retro:
-                Hex("frame", frame, "b74e25");
-                Hex("face", face, "f4dfb0");
-                Choice("font", T("Tipografía retro", "Retro typeface"), 0, [T("Redonda", "Rounded"), T("Condensada", "Condensed"), T("Con serifas", "Serif")]);
+                Hex("frame", frame, "8a6a3a");
+                Hex("face", face, "f4e4bd");
+                Choice("font", T("Tipografía retro", "Retro typeface"), 1, [T("Redonda", "Rounded"), T("Condensada", "Condensed"), T("Con serifas", "Serif")]);
                 Toggle("patina", T("Efecto de envejecimiento", "Aging effect"));
                 break;
             case GridAnalogStyle.Elegant:
                 Choice("metal", T("Acabado metálico", "Metal finish"), 0, metals);
-                Hex("face", face, "151317");
                 Toggle("reflections", T("Reflejos metálicos", "Metal reflections"));
                 break;
             case GridAnalogStyle.Skeleton:
                 Choice("metal", T("Acabado de los engranajes", "Gear finish"), 0, metals[..3]);
-                Hex("hand", hands, "f4ede0");
-                Hex("face", face, "292417");
+                Hex("hand", hands, "e9e9e9");
                 Toggle("gears", T("Animar engranajes", "Animate gears"));
                 break;
             case GridAnalogStyle.Neon:
@@ -92,18 +93,17 @@ public partial class ProfilesScreen
                 Toggle("moon", T("Mostrar fase lunar", "Show moon phase"));
                 Toggle("stars", T("Animar estrellas", "Animate stars"));
                 Toggle("daycolour", T("Fondo según la hora", "Time-dependent background"), false);
-                Hex("hand", hands, "f1cb7c");
                 break;
             case GridAnalogStyle.Steampunk:
-                Choice("metal", T("Material del marco", "Frame material"), 0,
+                Choice("metal", T("Material del marco", "Frame material"), 2,
                     [T("Cobre", "Copper"), T("Bronce", "Bronze"), T("Latón", "Brass"), T("Hierro", "Iron")]);
                 Choice("age", T("Nivel de envejecimiento", "Aging level"), 1, intensity);
                 Toggle("gears", T("Animar engranajes", "Animate gears"));
                 Toggle("steam", T("Mostrar vapor", "Show steam"), false);
                 break;
             case GridAnalogStyle.Holographic:
-                Hex("main", T("Color principal", "Primary colour"), "69eeff");
-                Hex("accent", T("Color secundario", "Secondary colour"), "a08bff");
+                Hex("main", T("Color principal", "Primary colour"), "61f2ff");
+                Hex("accent", T("Color secundario", "Secondary colour"), "ff6bd6");
                 Choice("opacity", T("Transparencia del fondo", "Background transparency"), 2, Percentages());
                 Toggle("animation", T("Animaciones decorativas", "Decorative animations"));
                 Toggle("digital", T("Mostrar hora digital", "Show digital time"));
@@ -113,13 +113,11 @@ public partial class ProfilesScreen
                 Choice("blur", T("Intensidad del desenfoque", "Blur intensity"), 2,
                     [T("Ninguna", "None"), .. intensity]);
                 Hex("face", T("Color del cristal", "Glass tint"), "d8edff");
-                Hex("hand", hands, "283d67");
                 Toggle("reflections", T("Mostrar reflejos", "Show reflections"));
                 break;
             case GridAnalogStyle.DayNight:
-                Toggle("transition", T("Transiciones animadas", "Animated transitions"));
                 Toggle("sunmoon", T("Mostrar sol y luna", "Show sun and moon"));
-                Choice("art", T("Diseño del cielo", "Sky style"), 1, [T("Realista", "Realistic"), T("Ilustrado", "Illustrated"), "Pixel Art"]);
+                Choice("art", T("Color del cielo", "Sky colour"), 1, [T("Suave", "Soft"), T("Claro", "Light"), T("Intenso", "Deep")]);
                 break;
             case GridAnalogStyle.Phantom:
                 Hex("main", T("Color principal", "Primary colour"), "e21a38");
@@ -130,16 +128,39 @@ public partial class ProfilesScreen
             case GridAnalogStyle.PlayStation:
                 Choice("design", T("Generación", "Generation"), 0, ["PS1", "PS2", "PS3", "PS4", "PS5"]);
                 Toggle("colour", T("Símbolos de colores", "Coloured symbols"));
-                Toggle("logo", T("Mostrar logotipo", "Show logo"));
                 Toggle("animation", T("Animar el fondo", "Animate background"));
                 break;
             case GridAnalogStyle.GameBoy:
                 Choice("design", T("Diseño de consola", "Console design"), 0, ["Game Boy", "Game Boy Pocket", "Game Boy Light", "Game Boy Color", "Game Boy Advance"]);
-                Hex("frame", frame, GridAnalogFace.GameBoyFrame(clock.Choice("design", 0, 4)));
+                Hex("frame", frame, GridAnalogDesigns.GameBoyFrame(clock.Choice("design", 0, 4)));
                 Toggle("rim", T("Mostrar marco de consola", "Show console frame"));
                 Toggle("grid", T("Cuadrícula de píxeles", "Pixel grid"));
                 Toggle("ghost", T("Persistencia de imagen", "Image persistence"), false);
                 Choice("contrast", T("Contraste de pantalla", "Screen contrast"), 2, [T("Mínimo", "Lowest"), .. intensity, T("Máximo", "Highest")]);
+                break;
+            case GridAnalogStyle.WorldClock:
+                string[] cities = GridClockZones.Cities.Select(city => T(city.Spanish, city.English)).ToArray();
+                Choice("city", T("Otra ciudad", "Other city"), 0, cities);
+                Choice("city2", T("Tercera ciudad (2 × 1)", "Third city (2 × 1)"), 1, cities);
+                break;
+            case GridAnalogStyle.MinutePie:
+                Hex("slice", T("Color de la porción", "Slice colour"), "ff8a3d");
+                break;
+            case GridAnalogStyle.Radar:
+                Hex("screen", T("Color de la pantalla", "Screen colour"), "49f2a1");
+                break;
+            case GridAnalogStyle.Speedometer:
+                Hex("hourColour", T("Color de las horas", "Hour colour"), "ff4d4d");
+                Hex("minuteColour", T("Color de los minutos", "Minute colour"), "ffb02e");
+                break;
+            case GridAnalogStyle.Runes:
+                Hex("gem", T("Color de la gema", "Gem colour"), "7cf2ff");
+                break;
+            case GridAnalogStyle.Vinyl:
+                Hex("label", T("Color de la etiqueta", "Label colour"), "e94e77");
+                break;
+            case GridAnalogStyle.PaperCut:
+                Choice("paper", T("Papel", "Paper"), 0, [T("Melocotón", "Peach"), T("Menta", "Mint"), T("Lavanda", "Lavender"), T("Cielo", "Sky")]);
                 break;
         }
 

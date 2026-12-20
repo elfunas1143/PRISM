@@ -192,6 +192,9 @@ public partial class ProfilesScreen : CenterContainer
             AddChild(_music);
             _music.Initialize(_database, () => _store.GetActiveProfile()?.Id);
             _music.Changed += AnnounceSong;
+            GridAnalogFace.NowPlaying = () => _music.Playing && _music.Track is { } track
+                ? (track.Title, track.Artist, _music.LengthMs > 0 ? (float)(_music.PositionMs / (double)_music.LengthMs) : 0)
+                : null;
             InitializeYouTubeMusic();
             InitializeVideos();
             InitializeWindows();

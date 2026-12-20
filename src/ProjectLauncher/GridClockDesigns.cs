@@ -143,21 +143,21 @@ internal sealed partial class GridClockDesigns(GridClock clock, CultureInfo cult
             Fonts[key] = font = new SystemFont { FontNames = names, FontWeight = weight, FontItalic = italic, FontStretch = stretch };
         return font;
     }
-    private static Font Black => System("black", ["Segoe UI Black", "Segoe UI"], 900);
-    private static Font Bold => System("bold", ["Segoe UI"], 700);
-    private static Font Heavy => System("heavy", ["Segoe UI"], 800);
-    private static Font Regular => System("regular", ["Segoe UI"], 400);
-    private static Font Semilight => System("semilight", ["Segoe UI Semilight", "Segoe UI"], 350);
-    private static Font Light => System("light", ["Segoe UI Light", "Segoe UI"], 300);
-    private static Font Serif => System("serif", ["Georgia", "Times New Roman"], 400);
-    private static Font SerifItalic => System("serif-italic", ["Georgia", "Times New Roman"], 400, italic: true);
-    private static Font SerifBold => System("serif-bold", ["Georgia", "Times New Roman"], 700);
-    private static Font Mono => System("mono", ["Consolas", "Courier New"], 700);
-    private static Font MonoRegular => System("mono-regular", ["Consolas", "Courier New"], 400);
-    private static Font Typewriter => System("typewriter", ["Courier New", "Consolas"], 700);
-    private static Font Hand => System("hand", ["Ink Free", "Segoe Print", "Segoe Script"], 700);
-    private static Font Condensed => System("condensed", ["Bahnschrift SemiBold Condensed", "Bahnschrift", "Arial Narrow"], 700, stretch: 75);
-    private static Font Rounded => System("rounded", ["Segoe UI Variable Display", "Segoe UI"], 700);
+    internal static Font Black => System("black", ["Segoe UI Black", "Segoe UI"], 900);
+    internal static Font Bold => System("bold", ["Segoe UI"], 700);
+    internal static Font Heavy => System("heavy", ["Segoe UI"], 800);
+    internal static Font Regular => System("regular", ["Segoe UI"], 400);
+    internal static Font Semilight => System("semilight", ["Segoe UI Semilight", "Segoe UI"], 350);
+    internal static Font Light => System("light", ["Segoe UI Light", "Segoe UI"], 300);
+    internal static Font Serif => System("serif", ["Georgia", "Times New Roman"], 400);
+    internal static Font SerifItalic => System("serif-italic", ["Georgia", "Times New Roman"], 400, italic: true);
+    internal static Font SerifBold => System("serif-bold", ["Georgia", "Times New Roman"], 700);
+    internal static Font Mono => System("mono", ["Consolas", "Courier New"], 700);
+    internal static Font MonoRegular => System("mono-regular", ["Consolas", "Courier New"], 400);
+    internal static Font Typewriter => System("typewriter", ["Courier New", "Consolas"], 700);
+    internal static Font Hand => System("hand", ["Ink Free", "Segoe Print", "Segoe Script"], 700);
+    internal static Font Condensed => System("condensed", ["Bahnschrift SemiBold Condensed", "Bahnschrift", "Arial Narrow"], 700, stretch: 75);
+    internal static Font Rounded => System("rounded", ["Segoe UI Variable Display", "Segoe UI"], 700);
 
     private static FontVariation? _slanted;
     /// <summary>The condensed face leaning forward, for the action-game styles.</summary>
