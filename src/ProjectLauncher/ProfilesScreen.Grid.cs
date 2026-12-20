@@ -616,6 +616,8 @@ public partial class ProfilesScreen
                 if (surface.TileNode(pickSlot) is { } pickTile)
                 {
                     pickTile.Lines = [WidgetName(GridWidgetKind.RandomGame), T("Confirma para elegir", "Confirm to pick")];
+                    if (pickTile.Design is { } design)
+                        design.Data.Title = "";
                     pickTile.Title = string.Join("\n", pickTile.Lines);
                     pickTile.Refresh();
                 }
@@ -931,29 +933,31 @@ public partial class ProfilesScreen
         {
             if (surface.SlotOfWidget(widget.Id) is not int widgetSlot || surface.TileNode(widgetSlot) is not { } tile || tile.Shuffling)
                 return;
-            if (_randomPicks.TryGetValue(widget.Id, out long pickedId) && matching.FirstOrDefault(game => game.Id == pickedId) is { } picked)
+            var played = _database.Sessions.History(profile!.Id, limit: 2000, libraryOnly: true).Select(session => session.GameId).ToHashSet();
+            var choices = RandomPool(matching, widget.Look, played.Contains);
+            if (_randomPicks.TryGetValue(widget.Id, out long pickedId) && choices.FirstOrDefault(game => game.Id == pickedId) is { } picked)
             {
                 LaunchFromGrid(picked);
                 return;
             }
-            if (matching.Count == 0 || samples)
+            if (choices.Count == 0 || samples)
             {
                 launchStatus.Text = T("Todavía no hay juegos para elegir.", "There are no games to pick from yet.");
                 return;
             }
-            var pick = matching[Random.Shared.Next(matching.Count)];
+            var pick = choices[Random.Shared.Next(choices.Count)];
             // A run of other games before the pick, never the same one twice in a row.
             var run = new List<GameEntry>();
             for (int index = 0; index < 16; index++)
             {
                 var previous = run.Count > 0 ? run[^1] : null;
-                var next = matching[Random.Shared.Next(matching.Count)];
-                if (matching.Count > 1 && next.Id == previous?.Id)
-                    next = matching[(matching.ToList().IndexOf(next) + 1) % matching.Count];
+                var next = choices[Random.Shared.Next(choices.Count)];
+                if (choices.Count > 1 && next.Id == previous?.Id)
+                    next = choices[(choices.ToList().IndexOf(next) + 1) % choices.Count];
                 run.Add(next);
             }
-            if (matching.Count > 1 && run[^1].Id == pick.Id)
-                run[^1] = matching.First(game => game.Id != pick.Id);
+            if (choices.Count > 1 && run[^1].Id == pick.Id)
+                run[^1] = choices.First(game => game.Id != pick.Id);
             run.Add(pick);
             _randomPicks.Remove(widget.Id);
             sounds.Play(GridSounds.Cue.Page);
@@ -963,6 +967,8 @@ public partial class ProfilesScreen
                 if (!IsInstanceValid(tile) || tile.WidgetId != widget.Id)
                     return;
                 _randomPicks[widget.Id] = pick.Id;
+                if (tile.Design is { } design)
+                    design.Data.Title = pick.Title;
                 tile.Lines = [T("¡Te toca!", "Your pick!"), pick.Title];
                 tile.Title = string.Join("\n", tile.Lines);
                 tile.Refresh();

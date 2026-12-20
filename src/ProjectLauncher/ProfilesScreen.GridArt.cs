@@ -473,6 +473,7 @@ public partial class ProfilesScreen
                 }
                 break;
         }
+        BindWidgetDesign(tile, widget, profile);
         tile.Refresh();
     }
 }

@@ -1,269 +1,240 @@
 using Godot;
 using ProjectLauncher.Core;
 
+/// <summary>Six play time styles that show more than a figure, from the play history (2026-12-20).</summary>
 internal sealed partial class GridPlayTimeFace
 {
-    private static readonly byte[] Segments = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
-    private static readonly string[] Pixels =
-        ["75557", "26227", "71147", "71317", "55711", "74317", "74757", "71111", "75757", "75717"];
-    private static readonly (Vector2 From, Vector2 To)[] SegmentAxes =
-    [
-        (new(0.18f, 0.07f), new(0.82f, 0.07f)), (new(0.89f, 0.13f), new(0.89f, 0.43f)),
-        (new(0.89f, 0.57f), new(0.89f, 0.87f)), (new(0.18f, 0.93f), new(0.82f, 0.93f)),
-        (new(0.11f, 0.57f), new(0.11f, 0.87f)), (new(0.11f, 0.13f), new(0.11f, 0.43f)),
-        (new(0.18f, 0.50f), new(0.82f, 0.50f))
-    ];
+    internal static readonly int[] GoalHours = [5, 10, 15, 20, 30, 40, 60, 100];
+    internal static readonly int[] LimitMinutes = [30, 60, 90, 120, 180, 240, 300];
+    private static readonly int[] Milestones = [1, 10, 50, 100, 250, 500, 750, 1000, 2000, 5000];
 
-    private void Counter(Rect2 box)
+    private void Goal()
     {
-        string labelled = options.Digits(_time, withUnits: true);
-        switch (options.Style)
+        c.Fill(Main);
+        int hours = GoalHours[options.Choice("goal", 4, GoalHours.Length - 1)];
+        bool limit = options.Enabled("limit", false);
+        float share = (float)(_time.TotalHours / hours);
+        var accent = limit && share >= 1 ? Hex("f2a53a") : Secondary;
+        if (!Wide)
         {
-            case PlayTimeStyle.Mechanical:
-                Panel(box.Grow(0.015f), Color.FromHtml("0b0b0d"), 0.04f);
-                Cards(box, labelled, flip: false);
-                break;
-            case PlayTimeStyle.Led:
-                Panel(box.Grow(0.024f), Secondary.Lightened(0.12f), 0.035f);
-                Panel(box.Grow(0.01f), Main, 0.023f);
-                Display(box, options.Enabled("units", false) || options.Format == PlayTimeFormat.Hours
-                    ? labelled : options.Digits(_time, withUnits: false), led: true);
-                break;
-            case PlayTimeStyle.Flip:
-                Cards(box, labelled, flip: true);
-                break;
-            case PlayTimeStyle.GameBoy:
-                Display(box, labelled, led: false);
-                break;
-            case PlayTimeStyle.Newspaper:
-                int align = options.Choice("align", 1, 2);
-                var newspaperFont = Variant == 1 ? _font : Serif;
-                bool hoursOnly = options.Format == PlayTimeFormat.Hours;
-                Text(newspaperFont, hoursOnly ? options.Digits(_time, false) : labelled,
-                    new Rect2(box.Position, new Vector2(box.Size.X, box.Size.Y * 0.71f)), Ink, 1, align: align);
-                Text(newspaperFont, hoursHeadline, new Rect2(box.Position + new Vector2(0, box.Size.Y * 0.71f),
-                    new Vector2(box.Size.X, box.Size.Y * 0.29f)), Ink, 0.98f, align: align);
-                break;
-            case PlayTimeStyle.Crt:
-                CrtText(labelled, box);
-                break;
-            case PlayTimeStyle.Synthwave:
-                TiltedText(box, labelled, -0.07f, Level("glow"), Colour("outline", "fb52b5"), options.Choice("type", 0, 2));
-                break;
-            case PlayTimeStyle.PhantomThief:
-                Shape(Secondary, box.Position + new Vector2(-0.02f, 0.03f), new Vector2(box.End.X + 0.02f, box.Position.Y - 0.025f),
-                    box.End, new Vector2(box.Position.X + 0.015f, box.End.Y + 0.022f));
-                TiltedText(box, labelled, -0.04f - Level("tilt") * 0.041f, 0, Ink, 0);
-                break;
-            case PlayTimeStyle.Steampunk:
-                Panel(box.Grow(0.026f), Material(), 0.04f);
-                Panel(box.Grow(0.010f), Secondary, 0.03f);
-                Panel(box.Grow(0.004f), Material().Lightened(0.24f), 0.026f, 0.009f);
-                Text(Serif, labelled, box, Ink, 0.91f);
-                break;
-            case PlayTimeStyle.DarkHour:
-                float slant = 0.025f + Level("tilt") * 0.024f;
-                Shape(new Color(Main.Darkened(0.42f), 0.92f), box.Position + new Vector2(slant, -0.01f), new Vector2(box.End.X, box.Position.Y),
-                    box.End - new Vector2(slant, -0.011f), new Vector2(box.Position.X, box.End.Y));
-                Text(Variant == 2 ? Serif : Slant, labelled, box, Ink, 0.92f);
-                break;
-            case PlayTimeStyle.Fog:
-                if (Variant == 3)
-                {
-                    float side = Mathf.Min(R(box).Size.X, _side * (Large ? .42f : .47f));
-                    var square = Vector2.One * side / _area.Size;
-                    for (int i = Level("glow"); i >= 0; i--)
-                        Panel(new Rect2(box.GetCenter() - square / 2, square)
-                            .Grow(i * 0.017f), new Color(Colour("square", "e3293d"), 0.9f / (i + 1)), 0, 0.012f);
-                    box = new Rect2(box.GetCenter() - new Vector2(square.X * .46f, box.Size.Y / 2),
-                        new Vector2(square.X * .92f, box.Size.Y));
-                }
-                Text(Variant == 3 ? GridClockFace.Monospace : Serif, labelled, box, Ink, 0.90f);
-                for (int i = 0; i < Level("wear") * 11; i++)
-                {
-                    Vector2 at = box.Position + new Vector2(Noise(i, 13), 0.22f + Noise(i, 18) * 0.56f) * box.Size;
-                    Line(at, at + new Vector2(0.035f * Noise(i, 15), 0), new Color(Main.Darkened(0.36f), 0.66f), 0.009f);
-                }
-                break;
-            case PlayTimeStyle.Jewel:
-                GlowText(Serif, labelled, box, Ink, Level("glow"));
-                break;
-            default:
-                Text(options.Style == PlayTimeStyle.ArcadeTicket ? GridClockFace.Monospace : _font, labelled, box, Ink, 0.91f);
-                break;
+            float cx = 84, cy = 74, r = 46;
+            c.Outline(cx, cy, r, 12, new Color(accent, 0.15f));
+            c.Arc(cx, cy, r, 0, Mathf.Clamp(share, 0, 1), 12, accent);
+            c.Text(Black, $"{Mathf.RoundToInt(share * 100)} %", cx, cy - 4, 22, Ink, HorizontalAlignment.Center, 70);
+            c.Text(Bold, T($"de {hours} h", $"of {hours} h"), cx, cy + 16, 10, new Color(Ink, 0.6f), HorizontalAlignment.Center, 70);
+            c.Text(Black, Short(_time), cx, 140, 14, Ink, HorizontalAlignment.Center, 140);
+            c.Text(Bold, Up(Game ?? Label), cx, 156, 8, new Color(Ink, 0.55f), HorizontalAlignment.Center, 140, 0.1f);
+            return;
+        }
+        c.Text(Bold, Up(Game ?? Label), 18, 26, 9, new Color(Ink, 0.6f), maxWidth: W - 36, spacing: 0.12f);
+        c.Text(Black, Short(_time), 18, 60, 32, Ink, maxWidth: W - 150);
+        c.Text(Bold, T(limit ? $"límite: {hours} h" : $"meta: {hours} h", limit ? $"limit: {hours} h" : $"goal: {hours} h"), W - 18, 62, 12, new Color(Ink, 0.6f), HorizontalAlignment.Right, 120);
+        c.Round(18, 92, W - 36, 14, 7, new Color(accent, 0.15f));
+        c.Round(18, 92, Mathf.Max(14, (W - 36) * Mathf.Clamp(share, 0, 1)), 14, 7, accent);
+        var left = TimeSpan.FromHours(hours) - _time;
+        int daysLeft = options.Period switch
+        {
+            PlayTimePeriod.Week => 7 - ((int)DateTime.Today.DayOfWeek + 6) % 7 - 1,
+            PlayTimePeriod.Month => DateTime.DaysInMonth(DateTime.Today.Year, DateTime.Today.Month) - DateTime.Today.Day,
+            PlayTimePeriod.Year => (new DateTime(DateTime.Today.Year, 12, 31) - DateTime.Today).Days,
+            _ => -1
+        };
+        string remaining = left.Ticks > 0
+            ? T($"Te faltan {Short(left)}", $"{Short(left)} to go") + (daysLeft >= 0 ? T($" · quedan {daysLeft} días", $" · {daysLeft} days left") : "")
+            : limit ? T("Has llegado al límite", "You reached the limit") : T("¡Meta cumplida!", "Goal reached!");
+        c.Text(Bold, remaining, 18, 132, 11, Ink, maxWidth: W - 36);
+    }
+
+    private void Chart()
+    {
+        c.Vertical(Main.Lightened(0.06f), Main.Darkened(0.15f));
+        string[] names = Spanish ? ["L", "M", "X", "J", "V", "S", "D"] : ["M", "T", "W", "T", "F", "S", "S"];
+        int today = ((int)DateTime.Today.DayOfWeek + 6) % 7;
+        float max = Math.Max(0.5f, _stats.Days.Max());
+        float top = Wide ? 46 : 58, bottom = 140, left = 14, room = W - 28;
+        c.Text(Black, Short(_time), 14, 24, Wide ? 20 : 16, Ink, maxWidth: Wide ? W / 2 : W - 28);
+        c.Text(Bold, Up(Game ?? T("Esta semana", "This week")), 14, 44, 8, new Color(Ink, 0.6f), maxWidth: Wide ? W / 2 : W - 28, spacing: 0.1f);
+        if (Wide)
+        {
+            int best = Array.IndexOf(_stats.Days, _stats.Days.Max());
+            string[] full = Spanish ? ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"] : ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+            if (_stats.Days.Max() > 0)
+                c.Text(Bold, T($"Máximo: {full[best]}, {Short(TimeSpan.FromHours(_stats.Days[best]))}", $"Most: {full[best]}, {Short(TimeSpan.FromHours(_stats.Days[best]))}"),
+                    W - 14, 24, 10, new Color(Ink, 0.75f), HorizontalAlignment.Right, W / 2 - 20);
+            top = 54;
+        }
+        float step = room / 7, bar = step * 0.56f;
+        for (int index = 0; index < 7; index++)
+        {
+            float x = left + index * step + (step - bar) / 2;
+            float h = Mathf.Max(3, (bottom - top) * _stats.Days[index] / max);
+            c.Round(x, bottom - h, bar, h, Mathf.Min(4, bar / 2), index == today ? Secondary : new Color(Ink, 0.25f));
+            c.Text(Bold, names[index], x + bar / 2, bottom + 14, 9, index == today ? Secondary : new Color(Ink, 0.6f), HorizontalAlignment.Center);
         }
     }
 
-    private void Cards(Rect2 box, string labelled, bool flip)
+    private void Calendar()
     {
-        bool grouped = flip && options.Enabled("group", false);
-        var parts = grouped ? labelled.Split(' ') : labelled.Replace(" ", "").Select(c => c.ToString()).ToArray();
-        int separation = flip ? Level("gap") : options.Enabled("separators") ? 1 : 0;
-        var space = R(box);
-        float cell = Mathf.Min(space.Size.X / (labelled.Replace(" ", "").Length + 0.12f * separation * parts.Length),
-            space.Size.Y * 0.59f);
-        float width = parts.Sum(part => part.Length * cell);
-        float gap = cell * separation * 0.105f;
-        float x = space.GetCenter().X - (width + gap * (parts.Length - 1)) / 2;
-        float height = Mathf.Min(space.Size.Y, cell * 1.8f);
-        float y = space.GetCenter().Y - height / 2;
-        var ink = Ink;
-        foreach (var part in parts)
+        c.Fill(Main);
+        var today = DateTime.Today;
+        var green = Secondary;
+        Color Shade(float minutes) => minutes <= 0 ? Hex("e8ecf3") : new Color(green, Mathf.Clamp(0.3f + minutes / 180f, 0.3f, 1));
+        int days = _stats.Activity.Length;
+        if (!Wide)
         {
-            float cardWidth = cell * part.Length;
-            var rect = new Rect2(x, y, cardWidth, height);
-            if (!char.IsDigit(part[0]) && !grouped)
-                GridClockFace.Text(_canvas, GridClockFace.Monospace, part, rect.GetCenter(), rect.Size.X, rect.Size.Y * 0.42f, ink);
-            else
+            var first = new DateTime(today.Year, today.Month, 1);
+            int offset = ((int)first.DayOfWeek + 6) % 7, count = DateTime.DaysInMonth(today.Year, today.Month);
+            string month = first.ToString("MMMM", Spanish ? new System.Globalization.CultureInfo("es-ES") : System.Globalization.CultureInfo.InvariantCulture);
+            c.Text(Black, char.ToUpper(month[0]) + month[1..], 14, 20, 13, Ink, maxWidth: 140);
+            float cell = 18, gap = 2.6f;
+            int played = 0;
+            for (int day = 1; day <= count; day++)
             {
-                float radius = flip ? 0.004f + Level("radius") * 0.014f : 0.012f;
-                if (flip && Level("shadow") > 0)
-                    Panel(Unit(rect.Grow(Level("shadow") * _side * 0.012f)), new Color(0, 0, 0, 0.42f), radius);
-                Panel(Unit(rect), Main, radius);
-                Panel(Unit(new Rect2(x, y, cardWidth, height * 0.49f)), Main.Lightened(0.105f), radius);
-                GridClockFace.Text(_canvas, GridClockFace.Monospace, part, rect.GetCenter(), rect.Size.X * 0.95f, rect.Size.Y * 0.96f, ink);
-                _canvas.DrawLine(new Vector2(x, rect.GetCenter().Y), new Vector2(x + cardWidth, rect.GetCenter().Y),
-                    new Color(0, 0, 0, flip ? 0.76f : 0.22f), flip ? 1 + Level("seam") * _side * 0.006f : 1);
+                int slot = offset + day - 1, back = (today - new DateTime(today.Year, today.Month, day)).Days;
+                float minutes = back >= 0 && back < days ? _stats.Activity[days - 1 - back] : 0;
+                played += minutes > 0 ? 1 : 0;
+                c.Round(14 + slot % 7 * (cell + gap), 34 + slot / 7 * (cell + gap), cell, cell, 4, back < 0 ? Hex("f4f6fa") : Shade(minutes));
+                if (day == today.Day)
+                    c.Round(13 + slot % 7 * (cell + gap), 33 + slot / 7 * (cell + gap), cell + 2, cell + 2, 5, Colors.Transparent, Ink, 1.4f);
             }
-            if (part.EndsWith('h'))
-                ink = flip ? Ink : Colour("minute", "ff9b44");
-            else if (part.EndsWith('m'))
-                ink = flip ? Ink : Colour("second", "ffc47d");
-            x += cardWidth + gap;
+            c.Text(Bold, T($"{played} días con partidas", $"{played} days played"), 14, 156, 9, new Color(Ink, 0.7f), maxWidth: 140);
+            return;
         }
-    }
-
-    private Rect2 Unit(Rect2 pixels) => new((pixels.Position - _area.Position) / _area.Size, pixels.Size / _area.Size);
-
-    private void Display(Rect2 box, string text, bool led)
-    {
-        var space = R(box);
-        float total = text.Sum(c => char.IsDigit(c) ? 1f : c == ' ' ? 0.20f : 0.44f);
-        float width = Mathf.Min(space.Size.X / total, space.Size.Y * (led ? 0.62f : 0.67f));
-        float height = width / (led ? 0.62f : 0.67f);
-        float x = space.GetCenter().X - total * width / 2;
-        float y = space.GetCenter().Y - height / 2;
-        Color ink = led ? Ink : Ink.Lerp(Secondary, (3 - Level("contrast", 2)) * 0.17f);
-        foreach (char character in text)
-        {
-            var digit = new Rect2(x, y, width * 0.91f, height);
-            if (character is >= '0' and <= '9')
+        int weeks = 25, todaySlot = ((int)today.DayOfWeek + 6) % 7;
+        float size = Mathf.Min(14, (W - 28) / weeks - 2.4f), spacing = size + 2.4f;
+        int total = 0;
+        for (int week = 0; week < weeks; week++)
+            for (int weekday = 0; weekday < 7; weekday++)
             {
-                if (led)
-                    LedDigit(digit, Segments[character - '0'], ink);
-                else
-                    PixelDigit(digit, Pixels[character - '0'], ink);
-                x += width;
+                int back = (weeks - 1 - week) * 7 + (todaySlot - weekday);
+                if (back < 0)
+                    continue;
+                float minutes = back < days ? _stats.Activity[days - 1 - back] : 0;
+                total += minutes > 0 ? 1 : 0;
+                c.Round(14 + week * spacing, 40 + weekday * spacing, size, size, 2.5f, Shade(minutes));
             }
-            else
-            {
-                if (character == ':')
-                {
-                    _canvas.DrawCircle(new Vector2(x + width * 0.16f, y + height * 0.35f), width * 0.085f, ink);
-                    _canvas.DrawCircle(new Vector2(x + width * 0.16f, y + height * 0.65f), width * 0.085f, ink);
-                }
-                else if (character != ' ')
-                    GridClockFace.Text(_canvas, GridClockFace.Monospace, character.ToString(), new Vector2(x + width * 0.19f, y + height * 0.78f),
-                        width * 0.38f, height * 0.45f, ink);
-                x += width * (character == ' ' ? 0.20f : 0.44f);
-            }
-        }
+        c.Text(Black, T($"{total} días con partidas", $"{total} days played"), 14, 22, 12, Ink, maxWidth: W / 2);
+        c.Text(Bold, Up(Game ?? T("Últimas 25 semanas", "Last 25 weeks")), W - 14, 22, 8, new Color(Ink, 0.6f), HorizontalAlignment.Right, W / 2 - 20, 0.1f);
     }
 
-    private void LedDigit(Rect2 digit, int mask, Color ink)
+    private void Hourglass()
     {
-        float thickness = digit.Size.X * (0.085f + Level("thickness") * 0.027f);
-        bool rounded = options.Enabled("rounded", false);
-        for (int index = 0; index < SegmentAxes.Length; index++)
+        c.Vertical(Main.Lightened(0.1f), Main.Darkened(0.2f));
+        int limit = LimitMinutes[options.Choice("limit", 4, LimitMinutes.Length - 1)];
+        float used = Mathf.Clamp((float)(_stats.Today.TotalMinutes / limit), 0, 1);
+        float cx = Wide ? 64 : 84, top = 18, bottom = Wide ? 150 : 122, mid = (top + bottom) / 2, half = Wide ? 34 : 30;
+        var glass = new Color(1, 1, 1, 0.25f);
+        c.Rect(cx - half - 6, top - 6, half * 2 + 12, 6, Hex("8a5a2b"));
+        c.Rect(cx - half - 6, bottom, half * 2 + 12, 6, Hex("8a5a2b"));
+        c.Poly(glass, cx - half, top, cx + half, top, cx + 3, mid, cx - 3, mid);
+        c.Poly(glass, cx - 3, mid, cx + 3, mid, cx + half, bottom, cx - half, bottom);
+        // The sand above is what is left of today's limit; below, what has been played.
+        float upper = (1 - used) * (mid - top - 6);
+        if (upper > 1)
         {
-            bool lit = (mask & 1 << index) != 0;
-            if (!lit && !options.Enabled("unlit"))
-                continue;
-            var axis = SegmentAxes[index];
-            var from = digit.Position + axis.From * digit.Size;
-            var to = digit.Position + axis.To * digit.Size;
-            int glow = lit ? Level("glow") : 0;
-            for (int step = glow; step > 0; step--)
-                _canvas.DrawLine(from, to, new Color(ink, 0.08f), thickness * (1 + step * 0.65f), true);
-            var color = lit ? ink : new Color(ink, 0.12f);
-            if (rounded)
-            {
-                _canvas.DrawLine(from, to, color, thickness, true);
-                _canvas.DrawCircle(from, thickness / 2, color, true, -1, true);
-                _canvas.DrawCircle(to, thickness / 2, color, true, -1, true);
-            }
-            else
-            {
-                var along = (to - from).Normalized() * thickness / 2;
-                var across = along.Orthogonal();
-                _canvas.DrawColoredPolygon([from - along, from + across, to + across, to + along, to - across, from - across], color);
-            }
+            float y = mid - upper, w = (mid - y) / (mid - top) * half;
+            c.Poly(Secondary, cx - w, y, cx + w, y, cx + 3, mid, cx - 3, mid);
         }
-    }
-
-    private void PixelDigit(Rect2 digit, string rows, Color ink)
-    {
-        var pixel = digit.Size / new Vector2(3, 5);
-        float gap = 0.025f + Level("pixels") * 0.062f;
-        for (int y = 0; y < rows.Length; y++)
-        for (int x = 0; x < 3; x++)
+        float lower = used * (bottom - mid - 4);
+        if (lower > 1)
         {
-            var at = digit.Position + new Vector2(x, y) * pixel;
-            bool light = ((rows[y] - '0') & (1 << (2 - x))) != 0;
-            _canvas.DrawRect(new Rect2(at, pixel * (1 - gap)), light ? ink : new Color(ink, 0.075f));
+            float w = half * (lower / (bottom - mid)) + 6;
+            c.Poly(Secondary, cx - half, bottom, cx + half, bottom, cx + Mathf.Min(half, w), bottom - lower, cx - Mathf.Min(half, w), bottom - lower);
         }
-    }
-
-    private void GlowText(Font font, string text, Rect2 box, Color colour, int glow)
-    {
-        for (int i = glow; i > 0; i--)
-            Text(font, text, box.Grow(i * 0.008f), new Color(colour, 0.16f), 0.90f);
-        Text(font, text, box, colour, 0.90f);
-    }
-
-    private void CrtText(string text, Rect2 box)
-    {
-        var font = GridClockFace.Monospace;
-        var area = R(box);
-        int fontSize = GridClockFace.FitText(font, text, area.Size.X * 0.97f, area.Size.Y * 0.90f, out float width);
-        var baseline = area.GetCenter() + new Vector2(-width / 2, (font.GetAscent(fontSize) - font.GetDescent(fontSize)) / 2);
-        var ink = Ink;
-        // All passes share the same glyph metrics. The glow expands the outline, not the string.
-        int glow = Level("glow");
-        for (int layer = glow; layer > 0; layer--)
-            _canvas.DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, fontSize,
-                Math.Max(1, Mathf.RoundToInt(layer * _side * 0.012f)), new Color(ink, 0.11f));
-        int aberration = Level("aberration");
-        if (aberration > 0)
+        if (used is > 0 and < 1)
+            c.Line(cx, mid, cx, bottom - lower, 1.5f, Secondary);
+        string left = Short(TimeSpan.FromMinutes(Math.Max(0, limit - _stats.Today.TotalMinutes)));
+        if (!Wide)
         {
-            var fringe = new Vector2(Mathf.Clamp(fontSize * 0.025f, 0.5f, 2f) * aberration / 3, 0);
-            _canvas.DrawString(font, baseline + fringe, text, HorizontalAlignment.Left, -1, fontSize, new Color("f9557a", 0.33f));
-            _canvas.DrawString(font, baseline - fringe, text, HorizontalAlignment.Left, -1, fontSize, new Color("56e3ed", 0.33f));
+            c.Text(Black, T($"Hoy: {Short(_stats.Today)}", $"Today: {Short(_stats.Today)}"), 84, 142, 12, Ink, HorizontalAlignment.Center, 150);
+            c.Text(Bold, T($"de {Short(TimeSpan.FromMinutes(limit))}", $"of {Short(TimeSpan.FromMinutes(limit))}"), 84, 158, 9, new Color(Ink, 0.65f), HorizontalAlignment.Center, 150);
+            return;
         }
-        _canvas.DrawString(font, baseline, text, HorizontalAlignment.Left, -1, fontSize, ink);
+        float x = 128, room = W - x - 16;
+        c.Text(Bold, Up(Game ?? T("Tiempo de juego de hoy", "Play time today")), x, 34, 9, new Color(Ink, 0.65f), maxWidth: room, spacing: 0.1f);
+        c.Text(Black, Short(_stats.Today), x, 72, 32, Ink, maxWidth: room);
+        c.Text(Bold, used >= 1 ? T("Has llegado a tu límite", "You reached your limit")
+            : T($"Te quedan {left} de tu límite de {Short(TimeSpan.FromMinutes(limit))}", $"{left} left of your {Short(TimeSpan.FromMinutes(limit))} limit"),
+            x, 112, 10, used >= 1 ? Hex("ffb86b") : new Color(Ink, 0.85f), maxWidth: room);
     }
 
-    private void TiltedText(Rect2 box, string text, float angle, int glow, Color outline, int face)
+    private void Medals()
     {
-        var center = P(box.GetCenter());
-        _canvas.DrawSetTransform(center - center.Rotated(angle), angle);
-        for (int step = glow; step > 0; step--)
-            Text(Slant, text, box.Grow(step * 0.011f), new Color(outline, 0.16f), 0.89f);
-        if (options.Style == PlayTimeStyle.Synthwave)
+        c.Diagonal(Main, Main.Darkened(0.35f));
+        var total = Game is not null ? _time : _stats.AllTime;
+        double hours = total.TotalHours;
+        int reached = Milestones.Count(mark => hours >= mark) - 1;
+        int next = Math.Min(reached + 1, Milestones.Length - 1);
+        void Medal(float x, float y, float r, int mark, bool on)
         {
-            var area = R(box);
-            int fontSize = GridClockFace.FitText(Slant, text, area.Size.X * 0.97f, area.Size.Y * 0.88f, out float width);
-            var baseline = area.GetCenter() + new Vector2(-width / 2, (Slant.GetAscent(fontSize) - Slant.GetDescent(fontSize)) / 2);
-            int stroke = Math.Max(2, (int)(_side * (face == 2 ? 0.032f : 0.019f)));
-            _canvas.DrawStringOutline(Slant, baseline, text, HorizontalAlignment.Left, -1, fontSize, stroke, outline);
-            var fill = face switch { 1 => Ink.Lerp(new Color("a1bdec"), 0.42f), 2 => Main.Darkened(0.73f), _ => Ink };
-            _canvas.DrawString(Slant, baseline, text, HorizontalAlignment.Left, -1, fontSize, fill);
-            if (face == 1)
-                _canvas.DrawStringOutline(Slant, baseline - new Vector2(0, 1), text,
-                    HorizontalAlignment.Left, -1, fontSize, 1, new Color(Colors.White, 0.47f));
+            var gold = on ? Secondary : new Color(1, 1, 1, 0.18f);
+            c.Poly(on ? Hex("d3313d") : new Color(1, 1, 1, 0.1f), x - r * 0.5f, y - r * 1.9f, x - r * 0.1f, y - r * 0.8f, x - r * 0.6f, y - r * 0.8f);
+            c.Poly(on ? Hex("2f6fd3") : new Color(1, 1, 1, 0.1f), x + r * 0.5f, y - r * 1.9f, x + r * 0.1f, y - r * 0.8f, x + r * 0.6f, y - r * 0.8f);
+            c.Circle(x, y, r, gold);
+            c.Outline(x, y, r * 0.78f, 1.4f, on ? Secondary.Darkened(0.25f) : new Color(1, 1, 1, 0.25f));
+            c.Text(Black, mark.ToString(), x, y, r * (mark >= 1000 ? 0.62f : 0.8f), on ? Hex("4a3510") : new Color(1, 1, 1, 0.5f), HorizontalAlignment.Center, r * 1.6f);
         }
-        else
-            Text(Slant, text, box, Ink, 0.91f);
-        _canvas.DrawSetTransform(Vector2.Zero);
+        string remaining = reached >= Milestones.Length - 1 ? T("¡Todas las medallas!", "Every medal!")
+            : T($"Próxima: {Milestones[next]} h · faltan {Math.Max(0, Milestones[next] - (int)hours)} h", $"Next: {Milestones[next]} h · {Math.Max(0, Milestones[next] - (int)hours)} h to go");
+        if (!Wide)
+        {
+            Medal(84, 70, 30, Milestones[Math.Max(0, reached)], reached >= 0);
+            c.Text(Black, reached >= 0 ? T($"{Milestones[reached]} horas", $"{Milestones[reached]} hours") : T("Sin medallas aún", "No medals yet"), 84, 122, 13, Ink, HorizontalAlignment.Center, 150);
+            c.Text(Bold, remaining, 84, 144, 8.5f, new Color(Ink, 0.7f), HorizontalAlignment.Center, 150);
+            return;
+        }
+        int first = Math.Clamp(reached - 2, 0, Milestones.Length - 5);
+        for (int index = 0; index < 5; index++)
+        {
+            int at = first + index;
+            float x = 40 + index * (W - 80) / 4;
+            Medal(x, 72, 22, Milestones[at], at <= reached);
+            c.Text(Bold, Up(T($"{Milestones[at]} horas", $"{Milestones[at]} hours")), x, 110, 7, new Color(Ink, at <= reached ? 0.85f : 0.4f), HorizontalAlignment.Center, 64);
+        }
+        c.Text(Bold, $"{(long)hours} h · " + remaining, W / 2, 142, 10, Ink, HorizontalAlignment.Center, W - 28);
+    }
+
+    private void Comparison()
+    {
+        c.Fill(Main);
+        var before = _stats.Previous;
+        var difference = _time - before;
+        bool more = difference.Ticks >= 0;
+        bool inverted = options.Enabled("invert", false);
+        var colour = more != inverted ? Secondary : Hex("e5484d");
+        float percent = before.Ticks > 0 ? (float)(difference.TotalMinutes / before.TotalMinutes * 100) : 100;
+        string arrow = more ? "▲" : "▼";
+        string current = Label.Length > 0 ? Label : T("Este periodo", "This period");
+        string previousName = options.Period switch
+        {
+            PlayTimePeriod.Today => T("Ayer", "Yesterday"), PlayTimePeriod.Month => T("Mes anterior", "Last month"),
+            PlayTimePeriod.Year => T("Año anterior", "Last year"), _ => T("Semana anterior", "Last week")
+        };
+        if (!Wide)
+        {
+            c.Text(Bold, Up(Game ?? current), 14, 24, 8, new Color(Ink, 0.6f), maxWidth: 140, spacing: 0.1f);
+            c.Text(Black, Short(_time), 14, 56, 24, Ink, maxWidth: 140);
+            Pill(14, 92, $"{arrow} {Math.Abs(percent):0} %", colour);
+            c.Text(Bold, T($"Anterior: {Short(before)}", $"Before: {Short(before)}"), 14, 140, 10, new Color(Ink, 0.65f), maxWidth: 140);
+            return;
+        }
+        c.Text(Black, Short(_time), 18, 40, 30, Ink, maxWidth: 170);
+        Pill(18, 76, $"{arrow} {Short(TimeSpan.FromTicks(Math.Abs(difference.Ticks)))} {(more ? T("más", "more") : T("menos", "less"))}", colour);
+        float max = (float)Math.Max(1, Math.Max(_time.TotalMinutes, before.TotalMinutes));
+        float barLeft = 200, room = W - barLeft - 18;
+        c.Text(Bold, Up(current), barLeft, 34, 8, new Color(Ink, 0.7f), maxWidth: room, spacing: 0.1f);
+        c.Round(barLeft, 44, Mathf.Max(10, room * (float)_time.TotalMinutes / max), 22, 6, colour);
+        c.Text(Bold, Up(previousName), barLeft, 96, 8, new Color(Ink, 0.7f), maxWidth: room, spacing: 0.1f);
+        c.Round(barLeft, 106, Mathf.Max(10, room * (float)before.TotalMinutes / max), 22, 6, new Color(Ink, 0.2f));
+        c.Text(Bold, Short(before), barLeft + 6, 117, 10, Ink, maxWidth: room - 12);
+        if (Game is not null)
+            c.Text(Bold, Game, 18, 140, 10, new Color(Ink, 0.65f), maxWidth: 170);
+    }
+
+    private void Pill(float x, float y, string text, Color fill)
+    {
+        float width = c.Measure(Black, text, 11) + 18;
+        c.Round(x, y - 12, width, 24, 12, fill);
+        c.Text(Black, text, x + 9, y, 11, Colors.White);
     }
 }

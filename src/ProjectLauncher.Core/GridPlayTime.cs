@@ -3,7 +3,8 @@ using System.Text.Json;
 
 namespace ProjectLauncher.Core;
 
-public enum PlayTimeStyle { Mechanical, Led, Flip, ArcadeTicket, Newspaper, GameBoy, Crt, Synthwave, Steampunk, PhantomThief, DarkHour, Fog, Jewel }
+public enum PlayTimeStyle { Mechanical, Led, Flip, ArcadeTicket, Newspaper, GameBoy, Crt, Synthwave, Steampunk, PhantomThief, DarkHour, Fog, Jewel,
+    Goal, Chart, Calendar, Hourglass, Medals, Comparison }
 public enum PlayTimePeriod { Total, Today, Week, Month, Year }
 public enum PlayTimeFormat { Hours, Minutes, Seconds }
 

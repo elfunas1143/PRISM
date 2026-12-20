@@ -181,6 +181,28 @@ public partial class ProfilesScreen
                 }
                 ImageMode([T("A color", "Colour"), T("Desaturada", "Desaturated"), T("Monocromática", "Monochrome")]);
                 break;
+            case PlayTimeStyle.Goal:
+                Options("goal", T("Horas", "Hours"), 4, [.. GridPlayTimeFace.GoalHours.Select(hours => $"{hours} h")]);
+                Flag("limit", T("Tipo", "Kind"), false, [T("Meta que alcanzar", "Goal to reach"), T("Límite que no pasar", "Limit not to pass")]);
+                MainAndSecondary();
+                Ink();
+                break;
+            case PlayTimeStyle.Hourglass:
+                Options("limit", T("Límite diario", "Daily limit"), 4, [.. GridPlayTimeFace.LimitMinutes.Select(minutes => minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60}")]);
+                MainAndSecondary();
+                Ink();
+                break;
+            case PlayTimeStyle.Comparison:
+                Flag("invert", T("Color de la subida", "Colour of an increase"), false, [T("Verde si juegas más", "Green if you play more"), T("Verde si juegas menos", "Green if you play less")]);
+                MainAndSecondary();
+                Ink();
+                break;
+            case PlayTimeStyle.Chart:
+            case PlayTimeStyle.Calendar:
+            case PlayTimeStyle.Medals:
+                MainAndSecondary();
+                Ink();
+                break;
             case PlayTimeStyle.Jewel:
                 Options("variant", T("Variante", "Variant"), 0, [normal, "Biboo", "Pebbles", T("Corazón de cristal", "Crystal Heart")], rebuild: true);
                 Hex("main", T("Color principal de los cristales", "Main crystal colour"), defaults.Main);

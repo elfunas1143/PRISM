@@ -21,6 +21,8 @@ public partial class GridTile : Control
     private double _elapsed;
     private GridClockFace? _clock;
     private GridAnalogFace? _analog;
+    private GridWidgetFace? _design;
+    private GridSurface? _surface;
     private GridPlayTimeFace? _playTime;
     private Godot.Timer? _playTimeTimer;
     private ColorRect? _glass;
@@ -80,7 +82,7 @@ public partial class GridTile : Control
         AddChild(_badges);
     }
 
-    public override void _Ready() => SetProcess(_frames.Length > 1 || _clock is not null || _analog is not null);
+    public override void _Ready() => SetProcess(_frames.Length > 1 || _clock is not null || _analog is not null || _design is not null);
 
     /// <summary>Points the tile at an item; clears everything shown before, since tiles are reused.</summary>
     public void Bind(int item, int slot, GridTileKind kind, long id, string title)
@@ -107,6 +109,7 @@ public partial class GridTile : Control
         _delays = [];
         _clock = null;
         _analog = null;
+        _design = null;
         _playTime = null;
         _playTimeTimer?.Stop();
         ResetShuffle();
@@ -148,6 +151,17 @@ public partial class GridTile : Control
             _playTimeTimer.Start();
         else
             _playTimeTimer.Autostart = true;
+    }
+
+    /// <summary>The designed face of a last game, random game, image, application or music widget.</summary>
+    internal GridWidgetFace? Design => _design;
+
+    internal void SetDesign(GridWidgetFace design)
+    {
+        _design = design;
+        _face.TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+        SetProcess(true);
+        Refresh();
     }
 
     internal void SetAnalogClock(GridAnalogFace clock)
@@ -205,10 +219,17 @@ public partial class GridTile : Control
 
     public override void _Process(double delta)
     {
-        if ((Shuffling || _confetti.Count > 0) && !StepShuffle(delta) && _frames.Length < 2 && _clock is null && _analog is null)
+        if ((Shuffling || _confetti.Count > 0) && !StepShuffle(delta) && _frames.Length < 2 && _clock is null && _analog is null && _design is null)
         {
             SetProcess(false);
             return;
+        }
+        if (RenderingServer.RenderLoopEnabled && _design is { } design && IsVisibleInTree())
+        {
+            _surface ??= FindSurface();
+            design.Selected = _surface is { } surface && surface.HasFocus() && surface.SelectedSlot is int slot && ReferenceEquals(surface.TileNode(slot), this);
+            if (design.Tick())
+                _face.QueueRedraw();
         }
         if (RenderingServer.RenderLoopEnabled && (_analog is not null || _clock is not null) && IsVisibleInTree())
         {
@@ -316,7 +337,7 @@ public partial class GridTile : Control
             BgColor = Colors.White, ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : 10,
             ShadowOffset = new Vector2(0, Held ? 10 : 4), AntiAliasing = true
         };
-        if (_analog?.Transparent == true)
+        if (_analog?.Transparent == true || _design?.Transparent == true || _design?.Glass == true)
         {
             shadow.DrawCenter = false;
             shadow.BorderColor = Colors.White;
@@ -451,6 +472,11 @@ public partial class GridTile : Control
 
     private void DrawWidget(Rect2 area)
     {
+        if (_design is { } design)
+        {
+            design.Draw(_face, area);
+            return;
+        }
         if (_playTime is { } playTime)
         {
             playTime.Draw(_face, area, Font ?? ThemeDB.FallbackFont);
@@ -598,5 +624,13 @@ public partial class GridTile : Control
         float scale = Mathf.Min(area.Size.X / size.X, area.Size.Y / size.Y);
         var shown = size * scale;
         return new Rect2(area.Position + (area.Size - shown) / 2, shown);
+    }
+
+    private GridSurface? FindSurface()
+    {
+        for (Node? node = GetParent(); node is not null; node = node.GetParent())
+            if (node is GridSurface surface)
+                return surface;
+        return null;
     }
 }

@@ -118,8 +118,8 @@ public partial class ProfilesScreen
             for (int i = 0; i < sizes.Count; i++)
             {
                 var size = sizes[i];
-                await Matrix([.. styles.Select((style, index) => (style, 0, size, index % 5, index / 5,
-                    (index + i) % 3 == 0 ? specific with { Specific = false } : specific))], 5, defaultShots[i], "", i);
+                await Matrix([.. styles.Select((style, index) => (style, 0, size, index % 7, index / 7,
+                    (index + i) % 3 == 0 ? specific with { Specific = false } : specific))], 7, defaultShots[i], "", i);
             }
             (PlayTimeStyle Style, int Variant)[] variants =
             [
@@ -148,7 +148,7 @@ public partial class ProfilesScreen
             heading.AddThemeFontSizeOverride("font_size", 30);
             board.AddChild(heading);
             float cell = (viewport.X - 44) / columns;
-            float rowHeight = (viewport.Y - 82) / 3;
+            float rowHeight = (viewport.Y - 82) / Math.Max(3, cards.Max(card => card.Row) + 1);
             var withArt = new List<GridTile>();
 
             foreach (var card in cards)
@@ -161,7 +161,7 @@ public partial class ProfilesScreen
                     Size = new Vector2(cell, 23), HorizontalAlignment = HorizontalAlignment.Center,
                     TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
                 };
-                title.AddThemeFontSizeOverride("font_size", columns == 5 ? 18 : 14);
+                title.AddThemeFontSizeOverride("font_size", columns <= 7 ? 18 : 14);
                 board.AddChild(title);
                 float aspect = card.Size.Width == card.Size.Height ? 1 : 2.12f;
                 float height = Mathf.Min(rowHeight - 42, Mathf.Min(cell / aspect - 13, card.Size.Height == 2 ? 260 : layout == 0 ? 191 : 210));

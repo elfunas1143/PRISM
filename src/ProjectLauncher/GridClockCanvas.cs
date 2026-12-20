@@ -14,14 +14,15 @@ internal sealed class GridClockCanvas
     public readonly bool Wide;
     public float H => Height;
 
-    public GridClockCanvas(Control face, Rect2 area)
+    /// <param name="stretch">Uses the whole area at any proportion (pictures in 2 × 2 and 3 × 2): 168 high and as wide as it is.</param>
+    public GridClockCanvas(Control face, Rect2 area, bool stretch = false)
     {
         _face = face;
-        Wide = area.Size.X > area.Size.Y * 1.5f;
-        K = (Wide ? area.Size.Y : Mathf.Min(area.Size.X, area.Size.Y)) / Height;
-        W = Wide ? area.Size.X / K : Height;
+        Wide = stretch ? area.Size.X > area.Size.Y * 1.2f : area.Size.X > area.Size.Y * 1.5f;
+        K = (Wide || stretch ? area.Size.Y : Mathf.Min(area.Size.X, area.Size.Y)) / Height;
+        W = Wide || stretch ? area.Size.X / K : Height;
         // A square layout stays centred if the area is not exactly square.
-        _origin = area.Position + (Wide ? Vector2.Zero : (area.Size - new Vector2(Height, Height) * K) / 2);
+        _origin = area.Position + (Wide || stretch ? Vector2.Zero : (area.Size - new Vector2(Height, Height) * K) / 2);
     }
 
     public Vector2 P(float x, float y) => _origin + new Vector2(x, y) * K;

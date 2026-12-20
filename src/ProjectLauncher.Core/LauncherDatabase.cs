@@ -892,6 +892,10 @@ public sealed class LauncherDatabase
             requests INTEGER NOT NULL CHECK(requests >= 0),
             PRIMARY KEY(month, provider)
         );
+        """,
+        // 2026-12-20: the design of the last game, random game, image, application and music widgets, as JSON.
+        """
+        ALTER TABLE grid_widgets ADD COLUMN look TEXT CHECK(look IS NULL OR length(look) <= 8192);
         """
     ];
 

@@ -19,7 +19,8 @@ param(
     [switch]$CaseOptionOnly,
     [switch]$WidgetPlacementOnly,
     [switch]$PanelAndScrollingOnly,
-    [switch]$LibraryVisibilityOnly
+    [switch]$LibraryVisibilityOnly,
+    [switch]$WidgetDesignsOnly
 )
 # R3: capturas de la Cuadrícula con una biblioteca de prueba aislada y juegos reconocibles.
 # El arte promocional público de Steam (cabecera, héroe, logotipo y cápsula) se descarga una vez a
@@ -86,6 +87,7 @@ try {
     if ($WidgetPlacementOnly) { $arguments += '--grid-widget-placement-only' }
     if ($PanelAndScrollingOnly) { $arguments += '--grid-panel-and-scrolling-only' }
     if ($LibraryVisibilityOnly) { $arguments += '--grid-library-visibility-only' }
+    if ($WidgetDesignsOnly) { $arguments += '--grid-widget-designs-only' }
     Invoke-Checked $Godot $arguments
     if (!(Select-String -LiteralPath $log -SimpleMatch 'PROJECT_LAUNCHER_GALLERY_OK' -Quiet)) { throw 'No se generaron las capturas de la Cuadrícula.' }
     Write-Output "Capturas en $Output"

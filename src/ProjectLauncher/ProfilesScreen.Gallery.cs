@@ -259,6 +259,63 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-widget-designs-only"))
+            {
+                // Every design of the last game, random game, image, application and music widgets in 1 × 1 and 2 × 1 (2026-12-20).
+                foreach (var (game, hours) in new[] { ("Hollow Knight", 26.0), ("Celeste", 2.0), ("Hades", 5.0), ("Hollow Knight", 2.5) })
+                {
+                    var start = DateTimeOffset.Now.AddHours(-hours);
+                    long session = _database.Sessions.Begin(profile.Id, Id(game), start);
+                    _database.Sessions.Observe(session, new SessionObservation(start, start.AddMinutes(50)));
+                    _database.Sessions.Close(session);
+                }
+                _database.Library.SavePersonalDetails(profile.Id, Id("Hollow Knight"), new PersonalGameDetails(true, 5, GameStatus.Playing));
+                long appId = _database.Apps.Add("Bloc de notas", Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.System), "notepad.exe"));
+                long paintId = _database.Apps.Add("Paint", Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.System), "mspaint.exe"));
+                string picture = Path.Combine(art, "753640", "hero.jpg");
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
+                var designs = new List<(GridWidgetKind Kind, GridWidgetLook Look)>();
+                foreach (var kind in new[] { GridWidgetKind.LastGame, GridWidgetKind.RandomGame, GridWidgetKind.Image, GridWidgetKind.App, GridWidgetKind.Music })
+                    for (int style = 0; style < GridWidgetLook.Count(kind); style++)
+                    {
+                        var design = new GridWidgetLook { Style = style };
+                        if (kind == GridWidgetKind.App && style == 2)
+                            design = design.With("app2", paintId.ToString(CultureInfo.InvariantCulture));
+                        if (kind == GridWidgetKind.Image && style is 1 or 2)
+                            design = design.With("caption", "Mi colección");
+                        designs.Add((kind, design));
+                    }
+                int page = 0;
+                for (int start = 0; start < designs.Count; start += 7)
+                {
+                    foreach (var widget in layouts.Widgets(profile.Id))
+                        layouts.DeleteWidget(profile.Id, widget.Id);
+                    var ids = new List<long>();
+                    int slot = 0;
+                    foreach (var (kind, design) in designs.Skip(start).Take(7))
+                    {
+                        string? image = kind == GridWidgetKind.Image ? picture : null;
+                        string? target = kind switch { GridWidgetKind.App => $"app:{appId}", GridWidgetKind.Music => "music:favorites", _ => null };
+                        ids.Add(layouts.CreateWidget(profile.Id, kind, image, layouts.Arrange(profile.Id, []), slot++, target, look: design));
+                        long wide = layouts.CreateWidget(profile.Id, kind, image, layouts.Arrange(profile.Id, []), slot, target, look: design);
+                        layouts.ResizeWidget(profile.Id, wide, 2, 1);
+                        ids.Add(wide);
+                        slot += 2;
+                    }
+                    Show("", slot: 0);
+                    await Settle(20);
+                    await Shot($"widgets-{++page}", () =>
+                    {
+                        if (_gridSurface is not { } surface ||
+                            ids.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
+                            throw new InvalidOperationException("The widget designs did not all appear on the first page.");
+                    });
+                }
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-widget-images-only"))
             {
                 string data = System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_DATA")!;

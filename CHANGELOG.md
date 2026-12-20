@@ -13,6 +13,12 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - El reloj analógico se ha rediseñado por completo en 1 × 1 y 2 × 1: los dieciséis estilos tienen esfera nueva y, en 2 × 1, un panel propio (la fecha, la fase de la luna con la salida y la puesta del sol, un manómetro de segundos, la tarjeta de aviso…).
 - Doce estilos analógicos nuevos: Reloj mundial, Complicaciones, Tarta de minutos, Anillo giratorio, Órbitas, Radar, Velocímetro, Runas, Vinilo (muestra la canción que suena en la Música), Bauhaus, Papel recortado y Brújula.
 - Hora oscura y Niebla tienen cuatro relojes analógicos cada uno (la luna verde, la torre, la calle abandonada, la linterna, el punto de guardado…) y Joya preciosa pasa a ocho, con las mismas variantes que el reloj digital y las ilustraciones nuevas.
+- Último juego tiene doce estilos: Portada, Caja del juego, Disco, Ficha, Últimos juegos, Recuerdo, Pantalla de título, Minimalista, Cartucho, Carta coleccionable, Racha y Joya preciosa. Muestran cuándo jugaste, cuánto duró la partida, el tiempo total, el estado y tu valoración.
+- Juego aleatorio tiene seis estilos (Tragaperras, Ruleta, Carta boca abajo, Máquina de cápsulas, Dado y Barajar portadas) y puede elegir entre toda la biblioteca, los pendientes, los favoritos, los no jugados o una plataforma.
+- Imagen o GIF tiene seis estilos: A sangre (con encuadre y ajuste sin recortar), Marco de galería, Foto instantánea, Televisor, Pase de diapositivas y Pegatina.
+- Acceso a una aplicación tiene seis estilos: Icono, Tarjeta, Grupo de aplicaciones (hasta cuatro), Botón grande, Con estado (dice si ya está abierta) y Cristal.
+- Acceso a música tiene seis estilos: Portada, Vinilo, Casete, Reproductor, Ondas y Lista. Todos se animan cuando lo que abren está sonando.
+- Tiempo jugado rediseñado: los trece estilos tienen un aspecto nuevo y conservan sus opciones. Se suman seis estilos: Objetivo (una meta o un límite de horas), Gráfico (las horas de cada día de la semana), Calendario (los días que jugaste), Reloj de arena (un límite diario), Medallas (hitos de horas) y Comparativa (frente al periodo anterior).
 
 ### Menú
 - El menú lateral muestra arriba tu foto de perfil: al pulsarla abre Usuario y configuración. A su lado, «Cambiar de usuario» muestra los perfiles con su foto para cambiar sin salir del menú.

@@ -48,6 +48,7 @@ public partial class ProfilesScreen
         var clock = existing?.Clock ?? new GridClock();
         var analog = existing?.AnalogClock ?? new GridAnalogClock();
         var playTime = existing?.PlayTime ?? new GridPlayTime();
+        var look = existing?.Look ?? new GridWidgetLook();
         IReadOnlyList<GameEntry>? playTimeGames = null;
         var size = existing is null ? (1, 1) : (existing.Width, existing.Height);
         int targetIndex = kind == GridWidgetKind.Music ? -1 : 0;
@@ -155,13 +156,14 @@ public partial class ProfilesScreen
                 {
                     id = _database.GridLayouts.CreateWidget(profile.Id, kind, media, arrangement, cell, destination,
                         clock: kind == GridWidgetKind.Clock ? clock : null, analog: kind == GridWidgetKind.AnalogClock ? analog : null,
-                        playTime: kind == GridWidgetKind.PlayTime ? playTime : null);
+                        playTime: kind == GridWidgetKind.PlayTime ? playTime : null, look: GridWidgetLook.Supports(kind) ? look : null);
                 }
                 else
                 {
                     id = existing.Id;
                     _database.GridLayouts.UpdateWidget(profile.Id, id, destination, media, clock: kind == GridWidgetKind.Clock ? clock : null,
-                        analog: kind == GridWidgetKind.AnalogClock ? analog : null, playTime: kind == GridWidgetKind.PlayTime ? playTime : null);
+                        analog: kind == GridWidgetKind.AnalogClock ? analog : null, playTime: kind == GridWidgetKind.PlayTime ? playTime : null,
+                        look: GridWidgetLook.Supports(kind) ? look : null);
                 }
                 if (GridWidget.Sizes(kind).Contains(size))
                     _database.GridLayouts.ResizeWidget(profile.Id, id, size.Item1, size.Item2);
@@ -298,6 +300,26 @@ public partial class ProfilesScreen
             }
             if (kind == GridWidgetKind.PlayTime)
                 PlayTimeOptions(rows);
+            if (GridWidgetLook.Supports(kind))
+            {
+                var lookCard = Card("GridWidgetLookOptions");
+                AddGridWidgetLookOptions(kind, () => look, apps,
+                    (name, title, values, index, change) =>
+                    {
+                        var stepper = StepperRow(lookCard, name, title, null, values, index, change);
+                        stepper.Wraps = name == "GridWidgetLook";
+                        rows.Add([stepper]);
+                    },
+                    (name, title, initial, change) => rows.Add([ColourRow(lookCard, name, title, initial, change)]),
+                    (updated, focus) =>
+                    {
+                        look = updated;
+                        if (focus is null)
+                            Preview();
+                        else
+                            Build(focus);
+                    });
+            }
             if (kind == GridWidgetKind.AnalogClock)
             {
                 var analogCard = Card("GridAnalogOptions");
@@ -570,7 +592,7 @@ public partial class ProfilesScreen
             };
             var widget = new GridWidget(existing?.Id ?? 0, kind, packageIndex >= 0 ? placeable[packageIndex].Media : existing?.Media, size.Item1, size.Item2, target,
                 kind == GridWidgetKind.Clock ? clock : null, kind == GridWidgetKind.AnalogClock ? analog : null,
-                kind == GridWidgetKind.PlayTime ? playTime : null);
+                kind == GridWidgetKind.PlayTime ? playTime : null, GridWidgetLook.Supports(kind) ? look : null);
             tile.Bind(0, 0, GridTileKind.Widget, widget.Id, WidgetName(kind));
             var media = new Dictionary<long, GridWidgetMedia?>();
             if (imagePreview is not null)

@@ -83,6 +83,29 @@ public sealed class GridRedesignTests : IDisposable
     }
 
     [Fact]
+    public void WidgetLooksAreValidatedSavedAndKeptWhenOtherSettingsChange()
+    {
+        var database = new LauncherDatabase(DatabasePath);
+        var settings = new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid);
+        long profile = database.Profiles.CreateAndActivate("Main", settings);
+        var look = new GridWidgetLook { Style = 3 }.With("filter", "2");
+        long random = database.GridLayouts.CreateWidget(profile, GridWidgetKind.RandomGame, look: look);
+        long last = database.GridLayouts.CreateWidget(profile, GridWidgetKind.LastGame, look: new GridWidgetLook { Style = 99 });
+        var widgets = database.GridLayouts.Widgets(profile).ToDictionary(widget => widget.Id);
+        Assert.Equal(3, widgets[random].Look?.Style);
+        Assert.Equal(2, widgets[random].Look?.Choice("filter", 0, 4));
+        // A style beyond the designs of the widget stays within them.
+        Assert.Equal(GridWidgetLook.Count(GridWidgetKind.LastGame) - 1, widgets[last].Look?.Style);
+        database.GridLayouts.UpdateWidget(profile, random, null, null);
+        Assert.Equal(3, database.GridLayouts.Widgets(profile).Single(widget => widget.Id == random).Look?.Style);
+        // Clocks and play time keep their own settings, never a look.
+        Assert.False(GridWidgetLook.Supports(GridWidgetKind.Clock));
+        Assert.False(GridWidgetLook.Supports(GridWidgetKind.PlayTime));
+        Assert.Equal([(1, 1), (2, 1), (2, 2), (3, 2)], GridWidget.Sizes(GridWidgetKind.Image));
+        Assert.Equal([(1, 1), (2, 1)], GridWidget.Sizes(GridWidgetKind.Music));
+    }
+
+    [Fact]
     public void AWriteWaitsForAReaderOnAnotherThreadInsteadOfFailing()
     {
         // The Grid reads artwork on worker threads while the interface writes; a folder created during a read used to
