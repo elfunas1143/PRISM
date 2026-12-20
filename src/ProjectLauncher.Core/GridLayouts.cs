@@ -26,12 +26,18 @@ public sealed record GridWidget(long Id, GridWidgetKind Kind, string? Media, int
     /// <summary>The sizes each kind can take, from the smallest.</summary>
     public static IReadOnlyList<(int Width, int Height)> Sizes(GridWidgetKind kind) => kind switch
     {
-        GridWidgetKind.Clock => [(1, 1), (2, 1), (2, 2)],
-        GridWidgetKind.AnalogClock => [(1, 1), (2, 2)],
-        GridWidgetKind.LastGame or GridWidgetKind.RandomGame or GridWidgetKind.Music or GridWidgetKind.PlayTime => [(1, 1), (2, 1), (2, 2)],
         GridWidgetKind.Image => [(1, 1), (2, 1), (2, 2), (3, 2)],
-        _ => [(1, 1)]
+        _ => [(1, 1), (2, 1)]
     };
+
+    /// <summary>A stored size its kind no longer allows (2 × 2 before 2026-12-20) becomes the largest allowed one that fits.</summary>
+    public static (int Width, int Height) Fit(GridWidgetKind kind, int width, int height)
+    {
+        var sizes = Sizes(kind);
+        if (sizes.Contains((width, height)))
+            return (width, height);
+        return sizes.Where(size => size.Width <= width && size.Height <= height).DefaultIfEmpty(sizes[0]).Last();
+    }
 
     public long? TargetId(string prefix) => Target is { } target && target.StartsWith(prefix + ":", StringComparison.Ordinal)
         && long.TryParse(target.AsSpan(prefix.Length + 1), out long id) ? id : null;
@@ -499,11 +505,15 @@ public sealed class GridLayouts
         using var reader = command.ExecuteReader();
         var widgets = new List<GridWidget>();
         while (reader.Read())
-            widgets.Add(new GridWidget(reader.GetInt64(0), (GridWidgetKind)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                reader.GetInt32(3), reader.GetInt32(4), reader.IsDBNull(5) ? null : reader.GetString(5),
+        {
+            var kind = (GridWidgetKind)reader.GetInt32(1);
+            var (width, height) = GridWidget.Fit(kind, reader.GetInt32(3), reader.GetInt32(4));
+            widgets.Add(new GridWidget(reader.GetInt64(0), kind, reader.IsDBNull(2) ? null : reader.GetString(2),
+                width, height, reader.IsDBNull(5) ? null : reader.GetString(5),
                 reader.IsDBNull(6) ? null : GridClock.Read(reader.GetString(6)),
                 reader.IsDBNull(7) ? null : GridAnalogClock.Read(reader.GetString(7)),
                 reader.IsDBNull(8) ? null : GridPlayTime.Read(reader.GetString(8))));
+        }
         return widgets;
     }
 

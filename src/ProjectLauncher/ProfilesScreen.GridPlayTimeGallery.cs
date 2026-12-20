@@ -63,7 +63,7 @@ public partial class ProfilesScreen
         FindChildrenIn<Button>(picker).Single(button => button.Text == "Seleccionar").EmitSignal(BaseButton.SignalName.Pressed);
         Step(editor, "GridPlayTimePeriod", (int)PlayTimePeriod.Today);
         Step(editor, "GridPlayTimeFormat", (int)PlayTimeFormat.Seconds);
-        Step(editor, "GridWidgetSize", 2);
+        Step(editor, "GridWidgetSize", 1);
         if (editorOnly)
         {
             Step(editor, "GridPlayTimeStyle", (int)PlayTimeStyle.Crt);
@@ -79,11 +79,11 @@ public partial class ProfilesScreen
                 throw new InvalidOperationException("The play time editor capture could not be saved.");
             Step(editor, "GridPlayTimeStyle", (int)PlayTimeStyle.Led);
             Step(editor, "GridPlayTimeFormat", (int)PlayTimeFormat.Seconds);
-            Step(editor, "GridWidgetSize", 2);
+            Step(editor, "GridWidgetSize", 1);
         }
         FindChildrenIn<Button>(editor).Single(button => button.Text == "Guardar").EmitSignal(BaseButton.SignalName.Pressed);
         var saved = layouts.Widgets(profile.Id).Single(widget => widget.Id == sample);
-        if (saved is not { Width: 2, Height: 2, PlayTime: { Style: PlayTimeStyle.Led, Period: PlayTimePeriod.Today, Format: PlayTimeFormat.Seconds } }
+        if (saved is not { Width: 2, Height: 1, PlayTime: { Style: PlayTimeStyle.Led, Period: PlayTimePeriod.Today, Format: PlayTimeFormat.Seconds } }
             || saved.PlayTime.GameId != target.Id)
             throw new InvalidOperationException("The play time editor did not persist the confirmed options.");
         GD.Print("Gallery: the inline selector showed all 13 styles. Game filter, cancel and save checked.");
@@ -114,7 +114,7 @@ public partial class ProfilesScreen
         {
             var specific = new GridPlayTime { Specific = true, GameId = game.Id, Format = PlayTimeFormat.Seconds, UseLogo = true };
             var sizes = GridWidget.Sizes(GridWidgetKind.PlayTime);
-            string[] defaultShots = ["tiempo-jugado-1x1", "tiempo-jugado-2x1", "tiempo-jugado-2x2"];
+            string[] defaultShots = ["tiempo-jugado-1x1", "tiempo-jugado-2x1"];
             for (int i = 0; i < sizes.Count; i++)
             {
                 var size = sizes[i];

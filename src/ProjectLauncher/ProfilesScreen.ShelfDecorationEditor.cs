@@ -50,9 +50,7 @@ public partial class ProfilesScreen
         // 2026-12-17: the last game and the time played choose their model (which decides their place) and, for the
         // time played, the Grid's options. A new one starts as the most striking model.
         var look = existing?.Look ?? new ShelfWidgetLook { LastGame = ShelfLastGameModel.Stand, PlayTime = ShelfPlayTimeModel.Counter };
-        string[] digitalStyles = [T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"),
-            T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography"), T("Hora oscura", "Dark Hour"),
-            T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel")];
+        string[] digitalStyles = DigitalClockStyleNames();
         // The decoration as the preview last showed it, with its place on the wall; null there when the wall has no room.
         ShelfDecoration? shown = null;
         string wallFull = T("No queda pared a la vista donde quepa entera a este tamaño; prueba uno más pequeño.",
@@ -393,7 +391,7 @@ public partial class ProfilesScreen
                 clock.Digital.Use24Hour switch { null => 0, false => 1, true => 2 },
                 index => Change(clock.Digital with { Use24Hour = index == 0 ? null : index == 2 }))]);
             var face = clock.Face;
-            if (face.Style != GridClockStyle.Vertical)
+            if (GridClock.SupportsSeconds(face.Style))
                 rows.Add([Stepper(card, "ShelfClockSeconds", T("Mostrar segundos", "Show seconds"), null, [T("No", "Off"), T("Sí", "On")],
                     clock.Digital.ShowSeconds ? 1 : 0, index => Change(clock.Digital with { ShowSeconds = index == 1 }))]);
             if (face.Style == GridClockStyle.Default)

@@ -311,9 +311,7 @@ public partial class ProfilesScreen
             if (OS.GetCmdlineUserArgs().Contains("--grid-clock-characters-only"))
             {
                 if (!GridClockCharacterArt.HasCompleteTransparentSet())
-                    throw new InvalidOperationException("The five local clock illustrations need an alpha channel.");
-                if (GridClockCharacterArt.Pebble(0, false) == GridClockCharacterArt.Pebble(1, false))
-                    throw new InvalidOperationException("The independent Pebble cutouts did not resolve.");
+                    throw new InvalidOperationException("The local clock cutouts need an alpha channel and the GIF must have frames.");
                 Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
                 var widgets = new List<long>();
                 for (int index = 0; index < 4; index++)
@@ -448,6 +446,53 @@ public partial class ProfilesScreen
                 if (_windowLayer.Active?.FindChild("GridAnalogTick", true, false) is not null ||
                     _gridSounds?.FindChild("GridClockTickPlayer", false, false) is not null)
                     throw new InvalidOperationException("Analog clocks still expose tick-tock sound.");
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
+            if (OS.GetCmdlineUserArgs().Contains("--grid-digital-designs-only"))
+            {
+                // Every digital design in 1 × 1 and 2 × 1, seven designs a page (2026-12-18).
+                Look(_ => GridAppearance.Default with { Distribution = GridDistribution.Full }, GridTileSize.Medium, GridNavigation.Pages);
+                var designs = new List<GridClock>();
+                foreach (var style in Enum.GetValues<GridClockStyle>().Where(value => new GridClock { Style = value }.Theme is null))
+                    designs.Add(new GridClock
+                    {
+                        Style = style, ShowSeconds = designs.Count % 2 == 0, Use24Hour = designs.Count % 3 != 1,
+                        MinimalDark = style == GridClockStyle.Minimal, Typeface = GridClockTypeface.Serif, VerticalBackground = "f3ead8",
+                        VerticalInk = "2b1d14", NotePaper = 1
+                    });
+                foreach (var theme in Enum.GetValues<GridClockTheme>())
+                    for (int variant = 0; variant < (theme == GridClockTheme.Jewel ? 8 : 4); variant++)
+                        designs.Add(new GridClock
+                        {
+                            Style = (GridClockStyle)((int)GridClockStyle.DarkHour + (int)theme), ShowSeconds = variant % 2 == 0,
+                            Use24Hour = variant != 3, Themes = new GridClockThemes().For(theme).Set("variant", variant.ToString(CultureInfo.InvariantCulture))
+                        });
+                int page = 0;
+                for (int start = 0; start < designs.Count; start += 7)
+                {
+                    foreach (var widget in layouts.Widgets(profile.Id))
+                        layouts.DeleteWidget(profile.Id, widget.Id);
+                    var ids = new List<long>();
+                    int slot = 0;
+                    foreach (var design in designs.Skip(start).Take(7))
+                    {
+                        ids.Add(layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: slot++, arrangement: layouts.Arrange(profile.Id, []), clock: design));
+                        long wide = layouts.CreateWidget(profile.Id, GridWidgetKind.Clock, slot: slot, arrangement: layouts.Arrange(profile.Id, []), clock: design);
+                        layouts.ResizeWidget(profile.Id, wide, 2, 1);
+                        ids.Add(wide);
+                        slot += 2;
+                    }
+                    Show("", slot: 0);
+                    await Shot($"relojes-digitales-{++page}", () =>
+                    {
+                        if (_gridSurface is not { } surface ||
+                            ids.Any(id => surface.TileNode(surface.SlotOf(tile => tile.Widget && tile.Id == id))?.WidgetId != id))
+                            throw new InvalidOperationException("The digital clock designs did not all appear on the first page.");
+                    });
+                }
                 GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                 GetTree().Quit();
                 return;
@@ -782,6 +827,8 @@ public partial class ProfilesScreen
         };
         string roms = Directory.CreateDirectory(Path.Combine(_dataDirectory, "gallery-games")).FullName;
         string epic = Directory.CreateDirectory(Path.Combine(_dataDirectory, "gallery-epic")).FullName;
+        // The scan below needs the folder even when no Epic game has art in this gallery.
+        Directory.CreateDirectory(Path.Combine(epic, "Manifests"));
         var folders = Directory.GetDirectories(art).Select(folder => (folder, title: File.ReadAllText(Path.Combine(folder, "title.txt")).Trim()))
             .Where(item => details.ContainsKey(item.title)).OrderBy(item => item.title, StringComparer.OrdinalIgnoreCase).ToList();
         var imports = new List<GameImport>();

@@ -68,10 +68,11 @@ public sealed class GridRedesignTests : IDisposable
             .Set("minute", "223344");
         var led = (mechanical with { Style = PlayTimeStyle.Led }).Set("ink", "aa1122");
         layouts.UpdateWidget(profile, first, null, null, playTime: led);
-        layouts.ResizeWidget(profile, first, 2, 2);
+        layouts.ResizeWidget(profile, first, 2, 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.ResizeWidget(profile, first, 2, 2));
         var saved = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile);
         var widget = saved.Single(item => item.Id == first);
-        Assert.Equal((2, 2), (widget.Width, widget.Height));
+        Assert.Equal((2, 1), (widget.Width, widget.Height));
         var options = Assert.IsType<GridPlayTime>(widget.PlayTime);
         Assert.Equal((PlayTimeStyle.Led, PlayTimePeriod.Today, true, false, 27L),
             (options.Style, options.Period, options.Specific, options.ShowImage, options.GameId!.Value));
@@ -336,8 +337,8 @@ public sealed class GridRedesignTests : IDisposable
         long digital = layouts.CreateWidget(profile, GridWidgetKind.Clock, clock: settings);
         long analog = layouts.CreateWidget(profile, GridWidgetKind.AnalogClock);
         Assert.Throws<ArgumentException>(() => layouts.UpdateWidget(profile, analog, null, null, settings));
-        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.ResizeWidget(profile, analog, 2, 1));
-        layouts.ResizeWidget(profile, analog, 2, 2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => layouts.ResizeWidget(profile, analog, 2, 2));
+        layouts.ResizeWidget(profile, analog, 2, 1);
         Assert.Equal(settings, layouts.Widgets(profile).Single(widget => widget.Id == digital).Clock);
 
         var vertical = settings with { Style = GridClockStyle.Vertical, Use24Hour = true };
@@ -345,7 +346,7 @@ public sealed class GridRedesignTests : IDisposable
         layouts.UpdateWidget(profile, digital, null, null);
         var widgets = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile);
         Assert.Equal(vertical, widgets.Single(widget => widget.Id == digital).Clock);
-        Assert.Equal(new GridWidget(analog, GridWidgetKind.AnalogClock, null, 2, 2), widgets.Single(widget => widget.Id == analog));
+        Assert.Equal(new GridWidget(analog, GridWidgetKind.AnalogClock, null, 2, 1), widgets.Single(widget => widget.Id == analog));
         var culture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
         var night = new DateTime(2026, 12, 16, 23, 4, 9);
         Assert.Equal("11:04:09", settings.Digits(night, culture));
@@ -390,16 +391,27 @@ public sealed class GridRedesignTests : IDisposable
     }
 
     [Fact]
+    public void OnlyImageWidgetsKeepLargeSizes()
+    {
+        foreach (var kind in Enum.GetValues<GridWidgetKind>().Where(kind => kind != GridWidgetKind.Image))
+            Assert.Equal([(1, 1), (2, 1)], GridWidget.Sizes(kind));
+        Assert.Equal([(1, 1), (2, 1), (2, 2), (3, 2)], GridWidget.Sizes(GridWidgetKind.Image));
+        Assert.Equal((2, 1), GridWidget.Fit(GridWidgetKind.Clock, 2, 2));
+        Assert.Equal((1, 1), GridWidget.Fit(GridWidgetKind.App, 1, 1));
+        Assert.Equal((3, 2), GridWidget.Fit(GridWidgetKind.Image, 3, 2));
+    }
+
+    [Fact]
     public void RandomGameWidgetIsStoredWithTheSizesOfTheLastGame()
     {
         var database = new LauncherDatabase(DatabasePath);
         long profile = database.Profiles.CreateAndActivate("Main", new(LauncherLanguage.Spanish, LauncherInterface.Grid, LauncherInterface.Grid));
         var layouts = database.GridLayouts;
         long widget = layouts.CreateWidget(profile, GridWidgetKind.RandomGame);
-        layouts.ResizeWidget(profile, widget, 2, 2);
+        layouts.ResizeWidget(profile, widget, 2, 1);
 
         var saved = new LauncherDatabase(DatabasePath).GridLayouts.Widgets(profile).Single();
-        Assert.Equal((GridWidgetKind.RandomGame, 2, 2, (string?)null), (saved.Kind, saved.Width, saved.Height, saved.Target));
+        Assert.Equal((GridWidgetKind.RandomGame, 2, 1, (string?)null), (saved.Kind, saved.Width, saved.Height, saved.Target));
         Assert.Equal(GridWidget.Sizes(GridWidgetKind.LastGame), GridWidget.Sizes(GridWidgetKind.RandomGame));
         Assert.Throws<ArgumentException>(() => layouts.CreateWidget(profile, GridWidgetKind.RandomGame, target: "game:1"));
     }

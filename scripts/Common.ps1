@@ -23,8 +23,9 @@ function Invoke-Checked([string]$Executable, [string[]]$Arguments) {
 }
 
 function Get-ClockArtFiles([string]$Folder) {
-    foreach ($name in 'biboo-chibi.png',
-                      'pebble-official.png', 'pebble-simple.png', 'pebble-party-a.png', 'pebble-party-b.png') {
+    # Ilustraciones personales de Joya preciosa (sustituidas el 2026-12-18).
+    foreach ($name in 'biboo-abrazo.png', 'biboo-cara.png', 'pebble.png', 'biboo-escenario.png', 'biboo-playa.png', 'biboo-sigilo.png',
+                      'sticker-hanya.png', 'sticker-kirakira.png', 'sticker-rockin.png', 'sticker-bonbijou.png', 'biboo-presumida.gif') {
         $file = Join-Path $Folder $name
         if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Falta la ilustración del reloj: $file." }
         $file

@@ -461,14 +461,9 @@ public partial class GridTile : Control
             analog.Draw(_face, area, Font ?? ThemeDB.FallbackFont);
             return;
         }
-        if (_clock is { Default: false } clock)
+        if (_clock is { } clock)
         {
             clock.Draw(_face, area, Font ?? ThemeDB.FallbackFont);
-            return;
-        }
-        if (_clock is { Default: true } digital && area.Size.X > area.Size.Y * 1.5f)
-        {
-            DrawWideDefaultClock(area, digital.HideDate);
             return;
         }
         if (Picture is not null && Lines.Length == 0)
@@ -496,7 +491,7 @@ public partial class GridTile : Control
         float width = area.Size.X - unit * 0.2f;
         if (Glyph is not null && Picture is null)
         {
-            float glyph = unit * (_clock?.HideDate == true ? 0.42f : 0.26f);
+            float glyph = unit * 0.26f;
             _face.DrawTextureRect(Glyph, new Rect2(area.Position + new Vector2(unit * 0.1f, unit * 0.1f), new Vector2(glyph, glyph)), false,
                 new Color(Ink, 0.9f));
         }
@@ -512,26 +507,6 @@ public partial class GridTile : Control
             _face.DrawString(font, new Vector2(x, y), Fitted(font, lines[index], width, size), HorizontalAlignment.Left, width, size,
                 main ? Ink : new Color(Ink, 0.8f));
             y -= size * 1.25f;
-        }
-    }
-
-    private void DrawWideDefaultClock(Rect2 area, bool hideDate)
-    {
-        DrawFill(area, Colors.White);
-        var font = Font ?? ThemeDB.FallbackFont;
-        float height = area.Size.Y;
-        var textCenter = area.Position + new Vector2(area.Size.X * 0.32f, height * (hideDate ? 0.5f : 0.58f));
-        float textWidth = area.Size.X * 0.54f;
-        GridClockFace.Text(_face, font, Lines[^1], textCenter, textWidth, height * 0.39f, Ink);
-        if (!hideDate)
-            GridClockFace.Text(_face, font, Lines[0], textCenter - new Vector2(0, height * 0.26f),
-                textWidth, height * 0.12f, new Color(Ink, 0.8f));
-        if (Glyph is not null)
-        {
-            float side = height * (hideDate ? 0.68f : 0.58f);
-            var center = area.Position + new Vector2(area.Size.X * 0.79f, height * 0.5f);
-            _face.DrawTextureRect(Glyph, new Rect2(center - Vector2.One * side / 2, Vector2.One * side),
-                false, new Color(Ink, 0.9f));
         }
     }
 

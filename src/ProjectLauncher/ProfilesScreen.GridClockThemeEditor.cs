@@ -8,14 +8,18 @@ public partial class ProfilesScreen
         Action<GridClockThemes, string?> change)
     {
         var options = read();
-        int design = options.Selected;
+        int design = analog ? options.Selected : options.SelectedDigital;
         string original = T("Predeterminado", "Default");
         string[] variants = options.Theme switch
         {
             GridClockTheme.DarkHour => [original, T("Hora oscura", "Dark Hour"),
                 analog ? T("Reloj de Tártaro", "Tartarus Clock") : T("Calendario SEES", "SEES Calendar"), T("Océano", "Ocean")],
             GridClockTheme.Fog => [original, T("Otro Mundo", "Otherworld"), T("Linterna", "Flashlight"), T("Punto de guardado", "Save Point")],
-            _ => [original, "Biboo Clock", "Pebble Clock", T("Corazón de cristal", "Crystal Heart")]
+            _ => analog
+                ? [original, "Biboo Clock", "Pebble Clock", T("Corazón de cristal", "Crystal Heart")]
+                : [T("Cristales", "Crystals"), "Biboo Clock", "Pebble Clock", T("Corazón de cristal", "Crystal Heart"),
+                    T("Stickers del momento", "Stickers of the moment"), T("Ilustración", "Illustration"), T("Sigilo", "Stealth"),
+                    T("Biboo animada", "Animated Biboo")]
         };
         Choice("variant", T("Diseño", "Design"), 0, variants, rebuild: true);
         if (!analog)
@@ -74,6 +78,28 @@ public partial class ProfilesScreen
                 }
                 if (design == 3)
                     Choice("glow", T("Resplandor rojo", "Red glow"), 1, levels);
+                break;
+            case GridClockTheme.Jewel when !analog:
+                if (design <= 4)
+                {
+                    Choice("palette", T("Color principal", "Main colour"), 0,
+                        [T("Morado", "Purple"), T("Lavanda", "Lavender"), T("Rosa", "Pink"), T("Azul", "Blue"), T("Blanco", "White"), T("Personalizado", "Custom")], rebuild: true);
+                    if (options.Choice("palette", 0, 5) == 5)
+                        Hex("colour", T("Color personalizado", "Custom colour"), "9874c8");
+                }
+                if (design is 0 or 3)
+                {
+                    Toggle("sparkles", T("Destellos de cristal", "Crystal sparkles"));
+                    Choice("glow", T("Intensidad del resplandor", "Glow intensity"), 1, levels);
+                }
+                if (design is 1 or 2)
+                    Toggle("characters", T("Animar personajes", "Animate characters"));
+                if (design == 5)
+                    Choice("scene", T("Escena", "Scene"), 0,
+                        [T("Automática (playa en verano)", "Automatic (beach in summer)"), T("Escenario", "Stage"), T("Playa", "Beach")]);
+                if (design == 6)
+                    Choice("hours", T("Cuándo se muestra", "When it shows"), 0,
+                        [T("Siempre", "Always"), T("De 22:00 a 6:00 (Biboo Clock el resto)", "10 pm to 6 am (Biboo Clock otherwise)")]);
                 break;
             case GridClockTheme.Jewel:
                 Choice("palette", T("Color principal", "Main colour"), 0,

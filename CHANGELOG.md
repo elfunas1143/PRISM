@@ -4,6 +4,13 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
+### Cuadrícula: widgets
+- Todos los widgets se ofrecen en 1 × 1 y 2 × 1, y Acceso a una aplicación también en 2 × 1. Imagen o GIF mantiene además 2 × 2 y 3 × 2. Los widgets que tenías en 2 × 2 pasan a 2 × 1.
+- Reloj digital rediseñado: Por defecto, Minimalista, Flip Clock, LED retro, Circular y Tipográfico vertical tienen un aspecto nuevo.
+- Doce estilos nuevos de reloj digital: Línea del día, Reloj de palabras, Panel de estación, Anillos, Terminal, Dos zonas horarias, HUD, Píxel 8 bits, Pantalla de carga, Marcador, Nota adhesiva y Cielo del momento. Dos zonas horarias deja elegir la ciudad y Nota adhesiva el color del papel.
+- Las variantes de Hora oscura y Niebla del reloj digital están rediseñadas, con la hora y la fecha siempre en el mismo sitio.
+- Joya preciosa usa ilustraciones nuevas de Bijou en Cristales, Biboo Clock, Pebble Clock y Corazón de cristal, y suma cuatro variantes: Stickers del momento, Ilustración, Sigilo y Biboo animada.
+
 ### Menú
 - El menú lateral muestra arriba tu foto de perfil: al pulsarla abre Usuario y configuración. A su lado, «Cambiar de usuario» muestra los perfiles con su foto para cambiar sin salir del menú.
 - Ajustes rápidos son ahora cuatro mosaicos bajo tu perfil (Volumen, Rendimiento, Monitor y Windows) que muestran su valor actual.

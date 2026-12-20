@@ -12,6 +12,16 @@ public partial class ProfilesScreen
     private readonly Dictionary<long, long> _randomPicks = [];
     private sealed record GridWidgetMedia(Texture2D[] Frames, float[] Delays, bool Transparent = false);
 
+    /// <summary>The digital clock styles in the order of <see cref="GridClockStyle"/>, the index of the style selector.</summary>
+    private string[] DigitalClockStyleNames() =>
+    [
+        T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"), T("Circular", "Circular"),
+        T("Tipográfico vertical", "Vertical typography"), T("Hora oscura", "Dark Hour"), T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel"),
+        T("Línea del día", "Day line"), T("Reloj de palabras", "Word clock"), T("Panel de estación", "Station board"), T("Anillos", "Rings"),
+        T("Terminal", "Terminal"), T("Dos zonas horarias", "Two time zones"), "HUD", T("Píxel 8 bits", "8-bit pixel"),
+        T("Pantalla de carga", "Loading screen"), T("Marcador", "Scoreboard"), T("Nota adhesiva", "Sticky note"), T("Cielo del momento", "Sky now")
+    ];
+
     private string WidgetName(GridWidgetKind kind, bool shelf = false) => kind switch
     {
         GridWidgetKind.Clock when shelf => T("Reloj", "Clock"),

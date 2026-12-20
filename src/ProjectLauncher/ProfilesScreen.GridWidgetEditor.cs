@@ -473,9 +473,7 @@ public partial class ProfilesScreen
         void ClockOptions(VBoxContainer card, List<IEnumerable<Control?>> rows)
         {
             rows.Add([StepperRow(card, "GridClockStyle", T("Estilo", "Style"), null,
-                [T("Por defecto", "Default"), T("Minimalista", "Minimal"), "Flip Clock", T("LED retro", "Retro LED"),
-                    T("Circular", "Circular"), T("Tipográfico vertical", "Vertical typography"), T("Hora oscura", "Dark Hour"),
-                    T("Niebla", "Fog"), T("Joya preciosa", "Precious Jewel")],
+                DigitalClockStyleNames(),
                 (int)clock.Style, index =>
                 {
                     clock = clock with { Style = (GridClockStyle)index };
@@ -484,7 +482,7 @@ public partial class ProfilesScreen
             rows.Add([StepperRow(card, "GridClockFormat", T("Formato de hora", "Time format"), null,
                 [T("12 horas", "12-hour"), T("24 horas", "24-hour")], clock.Is24Hour(PlayCulture()) ? 1 : 0,
                 index => Change(clock with { Use24Hour = index == 1 }))]);
-            if (clock.Style != GridClockStyle.Vertical)
+            if (GridClock.SupportsSeconds(clock.Style))
                 Toggle("GridClockSeconds", T("Mostrar segundos", "Show seconds"), clock.ShowSeconds, show => clock with { ShowSeconds = show });
 
             switch (clock.Style)
@@ -507,6 +505,16 @@ public partial class ProfilesScreen
                     rows.Add([StepperRow(card, "GridClockTypeface", T("Tipografía", "Typeface"), null,
                         [T("Sin serifas", "Sans serif"), T("Con serifas", "Serif"), T("Monoespaciada", "Monospace")],
                         (int)clock.Typeface, index => Change(clock with { Typeface = (GridClockTypeface)index }))]);
+                    break;
+                case GridClockStyle.DualZone:
+                    rows.Add([StepperRow(card, "GridClockZoneCity", T("Otra ciudad", "Other city"), null,
+                        GridClockZones.Cities.Select(city => T(city.Spanish, city.English)).ToArray(), clock.ZoneCity,
+                        index => Change(clock with { ZoneCity = index }))]);
+                    break;
+                case GridClockStyle.StickyNote:
+                    rows.Add([StepperRow(card, "GridClockNotePaper", T("Color del papel", "Paper colour"), null,
+                        [T("Amarillo", "Yellow"), T("Rosa", "Pink"), T("Verde", "Green"), T("Azul", "Blue")], clock.NotePaper,
+                        index => Change(clock with { NotePaper = index }))]);
                     break;
             }
 
