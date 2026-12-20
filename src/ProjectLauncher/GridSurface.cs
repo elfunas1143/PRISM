@@ -85,6 +85,12 @@ public partial class GridSurface : Control
     public float IconScale { get; set; } = 1;
     public bool Indicators { get; set; } = true;
     public Font? TileFont { get; set; }
+    /// <summary>Space between icons, 0.5 to 2 times the usual (Personalizar Cuadrícula, 2026-12-20).</summary>
+    public float Spacing { get; set; } = 1;
+    /// <summary>How much the selected icon grows: 1 keeps it as it is.</summary>
+    public float SelectedScale { get; set; } = 1;
+    public GridSelectionStyle SelectionStyle { get; set; } = GridSelectionStyle.Glow;
+    public Color? SelectionColour { get; set; }
     public Color DotColor { get; set; } = new("3b4a66");
 
     public bool Editing { get; private set; }
@@ -593,7 +599,7 @@ public partial class GridSurface : Control
             return;
         _dirty = false;
         float nominal = GridTileSizes.NominalSide(_size) * Mathf.Clamp(IconScale, 0.55f, 2.4f);
-        _gap = Mathf.Round(nominal * 0.17f);
+        _gap = Mathf.Round(nominal * 0.17f * Mathf.Clamp(Spacing, 0.5f, 2f));
         float glowRoom = Mathf.Clamp(nominal * 0.1f, 10, 30);
         _pad = new Vector2(Mathf.Round(Mathf.Max(glowRoom + 8, Size.X * 0.035f)), Mathf.Round(glowRoom + 6));
         bool horizontal = _mode == GridNavigation.Horizontal;
@@ -643,6 +649,7 @@ public partial class GridSurface : Control
             Release(tile);
         _active.Clear();
         _glow.ReduceMotion = ReduceMotion;
+        _glow.Configure(SelectionStyle, SelectionColour);
         if (previousSlot >= 0)
         {
             int item = Enumerable.Range(0, _plan.Count).FirstOrDefault(index => _plan.Slots[index] == previousSlot, -1);
@@ -1006,6 +1013,29 @@ public partial class GridSurface : Control
         _glow.Visible = rect is not null && HasFocus();
         if (rect is { } target)
             _glow.Follow(target, animate);
+        RaiseSelected(animate);
+    }
+
+    /// <summary>The selected icon grows (its size option, or a lift without outline); the others return to their size.</summary>
+    private void RaiseSelected(bool animate)
+    {
+        if (Editing || Removing)
+            return;
+        float grow = SelectionStyle == GridSelectionStyle.Lift ? Mathf.Max(1.08f, SelectedScale) : SelectedScale;
+        foreach (var (key, tile) in _active)
+        {
+            float scale = HasFocus() && key == _item && grow > 1.001f ? grow : 1;
+            if (Mathf.IsEqualApprox(tile.Scale.X, scale))
+                continue;
+            tile.PivotOffset = tile.Size / 2;
+            if (!animate || ReduceMotion)
+                tile.Scale = new Vector2(scale, scale);
+            else
+                tile.CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out)
+                    .TweenProperty(tile, "scale", new Vector2(scale, scale), UniversalMotion.Selection);
+            if (scale > 1)
+                _content.MoveChild(tile, _glow.GetIndex());
+        }
     }
 
     private void EnsureVisible(int item, bool instant = false) => EnsureVisibleRect(CellRect(_plan.Rects[item]), instant);

@@ -130,13 +130,32 @@ public partial class GridStepper : Button
     /// <summary>The colour of the arrows, for the panels of the Shelf and the XMB on their dark backgrounds.</summary>
     public Color ArrowColor { get; set; } = GridKit.Ink;
 
+    /// <summary>
+    /// Every value side by side as one segmented control, the chosen one raised (Personalizar Cuadrícula, 2026-12-20);
+    /// the controller still steps with left and right.
+    /// </summary>
+    public bool Segmented
+    {
+        get => _segmented;
+        set
+        {
+            _segmented = value;
+            Index = _index;
+            // Button measures itself natively, so the height is given as the custom minimum.
+            if (value)
+                CustomMinimumSize = new Vector2(0, 40);
+        }
+    }
+    private bool _segmented;
+
+
     public int Index
     {
         get => _index;
         set
         {
             _index = Math.Clamp(value, 0, Math.Max(0, _values.Count - 1));
-            Text = _values.Count > 0 ? _values[_index] : "";
+            Text = _segmented ? "" : _values.Count > 0 ? _values[_index] : "";
             QueueRedraw();
         }
     }
@@ -181,7 +200,10 @@ public partial class GridStepper : Button
         {
             AcceptEvent();
             GrabFocus();
-            Step(click.Position.X < Size.X / 2 ? -1 : 1);
+            if (_segmented && _values.Count > 0)
+                Choose(Math.Clamp((int)(click.Position.X / Math.Max(1, Size.X) * _values.Count), 0, _values.Count - 1));
+            else
+                Step(click.Position.X < Size.X / 2 ? -1 : 1);
         }
         else if (input.IsActionPressed("ui_accept", allowEcho: false, exactMatch: true))
         {
@@ -198,6 +220,11 @@ public partial class GridStepper : Button
 
     public override void _Draw()
     {
+        if (_segmented)
+        {
+            DrawSegments();
+            return;
+        }
         float h = Size.Y;
         float s = Mathf.Clamp(h * 0.2f, 5, 12);
         var left = new Color(ArrowColor, _index > 0 || Wraps ? 0.85f : 0.2f);
@@ -205,6 +232,35 @@ public partial class GridStepper : Button
         float pad = Mathf.Max(14, h * 0.45f);
         DrawColoredPolygon([new Vector2(pad, h / 2), new Vector2(pad + s, h / 2 - s), new Vector2(pad + s, h / 2 + s)], left);
         DrawColoredPolygon([new Vector2(Size.X - pad, h / 2), new Vector2(Size.X - pad - s, h / 2 - s), new Vector2(Size.X - pad - s, h / 2 + s)], right);
+    }
+
+    private void DrawSegments()
+    {
+        if (_values.Count == 0)
+            return;
+        var area = new Rect2(Vector2.Zero, Size);
+        var track = new StyleBoxFlat { BgColor = new Color("eef1f7"), AntiAliasing = true };
+        track.SetCornerRadiusAll((int)(Size.Y / 2.6f));
+        DrawStyleBox(track, area);
+        var font = GetThemeFont("font");
+        int size = GetThemeFontSize("font_size");
+        float width = (Size.X - 8) / _values.Count;
+        for (int index = 0; index < _values.Count; index++)
+        {
+            var cell = new Rect2(4 + index * width, 4, width, Size.Y - 8);
+            bool chosen = index == _index;
+            if (chosen)
+            {
+                var raised = new StyleBoxFlat { BgColor = Colors.White, ShadowColor = new Color(0.1f, 0.14f, 0.3f, 0.16f), ShadowSize = 4, AntiAliasing = true };
+                raised.SetCornerRadiusAll((int)(cell.Size.Y / 2.6f));
+                DrawStyleBox(raised, cell);
+            }
+            var colour = chosen ? GridKit.Accent : new Color(GridKit.Ink, 0.72f);
+            float textWidth = font.GetStringSize(_values[index], HorizontalAlignment.Left, -1, size).X;
+            float x = cell.Position.X + Mathf.Max(0, (cell.Size.X - textWidth) / 2);
+            float y = cell.Position.Y + (cell.Size.Y - font.GetHeight(size)) / 2 + font.GetAscent(size);
+            DrawString(font, new Vector2(x, y), _values[index], HorizontalAlignment.Left, cell.Size.X - 4, size, colour);
+        }
     }
 }
 
@@ -214,7 +270,7 @@ public partial class GridStepper : Button
 /// </summary>
 public partial class GridPreviewCard : Button
 {
-    public enum Picture { Presentation, Full, FolderInline, FolderWindow, FolderFullScreen, Panel, Handheld }
+    public enum Picture { Presentation, Full, FolderInline, FolderWindow, FolderFullScreen, Panel, Handheld, Glow, Ring, Lift, Pulse }
 
     private readonly Picture _picture;
     private readonly string _caption;
@@ -336,6 +392,33 @@ public partial class GridPreviewCard : Button
                 var window = new Rect2(inner.Position + inner.Size * new Vector2(0.18f, 0.16f), inner.Size * new Vector2(0.64f, 0.68f));
                 DrawStyleBox(GridKit.Box(Colors.White, 12, 1, GridKit.Line, 0, 6), window);
                 Tiles(window.Grow(-window.Size.X * 0.1f), 3, 2, tile, 0);
+                break;
+            }
+            case Picture.Glow or Picture.Ring or Picture.Lift or Picture.Pulse:
+            {
+                // One icon in the middle, marked as the selection style marks it.
+                float side = Mathf.Min(inner.Size.X, inner.Size.Y) * 0.62f;
+                var icon = new Rect2(inner.GetCenter() - new Vector2(side, side) / 2, new Vector2(side, side));
+                var teal = new Color("2bb5c8");
+                if (_picture == Picture.Glow)
+                    for (int ring = 4; ring >= 1; ring--)
+                        DrawStyleBox(GridKit.Box(Colors.Transparent, (int)(side * 0.24f) + ring * 3, 3, new Color(GridKit.Glow, 0.18f * (5 - ring) / 4), 0), icon.Grow(ring * 3.5f));
+                if (_picture == Picture.Ring)
+                    DrawStyleBox(GridKit.Box(Colors.Transparent, (int)(side * 0.3f), 3, GridKit.Accent, 0), icon.Grow(6));
+                if (_picture == Picture.Lift)
+                {
+                    icon = new Rect2(icon.Position - new Vector2(0, side * 0.1f), icon.Size * 1.04f);
+                    var shadow = GridKit.Box(new Color(0, 0, 0, 0), (int)(side * 0.22f), 0, null, 0);
+                    shadow.ShadowColor = new Color(0.1f, 0.14f, 0.3f, 0.35f);
+                    shadow.ShadowSize = 12;
+                    shadow.ShadowOffset = new Vector2(0, 8);
+                    DrawStyleBox(shadow, icon);
+                }
+                if (_picture == Picture.Pulse)
+                    DrawStyleBox(GridKit.Box(new Color(GridKit.Glow, 0.3f), (int)(side * 0.32f), 0, null, 0), icon.Grow(side * 0.1f));
+                DrawStyleBox(GridKit.Box(teal, (int)(side * 0.22f), 3, Colors.White, 0), icon);
+                if (_picture == Picture.Glow)
+                    DrawStyleBox(GridKit.Box(Colors.Transparent, (int)(side * 0.26f), 3, GridKit.Glow, 0), icon.Grow(3));
                 break;
             }
             case Picture.FolderFullScreen:

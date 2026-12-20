@@ -524,6 +524,59 @@ public sealed class GridRedesignTests : IDisposable
         Assert.Null(database.GridMedia.PathOf(withImage.Image!));
     }
 
+    [Fact]
+    public void CustomisationOptionsRoundTripAndAreClamped()
+    {
+        var look = GridAppearance.Default with
+        {
+            BackgroundBlur = 140, BackgroundShade = -80, IconCorners = 9, Spacing = 10, SelectionScale = 130, SoundVolume = -5,
+            Selection = GridSelectionStyle.Pulse, SelectionColor = "#FF4FD8", Hidden = GridChrome.Music | GridChrome.Hints,
+            Details = GridDetails.Platform | GridDetails.Rating, Typography = GridTypography.Classic, Jump = GridJumpButton.R3
+        };
+        var read = GridAppearance.FromJson(look.ToJson());
+        Assert.Equal(100, read.BackgroundBlur);
+        Assert.Equal(-50, read.BackgroundShade);
+        Assert.Equal(4, read.IconCorners);
+        Assert.Equal(50, read.Spacing);
+        Assert.Equal(115, read.SelectionScale);
+        Assert.Equal(0, read.SoundVolume);
+        Assert.Equal("ff4fd8", read.SelectionColor);
+        Assert.False(read.Shows(GridChrome.Music));
+        Assert.True(read.Shows(GridChrome.Search));
+        Assert.Equal(GridDetails.Platform | GridDetails.Rating, read.Details);
+        Assert.Equal(GridJumpButton.R3, read.Jump);
+        // Older saves without the new options keep the Grid as it looked.
+        var old = GridAppearance.FromJson("{\"Distribution\":\"Full\"}");
+        Assert.Equal(GridAppearance.Default with { Distribution = GridDistribution.Full }, old);
+    }
+
+    [Fact]
+    public void SavedThemesSwitchByHourAndByCollection()
+    {
+        var night = GridAppearance.Default with { Color = "1e2a45", Color2 = "0c111f", Particles = true };
+        var look = night.SaveTheme("Noche");
+        look = (look with { Color = "f3f5fa", Color2 = "dfe6f1", Particles = false }).SaveTheme("Día");
+        Assert.Equal(["Noche", "Día"], look.Themes.Select(theme => theme.Name));
+        Assert.Equal(look, GridAppearance.FromJson(look.ToJson()));
+
+        var used = look.UseTheme("Noche");
+        Assert.True(used.Particles);
+        Assert.Equal(2, used.Themes.Count);
+
+        var ruled = look with { DayTheme = "Día", NightTheme = "Noche" };
+        Assert.False(ruled.Effective(null, new DateTime(2026, 12, 20, 12, 0, 0)).Particles);
+        Assert.True(ruled.Effective(null, new DateTime(2026, 12, 20, 23, 0, 0)).Particles);
+
+        var collection = ruled with { CollectionThemes = new Dictionary<string, string> { ["7"] = "Noche" } };
+        Assert.True(collection.Effective(7, new DateTime(2026, 12, 20, 12, 0, 0)).Particles);
+        Assert.False(collection.Effective(8, new DateTime(2026, 12, 20, 12, 0, 0)).Particles);
+
+        var removed = collection.DeleteTheme("Noche");
+        Assert.Single(removed.Themes);
+        Assert.Equal("", removed.NightTheme);
+        Assert.Empty(removed.CollectionThemes);
+    }
+
     private long Version()
     {
         using var connection = new SqliteConnection($"Data Source={DatabasePath};Pooling=False");

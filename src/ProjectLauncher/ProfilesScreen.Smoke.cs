@@ -1216,8 +1216,8 @@ public partial class ProfilesScreen
             var before = _database.Collections.GetGridPreferences(profile.Id);
             var dialog = await OpenGridPanel();
             Require(_menu is null || _menu.Closing, "Edit interface closes the side menu");
-            await Until(() => dialog.Position == new Vector2I(GetWindow().Size.X - dialog.Size.X - 24, 24),
-                "Edit interface is anchored at the top right");
+            await Until(() => dialog.Position == Vector2I.Zero && dialog.Size.Y == GetWindow().Size.Y,
+                "Personalizar Cuadrícula stands along the left edge from top to bottom");
             Button Tab(string category) => FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridEditTab{category}");
             Require(Tab("Layout").ButtonPressed && FindChildrenIn<GridPreviewCard>(dialog).Count(card => card.Name.ToString().StartsWith("GridEditDistribution")) == 4,
                 "the panel starts at Layout with the four layouts' preview cards");
@@ -1227,7 +1227,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.LeftShoulder);
             Require(Tab("Layout").ButtonPressed, "LB moves back");
             await Tap(JoyButton.LeftShoulder);
-            Require(Tab("Design").ButtonPressed, "the categories wrap around");
+            Require(Tab("Themes").ButtonPressed, "the categories wrap around");
             await Tap(JoyButton.RightShoulder);
             await PressKey(Key.E);
             Require(Tab("Background").ButtonPressed && InWindow<Label>(dialog, "GridEditTabsPrevious").Text == "Q"
@@ -4937,9 +4937,9 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadRight);
             Require(gridSounds.LastCue is GridSounds.Cue.Move or GridSounds.Cue.Edge, $"moving in the Grid plays its sound ({gridSounds.LastCue})");
             gridSounds.Enabled = soundsBefore;
-            await SetGridView(choice => PanelToggle(choice, "Icons", "GridEditSounds", false));
+            await SetGridView(choice => PanelToggle(choice, "Sound", "GridEditSounds", false));
             Require(!_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds && !_gridSounds!.Enabled, "the Grid sounds can be switched off");
-            await SetGridView(choice => PanelToggle(choice, "Icons", "GridEditSounds", true));
+            await SetGridView(choice => PanelToggle(choice, "Sound", "GridEditSounds", true));
             Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds, "and on again");
 
             // XMB: a videos category; R11: the video becomes the XMB's background, behind its menu.

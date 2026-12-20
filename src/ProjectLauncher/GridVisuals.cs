@@ -14,6 +14,16 @@ public partial class GridSelectionGlow : Control
 
     public float Glow { get; private set; } = 14;
     public bool ReduceMotion { get; set; }
+
+    /// <summary>Personalizar Cuadrícula (2026-12-20): how the selection is marked and in which colour.</summary>
+    public void Configure(GridSelectionStyle style, Color? colour)
+    {
+        _material.SetShaderParameter("halo_amount", style == GridSelectionStyle.Ring ? 0f : 1f);
+        _material.SetShaderParameter("breathe", style == GridSelectionStyle.Pulse ? 1f : 0f);
+        _material.SetShaderParameter("first", colour ?? new Color(0.2f, 0.85f, 1.0f));
+        _material.SetShaderParameter("second", colour is { } chosen ? chosen.Lightened(0.25f) : new Color(0.62f, 0.42f, 1.0f));
+        _material.SetShaderParameter("strength", style == GridSelectionStyle.Lift ? 0f : 1f);
+    }
     public Rect2 Target { get; private set; }
 
     public GridSelectionGlow()
@@ -31,6 +41,9 @@ public partial class GridSelectionGlow : Control
                 uniform float motion = 1.0;
                 uniform vec4 first : source_color = vec4(0.2, 0.85, 1.0, 1.0);
                 uniform vec4 second : source_color = vec4(0.62, 0.42, 1.0, 1.0);
+                uniform float halo_amount = 1.0;
+                uniform float breathe = 0.0;
+                uniform float strength = 1.0;
                 varying vec2 local;
                 void vertex() { local = VERTEX; }
                 void fragment() {
@@ -42,8 +55,9 @@ public partial class GridSelectionGlow : Control
                     vec3 color = mix(first.rgb, second.rgb, 0.5 + 0.5 * sin(turn * 6.2831));
                     float band = smoothstep(-border - 1.0, -border, d) * (1.0 - smoothstep(-0.5, 0.75, d));
                     float pulse = mix(1.0, 0.72 + 0.28 * sin(TIME * 3.2), motion);
-                    float halo = d > 0.0 ? exp(-d / max(1.0, glow * 0.38)) * 0.6 * pulse : 0.0;
-                    COLOR = vec4(mix(color, vec3(1.0), band * 0.15), max(band, halo));
+                    pulse *= mix(1.0, 0.45 + 0.55 * (0.5 + 0.5 * sin(TIME * 4.4)), breathe * motion);
+                    float halo = d > 0.0 ? exp(-d / max(1.0, glow * 0.38)) * 0.6 * pulse * halo_amount : 0.0;
+                    COLOR = vec4(mix(color, vec3(1.0), band * 0.15), max(band, halo) * strength);
                 }
                 """
         };
@@ -210,6 +224,8 @@ public partial class GridSounds : Node
     private ulong _lastMove;
 
     public bool Enabled { get; set; } = true;
+    /// <summary>Volume of the navigation sounds, 0 to 1 (Personalizar Cuadrícula › Sonido).</summary>
+    public float Level { get; set; } = 1;
     public Cue? LastCue { get; private set; }
 
     public GridSounds()
@@ -245,7 +261,7 @@ public partial class GridSounds : Node
         var player = _players[_next];
         _next = (_next + 1) % _players.Length;
         // R16: the Interface bus and the profile's sound pack (soft, or the user's own files).
-        SoundPacks.Prepare(player, -17);
+        SoundPacks.Prepare(player, -17 + Mathf.LinearToDb(Mathf.Clamp(Level, 0.01f, 1f)));
         string name = cue switch { Cue.Page => "move", Cue.Edge => "error", _ => cue.ToString().ToLowerInvariant() };
         player.Stream = (AudioStream?)SoundPacks.Custom("grid", name) ?? _streams[cue];
         player.Play();
@@ -293,9 +309,53 @@ public partial class GridBackdrop : Control
     private float _blend = 1;
     private Tween? _fade;
 
-    public GridAppearance Appearance { get; set; } = GridAppearance.Default;
+    public GridAppearance Appearance
+    {
+        get => _appearance;
+        set
+        {
+            _appearance = value;
+            _blurred.Clear();
+            SetProcess((value.Particles || value.AnimatedBackground) && !ReduceMotion);
+            QueueRedraw();
+        }
+    }
+    private GridAppearance _appearance = GridAppearance.Default;
     public bool ReduceMotion { get; set; }
     public Texture2D? Picture => _current;
+    private readonly Dictionary<Texture2D, Texture2D> _blurred = [];
+    private double _time;
+
+    public override void _Ready() => SetProcess((_appearance.Particles || _appearance.AnimatedBackground) && !ReduceMotion);
+
+    public override void _Process(double delta)
+    {
+        _time += delta;
+        QueueRedraw();
+    }
+
+    /// <summary>The image softened by its blur option: made smaller and drawn back at full size (2026-12-20).</summary>
+    private Texture2D Soft(Texture2D picture)
+    {
+        int blur = _appearance.BackgroundBlur;
+        if (blur <= 0)
+            return picture;
+        if (_blurred.TryGetValue(picture, out var ready))
+            return ready;
+        var image = picture.GetImage();
+        if (image is null)
+            return picture;
+        if (image.IsCompressed())
+            image.Decompress();
+        float keep = Mathf.Lerp(1f, 0.02f, Mathf.Pow(blur / 100f, 0.6f));
+        int width = Math.Max(8, (int)(image.GetWidth() * keep)), height = Math.Max(8, (int)(image.GetHeight() * keep));
+        image.Resize(width, height, Image.Interpolation.Lanczos);
+        var soft = ImageTexture.CreateFromImage(image);
+        if (_blurred.Count > 8)
+            _blurred.Clear();
+        _blurred[picture] = soft;
+        return soft;
+    }
 
     public GridBackdrop()
     {
@@ -334,6 +394,13 @@ public partial class GridBackdrop : Control
         var area = new Rect2(Vector2.Zero, Size);
         var first = new Color(Appearance.Color);
         var second = Appearance.Background == GridBackgroundKind.Solid ? first : new Color(Appearance.Color2);
+        if (Appearance.AnimatedBackground && !ReduceMotion)
+        {
+            // The two colours drift slowly into each other and back.
+            float drift = 0.5f + 0.5f * Mathf.Sin((float)_time * 0.18f);
+            var lighter = first.Lightened(0.12f);
+            (first, second) = (first.Lerp(second, drift * 0.55f).Lerp(lighter, (1 - drift) * 0.3f), second.Lerp(first, (1 - drift) * 0.45f));
+        }
         DrawPolygon([area.Position, new Vector2(area.End.X, 0), area.End, new Vector2(0, area.End.Y)], [first, first, second, second]);
         bool picture = Appearance.ImageMode != GridBackgroundImage.None && (_current is not null || _previous is not null && _blend < 1);
         if (picture)
@@ -341,9 +408,15 @@ public partial class GridBackdrop : Control
             // The image is tinted by the background colours (top to bottom), so the icons and text stay readable.
             float wash = Appearance.ImageMode == GridBackgroundImage.Game ? 0.42f : 0.2f;
             if (_previous is not null && _blend < 1)
-                DrawTextureRectRegion(_previous, area, GridTile.Cover(_previous, area.Size), new Color(1, 1, 1, 1 - _blend));
+            {
+                var soft = Soft(_previous);
+                DrawTextureRectRegion(soft, area, GridTile.Cover(soft, area.Size), new Color(1, 1, 1, 1 - _blend));
+            }
             if (_current is not null)
-                DrawTextureRectRegion(_current, area, GridTile.Cover(_current, area.Size), new Color(1, 1, 1, _blend));
+            {
+                var soft = Soft(_current);
+                DrawTextureRectRegion(soft, area, GridTile.Cover(soft, area.Size), new Color(1, 1, 1, _blend));
+            }
             DrawPolygon([area.Position, new Vector2(area.End.X, 0), area.End, new Vector2(0, area.End.Y)],
                 [new Color(first, wash), new Color(first, wash), new Color(second, wash + 0.12f), new Color(second, wash + 0.12f)]);
         }
@@ -355,6 +428,28 @@ public partial class GridBackdrop : Control
             for (float y = step / 2; y < Size.Y; y += step)
                 for (float x = (int)(y / step) % 2 == 0 ? step / 2 : step; x < Size.X; x += step)
                     DrawCircle(new Vector2(x, y), Mathf.Max(1.2f, step * 0.07f), dot);
+        }
+        if (Appearance.BackgroundShade != 0)
+        {
+            // Darker below zero, lighter above.
+            float amount = Mathf.Abs(Appearance.BackgroundShade) / 50f * 0.7f;
+            DrawRect(area, Appearance.BackgroundShade < 0 ? new Color(0, 0, 0, amount) : new Color(1, 1, 1, amount));
+        }
+        if (Appearance.Particles)
+        {
+            // Soft specks that rise slowly; still with reduced motion.
+            float time = ReduceMotion ? 0 : (float)_time;
+            var speck = Dark ? new Color(1, 1, 1, 0.16f) : new Color(1, 1, 1, 0.55f);
+            for (int index = 0; index < 46; index++)
+            {
+                float seedX = Mathf.PosMod(index * 0.6180339f, 1f), seedY = Mathf.PosMod(index * 0.3819660f + 0.17f, 1f);
+                float speed = 0.012f + Mathf.PosMod(index * 0.137f, 1f) * 0.02f;
+                float x = (seedX + Mathf.Sin(time * 0.3f + index) * 0.01f) * Size.X;
+                float y = Mathf.PosMod(seedY - time * speed, 1f) * Size.Y;
+                float radius = Mathf.Max(1.5f, Size.Y / 1080f * (2 + Mathf.PosMod(index * 0.71f, 1f) * 5));
+                DrawCircle(new Vector2(x, y), radius * 2.2f, new Color(speck, speck.A * 0.25f));
+                DrawCircle(new Vector2(x, y), radius, speck);
+            }
         }
     }
 }

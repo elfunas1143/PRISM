@@ -293,6 +293,27 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-customize-only"))
+            {
+                // Personalizar Cuadrícula (2026-12-20): the band at the left with a few of its ten categories.
+                Look(look => look with { Distribution = GridDistribution.Presentation }, GridTileSize.Medium, GridNavigation.Pages);
+                Show("Hollow Knight");
+                await Settle(20);
+                _gridCustomize?.Invoke(_gridSurface);
+                await Settle(20);
+                var panel = AllPopups().Single(window => window.Name == "GridEditInterface" && window.Visible);
+                string[] shots = ["Layout", "Background", "Icons", "Selection", "Themes"];
+                foreach (string category in shots)
+                {
+                    FindChildrenIn<Button>(panel).Single(button => button.Name == $"GridEditTab{category}").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Settle(12);
+                    await Shot("personalizar-" + category.ToLowerInvariant());
+                }
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-widget-designs-only"))
             {
                 // Every design of the last game, random game, image, application and music widgets in 1 × 1 and 2 × 1 (2026-12-20).

@@ -6,7 +6,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ### Cuadrícula: cuatro distribuciones
 
-- La Cuadrícula tiene ahora cuatro distribuciones para elegir en Editar interfaz: A · Escaparate, B · Barra flotante, C · Panel lateral y D · Consola portátil.
+- La Cuadrícula tiene ahora cuatro distribuciones para elegir en Personalizar Cuadrícula: A · Escaparate, B · Barra flotante, C · Panel lateral y D · Consola portátil.
 - Escaparate muestra tu perfil y la colección arriba a la izquierda, la música, los vídeos y el buscador junto al reloj, los botones Jugar, Tráiler y Más bajo los datos del juego, y las pestañas Recientes, Favoritos, Pendientes y Todos, que se cambian con LB y RB.
 - Barra flotante deja toda la pantalla a los juegos, con una barra abajo para el perfil, la colección, la búsqueda, la música, los vídeos y la edición; el nombre del juego aparece bajo el icono seleccionado.
 - Panel lateral pone un carril oscuro a la izquierda con Inicio, Colecciones, Buscar, Música, Vídeos y Editar, y el juego seleccionado en una tarjeta con Continuar.
@@ -14,6 +14,18 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Con mando, L3 (F6 en el teclado) salta de la biblioteca a los botones de cada distribución, y L3 o B vuelven al mismo juego. En Escaparate, pulsar A sobre un juego lleva a Jugar y pulsarlo otra vez lo abre.
 - Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Biblioteca, que se maneja con LB y RB para cambiar de canción y LT y RT para el volumen.
 - Nueva pantalla de tráileres: los tráileres del juego a la derecha con el botón Jugar y los de tu biblioteca abajo. Nunca empiezan solos.
+
+### Cuadrícula: Personalizar Cuadrícula
+
+- «Editar interfaz» de la Cuadrícula pasa a llamarse Personalizar Cuadrícula. La ventana ocupa el lado izquierdo de arriba abajo y la Cuadrícula se ve a la derecha, de modo que cada cambio se aprecia al momento.
+- Las diez categorías van en una columna y se recorren con LB y RB (Q y E con el teclado): Distribución, Fondo, Iconos, Selección, Barra y botones, Texto, Sonido, Carpetas, Widgets y Temas. Las opciones con pocos valores se eligen en botones uno junto a otro, y las cantidades con deslizadores.
+- Fondo: desenfoque de la imagen, oscurecer o aclarar, partículas suaves y una animación lenta de los colores.
+- Iconos: redondez de las esquinas (de recto a círculo), marco blanco, de color o sin marco, el nombre del juego nunca, al seleccionar o siempre, sombra y separación entre iconos.
+- Selección: contorno luminoso, anillo, elevar o pulso, con el color habitual o uno propio, y el tamaño del juego seleccionado.
+- Barra y botones: mostrar u ocultar el perfil, la colección, el buscador, la música, los vídeos, el reloj y la canción que suena, y elegir L3, R3 o ninguno para el salto rápido.
+- Texto: tipografía redonda, clásica o condensada; logotipo o nombre del juego; qué datos se muestran (plataforma, tiempo jugado, última vez, año, género, instalado y valoración); las pestañas y la ayuda de botones.
+- Sonido: volumen de los sonidos de navegación.
+- Temas: cuatro temas listos (Nube, Noche, Neón y Papel). Puedes guardar tu personalización con un nombre, cambiar de un tema a otro, usar uno de día y otro de noche, o dar a una colección su propio tema.
 
 ### Cuadrícula: widgets
 - Todos los widgets se ofrecen en 1 × 1 y 2 × 1, y Acceso a una aplicación también en 2 × 1. Imagen o GIF mantiene además 2 × 2 y 3 × 2. Los widgets que tenías en 2 × 2 pasan a 2 × 1.

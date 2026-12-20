@@ -256,9 +256,31 @@ public partial class GridTile : Control
 
     /// <summary>The frame round every icon: white, or grey in the handheld layout (2026-12-20). One Grid is shown at a time.</summary>
     public static Color FrameColour { get; set; } = Colors.White;
+    /// <summary>Personalizar Cuadrícula (2026-12-20): no frame round the icons.</summary>
+    public static bool Frameless { get; set; }
+    /// <summary>Corner roundness: 0 square, 2 the usual, 4 a circle.</summary>
+    public static int Corners { get; set; } = 2;
+    public static bool Shadow { get; set; } = true;
+    /// <summary>The game's name always shows at the foot of its icon.</summary>
+    public static bool Names { get; set; }
 
-    private float FrameWidth => Kind == GridTileKind.Gap ? 0 : Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.028f, 2, 7);
-    private float Radius => Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.11f, 6, 34);
+    private float FrameWidth => Kind == GridTileKind.Gap || Frameless && Kind != GridTileKind.Widget ? 0 : Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.028f, 2, 7);
+    private float Radius
+    {
+        get
+        {
+            float side = Mathf.Min(Size.X, Size.Y);
+            return Corners switch
+            {
+                0 => Mathf.Clamp(side * 0.03f, 2, 6),
+                1 => Mathf.Clamp(side * 0.065f, 4, 20),
+                3 => Mathf.Clamp(side * 0.2f, 8, 60),
+                4 when Kind == GridTileKind.Game && Mathf.Abs(Size.X - Size.Y) < 2 => side / 2,
+                4 => Mathf.Clamp(side * 0.26f, 10, 80),
+                _ => Mathf.Clamp(side * 0.11f, 6, 34)
+            };
+        }
+    }
 
     private void Layout()
     {
@@ -337,7 +359,8 @@ public partial class GridTile : Control
         }
         var shadow = new StyleBoxFlat
         {
-            BgColor = FrameColour, ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : 10,
+            BgColor = FrameWidth > 0 ? FrameColour : Colors.Transparent,
+            ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : Shadow ? 0.20f : 0), ShadowSize = Held ? 22 : Shadow ? 10 : 0,
             ShadowOffset = new Vector2(0, Held ? 10 : 4), AntiAliasing = true
         };
         if (_analog?.Transparent == true || _design?.Transparent == true || _design?.Glass == true)
@@ -554,6 +577,25 @@ public partial class GridTile : Control
 
     private void DrawBadges()
     {
+        if (Names && Kind is GridTileKind.Game or GridTileKind.Folder && Title.Length > 0 && Font is { } font && !Editing)
+        {
+            // The name at the foot of the icon, over a soft shade so it reads on any artwork.
+            float frame = FrameWidth;
+            var face = new Rect2(new Vector2(frame, frame), _face.Size);
+            int fontSize = (int)Mathf.Clamp(face.Size.Y * 0.1f, 10, 28);
+            float band = fontSize * 2.1f;
+            var top = new Color(0, 0, 0, 0);
+            var bottom = new Color(0.05f, 0.07f, 0.12f, 0.72f);
+            float y0 = face.End.Y - band;
+            // Rounder corners would show the shade's square edges: the name keeps a dark outline instead.
+            if (Corners < 3)
+                _badges.DrawPolygon([new Vector2(face.Position.X, y0), new Vector2(face.End.X, y0), face.End, new Vector2(face.Position.X, face.End.Y)],
+                    [top, top, bottom, bottom]);
+            var at = new Vector2(face.Position.X + fontSize * 0.6f, face.End.Y - fontSize * (Corners < 3 ? 0.55f : 1.2f));
+            _badges.DrawStringOutline(font, at, Title, HorizontalAlignment.Center, face.Size.X - fontSize * 1.2f, fontSize,
+                Mathf.Max(2, fontSize / 5), new Color(0.05f, 0.07f, 0.12f, 0.8f));
+            _badges.DrawString(font, at, Title, HorizontalAlignment.Center, face.Size.X - fontSize * 1.2f, fontSize, Colors.White);
+        }
         bool app = Kind == GridTileKind.Widget && AppBadge;
         if ((Kind != GridTileKind.Game && !app) || (!ShowIndicators && !RemoveBadge))
             return;

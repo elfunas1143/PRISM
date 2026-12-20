@@ -262,8 +262,14 @@ public partial class ProfilesScreen
     /// </summary>
     private const float HintRoomBesideMenu = 240;
 
+    /// <summary>Personalizar Cuadrícula › Texto: the button help is hidden over the Grid itself (windows keep theirs).</summary>
+    private bool _gridHintsHidden;
+
     private void FitHints()
     {
+        bool overGrid = _gridHintsHidden && _gridSurface is { } grid && IsInstanceValid(grid) && grid.IsVisibleInTree() && _windowLayer.Count == 0
+            && !(_menu is { Closing: false } open && IsInstanceValid(open.Dialog) && open.Dialog.Visible) && _interfaceBrowser is not null;
+        _hintBar.Modulate = overGrid ? Colors.Transparent : Colors.White;
         // Under a window opened from the side menu, the panel would cover the hints of that window: they move left
         // of the panel, over the dimmed interface.
         // In a window so small that the panel covers it all there is no room beside it, and the hints are left out

@@ -11,6 +11,7 @@ public partial class ProfilesScreen
     private GridArtLoader? _gridArt;
     private GridSounds? _gridSounds;
     private Font? _gridFont;
+    private GridTypography _gridFontTypography;
 
     /// <summary>Shared services kept across rebuilds, so the artwork cache survives changes of view.</summary>
     private (GridArtLoader Art, GridSounds Sounds) GridServices()
@@ -31,16 +32,26 @@ public partial class ProfilesScreen
     /// <summary>A modern sans-serif from the system for the Grid's own text; the theme font when none is installed.</summary>
     private Font GridFont(int weight = 700)
     {
-        if (weight == 700 && _gridFont is not null)
+        if (weight == 700 && _gridFont is not null && _gridFontTypography == _gridTypography)
             return _gridFont;
+        // Personalizar Cuadrícula › Texto (2026-12-20): rounded, classic with serifs, or condensed.
+        string[] names = _gridTypography switch
+        {
+            GridTypography.Classic => ["Georgia", "Cambria", "Constantia", "Times New Roman", "Noto Serif"],
+            GridTypography.Condensed => ["Bahnschrift SemiCondensed", "Bahnschrift", "Arial Narrow", "Segoe UI", "Noto Sans"],
+            _ => ["Nunito", "Varela Round", "Segoe UI Variable Display", "Segoe UI", "Noto Sans", "Arial"]
+        };
         var font = new SystemFont
         {
-            FontNames = ["Nunito", "Varela Round", "Segoe UI Variable Display", "Segoe UI", "Noto Sans", "Arial"],
+            FontNames = names,
             FontWeight = weight, Antialiasing = TextServer.FontAntialiasing.Gray, Hinting = TextServer.Hinting.Light,
             SubpixelPositioning = TextServer.SubpixelPositioning.Auto
         };
         if (weight == 700)
+        {
             _gridFont = font;
+            _gridFontTypography = _gridTypography;
+        }
         return font;
     }
 

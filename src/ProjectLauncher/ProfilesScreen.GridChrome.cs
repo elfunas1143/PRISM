@@ -9,17 +9,26 @@ public partial class ProfilesScreen
 {
     /// <summary>Where L3 takes the focus from the library: the game's actions, the bar, the rail or the round buttons.</summary>
     private Action? _gridJump;
+    /// <summary>Opens Personalizar Cuadrícula from the Grid on screen (the gallery uses it).</summary>
+    private Action<Control?>? _gridCustomize;
     private string _gridJumpLabel = "";
+    /// <summary>The stick button chosen in Personalizar Cuadrícula › Barra y botones (L3 by default).</summary>
+    private static GridJumpButton _gridJumpButton = GridJumpButton.L3;
+    private GridTypography _gridTypography = GridTypography.Rounded;
 
-    /// <summary>L3 (or F6 on the keyboard) jumps out of the library, unless the user gave L3 to a shortcut.</summary>
+    /// <summary>
+    /// L3 (or R3, as chosen; F6 on the keyboard) jumps out of the library, unless the user gave that button to a
+    /// shortcut. «Ninguno» leaves only F6 and the D-pad at the edges.
+    /// </summary>
     internal static bool GridJumpPressed(InputEvent input)
     {
         if (!input.IsPressed() || input.IsEcho())
             return false;
         if (input is InputEventKey { Keycode: Key.F6 })
             return true;
-        return input is InputEventJoypadButton { ButtonIndex: JoyButton.LeftStick }
-            && !LauncherInput.Shortcuts.Values.Any(shortcut => shortcut.Button == (int)JoyButton.LeftStick);
+        var button = _gridJumpButton switch { GridJumpButton.R3 => JoyButton.RightStick, GridJumpButton.None => JoyButton.Invalid, _ => JoyButton.LeftStick };
+        return button != JoyButton.Invalid && input is InputEventJoypadButton joypad && joypad.ButtonIndex == button
+            && !LauncherInput.Shortcuts.Values.Any(shortcut => shortcut.Button == (int)button);
     }
 
     /// <summary>The label of the jump in the control hints, by layout.</summary>
@@ -31,7 +40,8 @@ public partial class ProfilesScreen
         _ => T("Acciones", "Actions")
     };
 
-    private string GridJumpKey() => _lastInput == InputKind.Controller ? "L3" : "F6";
+    private string GridJumpKey() => _lastInput != InputKind.Controller || _gridJumpButton == GridJumpButton.None ? "F6"
+        : _gridJumpButton == GridJumpButton.R3 ? "R3" : "L3";
 
     /// <summary>A button of the Grid's bars: a pill with a glyph and a word, or a round button with the word below.</summary>
     private static Button GridShortcut(string name, string glyph, string text, bool round, bool dark, Font font, float unit)

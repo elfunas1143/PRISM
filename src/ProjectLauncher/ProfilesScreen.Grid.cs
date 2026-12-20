@@ -83,10 +83,14 @@ public partial class ProfilesScreen
         var preferences = preview || profile is null
             ? new GridPreferences(GameFilter.All)
             : _database.Collections.GetGridPreferences(profile.Id);
-        var appearance = preferences.Appearance;
+        // A collection's theme, or the day or night theme, replaces the look while it applies (2026-12-20).
+        var appearance = preferences.Appearance.Effective(preferences.CollectionId, DateTime.Now);
+        _gridTypography = appearance.Typography;
+        _gridJumpButton = appearance.Jump;
         bool reduce = profile?.Settings.Display.ReduceMotion ?? _display.ReduceMotion;
         bool highContrast = profile?.Settings.Display.HighContrast ?? false;
-        sounds.Enabled = !preview && appearance.Sounds && _controls.Sounds;
+        sounds.Enabled = !preview && appearance.Sounds && _controls.Sounds && appearance.SoundVolume > 0;
+        sounds.Level = appearance.SoundVolume / 100f;
         IReadOnlyList<GridFolder> folders = preview || profile is null ? [] : _database.GridLayouts.Folders(profile.Id);
         var openFolder = folders.FirstOrDefault(item => item.Id == folder);
         var collection = preview || profile is null || preferences.CollectionId is not long collectionId ? null
@@ -100,7 +104,7 @@ public partial class ProfilesScreen
         // A: the tabs Recientes, Favoritos and Pendientes show part of the library in their own order; Todos keeps the
         // free layout (2026-12-20).
         int tab = !preview && profile is not null && openFolder is null && collection is null && appearance.Distribution == GridDistribution.Presentation
-            ? _gridTab : 3;
+            && appearance.Shows(GridChrome.Tabs) ? _gridTab : 3;
         if (tab == 0)
         {
             var launches = _database.Collections.LastLaunches(profile!.Id);
@@ -247,7 +251,9 @@ public partial class ProfilesScreen
         nameLabel.AddThemeFontOverride("font", font);
         nameLabel.AddThemeColorOverride("font_color", ink);
         namePill.AddChild(nameLabel);
-        namePill.Visible = !presentationShown && hasItems;
+        namePill.Visible = !presentationShown && hasItems && appearance.Names == GridNameMode.OnSelect;
+        if (!preview)
+            _gridHintsHidden = !appearance.Shows(GridChrome.Hints);
         if (barLayout)
         {
             var tag = GridKit.Box(new Color("1f2434"), 14, 0, null, 14, 6);
@@ -278,8 +284,19 @@ public partial class ProfilesScreen
             // The library handles its own edges (EdgeReached): the engine never moves the focus out of it by itself.
             var stay = new NodePath(".");
             surface.FocusNeighborTop = surface.FocusNeighborBottom = surface.FocusNeighborLeft = surface.FocusNeighborRight = stay;
-            // D: grey frames round the icons, as on the handheld consoles.
-            GridTile.FrameColour = handheld ? new Color("c7ccd6") : Colors.White;
+            // D: grey frames round the icons, as on the handheld consoles. The frame, corners, shadow and names follow
+            // Personalizar Cuadrícula.
+            var selectionColour = appearance.SelectionColor.Length > 0 ? new Color("#" + appearance.SelectionColor) : (Color?)null;
+            GridTile.FrameColour = appearance.IconFrame == GridIconFrame.Colour ? selectionColour ?? GridKit.Accent
+                : handheld ? new Color("c7ccd6") : Colors.White;
+            GridTile.Frameless = appearance.IconFrame == GridIconFrame.None;
+            GridTile.Corners = appearance.IconCorners;
+            GridTile.Shadow = appearance.IconShadow;
+            GridTile.Names = appearance.Names == GridNameMode.Always;
+            surface.Spacing = appearance.Spacing / 100f;
+            surface.SelectedScale = appearance.SelectionScale / 100f;
+            surface.SelectionStyle = appearance.Selection;
+            surface.SelectionColour = selectionColour;
         }
 
         // ---- Chrome of each layout, as in the approved mock-ups (2026-12-20) ----
@@ -315,7 +332,7 @@ public partial class ProfilesScreen
         {
             if (!IsInstanceValid(musicButton))
                 return;
-            bool playing = _music.Active && _music.Track is not null;
+            bool playing = _music.Active && _music.Track is not null && appearance.Shows(GridChrome.Song);
             musicButton.Text = playing ? "♪  " + Shorten(_music.Track!.Title + (_music.Track.Artist.Length > 0 ? " · " + _music.Track.Artist : ""), 30) + (_music.Playing ? "  ▮▮" : "") : "♪";
             musicButton.CustomMinimumSize = new Vector2(playing ? 0 : 52 * chromeUnit, 52 * chromeUnit);
             PaintGridButton(musicButton, playing ? new Color("ff5f7e") : fillLight, playing ? Colors.White : ink, 200, playing ? (int)(20 * chromeUnit) : 0);
@@ -461,7 +478,7 @@ public partial class ProfilesScreen
                 void StripMusic()
                 {
                     if (IsInstanceValid(stripMusic))
-                        stripMusic.Text = _music.Active && _music.Track is { } track ? "♪  " + Shorten(track.Title + (track.Artist.Length > 0 ? " · " + track.Artist : ""), 40) + "   |" : "";
+                        stripMusic.Text = _music.Active && appearance.Shows(GridChrome.Song) && _music.Track is { } track ? "♪  " + Shorten(track.Title + (track.Artist.Length > 0 ? " · " + track.Artist : ""), 40) + "   |" : "";
                 }
                 StripMusic();
                 _music.Changed += StripMusic;
@@ -555,6 +572,28 @@ public partial class ProfilesScreen
                 }
                 break;
             }
+        }
+        // Personalizar Cuadrícula › Barra y botones: hidden buttons leave the bar, the rail or the row (2026-12-20).
+        (string Name, GridChrome Item)[] optional =
+        [
+            ("GridProfileButton", GridChrome.Profile), ("GridCollectionButton", GridChrome.Collection), ("GridSearchButton", GridChrome.Search),
+            ("GridMusicButton", GridChrome.Music), ("GridVideosButton", GridChrome.Videos)
+        ];
+        foreach (var (name, item) in optional.Where(entry => !appearance.Shows(entry.Item)))
+        {
+            foreach (var button in root.FindChildren(name, "Button", true, false).OfType<Button>())
+            {
+                button.Visible = false;
+                // A round button carries its word in a label beside it.
+                if (button.GetParent() is VBoxContainer column && column.GetParent() is Node row && row.Name == "GridShortcuts")
+                    column.Visible = false;
+            }
+            shortcuts.RemoveAll(button => button.Name == name);
+        }
+        if (!appearance.Shows(GridChrome.Clock))
+        {
+            clock.Visible = false;
+            clockPill.Visible = false;
         }
         shortcutHolder.Visible = chromeShown;
         if (topLeft is not null)
@@ -1150,17 +1189,26 @@ public partial class ProfilesScreen
             {
                 if (!samples && profile is not null)
                 {
+                    var details = appearance.Details;
                     var stats = _database.Sessions.Get(profile.Id, game.Id);
-                    if (stats.Observed > TimeSpan.Zero)
+                    if (stats.Observed > TimeSpan.Zero && details.HasFlag(GridDetails.PlayTime))
                         AddChip(T("Jugado: ", "Played: ") + FormatPlayTime(stats.Observed));
-                    if (stats.LastLaunched is { } last)
+                    if (stats.LastLaunched is { } last && details.HasFlag(GridDetails.LastPlayed))
                         AddChip(T("Última vez: ", "Last played: ") + last.ToLocalTime().ToString("d MMM yyyy", PlayCulture()));
                     var metadata = _database.Metadata.GetDetails(game.Id);
-                    string facts = string.Join(" · ", new[] { metadata.ReleaseYear, metadata.Genre.Split(',', ';')[0].Trim() }.Where(value => value.Length > 0));
+                    string facts = string.Join(" · ", new[]
+                    {
+                        details.HasFlag(GridDetails.Year) ? metadata.ReleaseYear : "",
+                        details.HasFlag(GridDetails.Genre) ? metadata.Genre.Split(',', ';')[0].Trim() : ""
+                    }.Where(value => value.Length > 0));
                     if (facts.Length > 0 && presentationShown)
                         AddChip(facts);
+                    if (game.Personal.Rating is int rating and > 0 && details.HasFlag(GridDetails.Rating))
+                        AddChip(new string('★', Math.Clamp(rating, 1, 5)) + new string('☆', 5 - Math.Clamp(rating, 1, 5)));
                     if (game.Availability == GameAvailability.NotInstalled)
                         AddChip(T("No instalado", "Not installed"));
+                    else if (details.HasFlag(GridDetails.Installed))
+                        AddChip(T("Instalado", "Installed"));
                 }
                 if (samples)
                     return;
@@ -1181,7 +1229,7 @@ public partial class ProfilesScreen
                             hero.Show(texture);
                     });
                 }
-                if (presentationShown)
+                if (presentationShown && appearance.TitleLogo)
                     RequestGameArt(profile, game.Id, [ResourceKind.Logo], 1024, (texture, _) =>
                     {
                         if (!IsInstanceValid(logo) || !logo.IsInsideTree() || pending?.Id != game.Id)
@@ -1251,7 +1299,7 @@ public partial class ProfilesScreen
                     chips.RemoveChild(child);
                     child.QueueFree();
                 });
-                if (presentationShown)
+                if (presentationShown && appearance.Details.HasFlag(GridDetails.Platform))
                     AddChip(game.Platform);
                 debounce.Start(reduce ? 0.02 : 0.09);
             }
@@ -1506,6 +1554,7 @@ public partial class ProfilesScreen
             });
             // Y: a game opens its options; a folder, a widget or an empty cell, and anything in edit mode, the Grid's menu.
             _interfaceOptions = GridMenu;
+            _gridCustomize = EditInterface;
             if (editing)
                 _viewOptions = GridMenu;
             _gridOpenWidgetEditor = freeLayout ? () => AddWidget(surface) : null;
@@ -1800,7 +1849,7 @@ public partial class ProfilesScreen
             }
             if (openFolder is not null)
                 entries.Add((T("Volver a la cuadrícula", "Back to the grid"), null, () => ShowGrid(profile!, -1, 0, selectedFolder: openFolder.Id)));
-            entries.Add((T("Editar interfaz", "Edit interface"), T("Distribución, fondo, iconos, carpetas y widgets.", "Layout, background, icons, folders and widgets."),
+            entries.Add((T("Personalizar Cuadrícula", "Customise Grid"), T("Distribución, fondo, iconos, selección, botones, texto y temas.", "Layout, background, icons, selection, buttons, text and themes."),
                 () => EditInterface(opener)));
             if ((freeLayout || collectionLayout) && hasItems)
                 entries.Add((T("Editar diseño", "Edit layout"), T("Mueve juegos, carpetas y widgets.", "Move games, folders and widgets."), StartEditing));
