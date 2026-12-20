@@ -1859,8 +1859,16 @@ public partial class ProfilesScreen
         void GridMenu(Control? opener)
         {
             var entries = GridMenuEntries();
+            // The heading says what is selected.
+            int? slot = surface.SelectedSlot ?? (lastSlot >= 0 ? lastSlot : null);
+            string? selection = slot is not int at ? null
+                : surface.FolderAt(at) is { } folderId && byFolder.GetValueOrDefault(folderId) is { } folderShown ? T($"Carpeta «{folderShown.Name}»", $"Folder \"{folderShown.Name}\"")
+                : surface.WidgetAt(at) is { } widgetId && byWidget.GetValueOrDefault(widgetId) is { } widgetShown ? T("Widget: ", "Widget: ") + WidgetName(widgetShown.Kind)
+                : surface.GameAt(at) is { } gameId && byId.GetValueOrDefault(gameId) is { } gameShown ? gameShown.Title
+                : T("Casilla vacía", "Empty cell");
             if (entries.Count > 0)
-                ShowGridMenu("GridContextMenu", editing ? T("Modo edición", "Edit mode") : T("Cuadrícula", "Grid"), entries, opener ?? surface);
+                ShowGridMenu("GridContextMenu", editing ? T("Modo edición", "Edit mode") : T("Cuadrícula", "Grid"), entries, opener ?? surface,
+                    subtitle: selection is null ? null : T("Seleccionado: ", "Selected: ") + selection);
         }
 
         void StartEditing()

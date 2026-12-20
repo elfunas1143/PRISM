@@ -10,6 +10,29 @@ public partial class ProfilesScreen
 {
     private int MenuPx(float value) => (int)Math.Round(value * Math.Max(16, Theme?.DefaultFontSize ?? 16) / 16f);
 
+    /// <summary>The menu being built is the Grid's light one (2026-12-20).</summary>
+    private bool _menuGrid;
+
+    /// <summary>A pill of the menu (Cambiar de usuario, Escritorio, Salir): in the Grid, white with dark text.</summary>
+    private Button MenuPill(string name, string label, string icon)
+    {
+        var button = LibraryPill(name, label, icon);
+        if (!_menuGrid)
+            return button;
+        int pad = MenuPx(9);
+        button.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Card, MenuPx(999), 1, GridKit.Line, pad, 2));
+        button.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), MenuPx(999), 1, GridKit.Line, pad, 2));
+        button.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("e8f6fc"), MenuPx(999), 1, GridKit.Glow, pad, 2));
+        button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("e8f6fc"), MenuPx(999), 1, GridKit.Glow, pad, 2));
+        button.AddThemeStyleboxOverride("focus", GridKit.Focus(MenuPx(999), pad));
+        foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
+            button.AddThemeColorOverride(state, GridKit.Ink);
+        foreach (string state in new[] { "icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_hover_pressed_color" })
+            button.AddThemeColorOverride(state, GridKit.IconTint(icon));
+        button.AddThemeFontOverride("font", GridFont(800));
+        return button;
+    }
+
     /// <summary>The controls above the sections, added to the top of the list; returns them as rows of the focus route.</summary>
     private List<List<Control>> BuildMenuHome(UniversalMenu menu, MenuPage page)
     {
@@ -52,7 +75,7 @@ public partial class ProfilesScreen
             Text = T("Usuario y configuración", "User and settings") + (type is { } shown ? " · " + InterfaceName(shown) : "")
         });
         Wire(user, new MenuEntry("UniversalUser", "settings", T("Usuario y configuración", "User and settings"), MenuStep.Screen, _ => OpenSettingsFromMenu(profile)));
-        var swap = LibraryPill("UniversalSwitchUser", T("Cambiar de usuario", "Switch user"), "user");
+        var swap = MenuPill("UniversalSwitchUser", T("Cambiar de usuario", "Switch user"), "user");
         swap.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         // In the list the selection glides behind it, as behind every option.
         swap.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
@@ -89,7 +112,8 @@ public partial class ProfilesScreen
             content.AddChild(new TextureRect
             {
                 Texture = UniversalIcons.Get(entry.Icon, MenuPx(22)), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-                SizeFlagsHorizontal = SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore
+                SizeFlagsHorizontal = SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore,
+                Modulate = _menuGrid ? GridKit.IconTint(entry.Icon) : Colors.White
             });
             var caption = new Label { Text = label, ThemeTypeVariation = "UniversalCaption", MouseFilter = Control.MouseFilterEnum.Ignore, ClipText = true };
             caption.AddThemeFontSizeOverride("font_size", MenuPx(12));
@@ -100,7 +124,9 @@ public partial class ProfilesScreen
                 TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
             };
             reading.AddThemeFontSizeOverride("font_size", MenuPx(15));
-            reading.AddThemeColorOverride("font_color", style.Text);
+            reading.AddThemeColorOverride("font_color", _menuGrid ? GridKit.Ink : style.Text);
+            if (_menuGrid)
+                reading.AddThemeFontOverride("font", GridFont(800));
             content.AddChild(reading);
             Wire(tile, entry);
             tileLine.Add(tile);
@@ -183,8 +209,8 @@ public partial class ProfilesScreen
             menu.Footer.RemoveChild(child);
             child.QueueFree();
         }
-        var desktop = LibraryPill("UniversalDesktop", T("Escritorio", "Desktop"), "desktop");
-        var exit = LibraryPill("UniversalExit", T("Salir y energía", "Exit and power"), "power");
+        var desktop = MenuPill("UniversalDesktop", T("Escritorio", "Desktop"), "desktop");
+        var exit = MenuPill("UniversalExit", T("Salir y energía", "Exit and power"), "power");
         menu.Footer.AddChild(desktop);
         menu.Footer.AddChild(exit);
         var desktopEntry = new MenuEntry("UniversalDesktop", "desktop", T("Mostrar escritorio", "Show desktop"), MenuStep.Close, _ => ShowDesktop());
@@ -214,6 +240,21 @@ public partial class ProfilesScreen
     {
         var button = new Button { Name = name, FocusMode = Control.FocusModeEnum.All, AccessibilityName = accessible, ClipContents = false };
         int radius = round ? MenuPx(999) : MenuPx(14);
+        if (_menuGrid)
+        {
+            // The Grid's white cards; the gliding selection still draws the outline.
+            var card = flat ? Colors.Transparent : GridKit.Card;
+            var edge = flat ? Colors.Transparent : GridKit.Line;
+            button.AddThemeStyleboxOverride("normal", GridKit.Box(card, radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
+            button.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
+            button.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("e8f6fc"), radius, 1, GridKit.Glow, 0, 2));
+            button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("e8f6fc"), radius, 1, GridKit.Glow, 0, 2));
+            button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            foreach (string state in new[] { "icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color" })
+                button.AddThemeColorOverride(state, GridKit.Ink);
+            button.MouseEntered += () => button.GrabFocus();
+            return button;
+        }
         var fill = flat ? new Color(1, 1, 1, 0) : new Color(1, 1, 1, 0.06f);
         var border = flat ? new Color(1, 1, 1, 0) : new Color(1, 1, 1, 0.08f);
         button.AddThemeStyleboxOverride("normal", MusicBox(fill, radius, border, flat ? 0 : 1));

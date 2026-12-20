@@ -152,6 +152,8 @@ public sealed record GridAppearance
     public string NightTheme { get; init; } = "";
     /// <summary>A saved theme per collection (the collection's id as text).</summary>
     public IReadOnlyDictionary<string, string> CollectionThemes { get; init; } = new Dictionary<string, string>();
+    /// <summary>The last searches made over the Grid, newest first (the search shows them before typing).</summary>
+    public IReadOnlyList<string> RecentSearches { get; init; } = [];
 
     /// <summary>Whether the selected look shows the item: true unless it was hidden.</summary>
     public bool Shows(GridChrome item) => (Hidden & item) == 0;
@@ -159,7 +161,7 @@ public sealed record GridAppearance
     /// <summary>The look without the saved themes and their rules, as a theme stores it.</summary>
     public GridAppearance Look() => this with
     {
-        Themes = [], DayTheme = "", NightTheme = "", CollectionThemes = new Dictionary<string, string>()
+        Themes = [], DayTheme = "", NightTheme = "", CollectionThemes = new Dictionary<string, string>(), RecentSearches = []
     };
 
     /// <summary>
@@ -174,7 +176,7 @@ public sealed record GridAppearance
         if (theme is null)
             return this;
         var look = FromJson(theme.Look);
-        return look with { Themes = Themes, DayTheme = DayTheme, NightTheme = NightTheme, CollectionThemes = CollectionThemes };
+        return look with { Themes = Themes, DayTheme = DayTheme, NightTheme = NightTheme, CollectionThemes = CollectionThemes, RecentSearches = RecentSearches };
     }
 
     /// <summary>Saves the current look under <paramref name="name"/>, replacing a theme of the same name.</summary>
@@ -194,7 +196,7 @@ public sealed record GridAppearance
         var theme = Themes.FirstOrDefault(item => item.Name == name);
         return theme is null ? this : FromJson(theme.Look) with
         {
-            Themes = Themes, DayTheme = DayTheme, NightTheme = NightTheme, CollectionThemes = CollectionThemes
+            Themes = Themes, DayTheme = DayTheme, NightTheme = NightTheme, CollectionThemes = CollectionThemes, RecentSearches = RecentSearches
         };
     }
 
@@ -262,7 +264,8 @@ public sealed record GridAppearance
             Themes = (Themes ?? []).Where(theme => theme is { Name.Length: > 0 and <= 40, Look.Length: > 0 }).Take(24).ToList(),
             DayTheme = DayTheme ?? "",
             NightTheme = NightTheme ?? "",
-            CollectionThemes = CollectionThemes ?? new Dictionary<string, string>()
+            CollectionThemes = CollectionThemes ?? new Dictionary<string, string>(),
+            RecentSearches = (RecentSearches ?? []).Where(text => text is { Length: > 0 and <= 160 }).Take(6).ToList()
         };
     }
 

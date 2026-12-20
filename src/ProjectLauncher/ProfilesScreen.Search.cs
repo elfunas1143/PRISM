@@ -7,6 +7,9 @@ using System.IO;
 /// results in grids of pictures, apart in video games, music (albums and songs) and applications. It searches as you
 /// type, ignoring case and accents. A game returns to the interface with that game selected (R1); an album opens in
 /// Music; a song plays at once; an application opens. Back closes it and leaves the interface as it was.
+/// Over the Grid (2026-12-20) it takes the Grid's look: a light window, a rounded field, filters changed with LB and RB,
+/// game results as Grid icons and, before typing, the recent searches and the games played lately. With the controller
+/// the keyboard no longer opens by itself: Confirm on the field, or the «Teclado» button, opens it.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -24,11 +27,14 @@ public partial class ProfilesScreen
     {
         GridServices();
         profile = FreshProfile(profile);
-        var window = CreateUniversalWindow(SearchWindowName, T("Buscar", "Search"), opener);
+        bool gridLook = origin == LauncherInterface.Grid && !_display.HighContrast;
+        var window = gridLook ? CreateGridWindow(SearchWindowName, T("Buscar", "Search"), opener) : CreateUniversalWindow(SearchWindowName, T("Buscar", "Search"), opener);
         window.Actions.Visible = false;
         int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
         float unit = font / 16f;
         int Px(float value) => (int)Math.Round(value * unit);
+        int filter = 0;
+        var recent = gridLook ? _database.Collections.GetGridPreferences(profile.Id).Appearance.RecentSearches : [];
 
         var row = new HBoxContainer { Name = "GlobalSearchRow" };
         row.AddThemeConstantOverride("separation", Px(10));
@@ -40,6 +46,25 @@ public partial class ProfilesScreen
         };
         field.AddThemeFontSizeOverride("font_size", Px(20));
         row.AddChild(field);
+        var count = new Label { Name = "GlobalSearchCount", ThemeTypeVariation = "UniversalCaption", VerticalAlignment = VerticalAlignment.Center };
+        if (gridLook)
+        {
+            var box = GridKit.Box(Colors.White, 40, 1, GridKit.Line, Px(18), 4);
+            field.AddThemeStyleboxOverride("normal", box);
+            field.AddThemeStyleboxOverride("read_only", box);
+            var focused = GridKit.Box(Colors.White, 40, 3, GridKit.Glow, Px(18), 4);
+            field.AddThemeStyleboxOverride("focus", focused);
+            field.AddThemeFontOverride("font", GridFont(700));
+            row.AddChild(count);
+        }
+        // The keyboard on request (2026-12-20): it no longer opens by itself when the controller reaches the field.
+        var keyboard = new Button
+        {
+            Name = "GlobalSearchKeyboard", Text = "⌨  " + T("Teclado", "Keyboard"), AccessibilityName = T("Teclado en pantalla", "On-screen keyboard"),
+            FocusMode = FocusModeEnum.All
+        };
+        keyboard.Pressed += () => TextEntry.Host?.Invoke(field, keyboard);
+        window.Header.AddChild(keyboard);
         // The header holds the field, so it stays on top while the results scroll under it.
         window.Frame.AddChild(row);
         window.Frame.MoveChild(row, window.Header.GetIndex() + 1);
@@ -49,13 +74,84 @@ public partial class ProfilesScreen
         var apps = _database.Apps.List();
         TextEntry.SetSuggestions(field, () => games.Select(game => game.Title)
             .Concat(albums.Select(album => album.Title)).Concat(albums.Select(album => album.Artist)).Concat(apps.Select(app => app.Name)));
-        TextEntry.OpenOnFocus(field);
-
         var status = new Label { Name = "GlobalSearchStatus", ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         window.Body.AddChild(status);
         var results = new VBoxContainer { Name = "GlobalSearchResults", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         results.AddThemeConstantOverride("separation", Px(18));
         window.Body.AddChild(results);
+
+        // LB and RB change the filter (Todo, Videojuegos, Música, Aplicaciones), over the Grid.
+        var filters = new HBoxContainer { Name = "GlobalSearchFilters" };
+        filters.AddThemeConstantOverride("separation", Px(8));
+        var filterButtons = new List<Button>();
+        string[] filterNames = [T("Todo", "All"), T("Videojuegos", "Video games"), T("Música", "Music"), T("Aplicaciones", "Applications")];
+        if (gridLook)
+        {
+            for (int index = 0; index < filterNames.Length; index++)
+            {
+                var chip = new Button { Name = $"GlobalSearchFilter{index}", ToggleMode = true, FocusMode = FocusModeEnum.None, Text = filterNames[index] };
+                chip.AddThemeFontOverride("font", GridFont(800));
+                chip.AddThemeFontSizeOverride("font_size", Px(14));
+                int chosen = index;
+                chip.Pressed += () => SetFilter(chosen);
+                filters.AddChild(chip);
+                filterButtons.Add(chip);
+            }
+            filters.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            filters.AddChild(new Label { Name = "GlobalSearchFilterHint", ThemeTypeVariation = "UniversalCaption", VerticalAlignment = VerticalAlignment.Center,
+                Text = (_lastInput == InputKind.Controller ? "LB RB  " : "Q E  ") + T("Filtro", "Filter") });
+            window.Frame.AddChild(filters);
+            window.Frame.MoveChild(filters, row.GetIndex() + 1);
+            window.Dialog.WindowInput += input =>
+            {
+                int step = input switch
+                {
+                    InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } => -1,
+                    InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } => 1,
+                    InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q } when window.Dialog.GuiGetFocusOwner() is not LineEdit => -1,
+                    InputEventKey { Pressed: true, Echo: false, Keycode: Key.E } when window.Dialog.GuiGetFocusOwner() is not LineEdit => 1,
+                    _ => 0
+                };
+                if (step == 0)
+                    return;
+                window.Dialog.SetInputAsHandled();
+                SetFilter((filter + step + filterNames.Length) % filterNames.Length);
+            };
+        }
+
+        void SetFilter(int value)
+        {
+            filter = value;
+            _gridSounds?.Play(GridSounds.Cue.Page);
+            Render();
+        }
+
+        void PaintFilters(int[] counts)
+        {
+            for (int index = 0; index < filterButtons.Count; index++)
+            {
+                bool on = index == filter;
+                var chip = filterButtons[index];
+                chip.Text = counts[index] > 0 ? $"{filterNames[index]}  {counts[index]}" : filterNames[index];
+                chip.SetPressedNoSignal(on);
+                foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+                    chip.AddThemeStyleboxOverride(state, GridKit.Box(on ? GridKit.Accent : Colors.White, 40, on ? 0 : 1, GridKit.Line, Px(14), Px(5)));
+                foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+                    chip.AddThemeColorOverride(colour, on ? Colors.White : GridKit.Ink);
+            }
+        }
+
+        void Remember(string query)
+        {
+            if (!gridLook || query.Trim().Length < 2)
+                return;
+            var preferences = _database.Collections.GetGridPreferences(profile.Id);
+            var list = preferences.Appearance.RecentSearches.Where(item => !string.Equals(item, query.Trim(), StringComparison.CurrentCultureIgnoreCase))
+                .Prepend(query.Trim()).Take(6).ToList();
+            _database.Collections.SaveGridPreferences(profile.Id, preferences with { Appearance = preferences.Appearance with { RecentSearches = list } });
+            recent = list;
+        }
+
 
         var debounce = new Godot.Timer { OneShot = true, WaitTime = 0.15 };
         window.Dialog.AddChild(debounce);
@@ -63,6 +159,7 @@ public partial class ProfilesScreen
         field.TextChanged += _ => debounce.Start();
         field.TextSubmitted += _ =>
         {
+            Remember(field.Text);
             Render();
             if (FindChildrenIn<Button>(results).FirstOrDefault() is { } first)
                 first.GrabFocus();
@@ -85,6 +182,10 @@ public partial class ProfilesScreen
             {
                 status.Text = T("Escribe para buscar en toda la biblioteca: juegos, álbumes, canciones y aplicaciones.",
                     "Type to search the whole library: games, albums, songs and applications.");
+                count.Text = "";
+                PaintFilters([0, 0, 0, 0]);
+                if (gridLook)
+                    RenderStart();
                 return;
             }
             var foundGames = SearchText.Rank(games, query, game => [game.Title, game.Edition], SearchGameLimit);
@@ -95,13 +196,26 @@ public partial class ProfilesScreen
             status.Text = total == 0
                 ? T($"Nada coincide con «{query}».", $"Nothing matches “{query}”.")
                 : T($"{total} resultados para «{query}».", $"{total} results for “{query}”.");
+            count.Text = total == 1 ? T("1 resultado", "1 result") : T($"{total} resultados", $"{total} results");
+            PaintFilters([total, foundGames.Count, foundAlbums.Count + foundTracks.Count, foundApps.Count]);
+            if (gridLook)
+            {
+                status.Visible = total == 0;
+                if (filter is 2 or 3)
+                    foundGames = [];
+                if (filter is 1 or 3)
+                    (foundAlbums, foundTracks) = ([], []);
+                if (filter is 1 or 2)
+                    foundApps = [];
+            }
 
             if (foundGames.Count > 0)
             {
                 var grid = Section("GlobalSearchGames", T("Videojuegos", "Video games"), foundGames.Count);
                 foreach (var game in foundGames)
                 {
-                    var tile = SearchTile(grid, $"SearchGame{game.Id}", game.Title, game.Platform, Px, wide: false);
+                    var tile = gridLook ? GridSearchIcon(grid, $"SearchGame{game.Id}", game.Title, game.Platform, Px)
+                        : SearchTile(grid, $"SearchGame{game.Id}", game.Title, game.Platform, Px, wide: false);
                     var picture = TilePicture(tile);
                     var shown = game;
                     RequestGameArt(profile, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], 320, (texture, _) =>
@@ -117,7 +231,8 @@ public partial class ProfilesScreen
                 var grid = Section("GlobalSearchMusic", T("Música", "Music"), foundAlbums.Count + foundTracks.Count);
                 foreach (var album in foundAlbums)
                 {
-                    var tile = SearchTile(grid, $"SearchAlbum{album.Id}", album.Title, album.Artist, Px, wide: true);
+                    var tile = gridLook ? GridSearchRow(grid, $"SearchAlbum{album.Id}", album.Title, T("Álbum · ", "Album · ") + album.Artist, Px)
+                        : SearchTile(grid, $"SearchAlbum{album.Id}", album.Title, album.Artist, Px, wide: true);
                     TilePicture(tile).Texture = MusicEntryArt(new MusicEntry(MusicEntryKind.Album, $"album:{album.Id}", album.Title, album.Artist, album));
                     var shown = album;
                     tile.Pressed += () =>
@@ -132,7 +247,8 @@ public partial class ProfilesScreen
                 foreach (var track in foundTracks)
                 {
                     trackAlbums.TryGetValue(track.AlbumId, out var album);
-                    var tile = SearchTile(grid, $"SearchTrack{track.Id}", track.Title, T("Canción · ", "Song · ") + track.Artist, Px, wide: true);
+                    var tile = gridLook ? GridSearchRow(grid, $"SearchTrack{track.Id}", track.Title, T("Canción · ", "Song · ") + track.Artist, Px)
+                        : SearchTile(grid, $"SearchTrack{track.Id}", track.Title, T("Canción · ", "Song · ") + track.Artist, Px, wide: true);
                     if (album is not null)
                         TilePicture(tile).Texture = MusicEntryArt(new MusicEntry(MusicEntryKind.Album, $"album:{album.Id}", album.Title, album.Artist, album));
                     var shown = track;
@@ -150,7 +266,8 @@ public partial class ProfilesScreen
                 var grid = Section("GlobalSearchApps", T("Aplicaciones", "Applications"), foundApps.Count);
                 foreach (var app in foundApps)
                 {
-                    var tile = SearchTile(grid, $"SearchApp{app.Id}", app.Name, T("Aplicación", "Application"), Px, wide: true);
+                    var tile = gridLook ? GridSearchRow(grid, $"SearchApp{app.Id}", app.Name, T("Aplicación", "Application"), Px)
+                        : SearchTile(grid, $"SearchApp{app.Id}", app.Name, T("Aplicación", "Application"), Px, wide: true);
                     TilePicture(tile).Texture = AppIconTexture(app) ?? UniversalIcons.Get("apps", Px(96));
                     var shown = app;
                     tile.Pressed += () => status.Text = LaunchExternalApp(shown) ?? T($"Se abrió {shown.Name}.", $"{shown.Name} opened.");
@@ -160,13 +277,63 @@ public partial class ProfilesScreen
                 field.GrabFocus();
         }
 
+        // Before typing, over the Grid: the recent searches and the games played lately.
+        void RenderStart()
+        {
+            if (recent.Count > 0)
+            {
+                var grid = Section("GlobalSearchRecent", T("Búsquedas recientes", "Recent searches"), recent.Count);
+                foreach (var (text, index) in recent.Select((text, index) => (text, index)))
+                {
+                    var chip = new Button { Name = $"SearchRecent{index}", Text = "◷  " + text, FocusMode = FocusModeEnum.All };
+                    chip.AddThemeStyleboxOverride("normal", GridKit.Box(Colors.White, 40, 1, GridKit.Line, Px(14), Px(5)));
+                    chip.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), 40, 1, GridKit.Line, Px(14), Px(5)));
+                    chip.AddThemeStyleboxOverride("focus", GridKit.Focus(40, Px(14)));
+                    chip.AddThemeColorOverride("font_color", GridKit.Ink);
+                    chip.AddThemeFontOverride("font", GridFont(700));
+                    string chosen = text;
+                    chip.Pressed += () =>
+                    {
+                        field.Text = chosen;
+                        Render();
+                        if (FindChildrenIn<Button>(results).FirstOrDefault() is { } first)
+                            first.GrabFocus();
+                    };
+                    grid.AddChild(chip);
+                }
+            }
+            var launches = _database.Collections.LastLaunches(profile.Id);
+            var played = games.Where(game => launches.ContainsKey(game.Id)).OrderByDescending(game => launches[game.Id]).Take(7).ToList();
+            if (played.Count > 0)
+            {
+                var grid = Section("GlobalSearchPlayed", T("Jugados hace poco", "Played lately"), played.Count);
+                foreach (var game in played)
+                {
+                    var tile = GridSearchIcon(grid, $"SearchPlayed{game.Id}", game.Title, game.Platform, Px);
+                    var picture = TilePicture(tile);
+                    var shown = game;
+                    RequestGameArt(profile, game.Id, [ResourceKind.Icon, ResourceKind.Card, ResourceKind.FrontCover], 320, (texture, _) =>
+                    {
+                        if (IsInstanceValid(picture))
+                            picture.Texture = texture ?? UniversalIcons.Get("controller", Px(96));
+                    });
+                    tile.Pressed += () => ChooseGame(shown);
+                }
+            }
+        }
+
         HFlowContainer Section(string name, string title, int count)
         {
             var section = new VBoxContainer { Name = name };
             section.AddThemeConstantOverride("separation", Px(8));
             results.AddChild(section);
-            var heading = new Label { Name = "Heading", Text = $"{title} · {count}", ThemeTypeVariation = "UniversalHeader" };
-            heading.AddThemeFontSizeOverride("font_size", Px(20));
+            var heading = new Label { Name = "Heading", Text = gridLook ? $"{title}  {count}" : $"{title} · {count}", ThemeTypeVariation = "UniversalHeader" };
+            heading.AddThemeFontSizeOverride("font_size", Px(gridLook ? 17 : 20));
+            if (gridLook)
+            {
+                heading.AddThemeFontOverride("font", GridFont(800));
+                heading.AddThemeColorOverride("font_color", GridKit.Ink);
+            }
             section.AddChild(heading);
             var grid = new HFlowContainer { Name = "Tiles", SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", Px(12));
@@ -177,6 +344,7 @@ public partial class ProfilesScreen
 
         void ChooseGame(GameEntry game)
         {
+            Remember(field.Text);
             window.Dialog.Hide();
             if (origin is { } type)
                 ShowInterfaceAt(profile, type, game.Id);
@@ -225,6 +393,87 @@ public partial class ProfilesScreen
     }
 
     private static TextureRect TilePicture(Button tile) => (TextureRect)tile.FindChild("Picture", true, false);
+
+    /// <summary>A game result over the Grid: its icon as on the Grid (rounded, white frame) with the name and platform.</summary>
+    private Button GridSearchIcon(HFlowContainer parent, string name, string title, string caption, Func<float, int> px)
+    {
+        float side = px(118);
+        var tile = new Button
+        {
+            Name = name, CustomMinimumSize = new Vector2(side + px(12), side + px(58)), FocusMode = FocusModeEnum.All,
+            AccessibilityName = $"{title}. {caption}", TooltipText = title
+        };
+        var none = new StyleBoxEmpty();
+        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+            tile.AddThemeStyleboxOverride(state, none);
+        tile.AddThemeStyleboxOverride("focus", GridKit.Focus(22, 0));
+        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        column.OffsetLeft = column.OffsetTop = px(6);
+        column.OffsetRight = column.OffsetBottom = -px(6);
+        column.AddThemeConstantOverride("separation", px(4));
+        tile.AddChild(column);
+        var frame = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(side, side) };
+        var box = GridKit.Box(Colors.White, px(20), 0, null, px(4), 6);
+        frame.AddThemeStyleboxOverride("panel", box);
+        var picture = new TextureRect
+        {
+            Name = "Picture", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            MouseFilter = MouseFilterEnum.Ignore, Material = GridTile.MaskFor(new Vector2(side - px(8), side - px(8)), px(16))
+        };
+        frame.AddChild(picture);
+        column.AddChild(frame);
+        foreach (var (text, size, weight, soft) in new[] { (title, 14, 800, false), (caption, 12, 600, true) })
+        {
+            var label = new Label { Text = text, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
+            label.AddThemeFontOverride("font", GridFont(weight));
+            label.AddThemeFontSizeOverride("font_size", px(size));
+            label.AddThemeColorOverride("font_color", soft ? new Color(GridKit.Ink, 0.6f) : GridKit.Ink);
+            column.AddChild(label);
+        }
+        parent.AddChild(tile);
+        return tile;
+    }
+
+    /// <summary>A song, album or application over the Grid: a white card with its picture at the left and two lines.</summary>
+    private Button GridSearchRow(HFlowContainer parent, string name, string title, string caption, Func<float, int> px)
+    {
+        var tile = new Button
+        {
+            Name = name, CustomMinimumSize = new Vector2(px(300), px(64)), FocusMode = FocusModeEnum.All,
+            AccessibilityName = $"{title}. {caption}", TooltipText = title
+        };
+        tile.AddThemeStyleboxOverride("normal", GridKit.Box(Colors.White, px(14), 1, GridKit.Line, px(8), 2));
+        tile.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), px(14), 1, GridKit.Line, px(8), 2));
+        tile.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("eaf0fb"), px(14), 1, GridKit.Line, px(8), 2));
+        tile.AddThemeStyleboxOverride("focus", GridKit.Focus(px(14), px(8)));
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        row.OffsetLeft = row.OffsetTop = px(8);
+        row.OffsetRight = row.OffsetBottom = -px(8);
+        row.AddThemeConstantOverride("separation", px(10));
+        tile.AddChild(row);
+        var picture = new TextureRect
+        {
+            Name = "Picture", CustomMinimumSize = new Vector2(px(48), px(48)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore,
+            Material = GridTile.MaskFor(new Vector2(px(48), px(48)), px(10))
+        };
+        row.AddChild(picture);
+        var column = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        column.AddThemeConstantOverride("separation", 0);
+        foreach (var (text, size, weight, soft) in new[] { (title, 14, 800, false), (caption, 12, 600, true) })
+        {
+            var label = new Label { Text = text, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
+            label.AddThemeFontOverride("font", GridFont(weight));
+            label.AddThemeFontSizeOverride("font_size", px(size));
+            label.AddThemeColorOverride("font_color", soft ? new Color(GridKit.Ink, 0.6f) : GridKit.Ink);
+            column.AddChild(label);
+        }
+        row.AddChild(column);
+        parent.AddChild(tile);
+        return tile;
+    }
 
     /// <summary>The way back from a screen opened by the search: the interface it was opened over.</summary>
     private Action SearchReturn(LauncherProfile profile, LauncherInterface? origin)

@@ -214,6 +214,7 @@ public partial class ProfilesScreen
                 status.QueueFree();
         };
         var initialFocus = Build(null);
+        AddWidgetSteps(window, settings);
         OpenPreferencesDialog(dialog, new Vector2I(1180, 760), initialFocus);
 
         Control Build(string? focusName)

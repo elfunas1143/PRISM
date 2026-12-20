@@ -52,6 +52,8 @@ public partial class ProfilesScreen
         public Tween? Motion { get; set; }
         public Tween? PageMotion { get; set; }
         public bool Closing { get; set; }
+        /// <summary>Opened over the Grid: its light look (2026-12-20). Each interface will get its own.</summary>
+        public bool GridLook { get; init; }
     }
 
     private UniversalMenu? _menu;
@@ -82,10 +84,12 @@ public partial class ProfilesScreen
         }
         opener ??= GetViewport().GuiGetFocusOwner();
         _menuOrigin = FrontInterface()?.ReturnToSelection() ?? _lastInterfaceReturn;
+        bool gridLook = MenuInterface() == LauncherInterface.Grid && !_display.HighContrast;
+        _menuGrid = gridLook;
         var dialog = new PopupPanel
         {
             Name = "UniversalMenu", Exclusive = true, Transient = true, WrapControls = false, Transparent = true, TransparentBg = true,
-            PopupWindow = false, Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
+            PopupWindow = false, Theme = gridLook ? GridKit.MenuTheme(Theme, GridFont(600), GridFont(800)) : LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
         };
         _windowLayer.Declare(dialog, opener);
         var root = new Control { Name = "UniversalMenuRoot" };
@@ -138,7 +142,7 @@ public partial class ProfilesScreen
         listArea.AddChild(scroll);
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var rows = new VBoxContainer { Name = "UniversalMenuItems", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        rows.AddThemeConstantOverride("separation", 2);
+        rows.AddThemeConstantOverride("separation", gridLook ? MenuPx(6) : 2);
         scroll.AddChild(rows);
         indicator.Scope = scroll;
         frame.AddChild(listArea);
@@ -152,7 +156,7 @@ public partial class ProfilesScreen
         var menu = new UniversalMenu
         {
             Dialog = dialog, Root = root, Side = side, Header = header, HeaderLine = headerLine, Footer = footer, Title = title, Caption = caption, Back = back, Rows = rows, Scroll = scroll,
-            Hints = hints, Indicator = indicator, Profile = profile
+            Hints = hints, Indicator = indicator, Profile = profile, GridLook = gridLook
         };
         _menu = menu;
         AddChild(dialog);
@@ -215,9 +219,11 @@ public partial class ProfilesScreen
         }
         float width = MenuWidth(viewport);
         bool sliding = menu.Motion is { } motion && motion.IsValid() && motion.IsRunning();
-        menu.Side.Size = new Vector2(width, viewport.Y);
+        // Over the Grid the panel floats, away from the edges.
+        int inset = menu.GridLook ? MenuPx(16) : 0;
+        menu.Side.Size = new Vector2(width, viewport.Y - inset * 2);
         if (!sliding)
-            menu.Side.Position = new Vector2(viewport.X - width, 0);
+            menu.Side.Position = new Vector2(viewport.X - width - inset, inset);
     }
 
     private float MenuWidth(Vector2I viewport)
@@ -357,6 +363,9 @@ public partial class ProfilesScreen
         var lines = home ? BuildMenuHome(menu, page) : new List<List<Control>>();
         var built = new List<UniversalRow>();
         string? group = null;
+        // Over the Grid, every group after the first goes in two columns so the page fits without scrolling (2026-12-20).
+        GridContainer? columns = null;
+        var groups = page.Entries.Select(item => item.Group).Where(name => name is not null).Distinct().ToList();
         foreach (var entry in page.Entries)
         {
             if (entry.Group is { } heading && heading != group)
@@ -369,6 +378,14 @@ public partial class ProfilesScreen
                 };
                 label.AddThemeFontSizeOverride("font_size", MenuPx(12));
                 menu.Rows.AddChild(label);
+                columns = null;
+                if (menu.GridLook && home && groups.IndexOf(heading) > 0)
+                {
+                    columns = new GridContainer { Name = $"UniversalMenuColumns{built.Count}", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    columns.AddThemeConstantOverride("h_separation", MenuPx(6));
+                    columns.AddThemeConstantOverride("v_separation", MenuPx(6));
+                    menu.Rows.AddChild(columns);
+                }
             }
             var row = new UniversalRow(entry.Name, entry.Icon, entry.Title, entry.Description,
                 entry.Current ? RowTrail.Current : entry.Step == MenuStep.Page ? RowTrail.Submenu : RowTrail.None)
@@ -380,9 +397,23 @@ public partial class ProfilesScreen
             if (entry.Picture is { } picture)
                 row.Picture = picture;
             row.Pressed += () => RunMenuEntry(menu, page, entry, row);
-            menu.Rows.AddChild(row);
             built.Add(row);
-            lines.Add([row]);
+            if (columns is not null)
+            {
+                // Two to a line: the description moves to the tooltip so both fit.
+                row.TooltipText = entry.Description ?? "";
+                row.Description = null;
+                columns.AddChild(row);
+                if (columns.GetChildCount() % 2 == 1)
+                    lines.Add([row]);
+                else
+                    lines[^1].Add(row);
+            }
+            else
+            {
+                menu.Rows.AddChild(row);
+                lines.Add([row]);
+            }
         }
         menu.Footer.Visible = home;
         if (home)
@@ -501,6 +532,10 @@ public partial class ProfilesScreen
         menu.Hints.AddThemeConstantOverride("separation", style.HintSpacing);
         foreach (var hint in hints)
             menu.Hints.AddChild(HintItem(hint, style, size));
+        // On the Grid's light panel the words are dark; the keys keep their own pill.
+        if (menu.GridLook)
+            foreach (var label in menu.Hints.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.GetParent() is not PanelContainer))
+                label.AddThemeColorOverride("font_color", GridKit.InkSoft);
     }
 
     // --- Pages ----------------------------------------------------------------------------------------------------

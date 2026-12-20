@@ -44,10 +44,15 @@ public partial class ProfilesScreen
         var lookRow = new HBoxContainer();
         lookRow.AddThemeConstantOverride("separation", 16);
         lookRow.AddChild(GridOptionHeading(T("Aspecto", "Look"), T("Miniaturas de sus juegos o una imagen tuya.", "Thumbnails of its games or an image of yours.")));
+        // 2026-12-20: the two looks side by side as one segmented control.
         var look = new GridStepper("GridFolderLook", [T("Miniaturas", "Thumbnails"), T("Imagen propia", "Own image")], ownImage ? 1 : 0)
         {
-            AccessibilityName = T("Aspecto", "Look"), SizeFlagsVertical = SizeFlags.ShrinkCenter
+            AccessibilityName = T("Aspecto", "Look"), SizeFlagsVertical = SizeFlags.ShrinkCenter, Segmented = !profile.Settings.Display.HighContrast,
+            CustomMinimumSize = new Vector2(280, 40)
         };
+        if (look.Segmented)
+            foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+                look.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
         lookRow.AddChild(look);
         body.AddChild(lookRow);
         var lookImage = new LineEdit

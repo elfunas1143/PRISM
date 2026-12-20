@@ -27,6 +27,17 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Sonido: volumen de los sonidos de navegación.
 - Temas: cuatro temas listos (Nube, Noche, Neón y Papel). Puedes guardar tu personalización con un nombre, cambiar de un tema a otro, usar uno de día y otro de noche, o dar a una colección su propio tema.
 
+### Cuadrícula: ventanas
+
+- El buscador ya no abre el teclado en pantalla por su cuenta al entrar con mando: el campo queda seleccionado y A (o el botón Teclado) lo abre cuando lo necesitas.
+- Sobre la Cuadrícula, el buscador tiene su aspecto claro: filtros Todo, Videojuegos, Música y Aplicaciones (LB y RB), tus últimas búsquedas y los juegos que jugaste hace poco.
+- Las opciones de un juego salen en un globo junto al juego seleccionado: la carátula arriba, un botón Jugar grande, Inspeccionar, Ficha y Tráilers como tres botones, y Favorito como interruptor.
+- «Organizar videojuego» desaparece en todas las interfaces: sus opciones (mover a una carpeta, añadir a una colección, sacar de la carpeta, el icono del juego…) están ahora en Ajustes del videojuego. En la Cuadrícula, Ajustes se abre dentro del mismo globo y el icono del juego se elige ahí mismo.
+- El menú lateral tiene el aspecto de la Cuadrícula cuando la usas: un panel claro flotante, tarjetas blancas, iconos de color y el contorno luminoso. Interfaz y Herramientas van en dos columnas para que todo quepa.
+- El menú del modo edición dice qué tienes seleccionado, muestra Añadir widget, Nueva carpeta y Nueva colección como tres tarjetas grandes, separa lo de la casilla de lo de toda la Cuadrícula y tiene un botón verde para Terminar edición.
+- Añadir widget muestra sus tres pasos (Tipo, Estilo y Contenido), que se iluminan según avanzas. Nueva carpeta elige su aspecto con dos botones, y Nueva colección se elige con dos tarjetas y dice cuántos juegos coinciden con el filtro.
+- Las confirmaciones sobre la Cuadrícula (restablecer el diseño, eliminar…) muestran un icono grande y dejan Cancelar seleccionado.
+
 ### Cuadrícula: widgets
 - Todos los widgets se ofrecen en 1 × 1 y 2 × 1, y Acceso a una aplicación también en 2 × 1. Imagen o GIF mantiene además 2 × 2 y 3 × 2. Los widgets que tenías en 2 × 2 pasan a 2 × 1.
 - Reloj digital rediseñado: Por defecto, Minimalista, Flip Clock, LED retro, Circular y Tipográfico vertical tienen un aspecto nuevo.

@@ -20,6 +20,8 @@ public partial class ProfilesScreen
     private const string WindowBandMeta = "universal_band";
     /// <summary>A band along the whole left edge (Personalizar Cuadrícula, 2026-12-20), the Grid in view at its right.</summary>
     private const string WindowBandLeftMeta = "universal_band_left";
+    /// <summary>A window beside a rectangle on screen (the game options balloon beside the Grid's selected game).</summary>
+    private const string WindowBesideMeta = "universal_beside";
 
     /// <param name="over">
     /// A window that stays open under this one (a secondary window, R1). Without it, a window opened while another is
@@ -203,7 +205,7 @@ public partial class ProfilesScreen
         var size = new Vector2I(Mathf.Clamp(viewport.X - 24, 1, maximum.X), Mathf.Clamp(viewport.Y - 24, 1, maximum.Y));
         if (dialog.HasMeta(WindowBandMeta) || dialog.HasMeta(WindowBandLeftMeta))
             size.Y = viewport.Y;
-        dialog.PopupOnParent(new Rect2I(PreferencesOrigin(dialog, viewport - size), size));
+        dialog.PopupOnParent(new Rect2I(PreferencesOrigin(dialog, viewport - size, size), size));
         initialFocus.GrabFocus();
         // The size of wrapped text is known once laid out at the final width: the window then shrinks to its content.
         Callable.From(() => FitWindow(dialog)).CallDeferred();
@@ -236,7 +238,7 @@ public partial class ProfilesScreen
         if (dialog.HasMeta(WindowBandMeta) || dialog.HasMeta(WindowBandLeftMeta))
             height = viewport.Y;
         var size = new Vector2I(width, height);
-        var position = PreferencesOrigin(dialog, viewport - size);
+        var position = PreferencesOrigin(dialog, viewport - size, size);
         if (dialog.Size != size || dialog.Position != position)
         {
             dialog.Size = size;
@@ -244,12 +246,23 @@ public partial class ProfilesScreen
         }
     }
 
-    private static Vector2I PreferencesOrigin(Window dialog, Vector2I space)
+    private static Vector2I PreferencesOrigin(Window dialog, Vector2I space, Vector2I size = default)
     {
         if (dialog.HasMeta(WindowBandMeta))
             return new Vector2I(Math.Max(0, space.X), 0);
         if (dialog.HasMeta(WindowBandLeftMeta))
             return Vector2I.Zero;
+        if (dialog.HasMeta(WindowBesideMeta))
+        {
+            // At the right of the item, or at its left when there is no room; level with it, inside the window.
+            var item = dialog.GetMeta(WindowBesideMeta).AsRect2();
+            var viewport = space + size;
+            float x = item.End.X + 18;
+            if (x + size.X > viewport.X - 12)
+                x = item.Position.X - size.X - 18;
+            float y = item.GetCenter().Y - size.Y / 2f;
+            return new Vector2I(Mathf.Clamp((int)x, 12, Math.Max(12, space.X - 12)), Mathf.Clamp((int)y, 12, Math.Max(12, space.Y - 12)));
+        }
         if (dialog.HasMeta(WindowTopRightMeta))
             return new Vector2I(Math.Max(0, space.X - 24), Mathf.Clamp(space.Y, 0, 24));
         if (dialog.HasMeta(WindowSideMeta))

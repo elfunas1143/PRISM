@@ -68,7 +68,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 
 ## 4. Las tres interfaces
 
-En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / Ctrl+F) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
+En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones del juego** (Y / O) abre su ficha, recursos y ajustes, **Inspeccionar** (X / I) muestra su caja en 3D y **Buscar** (View / Ctrl+F) abre el buscador sobre la interfaz: juegos, música y aplicaciones con sus imágenes. Con mando, el campo queda seleccionado y Confirmar (o el botón Teclado) abre el teclado en pantalla. En la Cuadrícula, LB y RB cambian entre Todo, Videojuegos, Música y Aplicaciones, y antes de escribir se ven tus últimas búsquedas y los juegos jugados hace poco. Elegir un juego vuelve a la interfaz con ese juego seleccionado; Atrás la deja como estaba.
 
 ### Cuadrícula
 
@@ -79,7 +79,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Iconos:** formato Automático (el icono del juego; si tiene transparencia, se ve el fondo de la Cuadrícula), Imagen completa o Logotipo (el logotipo sobre una captura del juego); indicadores y sonidos de navegación.
   - **Carpetas y colecciones:** cómo se abren todas las carpetas (dentro de la cuadrícula, en una ventana o a pantalla completa), Nueva carpeta y Colección.
   - **Diseño y widgets:** Editar diseño, Añadir widget y Restablecer diseño.
-- **Icono de un juego:** Opciones del juego › Organizar › Icono en la Cuadrícula… elige su formato.
+- **Icono de un juego:** Opciones del juego › Ajustes del videojuego › Icono en la Cuadrícula elige su formato, y «Fondo del icono» su fondo.
 - **Modo edición.** Pulsa **F4** sobre la Cuadrícula, mantén pulsado Start (Tab en el teclado) o elige Editar diseño. Una pulsación corta de Start o Tab abre el menú.
   - Los iconos tiemblan. Confirmar levanta un elemento; al moverlo, los demás se apartan para enseñar dónde quedará. Confirmar lo suelta; sobre una carpeta, el juego entra en ella. Con el ratón se arrastra.
   - Los huecos que dejes se conservan.
@@ -89,7 +89,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - El pie de la Cuadrícula muestra **F4** o el botón que debes mantener pulsado al usar el mando.
 - **Carpetas:** guardan los juegos que metas; muestran miniaturas o una imagen tuya.
   - En la ventana de una carpeta, pulsa **Sacar de la carpeta** y elige un juego marcado con una cruz roja. Saldrá en la primera casilla de la Cuadrícula. Pulsa **Atrás** para terminar.
-- **Colecciones:** la Cuadrícula muestra todos los juegos o una colección (las mismas del Librero y la XMB). Una colección puede tener un filtro y además cualquier juego que añadas: con **Añadir juegos**, desde Opciones del juego › Organizar › Añadir a una colección… o, en modo edición, llevando un juego atenuado entre los de la colección. Un juego nunca se repite.
+- **Colecciones:** la Cuadrícula muestra todos los juegos o una colección (las mismas del Librero y la XMB). Una colección puede tener un filtro y además cualquier juego que añadas: con **Añadir juegos**, desde Opciones del juego › Ajustes del videojuego › Añadir a una colección o, en modo edición, llevando un juego atenuado entre los de la colección. Un juego nunca se repite.
   - Pulsa **Esc** o **Atrás** en el mando para volver a **Todos los juegos** desde la colección.
 - **Widgets y accesos directos:** reloj, último juego, juego aleatorio, tiempo jugado, imagen o GIF, una aplicación o música (álbum, canción o lista). El editor muestra una vista previa a la derecha y permite cambiar el tamaño; al confirmar, colocas el widget donde quieras.
   - Puedes elegir PNG, JPEG, WebP, BMP, GIF, SVG y TGA de hasta 20 MB. Si la imagen o el GIF tiene transparencia, se ve entero sobre el fondo de la Cuadrícula.

@@ -559,7 +559,8 @@ public partial class ProfilesScreen
             await PressMenuRow(item);
         }
 
-        UniversalRow[] MenuRows() => _menu is { } menu ? [.. menu.Rows.GetChildren().OfType<UniversalRow>()] : [];
+        // 2026-12-20: over the Grid some groups are in two columns, so the rows are looked for at any depth.
+        UniversalRow[] MenuRows() => _menu is { } menu ? [.. FindChildrenIn<UniversalRow>(menu.Rows).Where(row => !row.IsQueuedForDeletion())] : [];
         // 2026-12-18: every option of the page, the rows and, on the root page, the profile, the tiles, the music and the footer.
         Button[] MenuOptions() => _menu is { } menu ? [.. menu.Options.OfType<Button>().Where(IsInstanceValid)] : [];
 
@@ -733,6 +734,14 @@ public partial class ProfilesScreen
         Control? XmbSideMenu() => _interfaceBrowser is { } shown && IsInstanceValid(shown)
             ? FindChildrenIn<Control>(shown).FirstOrDefault(node => node.Name == "XmbOptionsMenu" && !node.IsQueuedForDeletion()) : null;
 
+        // An action of «Organizar» inside the game settings: a card in the Grid's balloon, a row in the universal window.
+        Button SettingsAction(string text)
+        {
+            var settings = AllPopups().LastOrDefault(popup => popup.Visible && popup.Name == "GameSettings") ?? Dialog("GameOptions");
+            return FindChildrenIn<Button>(settings).Single(button => button.Name.ToString().StartsWith("GameSettingsOrganize", StringComparison.Ordinal)
+                && button.IsVisibleInTree() && (button.AccessibilityName == text || button is UniversalRow { } row && row.Title == text));
+        }
+
         async Task InterfaceAction(string spanish, string english)
         {
             string text = T(spanish, english);
@@ -754,9 +763,11 @@ public partial class ProfilesScreen
             if (actions.Game.Any(action => action.Text == text))
             {
                 await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-                InWindow<Button>(Dialog("GameOptions"), "GameOptionsOrganize").GrabFocus();
+                // 2026-12-20: «Organizar videojuego» is gone; its actions are in Ajustes del videojuego.
+                InWindow<Button>(Dialog("GameOptions"), "GameOptionsSettings").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
-                FindChildrenIn<UniversalRow>(Dialog("GameOrganize")).Single(row => row.Title == text).GrabFocus();
+                await Frame();
+                SettingsAction(text).GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
                 return;
@@ -4423,8 +4434,15 @@ public partial class ProfilesScreen
                 Require(GetViewport().GuiGetFocusOwner() == focus && _windowLayer.Count == 0 && _hintBar.Visible,
                     $"closing the universal menu returns the focus and the hints to {type}");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
+                await Until(() => AllPopups().Any(popup => popup.Name == "GlobalSearch" && popup.Visible)
+                    && FindChildrenIn<LineEdit>(Dialog("GlobalSearch")).Single(item => item.Name == "GlobalSearchField").HasFocus(),
+                    $"the search shortcut opens the global search with its field focused over {type}");
+                await Frame();
+                Require(!AllPopups().Any(popup => popup.Name == "OnScreenKeyboard" && popup.Visible),
+                    $"the keyboard does not open by itself with the controller over {type}");
+                await Tap((JoyButton)_controls.Confirm);
                 await Until(() => AllPopups().Any(popup => popup.Name == "OnScreenKeyboard" && popup.Visible),
-                    $"the search shortcut opens the global search with the keyboard over {type}");
+                    $"Confirm on the search field opens the keyboard over {type}");
                 await Tap((JoyButton)_controls.Back);
                 await Until(() => !AllPopups().Any(popup => popup.Name == "OnScreenKeyboard" && popup.Visible), $"Back closes the keyboard in {type}");
                 var searchField = FindChildrenIn<LineEdit>(Dialog("GlobalSearch")).Single(item => item.Name == "GlobalSearchField");
@@ -8009,8 +8027,11 @@ public partial class ProfilesScreen
             string explorer = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Windows), "explorer.exe");
             long appId = _database.Apps.Add("Explorador fixture", explorer, "");
             await Tap(LauncherInput.Button(ShortcutAction.Search));
+            await Until(() => AllPopups().Any(popup => popup.Name == "GlobalSearch" && popup.Visible), "the XMB search shortcut opens the global search");
+            await Frame();
+            await Tap((JoyButton)_controls.Confirm);
             await Until(() => AllPopups().Any(popup => popup.Name == "OnScreenKeyboard" && popup.Visible),
-                "the XMB search shortcut opens the global search with the keyboard");
+                "Confirm on the search field opens the keyboard");
             var search = Dialog("GlobalSearch");
             var field = FindChildrenIn<LineEdit>(search).Single(item => item.Name == "GlobalSearchField");
             foreach (char character in game.Title)
@@ -8265,7 +8286,13 @@ public partial class ProfilesScreen
             await Until(() => _menu is { Closing: false }, "Menu opens the universal menu");
             Require(MenuRows().Length == 7 && MenuRows()[0].HasFocus(), "the menu opens with its seven sections and the first one selected");
             await Frame();
-            Require(Stacked(MenuRows()), $"the menu rows are laid out one below the other ({string.Join(", ", MenuRows().Select(row => row.GetGlobalRect()))})");
+            // Over the Grid the later groups sit two to a line: each line below the previous one, never overlapping.
+            var menuRows = MenuRows();
+            bool sideBySide = menuRows.Zip(menuRows.Skip(1)).All(pair => pair.Second.GetGlobalRect().Position.Y >= pair.First.GetGlobalRect().End.Y - 1
+                || (Mathf.IsEqualApprox(pair.Second.GetGlobalRect().Position.Y, pair.First.GetGlobalRect().Position.Y)
+                    && pair.Second.GetGlobalRect().Position.X >= pair.First.GetGlobalRect().End.X - 1));
+            Require(_menu?.GridLook == true ? sideBySide && menuRows.All(row => row.Size.Y >= row.GetThemeDefaultFontSize()) : Stacked(menuRows),
+                $"the menu rows are laid out one below the other ({string.Join(", ", menuRows.Select(row => row.GetGlobalRect()))})");
             await Tap(JoyButton.DpadDown);
             Require(MenuRows()[1].HasFocus() && _interfaceBrowser == browser, "the controller moves in the menu, not in the interface below");
             // 2026-12-18: the quick settings are four tiles in a row above the sections (no power: it is in Exit and power).
@@ -8360,8 +8387,14 @@ public partial class ProfilesScreen
             string[] rows = [.. FindChildrenIn<Button>(window).Where(button => button.Visible && button.Name.ToString().StartsWith("GameOptions", StringComparison.Ordinal))
                 .Select(button => button.Name.ToString())];
             // Organise is there for every game, even in a Grid without folders: adding to a collection works everywhere.
-            Require(rows.SequenceEqual(new[] { "GameOptionsPlay", "GameOptionsInspect", "GameOptionsDetails", "GameOptionsResources", "GameOptionsVideos",
-                    "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsOrganize", "GameOptionsSettings", "GameOptionsHide", "GameOptionsRemove" }),
+            // 2026-12-20: over the Grid, a balloon: Jugar, three shortcuts, then the list (high contrast keeps the universal list);
+            // «Organizar» lives in Ajustes in both.
+            bool balloon = window.FindChild("GameOptionsHeader", true, false) is not null;
+            Require(rows.SequenceEqual(balloon
+                    ? new[] { "GameOptionsPlay", "GameOptionsInspect", "GameOptionsDetails", "GameOptionsVideos", "GameOptionsResources",
+                        "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsSettings", "GameOptionsHide", "GameOptionsRemove" }
+                    : new[] { "GameOptionsPlay", "GameOptionsInspect", "GameOptionsDetails", "GameOptionsResources", "GameOptionsVideos",
+                        "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsSettings", "GameOptionsHide", "GameOptionsRemove" }),
                 $"the game options offer the approved actions in order ({string.Join(", ", rows)})");
             Require(FindChildrenIn<Label>(window).Any(label => label.Text == "Options fixture")
                 && !FindChildrenIn<Button>(window).Any(button => button.Text.Contains(T("Buscar", "Search"), StringComparison.Ordinal)
@@ -8369,17 +8402,27 @@ public partial class ProfilesScreen
                 "the header names the game and no general option is offered");
             Require(_windowLayer.Active == window && _backdropShown, "the game options open over a dimmed, blurred interface");
             await Frame();
-            var optionRows = FindChildrenIn<UniversalRow>(window).Where(row => row.Visible).ToArray();
+            string[] listNames = balloon ? ["GameOptionsResources", "GameOptionsSoundtracks", "GameOptionsFavorite", "GameOptionsSettings", "GameOptionsHide", "GameOptionsRemove"]
+                : [.. rows];
+            var optionRows = listNames.Select(name => (Control)InWindow<Button>(window, name)).ToArray();
             Require(Stacked(optionRows), $"the game options rows are laid out one below the other ({string.Join(", ", optionRows.Select(row => row.GetGlobalRect()))})");
-            // Organise: without any collection yet, adding the game to one creates it with the game inside.
-            InWindow<Button>(window, "GameOptionsOrganize").GrabFocus();
+            if (balloon)
+            {
+                var surfaceRect = GridTiles().SelectedScreenRect();
+                Require(surfaceRect is { } selectedRect && (window.Position.X >= selectedRect.End.X || window.Position.X + window.Size.X <= selectedRect.Position.X),
+                    $"the balloon opens beside the selected game ({window.Position}, {window.Size}, {surfaceRect})");
+                Require(InWindow<Button>(window, "GameOptionsPlay").HasFocus(), "Jugar is selected when the balloon opens");
+            }
+            // Ajustes del videojuego holds what «Organizar videojuego» offered: adding the game to a collection.
+            InWindow<Button>(window, "GameOptionsSettings").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            var organizeWindow = Dialog("GameOrganize");
-            var addRow = FindChildrenIn<UniversalRow>(organizeWindow).SingleOrDefault(row => row.Title == T("Añadir a una colección…", "Add to a collection…"));
-            Require(addRow is not null, "organising the game offers adding it to a collection");
+            await Frame();
+            Require(!FindChildrenIn<Button>(window).Any(button => button.Name == "GameOptionsOrganize" && button.IsVisibleInTree())
+                && SettingsAction(T("Añadir a una colección…", "Add to a collection…")) is not null,
+                "the game settings offer adding the game to a collection, and «Organizar videojuego» is gone");
             await Tap((JoyButton)_controls.Back);
-            await Until(() => _windowLayer.Active == window, "Back returns from organising to the game options");
-            Require(InWindow<Button>(window, "GameOptionsOrganize").HasFocus(), "the game options select Organise again");
+            await Until(() => _windowLayer.Active == window && InWindow<Button>(window, "GameOptionsSettings").HasFocus(),
+                "Back returns from the settings to the options with Ajustes selected");
             InWindow<Button>(window, "GameOptionsRemove").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             var confirm = Dialog("GameRemoveConfirm");

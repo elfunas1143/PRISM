@@ -99,6 +99,51 @@ public static class GridKit
         return theme;
     }
 
+    /// <summary>
+    /// The universal menu over the Grid (2026-12-20): a light floating panel, white cards as rows, coloured icons and
+    /// the Grid's glowing outline as the selection. The content and order are those of the universal menu.
+    /// </summary>
+    public static Theme MenuTheme(Theme baseTheme, Font font, Font bold)
+    {
+        var theme = WindowTheme(baseTheme, font, bold);
+        int size = baseTheme.DefaultFontSize > 0 ? baseTheme.DefaultFontSize : 16;
+        theme.SetTypeVariation("UniversalRow", "Button");
+        theme.SetTypeVariation("UniversalSide", "Panel");
+        theme.SetTypeVariation("SelectionIndicator", "Panel");
+        var side = Box(new Color(0.965f, 0.975f, 0.995f, 0.97f), 30, 2, new Color(1, 1, 1, 0.95f), 0);
+        side.ShadowColor = new Color(0.1f, 0.16f, 0.3f, 0.28f);
+        side.ShadowSize = 28;
+        theme.SetStylebox("panel", "UniversalSide", side);
+        var glow = Box(Colors.Transparent, 16, 3, Glow, 0);
+        glow.ShadowColor = new Color(Glow, 0.4f);
+        glow.ShadowSize = 10;
+        theme.SetStylebox("panel", "SelectionIndicator", glow);
+        theme.SetStylebox("normal", "UniversalRow", Box(Card, 16, 1, Line, 0, 2));
+        theme.SetStylebox("hover", "UniversalRow", Box(new Color("f4f8fe"), 16, 1, Line, 0, 2));
+        theme.SetStylebox("pressed", "UniversalRow", Box(new Color("e8f6fc"), 16, 1, Glow, 0, 2));
+        theme.SetStylebox("hover_pressed", "UniversalRow", Box(new Color("e8f6fc"), 16, 1, Glow, 0, 2));
+        theme.SetStylebox("disabled", "UniversalRow", Box(new Color(1, 1, 1, 0.5f), 16, 1, Line, 0, 2));
+        theme.SetStylebox("focus", "UniversalRow", new StyleBoxEmpty());
+        theme.SetColor("font_color", "UniversalRow", Ink);
+        theme.SetColor("font_disabled_color", "UniversalRow", InkSoft);
+        theme.SetFont("font", "UniversalRow", bold);
+        theme.SetConstant("tinted_icons", "UniversalRow", 1);
+        theme.SetFontSize("font_size", "UniversalHeader", (int)Math.Round(size * 1.4));
+        var line = new StyleBoxLine { Color = Line, Thickness = 2 };
+        theme.SetStylebox("separator", "HSeparator", line);
+        return theme;
+    }
+
+    /// <summary>The colour of an icon in the Grid's menus: always the same for the same icon.</summary>
+    public static Color IconTint(string icon)
+    {
+        Color[] palette = [new("4f7cf0"), new("2bb5a0"), new("f0a028"), new("8f6bf0"), new("ef5d7a"), new("38a8e0"), new("5bbf5a"), new("e0703a")];
+        int hash = 17;
+        foreach (char letter in icon)
+            hash = hash * 31 + letter;
+        return palette[(hash & 0x7fffffff) % palette.Length];
+    }
+
     /// <summary>A white card that groups the controls of one option.</summary>
     public static PanelContainer CardBox(string name)
     {

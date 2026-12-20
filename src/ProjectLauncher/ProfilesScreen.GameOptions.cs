@@ -10,6 +10,12 @@ public partial class ProfilesScreen
 {
     private void ShowGameOptions(InterfaceContext context, GameEntry game, Control? opener)
     {
+        // Over the Grid the options take the Grid's look: a balloon beside the selected game (2026-12-20).
+        if (context.Type == LauncherInterface.Grid && !_display.HighContrast)
+        {
+            ShowGridGameOptions(context, game, opener);
+            return;
+        }
         var window = CreateUniversalWindow("GameOptions", game.Title, opener);
         var dialog = window.Dialog;
         window.Apply.Hide();
@@ -70,13 +76,10 @@ public partial class ProfilesScreen
                 row.Title = current.Favorite ? T("Añadir a favoritos", "Add to favourites") : T("Quitar de favoritos", "Remove from favourites");
                 row.IconName = current.Favorite ? "star" : "star-filled";
             }, keepOpen: true);
-        var organize = GameOrganizeActions(context, game);
-        if (organize.Count > 0)
-            Item("GameOptionsOrganize", "move", T("Organizar videojuego", "Organise game"),
-                row => ShowGameActionList("GameOrganize", T("Organizar videojuego", "Organise game"), organize, row),
-                T($"Su lugar en {InterfaceName(context.Type)}", $"Its place in {InterfaceName(context.Type)}"), keepOpen: true, RowTrail.Submenu);
+        // «Organizar videojuego» is gone (2026-12-20): its actions are in Ajustes del videojuego.
         Item("GameOptionsSettings", "settings", T("Ajustes del videojuego", "Game settings"), row => ShowGameSettings(context, game, row),
-            T("Título, metadatos, región del arte y emulador", "Title, metadata, artwork region and emulator"), keepOpen: true, RowTrail.Submenu);
+            T($"Título, datos, región, emulador y su lugar en {InterfaceName(context.Type)}", $"Title, data, region, emulator and its place in {InterfaceName(context.Type)}"),
+            keepOpen: true, RowTrail.Submenu);
         bool hidden = _library.IsHidden(profile.Id, game.Id);
         Item("GameOptionsHide", "options", hidden ? T("Volver a mostrar juego", "Show game again") : T("Ocultar juego", "Hide game"), _ =>
         {
@@ -235,6 +238,19 @@ public partial class ProfilesScreen
             var summary = new Label { Visible = false };
             window.Body.AddChild(summary);
             Item("GameSettingsEmulator", "chip", T("Emulador", "Emulator"), game.Platform, row => ShowGameEmulator(game, row, summary));
+        }
+        // What «Organizar videojuego» offered: its place in the interface and its collections.
+        var organize = GameOrganizeActions(context, game);
+        if (organize.Count > 0)
+        {
+            window.Body.AddChild(new Label { Name = "GameSettingsPlace", Text = T("En ", "In ") + InterfaceName(context.Type), ThemeTypeVariation = "UniversalCaption" });
+            int index = 0;
+            foreach (var (text, run) in organize)
+                Item($"GameSettingsOrganize{index++}", "move", text, null, _ =>
+                {
+                    CloseAllWindows();
+                    run();
+                });
         }
         indicator.Scope = window.Scroll;
         rows.Add(window.Cancel);

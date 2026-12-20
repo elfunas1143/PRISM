@@ -3220,9 +3220,15 @@ public partial class ProfilesScreen
 
     private void ShowCollectionEditor(long profileId, Control opener, UserCollection? existing, Action<long> saved)
     {
-        var (dialog, body, apply, cancel) = CreateGameDialog("ShelfCollectionEditor",
-            existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection"), opener);
+        // Over the Grid (2026-12-20): its light window, the kind as two cards and how many games match.
+        bool grid = FrontInterface()?.Type == LauncherInterface.Grid && !_display.HighContrast;
+        string title = existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection");
+        var (dialog, body, apply, cancel) = grid
+            ? CreateGridWindow("ShelfCollectionEditor", title, opener) is var gridWindow ? (gridWindow.Dialog, gridWindow.Body, gridWindow.Apply, gridWindow.Cancel) : default
+            : CreateGameDialog("ShelfCollectionEditor", title, opener);
         apply.Text = T("Guardar", "Save");
+        if (grid)
+            body.AddThemeConstantOverride("separation", 10);
         body.AddChild(new Label { Text = T("Nombre", "Name") });
         var name = new LineEdit { Name = "ShelfCollectionName", Text = existing?.Name ?? "", MaxLength = UserCollections.NameLimit,
             SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -3239,6 +3245,48 @@ public partial class ProfilesScreen
         var editor = AddFilterEditor(filterBox, existing?.Filter ?? GameFilter.All, "ShelfCollection");
         var status = new Label { Name = "ShelfCollectionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
         body.AddChild(status);
+        var count = new Label { Name = "ShelfCollectionCount", ThemeTypeVariation = "UniversalCaption", Visible = grid };
+        if (grid)
+        {
+            // The two kinds as cards; the option button stays as the source of truth for the rest of the code.
+            body.MoveChild(count, kind.GetIndex() + 1);
+            kind.Visible = false;
+            var cards = new HBoxContainer { Name = "ShelfCollectionKinds" };
+            cards.AddThemeConstantOverride("separation", 8);
+            body.AddChild(cards);
+            body.MoveChild(cards, kind.GetIndex());
+            (string Title, string Detail, string Icon)[] options =
+            [
+                (T("Elegida a mano", "Hand-picked"), T("Solo los juegos que añadas", "Only the games you add"), "star"),
+                (T("Con un filtro", "With a filter"), T("Un filtro y los juegos que añadas", "A filter and the games you add"), "sets")
+            ];
+            for (int index = 0; index < options.Length; index++)
+            {
+                int choice = index;
+                var card = new Button { Name = $"ShelfCollectionKind{index}", AccessibilityName = options[index].Detail, ToggleMode = true,
+                    ButtonPressed = kind.Selected == index, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 92) };
+                PaintGridCard(card, 18);
+                card.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("e8f6fc"), 18, 2, GridKit.Glow, 8, 2));
+                card.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("e8f6fc"), 18, 2, GridKit.Glow, 8, 2));
+                var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+                column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+                column.AddThemeConstantOverride("separation", 4);
+                var glyph = GridGlyph(options[index].Icon, GridKit.IconTint(options[index].Icon), 34);
+                glyph.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+                column.AddChild(glyph);
+                column.AddChild(GridCardText(options[index].Title, 14, 800, GridKit.Ink, center: true));
+                column.AddChild(GridCardText(options[index].Detail, 12, 600, GridKit.InkSoft, center: true));
+                card.AddChild(column);
+                card.Pressed += () =>
+                {
+                    kind.Select(choice);
+                    foreach (var other in cards.GetChildren().OfType<Button>())
+                        other.ButtonPressed = other == card;
+                    Refresh();
+                };
+                cards.AddChild(card);
+            }
+        }
         kind.ItemSelected += _ => Refresh();
         apply.Pressed += () =>
         {
@@ -3263,10 +3311,35 @@ public partial class ProfilesScreen
         };
         Refresh();
         OpenPreferencesDialog(dialog, new Vector2I(580, 680), name);
+        // The count follows the filter as it changes.
+        foreach (var field in editor.Fields)
+            field.Pressed += () => Callable.From(Count).CallDeferred();
+
+        void Count()
+        {
+            if (!grid || !IsInstanceValid(count))
+                return;
+            int games = kind.Selected == 1 ? _database.Collections.List(profileId, editor.Read()).Count : 0;
+            count.Text = kind.Selected == 1
+                ? T($"{games} juegos coinciden con el filtro, más los que añadas.", $"{games} games match the filter, plus the ones you add.")
+                : T("Empieza vacía: añade juegos desde sus opciones.", "It starts empty: add games from their options.");
+        }
 
         void Refresh()
         {
             filterBox.Visible = kind.Selected == 1;
+            Count();
+            Control kindControl = grid ? body.FindChild("ShelfCollectionKind0", true, false) as Control ?? kind : kind;
+            if (grid)
+            {
+                var second = (Control)body.FindChild("ShelfCollectionKind1", true, false)!;
+                var route = new List<IEnumerable<Control?>> { new Control?[] { name }, new Control?[] { kindControl, second } };
+                if (filterBox.Visible)
+                    route.AddRange(editor.Fields.Select(field => (IEnumerable<Control?>)new Control?[] { field }));
+                route.Add(new Control?[] { cancel, apply });
+                SetFocusRows(apply, [.. route]);
+                return;
+            }
             Control[] fields = filterBox.Visible ? [name, kind, .. editor.Fields] : [name, kind];
             SetPreferencesFocus(apply, cancel, fields);
             name.FocusNeighborBottom = name.FocusNext = name.GetPathTo(kind);

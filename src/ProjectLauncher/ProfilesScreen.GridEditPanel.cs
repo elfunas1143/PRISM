@@ -781,7 +781,7 @@ public partial class ProfilesScreen
                 swatch.Pressed += () => Appearance(current => look with
                 {
                     Distribution = current.Distribution, PresentationHeight = current.PresentationHeight, ShowCases = current.ShowCases,
-                    Themes = current.Themes, DayTheme = current.DayTheme, NightTheme = current.NightTheme, CollectionThemes = current.CollectionThemes,
+                    Themes = current.Themes, DayTheme = current.DayTheme, NightTheme = current.NightTheme, CollectionThemes = current.CollectionThemes, RecentSearches = current.RecentSearches,
                     Hidden = current.Hidden, Jump = current.Jump, Details = current.Details, FolderOpen = current.FolderOpen
                 }, name, rebuild: true);
                 var named = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -822,7 +822,7 @@ public partial class ProfilesScreen
             var reset = new Button { Name = "GridEditResetLook", Text = T("Restablecer", "Reset") };
             reset.Pressed += () => Appearance(look => GridAppearance.Default with
             {
-                Themes = look.Themes, DayTheme = look.DayTheme, NightTheme = look.NightTheme, CollectionThemes = look.CollectionThemes
+                Themes = look.Themes, DayTheme = look.DayTheme, NightTheme = look.NightTheme, CollectionThemes = look.CollectionThemes, RecentSearches = look.RecentSearches
             }, "GridEditResetLook", rebuild: true);
             buttons.AddChild(save);
             buttons.AddChild(reset);

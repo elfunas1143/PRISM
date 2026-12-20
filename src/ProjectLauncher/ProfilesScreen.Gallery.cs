@@ -314,6 +314,87 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-windows-only"))
+            {
+                // The Grid's own windows (2026-12-20): search, game options and settings, side menu and edit mode.
+                Look(look => look with { Distribution = GridDistribution.Presentation, RecentSearches = ["bosque", "rally", "luz de ondas"] },
+                    GridTileSize.Medium, GridNavigation.Pages);
+                var hollow = _database.Library.ListAll(profile.Id).First(game => game.Title == "Hollow Knight");
+                long lately = _database.Sessions.Begin(profile.Id, hollow.Id, DateTimeOffset.Now.AddHours(-3));
+                _database.Sessions.Close(lately);
+                Show("Hollow Knight");
+                await Settle(20);
+                if (OS.GetCmdlineUserArgs().Contains("--grid-windows-edit"))
+                {
+                    // The edit mode's menus (at most five per set): an empty cell, a game, the Grid menu outside edit mode.
+                    _interfaceOptions?.Invoke(_gridSurface!);
+                    await Settle(15);
+                    await Shot("menu-cuadricula");
+                    CloseAllWindows();
+                    _gridEditing = true;
+                    ShowGrid(profile, -1, hollow.Id);
+                    await Settle(15);
+                    _gridSurface!.GrabFocus();
+                    await Settle(3);
+                    _interfaceOptions?.Invoke(_gridSurface!);
+                    await Settle(15);
+                    await Shot("modo-edicion-juego");
+                    var editMenu = AllPopups().Single(popup => popup.Name == "GridContextMenu" && popup.Visible);
+                    FindChildrenIn<Button>(editMenu).Single(button => button.AccessibilityName == T("Restablecer diseño", "Reset layout")).EmitSignal(BaseButton.SignalName.Pressed);
+                    await Settle(15);
+                    await Shot("confirmar-restablecer");
+                    CloseAllWindows();
+                    await Settle(5);
+                    ShowGridWidgetEditor(profile, null, _gridSurface!, [], null, _ => { });
+                    await Settle(20);
+                    await Shot("anadir-widget");
+                    CloseAllWindows();
+                    await Settle(5);
+                    ShowGridFolderEditor(profile, null, _gridSurface!, [], null, _ => { });
+                    await Settle(20);
+                    await Shot("nueva-carpeta");
+                    CloseAllWindows();
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
+                ShowGlobalSearch(profile, _gridSurface, LauncherInterface.Grid);
+                await Settle(15);
+                await Shot("buscar-vacio");
+                var field = FindChildrenIn<LineEdit>(AllPopups().Single(window => window.Name == "GlobalSearch" && window.Visible)).Single(item => item.Name == "GlobalSearchField");
+                field.Text = "ho";
+                field.EmitSignal(LineEdit.SignalName.TextSubmitted, field.Text);
+                await Settle(15);
+                await Shot("buscar-resultados");
+                foreach (var open in AllPopups().Where(popup => popup.Visible).ToList())
+                    open.Hide();
+                await Settle(5);
+                _gridSurface?.GrabFocus();
+                await Settle(5);
+                ShowGameOptions(_interface!, _interface!.SelectedGame()!, _gridSurface);
+                await Settle(15);
+                await Shot("opciones-juego");
+                var options = AllPopups().Single(popup => popup.Name == "GameOptions" && popup.Visible);
+                FindChildrenIn<Button>(options).Single(button => button.Name == "GameOptionsSettings").EmitSignal(BaseButton.SignalName.Pressed);
+                await Settle(15);
+                await Shot("ajustes-juego");
+                foreach (var open in AllPopups().Where(popup => popup.Visible).ToList())
+                    open.Hide();
+                await Settle(5);
+                if (_store.GetActiveProfile() is { } menuProfile)
+                {
+                    ShowUniversalMenu(menuProfile, _gridSurface);
+                    await Settle(20);
+                    await Shot("menu-lateral");
+                    CloseUniversalMenu(instant: true);
+                    await Settle(5);
+                }
+                // MORE-WINDOW-SHOTS
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-widget-designs-only"))
             {
                 // Every design of the last game, random game, image, application and music widgets in 1 × 1 and 2 × 1 (2026-12-20).

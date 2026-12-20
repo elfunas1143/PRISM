@@ -13,19 +13,53 @@ public partial class ProfilesScreen
     private void ShowConfirm(string name, string title, string message, string action, Action confirmed, Control? opener, bool destructive = true,
         CheckBox? choice = null)
     {
-        var window = CreateUniversalWindow(name, title, opener);
-        window.Header.AddChild(new TextureRect
+        // Over the Grid (2026-12-20): its light window with a large icon on top, centred text and a red action.
+        bool grid = FrontInterface()?.Type == ProjectLauncher.Core.LauncherInterface.Grid && !_display.HighContrast;
+        var window = grid ? CreateGridWindow(name, title, opener) : CreateUniversalWindow(name, title, opener);
+        int unit = Math.Max(16, Theme?.DefaultFontSize ?? 16);
+        if (grid)
         {
-            Texture = UniversalIcons.Get(destructive ? "warning" : "info", (int)((Theme?.DefaultFontSize ?? 16) * 1.8f)),
-            StretchMode = TextureRect.StretchModeEnum.KeepCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            Modulate = destructive ? new Color("#ffb4a8") : Colors.White
-        });
-        window.Header.MoveChild(window.Header.GetChild(window.Header.GetChildCount() - 1), 0);
-        window.Body.AddChild(new Label { Name = "ConfirmMessage", Text = message, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        window.Apply.Text = action;
-        window.Cancel.Text = T("Cancelar", "Cancel");
-        if (destructive)
-            window.Apply.AddThemeColorOverride("font_color", new Color("#ff8a80"));
+            var danger = new Color("e5484d");
+            var tint = destructive ? danger : GridKit.Accent;
+            int side = unit * 4;
+            var badge = new PanelContainer { Name = "ConfirmIcon", CustomMinimumSize = new Vector2(side, side), SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+            badge.AddThemeStyleboxOverride("panel", GridKit.Box(new Color(tint, 0.13f), side / 2, 0, null, 0));
+            badge.AddChild(new TextureRect
+            {
+                Texture = UniversalIcons.Get(destructive ? "warning" : "info", side), Modulate = tint, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, CustomMinimumSize = new Vector2(side * 0.5f, side * 0.5f),
+                SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SizeFlagsVertical = SizeFlags.ShrinkCenter
+            });
+            window.Body.AddChild(badge);
+            window.Title.HorizontalAlignment = HorizontalAlignment.Center;
+            window.Title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            window.Body.AddChild(new Label
+            {
+                Name = "ConfirmMessage", Text = message, AutowrapMode = TextServer.AutowrapMode.WordSmart, HorizontalAlignment = HorizontalAlignment.Center
+            });
+            window.Apply.Text = action;
+            window.Cancel.Text = T("Cancelar", "Cancel");
+            if (destructive)
+            {
+                PaintGridButton(window.Apply, danger, Colors.White, 22, unit);
+                window.Apply.AddThemeStyleboxOverride("focus", GridKit.Focus(22, unit));
+            }
+        }
+        else
+        {
+            window.Header.AddChild(new TextureRect
+            {
+                Texture = UniversalIcons.Get(destructive ? "warning" : "info", (int)(unit * 1.8f)),
+                StretchMode = TextureRect.StretchModeEnum.KeepCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                Modulate = destructive ? new Color("#ffb4a8") : Colors.White
+            });
+            window.Header.MoveChild(window.Header.GetChild(window.Header.GetChildCount() - 1), 0);
+            window.Body.AddChild(new Label { Name = "ConfirmMessage", Text = message, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+            window.Apply.Text = action;
+            window.Cancel.Text = T("Cancelar", "Cancel");
+            if (destructive)
+                window.Apply.AddThemeColorOverride("font_color", new Color("#ff8a80"));
+        }
         // A confirm button still held from the previous window (or repeating) is not a decision: the action waits for
         // it to be released and pressed again.
         bool armed = !Input.IsActionPressed("ui_accept");
@@ -48,7 +82,7 @@ public partial class ProfilesScreen
         }
         else
             SetPreferencesFocus(window.Apply, window.Cancel);
-        OpenPreferencesDialog(window.Dialog, new Vector2I(520, 320), destructive ? window.Cancel : window.Apply);
+        OpenPreferencesDialog(window.Dialog, new Vector2I(520, grid ? 460 : 320), destructive ? window.Cancel : window.Apply);
     }
 
     /// <summary>A notice or an error: what happened, briefly, and how to go on; the technical details on request.</summary>
