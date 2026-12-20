@@ -259,6 +259,40 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-layouts-only"))
+            {
+                // The four layouts, the jump with L3, the music panel and the cinema (2026-12-20).
+                string[] names = ["a-escaparate", "b-barra", "c-panel", "d-portatil"];
+                foreach (var distribution in new[] { GridDistribution.Presentation, GridDistribution.Full, GridDistribution.Panel, GridDistribution.Handheld })
+                {
+                    Look(look => look with { Distribution = distribution }, GridTileSize.Medium,
+                        distribution == GridDistribution.Handheld ? GridNavigation.Horizontal : GridNavigation.Pages);
+                    Show("Hollow Knight");
+                    await Settle(30);
+                    await Shot("distribucion-" + names[(int)distribution]);
+                }
+                Look(look => look with { Distribution = GridDistribution.Presentation }, GridTileSize.Medium, GridNavigation.Pages);
+                Show("Hollow Knight");
+                await Settle(20);
+                _gridJump?.Invoke();
+                await Settle(10);
+                await Shot("salto-l3", () =>
+                {
+                    if (GetViewport().GuiGetFocusOwner()?.Name != "GridPlayButton")
+                        throw new InvalidOperationException("L3 must take the focus to Jugar in the showcase layout.");
+                });
+                ShowGridMusicPlayer(profile, _gridSurface!);
+                await Settle(20);
+                await Shot("reproductor-musica");
+                _back?.Invoke();
+                ShowGridCinema(profile, _database.Library.ListAll(profile.Id).First(game => game.Title == "Hollow Knight"), _gridSurface!, () => { }, _ => { });
+                await Settle(20);
+                await Shot("reproductor-video");
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-widget-designs-only"))
             {
                 // Every design of the last game, random game, image, application and music widgets in 1 × 1 and 2 × 1 (2026-12-20).

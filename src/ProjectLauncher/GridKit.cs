@@ -214,7 +214,7 @@ public partial class GridStepper : Button
 /// </summary>
 public partial class GridPreviewCard : Button
 {
-    public enum Picture { Presentation, Full, FolderInline, FolderWindow, FolderFullScreen }
+    public enum Picture { Presentation, Full, FolderInline, FolderWindow, FolderFullScreen, Panel, Handheld }
 
     private readonly Picture _picture;
     private readonly string _caption;
@@ -295,6 +295,29 @@ public partial class GridPreviewCard : Button
                 var pill = new Rect2(inner.Position + new Vector2(inner.Size.X * 0.3f, 0), new Vector2(inner.Size.X * 0.4f, inner.Size.Y * 0.1f));
                 DrawStyleBox(GridKit.Box(Colors.White, 20, 1, GridKit.Line, 0), pill);
                 Tiles(new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.18f), new Vector2(inner.Size.X, inner.Size.Y * 0.82f)), 5, 3, tile, 0);
+                break;
+            }
+            case Picture.Panel:
+            {
+                var rail = new Rect2(inner.Position, new Vector2(inner.Size.X * 0.12f, inner.Size.Y));
+                DrawStyleBox(GridKit.Box(Colors.White, 8, 1, GridKit.Line, 0), rail);
+                for (int dot = 0; dot < 4; dot++)
+                    DrawCircle(rail.Position + new Vector2(rail.Size.X / 2, rail.Size.Y * (0.18f + dot * 0.2f)), rail.Size.X * 0.22f, soft);
+                var feature = new Rect2(inner.Position + new Vector2(inner.Size.X * 0.17f, 0), new Vector2(inner.Size.X * 0.83f, inner.Size.Y * 0.42f));
+                DrawStyleBox(GridKit.Box(new Color("b7c6e4"), 8, 0, null, 0), feature);
+                DrawRect(new Rect2(feature.Position + feature.Size * new Vector2(0.06f, 0.55f), feature.Size * new Vector2(0.3f, 0.14f)), GridKit.Ink);
+                Tiles(new Rect2(inner.Position + new Vector2(inner.Size.X * 0.17f, inner.Size.Y * 0.52f), new Vector2(inner.Size.X * 0.83f, inner.Size.Y * 0.48f)), 5, 2, tile, 0);
+                break;
+            }
+            case Picture.Handheld:
+            {
+                DrawRect(new Rect2(inner.Position, new Vector2(inner.Size.X, inner.Size.Y * 0.08f)), GridKit.Ink);
+                var top = new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.12f), new Vector2(inner.Size.X, inner.Size.Y * 0.36f));
+                DrawStyleBox(GridKit.Box(new Color("b7c6e4"), 6, 0, null, 0), top);
+                DrawRect(new Rect2(top.Position + new Vector2(0, top.Size.Y * 0.7f), new Vector2(top.Size.X, top.Size.Y * 0.3f)), Colors.White);
+                for (int dot = 0; dot < 6; dot++)
+                    DrawCircle(inner.Position + new Vector2(inner.Size.X * (0.14f + dot * 0.144f), inner.Size.Y * 0.57f), inner.Size.Y * 0.045f, accent);
+                Tiles(new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.67f), new Vector2(inner.Size.X, inner.Size.Y * 0.33f)), 7, 2, new Color("aab4c4"), 0);
                 break;
             }
             case Picture.FolderInline:

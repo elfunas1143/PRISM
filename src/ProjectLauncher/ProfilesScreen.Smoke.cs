@@ -955,8 +955,12 @@ public partial class ProfilesScreen
                 && tiles.VisibleTiles.Count() < total,
                 $"the Grid lays out every game on side-by-side pages ({tiles.PageTileCount} of {total} on the first, {tiles.Pages} pages)");
             Require(tiles.ContainsFocus && tiles.Page == 0, "the Grid opens on its first page with the selection on the tiles");
-            Require(!FindChildrenIn<Button>(_interfaceBrowser!).Any(button => button.IsVisibleInTree()),
-                "the Grid has no desktop buttons: no top bar and no page buttons");
+            // 2026-12-20: the only buttons are the redesign's shortcuts and the selected game's actions; no top bar or page buttons.
+            string[] chrome = ["GridMusicButton", "GridVideosButton", "GridSearchButton", "GridCollectionButton", "GridEditButton", "GridMenuButton",
+                "GridPlayButton", "GridMoreButton", "GridTrailerButton", "GridProfileButton", "GridHomeButton", "GridZoomOut", "GridZoomIn",
+                "GridTab0", "GridTab1", "GridTab2", "GridTab3"];
+            Require(FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.IsVisibleInTree()).All(button => chrome.Contains(button.Name.ToString())),
+                "the Grid has no desktop buttons beyond its shortcuts and the game's actions: no top bar and no page buttons");
             tiles.FocusSlot(0);
             for (int step = 0; step < tiles.Columns - 1; step++)
                 await Tap(JoyButton.DpadRight);
@@ -967,7 +971,12 @@ public partial class ProfilesScreen
             Require(tiles.Page == 0, "left from the first column returns to the previous page");
             for (int step = 0; step < tiles.Rows + 2; step++)
                 await Tap(JoyButton.DpadDown);
-            Require(tiles.ContainsFocus && tiles.Page == 0, "down at the last row stays on the page and keeps the focus");
+            // 2026-12-20: in the full grid (B) down at the last row reaches the floating bar; Back returns to the same game.
+            Require(GetViewport().GuiGetFocusOwner()?.GetParent()?.GetParent()?.Name == "GridDock" && tiles.Page == 0,
+                $"down at the last row goes to the floating bar and stays on the page ({GetViewport().GuiGetFocusOwner()?.Name})");
+            int keptSlot = tiles.SelectedSlot ?? -1;
+            await Tap((JoyButton)_controls.Back);
+            Require(tiles.ContainsFocus && tiles.Page == 0 && tiles.SelectedSlot == keptSlot, "Back from the floating bar returns to the same game");
             ShowGrid(_store.GetActiveProfile()!, 1);
             await Frame();
             await Frame();
@@ -1157,7 +1166,7 @@ public partial class ProfilesScreen
             {
                 case "GridDistribution":
                     PanelCategory(dialog, "Layout");
-                    var card = FindChildrenIn<GridPreviewCard>(dialog).Single(item => item.Name == (id == (int)GridDistribution.Presentation ? "GridEditDistribution0" : "GridEditDistribution1"));
+                    var card = FindChildrenIn<GridPreviewCard>(dialog).Single(item => item.Name == $"GridEditDistribution{id}");
                     card.EmitSignal(BaseButton.SignalName.Pressed);
                     break;
                 case "GridPresentationHeight":
@@ -1210,8 +1219,8 @@ public partial class ProfilesScreen
             await Until(() => dialog.Position == new Vector2I(GetWindow().Size.X - dialog.Size.X - 24, 24),
                 "Edit interface is anchored at the top right");
             Button Tab(string category) => FindChildrenIn<Button>(dialog).Single(button => button.Name == $"GridEditTab{category}");
-            Require(Tab("Layout").ButtonPressed && FindChildrenIn<GridPreviewCard>(dialog).Count(card => card.Name.ToString().StartsWith("GridEditDistribution")) == 2,
-                "the panel starts at Layout with two preview cards");
+            Require(Tab("Layout").ButtonPressed && FindChildrenIn<GridPreviewCard>(dialog).Count(card => card.Name.ToString().StartsWith("GridEditDistribution")) == 4,
+                "the panel starts at Layout with the four layouts' preview cards");
             await Tap(JoyButton.RightShoulder);
             Require(Tab("Background").ButtonPressed && FindChildrenIn<GridStepper>(dialog).Any(item => item.Name == "GridEditBackground"),
                 "RB moves to the next category");
@@ -1372,6 +1381,9 @@ public partial class ProfilesScreen
             Require(tiles.FocusedSlot == 1 + tiles.Columns, "down moves one row in vertical mode");
             for (int step = 0; step < 12; step++)
                 await Tap(JoyButton.DpadDown);
+            // 2026-12-20: down from the last row reaches the floating bar; Back returns to the game it left.
+            if (!tiles.HasFocus())
+                await Tap((JoyButton)_controls.Back);
             var content = FindChildrenIn<Control>(tiles).Single(control => control.Name == "GridContent");
             await Until(() => content.Position.Y < 0, "vertical scrolling follows the selection");
             for (int frame = 0; frame < 40; frame++)
@@ -1863,7 +1875,7 @@ public partial class ProfilesScreen
                     await Tap(JoyButton.DpadLeft);
                     await Frame();
                     Require(_windowLayer.Active == dialog && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").HasFocus()
-                        && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").Index == (int)PlayTimeStyle.Jewel,
+                        && InWindow<GridStepper>(dialog, "GridPlayTimeStyle").Index == Enum.GetValues<PlayTimeStyle>().Length - 1,
                         "the D-pad moves from the first to the last play time style in the widget editor");
                     await Tap(JoyButton.DpadRight);
                     await Frame();
@@ -1959,7 +1971,7 @@ public partial class ProfilesScreen
                 });
                 await ShowWidget(clock.Id);
                 Require(!GridNode("GridSelectionTitle").IsVisibleInTree() && !GridNode("GridNamePill").Visible
-                    && GridNode("GridPresentationChips").GetChildCount() == 0 && GridTiles().AccessibilityName.Contains(WidgetName(clock.Kind)),
+                    && !GridNode("GridPresentationChips").GetChildren().OfType<Label>().Any() && GridTiles().AccessibilityName.Contains(WidgetName(clock.Kind)),
                     $"the widget title stays hidden in {distribution} and remains accessible");
                 int gameSlot = GridTiles().SlotOf(tile => tile.Kind == GridTileKind.Game);
                 GridTiles().FocusSlot(gameSlot);
@@ -4879,7 +4891,8 @@ public partial class ProfilesScreen
             var caseView = (PresentationTurntable)GridNode("GridCasePresentation");
             await Until(() => caseView.IsVisibleInTree() && trailerButton.IsVisibleInTree());
             var rowRect = metadataRow.GetGlobalRect();
-            Require(trailerButton.GetParent() == metadataRow && chips.GetParent() == metadataRow
+            // 2026-12-20: the actions (Jugar, Tráiler, Más) have their own line inside the row, under the data.
+            Require(metadataRow.IsAncestorOf(trailerButton) && chips.GetParent() == metadataRow
                 && rowRect.Encloses(trailerButton.GetGlobalRect()) && rowRect.End.Y <= GridTiles().GetGlobalRect().Position.Y,
                 "the trailer button shares the row with game data just above the Grid");
             Require(caseView.Pivot.GetNodeOrNull<Node3D>("GridCaseModel") is not null

@@ -214,7 +214,7 @@ public sealed class GameCollections
         return details;
     }
 
-    internal Dictionary<long, long> LastLaunches(long profileId)
+    public Dictionary<long, long> LastLaunches(long profileId)
     {
         using var connection = _database.Open();
         using var command = new SqliteCommand("SELECT game_id, max(launched_at) FROM game_sessions WHERE profile_id=$profile GROUP BY game_id;", connection);

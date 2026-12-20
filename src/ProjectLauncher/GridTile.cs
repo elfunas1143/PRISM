@@ -254,6 +254,9 @@ public partial class GridTile : Control
         _face.QueueRedraw();
     }
 
+    /// <summary>The frame round every icon: white, or grey in the handheld layout (2026-12-20). One Grid is shown at a time.</summary>
+    public static Color FrameColour { get; set; } = Colors.White;
+
     private float FrameWidth => Kind == GridTileKind.Gap ? 0 : Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.028f, 2, 7);
     private float Radius => Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.11f, 6, 34);
 
@@ -289,7 +292,7 @@ public partial class GridTile : Control
     };
 
     /// <summary>One material per face size: all game icons of a layout share it.</summary>
-    private static ShaderMaterial MaskFor(Vector2 size, float radius)
+    internal static ShaderMaterial MaskFor(Vector2 size, float radius)
     {
         var key = ((int)size.X, (int)size.Y, (int)radius);
         if (Masks.TryGetValue(key, out var material))
@@ -334,13 +337,13 @@ public partial class GridTile : Control
         }
         var shadow = new StyleBoxFlat
         {
-            BgColor = Colors.White, ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : 10,
+            BgColor = FrameColour, ShadowColor = new Color(0.1f, 0.14f, 0.25f, Held ? 0.42f : 0.20f), ShadowSize = Held ? 22 : 10,
             ShadowOffset = new Vector2(0, Held ? 10 : 4), AntiAliasing = true
         };
         if (_analog?.Transparent == true || _design?.Transparent == true || _design?.Glass == true)
         {
             shadow.DrawCenter = false;
-            shadow.BorderColor = Colors.White;
+            shadow.BorderColor = FrameColour;
             shadow.SetBorderWidthAll(Mathf.RoundToInt(FrameWidth));
         }
         shadow.SetCornerRadiusAll((int)Radius);

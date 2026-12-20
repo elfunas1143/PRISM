@@ -365,6 +365,11 @@ public partial class ProfilesScreen
                 hints.Add(new(HintKey(ShortcutAction.Inspect), T("Inspeccionar", "Inspect"), inspect));
             if ((game is not null || _interfaceOptions is not null) && _viewOptions is { } options)
                 hints.Add(new(HintKey(ShortcutAction.ViewOptions), T("Opciones", "Options"), () => options(context.Surface)));
+            if (context.Type == LauncherInterface.Grid && _gridJump is { } jump && context.Surface.HasFocus())
+                hints.Add(new(GridJumpKey(), _gridJumpLabel, jump));
+            if (context.Type == LauncherInterface.Grid && _gridShoulders is { } shoulders && _lastInput == InputKind.Controller)
+                hints.Add(new($"{LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols())} {LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols())}",
+                    _gridShouldersLabel, () => shoulders(1)));
             if (MiniPlayerShown)
                 hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), EnterMiniPlayer));
             hints.Add(new(HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => OpenSearch(context)));

@@ -5,7 +5,8 @@ using System.Text.Json.Serialization;
 namespace ProjectLauncher.Core;
 
 /// <summary>The two Grid distributions: a presentation of the selected game above the grid, or the grid alone.</summary>
-public enum GridDistribution { Presentation = 0, Full = 1 }
+/// <summary>A: showcase with the presentation; B: the full grid with a floating bar; C: a side rail; D: handheld (2026-12-20).</summary>
+public enum GridDistribution { Presentation = 0, Full = 1, Panel = 2, Handheld = 3 }
 
 /// <summary>
 /// The colour behind the Grid: one of the themes, a gradient of two free colours or one solid colour. Image and Game are

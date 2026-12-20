@@ -97,6 +97,20 @@ public partial class ProfilesScreen
             : collection is not null ? _database.UserCollections.Games(profile.Id, collection)
             : _database.Collections.List(profile.Id, GameFilter.All);
         bool filtered = collection is not null && openFolder is null;
+        // A: the tabs Recientes, Favoritos and Pendientes show part of the library in their own order; Todos keeps the
+        // free layout (2026-12-20).
+        int tab = !preview && profile is not null && openFolder is null && collection is null && appearance.Distribution == GridDistribution.Presentation
+            ? _gridTab : 3;
+        if (tab == 0)
+        {
+            var launches = _database.Collections.LastLaunches(profile!.Id);
+            matching = [.. matching.Where(game => launches.ContainsKey(game.Id)).OrderByDescending(game => launches[game.Id])];
+        }
+        else if (tab == 1)
+            matching = [.. matching.Where(game => game.Personal.Favorite)];
+        else if (tab == 2)
+            matching = [.. matching.Where(game => game.Personal.Status == GameStatus.Pending)];
+        bool tabbed = tab < 3;
         bool samples = preview && matching.Count == 0;
         IReadOnlyList<GameEntry> games = samples
             ? [new(-1, GameSource.Windows, "", T("Carrera nocturna", "Night race"), "Windows", ""),
@@ -104,7 +118,7 @@ public partial class ProfilesScreen
                 new(-3, GameSource.Windows, "", T("Bosque de niebla", "Forest of mist"), "Windows", "")]
             : matching;
         // The free layout belongs to the whole library; a collection or a folder is shown in its own order.
-        bool freeLayout = !preview && profile is not null && !filtered && openFolder is null;
+        bool freeLayout = !preview && profile is not null && !filtered && openFolder is null && !tabbed;
         // In a collection, edit mode shows the rest of the library faded after it, to drag any game in (2026-12-15).
         bool collectionLayout = !preview && profile is not null && filtered;
         if (!freeLayout && !collectionLayout)
@@ -117,7 +131,10 @@ public partial class ProfilesScreen
         var manualFolders = folders.Where(item => !item.Automatic).ToArray();
         var icons = preview || profile is null ? new Dictionary<long, GridGameIcon>() : _database.GridLayouts.GameIcons(profile.Id);
         bool hasItems = arrangement.Any(item => item is not null);
-        bool presentationShown = appearance.Distribution == GridDistribution.Presentation;
+        // A, C and D show the selected game above the library; B gives the library the whole window (2026-12-20).
+        var layout = appearance.Distribution;
+        bool presentationShown = layout != GridDistribution.Full;
+        bool panelLayout = layout == GridDistribution.Panel, handheld = layout == GridDistribution.Handheld, barLayout = layout == GridDistribution.Full;
         var font = GridFont();
 
         // ---- Composition: background, presentation, grid and pills, all drawn over the whole window ----
@@ -141,7 +158,7 @@ public partial class ProfilesScreen
         bool imageBackground = !highContrast && appearance.ImageMode != GridBackgroundImage.None;
         bool gameBackground = imageBackground && appearance.ImageMode == GridBackgroundImage.Game;
         var hero = new GridHero { Name = "GridPresentation", Visible = presentationShown && hasItems, ReduceMotion = reduce,
-            BlendIntoImageBackground = imageBackground,
+            BlendIntoImageBackground = imageBackground, Card = panelLayout || handheld,
             Fade = new Color(appearance.Color).Lerp(new Color(appearance.Color2), appearance.PresentationHeight / 100f), Dark = dark };
         if (highContrast)
             hero.Fade = Colors.Black;
@@ -158,10 +175,12 @@ public partial class ProfilesScreen
             TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore,
             VerticalAlignment = VerticalAlignment.Bottom };
         title.AddThemeFontOverride("font", font);
-        title.AddThemeColorOverride("font_color", ink);
+        title.AddThemeColorOverride("font_color", panelLayout || handheld ? Colors.White : ink);
         details.AddChild(title);
-        var metadataRow = new HBoxContainer { Name = "GridPresentationRow", MouseFilter = MouseFilterEnum.Ignore };
+        // The game's data and, on a line of their own, its actions (2026-12-20).
+        var metadataRow = new VBoxContainer { Name = "GridPresentationRow", MouseFilter = MouseFilterEnum.Ignore };
         hero.AddChild(metadataRow);
+        var actionsRow = new HBoxContainer { Name = "GridActions", MouseFilter = MouseFilterEnum.Ignore };
         var chips = new HBoxContainer { Name = "GridPresentationChips", MouseFilter = MouseFilterEnum.Ignore,
             SizeFlagsVertical = SizeFlags.ShrinkCenter };
         metadataRow.AddChild(chips);
@@ -171,13 +190,49 @@ public partial class ProfilesScreen
             Name = "GridTrailerButton", Text = "▶  " + T("Tráiler", "Trailer"), Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
             SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = T("Ver el tráiler", "Watch the trailer")
         };
-        trailerButton.AddThemeFontOverride("font", GridFont(800));
-        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
-            trailerButton.AddThemeStyleboxOverride(state, GridKit.Box(state.Contains("hover") ? GridKit.Accent.Lightened(0.1f) : GridKit.Accent, 30, 0, null, 8, 6));
-        trailerButton.AddThemeStyleboxOverride("focus", GridKit.Focus(30, 8));
-        foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
-            trailerButton.AddThemeColorOverride(colour, Colors.White);
-        metadataRow.AddChild(trailerButton);
+        // A: Jugar, Tráiler and Más; C: Continuar, Tráiler and Más; D: Tráiler and the blue Abrir (2026-12-20).
+        var playButton = new Button
+        {
+            Name = "GridPlayButton", Text = "▶  " + (panelLayout ? T("Continuar", "Continue") : handheld ? T("Abrir", "Open") : T("Jugar", "Play")),
+            Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = T("Jugar al juego seleccionado", "Play the selected game")
+        };
+        var moreButton = new Button
+        {
+            Name = "GridMoreButton", Text = "•••", Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            TooltipText = T("Más opciones", "More options"), AccessibilityName = T("Más opciones", "More options")
+        };
+        trailerButton.Text = "⊡  " + T("Tráiler", "Trailer");
+        bool onPicture = panelLayout;
+        var softFill = onPicture ? new Color(1, 1, 1, 0.2f) : dark ? new Color(1, 1, 1, 0.16f) : Colors.White;
+        var softInk = onPicture || dark ? Colors.White : GridKit.Ink;
+        var playFill = handheld ? new Color("2f8cff") : GridKit.Accent;
+        foreach (var (button, fill, text) in new[] { (playButton, playFill, Colors.White), (trailerButton, softFill, softInk), (moreButton, softFill, softInk) })
+        {
+            button.AddThemeFontOverride("font", GridFont(800));
+            foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+            {
+                var box = GridKit.Box(state.Contains("hover") ? fill.Lightened(0.1f) : fill, 30, 0, null, 18, 8);
+                box.ShadowColor = new Color(0.1f, 0.14f, 0.3f, 0.16f);
+                box.ShadowSize = 6;
+                box.ShadowOffset = new Vector2(0, 2);
+                button.AddThemeStyleboxOverride(state, box);
+            }
+            button.AddThemeStyleboxOverride("focus", GridKit.Focus(30, 18));
+            foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
+                button.AddThemeColorOverride(colour, text);
+        }
+        if (handheld)
+        {
+            actionsRow.AddChild(trailerButton);
+            actionsRow.AddChild(playButton);
+        }
+        else
+        {
+            actionsRow.AddChild(playButton);
+            actionsRow.AddChild(trailerButton);
+            actionsRow.AddChild(moreButton);
+            metadataRow.AddChild(actionsRow);
+        }
         var caseView = presentationShown && appearance.ShowCases && !preview && profile is not null
             ? new PresentationTurntable("GridCase") { FocusMode = FocusModeEnum.None }
             : null;
@@ -193,6 +248,15 @@ public partial class ProfilesScreen
         nameLabel.AddThemeColorOverride("font_color", ink);
         namePill.AddChild(nameLabel);
         namePill.Visible = !presentationShown && hasItems;
+        if (barLayout)
+        {
+            var tag = GridKit.Box(new Color("1f2434"), 14, 0, null, 14, 6);
+            tag.ShadowColor = new Color(0, 0, 0, 0.25f);
+            tag.ShadowSize = 8;
+            namePill.AddThemeStyleboxOverride("panel", tag);
+            nameLabel.AddThemeColorOverride("font_color", Colors.White);
+            nameLabel.AddThemeFontOverride("font", GridFont(700));
+        }
         root.AddChild(namePill);
         if (!presentationShown)
         {
@@ -209,16 +273,342 @@ public partial class ProfilesScreen
         };
         root.AddChild(surface);
         if (!preview)
+        {
             _gridSurface = surface;
+            // The library handles its own edges (EdgeReached): the engine never moves the focus out of it by itself.
+            var stay = new NodePath(".");
+            surface.FocusNeighborTop = surface.FocusNeighborBottom = surface.FocusNeighborLeft = surface.FocusNeighborRight = stay;
+            // D: grey frames round the icons, as on the handheld consoles.
+            GridTile.FrameColour = handheld ? new Color("c7ccd6") : Colors.White;
+        }
 
-        // Corner pills: the clock, and what is shown when it is not the whole library.
+        // ---- Chrome of each layout, as in the approved mock-ups (2026-12-20) ----
+        // A: profile and collection at the top left; music, videos, search and the clock at the top right; tabs above the
+        // library. B: one floating bar at the foot. C: a dark rail at the left. D: a dark status strip, round shortcuts
+        // and a zoom bar.
+        float chromeUnit = Mathf.Clamp(GetViewportRect().Size.Y / 1080f, 0.55f, 2.4f);
+        bool chromeShown = !preview && !editing;
         var clockPill = Pill("GridClockPill", dark);
         var clock = new Label { Name = "GridClock", MouseFilter = MouseFilterEnum.Ignore };
         clock.AddThemeFontOverride("font", font);
         clock.AddThemeColorOverride("font_color", ink);
         clockPill.AddChild(clock);
-        clockPill.Visible = !preview;
+        clockPill.Visible = !preview && layout == GridDistribution.Presentation;
         root.AddChild(clockPill);
+
+        int libraryCount = matching.Count;
+        string scopeName = openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name
+            : collection?.Name ?? (_gridTab < 3 && layout == GridDistribution.Presentation ? T("Todos los juegos", "All games") : T("Todos los juegos", "All games"));
+        var fillLight = dark ? new Color(1, 1, 1, 0.16f) : new Color(1, 1, 1, 0.92f);
+        var avatar = profile is null ? null : ProfileAvatarTexture(profile.Id, 96);
+        var profileButton = GridAvatarButton("GridProfileButton", avatar, T("Perfil y menú", "Profile and menu"),
+            layout == GridDistribution.Panel ? new Color(1, 1, 1, 0.9f) : fillLight, chromeUnit, handheld ? 34 : 52);
+        var collectionButton = GridPillButton("GridCollectionButton", "▤  " + Shorten(scopeName, 32) + "  ▾", T("Cambiar de colección", "Change collection"),
+            handheld ? new Color(1, 1, 1, 0) : fillLight, handheld ? Colors.White : ink, GridFont(700), chromeUnit, handheld ? 34 : 52);
+        if (handheld)
+            collectionButton.Text = Shorten(scopeName, 32) + $"  ·  {libraryCount}";
+        var musicButton = GridPillButton("GridMusicButton", "♪", T("Música", "Music"), fillLight, ink, GridFont(700), chromeUnit);
+        var videosButton = GridRoundIcon("GridVideosButton", "▶", T("Vídeos", "Videos"), fillLight, ink, GridFont(800), chromeUnit);
+        var searchButton = GridRoundIcon("GridSearchButton", "⌕", T("Buscar", "Search"), fillLight, ink, GridFont(800), chromeUnit);
+        var editButton = GridRoundIcon("GridEditButton", "✎", T("Editar", "Edit"), fillLight, ink, GridFont(800), chromeUnit);
+        void MusicLook()
+        {
+            if (!IsInstanceValid(musicButton))
+                return;
+            bool playing = _music.Active && _music.Track is not null;
+            musicButton.Text = playing ? "♪  " + Shorten(_music.Track!.Title + (_music.Track.Artist.Length > 0 ? " · " + _music.Track.Artist : ""), 30) + (_music.Playing ? "  ▮▮" : "") : "♪";
+            musicButton.CustomMinimumSize = new Vector2(playing ? 0 : 52 * chromeUnit, 52 * chromeUnit);
+            PaintGridButton(musicButton, playing ? new Color("ff5f7e") : fillLight, playing ? Colors.White : ink, 200, playing ? (int)(20 * chromeUnit) : 0);
+        }
+        MusicLook();
+        _music.Changed += MusicLook;
+        root.TreeExiting += () => _music.Changed -= MusicLook;
+
+        var shortcuts = new List<Button>();
+        Control shortcutHolder;
+        Control? topLeft = null;
+        Control? railClock = null;
+        PanelContainer? whiteStrip = null;
+        Label? stripName = null, stripCaption = null, sectionTitle = null, stripMusic = null;
+        TextureRect? stripIcon = null;
+        HBoxContainer? zoomBar = null;
+        ProgressBar? scrollBar = null;
+        HBoxContainer? tabsRow = null;
+        var statusStrip = new ColorRect { Name = "GridStatusStrip", Color = new Color("232838"), Visible = handheld && !preview, MouseFilter = MouseFilterEnum.Ignore };
+        switch (layout)
+        {
+            case GridDistribution.Full:
+            {
+                var bar = new HBoxContainer { Name = "GridShortcuts", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+                bar.AddThemeConstantOverride("separation", (int)(10 * chromeUnit));
+                Control Divider()
+                {
+                    var line = new ColorRect { Color = new Color(ink, 0.14f), CustomMinimumSize = new Vector2(2, 34) * chromeUnit, MouseFilter = MouseFilterEnum.Ignore,
+                        SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                    return line;
+                }
+                bar.AddChild(profileButton);
+                bar.AddChild(collectionButton);
+                bar.AddChild(Divider());
+                bar.AddChild(searchButton);
+                bar.AddChild(musicButton);
+                bar.AddChild(videosButton);
+                bar.AddChild(editButton);
+                bar.AddChild(Divider());
+                clockPill.RemoveChild(clock);
+                bar.AddChild(clock);
+                shortcuts.AddRange([profileButton, collectionButton, searchButton, musicButton, videosButton, editButton]);
+                var dock = new PanelContainer { Name = "GridDock", MouseFilter = MouseFilterEnum.Ignore };
+                dock.AddThemeStyleboxOverride("panel", GridKit.Box(dark ? new Color(0.1f, 0.12f, 0.18f, 0.9f) : new Color(1, 1, 1, 0.94f), 60, 0, null,
+                    (int)(14 * chromeUnit), 12));
+                dock.AddChild(bar);
+                shortcutHolder = dock;
+                break;
+            }
+            case GridDistribution.Panel:
+            {
+                var column = new VBoxContainer { Name = "GridShortcuts", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Begin };
+                column.AddThemeConstantOverride("separation", (int)(8 * chromeUnit));
+                profileButton.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+                column.AddChild(profileButton);
+                column.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10 * chromeUnit), MouseFilter = MouseFilterEnum.Ignore });
+                var home = GridRailButton("GridHomeButton", "⌂", T("Inicio", "Home"), GridFont(700), chromeUnit, active: true);
+                var rail = new[]
+                {
+                    home,
+                    GridRailButton("GridCollectionButton", "▤", T("Colecciones", "Collections"), GridFont(700), chromeUnit),
+                    GridRailButton("GridSearchButton", "⌕", T("Buscar", "Search"), GridFont(700), chromeUnit),
+                    GridRailButton("GridMusicButton", "♪", T("Música", "Music"), GridFont(700), chromeUnit),
+                    GridRailButton("GridVideosButton", "▶", T("Vídeos", "Videos"), GridFont(700), chromeUnit),
+                    GridRailButton("GridEditButton", "✎", T("Editar", "Edit"), GridFont(700), chromeUnit)
+                };
+                foreach (var button in rail)
+                    column.AddChild(button);
+                column.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+                clockPill.RemoveChild(clock);
+                clock.HorizontalAlignment = HorizontalAlignment.Center;
+                clock.AddThemeColorOverride("font_color", Colors.White);
+                column.AddChild(clock);
+                railClock = clock;
+                shortcuts.Add(profileButton);
+                shortcuts.AddRange(rail);
+                // The pill buttons made above are not used in this layout.
+                foreach (var unused in new Control[] { collectionButton, musicButton, videosButton, searchButton, editButton })
+                    unused.QueueFree();
+                var frame = new PanelContainer { Name = "GridRail", MouseFilter = MouseFilterEnum.Stop };
+                frame.AddThemeStyleboxOverride("panel", GridKit.Box(new Color("262a3d"), (int)(24 * chromeUnit), 0, null, (int)(8 * chromeUnit), 14));
+                frame.AddChild(column);
+                shortcutHolder = frame;
+                sectionTitle = new Label { Name = "GridSectionTitle", MouseFilter = MouseFilterEnum.Ignore,
+                    Text = Shorten(scopeName, 40) + $"   {libraryCount}" };
+                sectionTitle.AddThemeFontOverride("font", GridFont(800));
+                sectionTitle.AddThemeColorOverride("font_color", ink);
+                sectionTitle.Visible = !preview && hasItems;
+                root.AddChild(sectionTitle);
+                break;
+            }
+            case GridDistribution.Handheld:
+            {
+                var row = new HBoxContainer { Name = "GridShortcuts", Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+                row.AddThemeConstantOverride("separation", (int)(26 * chromeUnit));
+                (string Name, string Glyph, string Text, Color Tint)[] round =
+                [
+                    ("GridMusicButton", "♪", T("Música", "Music"), new Color("ef5d4f")), ("GridVideosButton", "▶", T("Vídeos", "Videos"), new Color("4f7cf0")),
+                    ("GridSearchButton", "⌕", T("Buscar", "Search"), new Color("2bb5a0")), ("GridCollectionButton", "▤", T("Colección", "Collection"), new Color("f0a028")),
+                    ("GridEditButton", "✎", T("Editar", "Edit"), new Color("8f6bf0")), ("GridMenuButton", "•••", T("Más", "More"), new Color("7c8496"))
+                ];
+                foreach (var item in round)
+                {
+                    var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+                    column.AddThemeConstantOverride("separation", (int)(4 * chromeUnit));
+                    var button = GridRoundIcon(item.Name, item.Glyph, item.Text, Colors.White, item.Tint, GridFont(800), chromeUnit, 56);
+                    var box = GridKit.Box(Colors.White, 200, 0, null, 0, 0);
+                    box.ShadowColor = new Color(0.1f, 0.14f, 0.3f, 0.22f);
+                    box.ShadowSize = (int)(6 * chromeUnit);
+                    box.ShadowOffset = new Vector2(0, 2);
+                    button.AddThemeStyleboxOverride("normal", box);
+                    button.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+                    column.AddChild(button);
+                    column.AddChild(GridShortcutCaption(item.Text, ink, GridFont(700), chromeUnit));
+                    row.AddChild(column);
+                    shortcuts.Add(button);
+                }
+                foreach (var unused in new Control[] { musicButton, videosButton, searchButton, editButton })
+                    unused.QueueFree();
+                shortcutHolder = row;
+
+                // The status strip: profile and collection at the left; the song and the clock at the right.
+                var stripRow = new HBoxContainer { Name = "GridStatusRow", MouseFilter = MouseFilterEnum.Ignore };
+                stripRow.AddThemeConstantOverride("separation", (int)(10 * chromeUnit));
+                stripRow.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+                statusStrip.AddChild(stripRow);
+                stripRow.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0) * chromeUnit, MouseFilter = MouseFilterEnum.Ignore });
+                profileButton.SizeFlagsVertical = collectionButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                stripRow.AddChild(profileButton);
+                collectionButton.FocusMode = FocusModeEnum.Click;
+                profileButton.FocusMode = FocusModeEnum.Click;
+                stripRow.AddChild(collectionButton);
+                stripRow.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+                stripMusic = new Label { Name = "GridStatusMusic", MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                stripMusic.AddThemeFontOverride("font", GridFont(700));
+                stripMusic.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.8f));
+                stripRow.AddChild(stripMusic);
+                clockPill.RemoveChild(clock);
+                clock.AddThemeColorOverride("font_color", Colors.White);
+                clock.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                stripRow.AddChild(clock);
+                stripRow.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0) * chromeUnit, MouseFilter = MouseFilterEnum.Ignore });
+                void StripMusic()
+                {
+                    if (IsInstanceValid(stripMusic))
+                        stripMusic.Text = _music.Active && _music.Track is { } track ? "♪  " + Shorten(track.Title + (track.Artist.Length > 0 ? " · " + track.Artist : ""), 40) + "   |" : "";
+                }
+                StripMusic();
+                _music.Changed += StripMusic;
+                root.TreeExiting += () => _music.Changed -= StripMusic;
+
+                // The white strip under the game: its icon, name and data, with Tráiler and Abrir at the right.
+                whiteStrip = new PanelContainer { Name = "GridHandheldStrip", MouseFilter = MouseFilterEnum.Ignore, Visible = !preview && hasItems };
+                whiteStrip.AddThemeStyleboxOverride("panel", GridKit.Box(new Color(1, 1, 1, 0.97f), 0, 0, null, (int)(22 * chromeUnit), 10));
+                var inside = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+                inside.AddThemeConstantOverride("separation", (int)(14 * chromeUnit));
+                whiteStrip.AddChild(inside);
+                stripIcon = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+                    CustomMinimumSize = new Vector2(54, 54) * chromeUnit, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                stripIcon.Material = GridTile.MaskFor(stripIcon.CustomMinimumSize, 10 * chromeUnit);
+                inside.AddChild(stripIcon);
+                var words = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
+                words.AddThemeConstantOverride("separation", 0);
+                inside.AddChild(words);
+                stripName = new Label { Name = "GridHandheldName", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+                stripName.AddThemeFontOverride("font", GridFont(800));
+                stripName.AddThemeColorOverride("font_color", GridKit.Ink);
+                words.AddChild(stripName);
+                stripCaption = new Label { Name = "GridHandheldCaption", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+                stripCaption.AddThemeFontOverride("font", GridFont(600));
+                stripCaption.AddThemeColorOverride("font_color", new Color("6b7489"));
+                words.AddChild(stripCaption);
+                actionsRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                actionsRow.AddThemeConstantOverride("separation", (int)(12 * chromeUnit));
+                inside.AddChild(actionsRow);
+                root.AddChild(whiteStrip);
+
+                // The zoom: − and + change the icon size (also LB and RB); the blue bar shows where the view is.
+                zoomBar = new HBoxContainer { Name = "GridZoomBar", MouseFilter = MouseFilterEnum.Ignore, Visible = chromeShown && hasItems };
+                zoomBar.AddThemeConstantOverride("separation", (int)(10 * chromeUnit));
+                foreach (var (name, glyph, step) in new[] { ("GridZoomOut", "−", -1), ("GridZoomIn", "＋", 1) })
+                {
+                    var zoom = GridRoundIcon(name, glyph, step < 0 ? T("Iconos más pequeños", "Smaller icons") : T("Iconos más grandes", "Larger icons"),
+                        Colors.White, GridKit.Ink, GridFont(800), chromeUnit, 40);
+                    zoom.FocusMode = FocusModeEnum.Click;
+                    int change = step;
+                    zoom.Pressed += () => _gridShoulders?.Invoke(change);
+                    zoomBar.AddChild(zoom);
+                }
+                scrollBar = new ProgressBar { Name = "GridScrollBar", MaxValue = 1, Step = 0.001, ShowPercentage = false, SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(0, 16 * chromeUnit), MouseFilter = MouseFilterEnum.Ignore };
+                scrollBar.AddThemeStyleboxOverride("background", GridKit.Box(new Color("e2e6ee"), 20, 0, null, 0));
+                scrollBar.AddThemeStyleboxOverride("fill", GridKit.Box(new Color("3d8bff"), 20, 0, null, 0));
+                zoomBar.AddChild(scrollBar);
+                root.AddChild(zoomBar);
+                break;
+            }
+            default:
+            {
+                var left = new HBoxContainer { Name = "GridTopLeft", MouseFilter = MouseFilterEnum.Ignore };
+                left.AddThemeConstantOverride("separation", (int)(10 * chromeUnit));
+                left.AddChild(profileButton);
+                left.AddChild(collectionButton);
+                topLeft = left;
+                root.AddChild(left);
+                var right = new HBoxContainer { Name = "GridShortcuts", MouseFilter = MouseFilterEnum.Ignore };
+                right.AddThemeConstantOverride("separation", (int)(10 * chromeUnit));
+                right.AddChild(musicButton);
+                right.AddChild(videosButton);
+                right.AddChild(searchButton);
+                editButton.QueueFree();
+                shortcuts.AddRange([profileButton, collectionButton, musicButton, videosButton, searchButton]);
+                shortcutHolder = right;
+                // The tabs: Recientes, Favoritos, Pendientes and Todos; LB and RB change them.
+                if (!preview && openFolder is null && collection is null)
+                {
+                    tabsRow = new HBoxContainer { Name = "GridTabs", MouseFilter = MouseFilterEnum.Ignore };
+                    tabsRow.AddThemeConstantOverride("separation", (int)(22 * chromeUnit));
+                    string[] tabNames = [T("Recientes", "Recent"), T("Favoritos", "Favourites"), T("Pendientes", "Backlog"), T("Todos", "All")];
+                    for (int index = 0; index < tabNames.Length; index++)
+                    {
+                        int at = index;
+                        bool on = index == _gridTab;
+                        var tabButton = new Button { Name = $"GridTab{index}", Text = tabNames[index], FocusMode = FocusModeEnum.None, Flat = true };
+                        var line = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0), BorderColor = on ? GridKit.Accent : new Color(0, 0, 0, 0), BorderWidthBottom = (int)Mathf.Max(2, 3 * chromeUnit),
+                            ContentMarginBottom = 4 * chromeUnit, ContentMarginTop = 2 };
+                        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
+                            tabButton.AddThemeStyleboxOverride(state, line);
+                        foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
+                            tabButton.AddThemeColorOverride(colour, on ? ink : inkSoft);
+                        tabButton.AddThemeFontOverride("font", GridFont(on ? 800 : 600));
+                        tabButton.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(13, 20 * chromeUnit));
+                        tabButton.Pressed += () => _gridShoulders?.Invoke(at - _gridTab);
+                        tabsRow.AddChild(tabButton);
+                    }
+                    root.AddChild(tabsRow);
+                }
+                break;
+            }
+        }
+        shortcutHolder.Visible = chromeShown;
+        if (topLeft is not null)
+            topLeft.Visible = chromeShown;
+        root.AddChild(shortcutHolder);
+        root.AddChild(statusStrip);
+
+        // LB and RB: the tabs in A, the icon size in D.
+        _gridShoulders = null;
+        _gridShouldersLabel = "";
+        if (!preview && profile is not null && layout == GridDistribution.Presentation && tabsRow is not null)
+        {
+            _gridShouldersLabel = T("Pestañas", "Tabs");
+            _gridShoulders = step =>
+            {
+                int next = Math.Clamp(_gridTab + step, 0, 3);
+                if (next == _gridTab)
+                    return;
+                _gridTab = next;
+                sounds.Play(GridSounds.Cue.Page);
+                ShowGrid(profile);
+            };
+        }
+        else if (!preview && profile is not null && handheld)
+        {
+            _gridShouldersLabel = T("Zoom", "Zoom");
+            _gridShoulders = step =>
+            {
+                var sizes = GridTileSizes.Ordered;
+                var current = _database.Collections.GetGridPreferences(profile.Id);
+                int at = Math.Clamp(Array.IndexOf(sizes, current.TileSize) + step, 0, sizes.Length - 1);
+                if (sizes[at] == current.TileSize)
+                    return;
+                _database.Collections.SaveGridPreferences(profile.Id, current with { TileSize = sizes[at] });
+                sounds.Play(GridSounds.Cue.Page);
+                long keep = _gridSurface?.SelectedSlot is int slot ? _gridSurface.GameAt(slot) ?? 0 : 0;
+                ShowGrid(profile, -1, keep);
+            };
+        }
+        if (_gridShoulders is not null)
+        {
+            var keys = new GridShoulderKeys { Name = "GridShoulderKeys", MouseFilter = MouseFilterEnum.Ignore,
+                Enabled = () => _windowLayer.Count == 0 && _menu is null && !_gridEditing, Step = step => _gridShoulders?.Invoke(step) };
+            root.AddChild(keys);
+        }
+        // D: soft diagonal stripes over the background, as in the handheld console menus.
+        if (handheld && !preview)
+        {
+            var stripes = new GridStripes { Name = "GridStripes", Ink = ink, MouseFilter = MouseFilterEnum.Ignore };
+            root.AddChild(stripes);
+            root.MoveChild(stripes, backdrop.GetIndex() + 1);
+        }
+
+        // The scope label (read by the tests and screen readers); the collection button shows it.
         var scopePill = Pill("GridScopePill", dark);
         var scope = new Label
         {
@@ -229,7 +619,7 @@ public partial class ProfilesScreen
         scope.AddThemeFontOverride("font", GridFont(600));
         scope.AddThemeColorOverride("font_color", ink);
         scopePill.AddChild(scope);
-        scopePill.Visible = !preview && (filtered || openFolder is not null);
+        scopePill.Visible = false;
         root.AddChild(scopePill);
         var editPill = Pill("GridEditPill", dark: false, accent: true);
         var editHint = new Label
@@ -251,6 +641,7 @@ public partial class ProfilesScreen
             Text = openFolder is not null ? T("La carpeta no tiene juegos. Atrás vuelve a la cuadrícula.", "The folder has no games. Back returns to the grid.")
                 : filtered ? T("La colección no tiene juegos. Cámbiala o añade juegos desde el menú universal → Editar interfaz → Carpetas y colecciones.",
                 "The collection has no games. Change it or add games from the universal menu → Edit interface → Folders and collections.")
+                : tabbed ? T("No hay juegos en esta pestaña. LB y RB cambian de pestaña.", "No games in this tab. LB and RB change tabs.")
                 : T("Importa juegos desde el menú universal → Biblioteca.", "Import games from the universal menu → Library.")
         };
         empty.AddThemeFontOverride("font", font);
@@ -278,83 +669,243 @@ public partial class ProfilesScreen
             float hints = preview ? 8 : Mathf.Min(Mathf.Max(52, 58 * unit * Mathf.Min(textScale, 1.4f)), size.Y * 0.12f);
             float margin = Mathf.Max(24, size.X * 0.035f);
             backdrop.Size = size;
-            surface.IconScale = unit;
-            clock.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text, 24 * unit));
+            foreach (var child in root.GetChildren())
+                if (child is GridStripes stripes)
+                    stripes.Size = size;
+            surface.IconScale = unit * (handheld ? 0.66f : 1);
+            clock.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text, (layout == GridDistribution.Presentation ? 24 : 20) * unit));
+            clockPill.Size = Vector2.Zero;
             clockPill.Size = clockPill.GetCombinedMinimumSize();
-            clockPill.Position = new Vector2(size.X - clockPill.Size.X - margin * 0.6f, 22 * unit);
-            float top;
+            float inset = 0, strip = 0, top, bottom = hints;
+            bool chrome = shortcutHolder.Visible;
+
+            // The bars around the library.
+            if (panelLayout && !preview)
+            {
+                shortcutHolder.Visible = true;
+                shortcutHolder.Size = Vector2.Zero;
+                float railWidth = shortcutHolder.GetCombinedMinimumSize().X;
+                shortcutHolder.Position = new Vector2(14 * unit, 14 * unit);
+                shortcutHolder.Size = new Vector2(railWidth, size.Y - 28 * unit);
+                inset = railWidth + 28 * unit;
+            }
+            if (handheld && !preview)
+            {
+                strip = 50 * unit;
+                statusStrip.Position = Vector2.Zero;
+                statusStrip.Size = new Vector2(size.X, strip);
+                clock.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 19 * unit));
+                if (stripMusic is not null)
+                    stripMusic.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.85f, 17 * unit));
+                collectionButton.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.85f, 17 * unit));
+            }
+            if (layout == GridDistribution.Presentation)
+            {
+                clockPill.Position = new Vector2(size.X - clockPill.Size.X - margin * 0.6f, 22 * unit);
+                shortcutHolder.Size = Vector2.Zero;
+                shortcutHolder.Size = shortcutHolder.GetCombinedMinimumSize();
+                shortcutHolder.Position = new Vector2(clockPill.Position.X - shortcutHolder.Size.X - 12 * unit,
+                    clockPill.Position.Y + (clockPill.Size.Y - shortcutHolder.Size.Y) / 2);
+                if (topLeft is not null)
+                {
+                    topLeft.Size = Vector2.Zero;
+                    topLeft.Size = topLeft.GetCombinedMinimumSize();
+                    topLeft.Position = new Vector2(margin * 0.6f, clockPill.Position.Y + (clockPill.Size.Y - topLeft.Size.Y) / 2);
+                }
+            }
+            if (barLayout && chrome)
+            {
+                shortcutHolder.Size = Vector2.Zero;
+                shortcutHolder.Size = shortcutHolder.GetCombinedMinimumSize();
+                shortcutHolder.Position = new Vector2((size.X - shortcutHolder.Size.X) / 2, size.Y - hints - shortcutHolder.Size.Y - 6 * unit);
+                bottom = hints + shortcutHolder.Size.Y + 14 * unit;
+            }
+            if (handheld && zoomBar is not null && zoomBar.Visible)
+            {
+                zoomBar.Size = new Vector2(size.X - 2 * margin, zoomBar.GetCombinedMinimumSize().Y);
+                zoomBar.Position = new Vector2(margin, size.Y - hints - zoomBar.Size.Y - 4 * unit);
+                bottom = hints + zoomBar.Size.Y + 12 * unit;
+            }
+            float span = size.X - inset;
+
             if (presentationShown && hasItems)
             {
                 float height = Mathf.Round(size.Y * appearance.PresentationHeight / 100f);
-                hero.Position = Vector2.Zero;
-                hero.Size = new Vector2(size.X, height + 40 * unit);
-                top = height - 8 * unit;
                 int gap = Math.Max(4, (int)(10 * unit));
-                metadataRow.AddThemeConstantOverride("separation", gap);
+                metadataRow.AddThemeConstantOverride("separation", (int)(14 * unit));
+                actionsRow.AddThemeConstantOverride("separation", gap);
                 chips.AddThemeConstantOverride("separation", gap);
+                foreach (var button in new[] { playButton, trailerButton, moreButton })
+                    button.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
+                // In a short window the actions share the data's line, so the presentation keeps room for the case.
+                if (!handheld)
+                {
+                    Node home = height < 380 ? chips : metadataRow;
+                    if (actionsRow.GetParent() != home)
+                    {
+                        actionsRow.GetParent()?.RemoveChild(actionsRow);
+                        home.AddChild(actionsRow);
+                    }
+                }
                 var labels = chips.GetChildren().OfType<Label>().ToArray();
-                chips.Visible = labels.Length > 0;
-                int chipFont = (int)Mathf.Max(text * 0.9f, 20 * unit);
+                chips.Visible = (labels.Length > 0 || actionsRow.GetParent() == chips) && !handheld;
+                int chipFont = (int)Mathf.Max(text * 0.85f, 18 * unit);
                 var widths = new float[labels.Length];
-                float available = size.X - 2 * margin - gap * Math.Max(0, labels.Length - 1);
-                if (trailerButton.Visible)
-                    available -= trailerButton.GetCombinedMinimumSize().X + gap;
+                float available = span - 2 * margin - gap * Math.Max(0, labels.Length - 1) - (panelLayout ? span * 0.3f : 0);
                 for (int index = 0; index < labels.Length; index++)
                 {
                     var chip = labels[index];
                     chip.AddThemeFontSizeOverride("font_size", chipFont);
                     var padding = (StyleBoxFlat)chip.GetThemeStylebox("normal");
-                    padding.ContentMarginLeft = padding.ContentMarginRight = Mathf.Clamp(size.X / 100f, 4, 16 * unit);
+                    padding.ContentMarginLeft = padding.ContentMarginRight = panelLayout ? 0 : Mathf.Clamp(size.X / 100f, 4, 14 * unit);
                     available -= padding.GetMinimumSize().X;
                     widths[index] = Mathf.Ceil(chip.GetThemeFont("font").GetStringSize(chip.Text, fontSize: chipFont).X);
                 }
                 float fit = Mathf.Clamp(available / Math.Max(1, widths.Sum()), 0, 1);
                 for (int index = 0; index < labels.Length; index++)
                     labels[index].CustomMinimumSize = new Vector2(Mathf.Floor(widths[index] * fit) + labels[index].GetThemeStylebox("normal").GetMinimumSize().X, 0);
-                metadataRow.Size = metadataRow.GetCombinedMinimumSize();
-                metadataRow.Position = new Vector2(margin, top - metadataRow.Size.Y - 10 * unit);
+                title.AddThemeFontSizeOverride("font_size", (int)Mathf.Clamp(Mathf.Max(text * 1.6f, 56 * unit), 18, 140));
 
-                // Anchor the logo and title to the same lower edge as the metadata.
-                float width = Mathf.Min(size.X * 0.46f, 980 * unit);
-                float headingHeight = Mathf.Min(Mathf.Clamp(height * 0.42f, 40, 320 * unit), Mathf.Max(1, metadataRow.Position.Y - 28 * unit));
-                details.Size = new Vector2(width, headingHeight);
-                details.Position = new Vector2(margin, metadataRow.Position.Y - headingHeight - 10 * unit);
+                if (panelLayout)
+                {
+                    // C: the game in a card of its own beside the rail.
+                    hero.Position = new Vector2(inset, 14 * unit);
+                    hero.Size = new Vector2(span - 14 * unit, height - 14 * unit);
+                    hero.Material = GridTile.MaskFor(hero.Size, 26 * unit);
+                    metadataRow.Size = Vector2.Zero;
+                    metadataRow.Size = metadataRow.GetCombinedMinimumSize();
+                    float pad = 44 * unit;
+                    metadataRow.Position = new Vector2(pad, hero.Size.Y - metadataRow.Size.Y - pad * 0.8f);
+                    float width = Mathf.Min(hero.Size.X * 0.5f, 900 * unit);
+                    float headingHeight = Mathf.Max(1, Mathf.Min(hero.Size.Y * 0.38f, metadataRow.Position.Y - pad * 0.6f));
+                    details.Size = new Vector2(width, headingHeight);
+                    details.Position = new Vector2(pad, metadataRow.Position.Y - headingHeight - 8 * unit);
+                    if (caseView is not null)
+                    {
+                        float side = Mathf.Max(1, Mathf.Min(hero.Size.Y - 2 * pad * 0.6f, hero.Size.X * 0.3f));
+                        caseView.Position = new Vector2(hero.Size.X - side - pad, (hero.Size.Y - side) / 2);
+                        caseView.Size = new Vector2(side, side);
+                    }
+                    float sectionY = hero.Position.Y + hero.Size.Y + 18 * unit;
+                    if (sectionTitle is not null)
+                    {
+                        sectionTitle.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text, 24 * unit));
+                        sectionTitle.Size = Vector2.Zero;
+                        sectionTitle.Position = new Vector2(inset + 18 * unit, sectionY);
+                        sectionY += sectionTitle.GetCombinedMinimumSize().Y;
+                    }
+                    top = sectionY;
+                }
+                else if (handheld)
+                {
+                    // D: the game's picture as a band under the status strip, the logo in the middle; a white strip below.
+                    float band = Mathf.Round(height * 0.62f);
+                    hero.Position = new Vector2(0, strip);
+                    hero.Size = new Vector2(size.X, band);
+                    hero.Material = null;
+                    float width = Mathf.Min(size.X * 0.42f, 860 * unit);
+                    float headingHeight = band * 0.62f;
+                    details.Size = new Vector2(width, headingHeight);
+                    details.Position = new Vector2((size.X - width) / 2, (band - headingHeight) / 2);
+                    title.HorizontalAlignment = HorizontalAlignment.Center;
+                    title.VerticalAlignment = VerticalAlignment.Center;
+                    if (caseView is not null)
+                    {
+                        float side = band * 0.86f;
+                        caseView.Position = new Vector2(size.X - side - margin, (band - side) / 2);
+                        caseView.Size = new Vector2(side, side);
+                    }
+                    metadataRow.Visible = false;
+                    float y = strip + band;
+                    if (whiteStrip is not null)
+                    {
+                        stripName?.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 1.05f, 24 * unit));
+                        stripCaption?.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.8f, 16 * unit));
+                        whiteStrip.Size = Vector2.Zero;
+                        whiteStrip.Size = new Vector2(size.X, whiteStrip.GetCombinedMinimumSize().Y);
+                        whiteStrip.Position = new Vector2(0, y);
+                        y += whiteStrip.Size.Y;
+                    }
+                    top = y;
+                }
+                else
+                {
+                    // A: the picture bleeds behind everything; data and actions at the lower left, the tabs at its foot.
+                    hero.Position = Vector2.Zero;
+                    hero.Size = new Vector2(size.X, height + 40 * unit);
+                    hero.Material = null;
+                    top = height - 8 * unit;
+                    float tabsHeight = 0;
+                    if (tabsRow is not null)
+                    {
+                        tabsRow.Size = Vector2.Zero;
+                        tabsRow.Size = tabsRow.GetCombinedMinimumSize();
+                        tabsHeight = tabsRow.Size.Y + 6 * unit;
+                        tabsRow.Position = new Vector2(margin, top - tabsHeight + 4 * unit);
+                    }
+                    metadataRow.Size = Vector2.Zero;
+                    metadataRow.Size = metadataRow.GetCombinedMinimumSize();
+                    metadataRow.Position = new Vector2(margin, top - tabsHeight - metadataRow.Size.Y - 12 * unit);
+                    float width = Mathf.Min(size.X * 0.46f, 980 * unit);
+                    float headingHeight = Mathf.Min(Mathf.Clamp(height * 0.36f, 40, 300 * unit), Mathf.Max(1, metadataRow.Position.Y - 28 * unit));
+                    details.Size = new Vector2(width, headingHeight);
+                    details.Position = new Vector2(margin, metadataRow.Position.Y - headingHeight - 10 * unit);
+                    if (caseView is not null)
+                    {
+                        float y = clockPill.Position.Y + clockPill.Size.Y + 6 * unit;
+                        float side = Mathf.Max(1, Mathf.Min(metadataRow.Position.Y - y - 6 * unit, Mathf.Min(size.X * 0.3f, 370 * unit)));
+                        float center = clockPill.Position.X + clockPill.Size.X / 2;
+                        caseView.Position = new Vector2(Mathf.Min(center - side / 2, size.X - margin * 0.6f - side), y);
+                        caseView.Size = new Vector2(side, side);
+                    }
+                }
                 title.Size = details.Size;
-                title.AddThemeFontSizeOverride("font_size", (int)Mathf.Clamp(Mathf.Max(text * 1.6f, 44 * unit), 18, 120));
                 if (logo.Texture is { } texture)
                 {
                     float aspect = (float)texture.GetWidth() / Math.Max(1, texture.GetHeight());
-                    float logoWidth = Mathf.Min(width, headingHeight * aspect);
+                    float logoWidth = Mathf.Min(details.Size.X, details.Size.Y * aspect);
                     float logoHeight = logoWidth / aspect;
                     logo.Size = new Vector2(logoWidth, logoHeight);
-                    logo.Position = new Vector2(0, headingHeight - logoHeight);
-                }
-                if (caseView is not null)
-                {
-                    float y = clockPill.Position.Y + clockPill.Size.Y + 6 * unit;
-                    float side = Mathf.Max(1, Mathf.Min(metadataRow.Position.Y - y - 6 * unit, Mathf.Min(size.X * 0.34f, 370 * unit)));
-                    float center = clockPill.Position.X + clockPill.Size.X / 2;
-                    caseView.Position = new Vector2(Mathf.Min(center - side / 2, size.X - margin * 0.6f - side), y);
-                    caseView.Size = new Vector2(side, side);
+                    logo.Position = handheld ? (details.Size - logo.Size) / 2 : new Vector2(0, details.Size.Y - logoHeight);
                 }
             }
             else
             {
-                nameLabel.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 1.15f, 30 * unit));
+                // B (and an empty library): the name travels with the selected game; the grid takes the window.
+                nameLabel.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.8f, 18 * unit));
                 namePill.Size = Vector2.Zero;
-                float pillWidth = Mathf.Min(size.X * 0.5f, Mathf.Max(namePill.GetCombinedMinimumSize().X, 420 * unit));
-                namePill.CustomMinimumSize = new Vector2(pillWidth, 0);
+                namePill.CustomMinimumSize = Vector2.Zero;
+                int nameSize = (int)Mathf.Max(text * 0.8f, 18 * unit);
+                float measured = nameLabel.GetThemeFont("font").GetStringSize(nameLabel.Text, HorizontalAlignment.Left, -1, nameSize).X;
+                namePill.CustomMinimumSize = new Vector2(Mathf.Min(size.X * 0.42f, measured + namePill.GetCombinedMinimumSize().X + 8 * unit), 0);
                 namePill.Size = namePill.GetCombinedMinimumSize();
                 namePill.Position = new Vector2((size.X - namePill.Size.X) / 2, 22 * unit);
-                top = hasItems ? namePill.Position.Y + namePill.Size.Y + 6 * unit : 20 * unit;
+                top = strip + (barLayout ? 36 * unit : 20 * unit + clockPill.Size.Y + 8 * unit);
+                if (panelLayout)
+                    top = 20 * unit;
             }
-            top = Mathf.Min(top, size.Y * 0.7f);
-            surface.Position = new Vector2(0, top);
-            surface.Size = new Vector2(size.X, Mathf.Max(size.Y - top - hints, size.Y * 0.2f));
+            if (handheld && chrome && hasItems)
+            {
+                shortcutHolder.Size = Vector2.Zero;
+                shortcutHolder.Size = new Vector2(size.X, shortcutHolder.GetCombinedMinimumSize().Y);
+                shortcutHolder.Position = new Vector2(0, top + 14 * unit);
+                top = shortcutHolder.Position.Y + shortcutHolder.Size.Y + 4 * unit;
+            }
+            top = Mathf.Min(top, size.Y * 0.72f);
+            surface.Position = new Vector2(inset, top);
+            surface.Size = new Vector2(span, Mathf.Max(size.Y - top - bottom, size.Y * 0.2f));
+            // B: the name below the selected game, dark like a tooltip.
+            if (!presentationShown && surface.SelectedScreenRect() is { } picked && namePill.Visible)
+            {
+                if (namePill.GetIndex() < surface.GetIndex())
+                    root.MoveChild(namePill, root.GetChildCount() - 1);
+                var local = picked.Position - root.GetGlobalRect().Position;
+                float y = local.Y + picked.Size.Y + 6 * unit;
+                if (y + namePill.Size.Y > size.Y - bottom)
+                    y = local.Y - namePill.Size.Y - 6 * unit;
+                namePill.Position = new Vector2(Mathf.Clamp(local.X + (picked.Size.X - namePill.Size.X) / 2, margin * 0.4f, size.X - namePill.Size.X - margin * 0.4f), y);
+            }
             scope.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
-            scopePill.Size = Vector2.Zero;
-            scopePill.Size = scopePill.GetCombinedMinimumSize();
-            scopePill.Position = new Vector2(margin * 0.6f, 22 * unit);
             editHint.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
             editPill.CustomMinimumSize = new Vector2(Mathf.Min(size.X * 0.62f, 1200 * unit), 0);
             editPill.Size = Vector2.Zero;
@@ -367,7 +918,7 @@ public partial class ProfilesScreen
             statusPill.CustomMinimumSize = Vector2.Zero;
             statusPill.Size = Vector2.Zero;
             statusPill.Size = statusPill.GetCombinedMinimumSize();
-            statusPill.Position = new Vector2(margin * 0.6f, size.Y - hints - statusPill.Size.Y - 4 * unit);
+            statusPill.Position = new Vector2(margin * 0.6f + inset, size.Y - bottom - statusPill.Size.Y - 4 * unit);
         }
         root.Resized += Arrange;
         launchStatus.Draw += () =>
@@ -454,6 +1005,37 @@ public partial class ProfilesScreen
             title.Visible = texture is null;
         }
 
+        // D: the white strip names the selected game with its icon and its data in one line.
+        void SyncStrip()
+        {
+            if (stripName is null || stripCaption is null || stripIcon is null || !IsInstanceValid(stripName))
+                return;
+            stripName.Text = pending?.Title ?? title.Text;
+            stripCaption.Text = string.Join("  ·  ", chips.GetChildren().OfType<Label>().Select(label => label.Text));
+            if (pending is { } named && profile is not null && !samples && stripIcon.GetMeta("game", 0L).AsInt64() != named.Id)
+            {
+                var icon = stripIcon;
+                icon.SetMeta("game", named.Id);
+                icon.Texture = null;
+                RequestGameArt(profile, named.Id, [ResourceKind.Icon, ResourceKind.FrontCover, ResourceKind.Card], 160, (texture, _) =>
+                {
+                    if (IsInstanceValid(icon) && icon.GetMeta("game", 0L).AsInt64() == named.Id)
+                        icon.Texture = texture;
+                });
+            }
+        }
+        if (scrollBar is not null)
+        {
+            void Scrolled()
+            {
+                if (IsInstanceValid(scrollBar) && IsInstanceValid(surface))
+                    scrollBar.Value = Mathf.Max(0.04f, surface.ScrollProgress);
+
+            }
+            GetTree().ProcessFrame += Scrolled;
+            root.TreeExiting += () => GetTree().ProcessFrame -= Scrolled;
+        }
+
         void ShowSelection(int slot)
         {
             lastSlot = slot;
@@ -461,7 +1043,7 @@ public partial class ProfilesScreen
             pending = null;
             pendingFolder = null;
             bool widgetSelected = false;
-            chips.GetChildren().ToList().ForEach(child =>
+            chips.GetChildren().OfType<Label>().ToList().ForEach(child =>
             {
                 chips.RemoveChild(child);
                 child.QueueFree();
@@ -494,8 +1076,16 @@ public partial class ProfilesScreen
                 ShowPresentationLogo(null);
                 ChangeCaseSelection();
             }
+            SyncStrip();
+            Callable.From(SyncStrip).CallDeferred();
             // Screen readers name the selected cell.
             surface.AccessibilityName = caption.Text.Length > 0 ? $"{title.Text}, {caption.Text}" : title.Text;
+            bool actions = presentationShown && pending is not null && !samples && !editing;
+            if (playButton.Visible != actions || moreButton.Visible != actions)
+            {
+                playButton.Visible = moreButton.Visible = actions;
+                Callable.From(Arrange).CallDeferred();
+            }
             if (presentationShown)
             {
                 title.Visible = !widgetSelected && !logo.Visible;
@@ -506,6 +1096,9 @@ public partial class ProfilesScreen
             }
             else
             {
+                // B: the tag below the game names its platform too.
+                if (pending is { } named && caption.Text.Length > 0)
+                    title.Text = $"{named.Title} · {caption.Text}";
                 namePill.Visible = hasItems && !widgetSelected;
                 Callable.From(Arrange).CallDeferred();
             }
@@ -528,14 +1121,20 @@ public partial class ProfilesScreen
         {
             var chip = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
                 VerticalAlignment = VerticalAlignment.Center };
-            var box = new StyleBoxFlat { BgColor = dark ? new Color(1, 1, 1, 0.14f) : new Color(1, 1, 1, 0.82f), ShadowColor = new Color(0, 0, 0, 0.06f), ShadowSize = 4 };
+            var box = new StyleBoxFlat { BgColor = panelLayout ? new Color(0, 0, 0, 0) : dark ? new Color(1, 1, 1, 0.14f) : new Color(1, 1, 1, 0.82f),
+                ShadowColor = new Color(0, 0, 0, panelLayout ? 0 : 0.06f), ShadowSize = panelLayout ? 0 : 4 };
             box.SetCornerRadiusAll(40);
             box.ContentMarginLeft = box.ContentMarginRight = 16;
             box.ContentMarginTop = box.ContentMarginBottom = 4;
             chip.AddThemeStyleboxOverride("normal", box);
-            chip.AddThemeColorOverride("font_color", ink);
-            chip.AddThemeFontOverride("font", GridFont(600));
+            chip.AddThemeColorOverride("font_color", panelLayout ? new Color(1, 1, 1, 0.85f) : ink);
+            chip.AddThemeFontOverride("font", GridFont(panelLayout ? 700 : 600));
+            if (panelLayout && chips.GetChildCount() > 0)
+                chip.Text = "·  " + chip.Text;
             chips.AddChild(chip);
+            if (actionsRow.GetParent() == chips)
+                chips.MoveChild(actionsRow, chips.GetChildCount() - 1);
+            SyncStrip();
             Callable.From(Arrange).CallDeferred();
         }
 
@@ -647,7 +1246,7 @@ public partial class ProfilesScreen
                     ShowPresentationLogo(null);
                     ChangeCaseSelection();
                 }
-                chips.GetChildren().ToList().ForEach(child =>
+                chips.GetChildren().OfType<Label>().ToList().ForEach(child =>
                 {
                     chips.RemoveChild(child);
                     child.QueueFree();
@@ -759,22 +1358,123 @@ public partial class ProfilesScreen
                     () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)));
             }
             trailerButton.Pressed += () => GridVideos(trailerButton);
-            trailerButton.FocusNeighborBottom = trailerButton.GetPathTo(surface);
-            trailerButton.FocusNeighborTop = trailerButton.FocusNeighborLeft = trailerButton.FocusNeighborRight = new NodePath(".");
-            trailerButton.GuiInput += input =>
+            playButton.Pressed += () =>
             {
-                if (input.IsActionPressed("ui_down") || input.IsActionPressed("ui_cancel"))
+                if (byId.TryGetValue(SelectedGame(), out var chosen))
+                    LaunchFromGrid(chosen);
+            };
+            moreButton.Pressed += () =>
+            {
+                if (FrontInterface() is { } context && byId.TryGetValue(SelectedGame(), out var chosen))
+                    ShowGameOptions(context, chosen, moreButton);
+            };
+            // The game's actions: left and right between them, down or Back to the library (2026-12-20).
+            Button[] actionButtons = handheld ? [trailerButton, playButton] : [playButton, trailerButton, moreButton];
+            Control? FirstAction() => actionButtons.FirstOrDefault(button => button.IsVisibleInTree()) is { } first
+                ? handheld && playButton.IsVisibleInTree() ? playButton : first : null;
+            void BackToLibrary(Control from, InputEvent input, bool down)
+            {
+                // With an empty library there is nothing to go back to: Back does what it does elsewhere.
+                if (!surface.IsVisibleInTree() || surface.FocusMode == FocusModeEnum.None || !hasItems)
+                    return;
+                if ((down && input.IsActionPressed("ui_down")) || input.IsActionPressed("ui_cancel") || GridJumpPressed(input))
                 {
-                    trailerButton.AcceptEvent();
+                    from.AcceptEvent();
+                    sounds.Play(GridSounds.Cue.Back);
                     surface.GrabFocus();
                 }
-            };
+            }
+            foreach (var button in actionButtons)
+            {
+                var self = button;
+                self.GuiInput += input => BackToLibrary(self, input, down: !handheld);
+                self.FocusEntered += () =>
+                {
+                    LinkGridButtons(actionButtons, surface, vertical: false, GridSurface.Side.Down);
+                    // A: up from the actions reaches the top bar.
+                    if (layout == GridDistribution.Presentation && shortcuts.Count > 2 && shortcuts[2].IsVisibleInTree())
+                        foreach (var action in actionButtons)
+                            action.FocusNeighborTop = action.GetPathTo(shortcuts[2]);
+                };
+                if (handheld)
+                    self.FocusNeighborBottom = self.GetPathTo(shortcuts[0]);
+            }
+            // The shortcuts: what each one opens. In D the profile and the collection sit in the status strip.
+            foreach (var button in handheld ? [.. shortcuts, profileButton, collectionButton] : shortcuts)
+            {
+                var self = button;
+                self.Pressed += () =>
+                {
+                    sounds.Play(GridSounds.Cue.Open);
+                    switch (self.Name.ToString())
+                    {
+                        case "GridMusicButton": ShowGridMusicPlayer(profile!, self); break;
+                        case "GridVideosButton": ShowGridCinema(profile!, byId.GetValueOrDefault(SelectedGame()), self, () => ShowGrid(profile!, -1, SelectedGame()), LaunchFromGrid); break;
+                        case "GridSearchButton": ShowGlobalSearch(profile!, self, LauncherInterface.Grid); break;
+                        case "GridCollectionButton": ShowGridCollection(profile!, self, () => ShowGrid(profile!)); break;
+                        case "GridEditButton": EditInterface(self); break;
+                        case "GridHomeButton": surface.GrabFocus(); break;
+                        default: ShowUniversalMenu(profile!, self); break;
+                    }
+                };
+                self.GuiInput += input => BackToLibrary(self, input, down: false);
+            }
+            var libraryAt = layout switch { GridDistribution.Full => GridSurface.Side.Up, GridDistribution.Panel => GridSurface.Side.Right, _ => GridSurface.Side.Down };
+            if (shortcuts.Count > 0)
+                Callable.From(() =>
+                {
+                    if (!IsInstanceValid(surface))
+                        return;
+                    LinkGridButtons(shortcuts, surface, panelLayout, libraryAt);
+                    if (handheld)
+                        foreach (var button in shortcuts)
+                            button.FocusNeighborTop = button.GetPathTo(playButton);
+                    if (layout == GridDistribution.Presentation)
+                        foreach (var button in shortcuts)
+                            if (FirstAction() is { } action)
+                                button.FocusNeighborBottom = button.GetPathTo(action);
+                }).CallDeferred();
             surface.EdgeReached += side =>
             {
-                if (side == GridSurface.Side.Up && trailerButton.IsVisibleInTree() && !surface.Editing && !surface.FolderExpanded)
+                if (surface.Editing || surface.FolderExpanded)
+                    return;
+                Control? next = (layout, side) switch
+                {
+                    (GridDistribution.Full, GridSurface.Side.Down) => shortcuts.FirstOrDefault(),
+                    (GridDistribution.Panel, GridSurface.Side.Left) => shortcuts.ElementAtOrDefault(1),
+                    (GridDistribution.Handheld, GridSurface.Side.Up) => shortcuts.FirstOrDefault(),
+                    (_, GridSurface.Side.Up) when presentationShown => FirstAction(),
+                    _ => null
+                };
+                if (next is not null && next.IsVisibleInTree())
                 {
                     sounds.Play(GridSounds.Cue.Move);
-                    trailerButton.GrabFocus();
+                    next.GrabFocus();
+                }
+            };
+            // L3 (or F6) jumps out of the library: to the game's actions in A, the bar in B, the rail in C and the round
+            // buttons in D; L3 or Back there returns to the same game.
+            void Jump()
+            {
+                Control? next = layout switch
+                {
+                    GridDistribution.Presentation => FirstAction(),
+                    GridDistribution.Panel => shortcuts.ElementAtOrDefault(1),
+                    _ => shortcuts.FirstOrDefault()
+                };
+                if (next is null || !next.IsVisibleInTree())
+                    return;
+                sounds.Play(GridSounds.Cue.Move);
+                next.GrabFocus();
+            }
+            _gridJump = editing ? null : Jump;
+            _gridJumpLabel = GridJumpLabel(layout);
+            surface.GuiInput += input =>
+            {
+                if (_gridJump is not null && !surface.Editing && GridJumpPressed(input))
+                {
+                    surface.AcceptEvent();
+                    Jump();
                 }
             };
             // On a light background the control hints turn dark, so they stay readable over the Grid.
@@ -825,8 +1525,15 @@ public partial class ProfilesScreen
             }
             surface.Activated += slot =>
             {
-                if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game))
-                    LaunchFromGrid(game);
+                // A: the first confirmation on a game goes to Jugar, the second plays it (2026-12-20).
+                if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game) && layout == GridDistribution.Presentation
+                    && playButton.IsVisibleInTree() && !surface.Editing && _lastInput != InputKind.Mouse)
+                {
+                    sounds.Play(GridSounds.Cue.Move);
+                    playButton.GrabFocus();
+                }
+                else if (surface.GameAt(slot) is { } gameId && byId.TryGetValue(gameId, out var chosen))
+                    LaunchFromGrid(chosen);
                 else if (surface.FolderAt(slot) is { } folderId && byFolder.TryGetValue(folderId, out var cellFolder))
                     OpenFolder(cellFolder, surface);
                 else if (surface.WidgetAt(slot) is { } widgetId && byWidget.TryGetValue(widgetId, out var widget))
@@ -1299,6 +2006,8 @@ public partial class GridHero : Control
     public bool Dark { get; set; }
     /// <summary>Covers the whole area without the side wash (the launch curtain).</summary>
     public bool Full { get; set; }
+    /// <summary>A card of its own (C) or a band (D): the picture fills it, darkened at the left for white text (2026-12-20).</summary>
+    public bool Card { get; set; }
     public bool ReduceMotion { get; set; }
     public Texture2D? Picture => _current;
 
@@ -1335,6 +2044,21 @@ public partial class GridHero : Control
     public override void _Draw()
     {
         var area = new Rect2(Vector2.Zero, Size);
+        if (Card)
+        {
+            DrawRect(area, new Color("1d1830"));
+            if (_previous is not null && _blend < 1)
+                DrawTextureRectRegion(_previous, area, GridTile.Cover(_previous, area.Size), new Color(1, 1, 1, 1 - _blend));
+            if (_current is not null)
+                DrawTextureRectRegion(_current, area, GridTile.Cover(_current, area.Size), new Color(1, 1, 1, _blend));
+            var shade = new Color(0.05f, 0.04f, 0.1f, 0.82f);
+            var none = new Color(shade, 0);
+            float reach = Size.X * 0.7f;
+            DrawPolygon([Vector2.Zero, new Vector2(reach, 0), new Vector2(reach, Size.Y), new Vector2(0, Size.Y)], [shade, none, none, shade]);
+            DrawPolygon([new Vector2(0, Size.Y * 0.55f), new Vector2(Size.X, Size.Y * 0.55f), Size, new Vector2(0, Size.Y)],
+                [none, none, new Color(shade, 0.55f), new Color(shade, 0.55f)]);
+            return;
+        }
         if (BlendIntoImageBackground && !Full)
         {
             DrawOverBackgroundImage(area);

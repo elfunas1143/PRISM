@@ -263,13 +263,17 @@ public partial class ProfilesScreen
                 {
                     var cards = Cards("GridEditDistribution", T("Distribución", "Layout"), null,
                     [
-                        (GridPreviewCard.Picture.Presentation, T("Presentación y cuadrícula", "Presentation and grid"), a.Distribution == GridDistribution.Presentation,
+                        (GridPreviewCard.Picture.Presentation, T("A · Escaparate", "A · Showcase"), a.Distribution == GridDistribution.Presentation,
                             () => Appearance(look => look with { Distribution = GridDistribution.Presentation }, "GridEditDistribution0", rebuild: true)),
-                        (GridPreviewCard.Picture.Full, T("Cuadrícula completa", "Full grid"), a.Distribution == GridDistribution.Full,
-                            () => Appearance(look => look with { Distribution = GridDistribution.Full }, "GridEditDistribution1", rebuild: true))
+                        (GridPreviewCard.Picture.Full, T("B · Barra flotante", "B · Floating bar"), a.Distribution == GridDistribution.Full,
+                            () => Appearance(look => look with { Distribution = GridDistribution.Full }, "GridEditDistribution1", rebuild: true)),
+                        (GridPreviewCard.Picture.Panel, T("C · Panel lateral", "C · Side panel"), a.Distribution == GridDistribution.Panel,
+                            () => Appearance(look => look with { Distribution = GridDistribution.Panel }, "GridEditDistribution2", rebuild: true)),
+                        (GridPreviewCard.Picture.Handheld, T("D · Consola portátil", "D · Handheld"), a.Distribution == GridDistribution.Handheld,
+                            () => Appearance(look => look with { Distribution = GridDistribution.Handheld }, "GridEditDistribution3", rebuild: true))
                     ]);
                     rows.Add(cards);
-                    if (a.Distribution == GridDistribution.Presentation)
+                    if (a.Distribution != GridDistribution.Full)
                     {
                         int[] heights = [.. Enumerable.Range(0, 9).Select(step => GridAppearance.MinimumPresentation + step * 5)];
                         int at = Array.IndexOf(heights, a.PresentationHeight / 5 * 5);

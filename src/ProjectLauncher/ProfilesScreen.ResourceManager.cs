@@ -379,7 +379,7 @@ public partial class ProfilesScreen
             // 2026-12-18): the Grid's «Cajas 3D» of its presentation, the XMB's «Caja o formato físico» for this game.
             bool cases = shown switch
             {
-                LauncherInterface.Grid => _database.Collections.GetGridPreferences(profile.Id).Appearance is { ShowCases: true, Distribution: GridDistribution.Presentation },
+                LauncherInterface.Grid => _database.Collections.GetGridPreferences(profile.Id).Appearance is { ShowCases: true, Distribution: not GridDistribution.Full },
                 LauncherInterface.Xmb => _database.Xmb.Effective(profile.Id, game.Id) == XmbRepresentation.Physical,
                 _ => false
             };

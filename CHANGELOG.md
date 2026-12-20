@@ -4,6 +4,17 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
+### Cuadrícula: cuatro distribuciones
+
+- La Cuadrícula tiene ahora cuatro distribuciones para elegir en Editar interfaz: A · Escaparate, B · Barra flotante, C · Panel lateral y D · Consola portátil.
+- Escaparate muestra tu perfil y la colección arriba a la izquierda, la música, los vídeos y el buscador junto al reloj, los botones Jugar, Tráiler y Más bajo los datos del juego, y las pestañas Recientes, Favoritos, Pendientes y Todos, que se cambian con LB y RB.
+- Barra flotante deja toda la pantalla a los juegos, con una barra abajo para el perfil, la colección, la búsqueda, la música, los vídeos y la edición; el nombre del juego aparece bajo el icono seleccionado.
+- Panel lateral pone un carril oscuro a la izquierda con Inicio, Colecciones, Buscar, Música, Vídeos y Editar, y el juego seleccionado en una tarjeta con Continuar.
+- Consola portátil reúne en una sola pantalla una franja de estado, el arte del juego, una franja blanca con Tráiler y Abrir, botones redondos de colores, iconos con marco gris y una barra de zoom que también se maneja con LB y RB.
+- Con mando, L3 (F6 en el teclado) salta de la biblioteca a los botones de cada distribución, y L3 o B vuelven al mismo juego. En Escaparate, pulsar A sobre un juego lleva a Jugar y pulsarlo otra vez lo abre.
+- Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Biblioteca, que se maneja con LB y RB para cambiar de canción y LT y RT para el volumen.
+- Nueva pantalla de tráileres: los tráileres del juego a la derecha con el botón Jugar y los de tu biblioteca abajo. Nunca empiezan solos.
+
 ### Cuadrícula: widgets
 - Todos los widgets se ofrecen en 1 × 1 y 2 × 1, y Acceso a una aplicación también en 2 × 1. Imagen o GIF mantiene además 2 × 2 y 3 × 2. Los widgets que tenías en 2 × 2 pasan a 2 × 1.
 - Reloj digital rediseñado: Por defecto, Minimalista, Flip Clock, LED retro, Circular y Tipográfico vertical tienen un aspecto nuevo.
