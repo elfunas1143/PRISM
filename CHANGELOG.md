@@ -62,6 +62,17 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Acceso a música tiene seis estilos: Portada, Vinilo, Casete, Reproductor, Ondas y Lista. Todos se animan cuando lo que abren está sonando.
 - Tiempo jugado rediseñado: los trece estilos tienen un aspecto nuevo y conservan sus opciones. Se suman seis estilos: Objetivo (una meta o un límite de horas), Gráfico (las horas de cada día de la semana), Calendario (los días que jugaste), Reloj de arena (un límite diario), Medallas (hitos de horas) y Comparativa (frente al periodo anterior).
 
+### XMB: rediseño
+
+- La XMB tiene un aspecto nuevo: ondas de hilos finos con destellos, iconos dibujados, el nombre de la categoría y cada elemento con su imagen, y los datos del juego en pequeñas etiquetas junto a su logotipo.
+- Opciones (Y, u O en el teclado) abre una banda con las opciones por niveles: las del juego, sus ajustes y los valores se despliegan ahí mismo, sin abrir ventanas para lo más habitual. Atrás vuelve al nivel anterior.
+- Música: las carpetas muestran las carátulas de sus discos, los álbumes sacan su vinilo y cada canción dice su duración. Mientras suena algo, la primera entrada es la canción actual.
+- Reproductor de música a pantalla completa con la carátula, la línea de tiempo y los controles. X abre la cola, donde puedes saltar a una canción o quitarla, e Y muestra los ocho visualizadores con una vista previa de cada uno. Tras unos segundos sin tocar nada queda solo el visualizador.
+- Los ocho visualizadores están redibujados y, si eliges el cambio automático, pasan al siguiente en cada canción.
+- Vídeos: el tráiler elegido se ve de fondo sin sonido a los tres segundos, y A lo abre a pantalla completa. Con movimiento reducido no empieza solo. En un juego, RB muestra su tráiler de fondo.
+- Nuevo reproductor de tráileres de la XMB: línea de tiempo, saltos de diez segundos y un panel con subtítulos, volumen, tamaño, repetir e ir al juego. Al terminar propone el siguiente.
+- Ya no existe la opción «XMB: abrir a pantalla completa» de las preferencias de vídeo: los tráileres de la XMB se abren siempre así.
+
 ### Menú
 - El menú lateral muestra arriba tu foto de perfil: al pulsarla abre Usuario y configuración. A su lado, «Cambiar de usuario» muestra los perfiles con su foto para cambiar sin salir del menú.
 - Ajustes rápidos muestra de un vistazo cómo está cada cosa: el volumen es una barra que ocupa toda la fila y, debajo, Rendimiento enseña su nivel, Monitor qué pantalla usas y Modo de Windows si estás en Escritorio o Consola.

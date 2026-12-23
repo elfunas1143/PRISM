@@ -140,7 +140,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - left and right change category (platforms, collections and music);
   - up and down browse its items.
 - **Presentation:** after a few seconds on a game, its 3D presentation appears, with its music if it has any.
-- **Options menu (Triangle / Y):** opens a band on the right. Its first entry, **Game options…**, opens the game's options. Back closes it.
+- **Options (Triangle / Y; O on the keyboard):** opens a band on the right that starts on **Play**. **Game options…** and **Game settings…** open in the same band, and values unfold under their line. Back returns to the previous level and, from the first one, closes the band.
+- **The game's trailer:** RB (E) shows it in the background without sound; press it again to remove it. X (I) inspects the case in 3D.
 - **Edit interface** (universal menu or the last entry of the options menu): a translucent band on the right, as the PS3 menu, with the waves in view. Switch categories with **Q** and **E** or **LB** and **RB** and use ◀ ▶ for values. Every change shows at once; **Save** keeps it and **Discard** undoes it.
   - **Theme:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave and background colours.
   - **Background:** brightness and your own image.
@@ -150,11 +151,13 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - The personal portable build uses PS3 navigation sounds by default. Adjust their volume in the general interface audio settings.
 - **Play:** the icon grows and the screen darkens while the game starts. When you come back, the same game is still selected.
 - **Download icon:** marks store games that are not installed.
-- **Music:** one category with three folders: Soundtracks, Albums and Playlists ("Favourite songs" and "Downloaded" first). Confirm opens a folder, an album or a playlist; Back goes up a level. After a few seconds on an album, its sleeve and record appear in 3D.
-- **Player:** when you choose a song, the menu steps aside and the player stays over the visualizer. It also opens from Options › **Music player**, or after 10 seconds without input.
+- **Music:** one category with three folders: Soundtracks, Albums and Playlists ("Favourite songs" and "Downloaded" first). Confirm opens a folder, an album or a playlist; Back goes up a level. After a few seconds on an album, its sleeve and record appear in 3D. X (I) shuffles the folder or, on an album, inspects its record.
+- **Player:** when you choose a song, the menu steps aside and the player stays over the visualizer. It also opens from Options › **Music player**, or after 10 seconds without input in Music while something plays.
   - Confirm pauses or resumes; left and right change the song; LB / RB (or Q / E) change the visualizer.
+  - X opens the **queue**: Confirm jumps to a song and Y removes it. Y shows the eight visualizers with a preview and the automatic change.
+  - After a few seconds without input only the visualizer remains; any button brings the player back.
   - Back, up or down bring the menu back, and the music keeps playing. With the mouse, use the player's buttons.
-- **Visualizers:** eight, only in the XMB: Waves, Spectrum, Tunnel, Particles, Geometry, Space, Swirl and Magnetosphere. In Options › **Music preferences…** you pick the default and whether they change by themselves every 30 seconds.
+- **Visualizers:** eight, only in the XMB: Waves, Spectrum, Tunnel, Particles, Geometry, Space, Swirl and Magnetosphere. In Options › **Music preferences…** you pick the default and whether they change by themselves at every song.
 
 ## 5. Details, inspection and manual
 
@@ -220,7 +223,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Where they play:**
   - Grid: inside the presentation on top or, on the full grid, in a window.
   - Shelf: on the television, with the controls in a panel beside it.
-  - XMB: as the background, behind the menu, or full screen.
+  - XMB: in the **Videos** category the chosen trailer plays in the background without sound after three seconds (never by itself with reduced motion), and Confirm opens it full screen. Left and right skip ten seconds, and Y opens the panel with subtitles, volume, size, repeat and going to the game. At the end it offers the next one.
 - **While a video plays:** the music pauses. Over the television, the XMB or full screen, the controls hide after 3 seconds and come back when you press anything.
 - **At the end:** the player stays on the last frame and the music continues. Confirm watches it again; Back closes it.
 

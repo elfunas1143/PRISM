@@ -140,7 +140,8 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - izquierda y derecha cambian de categoría (plataformas, colecciones y música);
   - arriba y abajo recorren sus elementos.
 - **Presentación:** tras unos segundos en un juego aparece su presentación 3D, con su música si la tiene.
-- **Menú de opciones (Triángulo / Y):** abre una banda a la derecha. Su primera entrada, **Opciones del juego…**, abre las opciones del juego. Atrás la cierra.
+- **Opciones (Triángulo / Y; O en el teclado):** abre una banda a la derecha que empieza por **Jugar**. **Opciones del juego…** y **Ajustes del videojuego…** se abren en la misma banda, y los valores se despliegan bajo su línea. Atrás vuelve al nivel anterior y, desde el primero, cierra la banda.
+- **Tráiler del juego:** RB (E) lo muestra de fondo, sin sonido; al pulsarlo otra vez se quita. X (I) inspecciona la caja en 3D.
 - **Editar interfaz** (menú universal o última entrada del menú de opciones): una banda translúcida a la derecha, como el menú de PS3, con las ondas a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB** y usa ◀ ▶ para los valores. Cada cambio se ve al momento; **Guardar** lo conserva y **Descartar** lo deshace.
   - **Tema:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas y del fondo.
   - **Fondo:** brillo y una imagen propia.
@@ -150,11 +151,13 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - El portable personal usa los sonidos de navegación de PS3 de forma predeterminada. Ajusta el volumen en la configuración general de audio de la interfaz.
 - **Jugar:** el icono crece y la pantalla se oscurece mientras el juego se inicia. Al volver, sigue seleccionado el mismo juego.
 - **Icono de descarga:** marca los juegos de tienda que no están instalados.
-- **Música:** una categoría con tres carpetas: Bandas sonoras, Álbumes y Playlists (primero «Canciones favoritas» y «Descargadas»). Confirmar entra en una carpeta, en un álbum o en una playlist; Atrás sube un nivel. Tras unos segundos en un álbum aparecen su funda y su vinilo en 3D.
-- **Reproductor:** al elegir una canción, el menú se aparta y queda el reproductor sobre el visualizador. También se abre desde Opciones › **Reproductor de música** o tras 10 segundos sin tocar nada.
+- **Música:** una categoría con tres carpetas: Bandas sonoras, Álbumes y Playlists (primero «Canciones favoritas» y «Descargadas»). Confirmar entra en una carpeta, en un álbum o en una playlist; Atrás sube un nivel. Tras unos segundos en un álbum aparecen su funda y su vinilo en 3D. X (I) reproduce la carpeta en orden aleatorio o, en un álbum, inspecciona su vinilo.
+- **Reproductor:** al elegir una canción, el menú se aparta y queda el reproductor sobre el visualizador. También se abre desde Opciones › **Reproductor de música** o tras 10 segundos sin tocar nada en Música mientras suena algo.
   - Confirmar pausa o reanuda; izquierda y derecha cambian de canción; LB / RB (o Q / E) cambian de visualizador.
+  - X abre la **cola**: Confirmar salta a una canción e Y la quita. Y muestra los ocho visualizadores con su vista previa y el cambio automático.
+  - Tras unos segundos sin tocar nada queda solo el visualizador; cualquier botón devuelve el reproductor.
   - Atrás, arriba o abajo devuelven el menú, y la música sigue sonando. Con el ratón, usa los botones del reproductor.
-- **Visualizadores:** ocho, solo en la XMB: Ondas, Espectro, Túnel, Partículas, Geometría, Espacio, Remolino y Magnetosfera. En Opciones › **Preferencias de música…** eliges el predeterminado y si cambian solos cada 30 segundos.
+- **Visualizadores:** ocho, solo en la XMB: Ondas, Espectro, Túnel, Partículas, Geometría, Espacio, Remolino y Magnetosfera. En Opciones › **Preferencias de música…** eliges el predeterminado y si cambian solos en cada canción.
 
 ## 5. La ficha, la inspección y el manual
 
@@ -220,7 +223,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 - **Dónde se ven:**
   - Cuadrícula: dentro de la presentación de arriba o, con la cuadrícula completa, en una ventana.
   - Librero: en el televisor, con los controles en un panel a su lado.
-  - XMB: como fondo, detrás del menú, o a pantalla completa.
+  - XMB: en la categoría **Vídeos**, el tráiler elegido se ve de fondo sin sonido a los tres segundos (con movimiento reducido no empieza solo) y Confirmar lo abre a pantalla completa. Izquierda y derecha saltan diez segundos, e Y abre el panel con subtítulos, volumen, tamaño, repetir e ir al juego. Al terminar propone el siguiente.
 - **Durante el vídeo:** la música se pausa. Sobre el televisor, la XMB o la pantalla completa, los controles se ocultan a los 3 segundos y vuelven al tocar cualquier botón.
 - **Al terminar:** el reproductor se queda en el último fotograma y la música sigue. Confirmar lo vuelve a ver; Atrás lo cierra.
 

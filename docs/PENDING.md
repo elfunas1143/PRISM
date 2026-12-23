@@ -41,7 +41,6 @@ Las causas que no se han confirmado se indican como hipótesis.
 | P-TP-09 | Primer render con caché de shaders fría en otras GPU (OpenGL incluido). | Rendimiento | Baja | Hardware | — |
 | P-TP-10 | Bandas sonoras: la pantalla de búsqueda se pulsó solo contra un proveedor simulado; contra YouTube real se probó el código (buscar, vista previa, importar, asociar). | Música | Media | Revisión usuario | Ficha › Bandas sonoras… › Buscar. |
 | P-R18-02 | No se ejecutaron en R18 `Test.ps1 -Desktop`, la batería .NET completa, `InstallerTest.ps1`, `YouTubeLive.ps1` ni `Benchmark.ps1` (solo se ejecutan si el usuario lo pide). | Pruebas | Media | Revisión usuario | Ver [TESTING.md](TESTING.md). |
-| P-R8-01 | `YouTubeLive.ps1` falló en R8 al comprobar el tráiler dentro de la XMB (marco 331×215, vídeo 23×28). R11 cambió el tráiler de la XMB a fondo y entonces pasó entero; no se ha repetido desde R11. | XMB / vídeo | Baja | Observación | `YouTubeLive.ps1`. |
 
 ## Revisión visual y decisiones del usuario
 

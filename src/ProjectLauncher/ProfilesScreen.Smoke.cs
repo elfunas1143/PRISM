@@ -540,11 +540,16 @@ public partial class ProfilesScreen
         {
             await Until(() => _windowLayer.Count == 0 && _viewOptions is not null, "the interface is ready for its options");
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-            // In the XMB, Triangle opens its PS3 options menu, whose first entry is the game options (R6).
+            // In the XMB, Triangle opens its own options, with the game's one level deeper.
             if (XmbSideMenu() is { } side)
             {
-                FindChildrenIn<Button>(side).First().GrabFocus();
-                await Tap((JoyButton)_controls.Confirm);
+                foreach (string name in new[] { "XmbOptionGame", "XmbOptionDetails" })
+                {
+                    FindChildrenIn<Button>(side).Single(button => button.Name == name).GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                }
+                await Frame();
+                return;
             }
             var gameOptions = Dialog("GameOptions");
             FindChildrenIn<Button>(gameOptions).Single(button => button.Name == "GameOptionsDetails").GrabFocus();
@@ -751,11 +756,19 @@ public partial class ProfilesScreen
             var actions = context.InterfaceActions!(context.Surface);
             if (context.Type == LauncherInterface.Xmb)
             {
-                // The XMB keeps its options in the PS3 side menu that Triangle opens (R6).
+                // The XMB keeps its options in the band that Triangle opens, some in deeper levels.
                 await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
                 await Until(() => XmbSideMenu() is not null, "Triangle opens the XMB options menu");
-                var row = FindChildrenIn<Button>(XmbSideMenu()!).SingleOrDefault(button => button.Text == text);
-                Require(row is not null, $"the XMB options menu offers \"{text}\" (it has: {string.Join(", ", FindChildrenIn<Button>(XmbSideMenu()!).Select(button => button.Text))})");
+                Button? Line(Func<Button, bool> wanted) => FindChildrenIn<Button>(XmbSideMenu()!).FirstOrDefault(wanted);
+                var row = Line(button => button.AccessibilityName == text);
+                foreach (string level in new[] { "XmbOptionGame", "XmbOptionSettings" })
+                    if (row is null && Line(button => button.Name == level) is { } deeper)
+                    {
+                        deeper.GrabFocus();
+                        await Tap((JoyButton)_controls.Confirm);
+                        row = Line(button => button.AccessibilityName == text);
+                    }
+                Require(row is not null, $"the XMB options offer \"{text}\" (they have: {string.Join(", ", FindChildrenIn<Button>(XmbSideMenu()!).Select(button => button.AccessibilityName))})");
                 row!.GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
@@ -2448,20 +2461,30 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             ApplyControls(regularControls);
             await Until(() => surface.HasFocus() && _windowLayer.Count == 0 && XmbSideMenu() is null, "closing the options menu returns the focus to the XMB");
-            // R6: the side menu's first entry is the universal window of the game's options.
+            // 2026-12-23: the options start on Play, and the game's own ones are a level deeper; Back walks the levels.
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             await Until(() => XmbSideMenu() is not null, "Triangle opens the PS3 options menu");
             var firstOption = FindChildrenIn<Button>(XmbSideMenu()!).First();
-            Require(firstOption.HasFocus() && firstOption.Text == T("Opciones del juego…", "Game options…"), "the options menu starts on the game options");
+            Require(firstOption.HasFocus() && firstOption.Name == "XmbOptionPlay", $"the options start on Play ({firstOption.Name})");
+            FindChildrenIn<Button>(XmbSideMenu()!).Single(button => button.Name == "XmbOptionGame").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            Require(Dialog("GameOptions").Visible && XmbSideMenu() is null, "the options menu opens the universal game options");
+            Button Option(string name) => FindChildrenIn<Button>(XmbSideMenu()!).Single(button => button.Name == name);
+            Require(XmbSideMenu() is not null && Option("XmbOptionDetails").HasFocus() && _windowLayer.Count == 0, "the game options open in the same band, without a window");
+            var optionGame = _library.ListAll(profile.Id).First(entry => entry.Title == title.Text);
+            Option("XmbOptionFavorite").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_library.GetPersonalDetails(profile.Id, optionGame.Id).Favorite && XmbSideMenu() is not null, "the favourite switches in place");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!_library.GetPersonalDetails(profile.Id, optionGame.Id).Favorite, "and back");
             await Tap((JoyButton)_controls.Back);
-            await Until(() => surface.HasFocus() && _windowLayer.Count == 0, "closing the game options returns the focus to the XMB");
+            Require(XmbSideMenu() is not null && Option("XmbOptionGame").HasFocus(), "Back returns to the first level on the line it left");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => surface.HasFocus() && _windowLayer.Count == 0, "closing the options returns the focus to the XMB");
             // The Music category follows the games, so left from the first platform reaches it; its items are the PS3's folders.
             var subtitleLabel = FindChildrenIn<Label>(browser).Single(label => label.Name == "XmbSelectedPlatform");
             await Tap(JoyButton.DpadLeft);
             Require(FindChildrenIn<Label>(browser).Single(label => label.Name == "XmbCategoryName").Text == T("Música", "Music")
-                && title.Text == T("Bandas sonoras", "Soundtracks") && subtitleLabel.Text == T("Música · 0 álbum(es)", "Music · 0 album(s)"),
+                && title.Text == T("Bandas sonoras", "Soundtracks") && subtitleLabel.Text == T("0 álbumes · 0 canciones", "0 albums · 0 songs"),
                 "left wraps to one Music category that starts on its soundtracks folder, empty before an import");
             ulong started = Time.GetTicksMsec();
             await Tap(JoyButton.DpadLeft);
@@ -2526,7 +2549,7 @@ public partial class ProfilesScreen
             _database.UserCollections.Create(profile.Id, "Solo Windows", new GameFilter { Platforms = ["Windows"] });
 
             Label Title() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedTitle");
-            Label Subtitle() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedPlatform");
+            Label Category() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbCategoryName");
             Godot.Timer Delay() => FindChildrenIn<Godot.Timer>(_interfaceBrowser!).Single(node => node.Name == "XmbPresentationDelay");
             Control View() => FindChildrenIn<SubViewportContainer>(_interfaceBrowser!).Single(node => node.Name == "XmbPresentation");
             Node3D Turntable() => FindChildrenIn<Node3D>(_interfaceBrowser!).Single(node => node.Name == "XmbTurntable");
@@ -2570,38 +2593,49 @@ public partial class ProfilesScreen
             Require(!Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, angle), "the automatic rotation continues until the user inspects");
 
             // Collections are categories after the platforms; moving cancels the presentation and restarts the delay.
-            for (int step = 0; step < 12 && !Subtitle().Text.Contains("Favoritas XMB"); step++)
+            for (int step = 0; step < 12 && !Category().Text.Contains("Favoritas XMB"); step++)
                 await Tap(JoyButton.DpadRight);
-            Require(Subtitle().Text == "Favoritas XMB" && Title().Text == windows.Title
+            Require(Category().Text == "Favoritas XMB" && Title().Text == windows.Title
                 && !View().Visible && !HasPart("XmbModel") && !Music().Playing && Delay().TimeLeft > 2.5,
                 "a manual collection is an XMB category and changing category cancels the presentation");
             Require(FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal)
                 && button.ButtonPressed).Icon == XmbIcon(XmbIconKind.Collection), "a manual collection has its own icon");
             await Tap(JoyButton.DpadRight);
-            Require(Subtitle().Text == "Solo Windows" && Title().Text == windows.Title,
+            Require(Category().Text == "Solo Windows" && Title().Text == windows.Title,
                 "an automatic collection shows the games of its filter");
 
             // A per-game exception overrides the global representation.
-            await XmbOption("Presentación de este juego…", "This game's presentation…");
-            var dialog = Dialog("XmbGamePresentation");
-            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbGameRepresentation").Select(3);
-            await Apply(dialog);
+            // The choice shows at once on a game already presented, and with the running delay otherwise.
+            async Task PresentedAfterChoice()
+            {
+                if (Delay() is { } running && !running.IsStopped())
+                {
+                    running.Stop();
+                    running.EmitSignal(Godot.Timer.SignalName.Timeout);
+                }
+                await Frame();
+            }
+            async Task ChoosePresentation(int value)
+            {
+                await XmbOption("Presentación de este juego…", "This game's presentation…");
+                FindChildrenIn<Button>(XmbSideMenu()!).Single(button => button.Name == $"XmbOptionsValue{value}").GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                Require(XmbSideMenu() is not null && FindChildrenIn<Button>(XmbSideMenu()!).Single(button => button.Name == "XmbOptionPresentation").HasFocus(),
+                    "choosing a value folds the values and returns to their line");
+                await Tap((JoyButton)_controls.Back);
+                await Frame();
+            }
+            await ChoosePresentation(3);
             Require(_database.Xmb.GetException(profile.Id, windows.Id) == XmbRepresentation.None && Title().Text == windows.Title,
                 "the controller saves a game's own presentation and keeps the selection");
-            await Presented();
+            await PresentedAfterChoice();
             Require(!View().Visible && !HasPart("XmbModel") && Music().Playing
                 && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbBackground").Texture is not null,
                 "a game set to background and music only shows no model");
-            await XmbOption("Presentación de este juego…", "This game's presentation…");
-            dialog = Dialog("XmbGamePresentation");
-            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbGameRepresentation").Select(2);
-            await Apply(dialog);
-            await Presented();
+            await ChoosePresentation(2);
+            await PresentedAfterChoice();
             Require(View().Visible && HasPart("CardBody"), "a game set to the booklet shows the digital booklet");
-            await XmbOption("Presentación de este juego…", "This game's presentation…");
-            dialog = Dialog("XmbGamePresentation");
-            FindChildrenIn<OptionButton>(dialog).Single(choice => choice.Name == "XmbGameRepresentation").Select(0);
-            await Apply(dialog);
+            await ChoosePresentation(0);
             Require(_database.Xmb.GetException(profile.Id, windows.Id) is null, "a game can follow the global choice again");
 
             // The global choice: nothing but the background, without music.
@@ -2668,7 +2702,7 @@ public partial class ProfilesScreen
             var editor = Dialog("ShelfCollectionEditor");
             FindChildrenIn<LineEdit>(editor).Single(field => field.Name == "ShelfCollectionName").Text = "Desde XMB";
             await Apply(editor);
-            Require(Subtitle().Text == "Desde XMB"
+            Require(Category().Text == "Desde XMB"
                 && Title().Text == T("Sin juegos en esta categoría", "No games in this category"), "a collection created from the XMB opens as its category, with only its name");
             await Returned("Collections", "a new collection returns to the XMB's panel");
             await EditAction("Collections", "XmbEditDeleteCollection");
@@ -2687,7 +2721,7 @@ public partial class ProfilesScreen
             await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
             Require(Mathf.IsEqualApprox(Turntable().RotationDegrees.Y, -20f, 0.01f), "reduced motion keeps the case still");
             await Tap(JoyButton.DpadRight);
-            Require(Title().Text != windows.Title || Subtitle().Text != "Windows", "reduced motion does not prevent navigation");
+            Require(Title().Text != windows.Title || Category().Text != "Windows", "reduced motion does not prevent navigation");
 
             foreach (var collection in _database.UserCollections.List(profile.Id))
                 _database.UserCollections.Delete(profile.Id, collection.Id);
@@ -3130,7 +3164,7 @@ public partial class ProfilesScreen
                 button.Name.ToString().StartsWith("XmbCategory", StringComparison.Ordinal) && button.ButtonPressed && button.Visible);
             var area = _interfaceBrowser!.GetGlobalRect();
             var clock = Named("XmbClock");
-            Require(clock.Text.Contains(':') && clock.Text.Contains('/') && clock.GetGlobalRect().Position.X >= area.Position.X + area.Size.X * 0.5f
+            Require(clock.Text.Contains(':') && Named("XmbClockDate").Text.Contains('/') && clock.GetGlobalRect().Position.X >= area.Position.X + area.Size.X * 0.5f
                 && clock.GetGlobalRect().Position.Y <= area.Position.Y + area.Size.Y * 0.2f, $"the date and time sit at the top right ({clock.Text})");
             Require(FindChildrenIn<Control>(_interfaceBrowser!).All(node => node is not PanelContainer panel || panel.Name == "XmbNavigation"),
                 "the XMB has no panels besides its own surface");
@@ -3544,7 +3578,7 @@ public partial class ProfilesScreen
                 await Frame();
                 Require(_music == player && _music.Playing && _music.Album?.Id == playingAlbum && _interface?.Type == type,
                     $"switching to {type} keeps the music playing");
-                Require(FindChild("MiniPlayer", true, false) is null && HintText.Contains(T("Música", "Music")), $"{type} has no mini player and its hints offer the music");
+                Require(FindChild("MiniPlayer", true, false) is null && (type == LauncherInterface.Xmb || HintText.Contains(T("Música", "Music"))), $"{type} has no mini player and its hints offer the music");
                 // A first-use tutorial left for later stays pending for its own check.
                 foreach (var tutorial in AllPopups().Where(panel => panel.Visible))
                     tutorial.Hide();
@@ -3636,7 +3670,7 @@ public partial class ProfilesScreen
             Control Named(string name) => FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == name);
             var surface = Named("XmbNavigation");
             var quest = _database.Music.Albums(MusicSection.Soundtracks).Single();
-            Require(surface.HasFocus() && Text("XmbSelectedTitle").Text == quest.Title && Text("XmbSelectedPlatform").Text.StartsWith(T("Bandas sonoras", "Soundtracks"))
+            Require(surface.HasFocus() && Text("XmbSelectedTitle").Text == quest.Title && Text("XmbCategoryName").Text == T("Bandas sonoras", "Soundtracks")
                 && ((TextureRect)Named("XmbArt")).Visible, "the XMB lists the soundtracks with the album cover");
             var timer = FindChildrenIn<Godot.Timer>(browser).Single(node => node.Name == "XmbPresentationDelay");
             timer.Stop();
@@ -3647,18 +3681,17 @@ public partial class ProfilesScreen
 
             // Confirm opens the album; Confirm on a song plays it with the visualizer behind the menu.
             await Tap((JoyButton)_controls.Confirm);
-            Require(Text("XmbSelectedTitle").Text == "Opening" && Text("XmbSelectedPlatform").Text == $"{quest.Title} · 1/2", "Confirm opens the album's songs");
+            Require(Text("XmbSelectedTitle").Text == "Opening" && Text("XmbCategoryName").Text == quest.Title, "Confirm opens the album's songs under its name");
             await Tap(JoyButton.DpadDown);
             await Tap((JoyButton)_controls.Confirm);
             Require(_music.Playing && _music.Track?.Title == "Field" && _music.Album?.Id == quest.Id, "Confirm on a song plays the album from it");
             await Frame();
             var visualizer = (ColorRect)Named("XmbVisualizer");
-            var inset = (Control)visualizer.GetParent().GetChildren().OfType<MarginContainer>().Single(node => node.Name != "XmbMusicPlayer");
+            var inset = Named("XmbLayer").GetParent<Control>();
             var player = Named("XmbMusicPlayer");
-            Require(visualizer.Visible && Named("XmbNowPlaying").Visible && Text("XmbNowPlayingTitle").Text.Contains("Field"),
-                "the visualizer and the player line show while the music plays");
+            Require(visualizer.Visible, "the visualizer shows behind the player");
             // R10: the PS3 player: the menu steps aside and the song's details float over the visualizer, without a panel.
-            Require(player.Visible && inset.Modulate.A < 0.5f && Text("XmbPlayerTitle").Text == "Field" && Text("XmbPlayerAlbum").Text == quest.Title
+            Require(player.Visible && !inset.Visible && Text("XmbPlayerTitle").Text == "Field" && Text("XmbPlayerAlbum").Text.StartsWith(quest.Title)
                 && !FindChildrenIn<PanelContainer>(player).Any() && Text("XmbPlayerVisualizer").Text.Contains(VisualizerName(_database.Music.GetPreferences(profile.Id).Visualizer)),
                 "choosing a song opens the PS3 player over the visualizer, with the song, its album and the visualizer's name");
             // The visualizers follow the music bus: the 440 Hz fixture tone rises above the other bands.
@@ -3690,7 +3723,7 @@ public partial class ProfilesScreen
 
             // The player's controls: Confirm pauses and resumes, left and right change the song; the visualizer stays.
             await Tap((JoyButton)_controls.Confirm);
-            Require(!_music.Playing && player.Visible && visualizer.Visible && Text("XmbPlayerTime").Text.StartsWith("❚❚"),
+            Require(!_music.Playing && player.Visible && visualizer.Visible && HintText.Contains(T("Reproducir", "Play")),
                 "Confirm pauses the song and the player stays over the visualizer");
             await Tap((JoyButton)_controls.Confirm);
             Require(_music.Playing, "Confirm resumes the song");
@@ -3705,13 +3738,25 @@ public partial class ProfilesScreen
             Require(_music.Playing && surface.HasFocus(), "and resumes, leaving the focus on the XMB");
             // Back closes the player and brings the menu back; the music goes on.
             await Tap((JoyButton)_controls.Back);
-            Require(!player.Visible && inset.Modulate.A > 0.5f && _music.Playing && Text("XmbSelectedTitle").Text == "Field",
-                $"Back closes the player, the menu returns and the music goes on ({player.Visible} {inset.Modulate.A} {_music.Playing} {Text("XmbSelectedTitle").Text})");
+            Require(!player.Visible && !visualizer.Visible && inset.Visible && _music.Playing && Text("XmbSelectedTitle").Text == "Field",
+                $"Back closes the player, the menu returns and the music goes on ({player.Visible} {inset.Visible} {_music.Playing} {Text("XmbSelectedTitle").Text})");
             // The player can also be asked for; Up or Down closes it as well.
             await XmbOption("Reproductor de música", "Music player");
-            Require(player.Visible && inset.Modulate.A < 0.5f, "the music player opens on request");
+            Require(player.Visible && !inset.Visible, "the music player opens on request");
+            // 2026-12-23: X opens the queue over the visualizer and Y the eight visualizers with their preview.
+            await Tap(JoyButton.X);
+            Require(FindChildrenIn<Control>(player).Any(node => node.Name == "XmbPlayerQueue") && HintText.Contains(T("Saltar a esta", "Jump to this")), "X opens the queue");
+            await Tap(JoyButton.X);
+            Require(!FindChildrenIn<Control>(player).Any(node => node.Name == "XmbPlayerQueue"), "X closes the queue");
+            await Tap(JoyButton.Y);
+            Require(FindChildrenIn<Control>(player).Count(node => node.Name.ToString().StartsWith("XmbVisualizerPreview", StringComparison.Ordinal)) == modes, "Y shows every visualizer with its preview");
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.Music.GetPreferences(profile.Id).Visualizer == next && player.Visible, "choosing a preview changes the visualizer and returns to the player");
+            await Tap(JoyButton.LeftShoulder);
+            Require(_database.Music.GetPreferences(profile.Id).Visualizer == start, "LB goes back to the first visualizer");
             await Tap(JoyButton.DpadDown);
-            Require(!player.Visible && inset.Modulate.A > 0.5f, "Down closes the player");
+            Require(!player.Visible && inset.Visible, "Down closes the player");
 
             // Back leaves the album first; the record can be inspected from the album list.
             await Tap((JoyButton)_controls.Back);
@@ -3725,10 +3770,13 @@ public partial class ProfilesScreen
             await Apply(preferences);
             Require(_database.Music.GetPreferences(profile.Id).AutoVisualizer, "the automatic visualizer change is saved");
             _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { AutoVisualizer = false });
-            surface.GrabFocus();
+            // A window opened from the options returns to their line; Back closes them.
+            Require(XmbSideMenu() is not null, "the preferences return to the options");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => XmbSideMenu() is null && surface.HasFocus(), "Back closes the options");
             // Back again leaves the soundtracks for the folders; Playlists has the automatic ones first.
             await Tap((JoyButton)_controls.Back);
-            Require(Text("XmbSelectedTitle").Text == T("Bandas sonoras", "Soundtracks") && Text("XmbSelectedPlatform").Text == T("Música · 1 álbum(es)", "Music · 1 album(s)"),
+            Require(Text("XmbSelectedTitle").Text == T("Bandas sonoras", "Soundtracks") && Text("XmbSelectedPlatform").Text == T("1 álbum · 2 canciones", "1 album · 2 songs"),
                 "Back returns to the Music folders");
             await Tap(JoyButton.DpadDown);
             Require(Text("XmbSelectedTitle").Text == T("Álbumes", "Albums"), "albums are a folder of the Music category");
@@ -3737,13 +3785,13 @@ public partial class ProfilesScreen
             var field = _database.Music.Tracks(quest.Id).Single(track => track.Title == "Field");
             _database.Music.SetFavoriteTrack(profile.Id, field.Id, true);
             await Tap((JoyButton)_controls.Confirm);
-            Require(Text("XmbSelectedTitle").Text == T("Canciones favoritas", "Favourite songs") && Text("XmbSelectedPlatform").Text == T("Playlist · 1 canción(es)", "Playlist · 1 song(s)"),
+            Require(Text("XmbSelectedTitle").Text == T("Canciones favoritas", "Favourite songs") && Text("XmbSelectedPlatform").Text == T("1 canción", "1 song"),
                 "the playlists start on the favourite songs");
             await Tap(JoyButton.DpadDown);
             Require(Text("XmbSelectedTitle").Text == T("Descargadas", "Downloaded"), "the downloaded songs follow");
             await Tap(JoyButton.DpadUp);
             await Tap((JoyButton)_controls.Confirm);
-            Require(Text("XmbSelectedTitle").Text == "Field" && Text("XmbSelectedPlatform").Text == T("Canciones favoritas · 1/1", "Favourite songs · 1/1")
+            Require(Text("XmbSelectedTitle").Text == "Field" && Text("XmbCategoryName").Text == T("Canciones favoritas", "Favourite songs")
                 && ((TextureRect)Named("XmbArt")).Visible == (quest.Cover is not null || quest.Cd is not null),
                 "a playlist opens on its songs, each with its album's cover");
             await Tap((JoyButton)_controls.Back);
@@ -3752,7 +3800,7 @@ public partial class ProfilesScreen
             _database.Music.SetFavoriteTrack(profile.Id, field.Id, false);
             _music.Stop();
             await Frame();
-            Require(!Named("XmbNowPlaying").Visible && !visualizer.Visible, "the player line and the visualizer leave when the music stops");
+            Require(!visualizer.Visible && !player.Visible, "the player and the visualizer leave when the music stops");
         }
 
         // YouTube without the network: a fake tool answers like yt-dlp, streams a local tone and "downloads" by copying it.
@@ -4468,7 +4516,7 @@ public partial class ProfilesScreen
                 Require(_style.Scope == LauncherStyles.ScopeOf(type) && RenderingServer.GetDefaultClearColor() == _style.Background,
                     $"{type} uses its own style and background");
                 var focus = GetViewport().GuiGetFocusOwner();
-                Require(focus is not null && HintText.Contains(T("Buscar", "Search")) && HintText.Contains(T("Menú", "Menu"))
+                Require(focus is not null && (type == LauncherInterface.Xmb ? HintText.Contains(T("Opciones", "Options")) : HintText.Contains(T("Buscar", "Search"))) && HintText.Contains(T("Menú", "Menu"))
                     && _hintBar.GetChildCount() > 0, $"{type} shows its control hints ({HintText})");
                 await Tap(LauncherInput.Button(ShortcutAction.Universal));
                 var menu = Dialog("UniversalMenu");
@@ -5035,40 +5083,51 @@ public partial class ProfilesScreen
             await SetGridView(choice => PanelToggle(choice, "Sound", "GridEditSounds", true));
             Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.Sounds, "and on again");
 
-            // XMB: a videos category; R11: the video becomes the XMB's background, behind its menu.
-            ShowXmb(profile, XmbVideosKey, _database.Videos.List(game.Id)[0].Id);
-            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
-            var xmbTitle = FindChildrenIn<Label>(_interfaceBrowser!).First(label => label.Text == _database.Videos.List(game.Id)[0].Title);
-            Require(xmbTitle is not null && FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbArt").Texture is not null,
-                "the XMB lists videos in their own category with their thumbnail");
-            FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbNavigation").GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            await Until(() => _video.FramesShown >= 2);
+            // XMB (2026-12-23): the chosen trailer plays behind the menu without sound, and Confirm opens it full screen.
+            // With reduced motion the preview never starts by itself.
+            var xmbVideo = _database.Videos.List(game.Id)[0];
+            var motionSettings = _store.GetActiveProfile()!.Settings;
+            Godot.Timer PreviewDelay() => FindChildrenIn<Godot.Timer>(_interfaceBrowser!).Single(node => node.Name == "XmbPresentationDelay");
+            _store.UpdateSettings(profile.Id, motionSettings with { Display = motionSettings.Display with { ReduceMotion = true } });
+            ShowXmb(_store.GetActiveProfile()!, XmbVideosKey, xmbVideo.Id);
             await Frame();
-            frame = InPlayer<PanelContainer>("VideoFrame");
+            PreviewDelay().Stop();
+            PreviewDelay().EmitSignal(Godot.Timer.SignalName.Timeout);
+            await Frame();
+            Require(!_video.Active, "with reduced motion the trailer does not start by itself");
+            _store.UpdateSettings(profile.Id, motionSettings with { Display = motionSettings.Display with { ReduceMotion = false } });
+            ShowXmb(_store.GetActiveProfile()!, XmbVideosKey, xmbVideo.Id);
+            await ToSignal(GetTree().CreateTimer(0.2), SceneTreeTimer.SignalName.Timeout);
+            Require(FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedTitle").Text == VideoHeading(xmbVideo, game),
+                "the XMB lists videos in their own category with their game's name");
+            FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbNavigation").GrabFocus();
             var xmbBackground = FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbBackground");
-            Require(xmbBackground.Texture == _video.Texture && xmbBackground.Modulate.A > 0.9f && !InPlayer<TextureRect>("VideoPicture").Visible
-                && !InPlayer<ColorRect>("VideoBackdrop").Visible && frame.GetThemeStylebox("panel") is StyleBoxEmpty
-                && FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbLayer").IsVisibleInTree(),
-                "the XMB plays the trailer as its background, behind the menu, with its controls in the XMB's style");
+            PreviewDelay().Stop();
+            PreviewDelay().EmitSignal(Godot.Timer.SignalName.Timeout);
+            await Until(() => _video.FramesShown >= 2 && xmbBackground.Texture == _video.Texture);
+            Require(_video.Silent && Player() is null && FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "XmbLayer").IsVisibleInTree(),
+                "the preview has no sound and leaves the menu in place");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => Player() is not null && _video.FramesShown >= 2);
+            await Frame();
+            Require(!_video.Silent && InPlayer<TextureRect>("VideoPicture").Texture == _video.Texture && InPlayer<TextureRect>("VideoPicture").Size.X >= viewport.X - 1
+                && InPlayer<ColorRect>("VideoBackdrop").Visible, "the XMB's trailer fills the screen, with its sound");
             // The controls fade after a few seconds without input and come back with any input.
             _lastInputMs = 0;
-            await Frame();
-            Require(InPlayer<HFlowContainer>("VideoControls").Modulate.A < 0.1f, "the XMB trailer's controls hide after a while without input");
+            await Until(() => InPlayer<Control>("VideoFace").Modulate.A < 0.1f);
             _lastInputMs = Time.GetTicksMsec();
-            await Frame();
-            Require(InPlayer<HFlowContainer>("VideoControls").Modulate.A > 0.9f, "and return with any input");
-            await PlayerPress("VideoFullScreen");
-            Require(frame.Size.X >= viewport.X - 1, "the XMB video goes full screen");
-            await Tap((JoyButton)_controls.Back);
-            Require(_database.GetVideoPreferences(profile.Id).XmbFullScreen, "the XMB remembers the full-screen choice");
+            await Until(() => InPlayer<Control>("VideoFace").Modulate.A > 0.9f);
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => _video.FramesShown >= 2);
-            Require(InPlayer<PanelContainer>("VideoFrame").Size.X >= viewport.X - 1, "the next XMB video opens full screen");
+            Require(!_video.Playing, "Confirm pauses the trailer");
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap(JoyButton.Y);
+            Require(!_video.Playing && FindChildrenIn<Label>(Player()!).Any(label => label.Text == T("Ir al juego", "Go to the game")), "Y pauses on the panel of ten controls");
+            await Tap(JoyButton.Y);
             await Tap((JoyButton)_controls.Back);
             await Frame();
-            Require(xmbBackground.Texture != _video.Texture || !_video.Active, "closing the trailer gives the XMB its background back");
-            _database.SaveVideoPreferences(profile.Id, _database.GetVideoPreferences(profile.Id) with { XmbFullScreen = false });
+            Require(Player() is null && _interfaceBrowser?.Name == "XmbBrowser" && (xmbBackground.Texture != _video.Texture || !_video.Active),
+                "Back closes the trailer and gives the XMB its background back");
+            _store.UpdateSettings(profile.Id, motionSettings);
 
             // Shelf: a video of the game plays on the television, with the camera facing it, and returns to the game.
             ShowShelf(profile, game.Platform, game.Id);

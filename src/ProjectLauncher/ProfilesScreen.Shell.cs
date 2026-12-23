@@ -123,6 +123,8 @@ public partial class ProfilesScreen
             FinishMenuClose(menu);
         _interface = null;
         _interfaceOptions = null;
+        _xmbHints = null;
+        _xmbPlayer = false;
         _gridHoldStart = null;
         _holdStartReady = null;
         _shelfEditState = null;
@@ -230,7 +232,75 @@ public partial class ProfilesScreen
 
     // --- Control hints --------------------------------------------------------------------------------------------
 
-    private sealed record ControlHint(string Key, string Text, Action? Run);
+    private sealed record ControlHint(string Key, string Text, Action? Run)
+    {
+        /// <summary>The colour of its button in the XMB, which draws the keys as coloured circles.</summary>
+        public Color? Tint { get; init; }
+    }
+
+    /// <summary>The XMB says itself which keys are useful where it stands (canvas approved 2026-12-23).</summary>
+    private Func<List<ControlHint>>? _xmbHints;
+    /// <summary>The XMB's music player is open or about to open: it names the songs itself.</summary>
+    private bool _xmbPlayer;
+
+    /// <summary>A hint of the XMB: A, B, X, Y by their place, L and R the shoulders and M the menu.</summary>
+    private ControlHint XmbHint(char place, string text, Action? run = null)
+    {
+        bool controller = _lastInput == InputKind.Controller;
+        var symbols = CurrentSymbols();
+        var (key, tint) = place switch
+        {
+            'A' => (controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter", XmbParts.Green),
+            'B' => (controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc", XmbParts.Red),
+            'X' => (HintKey(ShortcutAction.Inspect), XmbParts.Blue),
+            'Y' => (HintKey(ShortcutAction.ViewOptions), XmbParts.Yellow),
+            'L' => (controller ? LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols) : "Q", Colors.White),
+            'R' => (controller ? LauncherInput.ButtonName(JoyButton.RightShoulder, symbols) : "E", Colors.White),
+            _ => (controller ? "≡" : HintKey(ShortcutAction.Universal), Colors.White)
+        };
+        return new ControlHint(key, text, run) { Tint = tint };
+    }
+
+    /// <summary>A key in an outlined circle of its button's colour and its word, in the XMB's letter.</summary>
+    private static HBoxContainer XmbHintItem(ControlHint hint, float unit, float scale)
+    {
+        var item = new HBoxContainer { MouseFilter = hint.Run is null ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = hint.Run is null ? CursorShape.Arrow : CursorShape.PointingHand, TooltipText = hint.Text };
+        item.AddThemeConstantOverride("separation", (int)Math.Round(7 * unit));
+        int font = Math.Max(10, (int)Math.Round(13 * unit * scale)), small = Math.Max(8, (int)Math.Round(10 * unit * scale));
+        float side = Math.Max(20 * unit * scale, small * 1.45f);
+        var tint = hint.Tint ?? Colors.White;
+        var key = XmbKit.Text("Key", small, medium: true);
+        (key.Text, key.HorizontalAlignment, key.VerticalAlignment, key.TextOverrunBehavior) = (hint.Key, HorizontalAlignment.Center, VerticalAlignment.Center, TextServer.OverrunBehavior.NoTrimming);
+        key.AddThemeColorOverride("font_color", tint);
+        key.CustomMinimumSize = new Vector2(side, side);
+        key.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var ring = XmbParts.Box(Colors.Transparent, side / 2, hint.Key.Length > 1 ? 5 * unit : 0);
+        // A touch of shade keeps the colour readable over a bright picture.
+        ring.BgColor = new Color(0, 0, 0, 0.18f);
+        (ring.ShadowColor, ring.ShadowSize) = (new Color(0, 0, 0, 0.22f), Math.Max(2, (int)Math.Round(3 * unit)));
+        ring.BorderColor = tint;
+        ring.SetBorderWidthAll(Math.Max(1, (int)Math.Round(1.6f * unit)));
+        key.AddThemeStyleboxOverride("normal", ring);
+        var text = XmbKit.Text("Word", font, medium: true);
+        (text.Text, text.VerticalAlignment, text.TextOverrunBehavior) = (hint.Text, VerticalAlignment.Center, TextServer.OverrunBehavior.NoTrimming);
+        item.AddChild(key);
+        item.AddChild(text);
+        if (hint.Run is { } run)
+            item.GuiInput += input =>
+            {
+                if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true })
+                {
+                    item.AcceptEvent();
+                    run();
+                }
+            };
+        return item;
+    }
+
+    /// <summary>The XMB's hints over its own look; high contrast keeps the common ones.</summary>
+    private bool XmbHintsLook => _style.Scope == StyleScope.Xmb && !_display.HighContrast;
+    private float XmbUnit => Math.Min(GetViewportRect().Size.Y / 698f, GetViewportRect().Size.X / 1240f);
 
     private readonly HBoxContainer _hintBar = new() { Name = "ControlHints", MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.End };
     private string _hintSignature = "";
@@ -271,7 +341,9 @@ public partial class ProfilesScreen
         // In a window so small that the panel covers it all there is no room beside it, and the hints are left out
         // (the window's own buttons remain).
         float covered = _menu is { Closing: false } menu && IsInstanceValid(menu.Dialog) && menu.Dialog.Visible ? MenuWidth(GetWindow().Size) : 0;
-        _hintBar.OffsetRight = -24 - covered;
+        // The XMB's own margins (canvas approved 2026-12-23).
+        _hintBar.OffsetRight = (XmbHintsLook ? -46 * XmbUnit : -24) - covered;
+        _hintBar.OffsetBottom = XmbHintsLook ? -24 * XmbUnit : -14;
         float room = GetViewportRect().Size.X - 48 - covered;
         if (covered > 0 && room < HintRoomBesideMenu)
         {
@@ -353,6 +425,8 @@ public partial class ProfilesScreen
                 hints.Add(new(back, lifted ? T("Cancelar", "Cancel") : T("Terminar", "Done"), null));
                 return hints;
             }
+            if (context.Type == LauncherInterface.Xmb && _xmbHints is { } own)
+                return own();
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));
@@ -402,9 +476,9 @@ public partial class ProfilesScreen
         }
         var style = _style;
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
-        _hintBar.AddThemeConstantOverride("separation", style.HintSpacing);
+        _hintBar.AddThemeConstantOverride("separation", XmbHintsLook ? (int)Math.Round(20 * XmbUnit) : style.HintSpacing);
         foreach (var hint in hints)
-            _hintBar.AddChild(HintItem(hint, style, size));
+            _hintBar.AddChild(XmbHintsLook ? XmbHintItem(hint, XmbUnit, Math.Max(1f, size / 16f)) : HintItem(hint, style, size));
         FitHints();
         MirrorCharacterHints(hints);
         MirrorWindowHints(hints);

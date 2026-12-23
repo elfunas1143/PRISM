@@ -21,12 +21,10 @@ public partial class ProfilesScreen
         /// <summary>Inside a region of the interface (the XMB stage).</summary>
         Embedded,
         /// <summary>On the Shelf television; only the controls float over the room, beside it.</summary>
-        Television,
-        /// <summary>As the XMB's background, behind its menu (R11); only the controls show, in the XMB's style.</summary>
-        Background
+        Television
     }
 
-    /// <summary>Seconds without input before the player's controls fade away over the television, the XMB or full screen.</summary>
+    /// <summary>Seconds without input before the player's controls fade away over the television or full screen.</summary>
     private const double VideoControlsHideSeconds = 3;
     /// <summary>Seconds without input before the Shelf's turntable hides its cards and hints (2026-12-14).</summary>
     private const double ShelfIdleSeconds = 5;
@@ -37,7 +35,12 @@ public partial class ProfilesScreen
     {
         _video = new LauncherVideo { Name = "LauncherVideo" };
         AddChild(_video);
-        _video.Started += () => _music.SuspendForVideo();
+        _video.Started += () =>
+        {
+            // A preview behind the XMB's menu has no sound: the music goes on.
+            if (!_video.Silent)
+                _music.SuspendForVideo();
+        };
         _video.Stopped += () => _music.ResumeAfterVideo();
         _video.Resolve = (id, height, token) => YouTube.Backend.ResolveVideoAsync(id, height, token);
     }
@@ -490,9 +493,7 @@ public partial class ProfilesScreen
         body.AddChild(new Label { Text = T("Volumen de los vídeos", "Video volume") });
         body.AddChild(volume);
         var grid = new CheckBox { Name = "VideoGridFullScreen", Text = T("Cuadrícula: abrir a pantalla completa", "Grid: open full screen"), ButtonPressed = preferences.GridFullScreen };
-        var xmb = new CheckBox { Name = "VideoXmbFullScreen", Text = T("XMB: abrir a pantalla completa", "XMB: open full screen"), ButtonPressed = preferences.XmbFullScreen };
         body.AddChild(grid);
-        body.AddChild(xmb);
         apply.Pressed += () =>
         {
             int chosen = quality.Selected;
@@ -500,13 +501,12 @@ public partial class ProfilesScreen
             {
                 Quality = chosen <= 0 ? 0 : VideoQuality.Heights[chosen - 1],
                 Volume = (int)volume.Value,
-                GridFullScreen = grid.ButtonPressed,
-                XmbFullScreen = xmb.ButtonPressed
+                GridFullScreen = grid.ButtonPressed
             });
             dialog.Hide();
             saved();
         };
-        SetPreferencesFocus(apply, cancel, quality, grid, xmb);
+        SetPreferencesFocus(apply, cancel, quality, grid);
         OpenPreferencesDialog(dialog, new Vector2I(560, 400), quality);
     }
 
@@ -975,11 +975,9 @@ public partial class ProfilesScreen
             backdrop.Visible = surface is VideoSurface.Window or VideoSurface.FullScreen;
             backdrop.Color = surface == VideoSurface.FullScreen ? Colors.Black : new Color(0, 0, 0, 0.78f);
             backdrop.MouseFilter = backdrop.Visible ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
-            bool outside = surface is VideoSurface.Television or VideoSurface.Background;
+            bool outside = surface == VideoSurface.Television;
             picture.Visible = !outside;
             heading.Visible = surface != VideoSurface.FullScreen;
-            // Over the XMB the controls keep its look: white text on the waves, without a panel.
-            frame.AddThemeStyleboxOverride("panel", surface == VideoSurface.Background ? new StyleBoxEmpty() : frameStyle);
             television?.Invoke(outside ? _video.Texture : null);
             chrome = -1;
             Chrome(1);
@@ -1000,7 +998,6 @@ public partial class ProfilesScreen
                 // Beside the television when the Shelf says where; otherwise along the bottom.
                 VideoSurface.Television when region?.Invoke() is { } beside && beside.Size.X > 100 => beside,
                 VideoSurface.Television => new Rect2(new Vector2(size.X * 0.2f, size.Y - 120), new Vector2(size.X * 0.6f, 110)),
-                VideoSurface.Background => new Rect2(new Vector2(size.X * 0.52f, size.Y - 200), new Vector2(size.X * 0.44f, 120)),
                 _ => new Rect2(size * 0.12f, size * 0.76f)
             };
             frame.Position = area.Position;
@@ -1013,7 +1010,7 @@ public partial class ProfilesScreen
             if (!IsInstanceValid(root))
                 return;
             picture.Texture = _video.Texture;
-            if (surface is VideoSurface.Television or VideoSurface.Background)
+            if (surface == VideoSurface.Television)
                 television?.Invoke(_video.Texture);
             toggle.Text = ended ? "↻" : _video.Playing || _video.Loading ? "⏸" : "▶";
             toggle.TooltipText = ended ? T("Ver de nuevo", "Watch again") : T("Pausa o reproducir", "Pause or play");
@@ -1038,7 +1035,7 @@ public partial class ProfilesScreen
             if (!dragging)
                 progress.Value = length > 0 ? Math.Clamp(_video.PositionMs / (double)length, 0, 1) : 0;
             time.Text = $"{MusicTime(_video.PositionMs)} / {MusicTime(length)}";
-            bool hides = surface is VideoSurface.Television or VideoSurface.Background or VideoSurface.FullScreen;
+            bool hides = surface is VideoSurface.Television or VideoSurface.FullScreen;
             bool idle = Time.GetTicksMsec() - _lastInputMs > VideoControlsHideSeconds * 1000;
             Chrome(hides && idle && _video.Playing ? 0 : 1);
         }
@@ -1073,8 +1070,6 @@ public partial class ProfilesScreen
             // The full-screen choice is remembered per interface.
             if (rememberGrid)
                 saved = saved with { GridFullScreen = surface == VideoSurface.FullScreen };
-            if (original is VideoSurface.Embedded or VideoSurface.Background)
-                saved = saved with { XmbFullScreen = surface == VideoSurface.FullScreen };
             _database.SaveVideoPreferences(active.Id, saved);
             layer.QueueFree();
             _back = previousBack;

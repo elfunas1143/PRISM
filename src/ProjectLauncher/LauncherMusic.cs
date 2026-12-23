@@ -144,6 +144,13 @@ public sealed partial class LauncherMusic : Node
         Start();
     }
 
+    /// <summary>Takes a coming song out of the queue: 1 is the next one.</summary>
+    public void RemoveAhead(int songs)
+    {
+        _queue.RemoveAhead(songs);
+        Changed?.Invoke();
+    }
+
     /// <summary>Moves to a song of <see cref="MusicQueue.Upcoming"/>: 1 is the next one.</summary>
     public void JumpAhead(int songs)
     {

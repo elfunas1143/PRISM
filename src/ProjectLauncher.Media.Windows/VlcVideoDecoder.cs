@@ -21,7 +21,7 @@ public static class VlcVideoEngine
                     return _instance;
                 _ = VlcEngine.Instance; // initialises the native libraries from the launcher's folder
                 _instance = new LibVLC("--no-metadata-network-access", "--quiet", "--no-stats", "--no-osd", "--no-video-title-show",
-                    "--no-sub-autodetect-file", "--no-spu");
+                    "--no-sub-autodetect-file");
                 return _instance;
             }
         }
@@ -107,6 +107,8 @@ public sealed class VlcVideoDecoder : IDisposable
         _media = new LibVLCSharp.Shared.Media(VlcVideoEngine.Instance, video, remote ? FromType.FromLocation : FromType.FromPath);
         if (remote)
             _media.AddOption(":network-caching=2000");
+        else
+            _media.AddOption(":sub-autodetect-file");
         if (audio is not null)
             _media.AddOption(":input-slave=" + Location(audio));
         if (positionMs > 0)
@@ -114,6 +116,25 @@ public sealed class VlcVideoDecoder : IDisposable
         Playing = _player.Play(_media);
         return Playing;
     }
+
+    /// <summary>The subtitles the video carries (in the file or beside it); none for a stream.</summary>
+    public IReadOnlyList<(int Id, string Name)> Subtitles => _media is null ? []
+        : [.. _player.SpuDescription.Where(track => track.Id >= 0).Select(track => (track.Id, track.Name ?? ""))];
+
+    /// <summary>The subtitles shown, or -1 for none.</summary>
+    public int Subtitle
+    {
+        get => _media is null ? -1 : _player.Spu;
+        set
+        {
+            if (_media is not null)
+                _player.SetSpu(value);
+        }
+    }
+
+    /// <summary>Where each chapter after the first starts, in milliseconds.</summary>
+    public IReadOnlyList<long> Chapters => _media is null || _player.ChapterCount < 2 ? []
+        : [.. _player.FullChapterDescriptions(-1).Select(chapter => chapter.TimeOffset).Where(start => start > 0)];
 
     /// <summary>The location LibVLC expects for an extra input: links stay, files become file URIs.</summary>
     public static string Location(string path) =>

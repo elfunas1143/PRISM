@@ -154,6 +154,14 @@ public sealed class MusicQueue
             _position = Math.Max(0, Math.Min(_position - (place < _position ? 1 : 0), _order.Count - 1));
     }
 
+    /// <summary>Removes a song that is still to come, counted in the order of play: 1 is the next one.</summary>
+    public void RemoveAhead(int songs)
+    {
+        if (_position < 0 || songs < 1 || _position + songs >= _order.Count)
+            throw new ArgumentOutOfRangeException(nameof(songs));
+        RemoveAt(_order[_position + songs]);
+    }
+
     public void Clear() => Play([]);
 
     private void Reshuffle(int first)

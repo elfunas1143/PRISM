@@ -5,7 +5,8 @@ using ProjectLauncher.Core;
 /// XMB (R6): the PS3 cross media bar. A horizontal bar of platform and collection icons (original logos when the user
 /// has them) with the selected one fixed in place and named, the selected category's items in a vertical column whose
 /// selection also stays fixed while the items slide past, and after exactly three seconds on a game its background,
-/// logo, data, music and turning 3D case on the right. No buttons, cards or panels: text and icons over the waves.
+/// logo, data, music and turning 3D case on the right. No cards or panels: text and icons over the waves, a band of
+/// light behind the selection and its data and pills under its name (canvas approved 2026-12-23).
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -15,7 +16,7 @@ public partial class ProfilesScreen
     /// <summary>The navigation sounds of the XMB on screen; while they play, the general click stays quiet.</summary>
     private XmbSounds? _xmbSounds;
 
-    private enum XmbIconKind { Disc, Cartridge, Handheld, Computer, Collection, AutomaticCollection, Music, Soundtrack, Video, Download, Playlist }
+    private enum XmbIconKind { Disc, Cartridge, Handheld, Computer, Collection, AutomaticCollection, Music, Soundtrack, Video, Download, Playlist, Folder }
 
     /// <summary>The games category shown while the library is empty (R16).</summary>
     private const string XmbEmptyGamesKey = "xmb:empty-games";
@@ -64,7 +65,11 @@ public partial class ProfilesScreen
         long musicFolder = 0, openAlbum = 0, openPlaylist = 0;
         int albumReturn = 0, folderReturn = 0;
         var trackAlbums = new Dictionary<long, long>();
-        bool playerShown = false;
+        var trackLengths = new Dictionary<long, long>();
+        bool playerShown = false, hintedPlaying = false;
+        // What the right side and the background show now: a game presented, and a trailer playing behind without sound.
+        bool presenting = false, previewing = false;
+        float previewShade = 0;
 
         var surface = new PanelContainer { Name = "XmbNavigation", FocusMode = FocusModeEnum.All, SizeFlagsVertical = SizeFlags.ExpandFill,
             AccessibilityName = T("Menú XMB", "XMB menu") };
@@ -107,148 +112,126 @@ public partial class ProfilesScreen
         visualizer.Material = visualizerMaterial;
         surface.AddChild(visualizer);
         var levels = new float[VisualizerBands];
-        double idle = 0, shownFor = 0;
+        double idle = 0;
+        long visualizedTrack = 0;
         var musicSettings = profile is null || preview ? MusicPreferences.Default : _database.Music.GetPreferences(profileId);
-        // The game's background (PS3 PIC1): it fades in over the waves, a little dimmed so the menu stays readable.
+        // The background of a game or a trailer (PS3 PIC1), under a shade that keeps the menu's side dark and readable.
         var background = new TextureRect
         {
             Name = "XmbBackground", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore,
-            Modulate = new Color(0.55f, 0.55f, 0.55f, 0)
+            Modulate = new Color(1, 1, 1, 0)
         };
         surface.AddChild(background);
+        var night = new Color("#" + backHex);
+        Color Shade(float alpha) => display.HighContrast ? new Color(0, 0, 0, Math.Max(alpha, 0.75f))
+            : new Color(night.R * 0.32f, night.G * 0.32f, night.B * 0.32f, alpha);
+        var shadeGame = XmbParts.Blend((0, Shade(0.88f)), (0.45f, Shade(0.6f)), (0.75f, Shade(0.15f)), (1, Shade(0.35f)));
+        var shadeVideo = XmbParts.Blend((0, Shade(0.9f)), (0.55f, Shade(0.55f)), (1, Shade(0.25f)));
+        var shadePlaying = XmbParts.Blend((0, Shade(0.92f)), (0.5f, Shade(0.6f)), (1, Shade(0.1f)));
+        var shade = new TextureRect { Name = "XmbShade", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
+            MouseFilter = MouseFilterEnum.Ignore };
+        surface.AddChild(shade);
+        // The menu fills the whole screen; its hints float over the bottom right corner (canvas approved 2026-12-23).
         var inset = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         foreach (string side in new[] { "left", "right", "top", "bottom" })
-            // Room for the control hints at the bottom, except in a compact window, where every line counts.
-            inset.AddThemeConstantOverride($"margin_{side}", side == "bottom" && !preview && !XmbCompact() ? 48 : 0);
+            inset.AddThemeConstantOverride($"margin_{side}", 0);
         surface.AddChild(inset);
         // The menu layer: everything is placed by hand each frame, so nothing gives it a minimum size.
         var layer = new Control { Name = "XmbLayer", MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
         inset.AddChild(layer);
-        if (!preview)
-        {
-            launchStatus = AddLaunchStatus(layer);
-            launchStatus.HorizontalAlignment = HorizontalAlignment.Center;
-        }
-
-        // The right side: the game's logo, its 3D case or booklet and its data, after three seconds.
-        var gameLogo = new TextureRect
-        {
-            Name = "XmbGameLogo", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Ignore, Visible = false
-        };
-        layer.AddChild(gameLogo);
-        var stage = new Control { Name = "XmbStage", MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
-        layer.AddChild(stage);
-        var art = new TextureRect
-        {
-            Name = "XmbArt", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            MouseFilter = MouseFilterEnum.Ignore, Visible = false
-        };
-        art.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        stage.AddChild(art);
-        // The 3D presentation shares the shape of the inspection: the same model, centred and slowly turning.
-        var view = new PresentationTurntable("Xmb")
-        {
-            MouseFilter = MouseFilterEnum.Stop, TooltipText = T("Inspeccionar", "Inspect")
-        };
-        view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        stage.AddChild(view);
-        var info = new VBoxContainer { Name = "XmbInfo", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
-        info.AddThemeConstantOverride("separation", 0);
-        layer.AddChild(info);
-        var infoTitle = XmbKit.Text("XmbInfoTitle", 22, medium: true);
-        var infoLine = XmbKit.Text("XmbInfoLine", 17);
-        var infoRating = XmbKit.Text("XmbInfoRating", 17);
-        var infoStatus = XmbKit.Text("XmbInfoStatus", 17);
-        foreach (var label in new[] { infoTitle, infoLine, infoRating, infoStatus })
-        {
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            info.AddChild(label);
-        }
-
-        // The clock of the top right corner and the PS3-style player line at the bottom left.
-        var clockLabel = XmbKit.Text("XmbClock", 20);
-        clockLabel.HorizontalAlignment = HorizontalAlignment.Right;
-        layer.AddChild(clockLabel);
-        var nowPlaying = new VBoxContainer { Name = "XmbNowPlaying", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        layer.AddChild(nowPlaying);
-        var nowTitle = XmbKit.Text("XmbNowPlayingTitle", 17);
-        nowPlaying.AddChild(nowTitle);
-        var nowProgress = new ProgressBar { Name = "XmbNowPlayingProgress", MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false,
-            CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore };
-        nowProgress.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.18f) });
-        nowProgress.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.85f) });
-        nowPlaying.AddChild(nowProgress);
-        var nowTime = XmbKit.Text("XmbNowPlayingTime", 14);
-        nowPlaying.AddChild(nowTime);
-
-        // R10: the PS3 music player. When a song is chosen, or after a while without input, the menu steps aside: the
-        // visualizer fills the screen and only the song's details, its progress and a few controls float over it, in the
-        // XMB's own text and icons, without a panel.
-        var player = new MarginContainer { Name = "XmbMusicPlayer", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
-        player.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        surface.AddChild(player);
-        var playerRow = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkEnd, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-        player.AddChild(playerRow);
-        var playerCover = new TextureRect { Name = "XmbPlayerCover", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkEnd };
-        playerRow.AddChild(playerCover);
-        var playerText = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkEnd };
-        playerRow.AddChild(playerText);
-        var playerTitle = XmbKit.Text("XmbPlayerTitle", 30);
-        var playerArtist = XmbKit.Text("XmbPlayerArtist", 20);
-        var playerAlbum = XmbKit.Text("XmbPlayerAlbum", 17);
-        playerAlbum.Modulate = new Color(1, 1, 1, 0.75f);
-        foreach (var label in new[] { playerTitle, playerArtist, playerAlbum })
-            playerText.AddChild(label);
-        var playerProgress = new ProgressBar { Name = "XmbPlayerProgress", MinValue = 0, MaxValue = 1, Step = 0.001, ShowPercentage = false,
-            MouseFilter = MouseFilterEnum.Ignore };
-        playerProgress.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.2f) });
-        playerProgress.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.9f) });
-        playerText.AddChild(playerProgress);
-        var playerFoot = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        playerText.AddChild(playerFoot);
-        var playerTime = XmbKit.Text("XmbPlayerTime", 16);
-        playerTime.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
-        playerFoot.AddChild(playerTime);
-        playerFoot.AddChild(new Control { CustomMinimumSize = new Vector2(16, 0), MouseFilter = MouseFilterEnum.Ignore });
-        Button PlayerControl(string name, string icon, string tooltip, Action pressed)
-        {
-            var button = new Button { Name = name, Flat = true, FocusMode = FocusModeEnum.None, TooltipText = tooltip, AccessibilityName = tooltip,
-                Icon = UniversalIcons.Get(icon, 22), ExpandIcon = false };
-            button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
-            button.AddThemeStyleboxOverride("hover", new StyleBoxEmpty());
-            button.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
-            button.Pressed += () => { pressed(); surface.GrabFocus(); };
-            playerFoot.AddChild(button);
-            return button;
-        }
-        var playerShuffle = PlayerControl("XmbPlayerShuffle", "shuffle", T("Aleatorio", "Shuffle"), () => _music.SetShuffle(!_music.Queue.Shuffle));
-        PlayerControl("XmbPlayerPrevious", "previous", T("Anterior", "Previous"), () => _music.Previous());
-        var playerToggle = PlayerControl("XmbPlayerToggle", "pause", T("Pausa", "Pause"), () => _music.Toggle());
-        PlayerControl("XmbPlayerNext", "next", T("Siguiente", "Next"), () => _music.Next());
-        var playerRepeat = PlayerControl("XmbPlayerRepeat", "repeat", T("Repetir", "Repeat"), () => _music.SetRepeat((MusicRepeat)(((int)_music.Queue.Repeat + 1) % 3)));
-        // The visualizer's name in the top corner, with how to change it; the song notice takes the other corner.
-        var playerVisualizer = XmbKit.Text("XmbPlayerVisualizer", 15);
-        playerVisualizer.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
-        playerVisualizer.Modulate = new Color(1, 1, 1, 0.7f);
-        player.AddChild(playerVisualizer);
-        playerVisualizer.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        playerVisualizer.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-
-        // The column (its area is where an embedded video plays) and the selection halo behind the selected item.
-        var column = new Control { Name = "XmbGames", MouseFilter = MouseFilterEnum.Ignore };
-        layer.AddChild(column);
+        // The band of light behind the selection.
         var glow = new TextureRect
         {
             Name = "XmbGlow", Texture = XmbKit.Glow(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore
         };
         layer.AddChild(glow);
+        if (!preview)
+        {
+            launchStatus = AddLaunchStatus(layer);
+            launchStatus.HorizontalAlignment = HorizontalAlignment.Center;
+        }
+
+        // The right side: the game's logo, its 3D case or booklet and its data, after three seconds; or an album.
+        var gameLogo = new TextureRect
+        {
+            Name = "XmbGameLogo", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            MouseFilter = MouseFilterEnum.Ignore, Visible = false
+        };
+        layer.AddChild(gameLogo);
+        var stage = new Control { Name = "XmbStage", MouseFilter = MouseFilterEnum.Ignore };
+        layer.AddChild(stage);
+        // The record peeks out from behind the cover and turns while it plays.
+        var record = new TextureRect
+        {
+            Name = "XmbArtRecord", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            MouseFilter = MouseFilterEnum.Ignore, Visible = false, Material = XmbParts.Material(XmbParts.RecordShader)
+        };
+        stage.AddChild(record);
+        var art = new TextureRect
+        {
+            Name = "XmbArt", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            MouseFilter = MouseFilterEnum.Ignore, Visible = false
+        };
+        stage.AddChild(art);
+        // The 3D presentation shares the shape of the inspection: the same model, centred and slowly turning.
+        var view = new PresentationTurntable("Xmb")
+        {
+            MouseFilter = MouseFilterEnum.Stop, TooltipText = T("Inspeccionar", "Inspect")
+        };
+        stage.AddChild(view);
+        var info = new VBoxContainer { Name = "XmbInfo", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        info.AddThemeConstantOverride("separation", 0);
+        layer.AddChild(info);
+        var infoTitle = XmbKit.Text("XmbInfoTitle", 24, medium: true);
+        var infoLine = XmbKit.Text("XmbInfoLine", 14);
+        infoLine.Modulate = new Color(1, 1, 1, 0.85f);
+        foreach (var label in new[] { infoTitle, infoLine })
+        {
+            label.HorizontalAlignment = HorizontalAlignment.Center;
+            info.AddChild(label);
+        }
+        var infoGap = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        info.AddChild(infoGap);
+        var infoPills = new HBoxContainer { Name = "XmbInfoPills", Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
+        info.AddChild(infoPills);
+        var infoFacts = new List<string>();
+
+        // The date and the time of the top right corner.
+        var clockLabel = XmbKit.Text("XmbClock", 22);
+        var dateLabel = XmbKit.Text("XmbClockDate", 22);
+        clockLabel.HorizontalAlignment = dateLabel.HorizontalAlignment = HorizontalAlignment.Right;
+        layer.AddChild(clockLabel);
+        layer.AddChild(dateLabel);
+        // The game's own music, named while it sounds.
+        var nowPlaying = new Panel { Name = "XmbNowPlaying", Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        layer.AddChild(nowPlaying);
+        var nowDisc = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+        nowDisc.AddThemeStyleboxOverride("panel", XmbParts.Box(Colors.White, 100));
+        nowPlaying.AddChild(nowDisc);
+        var nowNote = XmbKit.Text("Note", 12, medium: true);
+        (nowNote.Text, nowNote.HorizontalAlignment, nowNote.VerticalAlignment) = ("♪", HorizontalAlignment.Center, VerticalAlignment.Center);
+        nowNote.AddThemeColorOverride("font_color", new Color("1a0a10"));
+        nowNote.AddThemeColorOverride("font_shadow_color", Colors.Transparent);
+        nowDisc.AddChild(nowNote);
+        var nowTitle = XmbKit.Text("XmbNowPlayingTitle", 13);
+        nowTitle.VerticalAlignment = VerticalAlignment.Center;
+        nowPlaying.AddChild(nowTitle);
+        var nowBars = new XmbEqualizer { Playing = true, Still = reduceMotion };
+        nowPlaying.AddChild(nowBars);
+
+        // The column and what belongs to its selection.
+        var column = new Control { Name = "XmbGames", MouseFilter = MouseFilterEnum.Ignore };
+        layer.AddChild(column);
+        var halo = new Panel { Name = "XmbHalo", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        column.AddChild(halo);
         const int CategorySlots = 9, ItemSlots = 11;
         var categoryButtons = new Button[Math.Min(CategorySlots, Math.Max(1, categories.Count))];
         var categoryShown = new int[categoryButtons.Length];
+        var categoryGlow = new TextureRect { Name = "XmbCategoryGlow", Texture = XmbKit.Glow(), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
+        layer.AddChild(categoryGlow);
         for (int index = 0; index < categoryButtons.Length; index++)
         {
             var button = FlatXmbButton($"XmbCategory{index}");
@@ -259,14 +242,18 @@ public partial class ProfilesScreen
             categoryShown[index] = -1;
             layer.AddChild(button);
         }
-        var categoryName = XmbKit.Text("XmbCategoryName", 20);
+        var categoryName = XmbKit.Text("XmbCategoryName", 17, medium: true);
         categoryName.HorizontalAlignment = HorizontalAlignment.Center;
         layer.AddChild(categoryName);
         var itemButtons = new Button[ItemSlots];
         var itemIcons = new TextureRect[ItemSlots];
         var itemBadges = new TextureRect[ItemSlots];
         var itemTitles = new Label[ItemSlots];
+        var itemNumbers = new Label[ItemSlots];
+        var itemTimes = new Label[ItemSlots];
+        var itemLengths = new Label[ItemSlots];
         var itemShown = new int[ItemSlots];
+        var discMaterial = XmbParts.Material(XmbParts.RecordShader);
         for (int index = 0; index < ItemSlots; index++)
         {
             var button = FlatXmbButton($"XmbGame{index}");
@@ -284,20 +271,60 @@ public partial class ProfilesScreen
                 TooltipText = T("No instalado", "Not installed")
             };
             button.AddChild(badge);
-            var label = XmbKit.Text("Title", 20);
+            var label = XmbKit.Text("Title", 22);
             button.AddChild(label);
+            // A song has its number and its length instead of a picture; a trailer, its length on the picture.
+            var number = XmbKit.Text("Number", 15);
+            var time = XmbKit.Text("Time", 15);
+            number.HorizontalAlignment = time.HorizontalAlignment = HorizontalAlignment.Right;
+            number.Modulate = new Color(1, 1, 1, 0.6f);
+            time.Modulate = new Color(1, 1, 1, 0.8f);
+            number.TextOverrunBehavior = time.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
+            button.AddChild(number);
+            button.AddChild(time);
+            var length = XmbKit.Text("Length", 10, medium: true);
+            length.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
+            length.AddThemeStyleboxOverride("normal", XmbParts.Box(new Color(0, 0, 0, 0.7f), 4, 6));
+            button.AddChild(length);
             itemButtons[index] = button;
             itemIcons[index] = icon;
             itemBadges[index] = badge;
             itemTitles[index] = label;
+            itemNumbers[index] = number;
+            itemTimes[index] = time;
+            itemLengths[index] = length;
             itemShown[index] = -1;
             column.AddChild(button);
         }
-        var title = XmbKit.Text("XmbSelectedTitle", 26);
+        // The selected folder of music fans out its last three covers.
+        var fan = new Control { Name = "XmbFan", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        column.AddChild(fan);
+        var fanCovers = new TextureRect[3];
+        for (int index = 0; index < 3; index++)
+        {
+            fanCovers[index] = new TextureRect { Name = $"Cover{index}", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore };
+            fan.AddChild(fanCovers[index]);
+        }
+        var songBars = new XmbEqualizer { Name = "XmbSongBars", Still = reduceMotion, Visible = false };
+        column.AddChild(songBars);
+        var title = XmbKit.Text("XmbSelectedTitle", 30, medium: true);
         layer.AddChild(title);
-        var subtitle = XmbKit.Text("XmbSelectedPlatform", 17);
-        subtitle.Modulate = new Color(1, 1, 1, 0.8f);
+        var subtitle = XmbKit.Text("XmbSelectedPlatform", 15);
+        subtitle.Modulate = new Color(1, 1, 1, 0.85f);
         layer.AddChild(subtitle);
+        // The pills under the line: favourite, soundtracks, trailer…
+        var pills = new HBoxContainer { Name = "XmbPills", MouseFilter = MouseFilterEnum.Ignore };
+        layer.AddChild(pills);
+        var pillTexts = new List<string>();
+        string pillsShown = "";
+        // The line of the trailer that plays behind.
+        var previewLine = new XmbTimeline { Name = "XmbPreviewProgress", Thickness = 3, Visible = false, MouseFilter = MouseFilterEnum.Ignore };
+        layer.AddChild(previewLine);
+        var previewTime = XmbKit.Text("XmbPreviewTime", 13);
+        previewTime.Visible = false;
+        layer.AddChild(previewTime);
+        XmbMusicView? musicView = null;
         // A screen reader describes the menu with the selected item and its platform.
         Callable.From(() =>
         {
@@ -350,12 +377,14 @@ public partial class ProfilesScreen
         }
         int current = 0;
         // Where the bar and the column are drawn, easing towards the selection; the selection itself never moves.
-        float categoryScroll = category, itemScroll = 0, columnFade = 1, launchZoom = 1;
+        float categoryScroll = category, itemScroll = 0, columnFade = 1, launchZoom = 1, launchDim = 1, sideDim = 1, turn = 0;
+        bool hasTrailer = false;
+        var solid = new Dictionary<Texture2D, bool>();
         var icons = new Dictionary<string, Texture2D?>();
         Tween? fade = null, reveal = null, launching = null;
         // Each new focus cancels a YouTube song still being asked for.
         int themeRequest = 0;
-        Control? sideMenu = null;
+        XmbOptionsView? sideMenu = null;
         for (int index = 0; index < categoryButtons.Length; index++)
         {
             int slot = index;
@@ -409,53 +438,32 @@ public partial class ProfilesScreen
 
         surface.GuiInput += input =>
         {
-            // R10: the PS3 player: Confirm pauses or resumes, left and right change the song, the shoulders change the
-            // visualizer, Back (or Up and Down) bring the menu back.
-            if (playerShown && input.IsPressed())
+            if (playerShown && musicView is not null)
             {
-                idle = 0;
-                if (input.IsActionPressed("ui_accept", exactMatch: true))
-                    _music.Toggle();
-                else if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
-                    _music.Previous();
-                else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
-                    _music.Next();
-                else if (input.IsActionPressed("ui_up", exactMatch: true) || input.IsActionPressed("ui_down", exactMatch: true)
-                    || input is InputEventMouseButton { ButtonIndex: MouseButton.Left })
-                    ShowPlayer(false);
-                else
-                    goto visualizers;
+                if (!musicView.Handle(input, out bool leave))
+                    return;
                 surface.AcceptEvent();
-                UpdatePlayer();
+                if (leave)
+                    ShowPlayer(false);
                 return;
             }
-            // While the visualizer fills the screen without the player, the first press only brings the menu back.
+            // Any input keeps the menu; without it, the player opens after a while.
             if (input is InputEventKey { Pressed: true } or InputEventJoypadButton { Pressed: true } or InputEventMouseButton { Pressed: true }
                 || input is InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f })
-            {
-                bool hidden = inset.Modulate.A < 0.5f;
                 idle = 0;
-                if (hidden)
-                {
-                    inset.Modulate = Colors.White;
-                    surface.AcceptEvent();
-                    return;
-                }
-            }
-            visualizers:
-            if (InMusic() && visualizer.Visible && (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } joy
+            if (sideMenu is not null || categories.Count == 0)
+                return;
+            if ((input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } joy
                 ? (joy.ButtonIndex == JoyButton.RightShoulder ? 1 : -1)
                 : input is InputEventKey { Pressed: true, Keycode: Key.Q or Key.E } key ? (key.Keycode == Key.E ? 1 : -1) : 0) is int change and not 0)
             {
+                if (change > 0 && !InMusic() && !InVideos())
+                    ToggleTrailer();
+                else
+                    return;
                 surface.AcceptEvent();
-                SetVisualizer((MusicVisualizer)Wrap((int)musicSettings.Visualizer + change, Enum.GetValues<MusicVisualizer>().Length), save: true);
-                UpdatePlayer();
                 return;
             }
-            if (playerShown)
-                return;
-            if (categories.Count == 0)
-                return;
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
                 MoveCategory(-1);
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
@@ -475,6 +483,21 @@ public partial class ProfilesScreen
             surface.AcceptEvent();
         };
 
+        if (!preview)
+        {
+            musicView = new XmbMusicView(this, surface, visualizerMaterial, levels, () => musicSettings.Visualizer, chosen => SetVisualizer(chosen, save: true),
+                toggle =>
+                {
+                    if (toggle && profile is not null)
+                    {
+                        musicSettings = _database.Music.GetPreferences(profileId) with { AutoVisualizer = !musicSettings.AutoVisualizer };
+                        _database.Music.SavePreferences(profileId, musicSettings);
+                    }
+                    return musicSettings.AutoVisualizer;
+                }, sounds, RefreshInputHints);
+            surface.MoveChild(musicView.Root, launchFade.GetIndex());
+        }
+
         if (categories.Count > 0)
         {
             SelectCategory(category, initialFolder != 0 ? 0 : initialGame);
@@ -488,13 +511,15 @@ public partial class ProfilesScreen
         {
             title.Text = T("Biblioteca vacía", "Library is empty");
             subtitle.Text = T("Añade juegos en Menú › Biblioteca de juegos.", "Add games in Menu › Game library.");
+            Pills([]);
         }
         if (!preview && profile is not null)
         {
-            _inspect = Inspect;
+            _inspect = SecondAction;
+            _xmbHints = XmbMenuHints;
             var context = new InterfaceContext(profile, LauncherInterface.Xmb, surface,
                 () => !InMusic() && !InVideos() && games.Count > 0 ? games[current] : null,
-                () => CurrentAlbum() is not null || (!InMusic() && !InVideos() && games.Count > 0),
+                () => !playerShown && ((InMusic() && MusicDepth() == 1 && CurrentAlbum() is not null) || (!InMusic() && !InVideos() && games.Count > 0)),
                 OpenDetails, ReturnToSelection)
             {
                 Play = OpenGame,
@@ -507,7 +532,7 @@ public partial class ProfilesScreen
                 EditInterface = opener => EditInterface(opener),
                 EditInterfaceAt = key => EditInterface(surface, Enum.Parse<XmbEditCategory>(key))
             };
-            // Triangle opens the PS3 options menu at the side; the universal game options are its first entry.
+            // Triangle opens the PS3 options menu at the side.
             context = context with
             {
                 Options = _ => ToggleSideMenu(context),
@@ -516,24 +541,17 @@ public partial class ProfilesScreen
         }
         if (!preview)
         {
-            // Back closes the options menu, then an open album, before it leaves the XMB.
+            // Back closes the options menu level by level, then the player, then an open album, before it leaves the XMB.
             var exit = _back;
             _back = () =>
             {
                 if (sideMenu is not null)
-                {
-                    sounds?.Play(XmbSoundCue.Back);
-                    CloseSideMenu();
-                }
+                    sideMenu.Back();
                 else if (playerShown)
                 {
                     sounds?.Play(XmbSoundCue.Back);
-                    ShowPlayer(false);
-                }
-                else if (inset.Modulate.A < 0.5f)
-                {
-                    inset.Modulate = Colors.White;
-                    idle = 0;
+                    if (musicView?.Back() != true)
+                        ShowPlayer(false);
                 }
                 else if (InMusic() && MusicDepth() > 0 && IsInstanceValid(surface))
                 {
@@ -547,11 +565,23 @@ public partial class ProfilesScreen
             surface.AddChild(clock);
             clock.Timeout += UpdatePlayer;
             _music.Changed += UpdatePlayer;
-            surface.TreeExiting += () => _music.Changed -= UpdatePlayer;
+            _video.Changed += PreviewChanged;
+            _video.Finished += PreviewEnded;
+            surface.TreeExiting += () =>
+            {
+                _music.Changed -= UpdatePlayer;
+                _video.Changed -= PreviewChanged;
+                _video.Finished -= PreviewEnded;
+                if (previewing)
+                {
+                    previewing = false;
+                    _video.Stop();
+                }
+            };
             SetVisualizer(musicSettings.Visualizer, save: false);
             UpdatePlayer();
         }
-        clockLabel.Text = XmbKit.Clock(DateTime.Now, _language == LauncherLanguage.Spanish);
+        SetClock();
         return surface;
 
         bool InMusic() => categories.Count > 0 && categories[category].Key == XmbMusicKey;
@@ -614,7 +644,7 @@ public partial class ProfilesScreen
             var songs = PlaylistSongs(id);
             trackAlbums.Clear();
             foreach (var song in songs)
-                trackAlbums[song.Id] = song.AlbumId;
+                (trackAlbums[song.Id], trackLengths[song.Id]) = (song.AlbumId, song.DurationMs);
             games = [.. songs.Select(track => new GameEntry(track.Id, GameSource.Rom, "", track.Title, track.Artist, ""))];
             int playing = _music.Track is { } now ? Math.Max(0, songs.ToList().FindIndex(song => song.Id == now.Id)) : 0;
             columnFade = 0;
@@ -633,7 +663,7 @@ public partial class ProfilesScreen
                 return;
             }
             musicFolder = 0;
-            games = categories[category].Games;
+            games = MusicTop();
             columnFade = 0;
             SelectGame(Math.Clamp(folderReturn, 0, Math.Max(0, games.Count - 1)), jump: true);
         }
@@ -644,24 +674,122 @@ public partial class ProfilesScreen
 
         void WatchVideo(GameVideo video)
         {
+            // In the category the trailers follow one another as listed; for a game, its own.
+            var owner = CurrentVideo()?.Game ?? (games.Count > 0 && !InMusic() && !InVideos() ? games[current] : _library.ListAll(profileId).FirstOrDefault(item => item.Id == video.GameId));
+            if (owner is null)
+                return;
+            List<(GameVideo Video, GameEntry Game)> queue = InVideos() ? [.. games.Select(item => xmbVideos[item.Id])]
+                : [.. _database.Videos.List(owner.Id).Select(item => (item, owner))];
+            int start = Math.Max(0, queue.FindIndex(item => item.Video.Id == video.Id));
             StopPresentation();
-            music.Stop();
-            vlcMusic.Close();
-            bool fullScreen = _database.GetVideoPreferences(profileId).XmbFullScreen;
-            // R11: the trailer becomes the XMB's background, behind its menu, like a game's PIC1; full screen on request.
-            void AsBackground(Texture2D? texture)
+            PlayXmbVideo(profile!, queue, start, surface, LaunchGame, GoToGame, () =>
             {
-                if (!IsInstanceValid(background))
-                    return;
-                background.Texture = texture;
-                background.Modulate = texture is null ? new Color(0.55f, 0.55f, 0.55f, 0) : new Color(0.8f, 0.8f, 0.8f, 1);
+                RefreshInputHints();
+                if (IsInstanceValid(surface) && games.Count > 0 && !InMusic())
+                    timer.Start(XmbPresentationDelay);
+            });
+            RefreshInputHints();
+        }
+
+        // Selects a game in the first category that holds it.
+        void GoToGame(GameEntry game)
+        {
+            int holding = Enumerable.Range(0, categories.Count).FirstOrDefault(index => categories[index].Key is not (XmbVideosKey or XmbMusicKey)
+                && categories[index].Games.Any(item => item.Id == game.Id), -1);
+            if (holding < 0)
+                return;
+            sounds?.Play(XmbSoundCue.Category);
+            SelectCategory(holding, game.Id);
+        }
+
+        // The trailer behind the menu, without sound; the music goes on.
+        void StartPreview(GameVideo video)
+        {
+            if (preview || reduceMotion || playerShown || (_video.Active && !previewing))
+                return;
+            previewing = true;
+            _video.Play(video, _database.GetVideoPreferences(profileId).Height, silent: true);
+        }
+
+        void StopPreview()
+        {
+            if (!previewing)
+                return;
+            previewing = false;
+            _video.Stop();
+            previewLine.Visible = previewTime.Visible = false;
+        }
+
+        // The still picture returns: the game's background, or the trailer's thumbnail.
+        void EndPreview()
+        {
+            StopPreview();
+            background.Texture = CurrentVideo() is { } shown ? VideoPicture(shown.Video, shown.Game) : games.Count > 0 && presenting ? XmbPresentationBackground(games[current]) : null;
+            background.Modulate = new Color(1, 1, 1, background.Texture is null ? 0 : 1);
+            DescribeVideo();
+        }
+
+        void PreviewChanged()
+        {
+            if (!previewing || !IsInstanceValid(background))
+                return;
+            if (_video.Error is not null)
+                EndPreview();
+            else if (_video.Texture is { } picture && _video.FramesShown > 0 && background.Texture != picture)
+            {
+                background.Texture = picture;
+                Reveal(background, 1);
+                DescribeVideo();
             }
-            PlayVideo(profile!, video, fullScreen ? VideoSurface.FullScreen : VideoSurface.Background, surface, television: AsBackground,
-                closed: () =>
+        }
+
+        void PreviewEnded()
+        {
+            if (previewing && IsInstanceValid(background))
+                EndPreview();
+        }
+
+        // RB on a game: its first trailer behind the menu, or back to its picture.
+        void ToggleTrailer()
+        {
+            if (preview || games.Count == 0)
+                return;
+            if (previewing)
+                EndPreview();
+            else if (_database.Videos.List(games[current].Id).FirstOrDefault() is { } trailer)
+            {
+                sounds?.Play(XmbSoundCue.Confirm);
+                if (!presenting)
                 {
-                    if (IsInstanceValid(surface) && surface.IsInsideTree())
-                        surface.GrabFocus();
-                });
+                    timer.Stop();
+                    Present();
+                }
+                // The game's own music gives way to nothing: the trailer has no sound.
+                StartPreview(trailer);
+            }
+        }
+
+        Texture2D? VideoPicture(GameVideo video, GameEntry game) => (Texture2D?)VideoThumbnail(video.Thumbnail) ?? XmbPresentationBackground(game);
+
+        // The line and the pills of the selected trailer: while it plays behind, how to see it large.
+        void DescribeVideo()
+        {
+            if (CurrentVideo() is not { } shown)
+                return;
+            bool playing = previewing && background.Texture is not null && background.Texture == _video.Texture;
+            title.Text = VideoHeading(shown.Video, shown.Game);
+            subtitle.Text = playing ? T($"Se reproduce detrás · {ConfirmName()} para verlo en grande", $"Playing behind · {ConfirmName()} to see it large")
+                : $"{VideoKindName(shown.Video.Kind)} · {VideoWhere(shown.Video)}";
+            Pills(playing ? [] : reduceMotion ? [$"{ConfirmName()} · {T("Ver", "Watch")}"]
+                : [T("Vista previa sin sonido", "Preview without sound"), $"{ConfirmName()} · {T("Ver", "Watch")}"]);
+        }
+
+        string ConfirmName() => preview ? "A" : XmbHint('A', "").Key;
+
+        void Pills(IEnumerable<string> texts)
+        {
+            pillTexts.Clear();
+            pillTexts.AddRange(texts);
         }
 
         MusicAlbum? CurrentAlbum() => games.Count == 0 && openAlbum == 0 ? null : AlbumAt(current);
@@ -685,25 +813,133 @@ public partial class ProfilesScreen
             openAlbum = album.Id;
             openPlaylist = 0;
             albumReturn = current;
-            games = [.. _database.Music.Tracks(album.Id).Select(track => new GameEntry(track.Id, GameSource.Rom, "", track.Title, track.Artist, ""))];
+            var songs = _database.Music.Tracks(album.Id);
+            foreach (var song in songs)
+                trackLengths[song.Id] = song.DurationMs;
+            games = [.. songs.Select(track => new GameEntry(track.Id, GameSource.Rom, "", track.Title, track.Artist, ""))];
             int playing = _music.Album?.Id == album.Id && _music.Track is { } track ? Math.Max(0, games.ToList().FindIndex(item => item.Id == track.Id)) : 0;
             columnFade = 0;
             SelectGame(playing, jump: true);
         }
 
+        // The songs of a folder of the Music category, for playing it at random and for counting them.
+        IReadOnlyList<long> FolderSongs(long folder) => folder == XmbFolderPlaylists
+            ? [.. FolderItems(folder).SelectMany(list => PlaylistSongs(list.Id)).Select(song => song.Id).Distinct()]
+            : [.. FolderAlbums(folder).SelectMany(album => _database.Music.Tracks(album.Id)).Select(song => song.Id)];
+
+        IEnumerable<MusicAlbum> FolderAlbums(long folder) => musicAlbums.Values
+            .Where(album => album.Kind.Section() == (folder == XmbFolderSoundtracks ? MusicSection.Soundtracks : MusicSection.Albums));
+
+        string Songs(int count) => count == 1 ? T("1 canción", "1 song") : T($"{count} canciones", $"{count} songs");
+
         string FolderSummary(long folder)
         {
-            int count = FolderItems(folder).Count;
-            return folder == XmbFolderPlaylists
-                ? T($"Música · {count} playlist(s)", $"Music · {count} playlist(s)")
-                : T($"Música · {count} álbum(es)", $"Music · {count} album(s)");
+            if (folder == XmbFolderPlaylists)
+            {
+                int lists = FolderItems(folder).Count;
+                return $"{lists} playlists · {Songs(FolderSongs(folder).Count)}";
+            }
+            var albums = FolderAlbums(folder).ToList();
+            return $"{(albums.Count == 1 ? T("1 álbum", "1 album") : T($"{albums.Count} álbumes", $"{albums.Count} albums"))} · {Songs(albums.Sum(album => album.TrackCount))}";
+        }
+
+        // The covers the selected folder fans out: its last three albums, or those of its playlists' songs.
+        List<Texture2D> FolderCovers(long folder)
+        {
+            var albums = folder == XmbFolderPlaylists
+                ? _database.Music.TracksById(FolderSongs(folder).Take(60)).Values.Select(song => song.AlbumId).Distinct().Select(id => musicAlbums.GetValueOrDefault(id)).OfType<MusicAlbum>()
+                : FolderAlbums(folder).OrderByDescending(album => album.Id);
+            var covers = new List<Texture2D>();
+            foreach (var album in albums.Take(12))
+                if (covers.Count < 3 && LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0] is { } cover)
+                    covers.Add(cover);
+            return covers;
+        }
+
+        // The folders, with what is playing at the end.
+        IReadOnlyList<GameEntry> MusicTop() => !preview && _music.Track is { } song
+            ? [.. categories[category].Games, new GameEntry(XmbNowPlayingItem, GameSource.Rom, "", T($"Sonando ahora · {song.Title}", $"Now playing · {song.Title}"), "", "")]
+            : categories[category].Games;
+
+        // X in the Music category: the folder, the playlist or the album at random.
+        void ShuffleHere()
+        {
+            if (games.Count == 0)
+                return;
+            IReadOnlyList<long> songs = MusicDepth() switch
+            {
+                0 when games[current].Id == XmbNowPlayingItem => [],
+                0 => FolderSongs(games[current].Id),
+                1 when musicFolder == XmbFolderPlaylists => [.. PlaylistSongs(games[current].Id).Select(song => song.Id)],
+                1 => [.. _database.Music.Tracks(games[current].Id).Select(song => song.Id)],
+                _ => [.. games.Select(song => song.Id)]
+            };
+            if (songs.Count == 0)
+            {
+                if (_music.Active && MusicDepth() == 0 && games[current].Id == XmbNowPlayingItem)
+                    ShowPlayer(true);
+                return;
+            }
+            sounds?.Play(XmbSoundCue.Confirm);
+            StopPresentation();
+            _xmbPlayer = true;
+            _music.SetShuffle(true);
+            _music.Play([.. songs], Random.Shared.Next(songs.Count));
+            ShowPlayer(true);
+        }
+
+        // X (Square): inspect a game or a record, play at random in the folders and albums, go to a trailer's game.
+        void SecondAction()
+        {
+            if (sideMenu is not null)
+                return;
+            if (playerShown)
+                musicView?.Queue();
+            else if (CurrentVideo() is { } shown)
+                GoToGame(shown.Game);
+            else if (InMusic() && !(MusicDepth() == 1 && musicFolder != XmbFolderPlaylists))
+                ShuffleHere();
+            else
+                Inspect();
+        }
+
+        List<ControlHint> XmbMenuHints()
+        {
+            if (sideMenu is { } open)
+                return [XmbHint('A', open.Choosing ? T("Cambiar", "Change") : T("Aceptar", "Accept")), XmbHint('B', T("Volver", "Back"), () => _back?.Invoke())];
+            if (playerShown && musicView is not null)
+                return musicView.Hints();
+            var options = XmbHint('Y', T("Opciones", "Options"), () => _viewOptions?.Invoke(surface));
+            if (InMusic())
+            {
+                var shuffle = XmbHint('X', T("Aleatorio", "Shuffle"), ShuffleHere);
+                var back = XmbHint('B', T("Volver", "Back"), () => _back?.Invoke());
+                if (MusicDepth() == 2)
+                    return games.Count == 0 ? [options, back] : [XmbHint('A', T("Reproducir", "Play"), OpenGame), shuffle, options, back];
+                if (games.Count == 0)
+                    return MusicDepth() == 0 ? [options] : [options, back];
+                var open_ = XmbHint('A', T("Abrir", "Open"), OpenGame);
+                return MusicDepth() == 0 ? games[current].Id == XmbNowPlayingItem ? [open_, options] : [open_, options, shuffle]
+                    : [open_, options, musicFolder == XmbFolderPlaylists ? shuffle : XmbHint('X', T("Inspeccionar", "Inspect"), Inspect), back];
+            }
+            if (InVideos())
+                return games.Count == 0 ? [options] : [XmbHint('A', T("Ver", "Watch"), OpenGame), options, XmbHint('X', T("Ir al juego", "Go to the game"), SecondAction)];
+            var menu = XmbHint('M', T("Menú", "Menu"), () =>
+            {
+                if (_store.GetActiveProfile() is { } user)
+                    ShowUniversalMenu(user, surface);
+            });
+            if (games.Count == 0)
+                return [options, menu];
+            return [XmbHint('A', games[current].Availability == GameAvailability.NotInstalled ? T("Instalar", "Install") : T("Jugar", "Play"), OpenGame), options,
+                XmbHint('X', T("Inspeccionar", "Inspect"), Inspect),
+                presenting && !reduceMotion && hasTrailer ? XmbHint('R', T("Tráiler", "Trailer"), ToggleTrailer) : menu];
         }
 
         void SetVisualizer(MusicVisualizer chosen, bool save)
         {
             musicSettings = musicSettings with { Visualizer = chosen };
             visualizerMaterial.SetShaderParameter("mode", (int)chosen);
-            shownFor = 0;
             if (save && profile is not null)
                 _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with { Visualizer = chosen });
         }
@@ -711,63 +947,70 @@ public partial class ProfilesScreen
         // The PS3 player: the menu steps aside and the song's details float over the visualizer.
         void ShowPlayer(bool shown)
         {
-            playerShown = shown && _music.Active && InMusic();
+            _xmbPlayer = playerShown = shown && _music.Active && InMusic();
             idle = 0;
-            inset.Modulate = playerShown ? new Color(1, 1, 1, 0) : Colors.White;
-            player.Visible = playerShown;
+            inset.Visible = !playerShown;
+            musicView?.Show(playerShown);
             if (playerShown)
+            {
+                StopPresentation();
                 surface.GrabFocus();
+            }
+            else if (InMusic())
+                DescribeMusic(games.Count > 0 ? games[current] : null);
             UpdatePlayer();
+            RefreshInputHints();
+        }
+
+        void SetClock()
+        {
+            (dateLabel.Text, clockLabel.Text) = XmbKit.Clock(DateTime.Now, _language == LauncherLanguage.Spanish);
         }
 
         void UpdatePlayer()
         {
             if (!IsInstanceValid(surface))
                 return;
-            clockLabel.Text = XmbKit.Clock(DateTime.Now, _language == LauncherLanguage.Spanish);
+            SetClock();
             bool active = _music.Active;
-            // The player line is the mini player's now; it remains under the PS3 player, where the mini player steps aside.
-            nowPlaying.Visible = active && playerShown && InMusic();
+            // The visualizer can change by itself at every song.
+            if (_music.Track is { } song && song.Id != visualizedTrack)
+            {
+                bool first = visualizedTrack == 0;
+                visualizedTrack = song.Id;
+                if (!first && musicSettings.AutoVisualizer && InMusic())
+                    SetVisualizer((MusicVisualizer)Wrap((int)musicSettings.Visualizer + 1, Enum.GetValues<MusicVisualizer>().Length), save: false);
+            }
             if (playerShown && (!active || !InMusic()))
             {
-                playerShown = false;
-                player.Visible = false;
-                inset.Modulate = Colors.White;
+                _xmbPlayer = playerShown = false;
+                musicView?.Show(false);
+                inset.Visible = true;
+                RefreshInputHints();
             }
-            // The visualizer stays behind the player while it is paused.
-            visualizer.Visible = active && InMusic() && (_music.Playing || playerShown);
-            if (!visualizer.Visible)
-                inset.Modulate = Colors.White;
-            if (!active)
-                return;
+            // The visualizer belongs to the player; the menu keeps its waves.
+            visualizer.Visible = active && playerShown;
             if (playerShown)
             {
-                var song = _music.Track!;
-                playerTitle.Text = song.Title;
-                playerArtist.Text = song.Artist;
-                playerArtist.Visible = song.Artist.Length > 0;
-                playerAlbum.Text = _music.Album?.Title ?? "";
-                if (playerCover.GetMeta("album", 0L).AsInt64() != (_music.Album?.Id ?? 0))
-                {
-                    playerCover.SetMeta("album", _music.Album?.Id ?? 0);
-                    playerCover.Texture = _music.Album is { } shownAlbum ? LoadGridMedia(shownAlbum.Cover ?? shownAlbum.Cd, reduceMotion: true)?.Frames[0] : null;
-                }
-                playerCover.Visible = playerCover.Texture is not null;
-                long total = _music.LengthMs;
-                playerProgress.Value = total > 0 ? Math.Clamp(_music.PositionMs / (double)total, 0, 1) : 0;
-                playerTime.Text = $"{(_music.Playing ? "▶" : "❚❚")}  {MusicTime(_music.PositionMs)} / {MusicTime(total)}";
-                playerToggle.Icon = UniversalIcons.Get(_music.Playing ? "pause" : "play", 22);
-                playerShuffle.Modulate = new Color(1, 1, 1, _music.Queue.Shuffle ? 1 : 0.4f);
-                playerRepeat.Icon = UniversalIcons.Get(_music.Queue.Repeat == MusicRepeat.One ? "repeat-one" : "repeat", 22);
-                playerRepeat.Modulate = new Color(1, 1, 1, _music.Queue.Repeat == MusicRepeat.Off ? 0.4f : 1);
-                playerVisualizer.Text = T($"Visualizador: {VisualizerName(musicSettings.Visualizer)} · LB / RB para cambiar",
-                    $"Visualizer: {VisualizerName(musicSettings.Visualizer)} · LB / RB to change");
+                musicView?.Update();
+                if (hintedPlaying != _music.Playing)
+                    RefreshInputHints();
+                hintedPlaying = _music.Playing;
             }
-            var track = _music.Track!;
-            nowTitle.Text = $"{(_music.Playing ? "" : T("En pausa · ", "Paused · "))}{track.Title}{(track.Artist.Length > 0 ? " — " + track.Artist : "")}";
-            long length = _music.LengthMs;
-            nowProgress.Value = length > 0 ? Math.Clamp(_music.PositionMs / (double)length, 0, 1) : 0;
-            nowTime.Text = $"{_music.Album?.Title} · {MusicTime(_music.PositionMs)} / {MusicTime(length)}";
+            // What is playing joins the folders, or leaves them.
+            else if (InMusic() && MusicDepth() == 0)
+            {
+                string now = MusicTop() is { Count: > 0 } top ? top[^1].Title : "";
+                if (games.Count == 0 || games[^1].Title != now)
+                {
+                    games = MusicTop();
+                    icons.Clear();
+                    foreach (var button in itemButtons)
+                        button.SetMeta("index", -1);
+                    if (current >= games.Count || games[current].Id == XmbNowPlayingItem)
+                        SelectGame(Math.Min(current, games.Count - 1), jump: true);
+                }
+            }
         }
 
         void MoveCategory(int step)
@@ -793,7 +1036,7 @@ public partial class ProfilesScreen
                 categoryScroll = reduceMotion ? index : index + Math.Sign(category - index) * 0.5f;
             category = index;
             musicFolder = openAlbum = openPlaylist = 0;
-            games = categories[category].Games;
+            games = InMusic() ? MusicTop() : categories[category].Games;
             columnFade = reduceMotion ? 1 : 0;
             int restore = restoreGame == 0 ? 0 : Math.Max(0, Enumerable.Range(0, games.Count).FirstOrDefault(item => games[item].Id == restoreGame, 0));
             SelectGame(restore, jump: true);
@@ -807,64 +1050,160 @@ public partial class ProfilesScreen
             else if (Math.Abs(index - current) > 1)
                 itemScroll = index + Math.Sign(current - index) * 0.5f;
             current = index;
-            Arrange();
             var game = games.Count > 0 ? games[current] : null;
-            art.Visible = false;
+            art.Visible = record.Visible = false;
+            hasTrailer = false;
+            Pills([]);
+            fan.Visible = false;
             if (InMusic())
+                DescribeMusic(game);
+            else if (CurrentVideo() is { } shownVideo)
             {
-                var album = CurrentAlbum();
-                title.Text = game?.Title ?? T("Sin música aquí · importa desde Música", "No music here · import from Music");
-                subtitle.Text = MusicDepth() switch
-                {
-                    0 => game is null ? "" : FolderSummary(game.Id),
-                    2 => $"{(openAlbum != 0 ? album?.Title : PlaylistName(openPlaylist))} · {current + 1}/{games.Count}",
-                    _ when musicFolder == XmbFolderPlaylists => game is null ? FolderName(musicFolder)
-                        : T($"Playlist · {PlaylistSongs(game.Id).Count} canción(es)", $"Playlist · {PlaylistSongs(game.Id).Count} song(s)"),
-                    _ => album is null ? FolderName(musicFolder)
-                        : $"{FolderName(musicFolder)} · {MusicKindName(album.Kind)}{(album.Artist.Length > 0 ? " · " + album.Artist : "")}"
-                };
-                art.Texture = album is null ? null : LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0];
-                art.Visible = art.Texture is not null;
-                visualizer.Visible = _music.Playing;
-                if (album is not null)
+                art.Texture = VideoPicture(shownVideo.Video, shownVideo.Game);
+                // The trailer's own picture fills the screen at once; after three seconds it plays there without sound.
+                background.Texture = art.Texture;
+                if (background.Texture is not null)
+                    Reveal(background, 1);
+                DescribeVideo();
+                if (!preview)
                     timer.Start(XmbPresentationDelay);
-                return;
             }
-            visualizer.Visible = false;
-            if (CurrentVideo() is { } shownVideo)
+            else
             {
-                // A video shows its thumbnail; it plays only on Confirm, never by itself.
-                title.Text = shownVideo.Video.Title;
-                subtitle.Text = $"{shownVideo.Game.Title} · {VideoKindName(shownVideo.Video.Kind)}"
-                    + (shownVideo.Video.DurationMs > 0 ? " · " + MusicTime(shownVideo.Video.DurationMs) : "") + " · " + VideoWhere(shownVideo.Video);
-                art.Texture = VideoThumbnail(shownVideo.Video.Thumbnail);
-                art.Visible = art.Texture is not null;
+                title.Text = game?.Title ?? (categories[category].Key == XmbEmptyGamesKey ? T("Biblioteca vacía", "Library is empty")
+                    : T("Sin juegos en esta categoría", "No games in this category"));
+                var shown = categories[category];
+                subtitle.Text = samples ? T("Juegos de ejemplo", "Sample games")
+                    : shown.Key == XmbEmptyGamesKey ? T("Añade juegos en Menú › Biblioteca de juegos.", "Add games in Menu › Game library.")
+                    : game is null ? shown.Name : GameLine(game);
+                // Every new selection starts its own three seconds; the previous presentation never carries over.
+                if (game is not null)
+                {
+                    if (!samples && !preview)
+                        GamePills(game);
+                    timer.Start(XmbPresentationDelay);
+                }
+            }
+            Arrange();
+            if (!preview)
+                RefreshInputHints();
+        }
+
+        string GameLine(GameEntry game)
+        {
+            var parts = new List<string> { game.Platform };
+            if (!preview && profile is not null && _database.Sessions.Get(profileId, game.Id) is { Launches: > 0 } stats)
+            {
+                if (stats.Observed > TimeSpan.Zero)
+                    parts.Add(T($"Jugado {FormatPlayTime(stats.Observed)}", $"Played {FormatPlayTime(stats.Observed)}"));
+                if (XmbAgo(stats.LastLaunched) is { Length: > 0 } ago)
+                    parts.Add(T($"Última vez {ago}", $"Last time {ago}"));
+            }
+            return string.Join(" · ", parts.Where(part => part.Length > 0));
+        }
+
+        void GamePills(GameEntry game)
+        {
+            hasTrailer = _database.Videos.List(game.Id).Count > 0;
+            var texts = new List<string>();
+            if (_library.GetPersonalDetails(profileId, game.Id).Favorite)
+                texts.Add(T("★ Favorito", "★ Favourite"));
+            string? key = MusicStore.GameKey(game.Title);
+            int soundtracks = key is null ? 0 : musicAlbums.Values.Count(album => album.GameKey == key);
+            if (soundtracks > 0)
+                texts.Add(T($"Bandas sonoras: {soundtracks}", $"Soundtracks: {soundtracks}"));
+            if (hasTrailer)
+                texts.Add(presenting && !reduceMotion ? T($"▶ Tráiler en el fondo · {XmbHint('R', "").Key}", $"▶ Trailer behind · {XmbHint('R', "").Key}") : T("▶ Tráiler", "▶ Trailer"));
+            Pills(texts);
+        }
+
+        void DescribeMusic(GameEntry? game)
+        {
+            var album = CurrentAlbum();
+            title.Text = game?.Title ?? T("Sin música aquí · importa desde Música", "No music here · import from Music");
+            subtitle.Text = game is null ? MusicDepth() == 2 ? "" : FolderName(musicFolder) : "";
+            if (game is null)
+                return;
+            if (MusicDepth() == 0)
+            {
+                if (game.Id == XmbNowPlayingItem)
+                {
+                    title.Text = T("Sonando ahora", "Now playing");
+                    subtitle.Text = _music.Track is { } song ? song.Artist.Length > 0 ? $"{song.Title} · {song.Artist}" : song.Title : "";
+                    return;
+                }
+                subtitle.Text = FolderSummary(game.Id);
+                var covers = FolderCovers(game.Id);
+                for (int index = 0; index < 3; index++)
+                    fanCovers[index].Texture = index < 3 - covers.Count ? null : covers[2 - index];
+                fan.Visible = covers.Count > 0;
+                if (game.Id != XmbFolderPlaylists && FolderAlbums(game.Id).MaxBy(item => item.Id) is { } newest)
+                    Pills([T($"Recientes: {newest.Title}", $"Recent: {newest.Title}")]);
                 return;
             }
-            title.Text = game?.Title ?? (categories[category].Key == XmbEmptyGamesKey ? T("Biblioteca vacía", "Library is empty")
-                : T("Sin juegos en esta categoría", "No games in this category"));
-            var shown = categories[category];
-            subtitle.Text = samples ? T("Juegos de ejemplo", "Sample games")
-                : shown.Key == XmbEmptyGamesKey ? T("Añade juegos en Menú › Biblioteca de juegos.", "Add games in Menu › Game library.")
-                // A collection shows only its name, as a platform does (2026-12-17).
-                : shown.Name;
-            // Every new selection starts its own three seconds; the previous presentation never carries over.
-            if (game is not null)
+            if (MusicDepth() == 1 && musicFolder == XmbFolderPlaylists)
+            {
+                subtitle.Text = Songs(PlaylistSongs(game.Id).Count);
+                return;
+            }
+            if (album is null)
+                return;
+            string facts = string.Join(" · ", new[] { album.Artist, album.Year, Songs(album.TrackCount) }.Where(part => part.Length > 0));
+            if (MusicDepth() == 1)
+            {
+                subtitle.Text = facts;
+                var texts = new List<string>();
+                if (album.GamePlatform is { Length: > 0 } console)
+                    texts.Add(console);
+                if (_database.Music.FavoriteAlbums(profileId).Contains(album.Id))
+                    texts.Add(T("★ Favorito", "★ Favourite"));
+                Pills(texts);
+            }
+            else
+                subtitle.Text = string.Join(" · ", new[] { game.Platform, album.Title }.Where(part => part.Length > 0));
+            art.Texture = LoadGridMedia(album.Cover ?? album.Cd, reduceMotion: true)?.Frames[0];
+            art.Visible = art.Texture is not null;
+            record.Texture = art.Texture ?? XmbIcon(XmbIconKind.Music);
+            record.Visible = true;
+            infoTitle.Text = album.Title;
+            infoLine.Text = facts;
+            infoFacts.Clear();
+            BuildInfoPills();
+            info.Visible = true;
+            info.Modulate = Colors.White;
+            if (MusicDepth() == 1)
                 timer.Start(XmbPresentationDelay);
         }
 
-        // The layout of the bar and the column for the current scroll positions, in proportion to the screen.
+        void BuildInfoPills()
+        {
+            foreach (Node child in infoPills.GetChildren())
+            {
+                infoPills.RemoveChild(child);
+                child.QueueFree();
+            }
+            float u = Math.Min(layer.Size.Y / 698f, layer.Size.X / 1240f), scale = Math.Max(1f, Theme.DefaultFontSize / 16f);
+            infoPills.AddThemeConstantOverride("separation", (int)(8 * u));
+            foreach (string text in infoFacts)
+                infoPills.AddChild(XmbParts.Pill(text, Math.Max(10, (int)Math.Round(12 * u * scale)), u * scale));
+        }
+
+        // The layout of the bar and the column for the current scroll positions (canvas approved 2026-12-23): its
+        // measures are those of a 1240 × 698 screen, and the right side keeps its distance to the right edge.
         void Arrange()
         {
             var size = layer.Size;
             if (size.X < 2 || size.Y < 2)
                 return;
             float scale = Math.Max(1f, Theme.DefaultFontSize / 16f);
-            float u = Math.Min(size.Y / 720f, size.X / 1100f);
-            float anchorX = size.X * 0.22f, barY = size.Y * 0.25f;
-            float iconSide = 64 * u, step = Math.Max(iconSide * 1.9f, 136 * u);
+            float u = Math.Min(size.Y / 698f, size.X / 1240f), width = size.X;
             int Font(float points) => Math.Max(10, (int)Math.Round(points * u * scale));
+            float Line(float points) => Font(points) * 1.36f;
+            bool songs = InMusic() && MusicDepth() == 2, videos = InVideos(), covers = InMusic() && !songs;
+            float dim = presenting ? 0.25f : 0.5f;
+
             // The bar: earlier categories to the left, later ones to the right of the fixed selection.
+            float anchorX = 230 * u, barY = 140 * u, step = 150 * u;
             for (int slot = 0; slot < categoryButtons.Length; slot++)
                 categoryShown[slot] = -1;
             if (categories.Count > 0)
@@ -875,8 +1214,8 @@ public partial class ProfilesScreen
                     var button = categoryButtons[slot];
                     float offset = index - categoryScroll;
                     float near = Math.Max(0, 1 - Math.Abs(offset));
-                    float side = iconSide * (1 + 0.18f * near);
-                    var box = new Vector2(side * 1.6f, side);
+                    float side = 56 * u * (1 + 0.15f * near);
+                    var box = new Vector2(side * 1.75f, side);
                     float x = anchorX + offset * step;
                     if ((int)button.GetMeta("index", -1) != index)
                     {
@@ -890,8 +1229,8 @@ public partial class ProfilesScreen
                     button.Position = new Vector2(x - box.X / 2, barY - box.Y / 2);
                     button.Size = box;
                     button.SetPressedNoSignal(index == category);
-                    button.Modulate = new Color(1, 1, 1, index == category ? 1 : 0.62f + 0.38f * near);
-                    button.Visible = x > -box.X && x < size.X + box.X;
+                    button.Modulate = new Color(1, 1, 1, index == category ? 1 : dim + (1 - dim) * near);
+                    button.Visible = x > -box.X && x < width + box.X;
                 }
             }
             for (int slot = 0; slot < categoryButtons.Length; slot++)
@@ -900,60 +1239,175 @@ public partial class ProfilesScreen
                     categoryButtons[slot].Visible = false;
                     categoryButtons[slot].SetMeta("index", -1);
                 }
-            float columnX = anchorX + (category - categoryScroll) * step;
-            categoryName.Text = categories.Count > 0 ? categories[category].Name : "";
-            XmbKit.FontSize(categoryName, Font(19));
-            categoryName.Position = new Vector2(columnX - 160 * u, barY + iconSide * 0.62f);
-            categoryName.Size = new Vector2(320 * u, Font(19) * 1.6f);
+            float slide = (category - categoryScroll) * step, columnX = anchorX + slide;
+            categoryGlow.Position = new Vector2(columnX - 75 * u, barY - 55 * u);
+            categoryGlow.Size = new Vector2(150, 110) * u;
+            categoryGlow.Modulate = new Color(1, 1, 1, 0.12f);
+            categoryGlow.Visible = categories.Count > 0 && !display.HighContrast;
+            // An open album or playlist takes the category's place.
+            categoryName.Text = categories.Count == 0 ? "" : openPlaylist != 0 ? PlaylistName(openPlaylist)
+                : openAlbum != 0 ? musicAlbums.GetValueOrDefault(openAlbum)?.Title ?? "" : musicFolder != 0 ? FolderName(musicFolder) : categories[category].Name;
+            XmbKit.FontSize(categoryName, Font(17));
+            categoryName.Position = new Vector2(columnX - (songs ? 200 : 74) * u, barY + 36 * u);
+            categoryName.Size = new Vector2((songs ? 400 : 148) * u, Line(17));
+            if (!songs && !covers)
+            {
+                // A long name keeps clear of the next category's icon, which has no name of its own.
+                categoryName.Position = new Vector2(columnX - 200 * u, categoryName.Position.Y);
+                categoryName.Size = new Vector2(400 * u, categoryName.Size.Y);
+            }
             categoryName.Modulate = new Color(1, 1, 1, columnFade);
 
-            // The column: the selection just under the bar, the rest below; earlier items fold up above the bar.
-            float selectedY = barY + 128 * u, belowY = selectedY + 112 * u, itemStep = 74 * u, aboveY = barY - 100 * u;
-            var big = new Vector2(168, 92) * u * launchZoom;
-            var small = new Vector2(104, 58) * u;
-            column.Position = new Vector2(0, barY + iconSide * 0.9f);
-            column.Size = new Vector2(size.X, Math.Max(1, size.Y - column.Position.Y));
+            // The column: the selection keeps its place, one earlier item above it and the rest below.
+            float selectedY, belowY, itemStep, aboveY, left = 150 * u + slide, smallLeft = 182 * u + slide, textX, smallTextX;
+            Vector2 big, small;
+            if (songs)
+            {
+                (selectedY, belowY, itemStep, aboveY) = (352 * u, 440 * u, 66 * u, 278 * u);
+                (big, small, textX, smallTextX) = (new Vector2(46, 60) * u, new Vector2(46, 28) * u, 276 * u + slide, 296 * u + slide);
+                (left, smallLeft) = (230 * u + slide, 250 * u + slide);
+            }
+            else if (covers)
+            {
+                (selectedY, belowY, itemStep, aboveY) = (410 * u, 552 * u, 86 * u, 306 * u);
+                (big, small, textX, smallTextX) = (new Vector2(132, 132) * u, new Vector2(76, 76) * u, 308 * u + slide, 288 * u + slide);
+            }
+            else if (videos)
+            {
+                (selectedY, belowY, itemStep, aboveY) = (401 * u, 541.5f * u, 80 * u, 293.5f * u);
+                (big, small, textX, smallTextX) = (new Vector2(196, 110) * u, new Vector2(112, 63) * u, 372 * u + slide, 324 * u + slide);
+            }
+            else
+            {
+                (selectedY, belowY, itemStep, aboveY) = (393.5f * u, 521 * u, 78 * u, 289 * u);
+                (big, small, textX, smallTextX) = (new Vector2(176, 99) * u, new Vector2(96, 54) * u, 352 * u + slide, 308 * u + slide);
+            }
+            float titlePoints = songs ? 28 : 30, linePoints = songs ? 14 : 15, smallPoints = songs ? 20 : 22, timePoints = songs ? 15 : 10;
+            // Names end before the right side, when something is shown there.
+            float textEnd = songs ? 0 : videos ? width - 60 * u : width - 385 * u;
+            column.Position = new Vector2(0, 220 * u);
+            column.Size = new Vector2(width, Math.Max(1, size.Y - column.Position.Y));
             for (int slot = 0; slot < ItemSlots; slot++)
                 itemShown[slot] = -1;
+            songBars.Visible = false;
+            halo.Visible = false;
             for (int index = Math.Max(0, current - 2); index <= Math.Min(games.Count - 1, current + 8); index++)
             {
                 int slot = index % ItemSlots;
                 float offset = index - itemScroll;
                 float near = Math.Max(0, 1 - Math.Abs(offset));
                 var box = small.Lerp(big, near);
-                float y = XmbKit.ItemY(offset, selectedY, belowY, itemStep, aboveY);
+                float y = XmbKit.ItemY(offset, selectedY, belowY, itemStep, aboveY), x = Mathf.Lerp(smallLeft, left, near);
                 var button = itemButtons[slot];
+                var item = games[index];
+                bool selected = index == current, playing = item.Id == XmbNowPlayingItem && covers;
                 if ((int)button.GetMeta("index", -1) != index || (string)button.GetMeta("category", "") != ItemsKey())
                 {
-                    var item = games[index];
-                    itemIcons[slot].Texture = ItemIcon(index);
-                    itemTitles[slot].Text = item.Title;
-                    itemBadges[slot].Visible = !InMusic() && !InVideos() && XmbNeedsDownload(item);
-                    button.AccessibilityName = item.Title;
+                    var picture = songs ? null : ItemIcon(index);
+                    itemIcons[slot].Texture = picture;
+                    itemIcons[slot].StretchMode = picture is not null && Covers(picture) ? TextureRect.StretchModeEnum.KeepAspectCovered : TextureRect.StretchModeEnum.KeepAspectCentered;
+                    itemIcons[slot].Material = playing ? discMaterial : null;
+                    itemTitles[slot].Text = videos && xmbVideos.TryGetValue(item.Id, out var shown) ? VideoHeading(shown.Video, shown.Game) : item.Title;
+                    itemBadges[slot].Visible = !InMusic() && !videos && XmbNeedsDownload(item);
+                    itemNumbers[slot].Visible = itemTimes[slot].Visible = songs;
+                    itemNumbers[slot].Text = (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    itemTimes[slot].Text = songs && trackLengths.TryGetValue(item.Id, out long lasts) && lasts > 0 ? MusicTime(lasts) : "";
+                    itemLengths[slot].Text = videos && xmbVideos.TryGetValue(item.Id, out var film) && film.Video.DurationMs > 0 ? MusicTime(film.Video.DurationMs) : "";
+                    itemLengths[slot].Visible = itemLengths[slot].Text.Length > 0;
+                    button.AccessibilityName = itemTitles[slot].Text;
                     button.SetMeta("index", index);
                     button.SetMeta("category", ItemsKey());
                 }
                 itemShown[slot] = index;
-                bool selected = index == current;
-                float alpha = (selected ? 1 : offset < 0 ? 0.5f : 0.82f) * columnFade;
-                if (y > size.Y - small.Y * 0.4f)
-                    alpha *= Math.Clamp((size.Y - y) / small.Y, 0, 1);
-                button.Position = new Vector2(columnX - box.X / 2, y - box.Y / 2 - column.Position.Y);
-                button.Size = new Vector2(box.X + 640 * u, box.Y);
+                float rest = offset < 0 ? videos || covers || songs ? 0.4f : 0.38f : videos ? offset > 1.5f ? 0.5f : previewing ? 0.6f : 1 : presenting && offset > 2.5f ? 0.25f : 0.9f;
+                float alpha = Mathf.Lerp(rest, 1, near) * columnFade;
+                // Only one earlier item is kept, under the bar.
+                if (offset < -1)
+                    alpha *= Math.Clamp(2 + offset * 1.0f + (offset > -1.5f ? 0 : -0.5f), 0, 1);
+                if (offset <= -1.999f)
+                    alpha = 0;
+                // While a trailer plays behind, only the next one stays under it, clear of its line of time.
+                if (videos)
+                    alpha *= 1 - previewShade * Math.Clamp(offset < 0 ? -offset : offset - 1, 0, 1);
+                float tall = Math.Max(box.Y, Line(Mathf.Lerp(smallPoints, titlePoints, near)));
+                float rowEnd = songs ? Mathf.Lerp(810 * u, 790 * u, near) + slide : textEnd;
+                button.Position = new Vector2(x, y - tall / 2 - column.Position.Y);
+                button.Size = new Vector2(Math.Max(box.X, rowEnd - x), tall);
                 button.Modulate = new Color(1, 1, 1, alpha);
                 button.Visible = alpha > 0.01f;
-                itemIcons[slot].Position = Vector2.Zero;
-                itemIcons[slot].Size = box;
-                float badgeSide = Math.Max(14, 26 * u);
-                itemBadges[slot].Position = new Vector2(box.X - badgeSide * 0.7f, box.Y - badgeSide * 0.8f);
+                var picturePlace = new Vector2(0, (tall - box.Y) / 2);
+                var zoomed = selected ? box * launchZoom : box;
+                itemIcons[slot].Position = picturePlace + (box - zoomed) / 2;
+                itemIcons[slot].Size = zoomed;
+                itemIcons[slot].Visible = !(selected && fan.Visible && near > 0.5f);
+                if (playing)
+                {
+                    discMaterial.SetShaderParameter("ring", 0.4f);
+                    discMaterial.SetShaderParameter("label", Mathf.Lerp(0.14f, 0.3f, near));
+                    discMaterial.SetShaderParameter("plain", 1 - near);
+                }
+                float badgeSide = Math.Max(14, 24 * u);
+                itemBadges[slot].Position = new Vector2(box.X - badgeSide * 0.7f, picturePlace.Y + box.Y - badgeSide * 0.8f);
                 itemBadges[slot].Size = new Vector2(badgeSide, badgeSide);
                 var label = itemTitles[slot];
-                XmbKit.FontSize(label, Font(20));
-                label.Position = new Vector2(box.X + 22 * u, (box.Y - Font(20) * 1.45f) / 2);
-                // Item names end before the presentation side.
-                label.Size = new Vector2(Math.Max(60, size.X * 0.57f - (columnX + box.X / 2 + 22 * u)), Font(20) * 1.45f);
-                // The selected item's text is the named title and platform beside it, which carry the glow.
+                XmbKit.FontSize(label, Font(smallPoints));
+                float words = smallTextX - smallLeft;
+                label.Position = new Vector2(words + (x - smallLeft) * -0.6f, (tall - Line(smallPoints)) / 2);
+                label.Size = new Vector2(Math.Max(60, rowEnd - x - label.Position.X - (songs ? 70 * u * scale : 0)), Line(smallPoints));
+                // The selected item's text is the named title and its line beside it, which carry the light.
                 label.Visible = !(selected && near > 0.5f);
+                if (songs)
+                {
+                    int count = Font(Mathf.Lerp(15, 18, near)), length = Font(Mathf.Lerp(15, 17, near));
+                    XmbKit.FontSize(itemNumbers[slot], count);
+                    itemNumbers[slot].Position = new Vector2(-20 * u, (tall - count * 1.36f) / 2);
+                    itemNumbers[slot].Size = new Vector2(48 * u, count * 1.36f);
+                    XmbKit.FontSize(itemTimes[slot], length);
+                    float room = 80 * u * scale;
+                    itemTimes[slot].Position = new Vector2(rowEnd - x - room, (tall - length * 1.36f) / 2);
+                    itemTimes[slot].Size = new Vector2(room, length * 1.36f);
+                    if (_music.Active && _music.Track?.Id == item.Id)
+                    {
+                        float written = itemTimes[slot].GetThemeFont("font").GetStringSize(itemTimes[slot].Text, fontSize: length).X;
+                        songBars.Visible = true;
+                        songBars.Playing = _music.Playing;
+                        songBars.Modulate = new Color(1, 1, 1, alpha);
+                        songBars.Size = new Vector2(18, 12) * u;
+                        songBars.Position = new Vector2(rowEnd - written - 28 * u, y - 6 * u - column.Position.Y);
+                    }
+                }
+                else if (itemLengths[slot].Visible)
+                {
+                    XmbKit.FontSize(itemLengths[slot], Font(Mathf.Lerp(timePoints, 12, near)));
+                    var badge = itemLengths[slot].GetCombinedMinimumSize();
+                    itemLengths[slot].Size = badge;
+                    itemLengths[slot].Position = picturePlace + box - badge - new Vector2(5, 5) * u;
+                }
+                if (selected && !songs && !playing && !display.HighContrast && (fan.Visible || (itemIcons[slot].Texture is { } seen && ((Covers(seen) && Opaque(seen)) || (covers && MusicDepth() == 1 && AlbumAt(index)?.Cover is not null)))))
+                {
+                    var frame = fan.Visible ? new Rect2(0, 16 * u, 108 * u, 108 * u) : new Rect2(picturePlace, box);
+                    halo.Visible = true;
+                    halo.Position = button.Position + frame.Position;
+                    halo.Size = frame.Size;
+                    halo.Modulate = new Color(1, 1, 1, columnFade * near);
+                    if ((float)halo.GetMeta("unit", 0f) != u)
+                    {
+                        halo.SetMeta("unit", u);
+                        var light = XmbParts.Box(new Color(1, 1, 1, 0.12f), 3 * u);
+                        (light.ShadowColor, light.ShadowSize) = (new Color(1, 1, 1, 0.24f), (int)Math.Round(22 * u));
+                        halo.AddThemeStyleboxOverride("panel", light);
+                    }
+                }
+                if (selected && fan.Visible)
+                {
+                    fan.Position = button.Position;
+                    fan.Modulate = new Color(1, 1, 1, columnFade * Math.Clamp(near * 2 - 1, 0, 1));
+                    for (int cover = 0; cover < 3; cover++)
+                    {
+                        fanCovers[cover].Position = new Vector2(24 - cover * 12, cover * 8) * u;
+                        fanCovers[cover].Size = new Vector2(108, 108) * u;
+                    }
+                }
             }
             for (int slot = 0; slot < ItemSlots; slot++)
                 if (itemShown[slot] == -1)
@@ -961,60 +1415,129 @@ public partial class ProfilesScreen
                     itemButtons[slot].Visible = false;
                     itemButtons[slot].SetMeta("index", -1);
                 }
-            float textX = columnX + big.X / 2 + 24 * u;
-            float selectedCentre = XmbKit.ItemY(current - itemScroll, selectedY, belowY, itemStep, aboveY);
-            if (games.Count == 0)
-                selectedCentre = selectedY;
-            XmbKit.FontSize(title, Font(25));
-            XmbKit.FontSize(subtitle, Font(16));
-            float textWidth = Math.Max(120, size.X * 0.56f - textX);
-            title.Position = new Vector2(games.Count == 0 ? columnX - 60 * u : textX, selectedCentre - Font(25) * 1.25f);
-            title.Size = new Vector2(textWidth, Font(25) * 1.45f);
-            subtitle.Position = new Vector2(title.Position.X, selectedCentre + 4 * u);
-            subtitle.Size = new Vector2(textWidth, Font(16) * 1.45f);
-            title.Modulate = subtitle.Modulate = new Color(1, 1, 1, Math.Max(columnFade, 0.25f));
-            float titleWidth = Math.Min(textWidth, title.GetThemeFont("font").GetStringSize(title.Text, fontSize: Font(25)).X);
-            float glowLeft = columnX - big.X / 2 - 50 * u, glowRight = textX + titleWidth + 60 * u;
-            glow.Position = new Vector2(glowLeft, selectedCentre - 80 * u);
-            glow.Size = new Vector2(Math.Max(10, glowRight - glowLeft), 160 * u);
+
+            // The selection's words: its name, its line and its pills, centred on its picture.
+            float centre = games.Count == 0 ? selectedY : XmbKit.ItemY(current - itemScroll, selectedY, belowY, itemStep, aboveY);
+            XmbKit.FontSize(title, Font(titlePoints));
+            XmbKit.FontSize(subtitle, Font(linePoints));
+            BuildPills(u, scale);
+            float gap = songs ? 0 : 3 * u, block = Line(titlePoints) + gap + Line(linePoints) + (pillTexts.Count > 0 ? (9 + 24 * scale) * u : 0);
+            float words0 = games.Count == 0 ? 182 * u + slide : textX, end = songs ? 690 * u + slide : textEnd;
+            title.Position = new Vector2(words0, centre - block / 2);
+            title.Size = new Vector2(Math.Max(120, end - words0), Line(titlePoints));
+            subtitle.Position = new Vector2(words0, title.Position.Y + Line(titlePoints) + gap);
+            subtitle.Size = new Vector2(title.Size.X, Line(linePoints));
+            pills.Position = new Vector2(words0, subtitle.Position.Y + Line(linePoints) + 9 * u);
+            title.Modulate = new Color(1, 1, 1, Math.Max(columnFade, 0.25f));
+            subtitle.Modulate = new Color(1, 1, 1, 0.85f * Math.Max(columnFade, 0.25f));
+            pills.Modulate = title.Modulate;
+            float bandHeight = (songs ? 110 : 150) * 0.7f * u, bandY = songs ? 367 * u : 405 * u;
+            glow.Size = new Vector2(width * 0.77f, bandHeight);
+            glow.Position = new Vector2(width * 0.32f, bandY) - glow.Size / 2;
             glow.Visible = games.Count > 0;
 
-            // The right side and the corners.
-            // Under the bar on the right: the logo stays above the bar, by the clock; the case and the data below it.
-            stage.Position = new Vector2(size.X * 0.6f, size.Y * 0.34f);
-            stage.Size = new Vector2(size.X * 0.36f, size.Y * 0.44f);
-            gameLogo.Position = new Vector2(size.X * 0.62f, size.Y * 0.075f);
-            gameLogo.Size = new Vector2(size.X * 0.32f, size.Y * 0.11f);
-            info.Position = new Vector2(size.X * 0.58f, size.Y * 0.79f);
-            info.Size = new Vector2(size.X * 0.4f, size.Y * 0.18f);
-            XmbKit.FontSize(infoTitle, Font(22));
-            foreach (var label in new[] { infoLine, infoRating, infoStatus })
-                XmbKit.FontSize(label, Font(16));
-            XmbKit.FontSize(clockLabel, Font(19));
-            clockLabel.Position = new Vector2(size.X * 0.6f, size.Y * 0.025f);
-            clockLabel.Size = new Vector2(size.X * 0.37f, Font(19) * 1.5f);
-            foreach (string side in new[] { "left", "right" })
-                player.AddThemeConstantOverride($"margin_{side}", (int)(size.X * 0.06f));
-            player.AddThemeConstantOverride("margin_top", (int)(size.Y * 0.06f));
-            player.AddThemeConstantOverride("margin_bottom", (int)(size.Y * 0.1f));
-            playerCover.CustomMinimumSize = new Vector2(size.Y * 0.2f, size.Y * 0.2f);
-            playerRow.AddThemeConstantOverride("separation", (int)(28 * u));
-            playerFoot.AddThemeConstantOverride("separation", (int)(10 * u));
-            playerProgress.CustomMinimumSize = new Vector2(size.X * 0.36f, Math.Max(3, 4 * u));
-            XmbKit.FontSize(playerTitle, Font(30));
-            XmbKit.FontSize(playerArtist, Font(20));
-            XmbKit.FontSize(playerAlbum, Font(17));
-            XmbKit.FontSize(playerTime, Font(16));
-            XmbKit.FontSize(playerVisualizer, Font(15));
-            nowPlaying.Position = new Vector2(size.X * 0.04f, size.Y - 64 * u * scale);
-            nowPlaying.Size = new Vector2(size.X * 0.42f, 56 * u * scale);
-            XmbKit.FontSize(nowTitle, Font(15));
-            XmbKit.FontSize(nowTime, Font(13));
+            // The right side: the logo, the case and the data of a game, or the cover and the record of an album.
+            if (InMusic())
+            {
+                stage.Position = new Vector2(width - 410 * u, 170 * u);
+                stage.Size = new Vector2(330, 260) * u;
+                art.Position = new Vector2(40, 0) * u;
+                art.Size = new Vector2(250, 250) * u;
+                record.Position = new Vector2(110, 8) * u;
+                record.Size = new Vector2(234, 234) * u;
+                info.Position = new Vector2(width - 410 * u, 444 * u);
+                info.Size = new Vector2(330 * u, 0);
+                XmbKit.FontSize(infoTitle, Font(22));
+            }
+            else
+            {
+                stage.Position = new Vector2(width - 385 * u, 160 * u);
+                stage.Size = new Vector2(360, 340) * u;
+                info.Position = new Vector2(width - 352 * u, 500 * u);
+                info.Size = new Vector2(300 * u, 0);
+                XmbKit.FontSize(infoTitle, Font(24));
+            }
+            view.Position = Vector2.Zero;
+            view.Size = stage.Size;
+            XmbKit.FontSize(infoLine, Font(14));
+            infoGap.CustomMinimumSize = new Vector2(0, 10 * u);
+            gameLogo.Position = new Vector2(width - 345 * u, 74 * u);
+            gameLogo.Size = new Vector2(280, 66) * u;
+            XmbKit.FontSize(clockLabel, Font(22));
+            XmbKit.FontSize(dateLabel, Font(22));
+            clockLabel.Position = new Vector2(width * 0.5f, 34 * u);
+            clockLabel.Size = new Vector2(width * 0.5f - 46 * u, Line(22));
+            float hour = clockLabel.GetThemeFont("font").GetStringSize(clockLabel.Text, fontSize: Font(22)).X;
+            dateLabel.Position = clockLabel.Position;
+            dateLabel.Size = new Vector2(clockLabel.Size.X - hour - 14 * u, Line(22));
+
+            if (nowPlaying.Visible)
+            {
+                XmbKit.FontSize(nowTitle, Font(13));
+                XmbKit.FontSize(nowNote, Font(12));
+                float written = Math.Min(340 * u, nowTitle.GetThemeFont("font").GetStringSize(nowTitle.Text, fontSize: Font(13)).X + 2), tall = Math.Max(36 * u, Line(13) + 12 * u);
+                float across = 7 * u + 22 * u + 9 * u + written + 9 * u + 18 * u + 14 * u;
+                nowPlaying.Size = new Vector2(across, tall);
+                nowPlaying.Position = new Vector2(width - 52 * u - across, size.Y - 64 * u - tall);
+                if ((float)nowPlaying.GetMeta("unit", 0f) != u)
+                {
+                    nowPlaying.SetMeta("unit", u);
+                    nowPlaying.AddThemeStyleboxOverride("panel", XmbParts.Box(new Color(0, 0, 0, 0.35f), 18 * u));
+                }
+                nowDisc.Position = new Vector2(7 * u, tall / 2 - 11 * u);
+                nowDisc.Size = nowNote.Size = new Vector2(22, 22) * u;
+                nowTitle.Position = new Vector2(38 * u, 0);
+                nowTitle.Size = new Vector2(written, tall);
+                nowBars.Size = new Vector2(18, 12) * u;
+                nowBars.Position = new Vector2(47 * u + written, tall / 2 - 6 * u);
+            }
+            bool line = previewing && videos && background.Texture is not null && background.Texture == _video.Texture;
+            previewLine.Visible = previewTime.Visible = line;
+            if (line)
+            {
+                long total = _video.LengthMs;
+                previewLine.Position = new Vector2(150 * u, size.Y - 80 * u);
+                previewLine.Size = new Vector2(520, 20) * u;
+                previewLine.Value = total > 0 ? _video.PositionMs / (double)total : 0;
+                XmbKit.FontSize(previewTime, Font(13));
+                previewTime.Text = $"{MusicTime(_video.PositionMs)} / {MusicTime(total)} · {T("sin sonido", "no sound")}";
+                previewTime.Position = new Vector2(150 * u, size.Y - 44 * u - Line(13) * 0.7f);
+                previewTime.Size = new Vector2(520 * u, Line(13));
+            }
             if (launchStatus is not null)
             {
-                launchStatus.Position = new Vector2(size.X * 0.2f, size.Y - 40 * u * scale);
-                launchStatus.Size = new Vector2(size.X * 0.6f, 32 * u * scale);
+                launchStatus.Position = new Vector2(width * 0.2f, size.Y - 62 * u * scale);
+                launchStatus.Size = new Vector2(width * 0.35f, 32 * u * scale);
             }
+        }
+
+        // The pills are rebuilt only when they or the size of the screen change.
+        void BuildPills(float u, float scale)
+        {
+            string key = $"{u}:{scale}:{string.Join("|", pillTexts)}";
+            if (key == pillsShown)
+                return;
+            pillsShown = key;
+            foreach (Node child in pills.GetChildren())
+            {
+                pills.RemoveChild(child);
+                child.QueueFree();
+            }
+            pills.AddThemeConstantOverride("separation", (int)Math.Round(8 * u));
+            foreach (string text in pillTexts)
+                pills.AddChild(XmbParts.Pill(text, Math.Max(10, (int)Math.Round(12 * u * scale)), u * scale));
+            pills.ResetSize();
+        }
+
+        // The light around a picture belongs to those that fill their frame, not to a cut-out logo.
+        bool Opaque(Texture2D picture)
+        {
+            if (solid.TryGetValue(picture, out bool known))
+                return known;
+            if (solid.Count > 400)
+                solid.Clear();
+            using var image = picture.GetImage();
+            return solid[picture] = image is not null && image.DetectAlpha() == Image.AlphaMode.None;
         }
 
         string ItemsKey() => categories.Count == 0 ? "" : InMusic() ? $"music:{musicFolder}:{openAlbum}:{openPlaylist}" : categories[category].Key;
@@ -1027,16 +1550,32 @@ public partial class ProfilesScreen
             float ease = reduceMotion ? 1 : 1 - Mathf.Exp(-(float)delta * 14);
             categoryScroll += (category - categoryScroll) * ease;
             itemScroll += (current - itemScroll) * ease;
+            previewShade += ((previewing && background.Texture is not null && background.Texture == _video.Texture ? 1 : 0) - previewShade) * ease;
             columnFade += (1 - columnFade) * (reduceMotion ? 1 : 1 - Mathf.Exp(-(float)delta * 9));
             if (Math.Abs(category - categoryScroll) < 0.001f)
                 categoryScroll = category;
             if (Math.Abs(current - itemScroll) < 0.001f)
                 itemScroll = current;
-            // The PS3 selection pulse: the halo breathes slowly.
+            // The PS3 selection pulse: the light breathes slowly.
             float pulse = reduceMotion ? 0.5f : 0.5f + 0.5f * Mathf.Sin((float)(Time.GetTicksMsec() / 1000.0) * Mathf.Tau / 1.8f);
-            glow.Modulate = new Color(1, 1, 1, (0.14f + 0.14f * pulse) * columnFade);
+            glow.Modulate = new Color(1, 1, 1, (0.17f + 0.05f * pulse) * columnFade);
+            if (!reduceMotion && _music.Playing)
+                turn += (float)delta * 1.6f;
+            ((ShaderMaterial)record.Material).SetShaderParameter("angle", turn);
+            discMaterial.SetShaderParameter("angle", turn);
+            // Behind the options the menu dims, more at their deeper levels; the clock stays a little clearer.
+            float wanted = sideMenu is null ? 1 : sideMenu.Depth > 1 ? 0.25f : 0.5f;
+            sideDim += (wanted - sideDim) * ease;
+            layer.Modulate = new Color(1, 1, 1, sideDim * launchDim);
+            clockLabel.Modulate = new Color(1, 1, 1, sideMenu is null ? 1 : Math.Min(1, 0.35f / sideDim));
+            dateLabel.Modulate = clockLabel.Modulate with { A = clockLabel.Modulate.A * 0.75f };
+            var cover = InVideos() ? previewing && background.Texture == _video.Texture ? shadePlaying : shadeVideo : shadeGame;
+            if (shade.Texture != cover)
+                shade.Texture = cover;
+            shade.Modulate = new Color(1, 1, 1, background.Texture is null ? 0 : background.Modulate.A);
             Arrange();
             UpdateVisualizer(delta);
+            musicView?.Tick(delta);
         }
 
         // Exactly three seconds on a game: its background, logo, data and music, and its 3D case or booklet.
@@ -1048,17 +1587,24 @@ public partial class ProfilesScreen
             if (InMusic())
             {
                 // An album presents its sleeve and record, turning like a game's case.
-                if (CurrentAlbum() is not { } album || profile is null || preferences.Representation == XmbRepresentation.None)
+                if (playerShown || MusicDepth() != 1 || CurrentAlbum() is not { } album || profile is null || preferences.Representation == XmbRepresentation.None)
                     return;
-                art.Visible = false;
+                art.Visible = record.Visible = false;
                 BuildVinyl(view.Pivot, album, display.HighContrast, "XmbVinyl");
                 view.ShowModel(new Vector3(SleeveSize, SleeveSize, SleeveDepth), reduceMotion);
                 return;
             }
+            if (CurrentVideo() is { } trailer)
+            {
+                StartPreview(trailer.Video);
+                return;
+            }
+            presenting = true;
             background.Texture = XmbPresentationBackground(game);
-            Reveal(background, 0.55f);
+            Reveal(background, 1);
             if (preview || profile is null)
                 return;
+            GamePills(game);
             using (var logo = Art(game, ResourceKind.Logo))
                 gameLogo.Texture = logo;
             gameLogo.Visible = gameLogo.Texture is not null;
@@ -1066,12 +1612,18 @@ public partial class ProfilesScreen
             string year = details.ReleaseYear.Length > 0 ? details.ReleaseYear : details.ReleaseDate.Length >= 4 ? details.ReleaseDate[..4] : "";
             infoTitle.Text = game.Title;
             infoLine.Text = string.Join(" · ", new[] { game.Platform, year }.Where(part => part.Length > 0));
-            infoRating.Text = details.ExternalRatings.Split(['\n', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? "";
-            infoRating.Visible = infoRating.Text.Length > 0;
-            infoStatus.Text = XmbStatus(game);
+            infoFacts.Clear();
+            if (_database.Sessions.Get(profileId, game.Id) is { } played && played.Observed > TimeSpan.Zero)
+                infoFacts.Add(FormatPlayTime(played.Observed));
+            if (_library.GetPersonalDetails(profileId, game.Id).Rating is { } stars)
+                infoFacts.Add(new string('★', stars) + new string('☆', 5 - stars));
+            if (game.Availability is GameAvailability.NotInstalled or GameAvailability.MissingFile)
+                infoFacts.Add(XmbStatus(game));
+            BuildInfoPills();
             info.Visible = true;
             Reveal(info, 1);
             Reveal(gameLogo, 1);
+            RefreshInputHints();
             if (preferences.Music)
                 PlayMusic(game);
             var representation = _database.Xmb.Effective(profileId, game.Id);
@@ -1081,7 +1633,6 @@ public partial class ProfilesScreen
             if (representation == XmbRepresentation.Booklet)
                 assignment = assignment with { Format = PhysicalFormats.Find(PhysicalFormats.CodeCardKey)!, MediaCount = 0 };
             var built = BuildPhysicalModel(view.Pivot, "XmbModel", profile, game, assignment, details);
-            art.Visible = false;
             view.ShowModel(built.Size, reduceMotion);
         }
 
@@ -1100,6 +1651,9 @@ public partial class ProfilesScreen
         void StopPresentation()
         {
             timer.Stop();
+            StopPreview();
+            presenting = false;
+            nowPlaying.Visible = false;
             background.Texture = null;
             background.Modulate = background.Modulate with { A = 0 };
             reveal?.Kill();
@@ -1118,7 +1672,13 @@ public partial class ProfilesScreen
 
         void UpdateVisualizer(double delta)
         {
-            if (!IsInstanceValid(visualizer) || !visualizer.Visible)
+            if (!IsInstanceValid(visualizer))
+                return;
+            // After a while without input the menu steps aside and the visualizer fills the screen.
+            if (!playerShown && _music.Playing && InMusic() && !preview && (idle += delta) >= VisualizerIdleSeconds
+                && GetViewport().GuiGetFocusOwner() == surface && sideMenu is null)
+                ShowPlayer(true);
+            if (!visualizer.Visible)
                 return;
             // Reduced motion keeps a still picture instead of following the music.
             var heard = reduceMotion ? null : _music.Spectrum(VisualizerBands);
@@ -1127,16 +1687,6 @@ public partial class ProfilesScreen
             visualizerMaterial.SetShaderParameter("bands", levels);
             float aspect = visualizer.Size.Y > 0 ? visualizer.Size.X / visualizer.Size.Y : 1.78f;
             visualizerMaterial.SetShaderParameter("aspect", aspect);
-            shownFor += delta;
-            if (musicSettings.AutoVisualizer && shownFor >= VisualizerAutoSeconds)
-            {
-                SetVisualizer((MusicVisualizer)Wrap((int)musicSettings.Visualizer + 1, Enum.GetValues<MusicVisualizer>().Length), save: false);
-                UpdatePlayer();
-            }
-            // After a while without input the menu steps aside and the visualizer fills the screen.
-            idle += delta;
-            if (idle >= VisualizerIdleSeconds && inset.Modulate.A > 0.5f && GetViewport().GuiGetFocusOwner() == surface && sideMenu is null)
-                ShowPlayer(true);
         }
 
         void PlayMusic(GameEntry game)
@@ -1163,6 +1713,13 @@ public partial class ProfilesScreen
             else
                 player = vlcMusic;
             FadeIn(player);
+            NameMusic(game.Title, T("Banda sonora del juego", "Game soundtrack"));
+        }
+
+        void NameMusic(string name, string detail)
+        {
+            nowTitle.Text = T($"Suena: {name} · {detail}", $"Playing: {name} · {detail}");
+            nowPlaying.Visible = true;
         }
 
         void FadeIn(AudioStreamPlayer player)
@@ -1185,6 +1742,7 @@ public partial class ProfilesScreen
                 if (request != themeRequest || !IsInstanceValid(vlcMusic) || _music.Playing || !vlcMusic.Open(location, loop: true))
                     return;
                 FadeIn(vlcMusic);
+                NameMusic(theme.Title, theme.AlbumTitle is { Length: > 0 } album ? album : T("Banda sonora del juego", "Game soundtrack"));
             }
             catch (Exception error) when (error is YouTubeException or IOException or InvalidOperationException or OperationCanceledException
                 or System.ComponentModel.Win32Exception)
@@ -1206,6 +1764,9 @@ public partial class ProfilesScreen
                 sounds?.Play(XmbSoundCue.Confirm);
                 switch (MusicDepth())
                 {
+                    case 0 when games[current].Id == XmbNowPlayingItem:
+                        ShowPlayer(true);
+                        break;
                     case 0:
                         OpenFolder(games[current].Id);
                         break;
@@ -1218,20 +1779,36 @@ public partial class ProfilesScreen
                         break;
                     default:
                         // A song plays with the PS3 player: the menu steps aside for the visualizer and the song's details.
-                        StopPresentation();
-                        _music.Play([.. games.Select(track => track.Id)], current);
-                        ShowPlayer(true);
-                        timer.Start(XmbPresentationDelay);
+                        PlaySongs(current);
                         break;
                 }
                 return;
             }
-            if (preview || games.Count == 0 || launchStatus is null)
+            if (preview || games.Count == 0)
+                return;
+            LaunchGame(games[current]);
+        }
+
+        void PlaySongs(int from)
+        {
+            if (games.Count == 0)
+                return;
+            _xmbPlayer = true;
+            _music.Play([.. games.Select(track => track.Id)], from);
+            ShowPlayer(true);
+        }
+
+        void LaunchGame(GameEntry game)
+        {
+            if (launchStatus is null)
                 return;
             music.Stop();
             vlcMusic.Close();
+            nowPlaying.Visible = false;
+            if (previewing)
+                EndPreview();
             sounds?.Play(XmbSoundCue.Launch);
-            PlayGame(profile!, games[current], surface, launchStatus, () => { });
+            PlayGame(profile!, game, surface, launchStatus, () => { });
             AnimateLaunch();
         }
 
@@ -1242,19 +1819,17 @@ public partial class ProfilesScreen
                 return;
             launching?.Kill();
             launching = surface.CreateTween();
-            launching.TweenMethod(Callable.From<float>(value =>
-            {
-                launchZoom = 1 + value * 0.45f;
-                launchFade.Color = new Color(0, 0, 0, value * 0.85f);
-                layer.Modulate = new Color(1, 1, 1, 1 - value * 0.7f);
-            }), 0f, 1f, 0.5).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
+            launching.TweenMethod(Callable.From<float>(Darken), 0f, 1f, 0.5).SetTrans(Tween.TransitionType.Quad).SetEase(Tween.EaseType.In);
             launching.TweenInterval(0.9);
-            launching.TweenMethod(Callable.From<float>(value =>
-            {
-                launchZoom = 1 + value * 0.45f;
-                launchFade.Color = new Color(0, 0, 0, value * 0.85f);
-                layer.Modulate = new Color(1, 1, 1, 1 - value * 0.7f);
-            }), 1f, 0f, 0.45).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+            launching.TweenMethod(Callable.From<float>(Darken), 1f, 0f, 0.45).SetTrans(Tween.TransitionType.Sine).SetEase(Tween.EaseType.Out);
+        }
+
+        void Darken(float value)
+        {
+            launchZoom = 1 + value * 0.45f;
+            launchFade.Color = new Color(0, 0, 0, value * 0.85f);
+            launchDim = 1 - value * 0.7f;
+            layer.Modulate = new Color(1, 1, 1, launchDim);
         }
 
         void Inspect()
@@ -1309,7 +1884,7 @@ public partial class ProfilesScreen
 
         void Reload(string? key, long gameId) => ShowXmb(profile!, key, gameId);
 
-        // The PS3 options menu (Triangle), sliding in from the right; Triangle or Back close it.
+        // The PS3 options menu (Triangle), sliding in from the right; Triangle closes it and Back goes up a level.
         void ToggleSideMenu(InterfaceContext context)
         {
             if (sideMenu is not null)
@@ -1319,69 +1894,255 @@ public partial class ProfilesScreen
                 return;
             }
             if (playerShown)
-                ShowPlayer(false);
-            var entries = new List<(string Text, Action Run)>();
-            var game = context.SelectedGame();
-            if (game is not null)
-                entries.Add((T("Opciones del juego…", "Game options…"), () => ShowGameOptions(context, game, surface)));
-            var actions = XmbActions(surface);
-            entries.AddRange(actions.Game);
-            entries.AddRange(actions.Interface);
-            // 2026-12-16: the XMB's own options are its «Editar interfaz» panel, the last line of the menu.
-            entries.Add((T("Editar interfaz…", "Edit interface…"), () => EditInterface(surface)));
+            {
+                musicView?.Panel();
+                return;
+            }
             sounds?.Play(XmbSoundCue.Options);
-            sideMenu = OpenXmbSideMenu(surface, entries, sounds, reduceMotion, CloseSideMenu);
+            var page = InMusic() ? MusicPage(context) : InVideos() ? VideoPage(context) : GamePage(context);
+            page = page with { Entries = [.. page.Entries.Select((entry, index) => entry.Name.Length > 0 ? entry : entry with { Name = $"XmbOption{index}" })] };
+            sideMenu = new XmbOptionsView(this, surface, page, sounds, reduceMotion, CloseSideMenu);
+            RefreshInputHints();
         }
 
         void CloseSideMenu()
         {
-            if (sideMenu is { } open && IsInstanceValid(open))
-                CloseXmbSideMenu(open, reduceMotion);
+            var open = sideMenu;
             sideMenu = null;
+            if (open is not null && IsInstanceValid(open.Root))
+                open.Dispose();
             if (IsInstanceValid(surface) && surface.IsInsideTree())
                 surface.GrabFocus();
+            RefreshInputHints();
         }
 
-        InterfaceActionSet XmbActions(Control opener)
+        // The last lines of every first level.
+        XmbEntry[] CommonEntries(InterfaceContext context) =>
+        [
+            new("XmbOptionEdit", "palette", T("Editar interfaz…", "Edit interface…")) { Run = () => EditInterface(surface) },
+            new("XmbOptionSearch", "search", T("Buscar", "Search")) { Run = () => OpenSearch(context) }
+        ];
+
+        XmbPage GamePage(InterfaceContext context)
         {
-            var actions = new List<(string Text, Action Run)>();
-            var organize = new List<(string Text, Action Run)>();
-            if (InMusic())
-            {
-                if (CurrentAlbum() is not null)
+            var shown = categories[category];
+            if (games.Count == 0)
+                return new XmbPage(T("Categoría", "Category"), shown.Name, CommonEntries(context)) { First = true };
+            var game = games[current];
+            bool ready = game.Availability is GameAvailability.Installed or GameAvailability.LocalFile or GameAvailability.SavedLink;
+            string all = XmbRepresentationNames()[(int)preferences.Representation];
+            return new XmbPage(game.Platform, game.Title,
+            [
+                new("XmbOptionPlay", ready ? "play" : "download", game.Availability == GameAvailability.NotInstalled ? T("Instalar", "Install") : T("Jugar", "Play")) { Run = OpenGame },
+                new("XmbOptionInspect", "inspect", T("Inspeccionar", "Inspect")) { Run = Inspect },
+                new("XmbOptionGame", "options", T("Opciones del juego…", "Game options…"))
+                    { Description = T("Ficha, tráilers, favorito y ajustes", "Details, trailers, favourite and settings"), Page = () => GameOptionsPage(context, game) },
+                new("XmbOptionPresentation", "eye", T("Presentación de este juego…", "This game's presentation…"))
                 {
-                    actions.Add((T("Inspeccionar vinilo", "Inspect record"), Inspect));
-                    actions.Add((T("Cambiar color de vinilo", "Change record colour"), () =>
+                    Short = T("Presentación…", "Presentation…"),
+                    Values = () =>
                     {
-                        if (CurrentAlbum() is { } album)
-                            ShowVinylColor(album, opener);
-                    }));
-                    actions.Add((T("Abrir en Música", "Open in Music"), OpenDetails));
+                        var own = _database.Xmb.GetException(profileId, game.Id);
+                        return [new(T($"Como todos ({all.ToLower(System.Globalization.CultureInfo.CurrentCulture)})", $"As the rest ({all.ToLowerInvariant()})"), own is null, () => Choose(null)),
+                            .. Enum.GetValues<XmbRepresentation>().Select(value => new XmbValue(XmbRepresentationNames()[(int)value], own == value, () => Choose(value)))];
+                    }
+                },
+                .. CommonEntries(context)
+            ]) { First = true, Picture = ItemIcon(current) };
+
+            void Choose(XmbRepresentation? value)
+            {
+                _database.Xmb.SetException(profileId, game.Id, value);
+                // It shows on the next presentation of the game.
+                bool shownNow = presenting;
+                StopPresentation();
+                if (shownNow)
+                    Present();
+                else
+                    timer.Start(XmbPresentationDelay);
+            }
+        }
+
+        XmbPage GameOptionsPage(InterfaceContext context, GameEntry game) => new(T("Opciones del juego", "Game options"), game.Title,
+        [
+            new("XmbOptionDetails", "info", T("Ficha del juego", "Game details")) { Run = OpenDetails },
+            new("XmbOptionTrailers", "video", T("Tráilers", "Trailers")) { Run = () => context.Videos!(surface) },
+            new("XmbOptionSoundtracks", "disc", T("Bandas sonoras", "Soundtracks")) { Run = () => ShowGameSoundtracks(profile!, game, ReturnToSelection()) },
+            new("XmbOptionResources", "image", T("Recursos", "Resources")) { Description = T("Portadas, discos, estante y modelos propios", "Covers, discs, shelf and own models"),
+                Run = () => ShowResourceManager(context, profile!, game, surface) },
+            new("XmbOptionFavorite", "star", T("Favorito", "Favourite"))
+            {
+                Switch = () => _library.GetPersonalDetails(profileId, game.Id).Favorite,
+                Toggle = () =>
+                {
+                    var personal = _library.GetPersonalDetails(profileId, game.Id);
+                    _library.SavePersonalDetails(profileId, game.Id, personal with { Favorite = !personal.Favorite });
+                    if (games.Count > 0 && games[current].Id == game.Id)
+                        GamePills(game);
                 }
-                actions.Add((T("Preferencias de música…", "Music preferences…"), () => ShowMusicPreferences(profileId, opener, () =>
+            },
+            new("XmbOptionSettings", "settings", T("Ajustes del videojuego…", "Game settings…"))
+                { Description = T("Título, metadatos, arte, emulador y organización", "Title, metadata, artwork, emulator and organisation"), Page = () => GameSettingsPage(context, game) },
+            new("XmbOptionHide", "eye", _library.IsHidden(profileId, game.Id) ? T("Volver a mostrar", "Show again") : T("Ocultar", "Hide"))
+            {
+                Run = () =>
+                {
+                    _library.SetHidden(profileId, game.Id, !_library.IsHidden(profileId, game.Id));
+                    ReturnToSelection()();
+                }
+            },
+            new("XmbOptionRemove", "trash", T("Quitar de la biblioteca", "Remove from the library")) { Danger = true, Description = T("No desinstala el juego", "Does not uninstall the game"),
+                Window = row => ConfirmRemoveGame(game, row, () => ReturnToSelection()()) }
+        ]);
+
+        XmbPage GameSettingsPage(InterfaceContext context, GameEntry game)
+        {
+            var entries = new List<XmbEntry>
+            {
+                new("XmbOptionTitle", "text", T("Título", "Title")) { Description = game.Title, Run = () => ShowTitleEditor(game, ReturnToSelection()) },
+                new("XmbOptionMetadata", "document", T("Metadatos…", "Metadata…")) { Description = T("Género, fecha, desarrollador…", "Genre, date, developer…"),
+                    Window = row => ShowMetadataEditor(game, row, () => { }) },
+                new("XmbOptionPersonal", "user", T("Mis datos…", "My details…")) { Description = T("Favorito, valoración y estado", "Favourite, rating and status"),
+                    Window = row => ShowPersonalGameDetails(profile!, game, row, _ => GamePills(game)) },
+                new("XmbOptionRegion", "globe", T("Región del arte", "Artwork region"))
+                {
+                    Values = () =>
+                    {
+                        var region = _database.Preferences.GetArtworkRegion(game.Id);
+                        return [new(T($"Como todos ({ArtworkRegionName(region.Global)})", $"As the rest ({ArtworkRegionName(region.Global)})"), region.GameOverride is null,
+                                () => _database.Preferences.SetGameArtworkRegion(game.Id, null)),
+                            .. Enum.GetValues<ArtworkRegion>().Select(value => new XmbValue(ArtworkRegionName(value), region.GameOverride == value,
+                                () => _database.Preferences.SetGameArtworkRegion(game.Id, value)))];
+                    }
+                }
+            };
+            var emulators = game.Source == GameSource.Rom ? _database.Emulators.ForPlatform(game.Platform) : [];
+            entries.Add(new("XmbOptionEmulator", "chip", T("Emulador", "Emulator"))
+            {
+                Disabled = emulators.Count == 0,
+                Values = () =>
+                {
+                    long? chosen = _database.Emulators.GetGameEmulator(game.Id);
+                    var usual = emulators.FirstOrDefault(item => item.Platforms.Any(platform => platform.IsDefault && LibraryStoreKey(platform.Platform) == LibraryStoreKey(game.Platform)));
+                    void Use(long? id)
+                    {
+                        // The game's own arguments for that emulator stay as they are.
+                        if ((id ?? usual?.Id ?? emulators[0].Id) is var target)
+                            _database.Emulators.SaveGameSettings(game.Id, id, target, _database.Emulators.GetGameArguments(game.Id, target));
+                    }
+                    return [new(usual is null ? T("El de la plataforma", "The platform's") : T($"El de la plataforma ({usual.Name})", $"The platform's ({usual.Name})"), chosen is null, () => Use(null)),
+                        .. emulators.Select(item => new XmbValue(item.Name, chosen == item.Id, () => Use(item.Id)))];
+                }
+            });
+            if (emulators.Count > 0)
+                entries.Add(new("XmbOptionArguments", "keyboard", T("Argumentos del emulador…", "Emulator arguments…")) { Window = row => ShowGameEmulator(game, row, new Label()) });
+            entries.Add(new("XmbOptionBox", "layers", T("Caja", "Case"))
+            {
+                Values = () =>
+                {
+                    var assigned = _database.PhysicalFormats.Assign(game);
+                    return [new(T($"Automática ({assigned.Proposed.Name(_language)})", $"Automatic ({assigned.Proposed.Name(_language)})"), !assigned.Manual, () => Use(null)),
+                        .. PhysicalFormats.All.Select(format => new XmbValue(format.Name(_language), assigned.Manual && assigned.Format.Key == format.Key, () => Use(format.Key)))];
+                    void Use(string? key)
+                    {
+                        _database.PhysicalFormats.Choose(game.Id, key);
+                        bool shownNow = presenting;
+                        StopPresentation();
+                        if (shownNow)
+                            Present();
+                        else
+                            timer.Start(XmbPresentationDelay);
+                    }
+                }
+            });
+            foreach (var (text, run) in GameOrganizeActions(context, game))
+                entries.Add(new($"XmbOptionOrganize{entries.Count}", text == T("Quitar de esta colección", "Remove from this collection") ? "move" : "collection", text) { Run = run });
+            return new XmbPage(T("Ajustes del videojuego", "Game settings"), game.Title, entries) { Wide = true };
+        }
+
+        XmbPage MusicPage(InterfaceContext context)
+        {
+            XmbEntry preferencesEntry = new("XmbOptionMusic", "settings", T("Preferencias de música…", "Music preferences…"))
+            {
+                Window = row => ShowMusicPreferences(profileId, row, () =>
                 {
                     musicSettings = _database.Music.GetPreferences(profileId);
                     SetVisualizer(musicSettings.Visualizer, save: false);
-                })));
-                if (_music.Active)
-                    actions.Add((T("Reproductor de música", "Music player"), () => ShowPlayer(true)));
-                return new InterfaceActionSet(actions, organize);
-            }
-            if (InVideos())
+                })
+            };
+            XmbEntry[] playerEntry = _music.Active ? [new("XmbOptionPlayer", "music", T("Reproductor de música", "Music player")) { Run = () => ShowPlayer(true) }] : [];
+            if (CurrentAlbum() is not { } album)
             {
-                if (CurrentVideo() is { } selectedVideo)
-                {
-                    actions.Add((T("Ver vídeo", "Watch video"), () => WatchVideo(selectedVideo.Video)));
-                    actions.Add((T($"Vídeos de «{selectedVideo.Game.Title}»…", $"\"{selectedVideo.Game.Title}\" videos…"), OpenDetails));
-                }
-                actions.Add((T("Preferencias de vídeo…", "Video preferences…"), () => ShowVideoPreferences(profile!, opener, () => { })));
-                return new InterfaceActionSet(actions, organize);
+                var here = games.Count > 0 ? games[current] : null;
+                XmbEntry[] item = here is null || here.Id == XmbNowPlayingItem ? []
+                    : MusicDepth() == 2 ? [new("XmbOptionPlaySong", "play", T("Reproducir", "Play")) { Run = OpenGame }]
+                    : [new("XmbOptionOpen", "folder", T("Abrir", "Open")) { Run = OpenGame }, new("XmbOptionShuffle", "shuffle", T("Aleatorio", "Shuffle")) { Run = ShuffleHere }];
+                return new XmbPage(T("Música", "Music"), here?.Id == XmbNowPlayingItem ? T("Sonando ahora", "Now playing") : here?.Title ?? T("Música", "Music"),
+                [
+                    .. item, .. playerEntry,
+                    new("XmbOptionLibrary", "library", T("Abrir en Música", "Open in Music")) { Run = OpenDetails },
+                    preferencesEntry, .. CommonEntries(context)
+                ]) { First = true };
             }
-            var game = games.Count > 0 ? games[current] : null;
+            var songs = _database.Music.Tracks(album.Id).Select(track => track.Id).ToArray();
+            bool song = MusicDepth() == 2;
+            long[] chosen = song && games.Count > 0 ? [games[current].Id] : songs;
+            var owner = album.GameKey is { } key ? categories.Where(row => row.Key is not (XmbMusicKey or XmbVideosKey)).SelectMany(row => row.Games)
+                .OrderByDescending(game => string.Equals(game.Platform, album.GamePlatform, StringComparison.CurrentCultureIgnoreCase))
+                .FirstOrDefault(game => MusicStore.GameKey(game.Title) == key) : null;
+            return new XmbPage(song ? T("Canción", "Song") : T("Álbum", "Album"), song && games.Count > 0 ? games[current].Title : album.Title,
+            [
+                new("XmbOptionPlayAlbum", "play", T("Reproducir", "Play"))
+                {
+                    Run = () =>
+                    {
+                        if (song)
+                            PlaySongs(current);
+                        else if (songs.Length > 0)
+                        {
+                            _xmbPlayer = true;
+                            _music.Play(songs, 0);
+                            ShowPlayer(true);
+                        }
+                    }
+                },
+                new("XmbOptionShuffle", "shuffle", T("Aleatorio", "Shuffle")) { Run = ShuffleHere },
+                new("XmbOptionQueue", "queue", T("Añadir a la cola", "Add to the queue")) { Run = () => _music.Enqueue(chosen) },
+                new("XmbOptionPlaylist", "plus", T("Añadir a una playlist…", "Add to a playlist…")) { Window = row => ShowAddToPlaylist(profileId, row, chosen, () => { }) },
+                new("XmbOptionFavorite", "star", song ? T("Álbum favorito", "Favourite album") : T("Favorito", "Favourite"))
+                {
+                    Switch = () => _database.Music.FavoriteAlbums(profileId).Contains(album.Id),
+                    Toggle = () => _database.Music.SetFavoriteAlbum(profileId, album.Id, !_database.Music.FavoriteAlbums(profileId).Contains(album.Id))
+                },
+                new("XmbOptionAlbum", "info", T("Ficha del álbum", "Album details")) { Run = OpenDetails },
+                new("XmbOptionInspect", "inspect", T("Inspeccionar vinilo", "Inspect record")) { Run = Inspect },
+                new("XmbOptionVinylColor", "palette", T("Cambiar color de vinilo", "Change record colour")) { Window = row => ShowVinylColor(album, row) },
+                .. owner is null ? Array.Empty<XmbEntry>() : [new("XmbOptionGoToGame", "controller", T("Ir al juego", "Go to the game")) { Run = () => GoToGame(owner) }],
+                .. playerEntry, preferencesEntry, .. CommonEntries(context)
+            ]) { First = true, Picture = art.Texture };
+        }
+
+        XmbPage VideoPage(InterfaceContext context)
+        {
+            XmbEntry preferencesEntry = new("XmbOptionVideo", "settings", T("Preferencias de vídeo…", "Video preferences…")) { Window = row => ShowVideoPreferences(profile!, row, () => { }) };
+            if (CurrentVideo() is not { } shown)
+                return new XmbPage(T("Vídeos", "Videos"), T("Vídeos", "Videos"), [preferencesEntry, .. CommonEntries(context)]) { First = true };
+            return new XmbPage(shown.Game.Platform, VideoHeading(shown.Video, shown.Game),
+            [
+                new("XmbOptionWatch", "play", T("Ver", "Watch")) { Run = () => WatchVideo(shown.Video) },
+                new("XmbOptionGoToGame", "controller", T("Ir al juego", "Go to the game")) { Run = () => GoToGame(shown.Game) },
+                new("XmbOptionVideos", "video", T($"Vídeos de «{shown.Game.Title}»…", $"\"{shown.Game.Title}\" videos…")) { Run = OpenDetails },
+                preferencesEntry, .. CommonEntries(context)
+            ]) { First = true, Picture = art.Texture };
+        }
+
+        // What other places of the program offer for the selected game: its collections.
+        InterfaceActionSet XmbActions(Control opener)
+        {
+            var organize = new List<(string Text, Action Run)>();
+            var game = !InMusic() && !InVideos() && games.Count > 0 ? games[current] : null;
             var shown = categories.Count > 0 ? categories[category] : null;
             string? key = shown?.Key;
-            if (game is not null)
-                organize.Add((T("Presentación de este juego…", "This game's presentation…"), () => ShowXmbGamePresentation(profileId, preferences, opener, game, ReturnToSelection())));
             var manual = _database.UserCollections.List(profileId).Where(item => item.Id != shown?.Collection?.Id).ToArray();
             if (game is not null && manual.Length > 0)
                 organize.Add((T("Añadir a una colección…", "Add to a collection…"), () => ShowAddToCollection(profileId, opener, game, manual, () => Reload(key, game.Id))));
@@ -1391,7 +2152,7 @@ public partial class ProfilesScreen
                     _database.UserCollections.Remove(from.Id, game.Id);
                     Reload(key, 0);
                 }));
-            return new InterfaceActionSet(actions, organize);
+            return new InterfaceActionSet([], organize);
         }
 
         // «Editar interfaz» (2026-12-16): the XMB's panel by categories, a PS3 band at the right edge.
@@ -1446,7 +2207,8 @@ public partial class ProfilesScreen
             if (InMusic())
             {
                 if (MusicDepth() == 0)
-                    texture = XmbIcon(item.Id == XmbFolderSoundtracks ? XmbIconKind.Soundtrack : item.Id == XmbFolderPlaylists ? XmbIconKind.Playlist : XmbIconKind.Music);
+                    texture = item.Id != XmbNowPlayingItem ? XmbIcon(XmbIconKind.Folder)
+                        : LoadGridMedia(_music.Album?.Cover ?? _music.Album?.Cd, reduceMotion: true)?.Frames[0] ?? XmbIcon(XmbIconKind.Music);
                 else if (MusicDepth() == 1 && musicFolder == XmbFolderPlaylists)
                 {
                     // A playlist shows its own image, or the cover of its first song.
@@ -1463,14 +2225,25 @@ public partial class ProfilesScreen
                 }
             }
             else if (InVideos())
-                texture = (xmbVideos.TryGetValue(item.Id, out var video) ? VideoThumbnail(video.Video.Thumbnail) : null) ?? XmbIcon(XmbIconKind.Video);
+            {
+                bool known = xmbVideos.TryGetValue(item.Id, out var video);
+                texture = known ? VideoThumbnail(video.Video.Thumbnail) : null;
+                if (texture is null && known)
+                {
+                    // A video without a thumbnail borrows a picture of its game.
+                    icons[key] = XmbIcon(XmbIconKind.Video);
+                    RequestXmbIcon(profile, video.Game.Id, key, icons, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover]);
+                    return icons[key];
+                }
+                texture ??= XmbIcon(XmbIconKind.Video);
+            }
             else
             {
                 texture = XmbIcon(CategoryIcon(categories[category]));
                 icons[key] = texture;
                 // The artwork replaces the glyph when it arrives, possibly at once from the cache.
                 if (!samples && item.Id > 0)
-                    RequestXmbIcon(profile, item.Id, key, icons, [ResourceKind.Icon, ResourceKind.Card, ResourceKind.Logo]);
+                    RequestXmbIcon(profile, item.Id, key, icons, [ResourceKind.Card, ResourceKind.Logo, ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Icon, ResourceKind.FrontCover]);
                 return icons[key];
             }
             icons[key] = texture;
@@ -1544,6 +2317,16 @@ public partial class ProfilesScreen
     /// <summary>Whether the XMB marks a game with the download icon: a store game that is not installed.</summary>
     private static bool XmbNeedsDownload(GameEntry game) => game.Availability == GameAvailability.NotInstalled;
 
+    /// <summary>«ayer», «hace 3 días»: when the game was last played.</summary>
+    private string XmbAgo(DateTimeOffset? when)
+    {
+        if (when is not { } at)
+            return "";
+        int days = (DateTime.Today - at.LocalDateTime.Date).Days;
+        return days <= 0 ? T("hoy", "today") : days == 1 ? T("ayer", "yesterday") : days < 31 ? T($"hace {days} días", $"{days} days ago")
+            : at.LocalDateTime.ToString("d", System.Globalization.CultureInfo.GetCultureInfo(_language == LauncherLanguage.Spanish ? "es-ES" : "en-US"));
+    }
+
     private string XmbStatus(GameEntry game) => game.Availability switch
     {
         GameAvailability.Installed => T("Instalado", "Installed"),
@@ -1565,32 +2348,90 @@ public partial class ProfilesScreen
         return button;
     }
 
-    /// <summary>Loads the first of <paramref name="kinds"/> the game has, off the main thread, into the icon cache.</summary>
-    private void RequestXmbIcon(LauncherProfile? profile, long game, string key, Dictionary<string, Texture2D?> icons, ResourceKind[] kinds, int index = 0)
+    /// <summary>
+    /// The picture of an item, wide as a trailer: the first of <paramref name="kinds"/> that fills its frame, with the
+    /// game's logo over it when it has none of its own. A logo or an icon cut out on transparency is the last resort.
+    /// </summary>
+    private Image? ComposeXmbIcon(long game, IReadOnlyList<ResourceKind> kinds)
     {
-        if (index >= kinds.Length)
-            return;
-        var kind = kinds[index];
-        var loader = GridServices().Art;
-        if (profile is not null && !profile.Settings.Resources.Allows(LauncherInterface.Xmb, kind))
+        const int width = 512, height = 288;
+        Image? logo = null, cutOut = null;
+        try
         {
-            RequestXmbIcon(profile, game, key, icons, kinds, index + 1);
-            return;
-        }
-        loader.Request($"{game}:{(int)kind}:256:{_database.Resources.Version}:{_database.Presentation.Generation}", () => LoadPresentationImage(game, kind, 256), texture =>
-        {
-            if (texture is null)
+            foreach (var kind in kinds)
             {
-                RequestXmbIcon(profile, game, key, icons, kinds, index + 1);
-                return;
+                if (LoadPresentationImage(game, kind, kind is ResourceKind.Background or ResourceKind.Screenshot ? 1024 : 512) is not { } picture)
+                    continue;
+                if (picture.IsCompressed())
+                    picture.Decompress();
+                if (picture.DetectAlpha() != Image.AlphaMode.None)
+                {
+                    if (kind == ResourceKind.Logo && logo is null)
+                        logo = picture;
+                    else if (cutOut is null)
+                        cutOut = picture;
+                    else
+                        picture.Dispose();
+                    continue;
+                }
+                float shape = picture.GetWidth() / (float)Math.Max(1, picture.GetHeight());
+                if (kind == ResourceKind.Icon || (kind == ResourceKind.Card && shape is > 1.25f and < 3f))
+                    return picture;
+                using (picture)
+                {
+                    picture.Convert(Image.Format.Rgba8);
+                    float scale = Math.Max(width / (float)picture.GetWidth(), height / (float)picture.GetHeight());
+                    picture.Resize(Math.Max(width, (int)(picture.GetWidth() * scale)), Math.Max(height, (int)(picture.GetHeight() * scale)), Image.Interpolation.Bilinear);
+                    var tile = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+                    tile.BlitRect(picture, new Rect2I((picture.GetWidth() - width) / 2, (picture.GetHeight() - height) * 2 / 5, width, height), Vector2I.Zero);
+                    if (logo is not null && (kind == ResourceKind.Background || kind == ResourceKind.Screenshot))
+                    {
+                        logo.Convert(Image.Format.Rgba8);
+                        float fit = Math.Min(width * 0.72f / logo.GetWidth(), height * 0.5f / logo.GetHeight());
+                        logo.Resize(Math.Max(1, (int)(logo.GetWidth() * fit)), Math.Max(1, (int)(logo.GetHeight() * fit)), Image.Interpolation.Lanczos);
+                        tile.BlendRect(logo, new Rect2I(Vector2I.Zero, logo.GetSize()), (new Vector2I(width, height) - logo.GetSize()) / 2);
+                    }
+                    tile.Convert(Image.Format.Rgb8);
+                    return tile;
+                }
             }
-            icons[key] = texture;
+            if (logo is not null)
+            {
+                (var whole, logo) = (logo, null);
+                return whole;
+            }
+            (var last, cutOut) = (cutOut, null);
+            return last;
+        }
+        finally
+        {
+            logo?.Dispose();
+            cutOut?.Dispose();
+        }
+    }
+
+    /// <summary>Loads the picture of an item off the main thread into the icon cache.</summary>
+    private void RequestXmbIcon(LauncherProfile? profile, long game, string key, Dictionary<string, Texture2D?> icons, ResourceKind[] kinds)
+    {
+        var allowed = kinds.Where(kind => profile is null || profile.Settings.Resources.Allows(LauncherInterface.Xmb, kind)).ToArray();
+        if (allowed.Length == 0)
+            return;
+        GridServices().Art.Request($"{game}:xmb:{string.Join('-', allowed.Select(kind => (int)kind))}:{_database.Resources.Version}:{_database.Presentation.Generation}",
+            () => ComposeXmbIcon(game, allowed), texture =>
+            {
+                if (texture is not null)
+                    Show(texture);
+            });
+
+        void Show(Texture2D picture)
+        {
+            icons[key] = picture;
             // The slot showing this item picks the picture up on its next layout.
             if (_interfaceBrowser is { } browser && IsInstanceValid(browser))
                 foreach (var button in FindChildrenIn<Button>(browser).Where(button => button.Name.ToString().StartsWith("XmbGame", StringComparison.Ordinal)))
                     if (button.HasMeta("index"))
                         button.SetMeta("index", -1);
-        });
+        }
     }
 
     /// <summary>A stored logo as a white category icon, converted once per image.</summary>
@@ -1747,6 +2588,8 @@ public partial class ProfilesScreen
                     // A screen with a play triangle.
                     return (Frame(point, 4, 10, 60, 50, 4) || Box(point, 22, 50, 42, 56))
                         || Geometry2D.IsPointInPolygon(point, [new(26, 20), new(42, 30), new(26, 40)]);
+                case XmbIconKind.Folder:
+                    return Box(point, 11, 22, 53, 47) || Geometry2D.IsPointInPolygon(point, [new(11, 18), new(25, 18), new(29.5f, 22.5f), new(11, 22.5f)]);
                 case XmbIconKind.Download:
                 {
                     // A round badge with an arrow down onto a tray, cut out of the disc.
@@ -1760,9 +2603,6 @@ public partial class ProfilesScreen
             }
         }
     }
-
-    /// <summary>A window too short for the hint bar under the XMB at the current text size.</summary>
-    private bool XmbCompact() => GetViewport().GetVisibleRect().Size.Y < 500 * Math.Max(1f, Theme.DefaultFontSize / 16f);
 
     private static int Wrap(int index, int count) => (index % count + count) % count;
 }

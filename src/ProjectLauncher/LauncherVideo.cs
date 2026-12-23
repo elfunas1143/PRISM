@@ -57,7 +57,29 @@ public sealed partial class LauncherVideo : Node
         set
         {
             _volume = Math.Clamp(value, 0, 100);
-            _output.VolumeDb = _volume == 0 ? -80 : Mathf.LinearToDb(_volume / 100f);
+            ApplyVolume();
+        }
+    }
+
+    private void ApplyVolume() => _output.VolumeDb = _volume == 0 || Silent ? -80 : Mathf.LinearToDb(_volume / 100f);
+
+    /// <summary>A preview behind the XMB's menu: without sound, so the music goes on.</summary>
+    public bool Silent { get; private set; }
+    /// <summary>How far the stream has been read ahead, from 0 to 1; 0 for a file.</summary>
+    public double Buffered => _served is null ? 0 : _proxy?.Delivered(_served) ?? 0;
+    private string? _served;
+    public IReadOnlyList<(int Id, string Name)> Subtitles => _decoder?.Subtitles ?? [];
+    public IReadOnlyList<long> Chapters => _decoder?.Chapters ?? [];
+    private int _subtitle = -1;
+    /// <summary>The subtitles shown, or -1 for none: a video starts without them.</summary>
+    public int Subtitle
+    {
+        get => _subtitle;
+        set
+        {
+            _subtitle = value;
+            if (_decoder is { Loaded: true } decoder)
+                decoder.Subtitle = value;
         }
     }
 
@@ -75,9 +97,13 @@ public sealed partial class LauncherVideo : Node
     }
 
     /// <summary>Plays a video: its offline copy when it has one, else the file or the YouTube stream.</summary>
-    public async void Play(GameVideo video, int height, long positionMs = 0)
+    public async void Play(GameVideo video, int height, long positionMs = 0, bool silent = false)
     {
         Stop(notify: false);
+        Silent = silent;
+        ApplyVolume();
+        _served = null;
+        _subtitle = -1;
         Video = video;
         Error = null;
         Height = height;
@@ -118,6 +144,7 @@ public sealed partial class LauncherVideo : Node
                     return;
                 Height = streams.Height > 0 ? streams.Height : height;
                 picture = Serve(streams.Video);
+                _served = picture == streams.Video ? null : picture;
                 sound = streams.Audio is { } audio ? Serve(audio) : null;
             }
             catch (OperationCanceledException)
@@ -206,7 +233,7 @@ public sealed partial class LauncherVideo : Node
             return;
         if (_decoder is not { Loaded: true } || _decoder.Ended)
         {
-            Play(Video, Height, 0);
+            Play(Video, Height, 0, Silent);
             return;
         }
         _decoder.Resume();
@@ -268,7 +295,9 @@ public sealed partial class LauncherVideo : Node
         if (number != _seen && width > 0 && height > 0 && _frame.Length == width * height * 4)
         {
             _seen = number;
-            FramesShown++;
+            // The file's own default subtitles stay off until they are asked for.
+            if (FramesShown++ == 0 && _subtitle < 0)
+                decoder.Subtitle = -1;
             if (_image is null || _image.GetWidth() != width || _image.GetHeight() != height || Texture is null)
             {
                 _image = Image.CreateFromData(width, height, false, Image.Format.Rgba8, _frame);

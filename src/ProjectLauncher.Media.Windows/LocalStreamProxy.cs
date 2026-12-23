@@ -18,6 +18,7 @@ public sealed class LocalStreamProxy : IDisposable
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _closing = new();
     private readonly HttpClient? _client;
+    private readonly Dictionary<string, double> _delivered = new(StringComparer.Ordinal);
     private double _bitsPerSecond;
 
     public LocalStreamProxy(HttpClient? client = null)
@@ -43,11 +44,21 @@ public sealed class LocalStreamProxy : IDisposable
         return $"http://127.0.0.1:{Port}/s/{token}";
     }
 
+    /// <summary>How far into a served link the player has already read, from 0 to 1.</summary>
+    public double Delivered(string address)
+    {
+        lock (_gate)
+            return _delivered.GetValueOrDefault(address[(address.LastIndexOf('/') + 1)..]);
+    }
+
     /// <summary>Forgets every link served so far.</summary>
     public void Clear()
     {
         lock (_gate)
+        {
             _links.Clear();
+            _delivered.Clear();
+        }
     }
 
     private void Measure(long bytes, TimeSpan elapsed)
@@ -121,6 +132,8 @@ public sealed class LocalStreamProxy : IDisposable
                         break;
                     network.Write(buffer, 0, read);
                     left -= read;
+                    lock (_gate)
+                        _delivered[path[3..]] = (end + 1 - left) / (double)length;
                 }
             }
             catch (Exception error) when (error is IOException or SocketException or HttpRequestException or ObjectDisposedException

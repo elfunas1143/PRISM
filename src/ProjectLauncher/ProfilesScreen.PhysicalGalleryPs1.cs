@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets")
+                if (set is "shelf" or "xmb" or "xmbredesign" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "xmbredesign" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -417,7 +417,7 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- R8: the music library with test albums made from the gallery art and generated tones, five captures ----
-                if (set is "music" or "records" or "xmbmusic" or "miniplayer")
+                if (set is "music" or "records" or "xmbmusic" or "miniplayer" or "xmbredesign")
                 {
                     prefix = set == "music" ? "r8" : set == "records" ? "r9" : set == "miniplayer" ? "mini" : "r10";
                     string library = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-gallery")).FullName;
@@ -519,6 +519,15 @@ public partial class ProfilesScreen
                         await Shot("shelf-menu", 1.0);
                         CloseUniversalMenu(instant: true);
                         _music.Stop();
+                        GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                        GetTree().Quit();
+                        return;
+                    }
+
+                    // ---- 2026-12-23: the whole redesign of the XMB, screen by screen, to compare with its canvas ----
+                    if (set == "xmbredesign")
+                    {
+                        await XmbRedesignGallery(profile, ids, folder, generated, hero, Shot, Wait);
                         GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                         GetTree().Quit();
                         return;
@@ -1143,13 +1152,13 @@ public partial class ProfilesScreen
                     await Shot("grid-presentation", 0.4);
                     _back?.Invoke();
                     await Wait(0.6);
-                    // 5. The XMB: the trailer as its background, behind the menu.
+                    // 5. The XMB: the trailer full screen, with its own controls.
                     ShowXmb(profile, XmbVideosKey, videoId);
                     await Wait(1.2);
                     _interface?.Play?.Invoke();
                     await Wait(2.0);
                     _lastInputMs = Time.GetTicksMsec();
-                    await Shot("xmb-background", 0.4);
+                    await Shot("xmb-player", 0.4);
                     _back?.Invoke();
                     GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                     GetTree().Quit();

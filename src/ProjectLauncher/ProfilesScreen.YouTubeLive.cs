@@ -34,6 +34,9 @@ public partial class ProfilesScreen
                 _store.CreateAndActivate("Live",
                 new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid | LauncherInterface.Shelf | LauncherInterface.Xmb, LauncherInterface.Grid));
             var profile = _store.GetActiveProfile()!;
+            // A first-use tutorial left open would take the keys of the later checks.
+            foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
+                _store.CompleteTutorial(profile.Id, type);
             _library.Import(new GameImport(GameSource.Cloud, "https://example.test/live-fixture", "Cloud", Title: "Action Cuts"));
             var game = _library.ListAll(profile.Id).Single(entry => entry.Title == "Action Cuts");
 
@@ -129,9 +132,9 @@ public partial class ProfilesScreen
                 "the Shelf shows the turntable and the YouTube albums as records while the stream plays");
             ShowXmb(profile, XmbAlbumsKey);
             await Wait(1);
-            var now = FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbNowPlaying");
-            Need(_music.Playing && now.Visible && FindChildrenIn<Control>(_interfaceBrowser!).Single(node => node.Name == "XmbVisualizer").Visible,
-                $"the XMB shows the player line and the visualizer: {string.Join(" ", FindChildrenIn<Label>(now).Select(label => label.Text).Prepend((now as Label)?.Text ?? ""))}");
+            var folders = FindChildrenIn<Label>(_interfaceBrowser!).Select(label => label.Text).ToArray();
+            Need(_music.Playing && FindChildrenIn<Control>(_interfaceBrowser!).Any(node => node.Name == "XmbNavigation"),
+                $"the XMB keeps the stream playing under its menu ({folders.Length} texts)");
             ShowMusicQuickMenu(profile);
             await Wait(0.3);
             var quick = AllPopups().Single(panel => panel.Name == "MusicQuickMenu" && panel.Visible);
@@ -293,7 +296,7 @@ public partial class ProfilesScreen
         Need(measured > 0, $"the connection speed is kept for the automatic quality: {measured / 1e6:0.0} Mbit/s → {VideoQuality.Describe(_database.GetVideoPreferences(profile.Id).Height)}");
         _music.Pause();
 
-        // XMB: R11: the trailer is the XMB's background, behind its menu.
+        // XMB: Confirm opens the trailer full screen (2026-12-23).
         ShowXmb(profile, XmbVideosKey, videoId);
         await Wait(0.5);
         // A fresh profile sees the XMB tutorial first; close it like the user would before choosing a video.
@@ -306,12 +309,10 @@ public partial class ProfilesScreen
         Input.ParseInputEvent(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = true });
         await Wait(0.05);
         Input.ParseInputEvent(new InputEventKey { Keycode = Key.Enter, PhysicalKeycode = Key.Enter, Pressed = false });
-        await Until(() => _video.FramesShown > 30, 30);
+        await Until(() => Player() is not null && _video.FramesShown > 30, 30);
         Need(Player() is not null, "Confirm on a video of the XMB category opens the player");
-        var xmbBackground = FindChildrenIn<TextureRect>(_interfaceBrowser!).Single(rect => rect.Name == "XmbBackground");
-        var backdrop = FindChildrenIn<ColorRect>(Player()!).Single(rect => rect.Name == "VideoBackdrop");
-        Need(_video.FramesShown > 30 && xmbBackground.Texture == _video.Texture && xmbBackground.Modulate.A > 0.9f && !backdrop.Visible,
-            $"the XMB streams the trailer as its background, behind the menu ({_video.FramesShown} frames)");
+        Need(_video.FramesShown > 30 && FindChildrenIn<TextureRect>(Player()!).Single(rect => rect.Name == "VideoPicture").Texture == _video.Texture,
+            $"the XMB streams the trailer full screen ({_video.FramesShown} frames)");
         _back!();
         await Wait(0.3);
 
@@ -334,13 +335,13 @@ public partial class ProfilesScreen
         // Offline copy through the management screen: picture and sound kept as YouTube serves them.
         ShowGameVideos(profile, film, () => ShowGrid(profile), videoId);
         await Wait(0.2);
-        FindChildrenIn<Button>(_content).Single(button => button.Name == "VideoDownload").EmitSignal(BaseButton.SignalName.Pressed);
+        FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "VideoDownload").EmitSignal(BaseButton.SignalName.Pressed);
         await Until(() => _database.Videos.Get(videoId)!.Downloaded, 180);
         var saved = _database.Videos.Get(videoId)!;
         Need(saved.Downloaded, $"the trailer is downloaded: {Path.GetFileName(saved.VideoFile)} ({new FileInfo(saved.VideoFile!).Length / 1_048_576.0:0.0} MB)"
             + (saved.AudioFile is { } audio ? $" + {Path.GetFileName(audio)} ({new FileInfo(audio).Length / 1024.0:0} KB), not merged nor re-encoded" : " with its own sound"));
         await Wait(0.5);
-        Need(FindChildrenIn<Label>(_content).Single(label => label.Name == "VideoListStatus").Text.Contains("sin conexión", StringComparison.Ordinal), "the download is reported");
+        Need(FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "VideoListStatus").Text.Contains("sin conexión", StringComparison.Ordinal), "the download is reported");
 
         // Without a connection: the copy plays; a streamed video explains the problem.
         YouTubeBackendOverride = new YtDlpBackend(tool, YouTubeHttp, YtDlpBackend.DenoPath(_dataDirectory), offline);

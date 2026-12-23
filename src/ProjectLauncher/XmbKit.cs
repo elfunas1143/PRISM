@@ -62,7 +62,7 @@ public static class XmbKit
             {
                 float dx = (x + 0.5f) / width * 2 - 1, dy = (y + 0.5f) / height * 2 - 1;
                 float distance = Mathf.Sqrt(dx * dx + dy * dy);
-                float alpha = Mathf.Exp(-distance * distance * 3.2f) * Mathf.Clamp(1 - distance, 0, 1);
+                float alpha = Mathf.Clamp(1 - distance, 0, 1);
                 image.SetPixel(x, y, new Color(1, 1, 1, alpha));
             }
         return _glow = ImageTexture.CreateFromImage(image);
@@ -136,13 +136,13 @@ public static class XmbKit
     }
 
     /// <summary>The PS3-style date and time of the top right corner.</summary>
-    public static string Clock(DateTime now, bool spanish) => spanish
-        ? $"{now.Day}/{now.Month}  {now:HH:mm}"
-        : $"{now.Month}/{now.Day}  {now.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture)}";
+    public static (string Date, string Time) Clock(DateTime now, bool spanish) => spanish
+        ? ($"{now.ToString("ddd", System.Globalization.CultureInfo.GetCultureInfo("es-ES")).TrimEnd('.')} {now.Day}/{now.Month}", $"{now:H:mm}")
+        : ($"{now.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture)} {now.Month}/{now.Day}", now.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>
     /// The vertical place of an item at <paramref name="offset"/> positions from the selection (fractional while it
-    /// moves): the selection sits just under the category bar, later items below it, earlier ones fold up above the bar.
+    /// moves): the selection keeps its place, later items go below it and earlier ones above it, under the category bar.
     /// </summary>
     public static float ItemY(float offset, float selected, float below, float step, float above)
     {
@@ -152,8 +152,7 @@ public static class XmbKit
         return back < 1 ? Mathf.Lerp(selected, above, back) : above - (back - 1) * step;
     }
 
-    // PS3-style waves: translucent silk ribbons with brighter edges drifting slowly over a vertical gradient, and a
-    // few faint sparkles. Brightness scales the background; contrast turns everything black (high contrast mode).
+    // PS3-style waves: fine threads of light drifting slowly over a gradient, and a few faint sparkles. Brightness scales the background; contrast turns everything black (high contrast mode).
     public const string WavesShader = """
         shader_type canvas_item;
         uniform float motion = 1.0;
@@ -162,34 +161,37 @@ public static class XmbKit
         uniform vec4 wave : source_color = vec4(0.37, 0.77, 0.91, 1.0);
         uniform vec4 base_color : source_color = vec4(0.043, 0.114, 0.18, 1.0);
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float ribbon(vec2 uv, float t, float centre, float amp, float freq, float speed, float phase, float width) {
-            float c = centre + sin(uv.x * freq + t * speed + phase) * amp + sin(uv.x * freq * 0.47 - t * speed * 0.6 + phase * 1.7) * amp * 0.6;
-            float w = width * (0.75 + 0.35 * sin(uv.x * freq * 0.8 + t * speed * 0.7 + phase));
-            float d = (uv.y - c) / w;
-            float body = smoothstep(1.0, 0.0, abs(d)) * 0.10;
-            float edge = exp(-pow((abs(d) - 1.0) * 7.0, 2.0)) * 0.30;
-            float core = exp(-pow(d * 2.2, 2.0)) * 0.05;
-            return body + edge + core;
+        // A bundle of fine threads of light that part and meet again, with a faint veil between them.
+        float threads(vec2 uv, float t) {
+            float total = 0.0, low = 1.0, high = 0.0;
+            for (int k = 0; k < 7; k++) {
+                float f = float(k);
+                float apart = (f - 3.0) * 0.012;
+                float y = 0.655 - 0.085 * sin(uv.x * 3.9 - 0.75 + apart * 9.0 + t * 0.10) - 0.03 * sin(uv.x * 6.3 + 1.2 - t * 0.07 + f * 0.33)
+                    + apart * (0.7 + 0.9 * sin(uv.x * 2.7 + t * 0.09 + f * 0.8));
+                float width = 0.0016 + 0.0016 * fract(f * 0.61);
+                float d = (uv.y - y) / width;
+                total += exp(-d * d * 0.5) * (0.16 + 0.14 * fract(f * 0.37));
+                low = min(low, y);
+                high = max(high, y);
+            }
+            float veil = smoothstep(low - 0.02, low + 0.01, uv.y) * (1.0 - smoothstep(high - 0.01, high + 0.02, uv.y));
+            return total + veil * 0.10;
         }
         void fragment() {
             vec2 uv = UV;
             float t = TIME * motion;
-            vec3 top = base_color.rgb * 0.55 * brightness;
-            vec3 middle = min(base_color.rgb * 1.25 * brightness + 0.015, vec3(1.0));
-            vec3 base = mix(top, middle, smoothstep(0.0, 0.75, uv.y));
-            base = mix(base, base_color.rgb * 0.7 * brightness, smoothstep(0.75, 1.0, uv.y));
-            float light = ribbon(uv, t, 0.58, 0.07, 3.1, 0.23, 0.0, 0.07)
-                + ribbon(uv, t, 0.62, 0.05, 2.3, 0.17, 2.1, 0.10) * 0.8
-                + ribbon(uv, t, 0.55, 0.09, 1.7, 0.11, 4.2, 0.05) * 0.7;
-            light *= 0.6 + 0.4 * smoothstep(0.0, 0.35, uv.x) * smoothstep(1.0, 0.7, uv.x) + 0.2;
+            // Lit from the top left corner and falling into darkness at the bottom right (canvas approved 2026-12-23).
+            float fall = clamp(uv.y * 0.85 + uv.x * 0.2, 0.0, 1.0);
+            vec3 base = min(base_color.rgb * brightness * mix(1.12, 0.46, smoothstep(0.0, 1.0, fall)), vec3(1.0));
+            float light = threads(uv, t);
             // Sparkles: a tiny soft dot in a few cells, twinkling slowly.
             vec2 grid = uv * vec2(90.0, 50.0);
             vec2 cell = floor(grid);
             vec2 spot = vec2(hash(cell + 7.0), hash(cell + 11.0)) * 0.6 + 0.2;
-            float dot_ = exp(-pow(length((fract(grid) - spot) * vec2(1.0, 0.56)) * 9.0, 2.0));
-            float star = step(0.993, hash(cell)) * dot_ * (0.5 + 0.5 * sin(t * 1.3 + hash(cell + 3.0) * 6.28));
-            float near = exp(-pow((uv.y - 0.58) * 6.0, 2.0));
-            vec3 colour = base + wave.rgb * light + vec3(star * near * 0.35);
+            float dot_ = exp(-pow(length((fract(grid) - spot) ) * 11.0, 2.0));
+            float star = step(0.99, hash(cell)) * dot_ * (0.5 + 0.5 * sin(t * 1.3 + hash(cell + 3.0) * 6.28));
+            vec3 colour = base + mix(wave.rgb, vec3(1.0), 0.35) * light * 0.62 + vec3(star * 0.32);
             COLOR = vec4(mix(colour, vec3(0.0), contrast), 1.0);
         }
         """;

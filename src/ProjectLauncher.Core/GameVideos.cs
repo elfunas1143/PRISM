@@ -429,8 +429,6 @@ public sealed record VideoPreferences
     public int Volume { get; init; } = 90;
     /// <summary>The Grid opens videos in a window over the interface, or full screen.</summary>
     public bool GridFullScreen { get; init; }
-    /// <summary>The XMB plays videos inside its layout, or full screen.</summary>
-    public bool XmbFullScreen { get; init; }
     public TelevisionStyle Television { get; init; } = TelevisionStyle.CrtWide;
     /// <summary>CRT effects (R11): the curved glass, the scanlines, the phosphor mask and the darker corners.</summary>
     public bool Curvature { get; init; } = true;
