@@ -968,7 +968,7 @@ public partial class ProfilesScreen
             Require(tiles.ContainsFocus && tiles.Page == 0, "the Grid opens on its first page with the selection on the tiles");
             // 2026-12-20: the only buttons are the redesign's shortcuts and the selected game's actions; no top bar or page buttons.
             string[] chrome = ["GridMusicButton", "GridVideosButton", "GridSearchButton", "GridCollectionButton", "GridEditButton", "GridMenuButton",
-                "GridPlayButton", "GridMoreButton", "GridTrailerButton", "GridProfileButton", "GridHomeButton", "GridZoomOut", "GridZoomIn",
+                "GridPlayButton", "GridMoreButton", "GridTrailerButton", "GridProfileButton", "GridHomeButton",
                 "GridTab0", "GridTab1", "GridTab2", "GridTab3"];
             Require(FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.IsVisibleInTree()).All(button => chrome.Contains(button.Name.ToString())),
                 "the Grid has no desktop buttons beyond its shortcuts and the game's actions: no top bar and no page buttons");
@@ -8323,6 +8323,12 @@ public partial class ProfilesScreen
             // 2026-12-23: the volume has its own row, where left and right change it; the left face button makes the quick change.
             await Tap(JoyButton.DpadUp);
             Require(_menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalAudio", "up goes from the tiles to the volume");
+            // 2026-12-23: an option with a page of its own opens only with Confirm, never with right.
+            MenuRows().Single(row => row.Name == "UniversalLibrary").GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            Require(_menu.Path.Count == 1, "right does not open the page of an option");
+            FindChildrenIn<Button>(_menu.Side).Single(button => button.Name == "UniversalAudio").GrabFocus();
+            await Frame();
             var realAudio = _systemAudio;
             var quickAudio = new SmokeAudio { Master = 0.32f };
             _systemAudio = quickAudio;

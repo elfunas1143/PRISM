@@ -43,50 +43,12 @@ public partial class ProfilesScreen
     private string GridJumpKey() => _lastInput != InputKind.Controller || _gridJumpButton == GridJumpButton.None ? "F6"
         : _gridJumpButton == GridJumpButton.R3 ? "R3" : "L3";
 
-    /// <summary>A button of the Grid's bars: a pill with a glyph and a word, or a round button with the word below.</summary>
-    private static Button GridShortcut(string name, string glyph, string text, bool round, bool dark, Font font, float unit)
-    {
-        var button = new Button
-        {
-            Name = name, Text = round ? glyph : $"{glyph}  {text}", TooltipText = text, AccessibilityName = text,
-            FocusMode = FocusModeEnum.All, ClipText = false
-        };
-        int radius = round ? 200 : 40;
-        var fill = dark ? new Color(1, 1, 1, 0.14f) : new Color(1, 1, 1, 0.92f);
-        var hover = dark ? new Color(1, 1, 1, 0.24f) : Colors.White;
-        var ink = dark ? Colors.White : GridKit.Ink;
-        button.AddThemeStyleboxOverride("normal", GridKit.Box(fill, radius, 0, null, round ? 6 : 14, 6));
-        button.AddThemeStyleboxOverride("hover", GridKit.Box(hover, radius, 0, null, round ? 6 : 14, 8));
-        button.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Accent, radius, 0, null, round ? 6 : 14, 4));
-        button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Accent, radius, 0, null, round ? 6 : 14, 4));
-        button.AddThemeStyleboxOverride("focus", GridKit.Focus(radius, round ? 6 : 14));
-        foreach (string colour in new[] { "font_color", "font_hover_color", "font_focus_color" })
-            button.AddThemeColorOverride(colour, ink);
-        button.AddThemeColorOverride("font_pressed_color", Colors.White);
-        button.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
-        button.AddThemeFontOverride("font", font);
-        button.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(14, (round ? 30 : 20) * unit));
-        if (round)
-            button.CustomMinimumSize = new Vector2(64, 64) * unit;
-        return button;
-    }
-
-    /// <summary>The small caption under a round button of the handheld layout.</summary>
-    private static Label GridShortcutCaption(string text, Color ink, Font font, float unit)
-    {
-        var label = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-        label.AddThemeFontOverride("font", font);
-        label.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(12, 16 * unit));
-        label.AddThemeColorOverride("font_color", ink);
-        return label;
-    }
-
     /// <summary>The tab of distribution A (Recientes, Favoritos, Pendientes, Todos) and its change with LB and RB.</summary>
     private int _gridTab = 3;
     private Action<int>? _gridShoulders;
     private string _gridShouldersLabel = "";
 
-    /// <summary>LB and RB over the Grid: the tabs in A and the icon size in D, while no window is open.</summary>
+    /// <summary>LB and RB over the Grid: the tabs in A, while no window is open.</summary>
     private sealed partial class GridShoulderKeys : Control
     {
         public Func<bool>? Enabled { get; set; }
@@ -138,60 +100,113 @@ public partial class ProfilesScreen
         button.AddThemeColorOverride("icon_normal_color", Colors.White);
     }
 
-    /// <summary>A round icon button (the top bar of A, the bar of B, the round shortcuts of D).</summary>
-    private static Button GridRoundIcon(string name, string glyph, string tip, Color fill, Color ink, Font font, float unit, float diameter = 52)
+    private static Label GridBarLabel(string text, Font font, float size, float unit, Color? ink = null)
     {
-        var button = new Button { Name = name, Text = glyph, TooltipText = tip, AccessibilityName = tip, FocusMode = FocusModeEnum.All };
-        PaintGridButton(button, fill, ink, 200, 0);
-        button.AddThemeFontOverride("font", font);
-        button.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(12, diameter * 0.42f * unit));
-        button.CustomMinimumSize = new Vector2(diameter, diameter) * unit;
-        return button;
+        var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
+        label.AddThemeFontOverride("font", font);
+        label.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(10, Mathf.Round(size * unit)));
+        label.AddThemeColorOverride("font_color", ink ?? Colors.White);
+        return label;
     }
 
-    /// <summary>A pill with text (the collection, the music playing).</summary>
-    private static Button GridPillButton(string name, string text, string tip, Color fill, Color ink, Font font, float unit, float height = 52)
+    private static TextureRect GridBarIcon(string icon, float size, float unit, Color? tint = null) => new()
     {
-        var button = new Button { Name = name, Text = text, TooltipText = tip, AccessibilityName = tip, FocusMode = FocusModeEnum.All };
-        PaintGridButton(button, fill, ink, 200, (int)(20 * unit));
-        button.AddThemeFontOverride("font", font);
-        button.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(12, 19 * unit));
-        button.CustomMinimumSize = new Vector2(0, height * unit);
-        return button;
+        Texture = UniversalIcons.Get(icon, (int)Mathf.Round(size * unit)), MouseFilter = MouseFilterEnum.Ignore, StretchMode = TextureRect.StretchModeEnum.KeepCentered,
+        SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, SelfModulate = tint ?? Colors.White
+    };
+
+    /// <summary>Two lines set close together: a name with its detail, or the time with the date.</summary>
+    private static VBoxContainer GridBarLines(Label first, Label second, HorizontalAlignment align = HorizontalAlignment.Left)
+    {
+        var lines = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
+        lines.AddThemeConstantOverride("separation", -(int)Mathf.Round(0.105f * (first.GetThemeFontSize("font_size") + second.GetThemeFontSize("font_size"))));
+        first.HorizontalAlignment = second.HorizontalAlignment = align;
+        lines.AddChild(first);
+        lines.AddChild(second);
+        return lines;
     }
 
-    /// <summary>The profile picture as a round button: it opens the universal menu.</summary>
-    private static Button GridAvatarButton(string name, Texture2D? picture, string tip, Color ring, float unit, float diameter = 52)
+    /// <summary>An icon button. With <paramref name="named"/> it opens to show its name while selected (A).</summary>
+    private static GridBarButton GridIconButton(string name, string icon, string tip, Font font, float unit, float extent, float iconSize, float radius,
+        Color fill, Color ink, Color? selected = null, Color? selectedInk = null, bool named = false, bool tipped = false, float lift = 0, bool shadow = false)
     {
-        var button = new Button { Name = name, Icon = picture, ExpandIcon = true, TooltipText = tip, AccessibilityName = tip, FocusMode = FocusModeEnum.All,
-            IconAlignment = HorizontalAlignment.Center, VerticalIconAlignment = VerticalAlignment.Center };
-        PaintGridButton(button, ring, Colors.White, 200, 3);
-        button.AddThemeConstantOverride("icon_max_width", (int)((diameter - 6) * unit));
-        button.CustomMinimumSize = new Vector2(diameter, diameter) * unit;
-        if (picture is null)
-            button.Text = "☺";
-        return button;
-    }
-
-    /// <summary>An item of the side rail of C: the glyph over a small word, white on the dark rail.</summary>
-    private static Button GridRailButton(string name, string glyph, string caption, Font font, float unit, bool active = false)
-    {
-        var button = new Button { Name = name, TooltipText = caption, AccessibilityName = caption, FocusMode = FocusModeEnum.All };
-        PaintGridButton(button, active ? GridKit.Accent : new Color(1, 1, 1, 0), Colors.White, (int)(16 * unit), 4, new Color(1, 1, 1, 0.12f));
-        button.CustomMinimumSize = new Vector2(84, 76) * unit;
-        var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
-        column.AddThemeConstantOverride("separation", 0);
-        column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        button.AddChild(column);
-        foreach (var (words, size) in new[] { (glyph, 28f), (caption, 14f) })
+        var button = new GridBarButton
         {
-            var label = new Label { Text = words, HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-            label.AddThemeFontOverride("font", font);
-            label.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(10, size * unit));
-            label.AddThemeColorOverride("font_color", Colors.White);
-            column.AddChild(label);
-        }
+            Name = name, AccessibilityName = tip, TooltipText = tip, Unit = unit, Extent = extent, Radius = radius, Fill = fill, Ink = ink,
+            SelectedFill = selected, SelectedInk = selectedInk, PadLeft = 16, PadRight = 20, Lift = lift, Shadow = shadow, Room = named ? 10 : tipped ? 6 : 0
+        };
+        button.Put(GridBarIcon(icon, iconSize, unit), inked: true);
+        if (named)
+            button.NameWhenSelected(GridBarLabel(tip, font, 18, unit));
+        if (tipped)
+            button.TipWhenSelected(GridBarLabel(tip, font, 17, unit));
         return button;
+    }
+
+    /// <summary>The profile picture cut as a circle inside its ring.</summary>
+    private static Control GridAvatar(Texture2D? picture, float diameter, float unit, bool dark)
+    {
+        int side = (int)Mathf.Round(diameter * unit), ring = Math.Max(2, (int)Mathf.Round(3 * unit));
+        var disc = new Panel { CustomMinimumSize = new Vector2(side, side), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        var box = new StyleBoxFlat { BgColor = picture is null ? new Color("7a5bd0") : Colors.White, BorderColor = new Color(dark ? "8f7be0" : "b9a7f0"), AntiAliasing = true, CornerDetail = 20 };
+        box.SetCornerRadiusAll(side / 2 + 1);
+        box.SetBorderWidthAll(ring);
+        disc.AddThemeStyleboxOverride("panel", box);
+        int inner = picture is null ? (int)(side * 0.52f) : side - ring * 2;
+        var face = new TextureRect
+        {
+            Texture = picture ?? UniversalIcons.Get("grid-user", inner), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore,
+            Position = Vector2.One * ((side - inner) / 2f), Size = new Vector2(inner, inner)
+        };
+        if (picture is not null)
+            face.Material = GridTile.MaskFor(face.Size, inner / 2);
+        disc.AddChild(face);
+        return disc;
+    }
+
+    private static GridBarButton GridAvatarButton(Texture2D? picture, string tip, float diameter, float unit, bool dark)
+    {
+        var button = new GridBarButton { Name = "GridProfileButton", AccessibilityName = tip, TooltipText = tip, Unit = unit, Extent = diameter, Radius = diameter / 2 };
+        button.Put(GridAvatar(picture, diameter, unit, dark));
+        return button;
+    }
+
+    /// <summary>The cover of the album that plays, or a note on red.</summary>
+    private Control GridSongCover(float side, float radius, float unit)
+    {
+        var size = Vector2.One * Mathf.Round(side * unit);
+        var plate = new Panel { CustomMinimumSize = size, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        var picture = _music.Album is { } album && (album.Cover ?? album.Cd) is { } media ? LoadGridMedia(media, reduceMotion: true)?.Frames[0] : null;
+        if (picture is null)
+        {
+            plate.AddThemeStyleboxOverride("panel", GridKit.Box(new Color("a3262c"), (int)(radius * unit), 0, null, 0));
+            var note = GridBarIcon("grid-music", side * 0.55f, unit);
+            note.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            plate.AddChild(note);
+            return plate;
+        }
+        plate.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        plate.AddChild(new TextureRect
+        {
+            Texture = picture, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            MouseFilter = MouseFilterEnum.Ignore, Size = size, Material = GridTile.MaskFor(size, radius * unit)
+        });
+        return plate;
+    }
+
+    /// <summary>The second line of the song: its album, or its artist.</summary>
+    private string GridSongDetail() => _music.Album?.Title is { Length: > 0 } album ? album : _music.Track?.Artist ?? "";
+
+    /// <summary>The colours of each shortcut in B and D: its ink and its soft plate.</summary>
+    private static (Color Ink, Color Plate) GridShortcutColours(string icon)
+    {
+        var (ink, plate) = icon switch
+        {
+            "grid-search" => ("0f766b", "d8f3ee"), "grid-music" => ("c22f50", "ffe3ea"), "grid-video" => ("2f5bd8", "e0e9ff"),
+            "grid-edit" => ("7443d6", "ece4ff"), "grid-collection" => ("9a5b00", "ffecc9"), _ => ("4c556e", "e6e9f2")
+        };
+        return (new Color(ink), new Color(plate));
     }
 
     /// <summary>Links a row or a column of buttons to each other and back to the library on its far side.</summary>

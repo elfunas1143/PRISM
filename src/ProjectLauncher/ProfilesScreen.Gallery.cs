@@ -293,6 +293,50 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-bars-only"))
+            {
+                // The bars of the four layouts (canvas approved 2026-12-23): a button selected while a song plays, and A in the dark.
+                string songs = Directory.CreateDirectory(Path.Combine(_dataDirectory, "bars-gallery")).FullName, song = Path.Combine(songs, "01 Out of Tartarus.wav");
+                using (var writer = new BinaryWriter(File.Create(song)))
+                {
+                    const int rate = 22050, samples = rate * 120;
+                    writer.Write("RIFF"u8);
+                    writer.Write(36 + samples * 2);
+                    writer.Write("WAVEfmt "u8);
+                    writer.Write(16);
+                    writer.Write((short)1);
+                    writer.Write((short)1);
+                    writer.Write(rate);
+                    writer.Write(rate * 2);
+                    writer.Write((short)2);
+                    writer.Write((short)16);
+                    writer.Write("data"u8);
+                    writer.Write(samples * 2);
+                    writer.Write(new byte[samples * 2]);
+                }
+                long album = _database.Music.Import(new MusicAlbumProposal(songs, "Hades", "Compositor de prueba", "2020", "", MusicKind.Game,
+                    [new MusicTrackProposal(song, "Out of Tartarus", "Compositor de prueba", 1, 1, 120_000)], null, null, null, null), MusicKind.Game);
+                _music.Play(_database.Music.Tracks(album).Select(track => track.Id).ToArray());
+                foreach (var (distribution, night, button, name) in new[]
+                {
+                    (GridDistribution.Presentation, false, "GridSearchButton", "a-escaparate"), (GridDistribution.Full, false, "GridVideosButton", "b-barra"),
+                    (GridDistribution.Panel, false, "GridSearchButton", "c-panel"), (GridDistribution.Handheld, false, "GridCollectionButton", "d-portatil"),
+                    (GridDistribution.Full, true, "GridVideosButton", "b-barra-oscura")
+                })
+                {
+                    Look(_ => (night ? GridLooks.Presets[1].Look : GridAppearance.Default) with { Distribution = distribution }, GridTileSize.Medium,
+                        distribution == GridDistribution.Handheld ? GridNavigation.Horizontal : GridNavigation.Pages);
+                    Show("Hollow Knight");
+                    await Settle(10);
+                    _interfaceBrowser!.FindChildren(button, "Button", true, false).OfType<Button>().First(item => item.IsVisibleInTree()).GrabFocus();
+                    await Shot("botones-" + name);
+                }
+                _music.Stop();
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-customize-only"))
             {
                 // Personalizar Cuadrícula (2026-12-20): the band at the left with a few of its ten categories.

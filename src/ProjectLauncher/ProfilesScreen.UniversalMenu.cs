@@ -324,11 +324,6 @@ public partial class ProfilesScreen
             menu.Dialog.SetInputAsHandled();
             MenuBack();
         }
-        else if (input.IsActionPressed("ui_right") && !LauncherInput.IsRepeat(input) && menu.Dialog.GuiGetFocusOwner() is UniversalRow { Trail: RowTrail.Submenu, Disabled: false } row)
-        {
-            menu.Dialog.SetInputAsHandled();
-            row.EmitSignal(BaseButton.SignalName.Pressed);
-        }
     }
 
     /// <summary>Back: the previous page with the same option selected, or closes the menu at the root.</summary>

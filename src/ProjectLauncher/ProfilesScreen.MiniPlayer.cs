@@ -202,14 +202,18 @@ public partial class ProfilesScreen
             return;
         panel.SetAnchorsPreset(LayoutPreset.BottomLeft);
         var size = panel.GetCombinedMinimumSize();
-        panel.OffsetLeft = 24;
-        panel.OffsetRight = 24 + size.X;
+        panel.OffsetLeft = MiniPlayerLeft;
+        panel.OffsetRight = MiniPlayerLeft + size.X;
         panel.OffsetBottom = -14;
         panel.OffsetTop = -14 - size.Y;
     }
 
     /// <summary>The width the player takes from the line of the hints.</summary>
-    private float MiniPlayerWidth => MiniPlayerShown ? _miniPlayer!.GetCombinedMinimumSize().X + 24 : 0;
+    private float MiniPlayerWidth => MiniPlayerShown ? _miniPlayer!.GetCombinedMinimumSize().X + MiniPlayerLeft : 0;
+
+    /// <summary>The room the side panel of the Grid takes at the left (layout C); 0 in the others.</summary>
+    private float _gridRailInset;
+    private float MiniPlayerLeft => _style.Scope == StyleScope.Grid && _gridRailInset > 0 ? _gridRailInset + 10 : 24;
 
     /// <summary>The music shortcut over an interface: into the player, or out of it back to the selection.</summary>
     private void EnterMiniPlayer()

@@ -22,6 +22,7 @@ param(
     [switch]$LibraryVisibilityOnly,
     [switch]$WidgetDesignsOnly,
     [switch]$LayoutsOnly,
+    [switch]$BarsOnly,
     [switch]$CustomizeOnly,
     [switch]$WindowsOnly,
     [switch]$EditWindowsOnly,
@@ -94,6 +95,7 @@ try {
     if ($LibraryVisibilityOnly) { $arguments += '--grid-library-visibility-only' }
     if ($WidgetDesignsOnly) { $arguments += '--grid-widget-designs-only' }
     if ($LayoutsOnly) { $arguments += '--grid-layouts-only' }
+    if ($BarsOnly) { $arguments += '--grid-bars-only' }
     if ($CustomizeOnly) { $arguments += '--grid-customize-only' }
     if ($WindowsOnly) { $arguments += '--grid-windows-only'; $arguments += '--grid-windows-more' }
     if ($EditWindowsOnly) { $arguments += '--grid-windows-only'; $arguments += '--grid-windows-edit' }

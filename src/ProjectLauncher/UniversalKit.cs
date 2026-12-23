@@ -119,6 +119,16 @@ public static class UniversalIcons
         ["offline"] = "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v8M8.5 11.5L12 15l3.5-3.5\"/>",
         ["fullscreen"] = "<path d=\"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5\"/>",
         ["lock"] = "<rect x=\"5\" y=\"11\" width=\"14\" height=\"10\" rx=\"2\"/><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"/>",
+        // The bars of the Grid (canvas approved 2026-12-23): the same family with a thicker stroke.
+        ["grid-music"] = "<g stroke-width=\"2.1\"><path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/></g>",
+        ["grid-video"] = "<g stroke-width=\"2.1\"><rect x=\"2.5\" y=\"4.5\" width=\"19\" height=\"15\" rx=\"4\"/><path d=\"M10 9l5.2 3-5.2 3z\" fill=\"#ffffff\"/></g>",
+        ["grid-search"] = "<g stroke-width=\"2.1\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"M20.5 20.5L16 16\"/></g>",
+        ["grid-collection"] = "<g stroke-width=\"2.1\"><path d=\"M12 3l9 5-9 5-9-5z\"/><path d=\"M3 12.5l9 5 9-5\"/><path d=\"M3 17l9 5 9-5\"/></g>",
+        ["grid-edit"] = "<g stroke-width=\"2.1\"><path d=\"M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z\"/><path d=\"M14 6.5l3.5 3.5\"/></g>",
+        ["grid-home"] = "<g stroke-width=\"2.1\"><path d=\"M3.5 11L12 3.5 20.5 11\"/><path d=\"M5.5 9.5V20h13V9.5\"/><path d=\"M10 20v-6h4v6\"/></g>",
+        ["grid-more"] = "<g stroke-width=\"2.1\"><circle cx=\"5\" cy=\"12\" r=\"1.6\" fill=\"#ffffff\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\" fill=\"#ffffff\"/><circle cx=\"19\" cy=\"12\" r=\"1.6\" fill=\"#ffffff\"/></g>",
+        ["grid-down"] = "<g stroke-width=\"2.1\"><path d=\"M6 9l6 6 6-6\"/></g>",
+        ["grid-user"] = "<g stroke-width=\"2.1\"><circle cx=\"12\" cy=\"8.5\" r=\"4\"/><path d=\"M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6\"/></g>",
         ["sets"] = "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"1.5\"/><circle cx=\"17\" cy=\"17\" r=\"4\"/>"
     };
 

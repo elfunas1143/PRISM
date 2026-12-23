@@ -10,7 +10,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Escaparate muestra tu perfil y la colección arriba a la izquierda, la música, los vídeos y el buscador junto al reloj, los botones Jugar, Tráiler y Más bajo los datos del juego, y las pestañas Recientes, Favoritos, Pendientes y Todos, que se cambian con LB y RB.
 - Barra flotante deja toda la pantalla a los juegos, con una barra abajo para el perfil, la colección, la búsqueda, la música, los vídeos y la edición; el nombre del juego aparece bajo el icono seleccionado.
 - Panel lateral pone un carril oscuro a la izquierda con Inicio, Colecciones, Buscar, Música, Vídeos y Editar, y el juego seleccionado en una tarjeta con Continuar.
-- Consola portátil reúne en una sola pantalla una franja de estado, el arte del juego, una franja blanca con Tráiler y Abrir, botones redondos de colores, iconos con marco gris y una barra de zoom que también se maneja con LB y RB.
+- Consola portátil reúne en una sola pantalla una franja de estado, el arte del juego, una franja blanca con Tráiler y Abrir, botones redondos de colores, iconos con marco gris y una barra que indica por dónde vas. El tamaño de los iconos se cambia en Personalizar Cuadrícula.
+- Los botones de las cuatro distribuciones tienen iconos dibujados, más grandes y todos con el mismo trazo; la foto del perfil es siempre redonda, la hora destaca sobre la fecha y el botón seleccionado se distingue con un contorno luminoso. En Escaparate se abre para mostrar su nombre, en Barra flotante se eleva con el nombre encima y en Consola portátil se rellena de su color.
+- Mientras suena música, las barras muestran la carátula, el título y unas barras de sonido en movimiento.
 - Con mando, L3 (F6 en el teclado) salta de la biblioteca a los botones de cada distribución, y L3 o B vuelven al mismo juego. En Escaparate, pulsar A sobre un juego lleva a Jugar y pulsarlo otra vez lo abre.
 - Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Biblioteca, que se maneja con LB y RB para cambiar de canción y LT y RT para el volumen.
 - Nueva pantalla de tráileres: los tráileres del juego a la derecha con el botón Jugar y los de tu biblioteca abajo. Nunca empiezan solos.
@@ -59,6 +61,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Ajustes rápidos muestra de un vistazo cómo está cada cosa: el volumen es una barra que ocupa toda la fila y, debajo, Rendimiento enseña su nivel, Monitor qué pantalla usas y Modo de Windows si estás en Escritorio o Consola.
 - Puedes cambiarlos sin abrir ninguna ventana: izquierda y derecha suben y bajan el volumen, y X (□ en PlayStation, Y en Nintendo, tecla X) silencia, cambia de calidad, de pantalla o de modo. Con el ratón, arrastra la barra o pulsa el dibujo de cada tarjeta. A sigue abriendo la ventana completa.
 - Las teclas de ayuda al pie del menú se leen bien sobre la Cuadrícula.
+- Las opciones del menú lateral que tienen más opciones dentro se abren solo al seleccionarlas; pulsar derecha ya no las abre.
 - El menú lateral tiene también el aspecto del Librero y de la XMB. En el Librero es un panel de nogal con marco de latón, letra de libro, placas de latón como las de los estantes y selección ámbar. En la XMB es una banda oscura de arriba abajo con su letra, líneas finas, iconos blancos y una luz que se desvanece sobre la opción elegida.
 - Si suena música, una tarjeta muestra la portada y la canción con Anterior, Pausar y Siguiente.
 - Las secciones se agrupan en Biblioteca, Interfaz y Herramientas, con datos útiles: cuántos juegos tienes, la interfaz activa y las descargas en curso. Escritorio y Salir y energía quedan fijos abajo.
