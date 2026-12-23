@@ -264,7 +264,8 @@ public partial class ProfilesScreen
     {
         bool overGrid = _gridHintsHidden && _gridSurface is { } grid && IsInstanceValid(grid) && grid.IsVisibleInTree() && _windowLayer.Count == 0
             && !(_menu is { Closing: false } open && IsInstanceValid(open.Dialog) && open.Dialog.Visible) && _interfaceBrowser is not null;
-        _hintBar.Modulate = overGrid ? Colors.Transparent : Colors.White;
+        // The music panel of the Grid shows its own keys.
+        _hintBar.Modulate = overGrid || _gridMusicClose is not null ? Colors.Transparent : Colors.White;
         // Under a window opened from the side menu, the panel would cover the hints of that window: they move left
         // of the panel, over the dimmed interface.
         // In a window so small that the panel covers it all there is no room beside it, and the hints are left out
@@ -365,7 +366,7 @@ public partial class ProfilesScreen
                 hints.Add(new($"{LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols())} {LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols())}",
                     _gridShouldersLabel, () => shoulders(1)));
             if (_music.Active)
-                hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), () => ShowMusicQuickMenu(context.Profile)));
+                hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), () => OpenMusicControls(context.Profile)));
             hints.Add(new(HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => OpenSearch(context)));
             if (context.Type is LauncherInterface.Grid or LauncherInterface.Shelf && _gridHoldStart is { } editGrid
                 && (controller ? context.Surface.HasFocus() : GridEditKeyAvailable) && (_holdStartReady?.Invoke() ?? true))

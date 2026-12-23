@@ -51,7 +51,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Universal menu | Menu (Start); also the Xbox / PS / Home button | Tab |
 | Settings (alternative) | Paddle 1 | F1 |
 | Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
-| Music quick menu | R3 | F5 |
+| Music quick menu (in the Grid, its music panel) | R3 | F5 |
 
 - **Hints:** the bottom-right corner of each interface shows the available controls, with the symbols of your controller (Xbox, PlayStation, Nintendo or generic) and your assignments. You can click them.
 - **No top bar:** since the redesign (R1) the interfaces fill the whole window. The library, search, music, interface options and interface switch are in the **universal menu**.
@@ -240,7 +240,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     9. User and settings: opens **Settings** full screen (see below).
     10. Show desktop.
     11. Exit and power (always confirmed).
-- **Music quick menu:** on the controller, R3 (F5 on the keyboard) opens it over any interface, with the song, its progress and the controls. B / Esc returns to the selected game.
+- **Music quick menu:** on the controller, R3 (F5 on the keyboard) opens it over the Shelf and the XMB, with the song, its progress and the controls. B / Esc returns to the selected game.
+- **Grid music panel:** in the Grid, R3 / F5 opens a panel on the right, in the colours of your theme. **Now playing** shows the song, the controls, the volume and what comes next; **Queue**, the following songs; **Your music**, your playlists and recent albums. LB and RB change the song, LT and RT the volume, and Y / O opens the full **Music library**. B / Esc, or R3 / F5 again, closes it and the music goes on.
 - **Settings** (User and settings, or F1):
   - **Layout:** a full screen with the categories on the left and, on the right, the options of the chosen one, each with its current value and a description.
   - **Categories:** Users and profiles (including the language), Interfaces (startup interface, enabled interfaces and the interface's options), Display and accessibility, Sound, music and video, Controls, Emulators, Library and metadata, Artwork, Storage and downloads, Windows and power, and System (backup, run setup again, about).

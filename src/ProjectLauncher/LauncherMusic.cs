@@ -144,6 +144,14 @@ public sealed partial class LauncherMusic : Node
         Start();
     }
 
+    /// <summary>Moves to a song of <see cref="MusicQueue.Upcoming"/>: 1 is the next one.</summary>
+    public void JumpAhead(int songs)
+    {
+        Finish();
+        _queue.JumpAhead(songs);
+        Start();
+    }
+
     public void Toggle()
     {
         if (Playing)

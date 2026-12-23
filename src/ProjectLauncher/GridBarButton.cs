@@ -27,6 +27,10 @@ public sealed partial class GridBarButton : Button
     public Color Ink { get; set; } = Colors.White;
     public Color? SelectedFill { get; set; }
     public Color? SelectedInk { get; set; }
+    /// <summary>The outline while selected: outside, inside and its glow. The music panel takes them from the theme.</summary>
+    public Color RingOuter { get; init; } = GridKit.Accent;
+    public Color RingInner { get; init; } = Colors.White;
+    public Color Halo { get; init; } = new(0.306f, 0.769f, 0.98f, 0.38f);
 
     public GridBarButton()
     {
@@ -141,14 +145,14 @@ public sealed partial class GridBarButton : Button
         {
             var outer = Shape(Colors.Transparent, 7);
             outer.DrawCenter = false;
-            outer.BorderColor = GridKit.Accent;
+            outer.BorderColor = RingOuter;
             outer.SetBorderWidthAll(Math.Max(2, Px(4)));
-            outer.ShadowColor = new Color(0.306f, 0.769f, 0.98f, 0.38f);
+            outer.ShadowColor = Halo;
             outer.ShadowSize = Px(14);
             DrawStyleBox(outer, area.Grow(Px(7)));
             var inner = Shape(Colors.Transparent, 3);
             inner.DrawCenter = false;
-            inner.BorderColor = Colors.White;
+            inner.BorderColor = RingInner;
             inner.SetBorderWidthAll(Math.Max(2, Px(4)));
             DrawStyleBox(inner, area.Grow(Px(3)));
         }

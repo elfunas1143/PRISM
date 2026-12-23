@@ -215,6 +215,15 @@ public sealed class MusicTests : IDisposable
             heard.Add(queue.CurrentTrack!.Value);
         }
         Assert.Equal([10, 20, 30, 40], heard.Order().ToArray());
+        // The Grid's queue lists the order of play: choosing a song there moves along it, not along the album.
+        queue.JumpTo(0);
+        if (queue.Upcoming.Count > 2)
+        {
+            long chosen = queue.Upcoming[2];
+            queue.JumpAhead(2);
+            Assert.Equal(chosen, queue.CurrentTrack);
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => queue.JumpAhead(queue.Upcoming.Count));
         queue.SetShuffle(false);
         Assert.Equal([10, 20, 30, 40], queue.Tracks.ToArray());
 

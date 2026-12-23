@@ -3508,6 +3508,48 @@ public partial class ProfilesScreen
                 foreach (var tutorial in AllPopups().Where(panel => panel.Visible))
                     tutorial.Hide();
                 await Frame();
+                if (type != LauncherInterface.Grid)
+                    continue;
+                // 2026-12-23: over the Grid the music shortcut opens its own panel, with the music library one button away.
+                Control? Part(string name) => FindChild(name, true, false) as Control;
+                var chosen = GetViewport().GuiGetFocusOwner();
+                async Task OpenPanel()
+                {
+                    await Tap(LauncherInput.Button(ShortcutAction.Music));
+                    await Frame();
+                    Require(Part("GridMusicPlayer") is not null && Part("GridMusicToggle")!.HasFocus() && _windowLayer.Count == 0, "the music shortcut opens the Grid's music panel at play or pause");
+                }
+                await OpenPanel();
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                Require(!_music.Playing && Part("GridMusicToggle")!.HasFocus(), "the panel pauses and keeps its button selected");
+                await Tap((JoyButton)_controls.Confirm);
+                await Frame();
+                Require(_music.Playing, "and resumes");
+                for (int step = 0; step < 60 && !Part("GridMusicLibrary")!.HasFocus(); step++)
+                    await Tap(JoyButton.DpadDown);
+                Require(Part("GridMusicLibrary")!.HasFocus(), "going down reaches the library button");
+                await Tap(LauncherInput.Button(ShortcutAction.Music));
+                await Frame();
+                Require(Part("GridMusicPlayer") is null && GetViewport().GuiGetFocusOwner() == chosen, "the shortcut closes the panel and returns to the game");
+                await OpenPanel();
+                for (int at = 1; at < 3; at++)
+                {
+                    ((Button)Part($"GridMusicTab{at}")!).EmitSignal(BaseButton.SignalName.Pressed);
+                    await Frame();
+                    Require(Part("GridMusicLibrary") is not null && Part("GridMusicBody")!.GetChildCount() > 0, $"tab {at} of the panel has content and the library button");
+                }
+                await Tap((JoyButton)_controls.Back);
+                await Frame();
+                Require(Part("GridMusicPlayer") is null && GetViewport().GuiGetFocusOwner() == chosen && _music.Playing, "Back closes the panel and the music goes on");
+                await OpenPanel();
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                await Frame();
+                Require(_interfaceBrowser?.Name == "MusicBrowser" && Part("GridMusicPlayer") is null, "the options shortcut opens the music library from the panel");
+                _back!();
+                await Frame();
+                await Frame();
+                Require(_interface?.Type == LauncherInterface.Grid && _music.Playing, "Back from the library returns to the Grid");
             }
             _music.Stop();
         }

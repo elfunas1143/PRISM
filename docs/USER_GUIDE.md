@@ -51,7 +51,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Menú universal | Menú (Start); también el botón Xbox / PS / Home | Tab |
 | Ajustes (alternativo) | Paleta 1 | F1 |
 | Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
-| Menú rápido de música | R3 | F5 |
+| Menú rápido de música (en la Cuadrícula, su panel de música) | R3 | F5 |
 
 - **Indicaciones:** en la esquina inferior derecha de cada interfaz se muestran los controles disponibles, con los símbolos de tu mando (Xbox, PlayStation, Nintendo o genérico) y tus asignaciones. Puedes pulsarlas con el ratón.
 - **Sin barra superior:** desde el rediseño (R1) las interfaces ocupan toda la ventana. La biblioteca, la búsqueda, la música, las opciones de la interfaz y el cambio de interfaz están en el **menú universal**.
@@ -240,7 +240,8 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
     10. Mostrar escritorio.
     11. Salir y energía (siempre con confirmación).
-- **Menú rápido de música:** con el mando, R3 (con el teclado, F5) lo abre sobre cualquier interfaz, con la canción, su progreso y los controles. B / Esc vuelve al juego seleccionado.
+- **Menú rápido de música:** con el mando, R3 (con el teclado, F5) lo abre sobre el Librero y la XMB, con la canción, su progreso y los controles. B / Esc vuelve al juego seleccionado.
+- **Panel de música de la Cuadrícula:** en la Cuadrícula, R3 / F5 abre un panel a la derecha, con los colores de tu tema. **Sonando** muestra la canción, los controles, el volumen y lo que viene; **Cola**, las canciones siguientes; **Tu música**, tus listas y álbumes recientes. LB y RB cambian de canción, LT y RT el volumen, e Y / O abre la **Biblioteca de música** completa. B / Esc, o R3 / F5 otra vez, lo cierra y la música sigue.
 - **Ajustes** (Usuario y configuración, o F1):
   - **Forma:** una pantalla completa con las categorías a la izquierda y, a la derecha, las opciones de la elegida, cada una con su valor actual y una descripción.
   - **Categorías:** Usuarios y perfiles (incluido el idioma), Interfaces (interfaz de inicio, interfaces activas y opciones de la interfaz), Pantalla y accesibilidad, Sonido, música y vídeo, Controles, Emuladores, Biblioteca y metadatos, Recursos gráficos, Almacenamiento y descargas, Windows y energía, y Sistema (respaldo, repetir asistente, acerca de).

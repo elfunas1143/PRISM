@@ -15,9 +15,10 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Mientras suena música, las barras muestran la carátula, el título y unas barras de sonido en movimiento.
 - Con mando, L3 (F6 en el teclado) salta de la biblioteca a los botones de Barra flotante, Panel lateral y Consola portátil, y L3 o B vuelven al mismo juego. En Escaparate se llega con arriba.
 - Pulsar A sobre un juego lo abre directamente en todas las distribuciones. Ya no hay botones de Jugar, Tráiler ni opciones sobre el arte del juego; los tráileres y las opciones se abren desde Opciones (Y, u O en el teclado).
-- Se ha quitado el mini reproductor de las tres interfaces. Mientras suena música, R3 (F5 en el teclado) abre un menú con los controles.
+- Se ha quitado el mini reproductor de las tres interfaces. En el Librero y la XMB, R3 (F5 en el teclado) abre un menú con los controles; en la Cuadrícula, su panel de música.
 - En el Librero, la tarjeta del juego ya no tiene los botones Jugar y Vídeos: el juego se abre con A, con Enter o con un clic cuando está seleccionado.
-- Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Biblioteca, que se maneja con LB y RB para cambiar de canción y LT y RT para el volumen.
+- Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Tu música, que se abre con R3 (F5 en el teclado). Toma los colores y la letra del tema de la Cuadrícula, muestra el volumen y las próximas canciones, y tiene siempre a mano la biblioteca de música (también con Y). LB y RB cambian de canción y LT y RT, el volumen.
+- En la cola de la Cuadrícula, elegir una canción pone justo esa, también con el modo aleatorio.
 - Nueva pantalla de tráileres: los tráileres del juego a la derecha con el botón Jugar y los de tu biblioteca abajo. Nunca empiezan solos.
 
 ### Cuadrícula: Personalizar Cuadrícula

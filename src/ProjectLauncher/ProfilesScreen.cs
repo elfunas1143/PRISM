@@ -32,6 +32,18 @@ public partial class ProfilesScreen : CenterContainer
         // Typing never triggers a shortcut (I, O and the function keys are letters and keys of a text field too).
         if (input is InputEventKey && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && !input.IsActionPressed("ui_cancel"))
             return;
+        // Over the Grid's music panel its shortcut closes it, and the menu or the search opens over the Grid itself.
+        if (_gridMusicClose is { } closeMusic && _windowLayer.Count == 0)
+        {
+            bool music = input.IsActionPressed("launcher_music");
+            if (music || new[] { "launcher_universal", "launcher_search", "launcher_interfaces", "launcher_menu" }.Any(action => input.IsActionPressed(action)))
+                closeMusic();
+            if (music || input.IsActionPressed("launcher_inspect"))
+            {
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
         if (HandleUniversalShortcut(input))
         {
             GetViewport().SetInputAsHandled();
@@ -70,7 +82,7 @@ public partial class ProfilesScreen : CenterContainer
         if (input.IsActionPressed("launcher_music") && _store.GetActiveProfile() is { } listener && _back is not null)
         {
             GetViewport().SetInputAsHandled();
-            ShowMusicQuickMenu(listener);
+            OpenMusicControls(listener);
             return;
         }
         // R2: the alternative keys open the universal menu at a section: F2 (interfaces) and F1 (settings).
@@ -302,6 +314,7 @@ public partial class ProfilesScreen : CenterContainer
     /// </summary>
     private void ClearScreen()
     {
+        _gridMusicClose?.Invoke();
         _interfaceShortcut = false;
         _viewOptions = null;
         _inspect = null;

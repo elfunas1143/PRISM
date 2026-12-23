@@ -148,6 +148,8 @@ public partial class ProfilesScreen
         var backdrop = new GridBackdrop { Appearance = appearance, ReduceMotion = reduce };
         root.AddChild(backdrop);
         bool dark = backdrop.Dark || highContrast;
+        if (!preview)
+            _gridMusicLook = (appearance, dark, highContrast);
         if (highContrast)
             backdrop.Appearance = appearance with { Background = GridBackgroundKind.Solid, Color = "000000", Color2 = "000000", Dots = false };
         var ink = dark ? Colors.White : new Color("26304a");

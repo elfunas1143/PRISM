@@ -326,6 +326,69 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-music-only"))
+            {
+                // The music panel (canvas approved 2026-12-23): its three tabs in the usual theme, and two other themes.
+                string songs = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-gallery")).FullName;
+                MusicTrackProposal Song(string title, int number, int seconds)
+                {
+                    string path = Path.Combine(songs, $"{title}.wav");
+                    const int rate = 8000;
+                    int bytes = rate * seconds * 2;
+                    using var writer = new BinaryWriter(File.Create(path));
+                    writer.Write("RIFF"u8);
+                    writer.Write(36 + bytes);
+                    writer.Write("WAVEfmt "u8);
+                    writer.Write(16);
+                    writer.Write((short)1);
+                    writer.Write((short)1);
+                    writer.Write(rate);
+                    writer.Write(rate * 2);
+                    writer.Write((short)2);
+                    writer.Write((short)16);
+                    writer.Write("data"u8);
+                    writer.Write(bytes);
+                    writer.Write(new byte[bytes]);
+                    return new(path, title, "Compositor de prueba", 1, number, seconds * 1000L);
+                }
+                var imported = new List<long>();
+                foreach (var (gameArt, title, titles) in new[]
+                {
+                    ("620", "Portal 2", new[] { "Prueba uno" }), ("413150", "Stardew Valley", ["Prueba dos"]), ("504230", "Celeste", ["Prueba tres"]),
+                    ("367520", "Hollow Knight", ["Greenpath", "City of Tears"]), ("1145360", "Hades", ["Out of Tartarus", "No Escape", "Good Riddance", "In the Blood"])
+                })
+                    imported.Add(_database.Music.Import(new MusicAlbumProposal(Path.Combine(songs, gameArt), title, "Compositor de prueba", "2020", "", MusicKind.Game,
+                        titles.Select((name, index) => Song(name, index + 1, 150 + index * 17)).ToArray(), Path.Combine(art, gameArt, "capsule.jpg"), null, null, null), MusicKind.Game));
+                long[] all = [.. imported.AsEnumerable().Reverse().SelectMany(id => _database.Music.Tracks(id)).Select(track => track.Id)];
+                _database.Music.AddToPlaylist(_database.Music.CreatePlaylist(profile.Id, "Para jugar de noche"), all.Take(5));
+                _database.Music.SetFavoriteTrack(profile.Id, all[0], true);
+                _music.Play(all);
+                SetInputKind(InputKind.Controller);
+                foreach (var (preset, page, name) in new[] { ("Nube", 0, "sonando"), ("Nube", 2, "tu-musica"), ("Neón", 1, "cola-neon"), ("Papel", 0, "papel"), ("Noche", 0, "vacio-noche") })
+                {
+                    Look(_ => GridLooks.Presets.First(item => item.Spanish == preset).Look with { Distribution = GridDistribution.Presentation }, GridTileSize.Medium, GridNavigation.Pages);
+                    Show("Hollow Knight");
+                    await Settle(10);
+                    if (name.StartsWith("vacio"))
+                        _music.Stop();
+                    else
+                        _music.Seek(64_000);
+                    ShowGridMusicPlayer(profile, _gridSurface!);
+                    if (page > 0)
+                        ((Button)FindChild($"GridMusicTab{page}", true, false)).EmitSignal(BaseButton.SignalName.Pressed);
+                    if (page == 1)
+                        ((Control)FindChild("GridMusicLibrary", true, false)).GrabFocus();
+                    if (page == 2)
+                        ((Control)FindChild("GridMusicBody", true, false)).FindChildren("GridMusicAlbum*", "Button", true, false).OfType<Button>().First().GrabFocus();
+                    await Shot("musica-" + name);
+                    _gridMusicClose?.Invoke();
+                }
+                _music.Stop();
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-customize-only"))
             {
                 // Personalizar Cuadrícula (2026-12-20): the band at the left with a few of its ten categories.

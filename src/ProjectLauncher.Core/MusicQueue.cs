@@ -91,6 +91,14 @@ public sealed class MusicQueue
         _position = _order.IndexOf(index);
     }
 
+    /// <summary>Moves forward in the order of play, as <see cref="Upcoming"/> lists it (also when shuffled).</summary>
+    public void JumpAhead(int songs)
+    {
+        if (_position < 0 || songs < 0 || _position + songs >= _order.Count)
+            throw new ArgumentOutOfRangeException(nameof(songs));
+        _position += songs;
+    }
+
     /// <summary>
     /// The song after the current one. <paramref name="automatic"/> is true when a song ended by itself: repeat-one
     /// then plays it again, while a skip always moves on. Returns false at the end without repeat.
