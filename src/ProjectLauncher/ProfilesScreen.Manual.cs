@@ -88,6 +88,10 @@ public partial class ProfilesScreen
         int current = 0;
         int count = manual?.PageCount ?? 0;
         bool booklet = false;
+        // Pages are rendered away from the main thread, which also feeds the music: the reader first moves to a page
+        // (goal) and shows it (current) when it is ready.
+        int goal = 0;
+        bool goalBooklet = false, goalAnimated = false, showing = true, rendering = false, closed = false;
         var cache = new Dictionary<int, Texture2D?>();
         var recent = new List<int>();
         Tween? turning = null;
@@ -95,8 +99,8 @@ public partial class ProfilesScreen
         canvas.Resized += () =>
         {
             // Resizing may switch between one page and the booklet.
-            if (count > 0 && Booklet() != booklet)
-                Show(current, animate: false);
+            if (count > 0 && Booklet() != goalBooklet)
+                Show(goal, animate: false);
             else
                 LayoutPage();
         };
@@ -110,7 +114,12 @@ public partial class ProfilesScreen
             {
                 if (expanded)
                     host.Mode = previousMode;
-                manual?.Dispose();
+                // A page still on its way is remembered too.
+                if (!showing && manual is not null)
+                    _database.Resources.SaveManualPage(profileId, game.Id, goal);
+                closed = true;
+                if (!rendering)
+                    manual?.Dispose();
             }
         };
         if (count > 0)
@@ -134,18 +143,18 @@ public partial class ProfilesScreen
         bool Booklet() => count > 1 && (canvas.Size.Y > 0 ? canvas.Size.X >= canvas.Size.Y * 1.1f : host.Size.X >= host.Size.Y);
 
         // The first page of the pair that shows a page: the cover alone, then 2–3, 4–5…
-        int PairStart(int index) => !booklet || index <= 0 ? Math.Max(0, index) : index % 2 == 1 ? index : index - 1;
+        int PairStart(int index) => !goalBooklet || index <= 0 ? Math.Max(0, index) : index % 2 == 1 ? index : index - 1;
 
         int Step(int direction)
         {
-            if (!booklet)
-                return current + direction;
+            if (!goalBooklet)
+                return goal + direction;
             if (direction > 0)
-                return current == 0 ? 1 : current + 2;
-            return current <= 1 ? 0 : current - 2;
+                return goal == 0 ? 1 : goal + 2;
+            return goal <= 1 ? 0 : goal - 2;
         }
 
-        int FacingIndex() => booklet && current > 0 && current + 1 < count ? current + 1 : -1;
+        int FacingIndex(int start) => goalBooklet && start > 0 && start + 1 < count ? start + 1 : -1;
 
         // Where the pages go: a single page centred; a pair meets at the spine in the centre, the cover on its right.
         (Rect2? Left, Rect2? Right, Rect2? Single) Places(Texture2D? first, Texture2D? second, int start)
@@ -263,64 +272,110 @@ public partial class ProfilesScreen
             LayoutPage();
         }
 
-        // Decoded pages are kept for the last few pairs, so turning back and forth does not decode again.
-        Texture2D? Texture(int index)
+        // The next page to render: first the ones the reader waits for, then the following and the previous turn.
+        int NextToRender()
         {
-            if (manual is null || index < 0 || index >= count)
-                return null;
-            if (cache.TryGetValue(index, out var known))
-                return known;
-            Texture2D? texture = null;
-            if (manual.ReadPage(index) is { } stored && DecodePresentationImage(stored) is { } image)
+            foreach (int start in new[] { goal, Step(1), Step(-1) })
             {
-                using (image)
-                {
-                    int longest = Math.Max(image.GetWidth(), image.GetHeight());
-                    if (longest > ManualPageLimit)
-                        image.Resize(Math.Max(1, image.GetWidth() * ManualPageLimit / longest), Math.Max(1, image.GetHeight() * ManualPageLimit / longest),
-                            Image.Interpolation.Bilinear);
-                    texture = ImageTexture.CreateFromImage(image);
-                }
+                if (start < 0 || start >= count)
+                    continue;
+                if (!cache.ContainsKey(start))
+                    return start;
+                if (FacingIndex(start) is >= 0 and var other && !cache.ContainsKey(other))
+                    return other;
             }
-            cache[index] = texture;
-            recent.Add(index);
-            if (recent.Count > 8)
-            {
-                cache.Remove(recent[0]);
-                recent.RemoveAt(0);
-            }
-            return texture;
+            return -1;
         }
 
+        void Render()
+        {
+            if (rendering || closed || manual is null || NextToRender() is not (>= 0 and var index))
+                return;
+            rendering = true;
+            _ = Task.Run(() =>
+            {
+                Image? image = null;
+                try { image = ReadManualImage(manual, index); }
+                catch (Exception error) { GD.Print($"Manual page unavailable ({error.GetType().Name})."); }
+                Callable.From(() => Rendered(index, image)).CallDeferred();
+            });
+        }
+
+        void Rendered(int index, Image? image)
+        {
+            rendering = false;
+            using (image)
+            {
+                if (closed || !IsInstanceValid(dialog))
+                {
+                    manual?.Dispose();
+                    return;
+                }
+                cache[index] = image is null ? null : ImageTexture.CreateFromImage(image);
+            }
+            // Rendered pages are kept for the last few pairs, so turning back and forth does not render again.
+            recent.Add(index);
+            while (recent.Count > 8)
+            {
+                int oldest = recent.FindIndex(page => page != goal && page != FacingIndex(goal) && page != index);
+                cache.Remove(recent[oldest]);
+                recent.RemoveAt(oldest);
+            }
+            Display();
+            Render();
+        }
+
+        // Moves the reader to a page. The number and the buttons answer at once; the page follows when it is ready.
         void Show(int index, bool animate = true)
         {
             if (manual is null || count == 0)
                 return;
-            booklet = Booklet();
+            goalBooklet = Booklet();
             int target = PairStart(Math.Clamp(index, 0, count - 1));
             // Turning past the last pair or before the cover changes nothing.
-            if (animate && target == current && page.Texture is not null)
+            if (animate && target == goal)
                 return;
+            goal = target;
+            goalAnimated = animate;
+            showing = false;
+            Describe();
+            Display();
+            Render();
+        }
+
+        void Describe()
+        {
+            int other = FacingIndex(goal);
+            string pages = other >= 0
+                ? T($"Páginas {goal + 1}–{other + 1} de {count}", $"Pages {goal + 1}–{other + 1} of {count}")
+                : T($"Página {goal + 1} de {count}", $"Page {goal + 1} of {count}");
+            bool broken = cache.TryGetValue(goal, out var known) && known is null;
+            number.Text = (broken ? T("Esta página no se puede mostrar. ", "This page cannot be shown. ") : "") + pages;
+            previous.Disabled = goal == 0;
+            next.Disabled = Step(1) >= count;
+        }
+
+        void Display()
+        {
+            int other = FacingIndex(goal);
+            if (showing || !cache.TryGetValue(goal, out var texture) || (other >= 0 && !cache.ContainsKey(other)))
+                return;
+            showing = true;
+            bool animate = goalAnimated && page.Texture is not null && booklet == goalBooklet && goal != current;
             int before = current;
             Texture2D? beforeLeft = before == 0 ? null : page.Texture, beforeRight = before == 0 ? page.Texture : facing.Visible ? facing.Texture : null;
             var beforePlaces = Places(page.Texture, facing.Visible ? facing.Texture : null, before);
             FinishTurn();
-            current = target;
+            booklet = goalBooklet;
+            current = goal;
             offset = Vector2.Zero;
-            var texture = Texture(current);
             page.Texture = texture;
-            int other = FacingIndex();
-            facing.Texture = other >= 0 ? Texture(other) : null;
+            facing.Texture = other >= 0 ? cache[other] : null;
             facing.Visible = facing.Texture is not null;
             LayoutPage();
             if (texture is not null)
                 _database.Resources.SaveManualPage(profileId, game.Id, current);
-            string pages = other >= 0
-                ? T($"Páginas {current + 1}–{other + 1} de {count}", $"Pages {current + 1}–{other + 1} of {count}")
-                : T($"Página {current + 1} de {count}", $"Page {current + 1} of {count}");
-            number.Text = (texture is null ? T("Esta página no se puede mostrar. ", "This page cannot be shown. ") : "") + pages;
-            previous.Disabled = current == 0;
-            next.Disabled = Step(1) >= count;
+            Describe();
             if (animate && !reduceMotion && IsInsideTree())
             {
                 if (booklet)
@@ -400,5 +455,17 @@ public partial class ProfilesScreen
             leaves.Clear();
             page.Modulate = Colors.White;
         }
+    }
+
+    /// <summary>A manual page at reading size. Slow (a PDF page takes over 100 ms): never on the main thread.</summary>
+    private static Image? ReadManualImage(GameManual manual, int index)
+    {
+        if (manual.ReadPage(index) is not { } stored || DecodePresentationImage(stored) is not { } image)
+            return null;
+        int longest = Math.Max(image.GetWidth(), image.GetHeight());
+        if (longest > ManualPageLimit)
+            image.Resize(Math.Max(1, image.GetWidth() * ManualPageLimit / longest), Math.Max(1, image.GetHeight() * ManualPageLimit / longest),
+                Image.Interpolation.Bilinear);
+        return image;
     }
 }

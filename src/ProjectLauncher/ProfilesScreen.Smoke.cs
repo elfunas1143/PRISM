@@ -7272,8 +7272,11 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             var reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
             Label PageNumber() => FindChildrenIn<Label>(reader).Single(label => label.Name == "ManualPageNumber");
+            // Pages are rendered in the background, so that turning them never starves the music.
+            Task PageRendered() => Until(() => FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualPage").Texture is not null, "the manual page is rendered");
+            await PageRendered();
             Require(FindChildrenIn<Button>(reader).Single(button => button.Name == "ManualNext").HasFocus()
-                && FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualPage").Texture is not null && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
+                && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
                 "the manual opens on its first page with Next focused");
             await Tap(JoyButton.RightShoulder);
             Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "a bumper turns the manual page");
@@ -7288,9 +7291,11 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             reader = AllPopups().Single(panel => panel.Name == "ManualReader" && panel.Visible);
             var pdfPage = FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualPage");
-            Require(pdfPage.Texture is not null && PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "the PDF resumes at the saved page");
+            await PageRendered();
+            Require(PageNumber().Text == T("Página 2 de 2", "Page 2 of 2"), "the PDF resumes at the saved page");
             await Tap(JoyButton.LeftShoulder);
-            Require(pdfPage.Texture!.GetHeight() > pdfPage.Texture.GetWidth() && PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
+            await Until(() => pdfPage.Texture!.GetHeight() > pdfPage.Texture.GetWidth(), "the previous PDF page is rendered");
+            Require(PageNumber().Text == T("Página 1 de 2", "Page 1 of 2"),
                 "the previous PDF page has portrait geometry");
             float beforeZoom = pdfPage.Size.Y;
             Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 1 });
@@ -7360,9 +7365,8 @@ public partial class ProfilesScreen
             await Frame();
             Require(PageNumber().Text == T("Página 1 de 3", "Page 1 of 3"), "the booklet opens on its cover alone");
             await Tap(JoyButton.RightShoulder);
-            Require(PageNumber().Text == T("Páginas 2–3 de 3", "Pages 2–3 of 3")
-                && FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualFacing").Visible,
-                "the next turn shows two facing pages");
+            Require(PageNumber().Text == T("Páginas 2–3 de 3", "Pages 2–3 of 3"), "the next turn moves to two facing pages");
+            await Until(() => FindChildrenIn<TextureRect>(reader).Single(sheet => sheet.Name == "ManualFacing").Visible, "the next turn shows two facing pages");
             await Tap(JoyButton.LeftShoulder);
             Require(PageNumber().Text == T("Página 1 de 3", "Page 1 of 3"), "turning back returns to the cover");
             await Tap((JoyButton)_controls.Back);

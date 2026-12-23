@@ -101,6 +101,10 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - El reproductor de la biblioteca es más sencillo: canción, progreso, Anterior, Pausar y Siguiente. Las estadísticas de música están en la pantalla de Estadísticas.
 - Las ventanas de Música tienen el mismo estilo que la biblioteca.
 
+### Lector de manuales
+
+- Pasar de página en un manual ya no corta la música. Las páginas se preparan en segundo plano y la siguiente se adelanta, así que el paso de página también es más fluido.
+
 ## 1.1.0 — 2026-12-18
 
 ### Inspección 3D
