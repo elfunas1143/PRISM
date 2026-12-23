@@ -10,16 +10,41 @@ public partial class ProfilesScreen
 {
     private int MenuPx(float value) => (int)Math.Round(value * Math.Max(16, Theme?.DefaultFontSize ?? 16) / 16f);
 
-    /// <summary>The menu being built is the Grid's light one (2026-12-20).</summary>
-    private bool _menuGrid;
+    /// <summary>The look of the menu being built: the interface's own, or null for the universal one.</summary>
+    private EditSkin? _menuSkin;
+    private bool _menuGrid => _menuSkin == EditSkin.Grid;
 
     /// <summary>A pill of the menu (Cambiar de usuario, Escritorio, Salir): in the Grid, white with dark text.</summary>
     private Button MenuPill(string name, string label, string icon)
     {
         var button = LibraryPill(name, label, icon);
-        if (!_menuGrid)
+        if (_menuSkin is null)
             return button;
         int pad = MenuPx(9);
+        if (!_menuGrid)
+        {
+            bool shelf = _menuSkin == EditSkin.Shelf;
+            StyleBox Face(float fill, float edge)
+            {
+                if (shelf)
+                    return EditKit.Box(new Color(1, 0.9f, 0.75f, fill), 7, 1, new Color(EditKit.ShelfBrass, edge), pad);
+                var line = EditKit.XmbLine(fill);
+                line.ContentMarginLeft = line.ContentMarginRight = pad * 1.5f;
+                line.ContentMarginTop = line.ContentMarginBottom = pad;
+                return line;
+            }
+            button.AddThemeStyleboxOverride("normal", Face(0.05f, 0.5f));
+            button.AddThemeStyleboxOverride("hover", Face(0.1f, 0.8f));
+            button.AddThemeStyleboxOverride("pressed", Face(0.18f, 1));
+            button.AddThemeStyleboxOverride("hover_pressed", Face(0.18f, 1));
+            button.AddThemeStyleboxOverride("focus", shelf ? EditKit.Box(new Color(EditKit.ShelfAmber, 0.17f), 7, 2, EditKit.ShelfAmber, pad) : EditKit.XmbLight(pad));
+            foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
+                button.AddThemeColorOverride(state, shelf ? EditKit.ShelfCream : Colors.White);
+            foreach (string state in new[] { "icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_hover_pressed_color" })
+                button.AddThemeColorOverride(state, shelf ? EditKit.ShelfAmber : Colors.White);
+            button.AddThemeFontOverride("font", shelf ? EditKit.ShelfSerif : XmbKit.Regular);
+            return button;
+        }
         button.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Card, MenuPx(999), 1, GridKit.Line, pad, 2));
         button.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), MenuPx(999), 1, GridKit.Line, pad, 2));
         button.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("e8f6fc"), MenuPx(999), 1, GridKit.Glow, pad, 2));
@@ -90,7 +115,12 @@ public partial class ProfilesScreen
         {
             var card = new PanelContainer { Name = "UniversalMenuNowPlaying" };
             var tint = _display.HighContrast ? new Color(1, 1, 1, 0.06f) : style.Accent with { A = 0.16f };
-            card.AddThemeStyleboxOverride("panel", MusicBox(tint, MenuPx(14), new Color(1, 1, 1, 0.07f), 1, MenuPx(6)));
+            card.AddThemeStyleboxOverride("panel", _menuSkin switch
+            {
+                EditSkin.Shelf => MusicBox(new Color(EditKit.ShelfAmber, 0.1f), 7, new Color(EditKit.ShelfBrass, 0.45f), 1, MenuPx(6)),
+                EditSkin.Xmb => MusicBox(new Color(1, 1, 1, 0.05f), 0, new Color(1, 1, 1, 0.12f), 0, MenuPx(6)),
+                _ => MusicBox(tint, MenuPx(14), new Color(1, 1, 1, 0.07f), 1, MenuPx(6))
+            });
             menu.Rows.AddChild(card);
             var line = new HBoxContainer();
             line.AddThemeConstantOverride("separation", MenuPx(6));
@@ -206,6 +236,24 @@ public partial class ProfilesScreen
             button.MouseEntered += () => button.GrabFocus();
             return button;
         }
+        if (_menuSkin is { } skin)
+        {
+            // The Shelf's cards are bound in brass; the XMB's are lines. The selection shines through both.
+            StyleBox Face(float wash, float edge) => skin == EditSkin.Shelf
+                ? round ? EditKit.Box(new Color(1, 0.9f, 0.75f, wash), radius, 1, new Color(EditKit.ShelfBrass, edge), 0)
+                    : flat ? EditKit.Box(new Color(1, 0.9f, 0.75f, wash), 7, 0, null, 0) : EditKit.Box(new Color(1, 0.9f, 0.75f, wash), 7, 1, new Color(EditKit.ShelfBrass, edge), 0)
+                : round ? EditKit.Box(new Color(1, 1, 1, wash), radius, 0, null, 0) : EditKit.XmbLine(wash, rule: !flat);
+            button.AddThemeStyleboxOverride("normal", Face(flat || skin == EditSkin.Xmb ? 0 : 0.05f, 0.45f));
+            button.AddThemeStyleboxOverride("hover", Face(0.07f, 0.7f));
+            button.AddThemeStyleboxOverride("pressed", Face(0.16f, 1));
+            button.AddThemeStyleboxOverride("hover_pressed", Face(0.16f, 1));
+            button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            if (skin == EditSkin.Shelf)
+                foreach (string state in new[] { "icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color", "icon_hover_pressed_color" })
+                    button.AddThemeColorOverride(state, EditKit.ShelfAmber);
+            button.MouseEntered += () => button.GrabFocus();
+            return button;
+        }
         var fill = flat ? new Color(1, 1, 1, 0) : new Color(1, 1, 1, 0.06f);
         var border = flat ? new Color(1, 1, 1, 0) : new Color(1, 1, 1, 0.08f);
         button.AddThemeStyleboxOverride("normal", MusicBox(fill, radius, border, flat ? 0 : 1));
@@ -237,7 +285,7 @@ public partial class ProfilesScreen
         var circle = new Panel { Name = "UniversalMenuAvatar", MouseFilter = Control.MouseFilterEnum.Ignore };
         var round = new StyleBoxFlat { BgColor = picture is null ? AvatarColor(profile.Name) : new Color(1, 1, 1, 0.08f), AntiAliasing = true };
         round.SetCornerRadiusAll(size / 2);
-        round.BorderColor = _display.HighContrast ? Colors.Yellow : LibraryAccent;
+        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), _ => LibraryAccent };
         round.SetBorderWidthAll(Math.Max(2, size / 24));
         round.SetExpandMarginAll(Math.Max(3, size / 16));
         circle.AddThemeStyleboxOverride("panel", round);
@@ -266,7 +314,7 @@ public partial class ProfilesScreen
         }
         int badge = Math.Max(18, size * 3 / 8);
         var gear = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, Size = new Vector2(badge, badge), Position = new Vector2(size - badge * 3 / 4, size - badge * 3 / 4) };
-        var dot = new StyleBoxFlat { BgColor = new Color("#1b2130"), BorderColor = new Color("#0e1118"), AntiAliasing = true };
+        var dot = new StyleBoxFlat { BgColor = _menuSkin == EditSkin.Shelf ? EditKit.ShelfWalnut : new Color("#1b2130"), BorderColor = _menuSkin == EditSkin.Shelf ? EditKit.ShelfBrass : new Color("#0e1118"), AntiAliasing = true };
         dot.SetCornerRadiusAll(badge / 2);
         dot.SetBorderWidthAll(2);
         gear.AddThemeStyleboxOverride("panel", dot);

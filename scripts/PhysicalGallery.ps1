@@ -17,6 +17,7 @@
     # graphics: el Librero con los perfiles gráficos bajo, medio, alto y ultra, y las opciones gráficas en Ajustes (R17, cinco capturas).
     # final: el explorador de archivos propio (abrir y guardar), la XMB, la Cuadrícula y el Librero vacío (R18, cinco capturas).
     # editpanels: «Editar interfaz» de la XMB y del Librero (dos capturas).
+    # menus: el menú lateral con el aspecto del Librero y de la XMB (cinco capturas; volumen simulado).
     # wall: pósteres llevados a los límites de la pared, vistos desde el televisor, el librero, los vinilos y la tornamesa con el zoom más lejano (cinco capturas).
     # clocks: los relojes del Librero encima del librero y en la pared, su editor y una lámina grande que se queda dentro de la base (cinco capturas).
     # widgets: «Último juego» y «Tiempo jugado» del Librero: el expositor con las tres últimas cajas, los contadores, el periódico en la pared, las placas de latón y el editor (cinco capturas).

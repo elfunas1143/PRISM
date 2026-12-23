@@ -52,8 +52,11 @@ public partial class ProfilesScreen
         public Tween? Motion { get; set; }
         public Tween? PageMotion { get; set; }
         public bool Closing { get; set; }
-        /// <summary>Opened over the Grid: its light look (2026-12-20). Each interface will get its own.</summary>
-        public bool GridLook { get; init; }
+        /// <summary>The look of the interface it opened over (Grid 2026-12-20, Shelf and XMB 2026-12-23); null: the universal one.</summary>
+        public EditSkin? Skin { get; init; }
+        public bool GridLook => Skin == EditSkin.Grid;
+        /// <summary>The panel stands away from the edges and its later groups go in two columns.</summary>
+        public bool Floating => Skin is EditSkin.Grid or EditSkin.Shelf;
         /// <summary>The quick settings of the root page that change without opening their window, by the name of their tile.</summary>
         public Dictionary<string, MenuQuickAction> Quick { get; } = [];
     }
@@ -86,12 +89,23 @@ public partial class ProfilesScreen
         }
         opener ??= GetViewport().GuiGetFocusOwner();
         _menuOrigin = FrontInterface()?.ReturnToSelection() ?? _lastInterfaceReturn;
-        bool gridLook = MenuInterface() == LauncherInterface.Grid && !_display.HighContrast;
-        _menuGrid = gridLook;
+        EditSkin? skin = _display.HighContrast ? null : MenuInterface() switch
+        {
+            LauncherInterface.Grid => EditSkin.Grid,
+            LauncherInterface.Shelf => EditSkin.Shelf,
+            LauncherInterface.Xmb => EditSkin.Xmb,
+            _ => null
+        };
+        _menuSkin = skin;
         var dialog = new PopupPanel
         {
             Name = "UniversalMenu", Exclusive = true, Transient = true, WrapControls = false, Transparent = true, TransparentBg = true,
-            PopupWindow = false, Theme = gridLook ? GridKit.MenuTheme(Theme, GridFont(600), GridFont(800)) : LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
+            PopupWindow = false, Theme = skin switch
+            {
+                EditSkin.Grid => GridKit.MenuTheme(Theme, GridFont(600), GridFont(800)),
+                { } own => EditKit.MenuTheme(own, Theme),
+                _ => LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
+            }
         };
         _windowLayer.Declare(dialog, opener);
         var root = new Control { Name = "UniversalMenuRoot" };
@@ -110,6 +124,17 @@ public partial class ProfilesScreen
         };
         var side = new PanelContainer { Name = "UniversalMenuPanel", ThemeTypeVariation = "UniversalSide" };
         root.AddChild(side);
+        if (skin == EditSkin.Shelf)
+        {
+            // The fine second line inside the brass edge, as the gilt frame of a book cover.
+            var inlay = new MarginContainer { Name = "UniversalMenuInlay", MouseFilter = MouseFilterEnum.Ignore };
+            foreach (string edge in new[] { "left", "right", "top", "bottom" })
+                inlay.AddThemeConstantOverride($"margin_{edge}", MenuPx(6));
+            var gilt = new Panel { MouseFilter = MouseFilterEnum.Ignore };
+            gilt.AddThemeStyleboxOverride("panel", EditKit.Box(Colors.Transparent, 9, 1, new Color(EditKit.ShelfBrass, 0.35f), 0));
+            inlay.AddChild(gilt);
+            side.AddChild(inlay);
+        }
         var margin = new MarginContainer();
         side.AddChild(margin);
         var frame = new VBoxContainer();
@@ -144,7 +169,7 @@ public partial class ProfilesScreen
         listArea.AddChild(scroll);
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var rows = new VBoxContainer { Name = "UniversalMenuItems", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        rows.AddThemeConstantOverride("separation", gridLook ? MenuPx(6) : 2);
+        rows.AddThemeConstantOverride("separation", skin switch { EditSkin.Grid or EditSkin.Shelf => MenuPx(6), EditSkin.Xmb => 0, _ => 2 });
         scroll.AddChild(rows);
         indicator.Scope = scroll;
         frame.AddChild(listArea);
@@ -158,7 +183,7 @@ public partial class ProfilesScreen
         var menu = new UniversalMenu
         {
             Dialog = dialog, Root = root, Side = side, Header = header, HeaderLine = headerLine, Footer = footer, Title = title, Caption = caption, Back = back, Rows = rows, Scroll = scroll,
-            Hints = hints, Indicator = indicator, Profile = profile, GridLook = gridLook
+            Hints = hints, Indicator = indicator, Profile = profile, Skin = skin
         };
         _menu = menu;
         AddChild(dialog);
@@ -221,8 +246,8 @@ public partial class ProfilesScreen
         }
         float width = MenuWidth(viewport);
         bool sliding = menu.Motion is { } motion && motion.IsValid() && motion.IsRunning();
-        // Over the Grid the panel floats, away from the edges.
-        int inset = menu.GridLook ? MenuPx(16) : 0;
+        // Over the Grid and the Shelf the panel floats, away from the edges.
+        int inset = menu.Floating ? MenuPx(16) : 0;
         menu.Side.Size = new Vector2(width, viewport.Y - inset * 2);
         if (!sliding)
             menu.Side.Position = new Vector2(viewport.X - width - inset, inset);
@@ -368,7 +393,7 @@ public partial class ProfilesScreen
         var lines = home ? BuildMenuHome(menu, page) : new List<List<Control>>();
         var built = new List<UniversalRow>();
         string? group = null;
-        // Over the Grid, every group after the first goes in two columns so the page fits without scrolling (2026-12-20).
+        // Over the Grid and the Shelf, every group after the first goes in two columns so the page fits without scrolling (2026-12-20).
         GridContainer? columns = null;
         var groups = page.Entries.Select(item => item.Group).Where(name => name is not null).Distinct().ToList();
         foreach (var entry in page.Entries)
@@ -378,13 +403,19 @@ public partial class ProfilesScreen
                 group = heading;
                 var label = new Label
                 {
-                    Name = $"UniversalMenuGroup{built.Count}", Text = heading.ToUpperInvariant(), ThemeTypeVariation = "UniversalCaption",
+                    Name = $"UniversalMenuGroup{built.Count}", Text = menu.Skin == EditSkin.Xmb ? heading : heading.ToUpperInvariant(), ThemeTypeVariation = "UniversalCaption",
                     CustomMinimumSize = new Vector2(0, MenuPx(34)), VerticalAlignment = VerticalAlignment.Bottom
                 };
-                label.AddThemeFontSizeOverride("font_size", MenuPx(12));
-                menu.Rows.AddChild(label);
+                label.AddThemeFontSizeOverride("font_size", MenuPx(menu.Skin == EditSkin.Xmb ? 14 : 12));
+                if (menu.Skin is EditSkin.Shelf or EditSkin.Xmb)
+                {
+                    label.CustomMinimumSize = Vector2.Zero;
+                    menu.Rows.AddChild(EditKit.MenuHeading(menu.Skin.Value, label, MenuPx(38), MenuPx));
+                }
+                else
+                    menu.Rows.AddChild(label);
                 columns = null;
-                if (menu.GridLook && home && groups.IndexOf(heading) > 0)
+                if (menu.Floating && home && groups.IndexOf(heading) > 0)
                 {
                     columns = new GridContainer { Name = $"UniversalMenuColumns{built.Count}", Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                     columns.AddThemeConstantOverride("h_separation", MenuPx(6));
@@ -534,7 +565,7 @@ public partial class ProfilesScreen
         if (menu.Path.Count > 1)
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Cerrar", "Close"), () => CloseUniversalMenu()));
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
-        var style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
+        var style = LauncherStyles.For(menu.Skin switch { EditSkin.Shelf => StyleScope.Shelf, EditSkin.Xmb => StyleScope.Xmb, _ => StyleScope.Universal }, _display.HighContrast);
         menu.Hints.AddThemeConstantOverride("separation", style.HintSpacing);
         foreach (var hint in hints)
             menu.Hints.AddChild(HintItem(hint, style, size));

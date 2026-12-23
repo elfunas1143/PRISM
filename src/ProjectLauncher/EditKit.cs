@@ -43,6 +43,134 @@ public static class EditKit
     /// <summary>The theme of the panel and of the windows it opens. High contrast keeps the universal theme, made for it.</summary>
     public static Theme WindowTheme(EditSkin skin, Theme baseTheme) => skin == EditSkin.Xmb ? XmbTheme(baseTheme) : ShelfTheme(baseTheme);
 
+    /// <summary>
+    /// The side menu over the Shelf and the XMB (instrucción del usuario, 2026-12-23), as <see cref="GridKit.MenuTheme"/>
+    /// is the Grid's. Shelf: a floating walnut panel bound in brass, options as book spines and an amber selection.
+    /// XMB: the console's options band from top to bottom, plain lines and a white light that fades along the selected one.
+    /// </summary>
+    public static Theme MenuTheme(EditSkin skin, Theme baseTheme)
+    {
+        var theme = WindowTheme(skin, LauncherStyles.UniversalTheme(baseTheme, false));
+        int size = baseTheme.DefaultFontSize > 0 ? baseTheme.DefaultFontSize : 16;
+        theme.SetStylebox("focus", "UniversalRow", new StyleBoxEmpty());
+        if (skin == EditSkin.Xmb)
+        {
+            theme.SetStylebox("panel", "UniversalSide", new StyleBoxFlat
+            {
+                BgColor = new Color(0.01f, 0.02f, 0.05f, 0.94f), BorderColor = new Color(1, 1, 1, 0.22f), BorderWidthLeft = 1,
+                ShadowColor = new Color(0, 0, 0, 0.4f), ShadowSize = 28
+            });
+            theme.SetStylebox("panel", "SelectionIndicator", XmbLight());
+            theme.SetStylebox("normal", "UniversalRow", XmbLine(0));
+            theme.SetStylebox("disabled", "UniversalRow", XmbLine(0));
+            theme.SetStylebox("hover", "UniversalRow", XmbLine(0.05f));
+            theme.SetStylebox("pressed", "UniversalRow", XmbLine(0.14f));
+            theme.SetStylebox("hover_pressed", "UniversalRow", XmbLine(0.14f));
+            theme.SetColor("font_color", "UniversalRow", Colors.White);
+            theme.SetColor("font_disabled_color", "UniversalRow", new Color(1, 1, 1, 0.62f));
+            theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = new Color(1, 1, 1, 0.22f), Thickness = 1 });
+            return theme;
+        }
+        var side = Box(new Color(0.125f, 0.08f, 0.052f, 0.98f), 14, 2, ShelfBrass, 0);
+        side.ShadowColor = new Color(0, 0, 0, 0.5f);
+        side.ShadowSize = 24;
+        theme.SetStylebox("panel", "UniversalSide", side);
+        var lamp = Box(new Color(ShelfAmber, 0.1f), 8, 2, ShelfAmber, 0);
+        lamp.ShadowColor = new Color(ShelfAmber, 0.14f);
+        lamp.ShadowSize = 8;
+        theme.SetStylebox("panel", "SelectionIndicator", lamp);
+        theme.SetStylebox("normal", "UniversalRow", ShelfSpine(0.05f, 0.45f));
+        theme.SetStylebox("disabled", "UniversalRow", ShelfSpine(0.02f, 0.2f));
+        theme.SetStylebox("hover", "UniversalRow", ShelfSpine(0.09f, 0.7f));
+        theme.SetStylebox("pressed", "UniversalRow", ShelfSpine(0.16f, 1));
+        theme.SetStylebox("hover_pressed", "UniversalRow", ShelfSpine(0.16f, 1));
+        theme.SetColor("font_color", "UniversalRow", ShelfCream);
+        theme.SetColor("font_disabled_color", "UniversalRow", ShelfDim);
+        theme.SetColor("icon_color", "UniversalRow", ShelfAmber);
+        theme.SetFont("title_font", "UniversalRow", ShelfSerif);
+        theme.SetFontSize("font_size", "UniversalRow", (int)Math.Round(size * 1.08));
+        theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = new Color(ShelfBrass, 0.55f), Thickness = 1 });
+        return theme;
+    }
+
+    /// <summary>An option of the Shelf's menu: a dark card with a thicker brass edge on its left, as the spine of a book.</summary>
+    public static StyleBoxFlat ShelfSpine(float fill, float edge, int spine = 4)
+    {
+        var box = Box(new Color(1, 0.9f, 0.75f, fill), 7, 1, new Color(ShelfBrass, edge), 0);
+        box.BorderWidthLeft = spine;
+        return box;
+    }
+
+    /// <summary>A line of the XMB's menu: nothing but the hairline under it.</summary>
+    public static StyleBoxFlat XmbLine(float fill, bool rule = true) => new()
+    {
+        BgColor = new Color(1, 1, 1, fill), BorderColor = new Color(1, 1, 1, 0.12f), BorderWidthBottom = rule ? 1 : 0
+    };
+
+    /// <summary>The selected line of the XMB: a bright edge on the left and a white light that fades to the right.</summary>
+    public static StyleBox XmbLight(float margin = 0) => new StyleBoxTexture
+    {
+        Texture = new GradientTexture2D
+        {
+            Width = 512, Height = 4, FillFrom = Vector2.Zero, FillTo = Vector2.Right,
+            Gradient = new Gradient
+            {
+                Offsets = [0, 0.007f, 0.012f, 0.5f, 1],
+                Colors = [new Color(1, 1, 1, 0.95f), new Color(1, 1, 1, 0.95f), new Color(1, 1, 1, 0.36f), new Color(1, 1, 1, 0.17f), new Color(1, 1, 1, 0.02f)]
+            }
+        },
+        ContentMarginLeft = margin * 1.5f, ContentMarginRight = margin * 1.5f, ContentMarginTop = margin, ContentMarginBottom = margin
+    };
+
+    /// <summary>
+    /// The heading of a group in the menu: in the Shelf the brass plate of its shelves, with its two rivets; in the XMB
+    /// a quiet word; both with a rule to the right edge.
+    /// </summary>
+    public static Control MenuHeading(EditSkin skin, Label label, int height, Func<float, int> px)
+    {
+        var line = new HBoxContainer { CustomMinimumSize = new Vector2(0, height), MouseFilter = Control.MouseFilterEnum.Ignore };
+        line.AddThemeConstantOverride("separation", px(10));
+        Control words = label;
+        if (skin == EditSkin.Shelf)
+        {
+            label.AddThemeFontOverride("font", ShelfSerif);
+            label.AddThemeColorOverride("font_color", ShelfWalnut);
+            var plate = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            plate.AddThemeStyleboxOverride("panel", Box(ShelfBrass, 3, 1, ShelfAmber, px(2)));
+            var inside = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+            inside.AddThemeConstantOverride("separation", px(8));
+            Control Rivet()
+            {
+                var rivet = new Panel { CustomMinimumSize = new Vector2(px(4), px(4)), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
+                rivet.AddThemeStyleboxOverride("panel", Box(ShelfWalnut, px(2), 0, null, 0));
+                return rivet;
+            }
+            inside.AddChild(Rivet());
+            inside.AddChild(label);
+            inside.AddChild(Rivet());
+            plate.AddChild(inside);
+            words = plate;
+        }
+        else
+        {
+            label.AddThemeFontOverride("font", XmbKit.Medium);
+            label.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.75f));
+        }
+        words.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
+        line.AddChild(words);
+        // The rule meets the middle of the words, which sit at the foot of the heading.
+        var rule = new ColorRect
+        {
+            Color = skin == EditSkin.Shelf ? new Color(ShelfBrass, 0.45f) : new Color(1, 1, 1, 0.22f), CustomMinimumSize = new Vector2(0, 1),
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        var lift = new MarginContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkEnd, MouseFilter = Control.MouseFilterEnum.Ignore };
+        lift.AddThemeConstantOverride("margin_bottom", px(skin == EditSkin.Shelf ? 8 : 9));
+        lift.AddChild(rule);
+        line.AddChild(lift);
+        return line;
+    }
+
     private static Theme ShelfTheme(Theme baseTheme)
     {
         var theme = (Theme)baseTheme.Duplicate();

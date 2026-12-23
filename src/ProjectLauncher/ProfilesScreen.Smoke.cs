@@ -4415,7 +4415,8 @@ public partial class ProfilesScreen
                 await Until(() => _menu!.Motion is not { } motion || !motion.IsRunning(), "the menu has slid in");
                 var side = _menu!.Side;
                 if (DisplayServer.GetName() != "headless")
-                    Require(Mathf.IsEqualApprox(side.GetGlobalRect().End.X, screen.Size.X, 1) && Mathf.IsEqualApprox(side.Size.Y, screen.Size.Y, 1)
+                    Require(Mathf.IsEqualApprox(side.GetGlobalRect().End.X, screen.Size.X - (_menu.Floating ? MenuPx(16) : 0), 1)
+                        && Mathf.IsEqualApprox(side.Size.Y, screen.Size.Y - (_menu.Floating ? MenuPx(32) : 0), 1)
                         && Mathf.IsEqualApprox(side.Size.X, MenuWidth((Vector2I)screen.Size), 1),
                         $"the universal menu is a full-height panel on the right, 35 % wide, in {type} ({side.GetGlobalRect()} in {screen})");
                 Require(_backdrop is { Visible: true } && _backdropShown && !_hintBar.Visible && _menu.Hints.GetChildCount() >= 2,
@@ -4426,8 +4427,9 @@ public partial class ProfilesScreen
                         || button.Text == T("Rendimiento", "Performance")),
                     $"the universal menu hides the suspended community content and performance monitor in {type}");
                 Require(_windowLayer.Active == menu, $"the menu is the active window in {type}");
-                Require(_display.HighContrast || menu.Theme.GetStylebox("panel", "UniversalPanel") is StyleBoxFlat { } panel
-                    && panel.BgColor == LauncherStyles.For(StyleScope.Universal).Panel, $"the universal menu keeps the universal style over {type}");
+                // 2026-12-23: the menu has the look of each interface; high contrast keeps the universal one.
+                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, _ => EditSkin.Grid };
+                Require(_menu.Skin == (_display.HighContrast ? null : own), $"the side menu has the look of {type} ({_menu.Skin})");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(_interfaceBrowser == browser && Dialog("UniversalMenu").Visible, $"the search shortcut does not act under the universal menu in {type}");
                 await Close("UniversalMenu");
@@ -8291,7 +8293,7 @@ public partial class ProfilesScreen
             bool sideBySide = menuRows.Zip(menuRows.Skip(1)).All(pair => pair.Second.GetGlobalRect().Position.Y >= pair.First.GetGlobalRect().End.Y - 1
                 || (Mathf.IsEqualApprox(pair.Second.GetGlobalRect().Position.Y, pair.First.GetGlobalRect().Position.Y)
                     && pair.Second.GetGlobalRect().Position.X >= pair.First.GetGlobalRect().End.X - 1));
-            Require(_menu?.GridLook == true ? sideBySide && menuRows.All(row => row.Size.Y >= row.GetThemeDefaultFontSize()) : Stacked(menuRows),
+            Require(_menu?.Floating == true ? sideBySide && menuRows.All(row => row.Size.Y >= row.GetThemeDefaultFontSize()) : Stacked(menuRows),
                 $"the menu rows are laid out one below the other ({string.Join(", ", menuRows.Select(row => row.GetGlobalRect()))})");
             await Tap(JoyButton.DpadDown);
             Require(MenuRows()[1].HasFocus() && _interfaceBrowser == browser, "the controller moves in the menu, not in the interface below");

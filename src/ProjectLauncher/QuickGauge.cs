@@ -20,6 +20,9 @@ public sealed partial class QuickGauge : Control
     public Color OnTrack { get; init; } = Colors.White;
     public Font? NumberFont { get; init; }
     public int Unit { get; init; } = 16;
+    /// <summary>Thin lines and square corners, as the XMB draws.</summary>
+    public bool Slim { get; init; }
+    public Color Knob { get; init; } = Colors.White;
 
     /// <summary>The slider was moved with the mouse: the new level, from 0 to 1.</summary>
     public event Action<float>? Dragged;
@@ -75,11 +78,11 @@ public sealed partial class QuickGauge : Control
     private void Pill(Rect2 rect, float radius, Color fill, Color? border = null)
     {
         var box = new StyleBoxFlat { BgColor = fill, AntiAliasing = true };
-        box.SetCornerRadiusAll((int)MathF.Round(radius));
+        box.SetCornerRadiusAll(Slim && Kind != Form.Slider ? 1 : (int)MathF.Round(radius));
         if (border is { } edge)
         {
             box.BorderColor = edge;
-            box.SetBorderWidthAll(Math.Max(2, (int)MathF.Round(Px(Kind == Form.Slider ? 3 : 2))));
+            box.SetBorderWidthAll(Math.Max(2, (int)MathF.Round(Px(Slim ? 1.5f : Kind == Form.Slider ? 3 : 2))));
         }
         DrawStyleBox(box, rect);
     }
@@ -90,17 +93,17 @@ public sealed partial class QuickGauge : Control
         switch (Kind)
         {
             case Form.Slider:
-                float knob = Px(11), bar = Px(12), reach = knob + (Size.X - knob * 2) * _value;
+                float edge = Px(11), knob = Px(Slim ? 7 : 11), bar = Px(Slim ? 4 : 12), reach = edge + (Size.X - edge * 2) * _value;
                 var tint = _dimmed ? Tint.Lerp(Track, 0.6f) : Tint;
                 Pill(new Rect2(0, middle - bar / 2, Size.X, bar), bar / 2, Track);
                 Pill(new Rect2(0, middle - bar / 2, reach, bar), bar / 2, tint);
-                Pill(new Rect2(reach - knob, middle - knob, knob * 2, knob * 2), knob, Colors.White, tint);
+                Pill(new Rect2(reach - knob, middle - knob, knob * 2, knob * 2), knob, Knob, tint);
                 break;
             case Form.Bars:
                 for (int index = 0; index < 4; index++)
                 {
                     float height = Px(9 + index * 5);
-                    Pill(new Rect2(index * Px(11), Size.Y - height, Px(7), height), Px(3), index < _value ? Tint : Track);
+                    Pill(new Rect2(index * Px(11), Size.Y - height, Px(Slim ? 5 : 7), height), Px(3), index < _value ? Tint : Track);
                 }
                 break;
             case Form.Screens:

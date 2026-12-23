@@ -59,6 +59,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Ajustes rápidos muestra de un vistazo cómo está cada cosa: el volumen es una barra que ocupa toda la fila y, debajo, Rendimiento enseña su nivel, Monitor qué pantalla usas y Modo de Windows si estás en Escritorio o Consola.
 - Puedes cambiarlos sin abrir ninguna ventana: izquierda y derecha suben y bajan el volumen, y X (□ en PlayStation, Y en Nintendo, tecla X) silencia, cambia de calidad, de pantalla o de modo. Con el ratón, arrastra la barra o pulsa el dibujo de cada tarjeta. A sigue abriendo la ventana completa.
 - Las teclas de ayuda al pie del menú se leen bien sobre la Cuadrícula.
+- El menú lateral tiene también el aspecto del Librero y de la XMB. En el Librero es un panel de nogal con marco de latón, letra de libro, placas de latón como las de los estantes y selección ámbar. En la XMB es una banda oscura de arriba abajo con su letra, líneas finas, iconos blancos y una luz que se desvanece sobre la opción elegida.
 - Si suena música, una tarjeta muestra la portada y la canción con Anterior, Pausar y Siguiente.
 - Las secciones se agrupan en Biblioteca, Interfaz y Herramientas, con datos útiles: cuántos juegos tienes, la interfaz activa y las descargas en curso. Escritorio y Salir y energía quedan fijos abajo.
 

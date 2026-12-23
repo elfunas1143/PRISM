@@ -70,10 +70,12 @@ public partial class ProfilesScreen
         var profile = menu.Profile;
         var entries = QuickPage(profile).Entries;
         var style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
-        Color ink = _menuGrid ? GridKit.Ink : style.Text;
-        Color track = _menuGrid ? new Color("dde3ee") : new Color(1, 1, 1, 0.2f);
-        Color Tone(string light, string dark) => _display.HighContrast ? Colors.White : new Color(_menuGrid ? light : dark);
-        Color volumeTint = Tone("2492cc", "5cc0f2"), mutedTint = Tone("d93c5c", "ff8198");
+        bool shelf = _menuSkin == EditSkin.Shelf, xmb = _menuSkin == EditSkin.Xmb;
+        Color ink = _menuGrid ? GridKit.Ink : shelf ? EditKit.ShelfCream : style.Text;
+        Color track = _menuGrid ? new Color("dde3ee") : shelf ? new Color(EditKit.ShelfCream, 0.16f) : new Color(1, 1, 1, 0.2f);
+        // The Grid gives each setting its colour; the Shelf is all brass and lamplight, the XMB only white.
+        Color Tone(string light, string dark) => _display.HighContrast || xmb ? Colors.White : shelf ? EditKit.ShelfAmber : new Color(_menuGrid ? light : dark);
+        Color volumeTint = Tone("2492cc", "5cc0f2"), mutedTint = shelf ? new Color("ef8b6c") : Tone("d93c5c", "ff8198");
         Color graphicsTint = Tone("3f9f3e", "7bd47a"), monitorTint = Tone("1f9e8b", "4fd1bd"), windowsTint = Tone("d98a10", "f5b84e");
         var numberFont = GridFont(700);
 
@@ -88,8 +90,8 @@ public partial class ProfilesScreen
             if (strong)
             {
                 label.AddThemeColorOverride("font_color", ink);
-                if (_menuGrid)
-                    label.AddThemeFontOverride("font", GridFont(800));
+                if (_menuSkin is { } own)
+                    label.AddThemeFontOverride("font", own switch { EditSkin.Shelf => EditKit.ShelfSerif, EditSkin.Xmb => XmbKit.Medium, _ => GridFont(800) });
             }
             else
                 label.ThemeTypeVariation = "UniversalCaption";
@@ -106,7 +108,7 @@ public partial class ProfilesScreen
             plate.AddChild(image);
             void Paint(string name, Color color)
             {
-                plate.AddThemeStyleboxOverride("panel", MusicBox(color with { A = _menuGrid ? 0.14f : 0.18f }, MenuPx(12)));
+                plate.AddThemeStyleboxOverride("panel", MusicBox(color with { A = xmb ? 0 : _menuGrid || shelf ? 0.14f : 0.18f }, MenuPx(shelf ? 7 : 12)));
                 image.Texture = UniversalIcons.Get(name, MenuPx(23));
                 image.Modulate = color;
             }
@@ -116,7 +118,8 @@ public partial class ProfilesScreen
 
         QuickGauge Gauge(QuickGauge.Form form, Color tint) => new()
         {
-            Name = "UniversalTileGauge", Kind = form, Tint = tint, Track = track, OnTint = _menuGrid ? Colors.White : new Color("10241f"),
+            Name = "UniversalTileGauge", Kind = form, Tint = tint, Track = track, OnTint = _menuGrid ? Colors.White : shelf ? EditKit.ShelfWalnut : new Color("10241f"),
+            Slim = xmb, Knob = shelf ? EditKit.ShelfCream : Colors.White,
             OnTrack = _menuGrid ? GridKit.InkSoft : Colors.White, NumberFont = numberFont, Unit = MenuPx(16),
             MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ShrinkCenter
         };
@@ -230,7 +233,7 @@ public partial class ProfilesScreen
             MenuTileContent(tile).AddChild(content);
             var top = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
             content.AddChild(top);
-            top.AddChild(Plate(icon, tint, 40).Plate);
+            top.AddChild(Plate(icon, tint, xmb ? 26 : 40).Plate);
             top.AddChild(new Control { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill });
             if (gauge is not null)
                 top.AddChild(gauge);

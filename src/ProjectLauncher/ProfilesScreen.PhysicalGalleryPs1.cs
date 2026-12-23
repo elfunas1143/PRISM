@@ -286,7 +286,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks" or "widgets")
+                if (set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -299,7 +299,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "wall" or "clocks" or "widgets" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set is "shelf" or "xmb" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -515,6 +515,15 @@ public partial class ProfilesScreen
                         await Wait(1.0);
                         UpdateMiniPlayer();
                         await Shot("xmb", 1.0);
+                        // 2026-12-23: the card of what plays in the side menu, with the look of the XMB and of the Shelf.
+                        ShowUniversalMenu(profile, null);
+                        await Shot("xmb-menu", 1.0);
+                        CloseUniversalMenu(instant: true);
+                        ShowShelf(profile);
+                        await Wait(1.0);
+                        ShowUniversalMenu(profile, null);
+                        await Shot("shelf-menu", 1.0);
+                        CloseUniversalMenu(instant: true);
                         _music.Stop();
                         GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
                         GetTree().Quit();
@@ -1397,6 +1406,38 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- 2026-12-16: «Editar interfaz» of the XMB (its band at the right) and of the Shelf (beside the room) ----
+                if (set == "menus")
+                {
+                    // 2026-12-23: the side menu with the look of the Shelf and of the XMB: the root page and a section.
+                    prefix = "menu";
+                    _systemAudio = new SmokeAudio { Master = 0.32f };
+                    void Select(string option) => _menu!.Options.Single(item => item.Name == option).GrabFocus();
+                    CloseAllWindows();
+                    ShowShelf(profile, "PlayStation 2", ids["ps2-05"]);
+                    await Wait(1.2);
+                    ShowUniversalMenu(profile, null);
+                    await Wait(0.5);
+                    Select("UniversalAudio");
+                    await Shot("shelf-volume", 0.8);
+                    OpenMenuPage("library", forward: true);
+                    await Shot("shelf-library", 0.8);
+                    CloseUniversalMenu(instant: true);
+                    _database.Xmb.SavePreferences(profile.Id, XmbPreferences.Default);
+                    ShowXmb(profile, ShelfStore.PlatformKey("PlayStation 2"), ids["ps2-05"]);
+                    await Wait(1.2);
+                    ShowUniversalMenu(profile, null);
+                    await Wait(0.5);
+                    Select("UniversalMusic");
+                    await Shot("xmb-music", 0.8);
+                    Select("UniversalGraphics");
+                    await Shot("xmb-quality", 0.8);
+                    OpenMenuPage("library", forward: true);
+                    await Shot("xmb-library", 0.8);
+                    CloseUniversalMenu(instant: true);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
                 if (set == "editpanels")
                 {
                     prefix = "edit";
