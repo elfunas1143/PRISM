@@ -72,10 +72,10 @@ public partial class ProfilesScreen
         var style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
         bool shelf = _menuSkin == EditSkin.Shelf, xmb = _menuSkin == EditSkin.Xmb;
         Color ink = _menuGrid ? GridKit.Ink : shelf ? EditKit.ShelfCream : style.Text;
-        Color track = _menuGrid ? new Color("dde3ee") : shelf ? new Color(EditKit.ShelfCream, 0.16f) : new Color(1, 1, 1, 0.2f);
+        Color track = _menuGrid ? GridKit.Groove : shelf ? new Color(EditKit.ShelfCream, 0.16f) : new Color(1, 1, 1, 0.2f);
         // The Grid gives each setting its colour; the Shelf is all brass and lamplight, the XMB only white.
-        Color Tone(string light, string dark) => _display.HighContrast || xmb ? Colors.White : shelf ? EditKit.ShelfAmber : new Color(_menuGrid ? light : dark);
-        Color volumeTint = Tone("2492cc", "5cc0f2"), mutedTint = shelf ? new Color("ef8b6c") : Tone("d93c5c", "ff8198");
+        Color Tone(string light, string dark) => _display.HighContrast || xmb ? Colors.White : shelf ? EditKit.ShelfAmber : _menuGrid ? GridKit.Tone(new Color(light)) : new Color(dark);
+        Color volumeTint = Tone("2492cc", "5cc0f2"), mutedTint = shelf ? new Color("ef8b6c") : _menuGrid ? GridKit.Danger : Tone("d93c5c", "ff8198");
         Color graphicsTint = Tone("3f9f3e", "7bd47a"), monitorTint = Tone("1f9e8b", "4fd1bd"), windowsTint = Tone("d98a10", "f5b84e");
         var numberFont = GridFont(700);
 
@@ -118,7 +118,7 @@ public partial class ProfilesScreen
 
         QuickGauge Gauge(QuickGauge.Form form, Color tint) => new()
         {
-            Name = "UniversalTileGauge", Kind = form, Tint = tint, Track = track, OnTint = _menuGrid ? Colors.White : shelf ? EditKit.ShelfWalnut : new Color("10241f"),
+            Name = "UniversalTileGauge", Kind = form, Tint = tint, Track = track, OnTint = _menuGrid ? GridKit.OnAccent : shelf ? EditKit.ShelfWalnut : new Color("10241f"),
             Slim = xmb, Knob = shelf ? EditKit.ShelfCream : Colors.White,
             OnTrack = _menuGrid ? GridKit.InkSoft : Colors.White, NumberFont = numberFont, Unit = MenuPx(16),
             MouseFilter = Control.MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ShrinkCenter

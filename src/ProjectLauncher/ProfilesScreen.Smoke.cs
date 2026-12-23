@@ -483,6 +483,7 @@ public partial class ProfilesScreen
             await CheckGridLayout();
             await CheckPagedWidgetFootprint();
             await CheckGridPanel();
+            await CheckGridColours();
             await CheckGridFolders();
             await CheckGridWidgets();
             await CheckGridIcons();
@@ -1305,6 +1306,46 @@ public partial class ProfilesScreen
             await Frame();
             Require(_database.Collections.GetGridPreferences(profile.Id).Appearance.Color == "123456", "Guardar keeps the change");
             _database.Collections.SaveGridPreferences(profile.Id, before);
+            ShowGrid(profile);
+            await Frame();
+        }
+
+        // 2026-12-23: Estilos, and the panels in the colours of the look; high contrast keeps its own.
+        async Task CheckGridColours()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var before = _database.Collections.GetGridPreferences(profile.Id);
+            var display = profile.Settings.Display;
+            foreach (bool contrast in new[] { true, false })
+            {
+                _store.UpdateSettings(profile.Id, profile.Settings with { Display = display with { HighContrast = contrast } });
+                profile = _store.GetActiveProfile()!;
+                ApplyAppearance(profile.Settings.Display);
+                ShowGrid(profile);
+                await Frame();
+                var dialog = await OpenGridPanel();
+                PanelCategory(dialog, "Themes");
+                Require(FindChildrenIn<Label>(dialog).Any(label => label.Text == T("Estilos listos", "Ready styles")) && dialog.FindChild("GridEditByHour", true, false) is null,
+                    "the category is Estilos, without the change by the hour");
+                async Task Preset(int index)
+                {
+                    FindChildrenIn<GridSwatch>(dialog).Single(swatch => swatch.Name == $"GridEditPreset{index}").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Frame();
+                    await Frame();
+                    Require(dialog.GuiGetFocusOwner()?.Name == $"GridEditPreset{index}", $"the chosen style keeps the selection ({dialog.GuiGetFocusOwner()?.Name})");
+                }
+                await Preset(2);
+                Require(GridKit.Palette.Own != contrast && (contrast || dialog.Theme.GetColor("font_color", "Label") == GridKit.Ink && GridKit.Ink == Colors.White),
+                    $"Neón dresses the panel, except with high contrast (contrast {contrast}, own {GridKit.Palette.Own}, ink {GridKit.Ink})");
+                await Preset(0);
+                Require(!GridKit.Palette.Own && (contrast || dialog.Theme.GetColor("font_color", "Label") == GridPalette.Usual.Ink), "Nube gives the usual colours back");
+                FindChildrenIn<Button>(dialog).Single(button => button.Name == "Cancel").EmitSignal(BaseButton.SignalName.Pressed);
+                await Until(() => _windowLayer.Count == 0, "Descartar closes the panel");
+            }
+            _database.Collections.SaveGridPreferences(profile.Id, before);
+            _store.UpdateSettings(profile.Id, profile.Settings with { Display = display });
+            profile = _store.GetActiveProfile()!;
+            ApplyAppearance(profile.Settings.Display);
             ShowGrid(profile);
             await Frame();
         }

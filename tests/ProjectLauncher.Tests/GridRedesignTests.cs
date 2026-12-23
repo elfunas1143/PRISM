@@ -551,7 +551,7 @@ public sealed class GridRedesignTests : IDisposable
     }
 
     [Fact]
-    public void SavedThemesSwitchByHourAndByCollection()
+    public void SavedStylesSwitchByCollectionAndIgnoreTheOldHours()
     {
         var night = GridAppearance.Default with { Color = "1e2a45", Color2 = "0c111f", Particles = true };
         var look = night.SaveTheme("Noche");
@@ -563,17 +563,17 @@ public sealed class GridRedesignTests : IDisposable
         Assert.True(used.Particles);
         Assert.Equal(2, used.Themes.Count);
 
-        var ruled = look with { DayTheme = "Día", NightTheme = "Noche" };
-        Assert.False(ruled.Effective(null, new DateTime(2026, 12, 20, 12, 0, 0)).Particles);
-        Assert.True(ruled.Effective(null, new DateTime(2026, 12, 20, 23, 0, 0)).Particles);
+        // A save from when the look could change with the hour keeps its own look all day.
+        var hours = GridAppearance.FromJson(look.ToJson().Insert(1, "\"DayTheme\":\"Noche\",\"NightTheme\":\"Noche\","));
+        Assert.Equal(look, hours);
+        Assert.False(hours.Effective(null).Particles);
 
-        var collection = ruled with { CollectionThemes = new Dictionary<string, string> { ["7"] = "Noche" } };
-        Assert.True(collection.Effective(7, new DateTime(2026, 12, 20, 12, 0, 0)).Particles);
-        Assert.False(collection.Effective(8, new DateTime(2026, 12, 20, 12, 0, 0)).Particles);
+        var collection = look with { CollectionThemes = new Dictionary<string, string> { ["7"] = "Noche" } };
+        Assert.True(collection.Effective(7).Particles);
+        Assert.False(collection.Effective(8).Particles);
 
         var removed = collection.DeleteTheme("Noche");
         Assert.Single(removed.Themes);
-        Assert.Equal("", removed.NightTheme);
         Assert.Empty(removed.CollectionThemes);
     }
 

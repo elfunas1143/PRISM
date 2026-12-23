@@ -56,9 +56,9 @@ public partial class ProfilesScreen
         button.AddThemeStyleboxOverride("hover", GridKit.Box(primary ? fill.Lightened(0.1f) : dark ? new Color(1, 1, 1, 0.16f) : Colors.White, 14, 0, null, 10, 0));
         button.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Accent, 14, 0, null, 10, 0));
         button.AddThemeStyleboxOverride("focus", GridKit.Focus(14, 10));
-        var ink = primary || dark ? Colors.White : GridKit.Ink;
+        var ink = primary ? GridKit.OnAccent : dark ? Colors.White : GridKit.Ink;
         foreach (string colour in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
-            button.AddThemeColorOverride(colour, primary || colour.Contains("pressed") ? Colors.White : ink);
+            button.AddThemeColorOverride(colour, colour.Contains("pressed") ? GridKit.OnAccent : ink);
         button.AddThemeFontOverride("font", GridFont(700));
         button.AddThemeFontSizeOverride("font_size", GridPx(18));
         return button;

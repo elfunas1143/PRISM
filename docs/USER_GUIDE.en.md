@@ -78,6 +78,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Background:** Theme (pick a swatch), Gradient (two colours) or Solid colour (one). Colours are chosen in a window with a HEX code, a picker and suggested colours. **Use an image as background:** none, your own picture (Browse…) or the selected game's; the picture is tinted with the background colours. **Dot pattern:** soft dots over the colour (not shown with a picture).
   - **Icons:** Automatic format (the game's icon; with transparency, the Grid's background shows through), Full image or Logo (the logo over a screenshot of the game); indicators and navigation sounds.
   - **Folders and collections:** how every folder opens (inside the grid, in a window or full screen), New folder and Collection.
+  - **Styles:** four ready styles (Cloud, Night, Neon and Paper) and the ones you save with a name; a collection can have its own. The panel, the widget editor and the side menu take the colours you use.
   - **Layout and widgets:** Edit layout, Add widget and Reset layout.
 - **A game's icon:** Game options › Organise › Icon in the Grid… sets its format.
 - **Edit mode.** Press **F4** in the Grid, hold Start (Tab on the keyboard), or choose Edit layout. A short press of Start or Tab opens the menu.

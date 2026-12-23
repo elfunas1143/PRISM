@@ -9,6 +9,9 @@ public sealed record GridMusicColours(Color Panel, Color Card, Color Line, Color
         if (highContrast)
             return new(Colors.Black, new Color("262626"), new Color("666666"), Colors.White, Colors.White, Colors.Yellow, Colors.Black, Colors.Transparent, Colors.White);
         Color first = new(look.Color), second = new(look.Color2), panel, card, line, ink, soft;
+        // A solid background has no second colour.
+        if (look.Background == GridBackgroundKind.Solid)
+            second = first.Darkened(0.07f);
         if (dark)
         {
             panel = first.Darkened(0.22f);
@@ -30,11 +33,11 @@ public sealed record GridMusicColours(Color Panel, Color Card, Color Line, Color
             card = plate.Lerp(panel, 0.5f);
             line = plate.Darkened(0.05f);
             // The usual pale blue keeps the launcher's ink; a theme with a colour of its own tints it.
-            ink = saturation < 0.05f ? GridKit.Ink : Color.FromHsv(hue, 0.54f, 0.24f);
-            soft = saturation < 0.05f ? GridKit.InkSoft : Color.FromHsv(hue, 0.45f, 0.4f);
+            ink = saturation < 0.05f ? GridPalette.Usual.Ink : Color.FromHsv(hue, 0.54f, 0.24f);
+            soft = saturation < 0.05f ? GridPalette.Usual.InkSoft : Color.FromHsv(hue, 0.45f, 0.4f);
         }
         bool own = look.SelectionColor.Length > 0;
-        var accent = own ? new Color(look.SelectionColor) : GridKit.Accent;
+        var accent = own ? new Color(look.SelectionColor) : GridPalette.Usual.Accent;
         for (int step = 0; step < 12 && Contrast(accent, panel) < 3; step++)
             accent = accent.Lerp(ink, 0.12f);
         var night = new Color("0c111f");

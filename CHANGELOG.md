@@ -24,14 +24,16 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Cuadrícula: Personalizar Cuadrícula
 
 - «Editar interfaz» de la Cuadrícula pasa a llamarse Personalizar Cuadrícula. La ventana ocupa el lado izquierdo de arriba abajo y la Cuadrícula se ve a la derecha, de modo que cada cambio se aprecia al momento.
-- Las diez categorías van en una columna y se recorren con LB y RB (Q y E con el teclado): Distribución, Fondo, Iconos, Selección, Barra y botones, Texto, Sonido, Carpetas, Widgets y Temas. Las opciones con pocos valores se eligen en botones uno junto a otro, y las cantidades con deslizadores.
+- Las diez categorías van en una columna y se recorren con LB y RB (Q y E con el teclado): Distribución, Fondo, Iconos, Selección, Barra y botones, Texto, Sonido, Carpetas, Widgets y Estilos. Las opciones con pocos valores se eligen en botones uno junto a otro, y las cantidades con deslizadores.
 - Fondo: desenfoque de la imagen, oscurecer o aclarar, partículas suaves y una animación lenta de los colores.
 - Iconos: redondez de las esquinas (de recto a círculo), marco blanco, de color o sin marco, el nombre del juego nunca, al seleccionar o siempre, sombra y separación entre iconos.
 - Selección: contorno luminoso, anillo, elevar o pulso, con el color habitual o uno propio, y el tamaño del juego seleccionado.
 - Barra y botones: mostrar u ocultar el perfil, la colección, el buscador, la música, los vídeos, el reloj y la canción que suena, y elegir L3, R3 o ninguno para el salto rápido.
 - Texto: tipografía redonda, clásica o condensada; logotipo o nombre del juego; qué datos se muestran (plataforma, tiempo jugado, última vez, año, género, instalado y valoración); las pestañas y la ayuda de botones.
 - Sonido: volumen de los sonidos de navegación.
-- Temas: cuatro temas listos (Nube, Noche, Neón y Papel). Puedes guardar tu personalización con un nombre, cambiar de un tema a otro, usar uno de día y otro de noche, o dar a una colección su propio tema.
+- Estilos: cuatro estilos listos (Nube, Noche, Neón y Papel). Puedes guardar tu personalización con un nombre, cambiar de un estilo a otro o dar a una colección el suyo.
+- Personalizar Cuadrícula, el editor de widgets y el menú lateral toman los colores y la letra de tu Cuadrícula, y cambian al momento cuando eliges otros. También el buscador, las opciones del juego y las demás ventanas que se abren sobre ella. Con alto contraste mantienen sus colores.
+- En el menú lateral de la Cuadrícula, un contorno marca con claridad la opción seleccionada.
 
 ### Cuadrícula: ventanas
 

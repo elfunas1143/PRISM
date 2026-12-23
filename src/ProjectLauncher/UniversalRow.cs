@@ -192,10 +192,10 @@ public sealed partial class UniversalRow : Button
         _value.AddThemeColorOverride("font_color", Disabled ? dim : text.Lerp(dim, 0.35f));
         _value.AddThemeFontSizeOverride("font_size", Math.Max(11, (int)Math.Round(size * 0.9)));
         bool tinted = GetThemeConstant("tinted_icons", "UniversalRow") == 1;
-        _icon.Modulate = Disabled ? new Color(1, 1, 1, 0.4f) : Destructive ? new Color(tinted ? "#d6303a" : "#ff8a80")
+        _icon.Modulate = Disabled ? new Color(1, 1, 1, 0.4f) : Destructive ? tinted ? GridKit.Danger : new Color("#ff8a80")
             : tinted && _picture is null ? GridKit.IconTint(_iconName) : Colors.White;
         if (tinted && Destructive)
-            _title.AddThemeColorOverride("font_color", new Color("#d6303a"));
+            _title.AddThemeColorOverride("font_color", GridKit.Danger);
         // On a light menu (the Grid's) the arrows are dark.
         _trail.Modulate = tinted ? new Color(GridKit.InkSoft, 0.8f) : new Color(1, 1, 1, 0.7f);
         // The menu of the Shelf (2026-12-23): brass icons and arrows, and the names in its serif.

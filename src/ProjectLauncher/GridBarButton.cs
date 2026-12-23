@@ -28,7 +28,7 @@ public sealed partial class GridBarButton : Button
     public Color? SelectedFill { get; set; }
     public Color? SelectedInk { get; set; }
     /// <summary>The outline while selected: outside, inside and its glow. The music panel takes them from the theme.</summary>
-    public Color RingOuter { get; init; } = GridKit.Accent;
+    public Color RingOuter { get; init; } = GridPalette.Usual.Accent;
     public Color RingInner { get; init; } = Colors.White;
     public Color Halo { get; init; } = new(0.306f, 0.769f, 0.98f, 0.38f);
 
@@ -75,7 +75,7 @@ public sealed partial class GridBarButton : Button
         label.AddThemeColorOverride("font_color", Colors.White);
         label.AddThemeStyleboxOverride("normal", new StyleBoxFlat
         {
-            BgColor = GridKit.Ink, CornerRadiusTopLeft = Px(12), CornerRadiusTopRight = Px(12), CornerRadiusBottomLeft = Px(12), CornerRadiusBottomRight = Px(12),
+            BgColor = GridPalette.Usual.Ink, CornerRadiusTopLeft = Px(12), CornerRadiusTopRight = Px(12), CornerRadiusBottomLeft = Px(12), CornerRadiusBottomRight = Px(12),
             ContentMarginLeft = Px(16), ContentMarginRight = Px(16), ContentMarginTop = Px(7), ContentMarginBottom = Px(7)
         });
         label.MouseFilter = MouseFilterEnum.Ignore;

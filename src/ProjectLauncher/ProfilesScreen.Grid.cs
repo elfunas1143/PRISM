@@ -83,8 +83,8 @@ public partial class ProfilesScreen
         var preferences = preview || profile is null
             ? new GridPreferences(GameFilter.All)
             : _database.Collections.GetGridPreferences(profile.Id);
-        // A collection's theme, or the day or night theme, replaces the look while it applies (2026-12-20).
-        var appearance = preferences.Appearance.Effective(preferences.CollectionId, DateTime.Now);
+        // A collection's own style replaces the look while it is open (2026-12-20).
+        var appearance = preferences.Appearance.Effective(preferences.CollectionId);
         _gridTypography = appearance.Typography;
         _gridJumpButton = appearance.Jump;
         bool reduce = profile?.Settings.Display.ReduceMotion ?? _display.ReduceMotion;
@@ -149,7 +149,10 @@ public partial class ProfilesScreen
         root.AddChild(backdrop);
         bool dark = backdrop.Dark || highContrast;
         if (!preview)
+        {
             _gridMusicLook = (appearance, dark, highContrast);
+            GridKit.Palette = GridPalette.From(appearance, dark, highContrast);
+        }
         if (highContrast)
             backdrop.Appearance = appearance with { Background = GridBackgroundKind.Solid, Color = "000000", Color2 = "000000", Dots = false };
         var ink = dark ? Colors.White : new Color("26304a");
@@ -239,7 +242,7 @@ public partial class ProfilesScreen
             // D: grey frames round the icons, as on the handheld consoles. The frame, corners, shadow and names follow
             // Personalizar Cuadrícula.
             var selectionColour = appearance.SelectionColor.Length > 0 ? new Color("#" + appearance.SelectionColor) : (Color?)null;
-            GridTile.FrameColour = appearance.IconFrame == GridIconFrame.Colour ? selectionColour ?? GridKit.Accent
+            GridTile.FrameColour = appearance.IconFrame == GridIconFrame.Colour ? selectionColour ?? GridPalette.Usual.Accent
                 : handheld ? new Color("c7ccd6") : Colors.White;
             GridTile.Frameless = appearance.IconFrame == GridIconFrame.None;
             GridTile.Corners = appearance.IconCorners;
@@ -263,7 +266,7 @@ public partial class ProfilesScreen
         bool onDark = dark || panelLayout || handheld;
         var clock = GridBarLabel("", GridFont(800), clockSize, chromeUnit, onDark ? Colors.White : ink);
         clock.Name = "GridClock";
-        var clockDate = GridBarLabel("", GridFont(600), dateSize, chromeUnit, panelLayout ? new Color("b8c0d8") : handheld ? new Color("c3cade") : dark ? new Color("cfd6ea") : GridKit.InkSoft);
+        var clockDate = GridBarLabel("", GridFont(600), dateSize, chromeUnit, panelLayout ? new Color("b8c0d8") : handheld ? new Color("c3cade") : dark ? new Color("cfd6ea") : GridPalette.Usual.InkSoft);
         clockDate.Name = "GridClockDate";
         clockPill.Visible = !preview && layout == GridDistribution.Presentation;
         root.AddChild(clockPill);
@@ -292,7 +295,7 @@ public partial class ProfilesScreen
                 button.Put(GridBarIcon("grid-collection", 28, chromeUnit, dark ? plate : tone));
                 var name = GridBarLabel(Shorten(scopeName, 28), GridFont(700), 19, chromeUnit);
                 button.Inked(name);
-                button.Put(GridBarLines(name, GridBarLabel(countText, GridFont(600), 14, chromeUnit, dark ? new Color("cfd6ea") : GridKit.InkSoft)));
+                button.Put(GridBarLines(name, GridBarLabel(countText, GridFont(600), 14, chromeUnit, dark ? new Color("cfd6ea") : GridPalette.Usual.InkSoft)));
             }
             else
             {
@@ -321,7 +324,7 @@ public partial class ProfilesScreen
                 GridDistribution.Full => GridIconButton(name, icon, text, GridFont(700), chromeUnit, 60, 28, 19, dark ? new Color(tone.Lightened(0.25f), 0.38f) : plate,
                     dark ? plate : tone, tone, Colors.White, tipped: true, lift: 8),
                 GridDistribution.Handheld => GridIconButton(name, icon, text, GridFont(700), chromeUnit, 76, 34, 38, Colors.White, tone, tone, Colors.White, shadow: true),
-                _ => GridIconButton(name, icon, text, GridFont(700), chromeUnit, 52, 26, 26, clear, ink, GridKit.Accent, Colors.White, named: true)
+                _ => GridIconButton(name, icon, text, GridFont(700), chromeUnit, 52, 26, 26, clear, ink, GridPalette.Usual.Accent, Colors.White, named: true)
             };
         }
         var profileButton = GridAvatarButton(avatar, profileTip, barLayout ? 60 : handheld ? 48 : 52, chromeUnit, dark);
@@ -389,7 +392,7 @@ public partial class ProfilesScreen
                 (musicButton.PadLeft, musicButton.PadRight) = (16, 20);
                 musicButton.Fill = barLayout ? dark ? new Color(tone.Lightened(0.25f), 0.38f) : plate : clear;
                 musicButton.Ink = barLayout ? dark ? plate : tone : ink;
-                musicButton.SelectedFill = barLayout ? tone : GridKit.Accent;
+                musicButton.SelectedFill = barLayout ? tone : GridPalette.Usual.Accent;
                 musicButton.SelectedInk = Colors.White;
                 musicButton.Put(GridBarIcon("grid-music", barLayout ? 28 : 26, chromeUnit), inked: true);
                 if (!barLayout)
@@ -478,7 +481,7 @@ public partial class ProfilesScreen
                     var button = new GridBarButton
                     {
                         Name = name, AccessibilityName = text, Unit = chromeUnit, Extent = 60, Radius = 18, Wide = true, PadLeft = 16, PadRight = 14, Gap = 14,
-                        Fill = active ? GridKit.Accent : clear, SelectedFill = active ? GridKit.Accent : new Color("3b4160"),
+                        Fill = active ? GridPalette.Usual.Accent : clear, SelectedFill = active ? GridPalette.Usual.Accent : new Color("3b4160"),
                         Ink = active ? Colors.White : new Color("d5dbec"), SelectedInk = Colors.White
                     };
                     button.Put(GridBarIcon(icon, 26, chromeUnit), inked: true);
@@ -612,7 +615,7 @@ public partial class ProfilesScreen
                 inside.AddChild(words);
                 stripName = new Label { Name = "GridHandheldName", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
                 stripName.AddThemeFontOverride("font", GridFont(800));
-                stripName.AddThemeColorOverride("font_color", GridKit.Ink);
+                stripName.AddThemeColorOverride("font_color", GridPalette.Usual.Ink);
                 words.AddChild(stripName);
                 stripCaption = new Label { Name = "GridHandheldCaption", MouseFilter = MouseFilterEnum.Ignore, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
                 stripCaption.AddThemeFontOverride("font", GridFont(600));
@@ -667,7 +670,7 @@ public partial class ProfilesScreen
                         int at = index;
                         bool on = index == _gridTab;
                         var tabButton = new Button { Name = $"GridTab{index}", Text = tabNames[index], FocusMode = FocusModeEnum.None, Flat = true };
-                        var line = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0), BorderColor = on ? GridKit.Accent : new Color(0, 0, 0, 0), BorderWidthBottom = (int)Mathf.Max(2, 3 * chromeUnit),
+                        var line = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0), BorderColor = on ? GridPalette.Usual.Accent : new Color(0, 0, 0, 0), BorderWidthBottom = (int)Mathf.Max(2, 3 * chromeUnit),
                             ContentMarginBottom = 4 * chromeUnit, ContentMarginTop = 2 };
                         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
                             tabButton.AddThemeStyleboxOverride(state, line);
@@ -1868,7 +1871,7 @@ public partial class ProfilesScreen
             }
             if (openFolder is not null)
                 entries.Add((T("Volver a la cuadrícula", "Back to the grid"), null, () => ShowGrid(profile!, -1, 0, selectedFolder: openFolder.Id)));
-            entries.Add((T("Personalizar Cuadrícula", "Customise Grid"), T("Distribución, fondo, iconos, selección, botones, texto y temas.", "Layout, background, icons, selection, buttons, text and themes."),
+            entries.Add((T("Personalizar Cuadrícula", "Customise Grid"), T("Distribución, fondo, iconos, selección, botones, texto y estilos.", "Layout, background, icons, selection, buttons, text and themes."),
                 () => EditInterface(opener)));
             if ((freeLayout || collectionLayout) && hasItems)
                 entries.Add((T("Editar diseño", "Edit layout"), T("Mueve juegos, carpetas y widgets.", "Move games, folders and widgets."), StartEditing));

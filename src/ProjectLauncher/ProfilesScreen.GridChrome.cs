@@ -94,8 +94,8 @@ public partial class ProfilesScreen
         button.AddThemeStyleboxOverride("focus", GridKit.Focus(radius, padX));
         foreach (string colour in new[] { "font_color", "font_hover_color", "font_focus_color" })
             button.AddThemeColorOverride(colour, ink);
-        button.AddThemeColorOverride("font_pressed_color", Colors.White);
-        button.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+        button.AddThemeColorOverride("font_pressed_color", GridKit.OnAccent);
+        button.AddThemeColorOverride("font_hover_pressed_color", GridKit.OnAccent);
         button.AddThemeColorOverride("icon_normal_color", Colors.White);
     }
 

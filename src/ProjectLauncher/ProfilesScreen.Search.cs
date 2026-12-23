@@ -49,10 +49,10 @@ public partial class ProfilesScreen
         var count = new Label { Name = "GlobalSearchCount", ThemeTypeVariation = "UniversalCaption", VerticalAlignment = VerticalAlignment.Center };
         if (gridLook)
         {
-            var box = GridKit.Box(Colors.White, 40, 1, GridKit.Line, Px(18), 4);
+            var box = GridKit.Box(GridKit.Card, 40, 1, GridKit.Line, Px(18), 4);
             field.AddThemeStyleboxOverride("normal", box);
             field.AddThemeStyleboxOverride("read_only", box);
-            var focused = GridKit.Box(Colors.White, 40, 3, GridKit.Glow, Px(18), 4);
+            var focused = GridKit.Box(GridKit.Card, 40, 3, GridKit.Glow, Px(18), 4);
             field.AddThemeStyleboxOverride("focus", focused);
             field.AddThemeFontOverride("font", GridFont(700));
             row.AddChild(count);
@@ -135,9 +135,9 @@ public partial class ProfilesScreen
                 chip.Text = counts[index] > 0 ? $"{filterNames[index]}  {counts[index]}" : filterNames[index];
                 chip.SetPressedNoSignal(on);
                 foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
-                    chip.AddThemeStyleboxOverride(state, GridKit.Box(on ? GridKit.Accent : Colors.White, 40, on ? 0 : 1, GridKit.Line, Px(14), Px(5)));
+                    chip.AddThemeStyleboxOverride(state, GridKit.Box(on ? GridKit.Accent : GridKit.Card, 40, on ? 0 : 1, GridKit.Line, Px(14), Px(5)));
                 foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
-                    chip.AddThemeColorOverride(colour, on ? Colors.White : GridKit.Ink);
+                    chip.AddThemeColorOverride(colour, on ? GridKit.OnAccent : GridKit.Ink);
             }
         }
 
@@ -286,8 +286,8 @@ public partial class ProfilesScreen
                 foreach (var (text, index) in recent.Select((text, index) => (text, index)))
                 {
                     var chip = new Button { Name = $"SearchRecent{index}", Text = "◷  " + text, FocusMode = FocusModeEnum.All };
-                    chip.AddThemeStyleboxOverride("normal", GridKit.Box(Colors.White, 40, 1, GridKit.Line, Px(14), Px(5)));
-                    chip.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), 40, 1, GridKit.Line, Px(14), Px(5)));
+                    chip.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Card, 40, 1, GridKit.Line, Px(14), Px(5)));
+                    chip.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, 40, 1, GridKit.Line, Px(14), Px(5)));
                     chip.AddThemeStyleboxOverride("focus", GridKit.Focus(40, Px(14)));
                     chip.AddThemeColorOverride("font_color", GridKit.Ink);
                     chip.AddThemeFontOverride("font", GridFont(700));
@@ -414,7 +414,7 @@ public partial class ProfilesScreen
         column.AddThemeConstantOverride("separation", px(4));
         tile.AddChild(column);
         var frame = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(side, side) };
-        var box = GridKit.Box(Colors.White, px(20), 0, null, px(4), 6);
+        var box = GridKit.Box(GridKit.Card, px(20), 0, null, px(4), 6);
         frame.AddThemeStyleboxOverride("panel", box);
         var picture = new TextureRect
         {
@@ -443,9 +443,9 @@ public partial class ProfilesScreen
             Name = name, CustomMinimumSize = new Vector2(px(300), px(64)), FocusMode = FocusModeEnum.All,
             AccessibilityName = $"{title}. {caption}", TooltipText = title
         };
-        tile.AddThemeStyleboxOverride("normal", GridKit.Box(Colors.White, px(14), 1, GridKit.Line, px(8), 2));
-        tile.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), px(14), 1, GridKit.Line, px(8), 2));
-        tile.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("eaf0fb"), px(14), 1, GridKit.Line, px(8), 2));
+        tile.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Card, px(14), 1, GridKit.Line, px(8), 2));
+        tile.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, px(14), 1, GridKit.Line, px(8), 2));
+        tile.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Pressed, px(14), 1, GridKit.Line, px(8), 2));
         tile.AddThemeStyleboxOverride("focus", GridKit.Focus(px(14), px(8)));
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

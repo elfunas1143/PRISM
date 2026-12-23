@@ -78,6 +78,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Fondo:** Tema (elige una muestra), Degradado (dos colores) o Color sólido (uno). Los colores se eligen en una ventana con código HEX, selector y colores sugeridos. **Usar imagen como fondo:** ninguna, una imagen tuya (Explorar…) o la del juego seleccionado; la imagen se tiñe con los colores del fondo. **Trama de puntos:** puntitos suaves sobre el color (no se ven con imagen).
   - **Iconos:** formato Automático (el icono del juego; si tiene transparencia, se ve el fondo de la Cuadrícula), Imagen completa o Logotipo (el logotipo sobre una captura del juego); indicadores y sonidos de navegación.
   - **Carpetas y colecciones:** cómo se abren todas las carpetas (dentro de la cuadrícula, en una ventana o a pantalla completa), Nueva carpeta y Colección.
+  - **Estilos:** cuatro estilos listos (Nube, Noche, Neón y Papel) y los que guardes con un nombre; una colección puede tener el suyo. El panel, el editor de widgets y el menú lateral toman los colores que uses.
   - **Diseño y widgets:** Editar diseño, Añadir widget y Restablecer diseño.
 - **Icono de un juego:** Opciones del juego › Ajustes del videojuego › Icono en la Cuadrícula elige su formato, y «Fondo del icono» su fondo.
 - **Modo edición.** Pulsa **F4** sobre la Cuadrícula, mantén pulsado Start (Tab en el teclado) o elige Editar diseño. Una pulsación corta de Start o Tab abre el menú.

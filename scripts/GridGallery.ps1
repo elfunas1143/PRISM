@@ -24,6 +24,7 @@ param(
     [switch]$LayoutsOnly,
     [switch]$BarsOnly,
     [switch]$MusicOnly,
+    [switch]$ColoursOnly,
     [switch]$CustomizeOnly,
     [switch]$WindowsOnly,
     [switch]$EditWindowsOnly,
@@ -98,6 +99,7 @@ try {
     if ($LayoutsOnly) { $arguments += '--grid-layouts-only' }
     if ($BarsOnly) { $arguments += '--grid-bars-only' }
     if ($MusicOnly) { $arguments += '--grid-music-only' }
+    if ($ColoursOnly) { $arguments += '--grid-colours-only' }
     if ($CustomizeOnly) { $arguments += '--grid-customize-only' }
     if ($WindowsOnly) { $arguments += '--grid-windows-only'; $arguments += '--grid-windows-more' }
     if ($EditWindowsOnly) { $arguments += '--grid-windows-only'; $arguments += '--grid-windows-edit' }

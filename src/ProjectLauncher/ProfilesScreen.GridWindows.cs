@@ -190,7 +190,7 @@ public partial class ProfilesScreen
                 holder.AddChild(GridGlyph(icon, danger ? new Color("e5484d") : GridKit.IconTint(icon), Px(30)));
                 var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
                 words.AddThemeConstantOverride("separation", 0);
-                words.AddChild(GridCardText(action.Text, Px(14), 800, danger ? new Color("d6303a") : GridKit.Ink));
+                words.AddChild(GridCardText(action.Text, Px(14), 800, danger ? GridKit.Danger : GridKit.Ink));
                 if (action.Description is { Length: > 0 } description)
                     words.AddChild(GridCardText(description, Px(12), 600, GridKit.InkSoft));
                 holder.AddChild(words);
@@ -276,11 +276,11 @@ public partial class ProfilesScreen
             for (int index = 0; index < pills.Count; index++)
             {
                 bool on = index == current;
-                var fill = on ? GridKit.Accent : new Color("eef1f7");
+                var fill = on ? GridKit.Accent : GridKit.Track;
                 foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
                     pills[index].AddThemeStyleboxOverride(state, GridKit.Box(fill, 40, 0, null, 6, 2));
                 foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
-                    pills[index].AddThemeColorOverride(colour, on ? Colors.White : GridKit.InkSoft);
+                    pills[index].AddThemeColorOverride(colour, on ? GridKit.OnAccent : GridKit.InkSoft);
             }
         }
         Light(0);
@@ -296,15 +296,17 @@ public partial class ProfilesScreen
     private static void PaintGridCard(Button button, int radius)
     {
         button.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Card, radius, 1, GridKit.Line, 8, 2));
-        button.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), radius, 1, GridKit.Line, 8, 2));
-        button.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("eaf0fb"), radius, 1, GridKit.Line, 8, 2));
-        button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("eaf0fb"), radius, 1, GridKit.Line, 8, 2));
+        button.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, radius, 1, GridKit.Line, 8, 2));
+        button.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Pressed, radius, 1, GridKit.Line, 8, 2));
+        button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Pressed, radius, 1, GridKit.Line, 8, 2));
         button.AddThemeStyleboxOverride("focus", GridKit.Focus(radius, 8));
     }
 
     /// <summary>An icon in a soft square of its colour.</summary>
     private static Control GridGlyph(string icon, Color tint, int side)
     {
+        if (tint != new Color("e5484d"))
+            tint = GridKit.Tone(tint);
         var square = new PanelContainer { CustomMinimumSize = new Vector2(side, side), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         square.AddThemeStyleboxOverride("panel", GridKit.Box(new Color(tint, 0.14f), side / 3, 0, null, 0));
         square.AddChild(new TextureRect
@@ -429,7 +431,7 @@ public partial class ProfilesScreen
 
         void Paint(string value)
         {
-            sample.AddThemeStyleboxOverride("panel", GridKit.Box(new Color("#" + value), 18, 2, Colors.White, 0, 6));
+            sample.AddThemeStyleboxOverride("panel", GridKit.Box(new Color("#" + value), 18, 2, GridKit.Raised, 0, 6));
             status.Text = "#" + value.ToUpperInvariant();
         }
 

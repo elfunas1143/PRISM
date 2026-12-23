@@ -115,7 +115,7 @@ public partial class ProfilesScreen
                     Name = "GameOptionsPlay", Text = "▶  " + (availability == GameAvailability.NotInstalled ? T("Instalar", "Install") : T("Jugar", "Play")),
                     CustomMinimumSize = new Vector2(0, Px(50)), FocusMode = FocusModeEnum.All
                 };
-                PaintGridButton(playButton, GridKit.Accent, Colors.White, 40, Px(16));
+                PaintGridButton(playButton, GridKit.Accent, GridKit.OnAccent, 40, Px(16));
                 playButton.AddThemeStyleboxOverride("focus", GridKit.Focus(40, Px(16)));
                 playButton.AddThemeFontOverride("font", GridFont(800));
                 playButton.AddThemeFontSizeOverride("font_size", Px(17));
@@ -190,9 +190,9 @@ public partial class ProfilesScreen
             var remove = Row("GameOptionsRemove", "trash", new Color("e5484d"), T("Eliminar de la biblioteca", "Remove from the library"),
                 T("No desinstala el juego", "Does not uninstall the game"), false, () => { });
             remove.Pressed += () => ConfirmRemoveGame(game, remove, () => context.ReturnToSelection()());
-            remove.AddThemeColorOverride("font_color", new Color("d6303a"));
+            remove.AddThemeColorOverride("font_color", GridKit.Danger);
             foreach (var label in remove.FindChildren("Title", "Label", true, false).OfType<Label>())
-                label.AddThemeColorOverride("font_color", new Color("d6303a"));
+                label.AddThemeColorOverride("font_color", GridKit.Danger);
             rows.Add([remove]);
         }
 
@@ -202,7 +202,7 @@ public partial class ProfilesScreen
             var top = new HBoxContainer { Name = "GameSettingsTop" };
             top.AddThemeConstantOverride("separation", Px(10));
             var back = new Button { Name = "GameSettingsBack", Text = "‹", CustomMinimumSize = new Vector2(Px(40), Px(40)), AccessibilityName = T("Volver", "Back") };
-            PaintGridButton(back, new Color("eef1f7"), GridKit.Ink, 40, 0);
+            PaintGridButton(back, GridKit.Track, GridKit.Ink, 40, 0);
             back.AddThemeStyleboxOverride("focus", GridKit.Focus(40, 0));
             back.AddThemeFontSizeOverride("font_size", Px(24));
             back.Pressed += () =>
@@ -257,7 +257,7 @@ public partial class ProfilesScreen
             var own = icons.TryGetValue(game.Id, out var chosen) ? chosen : null;
             GridIconStyle[] styles = [GridIconStyle.Auto, GridIconStyle.Image, GridIconStyle.Logo];
             var iconCard = new PanelContainer { Name = "GameSettingsIconCard" };
-            iconCard.AddThemeStyleboxOverride("panel", GridKit.Box(Colors.White, Px(14), 1, GridKit.Line, Px(12), 2));
+            iconCard.AddThemeStyleboxOverride("panel", GridKit.Box(GridKit.Card, Px(14), 1, GridKit.Line, Px(12), 2));
             var iconColumn = new VBoxContainer();
             iconColumn.AddThemeConstantOverride("separation", Px(8));
             iconCard.AddChild(iconColumn);
@@ -310,7 +310,7 @@ public partial class ProfilesScreen
         Label Chip(string name, string text, Color? colour = null)
         {
             var chip = new Label { Name = name, Text = text };
-            chip.AddThemeStyleboxOverride("normal", GridKit.Box(new Color("eef1f7"), 40, 0, null, Px(9), Px(2)));
+            chip.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Track, 40, 0, null, Px(9), Px(2)));
             chip.AddThemeFontOverride("font", GridFont(700));
             chip.AddThemeFontSizeOverride("font_size", Px(12));
             chip.AddThemeColorOverride("font_color", colour ?? GridKit.Ink);
@@ -329,6 +329,8 @@ public partial class ProfilesScreen
         // An icon in a soft tinted square.
         Control Glyph(string icon, Color tint, int side)
         {
+            if (tint != new Color("e5484d"))
+                tint = GridKit.Tone(tint);
             var square = new PanelContainer { CustomMinimumSize = new Vector2(side, side), MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             square.AddThemeStyleboxOverride("panel", GridKit.Box(new Color(tint, 0.14f), side / 3, 0, null, 0));
             square.AddChild(new TextureRect
@@ -436,10 +438,10 @@ public partial class ProfilesScreen
 
         void Paint(Button button)
         {
-            button.AddThemeStyleboxOverride("normal", GridKit.Box(Colors.White, Px(14), 1, GridKit.Line, Px(8), 2));
-            button.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), Px(14), 1, GridKit.Line, Px(8), 2));
-            button.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("eaf0fb"), Px(14), 1, GridKit.Line, Px(8), 2));
-            button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("eaf0fb"), Px(14), 1, GridKit.Line, Px(8), 2));
+            button.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Card, Px(14), 1, GridKit.Line, Px(8), 2));
+            button.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, Px(14), 1, GridKit.Line, Px(8), 2));
+            button.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Pressed, Px(14), 1, GridKit.Line, Px(8), 2));
+            button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Pressed, Px(14), 1, GridKit.Line, Px(8), 2));
             button.AddThemeStyleboxOverride("focus", GridKit.Focus(Px(14), Px(8)));
         }
     }

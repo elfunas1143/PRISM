@@ -3254,8 +3254,8 @@ public partial class ProfilesScreen
                 var card = new Button { Name = $"ShelfCollectionKind{index}", AccessibilityName = options[index].Detail, ToggleMode = true,
                     ButtonPressed = kind.Selected == index, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 92) };
                 PaintGridCard(card, 18);
-                card.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("e8f6fc"), 18, 2, GridKit.Glow, 8, 2));
-                card.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("e8f6fc"), 18, 2, GridKit.Glow, 8, 2));
+                card.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Pressed, 18, 2, GridKit.Glow, 8, 2));
+                card.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Pressed, 18, 2, GridKit.Glow, 8, 2));
                 var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, Alignment = BoxContainer.AlignmentMode.Center };
                 column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
                 column.AddThemeConstantOverride("separation", 4);

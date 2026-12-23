@@ -259,16 +259,16 @@ public partial class ProfilesScreen
                 };
                 if (!_display.HighContrast)
                 {
-                    var (first, _) = KindColours(option.Kind);
+                    var first = GridKit.Tone(KindColours(option.Kind).Item1);
                     foreach (string state in new[] { "normal", "hover", "pressed" })
-                        button.AddThemeStyleboxOverride(state, GridKit.Box(chosen ? first : state == "hover" ? new Color(1, 1, 1, 1) : new Color(1, 1, 1, 0.75f),
+                        button.AddThemeStyleboxOverride(state, GridKit.Box(chosen ? first : state == "hover" ? GridKit.Hover : new Color(GridKit.Card, 0.75f),
                             18, chosen ? 0 : 1, GridKit.Line, 10, chosen ? 5 : 0));
-                    button.AddThemeColorOverride("font_color", chosen ? Colors.White : GridKit.Ink);
-                    button.AddThemeColorOverride("font_hover_color", chosen ? Colors.White : GridKit.Ink);
-                    button.AddThemeColorOverride("font_focus_color", chosen ? Colors.White : GridKit.Ink);
-                    button.AddThemeColorOverride("icon_normal_color", chosen ? Colors.White : first);
-                    button.AddThemeColorOverride("icon_focus_color", chosen ? Colors.White : first);
-                    button.AddThemeColorOverride("icon_hover_color", chosen ? Colors.White : first);
+                    button.AddThemeColorOverride("font_color", chosen ? GridKit.OnAccent : GridKit.Ink);
+                    button.AddThemeColorOverride("font_hover_color", chosen ? GridKit.OnAccent : GridKit.Ink);
+                    button.AddThemeColorOverride("font_focus_color", chosen ? GridKit.OnAccent : GridKit.Ink);
+                    button.AddThemeColorOverride("icon_normal_color", chosen ? GridKit.OnAccent : first);
+                    button.AddThemeColorOverride("icon_focus_color", chosen ? GridKit.OnAccent : first);
+                    button.AddThemeColorOverride("icon_hover_color", chosen ? GridKit.OnAccent : first);
                 }
                 var picked = option;
                 button.Pressed += () =>
@@ -603,7 +603,7 @@ public partial class ProfilesScreen
             {
                 tile.Lines = [T("Imagen o GIF", "Image or GIF"), imagePath is null
                     ? T("Elige un archivo", "Choose a file") : T("Imagen no disponible", "Image unavailable")];
-                tile.Ink = GridKit.Ink;
+                tile.Ink = GridPalette.Usual.Ink;
             }
             sizeCaption.Text = T($"{size.Item1} × {size.Item2} casillas", $"{size.Item1} × {size.Item2} cells");
             Place();

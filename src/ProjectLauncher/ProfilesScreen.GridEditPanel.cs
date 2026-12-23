@@ -28,7 +28,7 @@ public partial class ProfilesScreen
         window.Apply.Text = T("Guardar", "Save");
         window.Cancel.Text = T("Descartar", "Discard");
         var category = start;
-        bool closing = false;
+        bool closing = false, waitingForColour = false;
 
         GridEditCategory[] categories = Enum.GetValues<GridEditCategory>();
         string Title(GridEditCategory value) => value switch
@@ -42,7 +42,7 @@ public partial class ProfilesScreen
             GridEditCategory.Sound => T("Sonido", "Sound"),
             GridEditCategory.Folders => T("Carpetas", "Folders"),
             GridEditCategory.Design => T("Widgets", "Widgets"),
-            _ => T("Temas", "Themes")
+            _ => T("Estilos", "Styles")
         };
         string Glyph(GridEditCategory value) => value switch
         {
@@ -66,8 +66,12 @@ public partial class ProfilesScreen
         window.Frame.AddChild(split);
         window.Frame.MoveChild(split, scrollAt);
         var rail = new PanelContainer { Name = "GridEditTabs", CustomMinimumSize = new Vector2(212, 0) };
-        if (!_display.HighContrast)
-            rail.AddThemeStyleboxOverride("panel", GridKit.Box(new Color("1f2434"), 20, 0, null, 8, 0));
+        void PaintRail()
+        {
+            if (!_display.HighContrast)
+                rail.AddThemeStyleboxOverride("panel", GridKit.Box(GridKit.Palette.Rail, 20, 0, null, 8, 0));
+        }
+        PaintRail();
         split.AddChild(rail);
         var railColumn = new VBoxContainer();
         railColumn.AddThemeConstantOverride("separation", 4);
@@ -81,7 +85,9 @@ public partial class ProfilesScreen
         var leftBadge = Badge("GridEditTabsPrevious");
         var rightBadge = Badge("GridEditTabsNext");
         shoulders.AddChild(leftBadge);
-        shoulders.AddChild(new Label { Text = "▲▼", Modulate = new Color(1, 1, 1, 0.6f), VerticalAlignment = VerticalAlignment.Center });
+        var arrows = new Label { Text = "▲▼", Modulate = new Color(1, 1, 1, 0.6f), VerticalAlignment = VerticalAlignment.Center };
+        arrows.AddThemeColorOverride("font_color", Colors.White);
+        shoulders.AddChild(arrows);
         shoulders.AddChild(rightBadge);
         railColumn.AddChild(shoulders);
         railColumn.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
@@ -125,9 +131,9 @@ public partial class ProfilesScreen
                 foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
                     tabs[index].AddThemeStyleboxOverride(state, GridKit.Box(on ? GridKit.Accent : new Color(1, 1, 1, state.Contains("hover") ? 0.1f : 0f), 12, 0, null, 12, on ? 6 : 4));
                 var soft = new Color(1, 1, 1, 0.78f);
-                tabs[index].AddThemeColorOverride("font_color", on ? Colors.White : soft);
-                tabs[index].AddThemeColorOverride("font_pressed_color", Colors.White);
-                tabs[index].AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+                tabs[index].AddThemeColorOverride("font_color", on ? GridKit.OnAccent : soft);
+                tabs[index].AddThemeColorOverride("font_pressed_color", GridKit.OnAccent);
+                tabs[index].AddThemeColorOverride("font_hover_pressed_color", GridKit.OnAccent);
                 tabs[index].AddThemeColorOverride("font_hover_color", Colors.White);
                 tabs[index].AddThemeFontOverride("font", GridFont(on ? 800 : 700));
             }
@@ -231,11 +237,32 @@ public partial class ProfilesScreen
             // opened from it) keeps it, and the controller with it.
             var front = _windowLayer.Active ?? dialog;
             var kept = front.GuiGetFocusOwner();
+            var (palette, typography) = (GridKit.Palette, _gridTypography);
             hooks.Reopen();
             KeepFocus(front, kept);
             Callable.From(() => KeepFocus(front, kept)).CallDeferred();
-            if (rebuild)
-                Build(focusName);
+            bool dressed = !_display.HighContrast && (palette != GridKit.Palette || typography != _gridTypography);
+            if (dressed)
+            {
+                // The panel takes the new colours and type at once, and so does the colour window in front of it.
+                foreach (var shown in new[] { dialog, front }.Distinct())
+                    shown.Theme = GridKit.WindowTheme(Theme, GridFont(600), GridFont(800));
+                PaintRail();
+                PaintTabs();
+            }
+            if (rebuild || dressed && front == dialog)
+                Build(focusName ?? kept?.Name);
+            else if (dressed && !waitingForColour && front is Popup colour)
+            {
+                // Its swatches are behind the colour window: they are drawn again when it closes.
+                waitingForColour = true;
+                colour.PopupHide += () => Callable.From(() =>
+                {
+                    waitingForColour = false;
+                    if (!closing && IsInstanceValid(dialog) && dialog.Visible)
+                        Build(dialog.GuiGetFocusOwner()?.Name);
+                }).CallDeferred();
+            }
         }
 
         void KeepFocus(Window front, Control? kept)
@@ -553,12 +580,12 @@ public partial class ProfilesScreen
                         };
                         if (!_display.HighContrast)
                         {
-                            chip.AddThemeStyleboxOverride("normal", GridKit.Box(new Color("eef1f7"), 40, 0, null, 14, 6));
-                            chip.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("e3e8f2"), 40, 0, null, 14, 6));
+                            chip.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Track, 40, 0, null, 14, 6));
+                            chip.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, 40, 0, null, 14, 6));
                             chip.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Accent, 40, 0, null, 14, 6));
                             chip.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Accent.Lightened(0.1f), 40, 0, null, 14, 6));
-                            chip.AddThemeColorOverride("font_pressed_color", Colors.White);
-                            chip.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+                            chip.AddThemeColorOverride("font_pressed_color", GridKit.OnAccent);
+                            chip.AddThemeColorOverride("font_hover_pressed_color", GridKit.OnAccent);
                         }
                         string name = chip.Name;
                         chip.Toggled += value => Appearance(look => look with { Details = value ? look.Details | flag : look.Details & ~flag });
@@ -727,7 +754,7 @@ public partial class ProfilesScreen
             };
             if (!_display.HighContrast)
             {
-                var track = GridKit.Box(new Color("dfe4ee"), 6, 0, null, 0);
+                var track = GridKit.Box(GridKit.Groove, 6, 0, null, 0);
                 track.ContentMarginTop = track.ContentMarginBottom = 3;
                 var filled = GridKit.Box(GridKit.Accent, 6, 0, null, 0);
                 filled.ContentMarginTop = filled.ContentMarginBottom = 3;
@@ -759,11 +786,11 @@ public partial class ProfilesScreen
         HSlider Slider(string name, string title, int minimum, int maximum, int step, int value, Func<int, string> show, Action<int> changed) =>
             SliderRow(Card(name + "Card"), name, title, minimum, maximum, step, value, show, changed);
 
-        // Themes: four ready looks, the saved ones, and when each is used.
+        // Styles («Temas» until 2026-12-23): four ready looks, the saved ones, and the one of a collection.
         void BuildThemes(GridAppearance a, List<IEnumerable<Control?>> rows)
         {
             var presets = Card("GridEditPresetsCard");
-            presets.AddChild(GridOptionHeading(T("Temas listos", "Ready themes"), T("Cambian el fondo, los iconos y la selección de una vez.", "They change the background, icons and selection at once.")));
+            presets.AddChild(GridOptionHeading(T("Estilos listos", "Ready styles"), T("Cambian el fondo, los iconos y la selección de una vez.", "They change the background, icons and selection at once.")));
             var grid = new GridContainer { Name = "GridEditPresets", Columns = 2 };
             grid.AddThemeConstantOverride("h_separation", 10);
             grid.AddThemeConstantOverride("v_separation", 10);
@@ -781,7 +808,7 @@ public partial class ProfilesScreen
                 swatch.Pressed += () => Appearance(current => look with
                 {
                     Distribution = current.Distribution, PresentationHeight = current.PresentationHeight, ShowCases = current.ShowCases,
-                    Themes = current.Themes, DayTheme = current.DayTheme, NightTheme = current.NightTheme, CollectionThemes = current.CollectionThemes, RecentSearches = current.RecentSearches,
+                    Themes = current.Themes, CollectionThemes = current.CollectionThemes, RecentSearches = current.RecentSearches,
                     Hidden = current.Hidden, Jump = current.Jump, Details = current.Details, FolderOpen = current.FolderOpen
                 }, name, rebuild: true);
                 var named = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -795,7 +822,7 @@ public partial class ProfilesScreen
             rows.Add(made.Skip(2));
 
             var saved = Card("GridEditSavedCard");
-            saved.AddChild(GridOptionHeading(T("Mis temas", "My themes"),
+            saved.AddChild(GridOptionHeading(T("Mis estilos", "My styles"),
                 a.Themes.Count == 0 ? T("Guarda toda la personalización con un nombre y cambia de una a otra.", "Save the whole customisation with a name and switch between them.") : null));
             foreach (var (theme, index) in a.Themes.Select((theme, index) => (theme, index)))
             {
@@ -822,39 +849,22 @@ public partial class ProfilesScreen
             var reset = new Button { Name = "GridEditResetLook", Text = T("Restablecer", "Reset") };
             reset.Pressed += () => Appearance(look => GridAppearance.Default with
             {
-                Themes = look.Themes, DayTheme = look.DayTheme, NightTheme = look.NightTheme, CollectionThemes = look.CollectionThemes, RecentSearches = look.RecentSearches
+                Themes = look.Themes, CollectionThemes = look.CollectionThemes, RecentSearches = look.RecentSearches
             }, "GridEditResetLook", rebuild: true);
             buttons.AddChild(save);
             buttons.AddChild(reset);
             saved.AddChild(buttons);
             rows.Add([save, reset]);
 
-            // When each saved theme is used.
+            // The saved style of a collection.
             string[] names = [T("Ninguno", "None"), .. a.Themes.Select(theme => theme.Name)];
             int IndexOf(string name) => Math.Max(0, Array.IndexOf(names, name));
             var rules = Card("GridEditThemeRulesCard");
-            bool byHour = a.DayTheme.Length > 0 && a.NightTheme.Length > 0;
-            rows.Add([Toggle(rules, "GridEditByHour", T("Cambiar según la hora (día / noche)", "Change with the hour (day / night)"),
-                a.Themes.Count == 0 ? T("Guarda antes un tema.", "Save a theme first.") : T("De 7:00 a 20:00 se usa el de día.", "The day theme from 7:00 to 20:00."), byHour, on =>
-                {
-                    string first = a.Themes.FirstOrDefault()?.Name ?? "";
-                    Appearance(look => look with { DayTheme = on ? first : "", NightTheme = on ? a.Themes.LastOrDefault()?.Name ?? "" : "" },
-                        "GridEditByHour", rebuild: true);
-                })]);
-            if (rules.FindChild("GridEditByHour", true, false) is CheckButton hourToggle)
-                hourToggle.Disabled = a.Themes.Count == 0;
-            if (byHour)
-            {
-                rows.Add([StepperRow(rules, "GridEditDayTheme", T("De día", "By day"), null, names[1..], IndexOf(a.DayTheme) - 1,
-                    index => Appearance(look => look with { DayTheme = names[index + 1] }))]);
-                rows.Add([StepperRow(rules, "GridEditNightTheme", T("De noche", "By night"), null, names[1..], IndexOf(a.NightTheme) - 1,
-                    index => Appearance(look => look with { NightTheme = names[index + 1] }))]);
-            }
             if (draft.CollectionId is long collectionId)
             {
                 string key = collectionId.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 string current = a.CollectionThemes.TryGetValue(key, out var chosenTheme) ? chosenTheme : "";
-                rows.Add([StepperRow(rules, "GridEditCollectionTheme", T("Tema de esta colección", "This collection's theme"), hooks.CollectionName(), names,
+                rows.Add([StepperRow(rules, "GridEditCollectionTheme", T("Estilo de esta colección", "This collection's style"), hooks.CollectionName(), names,
                     IndexOf(current), index => Appearance(look =>
                     {
                         var map = look.CollectionThemes.ToDictionary(pair => pair.Key, pair => pair.Value);
@@ -866,7 +876,7 @@ public partial class ProfilesScreen
                     }))]);
             }
             else
-                rules.AddChild(new Label { Text = T("Elige una colección en Carpetas para darle un tema propio.", "Choose a collection in Folders to give it its own theme."),
+                rules.AddChild(new Label { Text = T("Elige una colección en Carpetas para darle un estilo propio.", "Choose a collection in Folders to give it its own style."),
                     ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart });
         }
 
@@ -888,10 +898,10 @@ public partial class ProfilesScreen
 
         void AskThemeName(Control from)
         {
-            var ask = CreateGridWindow("GridEditThemeName", T("Guardar tema", "Save theme"), from);
+            var ask = CreateGridWindow("GridEditThemeName", T("Guardar estilo", "Save style"), from);
             ask.Apply.Text = T("Guardar", "Save");
             var field = new LineEdit { Name = "GridEditThemeNameField", MaxLength = 40, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                PlaceholderText = T("Nombre del tema", "Theme name"), Text = T("Tema ", "Theme ") + (draft.Appearance.Themes.Count + 1) };
+                PlaceholderText = T("Nombre del estilo", "Style name"), Text = T("Estilo ", "Style ") + (draft.Appearance.Themes.Count + 1) };
             ask.Body.AddChild(field);
             ask.Apply.Pressed += () =>
             {

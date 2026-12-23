@@ -7,12 +7,25 @@ using ProjectLauncher.Core;
 /// </summary>
 public static class GridKit
 {
-    public static readonly Color Ink = new("26304a");
-    public static readonly Color InkSoft = new("5d6782");
-    public static readonly Color Accent = new("5b6cf0");
-    public static readonly Color Glow = new("38c8f0");
-    public static readonly Color Card = new("ffffff");
-    public static readonly Color Line = new("dfe6f1");
+    /// <summary>The colours in use: those of the Grid on screen (2026-12-23), so its windows and the side menu follow the user's look.</summary>
+    public static GridPalette Palette { get; set; } = GridPalette.Usual;
+
+    public static Color Ink => Palette.Ink;
+    public static Color InkSoft => Palette.InkSoft;
+    public static Color Accent => Palette.Accent;
+    public static Color OnAccent => Palette.OnAccent;
+    public static Color Glow => Palette.Glow;
+    public static Color Card => Palette.Card;
+    public static Color Line => Palette.Line;
+    public static Color Hover => Palette.Hover;
+    public static Color Pressed => Palette.Pressed;
+    public static Color Track => Palette.Track;
+    public static Color Groove => Palette.Groove;
+    public static Color Raised => Palette.Raised;
+    public static Color Danger => Palette.Danger;
+
+    /// <summary>The colour of an icon or a drawing: its own in the usual look, the accent in a look with colours of its own.</summary>
+    public static Color Tone(Color usual) => Palette.Own ? Accent : usual;
 
     public static StyleBoxFlat Box(Color fill, int radius, int border = 0, Color? borderColor = null, int margin = 10, int shadow = 0)
     {
@@ -59,15 +72,15 @@ public static class GridKit
         theme.SetColor("font_color", "Label", Ink);
         theme.SetStylebox("panel", "PopupPanel", new StyleBoxEmpty());
         LauncherStyles.ReadableTooltips(theme);
-        var panel = Box(new Color(0.972f, 0.98f, 0.995f, 0.97f), 30, 2, new Color(1, 1, 1, 0.9f), 0);
+        var panel = Box(Palette.Panel, 30, 2, Palette.Edge, 0);
         theme.SetStylebox("panel", "UniversalPanel", panel);
         foreach (string type in new[] { "Button", "OptionButton", "CheckBox", "CheckButton", "MenuButton" })
         {
             theme.SetStylebox("normal", type, Box(Card, 22, 1, Line, unit + 2, 4));
-            theme.SetStylebox("hover", type, Box(new Color("f1f6fd"), 22, 1, new Color("cfd9ea"), unit + 2, 4));
-            theme.SetStylebox("pressed", type, Box(new Color("e2f5fc"), 22, 1, Glow, unit + 2, 2));
-            theme.SetStylebox("hover_pressed", type, Box(new Color("d8f1fb"), 22, 1, Glow, unit + 2, 2));
-            theme.SetStylebox("disabled", type, Box(new Color(1, 1, 1, 0.45f), 22, 1, Line, unit + 2));
+            theme.SetStylebox("hover", type, Box(Hover, 22, 1, Line, unit + 2, 4));
+            theme.SetStylebox("pressed", type, Box(Pressed, 22, 1, Glow, unit + 2, 2));
+            theme.SetStylebox("hover_pressed", type, Box(Pressed, 22, 1, Glow, unit + 2, 2));
+            theme.SetStylebox("disabled", type, Box(new Color(Card, 0.45f), 22, 1, Line, unit + 2));
             theme.SetStylebox("focus", type, Focus(22, unit + 2));
             foreach (string colour in new[] { "font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
                 theme.SetColor(colour, type, Ink);
@@ -76,18 +89,18 @@ public static class GridKit
         }
         theme.SetStylebox("normal", "LineEdit", Box(Card, 14, 1, Line, unit + 2));
         theme.SetStylebox("focus", "LineEdit", Focus(14, unit + 2));
-        theme.SetStylebox("read_only", "LineEdit", Box(new Color(1, 1, 1, 0.6f), 14, 1, Line, unit + 2));
+        theme.SetStylebox("read_only", "LineEdit", Box(new Color(Card, 0.6f), 14, 1, Line, unit + 2));
         theme.SetColor("font_color", "LineEdit", Ink);
         theme.SetColor("font_placeholder_color", "LineEdit", new Color(InkSoft, 0.7f));
         theme.SetColor("caret_color", "LineEdit", Accent);
         theme.SetStylebox("panel", "PopupMenu", Box(Card, 16, 1, Line, unit + 2));
         theme.SetColor("font_color", "PopupMenu", Ink);
         theme.SetColor("font_hover_color", "PopupMenu", Ink);
-        theme.SetStylebox("hover", "PopupMenu", Box(new Color("e2f5fc"), 10, 0, null, unit));
+        theme.SetStylebox("hover", "PopupMenu", Box(Pressed, 10, 0, null, unit));
         theme.SetStylebox("panel", "ItemList", Box(Card, 16, 1, Line, unit));
         theme.SetStylebox("focus", "ItemList", Focus(16, unit));
-        theme.SetStylebox("selected", "ItemList", Box(new Color("e2f5fc"), 10, 0, null, unit));
-        theme.SetStylebox("selected_focus", "ItemList", Box(new Color("d0effb"), 10, 0, null, unit));
+        theme.SetStylebox("selected", "ItemList", Box(Pressed, 10, 0, null, unit));
+        theme.SetStylebox("selected_focus", "ItemList", Box(Pressed, 10, 0, null, unit));
         theme.SetStylebox("cursor", "ItemList", Box(Colors.Transparent, 10, 2, Glow, unit));
         theme.SetStylebox("cursor_unfocused", "ItemList", new StyleBoxEmpty());
         theme.SetColor("font_color", "ItemList", Ink);
@@ -110,7 +123,7 @@ public static class GridKit
         theme.SetTypeVariation("UniversalRow", "Button");
         theme.SetTypeVariation("UniversalSide", "Panel");
         theme.SetTypeVariation("SelectionIndicator", "Panel");
-        var side = Box(new Color(0.965f, 0.975f, 0.995f, 0.97f), 30, 2, new Color(1, 1, 1, 0.95f), 0);
+        var side = Box(Palette.Side, 30, 2, Palette.Edge, 0);
         side.ShadowColor = new Color(0.1f, 0.16f, 0.3f, 0.28f);
         side.ShadowSize = 28;
         theme.SetStylebox("panel", "UniversalSide", side);
@@ -119,11 +132,12 @@ public static class GridKit
         glow.ShadowSize = 10;
         theme.SetStylebox("panel", "SelectionIndicator", glow);
         theme.SetStylebox("normal", "UniversalRow", Box(Card, 16, 1, Line, 0, 2));
-        theme.SetStylebox("hover", "UniversalRow", Box(new Color("f4f8fe"), 16, 1, Line, 0, 2));
-        theme.SetStylebox("pressed", "UniversalRow", Box(new Color("e8f6fc"), 16, 1, Glow, 0, 2));
-        theme.SetStylebox("hover_pressed", "UniversalRow", Box(new Color("e8f6fc"), 16, 1, Glow, 0, 2));
-        theme.SetStylebox("disabled", "UniversalRow", Box(new Color(1, 1, 1, 0.5f), 16, 1, Line, 0, 2));
-        theme.SetStylebox("focus", "UniversalRow", new StyleBoxEmpty());
+        theme.SetStylebox("hover", "UniversalRow", Box(Hover, 16, 1, Line, 0, 2));
+        theme.SetStylebox("pressed", "UniversalRow", Box(Pressed, 16, 1, Glow, 0, 2));
+        theme.SetStylebox("hover_pressed", "UniversalRow", Box(Pressed, 16, 1, Glow, 0, 2));
+        theme.SetStylebox("disabled", "UniversalRow", Box(new Color(Card, 0.5f), 16, 1, Line, 0, 2));
+        // The gliding selection passes behind the cards, so the selected one draws its own outline too (2026-12-23).
+        theme.SetStylebox("focus", "UniversalRow", Box(Colors.Transparent, 16, 3, Glow, 0));
         theme.SetColor("font_color", "UniversalRow", Ink);
         theme.SetColor("font_disabled_color", "UniversalRow", InkSoft);
         theme.SetFont("font", "UniversalRow", bold);
@@ -137,6 +151,8 @@ public static class GridKit
     /// <summary>The colour of an icon in the Grid's menus: always the same for the same icon.</summary>
     public static Color IconTint(string icon)
     {
+        if (Palette.Own)
+            return Accent;
         Color[] palette = [new("4f7cf0"), new("2bb5a0"), new("f0a028"), new("8f6bf0"), new("ef5d7a"), new("38a8e0"), new("5bbf5a"), new("e0703a")];
         int hash = 17;
         foreach (char letter in icon)
@@ -148,7 +164,7 @@ public static class GridKit
     public static PanelContainer CardBox(string name)
     {
         var card = new PanelContainer { Name = name, MouseFilter = Control.MouseFilterEnum.Pass };
-        card.AddThemeStyleboxOverride("panel", Box(new Color(1, 1, 1, 0.78f), 22, 1, new Color(1, 1, 1, 0.95f), 12, 6));
+        card.AddThemeStyleboxOverride("panel", Box(new Color(Card, 0.78f), 22, 1, Palette.Edge, 12, 6));
         return card;
     }
 
@@ -284,7 +300,7 @@ public partial class GridStepper : Button
         if (_values.Count == 0)
             return;
         var area = new Rect2(Vector2.Zero, Size);
-        var track = new StyleBoxFlat { BgColor = new Color("eef1f7"), AntiAliasing = true };
+        var track = new StyleBoxFlat { BgColor = GridKit.Track, AntiAliasing = true };
         track.SetCornerRadiusAll((int)(Size.Y / 2.6f));
         DrawStyleBox(track, area);
         var font = GetThemeFont("font");
@@ -296,7 +312,7 @@ public partial class GridStepper : Button
             bool chosen = index == _index;
             if (chosen)
             {
-                var raised = new StyleBoxFlat { BgColor = Colors.White, ShadowColor = new Color(0.1f, 0.14f, 0.3f, 0.16f), ShadowSize = 4, AntiAliasing = true };
+                var raised = new StyleBoxFlat { BgColor = GridKit.Raised, ShadowColor = new Color(0.1f, 0.14f, 0.3f, 0.16f), ShadowSize = 4, AntiAliasing = true };
                 raised.SetCornerRadiusAll((int)(cell.Size.Y / 2.6f));
                 DrawStyleBox(raised, cell);
             }
@@ -343,7 +359,7 @@ public partial class GridPreviewCard : Button
         CustomMinimumSize = new Vector2(150, 150);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
-            AddThemeStyleboxOverride(state, GridKit.Box(state.Contains("hover") ? new Color("f4f8fe") : GridKit.Card, 22, 1, GridKit.Line, 10, 4));
+            AddThemeStyleboxOverride(state, GridKit.Box(state.Contains("hover") ? GridKit.Hover : GridKit.Card, 22, 1, GridKit.Line, 10, 4));
         var focus = GridKit.Focus(22);
         AddThemeStyleboxOverride("focus", focus);
         Resized += QueueRedraw;
@@ -358,10 +374,12 @@ public partial class GridPreviewCard : Button
         DrawString(_font, new Vector2(Mathf.Max(8, (Size.X - textWidth) / 2), Size.Y - caption * 0.42f), _caption, HorizontalAlignment.Left,
             Size.X - 16, fontSize, _chosen ? GridKit.Accent : GridKit.Ink);
         var area = new Rect2(14, 14, Size.X - 28, Mathf.Max(20, Size.Y - caption - 18));
-        var screen = GridKit.Box(new Color("eef3fb"), 12, 1, GridKit.Line, 0);
+        var screen = GridKit.Box(GridKit.Palette.Own ? GridKit.Track : new Color("eef3fb"), 12, 1, GridKit.Line, 0);
         DrawStyleBox(screen, area);
-        var tile = new Color("9fb2d6");
-        var soft = new Color("c9d6ee");
+        // The drawings keep their pale blues in the usual look and mix the theme's own colours in the others.
+        static Color Mix(string usual, float faint) => GridKit.Palette.Own ? GridKit.InkSoft.Lerp(GridKit.Track, faint) : new Color(usual);
+        var tile = Mix("9fb2d6", 0.45f);
+        var soft = Mix("c9d6ee", 0.7f);
         var accent = new Color(GridKit.Glow, 0.9f);
         float pad = area.Size.X * 0.07f;
         var inner = area.Grow(-pad);
@@ -385,7 +403,7 @@ public partial class GridPreviewCard : Button
             case Picture.Presentation:
             {
                 var hero = new Rect2(inner.Position, new Vector2(inner.Size.X, inner.Size.Y * 0.46f));
-                DrawStyleBox(GridKit.Box(new Color("b7c6e4"), 8, 0, null, 0), hero);
+                DrawStyleBox(GridKit.Box(Mix("b7c6e4", 0.62f), 8, 0, null, 0), hero);
                 DrawRect(new Rect2(hero.Position + new Vector2(hero.Size.X * 0.08f, hero.Size.Y * 0.3f), new Vector2(hero.Size.X * 0.36f, hero.Size.Y * 0.18f)), GridKit.Ink);
                 DrawRect(new Rect2(hero.Position + new Vector2(hero.Size.X * 0.08f, hero.Size.Y * 0.58f), new Vector2(hero.Size.X * 0.24f, hero.Size.Y * 0.1f)), new Color(GridKit.Ink, 0.4f));
                 Tiles(new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.56f), new Vector2(inner.Size.X, inner.Size.Y * 0.44f)), 5, 1, tile, 0);
@@ -394,18 +412,18 @@ public partial class GridPreviewCard : Button
             case Picture.Full:
             {
                 var pill = new Rect2(inner.Position + new Vector2(inner.Size.X * 0.3f, 0), new Vector2(inner.Size.X * 0.4f, inner.Size.Y * 0.1f));
-                DrawStyleBox(GridKit.Box(Colors.White, 20, 1, GridKit.Line, 0), pill);
+                DrawStyleBox(GridKit.Box(GridKit.Raised, 20, 1, GridKit.Line, 0), pill);
                 Tiles(new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.18f), new Vector2(inner.Size.X, inner.Size.Y * 0.82f)), 5, 3, tile, 0);
                 break;
             }
             case Picture.Panel:
             {
                 var rail = new Rect2(inner.Position, new Vector2(inner.Size.X * 0.12f, inner.Size.Y));
-                DrawStyleBox(GridKit.Box(Colors.White, 8, 1, GridKit.Line, 0), rail);
+                DrawStyleBox(GridKit.Box(GridKit.Raised, 8, 1, GridKit.Line, 0), rail);
                 for (int dot = 0; dot < 4; dot++)
                     DrawCircle(rail.Position + new Vector2(rail.Size.X / 2, rail.Size.Y * (0.18f + dot * 0.2f)), rail.Size.X * 0.22f, soft);
                 var feature = new Rect2(inner.Position + new Vector2(inner.Size.X * 0.17f, 0), new Vector2(inner.Size.X * 0.83f, inner.Size.Y * 0.42f));
-                DrawStyleBox(GridKit.Box(new Color("b7c6e4"), 8, 0, null, 0), feature);
+                DrawStyleBox(GridKit.Box(Mix("b7c6e4", 0.62f), 8, 0, null, 0), feature);
                 DrawRect(new Rect2(feature.Position + feature.Size * new Vector2(0.06f, 0.55f), feature.Size * new Vector2(0.3f, 0.14f)), GridKit.Ink);
                 Tiles(new Rect2(inner.Position + new Vector2(inner.Size.X * 0.17f, inner.Size.Y * 0.52f), new Vector2(inner.Size.X * 0.83f, inner.Size.Y * 0.48f)), 5, 2, tile, 0);
                 break;
@@ -414,11 +432,11 @@ public partial class GridPreviewCard : Button
             {
                 DrawRect(new Rect2(inner.Position, new Vector2(inner.Size.X, inner.Size.Y * 0.08f)), GridKit.Ink);
                 var top = new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.12f), new Vector2(inner.Size.X, inner.Size.Y * 0.36f));
-                DrawStyleBox(GridKit.Box(new Color("b7c6e4"), 6, 0, null, 0), top);
-                DrawRect(new Rect2(top.Position + new Vector2(0, top.Size.Y * 0.7f), new Vector2(top.Size.X, top.Size.Y * 0.3f)), Colors.White);
+                DrawStyleBox(GridKit.Box(Mix("b7c6e4", 0.62f), 6, 0, null, 0), top);
+                DrawRect(new Rect2(top.Position + new Vector2(0, top.Size.Y * 0.7f), new Vector2(top.Size.X, top.Size.Y * 0.3f)), GridKit.Raised);
                 for (int dot = 0; dot < 6; dot++)
                     DrawCircle(inner.Position + new Vector2(inner.Size.X * (0.14f + dot * 0.144f), inner.Size.Y * 0.57f), inner.Size.Y * 0.045f, accent);
-                Tiles(new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.67f), new Vector2(inner.Size.X, inner.Size.Y * 0.33f)), 7, 2, new Color("aab4c4"), 0);
+                Tiles(new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.67f), new Vector2(inner.Size.X, inner.Size.Y * 0.33f)), 7, 2, Mix("aab4c4", 0.45f), 0);
                 break;
             }
             case Picture.FolderInline:
@@ -426,7 +444,7 @@ public partial class GridPreviewCard : Button
                 var top = new Rect2(inner.Position, new Vector2(inner.Size.X, inner.Size.Y * 0.3f));
                 Tiles(top, 4, 1, tile, 1);
                 var band = new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.36f), new Vector2(inner.Size.X, inner.Size.Y * 0.34f));
-                DrawStyleBox(GridKit.Box(new Color("dbe4f3"), 10, 0, null, 0), band);
+                DrawStyleBox(GridKit.Box(Mix("dbe4f3", 0.82f), 10, 0, null, 0), band);
                 Tiles(band.Grow(-band.Size.Y * 0.15f), 5, 1, soft);
                 Tiles(new Rect2(inner.Position + new Vector2(0, inner.Size.Y * 0.76f), new Vector2(inner.Size.X, inner.Size.Y * 0.24f)), 4, 1, tile);
                 break;
@@ -435,7 +453,7 @@ public partial class GridPreviewCard : Button
             {
                 Tiles(inner, 4, 3, new Color(tile, 0.45f));
                 var window = new Rect2(inner.Position + inner.Size * new Vector2(0.18f, 0.16f), inner.Size * new Vector2(0.64f, 0.68f));
-                DrawStyleBox(GridKit.Box(Colors.White, 12, 1, GridKit.Line, 0, 6), window);
+                DrawStyleBox(GridKit.Box(GridKit.Raised, 12, 1, GridKit.Line, 0, 6), window);
                 Tiles(window.Grow(-window.Size.X * 0.1f), 3, 2, tile, 0);
                 break;
             }
@@ -444,7 +462,7 @@ public partial class GridPreviewCard : Button
                 // One icon in the middle, marked as the selection style marks it.
                 float side = Mathf.Min(inner.Size.X, inner.Size.Y) * 0.62f;
                 var icon = new Rect2(inner.GetCenter() - new Vector2(side, side) / 2, new Vector2(side, side));
-                var teal = new Color("2bb5c8");
+                var teal = GridKit.Tone(new Color("2bb5c8"));
                 if (_picture == Picture.Glow)
                     for (int ring = 4; ring >= 1; ring--)
                         DrawStyleBox(GridKit.Box(Colors.Transparent, (int)(side * 0.24f) + ring * 3, 3, new Color(GridKit.Glow, 0.18f * (5 - ring) / 4), 0), icon.Grow(ring * 3.5f));
@@ -468,7 +486,7 @@ public partial class GridPreviewCard : Button
             }
             case Picture.FolderFullScreen:
             {
-                DrawStyleBox(GridKit.Box(Colors.White, 10, 1, GridKit.Line, 0), inner);
+                DrawStyleBox(GridKit.Box(GridKit.Raised, 10, 1, GridKit.Line, 0), inner);
                 var name = new Rect2(inner.Position + new Vector2(inner.Size.X * 0.08f, inner.Size.Y * 0.08f), new Vector2(inner.Size.X * 0.34f, inner.Size.Y * 0.1f));
                 DrawRect(name, GridKit.Ink);
                 Tiles(new Rect2(inner.Position + new Vector2(inner.Size.X * 0.06f, inner.Size.Y * 0.28f), new Vector2(inner.Size.X * 0.88f, inner.Size.Y * 0.66f)), 4, 2, tile, 0);
@@ -482,7 +500,7 @@ public partial class GridPreviewCard : Button
             // A small check in the corner.
             var centre = new Vector2(Size.X - 22, 22);
             DrawCircle(centre, 12, GridKit.Accent);
-            DrawPolyline([centre + new Vector2(-6, 0), centre + new Vector2(-1.5f, 4.5f), centre + new Vector2(6, -4)], Colors.White, 2.5f, true);
+            DrawPolyline([centre + new Vector2(-6, 0), centre + new Vector2(-1.5f, 4.5f), centre + new Vector2(6, -4)], GridKit.OnAccent, 2.5f, true);
         }
     }
 }
@@ -539,7 +557,7 @@ public partial class GridSwatch : Button
             DrawStyleBox(GridKit.Box(Colors.Transparent, 18, 3, GridKit.Accent, 0), new Rect2(Vector2.Zero, Size).Grow(-1));
             var centre = area.GetCenter();
             DrawCircle(centre, 11, GridKit.Accent);
-            DrawPolyline([centre + new Vector2(-5.5f, 0), centre + new Vector2(-1.5f, 4), centre + new Vector2(5.5f, -4)], Colors.White, 2.5f, true);
+            DrawPolyline([centre + new Vector2(-5.5f, 0), centre + new Vector2(-1.5f, 4), centre + new Vector2(5.5f, -4)], GridKit.OnAccent, 2.5f, true);
         }
     }
 }
@@ -572,7 +590,7 @@ public partial class GridChoiceRow : Button
     public override void _Draw()
     {
         float height = Size.Y;
-        var ink = Chosen ? Colors.White : GridKit.Ink;
+        var ink = Chosen ? GridKit.OnAccent : GridKit.Ink;
         float left = 18;
         if (Thumbnail is { } thumbnail)
         {
@@ -583,11 +601,11 @@ public partial class GridChoiceRow : Button
             left = 68;
         }
         DrawString(_bold, new Vector2(left, height * 0.45f), _title, HorizontalAlignment.Left, Size.X - left - 62, 20, ink);
-        DrawString(_regular, new Vector2(left, height * 0.78f), _detail, HorizontalAlignment.Left, Size.X - left - 62, 15, Chosen ? new Color(1, 1, 1, 0.82f) : GridKit.InkSoft);
+        DrawString(_regular, new Vector2(left, height * 0.78f), _detail, HorizontalAlignment.Left, Size.X - left - 62, 15, Chosen ? new Color(GridKit.OnAccent, 0.82f) : GridKit.InkSoft);
         if (Chosen)
         {
             var centre = new Vector2(Size.X - 34, height / 2);
-            DrawCircle(centre, 13, Colors.White);
+            DrawCircle(centre, 13, GridKit.OnAccent);
             DrawPolyline([centre + new Vector2(-6, 0), centre + new Vector2(-1.5f, 5), centre + new Vector2(6.5f, -5)], GridKit.Accent, 3, true);
         }
     }

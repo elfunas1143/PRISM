@@ -147,9 +147,6 @@ public sealed record GridAppearance
     /// <summary>Volume of the navigation sounds, 0 to 100.</summary>
     public int SoundVolume { get; init; } = 100;
     public IReadOnlyList<GridSavedTheme> Themes { get; init; } = [];
-    /// <summary>Saved themes used by day (07:00 to 19:59) and by night; empty when the look does not change with the hour.</summary>
-    public string DayTheme { get; init; } = "";
-    public string NightTheme { get; init; } = "";
     /// <summary>A saved theme per collection (the collection's id as text).</summary>
     public IReadOnlyDictionary<string, string> CollectionThemes { get; init; } = new Dictionary<string, string>();
     /// <summary>The last searches made over the Grid, newest first (the search shows them before typing).</summary>
@@ -161,22 +158,21 @@ public sealed record GridAppearance
     /// <summary>The look without the saved themes and their rules, as a theme stores it.</summary>
     public GridAppearance Look() => this with
     {
-        Themes = [], DayTheme = "", NightTheme = "", CollectionThemes = new Dictionary<string, string>(), RecentSearches = []
+        Themes = [], CollectionThemes = new Dictionary<string, string>(), RecentSearches = []
     };
 
     /// <summary>
-    /// The look in use now: a collection's theme first, then the day or night theme, otherwise this one. The saved
-    /// themes and rules stay as they are.
+    /// The look in use: a collection's own style, otherwise this one. The saved ones stay as they are. The change with
+    /// the hour was removed on 2026-12-23; what older saves say about it is ignored.
     /// </summary>
-    public GridAppearance Effective(long? collectionId, DateTime now)
+    public GridAppearance Effective(long? collectionId)
     {
-        string? name = collectionId is { } id && CollectionThemes.TryGetValue(id.ToString(CultureInfo.InvariantCulture), out var chosen) ? chosen
-            : DayTheme.Length > 0 && NightTheme.Length > 0 ? now.Hour is >= 7 and < 20 ? DayTheme : NightTheme : null;
+        string? name = collectionId is { } id && CollectionThemes.TryGetValue(id.ToString(CultureInfo.InvariantCulture), out var chosen) ? chosen : null;
         var theme = name is null ? null : Themes.FirstOrDefault(item => item.Name == name);
         if (theme is null)
             return this;
         var look = FromJson(theme.Look);
-        return look with { Themes = Themes, DayTheme = DayTheme, NightTheme = NightTheme, CollectionThemes = CollectionThemes, RecentSearches = RecentSearches };
+        return look with { Themes = Themes, CollectionThemes = CollectionThemes, RecentSearches = RecentSearches };
     }
 
     /// <summary>Saves the current look under <paramref name="name"/>, replacing a theme of the same name.</summary>
@@ -196,7 +192,7 @@ public sealed record GridAppearance
         var theme = Themes.FirstOrDefault(item => item.Name == name);
         return theme is null ? this : FromJson(theme.Look) with
         {
-            Themes = Themes, DayTheme = DayTheme, NightTheme = NightTheme, CollectionThemes = CollectionThemes, RecentSearches = RecentSearches
+            Themes = Themes, CollectionThemes = CollectionThemes, RecentSearches = RecentSearches
         };
     }
 
@@ -206,8 +202,6 @@ public sealed record GridAppearance
         return this with
         {
             Themes = themes,
-            DayTheme = DayTheme == name ? "" : DayTheme,
-            NightTheme = NightTheme == name ? "" : NightTheme,
             CollectionThemes = CollectionThemes.Where(pair => pair.Value != name).ToDictionary(pair => pair.Key, pair => pair.Value)
         };
     }
@@ -262,8 +256,6 @@ public sealed record GridAppearance
             Details = Details & GridDetails.Default | Details & (GridDetails.Installed | GridDetails.Rating),
             SoundVolume = Math.Clamp(SoundVolume, 0, 100),
             Themes = (Themes ?? []).Where(theme => theme is { Name.Length: > 0 and <= 40, Look.Length: > 0 }).Take(24).ToList(),
-            DayTheme = DayTheme ?? "",
-            NightTheme = NightTheme ?? "",
             CollectionThemes = CollectionThemes ?? new Dictionary<string, string>(),
             RecentSearches = (RecentSearches ?? []).Where(text => text is { Length: > 0 and <= 160 }).Take(6).ToList()
         };
@@ -339,7 +331,7 @@ public static class GridColors
         && !name.Contains("..", StringComparison.Ordinal) && GridMedia.Extensions.Contains(Path.GetExtension(name).ToLowerInvariant());
 }
 
-/// <summary>Four ready looks of Personalizar Cuadrícula › Temas (2026-12-20): background, icons and selection together.</summary>
+/// <summary>Four ready looks of Personalizar Cuadrícula › Estilos (2026-12-20): background, icons and selection together.</summary>
 public static class GridLooks
 {
     public static readonly (string Spanish, string English, GridAppearance Look)[] Presets =

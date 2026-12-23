@@ -410,6 +410,44 @@ public partial class ProfilesScreen
                 return;
             }
 
+            if (OS.GetCmdlineUserArgs().Contains("--grid-colours-only"))
+            {
+                // The panels in the colours of the user's look (2026-12-23): Personalizar, the widget editor and the side menu.
+                void Dress(string preset)
+                {
+                    Look(_ => GridLooks.Presets.First(item => item.Spanish == preset).Look with { Distribution = GridDistribution.Presentation }, GridTileSize.Medium, GridNavigation.Pages);
+                    Show("Hollow Knight");
+                }
+                async Task Panel(string category, string name)
+                {
+                    await Settle(10);
+                    _gridCustomize?.Invoke(_gridSurface);
+                    await Settle(10);
+                    var panel = AllPopups().Single(window => window.Name == "GridEditInterface" && window.Visible);
+                    FindChildrenIn<Button>(panel).Single(button => button.Name == $"GridEditTab{category}").EmitSignal(BaseButton.SignalName.Pressed);
+                    await Shot(name);
+                }
+                Dress("Neón");
+                await Panel("Themes", "colores-estilos-neon");
+                Dress("Papel");
+                await Panel("Selection", "colores-seleccion-papel");
+                Dress("Noche");
+                await Settle(10);
+                ShowGridWidgetEditor(profile, null, _gridSurface!, [], null, _ => { });
+                await Shot("colores-widgets-noche");
+                foreach (string preset in new[] { "Neón", "Papel" })
+                {
+                    Dress(preset);
+                    await Settle(10);
+                    ShowUniversalMenu(profile, _gridSurface);
+                    await Shot(preset == "Neón" ? "colores-menu-neon" : "colores-menu-papel");
+                    CloseUniversalMenu(instant: true);
+                }
+                GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                GetTree().Quit();
+                return;
+            }
+
             if (OS.GetCmdlineUserArgs().Contains("--grid-windows-only"))
             {
                 // The Grid's own windows (2026-12-20): search, game options and settings, side menu and edit mode.

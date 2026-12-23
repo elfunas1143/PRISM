@@ -46,9 +46,9 @@ public partial class ProfilesScreen
             return button;
         }
         button.AddThemeStyleboxOverride("normal", GridKit.Box(GridKit.Card, MenuPx(999), 1, GridKit.Line, pad, 2));
-        button.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), MenuPx(999), 1, GridKit.Line, pad, 2));
-        button.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("e8f6fc"), MenuPx(999), 1, GridKit.Glow, pad, 2));
-        button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("e8f6fc"), MenuPx(999), 1, GridKit.Glow, pad, 2));
+        button.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, MenuPx(999), 1, GridKit.Line, pad, 2));
+        button.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Pressed, MenuPx(999), 1, GridKit.Glow, pad, 2));
+        button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Pressed, MenuPx(999), 1, GridKit.Glow, pad, 2));
         button.AddThemeStyleboxOverride("focus", GridKit.Focus(MenuPx(999), pad));
         foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
             button.AddThemeColorOverride(state, GridKit.Ink);
@@ -103,7 +103,8 @@ public partial class ProfilesScreen
         var swap = MenuPill("UniversalSwitchUser", T("Cambiar de usuario", "Switch user"), "user");
         swap.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         // In the list the selection glides behind it, as behind every option.
-        swap.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+        if (!_menuGrid)
+            swap.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
         top.AddChild(swap);
         Wire(swap, Sub("UniversalSwitchUser", "user", T("Cambiar de usuario", "Switch user"), "profiles"));
         lines.Add([user, swap]);
@@ -119,6 +120,7 @@ public partial class ProfilesScreen
             {
                 EditSkin.Shelf => MusicBox(new Color(EditKit.ShelfAmber, 0.1f), 7, new Color(EditKit.ShelfBrass, 0.45f), 1, MenuPx(6)),
                 EditSkin.Xmb => MusicBox(new Color(1, 1, 1, 0.05f), 0, new Color(1, 1, 1, 0.12f), 0, MenuPx(6)),
+                EditSkin.Grid when GridKit.Palette.Own => MusicBox(new Color(GridKit.Accent, 0.14f), MenuPx(14), GridKit.Line, 1, MenuPx(6)),
                 _ => MusicBox(tint, MenuPx(14), new Color(1, 1, 1, 0.07f), 1, MenuPx(6))
             });
             menu.Rows.AddChild(card);
@@ -227,10 +229,10 @@ public partial class ProfilesScreen
             var card = flat ? Colors.Transparent : GridKit.Card;
             var edge = flat ? Colors.Transparent : GridKit.Line;
             button.AddThemeStyleboxOverride("normal", GridKit.Box(card, radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
-            button.AddThemeStyleboxOverride("hover", GridKit.Box(new Color("f4f8fe"), radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
-            button.AddThemeStyleboxOverride("pressed", GridKit.Box(new Color("e8f6fc"), radius, 1, GridKit.Glow, 0, 2));
-            button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(new Color("e8f6fc"), radius, 1, GridKit.Glow, 0, 2));
-            button.AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            button.AddThemeStyleboxOverride("hover", GridKit.Box(GridKit.Hover, radius, flat ? 0 : 1, edge, 0, flat ? 0 : 2));
+            button.AddThemeStyleboxOverride("pressed", GridKit.Box(GridKit.Pressed, radius, 1, GridKit.Glow, 0, 2));
+            button.AddThemeStyleboxOverride("hover_pressed", GridKit.Box(GridKit.Pressed, radius, 1, GridKit.Glow, 0, 2));
+            button.AddThemeStyleboxOverride("focus", GridKit.Box(Colors.Transparent, radius, 3, GridKit.Glow, 0));
             foreach (string state in new[] { "icon_normal_color", "icon_hover_color", "icon_focus_color", "icon_pressed_color" })
                 button.AddThemeColorOverride(state, GridKit.Ink);
             button.MouseEntered += () => button.GrabFocus();
@@ -285,7 +287,7 @@ public partial class ProfilesScreen
         var circle = new Panel { Name = "UniversalMenuAvatar", MouseFilter = Control.MouseFilterEnum.Ignore };
         var round = new StyleBoxFlat { BgColor = picture is null ? AvatarColor(profile.Name) : new Color(1, 1, 1, 0.08f), AntiAliasing = true };
         round.SetCornerRadiusAll(size / 2);
-        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), _ => LibraryAccent };
+        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), EditSkin.Grid => GridKit.Tone(LibraryAccent), _ => LibraryAccent };
         round.SetBorderWidthAll(Math.Max(2, size / 24));
         round.SetExpandMarginAll(Math.Max(3, size / 16));
         circle.AddThemeStyleboxOverride("panel", round);
