@@ -8295,10 +8295,10 @@ public partial class ProfilesScreen
                 $"the menu rows are laid out one below the other ({string.Join(", ", menuRows.Select(row => row.GetGlobalRect()))})");
             await Tap(JoyButton.DpadDown);
             Require(MenuRows()[1].HasFocus() && _interfaceBrowser == browser, "the controller moves in the menu, not in the interface below");
-            // 2026-12-18: the quick settings are four tiles in a row above the sections (no power: it is in Exit and power).
+            // 2026-12-18: the quick settings are above the sections (no power: it is in Exit and power).
             Require(FindChildrenIn<Button>(_menu!.Side).Select(button => button.Name.ToString()).Where(name => name is "UniversalAudio" or "UniversalGraphics"
                     or "UniversalMonitor" or "UniversalSettings").SequenceEqual(["UniversalAudio", "UniversalGraphics", "UniversalMonitor", "UniversalSettings"]),
-                "the quick settings are Audio, graphics performance, Monitor and Windows settings, side by side");
+                "the quick settings are Audio, graphics performance, Monitor and Windows settings");
             // R12: the quick graphics settings save at once.
             int savedFps = _store.GetActiveProfile()!.Settings.Display.Fps;
             await PressMenuRow("UniversalGraphics");
@@ -8318,8 +8318,42 @@ public partial class ProfilesScreen
             await Until(() => _menu is { Closing: false } menu && menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalGraphics", "the menu selects graphics again");
             await Tap(JoyButton.DpadRight);
             Require(_menu!.Dialog.GuiGetFocusOwner()?.Name == "UniversalMonitor", "right moves along the quick settings");
+            // 2026-12-23: the volume has its own row, where left and right change it; the left face button makes the quick change.
             await Tap(JoyButton.DpadUp);
-            Require(_menu.Dialog.GuiGetFocusOwner()?.Name.ToString() is "UniversalUser" or "UniversalSwitchUser", "up goes from the tiles to the profile");
+            Require(_menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalAudio", "up goes from the tiles to the volume");
+            var realAudio = _systemAudio;
+            var quickAudio = new SmokeAudio { Master = 0.32f };
+            _systemAudio = quickAudio;
+            string QuickValue(string tile) => FindChildrenIn<Label>(FindChildrenIn<Button>(_menu!.Side).Single(button => button.Name == tile))
+                .Single(label => label.Name == "UniversalTileValue").Text;
+            var quickButton = (JoyButton)(int)MenuQuickButton();
+            await Tap(JoyButton.DpadRight);
+            Require(Math.Abs(quickAudio.Master - 0.35f) < 0.001f && QuickValue("UniversalAudio") == "35 %" && _menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalAudio",
+                $"right raises the volume to the next step without leaving it ({quickAudio.Master})");
+            await Tap(JoyButton.DpadLeft);
+            Require(Math.Abs(quickAudio.Master - 0.3f) < 0.001f, $"left lowers the volume ({quickAudio.Master})");
+            await Tap(quickButton);
+            Require(quickAudio.MasterMuted && QuickValue("UniversalAudio") == T("Silencio", "Muted"), "the quick button mutes");
+            await Tap(JoyButton.DpadRight);
+            Require(!quickAudio.MasterMuted && QuickValue("UniversalAudio") == "35 %", "changing the volume brings the sound back");
+            _systemAudio = realAudio;
+            await Tap(JoyButton.DpadDown);
+            Require(_menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalGraphics", "down goes from the volume to the tiles");
+            var quickGraphics = CurrentGraphics;
+            await Tap(quickButton);
+            Require(CurrentGraphics.Preset == NextGraphicsPreset(quickGraphics).Preset && QuickValue("UniversalGraphics") == GraphicsPresetName(CurrentGraphics.Preset),
+                "the quick button changes to the next quality and the tile shows it");
+            SaveGraphics(quickGraphics);
+            await Tap(JoyButton.DpadLeft);
+            Require(_menu.Dialog.GuiGetFocusOwner()?.Name == "UniversalSettings", "the three tiles are one row");
+            var quickMode = _database.GetWindowsPreferences().Mode;
+            await Tap(quickButton);
+            Require(_database.GetWindowsPreferences().Mode != quickMode && _windowLayer.Count > 0, "the quick button changes the Windows mode and the menu stays open");
+            await Tap(quickButton);
+            Require(_database.GetWindowsPreferences().Mode == quickMode, "and changes it back");
+            await Tap(JoyButton.DpadUp);
+            await Tap(JoyButton.DpadUp);
+            Require(_menu.Dialog.GuiGetFocusOwner()?.Name.ToString() is "UniversalUser" or "UniversalSwitchUser", "up goes from the volume to the profile");
             // Switch user: the profiles with the active one marked; Back returns to the root on Switch user.
             await PressMenuRow("UniversalSwitchUser");
             await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "profiles", "Switch user opens the profiles in the panel");

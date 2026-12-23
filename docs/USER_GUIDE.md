@@ -235,7 +235,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     4. Buscar.
     5. Cambiar de interfaz.
     6. Editar interfaz: las opciones de la interfaz activa. Abre el panel por categorías de cada interfaz, con su propio aspecto.
-    7. Ajustes rápidos: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor y ajustes de Windows.
+    7. Ajustes rápidos, bajo el perfil: el volumen se cambia con izquierda y derecha (o arrastrando la barra), y X (□ en PlayStation, Y en Nintendo, tecla X) silencia o cambia la calidad, la pantalla o el modo Escritorio / Consola sin abrir nada. Confirmar abre la ventana completa: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor y ajustes de Windows.
     8. Descargas.
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
     10. Mostrar escritorio.

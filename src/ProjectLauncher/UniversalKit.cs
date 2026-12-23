@@ -72,6 +72,8 @@ public static class UniversalIcons
         ["folder"] = "<path d=\"M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>",
         ["trash"] = "<path d=\"M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6\"/>",
         ["audio"] = "<path d=\"M4 9h4l5-4v14l-5-4H4z\"/><path d=\"M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11\"/>",
+        ["mute"] = "<path d=\"M4 9h4l5-4v14l-5-4H4z\"/><path d=\"M17 9.5l5 5M22 9.5l-5 5\"/>",
+        ["gauge"] = "<path d=\"M4 16a8 8 0 1 1 16 0M12 16l4-5M3 19.5h18\"/>",
         ["monitor"] = "<rect x=\"2\" y=\"4\" width=\"20\" height=\"13\" rx=\"2\"/><path d=\"M8 21h8M12 17v4M6 8h12\"/>",
         ["windows"] = "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 9h18M6.5 6.5h.01M9 6.5h.01\"/>",
         ["warning"] = "<path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v5M12 18v.01\"/>",

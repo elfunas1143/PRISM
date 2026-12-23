@@ -3,7 +3,7 @@ using ProjectLauncher.Core;
 
 /// <summary>
 /// The root page of the universal menu, redesigned from the mockup the user approved (2026-12-18): the profile on top
-/// (its photo opens User and settings, «Cambiar de usuario» beside it), the quick settings as four tiles, the music that
+/// (its photo opens User and settings, «Cambiar de usuario» beside it), the quick settings (UniversalMenuQuick.cs), the music that
 /// plays with its controls, the sections in groups, and Desktop and Exit and power fixed at the bottom.
 /// </summary>
 public partial class ProfilesScreen
@@ -83,56 +83,7 @@ public partial class ProfilesScreen
         Wire(swap, Sub("UniversalSwitchUser", "user", T("Cambiar de usuario", "Switch user"), "profiles"));
         lines.Add([user, swap]);
 
-        // ---- Quick settings as four tiles ----
-        var quick = QuickPage(profile).Entries;
-        var tiles = new HBoxContainer { Name = "UniversalMenuQuick" };
-        tiles.AddThemeConstantOverride("separation", MenuPx(8));
-        menu.Rows.AddChild(tiles);
-        var tileLine = new List<Control>();
-        foreach (var (key, label, value) in new[]
-        {
-            ("UniversalAudio", T("Volumen", "Volume"), MenuVolume()),
-            ("UniversalGraphics", T("Rendimiento", "Performance"), GraphicsPresetName(CurrentGraphics.Preset)),
-            ("UniversalMonitor", T("Monitor", "Monitor"), MenuMonitor()),
-            ("UniversalSettings", "Windows", T("Ajustes", "Settings")),
-            // Suspended (R0): only with LauncherFeatures.PerformanceMonitor on, as a fifth tile.
-            ("UniversalPerformance", T("Sistema", "System"), T("CPU y memoria", "CPU and memory"))
-        })
-        {
-            if (quick.FirstOrDefault(entry => entry.Name == key) is not { } entry)
-                continue;
-            var tile = MenuTile(key, $"{label}: {value}");
-            tile.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            tile.CustomMinimumSize = new Vector2(0, MenuPx(96));
-            tile.TooltipText = entry.Description ?? "";
-            tiles.AddChild(tile);
-            var content = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-            content.AddThemeConstantOverride("separation", MenuPx(4));
-            MenuTileContent(tile).AddChild(content);
-            content.AddChild(new TextureRect
-            {
-                Texture = UniversalIcons.Get(entry.Icon, MenuPx(22)), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-                SizeFlagsHorizontal = SizeFlags.ShrinkBegin, MouseFilter = Control.MouseFilterEnum.Ignore,
-                Modulate = _menuGrid ? GridKit.IconTint(entry.Icon) : Colors.White
-            });
-            var caption = new Label { Text = label, ThemeTypeVariation = "UniversalCaption", MouseFilter = Control.MouseFilterEnum.Ignore, ClipText = true };
-            caption.AddThemeFontSizeOverride("font_size", MenuPx(12));
-            content.AddChild(caption);
-            var reading = new Label
-            {
-                Name = "UniversalTileValue", Text = value, MouseFilter = Control.MouseFilterEnum.Ignore, ClipText = true,
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis
-            };
-            reading.AddThemeFontSizeOverride("font_size", MenuPx(15));
-            reading.AddThemeColorOverride("font_color", _menuGrid ? GridKit.Ink : style.Text);
-            if (_menuGrid)
-                reading.AddThemeFontOverride("font", GridFont(800));
-            content.AddChild(reading);
-            Wire(tile, entry);
-            tileLine.Add(tile);
-        }
-        if (tileLine.Count > 0)
-            lines.Add(tileLine);
+        BuildMenuQuick(menu, page, lines);
 
         // ---- What plays, with its controls ----
         if (_music.Track is { } track)
@@ -325,31 +276,5 @@ public partial class ProfilesScreen
         });
         holder.AddChild(gear);
         return holder;
-    }
-
-    private string MenuVolume()
-    {
-        try
-        {
-            return _systemAudio.MasterMuted ? T("Silencio", "Muted") : _systemAudio.MasterVolume is { } level ? $"{Math.Round(level * 100)} %" : T("Sonido", "Sound");
-        }
-        catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or InvalidOperationException
-            or System.Runtime.InteropServices.COMException or System.ComponentModel.Win32Exception)
-        {
-            return T("Sonido", "Sound");
-        }
-    }
-
-    private string MenuMonitor()
-    {
-        try
-        {
-            int monitor = _database.GetWindowsPreferences().Monitor;
-            return monitor < 0 ? T("Principal", "Main") : T($"Pantalla {monitor + 1}", $"Screen {monitor + 1}");
-        }
-        catch (Exception error) when (error is InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
-        {
-            return T("Principal", "Main");
-        }
     }
 }

@@ -712,10 +712,7 @@ public partial class ProfilesScreen
             {
                 GD.PushWarning($"A Windows setting could not change ({error.GetType().Name}).");
             }
-            if (chosen == LauncherMode.Console && _console is { Active: false })
-                EnterConsole();
-            else if (chosen == LauncherMode.Desktop && _console is { Active: true })
-                LeaveConsole();
+            ApplyLauncherMode(chosen);
             dialog.Hide();
         };
         SetPreferencesFocus(apply, cancel, [.. focus]);

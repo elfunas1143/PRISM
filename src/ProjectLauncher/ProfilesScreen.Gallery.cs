@@ -358,6 +358,36 @@ public partial class ProfilesScreen
                     GetTree().Quit();
                     return;
                 }
+                if (OS.GetCmdlineUserArgs().Contains("--grid-windows-menu"))
+                {
+                    // The quick settings of the side menu (2026-12-23), over the Grid and with the universal look.
+                    var menuAudio = new SmokeAudio { Master = 0.32f };
+                    _systemAudio = menuAudio;
+                    void Select(string tile) => FindChildrenIn<Button>(_menu!.Side).Single(button => button.Name == tile).GrabFocus();
+                    ShowUniversalMenu(profile, _gridSurface);
+                    await Settle(15);
+                    Select("UniversalAudio");
+                    await Settle(15);
+                    await Shot("menu-accesos-cuadricula");
+                    menuAudio.MasterMuted = true;
+                    Select("UniversalSettings");
+                    Select("UniversalAudio");
+                    await Settle(15);
+                    await Shot("menu-accesos-silencio");
+                    CloseUniversalMenu(instant: true);
+                    menuAudio.MasterMuted = false;
+                    ShowXmb(profile);
+                    await Settle(20);
+                    ShowUniversalMenu(profile, null);
+                    await Settle(15);
+                    Select("UniversalGraphics");
+                    await Settle(15);
+                    await Shot("menu-accesos-xmb");
+                    CloseUniversalMenu(instant: true);
+                    GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                    GetTree().Quit();
+                    return;
+                }
                 ShowGlobalSearch(profile, _gridSurface, LauncherInterface.Grid);
                 await Settle(15);
                 await Shot("buscar-vacio");

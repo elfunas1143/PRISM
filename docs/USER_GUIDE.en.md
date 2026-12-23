@@ -235,7 +235,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     4. Search.
     5. Switch interface.
     6. Edit interface: the active interface's options. It opens each interface's panel by categories, in its own look.
-    7. Quick settings: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor and Windows settings.
+    7. Quick settings, under the profile: left and right change the volume (or drag the bar), and X (□ on PlayStation, Y on Nintendo, the X key) mutes or changes the quality, the screen or the Desktop / Console mode without opening anything. Confirm opens the full window: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor and Windows settings.
     8. Downloads.
     9. User and settings: opens **Settings** full screen (see below).
     10. Show desktop.

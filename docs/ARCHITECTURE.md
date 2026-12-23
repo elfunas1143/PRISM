@@ -46,7 +46,7 @@ Descripción compacta para localizar el código. Las decisiones de diseño está
 | Capa de ventanas (orden, foco, entrada) | `WindowLayer.cs` |
 | Estilo universal | `LauncherStyles.cs` (`UniversalTheme`, `StyleScope`), `UniversalKit.cs` (iconos SVG, fondo desenfocado, selección), `UniversalRow.cs`, `UniversalChart.cs`, `ProfilesScreen.UniversalPage.cs` (páginas a toda la ventana) |
 | Ventanas universales | `ProfilesScreen.PreferenceDialogs.cs` (`CreateUniversalWindow`, `OpenFullScreenWindow`, `_windowBack`), `ProfilesScreen.Notices.cs` (`ShowConfirm`, `ShowNotice`); `ProfilesScreen.EditPanel.cs` (motor común de los paneles «Editar interfaz» del Librero y la XMB) y `EditKit.cs` (sus aspectos) |
-| Menú universal | `ProfilesScreen.UniversalMenu.cs` |
+| Menú universal | `ProfilesScreen.UniversalMenu.cs`, `ProfilesScreen.UniversalMenuHome.cs` (portada), `ProfilesScreen.UniversalMenuQuick.cs` y `QuickGauge.cs` (ajustes rápidos) |
 | Mini reproductor de las interfaces | `ProfilesScreen.MiniPlayer.cs` (en la capa de indicaciones; `InterfaceContext.HidesMiniPlayer`) |
 | Ajustes | `ProfilesScreen.Settings.cs`; `Appearance.cs`, `Controls.cs`, `Graphics.cs`, `Audio.cs` |
 | Opciones del juego | `ProfilesScreen.GameOptions.cs` |

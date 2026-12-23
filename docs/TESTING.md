@@ -44,6 +44,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `GridGallery.ps1 -WidgetSelectionOnly` | Captura en ventana real de un widget seleccionado sin texto en la presentación. |
 | `GridGallery.ps1 -WidgetPlacementOnly` | Dos capturas en ventana real, del indicador de edición con mando y de un widget grande levantado en la página siguiente. |
 | `GridGallery.ps1 -PanelAndScrollingOnly` | Dos capturas en ventana real, del panel de edición en la esquina superior derecha y de los iconos completos al desplazar la Cuadrícula. |
+| `GridGallery.ps1 -MenuOnly` | Tres capturas en ventana real de los ajustes rápidos del menú lateral, con audio simulado: Cuadrícula, silencio y XMB. |
 | `GridGallery.ps1 -LibraryVisibilityOnly` | Dos capturas en ventana real, de la confirmación para eliminar o excluir un juego y del interruptor de juegos ocultos. |
 
 ## Pruebas por sistema

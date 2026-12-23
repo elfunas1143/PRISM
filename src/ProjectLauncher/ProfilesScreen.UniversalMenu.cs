@@ -54,6 +54,8 @@ public partial class ProfilesScreen
         public bool Closing { get; set; }
         /// <summary>Opened over the Grid: its light look (2026-12-20). Each interface will get its own.</summary>
         public bool GridLook { get; init; }
+        /// <summary>The quick settings of the root page that change without opening their window, by the name of their tile.</summary>
+        public Dictionary<string, MenuQuickAction> Quick { get; } = [];
     }
 
     private UniversalMenu? _menu;
@@ -290,6 +292,8 @@ public partial class ProfilesScreen
             menu.Dialog.SetInputAsHandled();
             CloseUniversalMenu();
         }
+        else if (MenuQuickInput(menu, input))
+            menu.Dialog.SetInputAsHandled();
         else if (input.IsActionPressed("ui_left") && !LauncherInput.IsRepeat(input) && menu.Path.Count > 1)
         {
             menu.Dialog.SetInputAsHandled();
@@ -358,6 +362,7 @@ public partial class ProfilesScreen
         }
         // 2026-12-18: the root page shows the profile instead of a title, and Desktop and Exit and power under the list.
         bool home = page.Key == "root";
+        menu.Quick.Clear();
         menu.Header.Visible = !home;
         menu.HeaderLine.Visible = !home;
         var lines = home ? BuildMenuHome(menu, page) : new List<List<Control>>();
@@ -520,11 +525,12 @@ public partial class ProfilesScreen
         var symbols = CurrentSymbols();
         string confirm = controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter";
         string back = controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc";
-        var hints = new List<ControlHint>
-        {
+        var hints = MenuQuickHints(menu, controller);
+        hints.AddRange(
+        [
             new(confirm, T("Seleccionar", "Select"), null),
             new(back, menu.Path.Count > 1 ? T("Volver", "Back") : T("Cerrar", "Close"), MenuBack)
-        };
+        ]);
         if (menu.Path.Count > 1)
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Cerrar", "Close"), () => CloseUniversalMenu()));
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
@@ -534,7 +540,7 @@ public partial class ProfilesScreen
             menu.Hints.AddChild(HintItem(hint, style, size));
         // On the Grid's light panel the words are dark; the keys keep their own pill.
         if (menu.GridLook)
-            foreach (var label in menu.Hints.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => label.GetParent() is not PanelContainer))
+            foreach (var label in menu.Hints.FindChildren("*", "Label", true, false).OfType<Label>().Where(label => !label.HasThemeStyleboxOverride("normal")))
                 label.AddThemeColorOverride("font_color", GridKit.InkSoft);
     }
 
