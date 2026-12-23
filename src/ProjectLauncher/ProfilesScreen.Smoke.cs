@@ -966,12 +966,12 @@ public partial class ProfilesScreen
                 && tiles.VisibleTiles.Count() < total,
                 $"the Grid lays out every game on side-by-side pages ({tiles.PageTileCount} of {total} on the first, {tiles.Pages} pages)");
             Require(tiles.ContainsFocus && tiles.Page == 0, "the Grid opens on its first page with the selection on the tiles");
-            // 2026-12-20: the only buttons are the redesign's shortcuts and the selected game's actions; no top bar or page buttons.
+            // 2026-12-20: the only buttons are the redesign's shortcuts; no top bar or page buttons.
             string[] chrome = ["GridMusicButton", "GridVideosButton", "GridSearchButton", "GridCollectionButton", "GridEditButton", "GridMenuButton",
-                "GridPlayButton", "GridMoreButton", "GridTrailerButton", "GridProfileButton", "GridHomeButton",
+                "GridProfileButton", "GridHomeButton",
                 "GridTab0", "GridTab1", "GridTab2", "GridTab3"];
             Require(FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.IsVisibleInTree()).All(button => chrome.Contains(button.Name.ToString())),
-                "the Grid has no desktop buttons beyond its shortcuts and the game's actions: no top bar and no page buttons");
+                "the Grid has no desktop buttons beyond its shortcuts: no top bar and no page buttons");
             tiles.FocusSlot(0);
             for (int step = 0; step < tiles.Columns - 1; step++)
                 await Tap(JoyButton.DpadRight);
@@ -3483,28 +3483,19 @@ public partial class ProfilesScreen
             var player = _music;
             var playingAlbum = _music.Album?.Id;
             Require(_music.Playing && playingAlbum is not null, "the music resumes before switching interface");
-            // 2026-12-12: the controls of what plays are in the mini player of each interface, on the same player. The
-            // music shortcut enters it on play/pause, Confirm pauses and resumes, left and right move, Back leaves it.
+            // 2026-12-23: no interface has a mini player; the music shortcut opens the quick menu over it, on the same player.
             var heardTrack = _music.Track;
-            UpdateMiniPlayer();
-            Require(MiniPlayerShown && !MiniPlayerFocused && _miniPlayer!.GetGlobalRect().Position.X < GetViewportRect().Size.X / 2,
-                "the mini player shows in the bottom left corner of the interface while the music plays");
             var selection = GetViewport().GuiGetFocusOwner();
             await Tap(LauncherInput.Button(ShortcutAction.Music));
-            Require(MiniPlayerFocused && _miniToggle.HasFocus() && HintText.Contains(T("Volver", "Back")), "the music shortcut enters the mini player on play/pause");
+            var overInterface = Dialog("MusicQuickMenu");
+            Require(FindChildrenIn<Button>(overInterface).Single(button => button.Name == "MusicToggle").HasFocus(), "the music shortcut opens the quick menu over an interface");
             await Tap((JoyButton)_controls.Confirm);
-            Require(!_music.Playing && _music == player && MiniPlayerFocused, "the mini player pauses the same player and keeps the focus");
+            Require(!_music.Playing && _music == player, "the quick menu pauses the same player");
             await Tap((JoyButton)_controls.Confirm);
             Require(_music.Playing && _music.Track == heardTrack, "and resumes it at the same song");
-            await Tap(JoyButton.DpadRight);
-            Require(GetViewport().GuiGetFocusOwner()?.Name == "MiniPlayerNext", "right moves along the mini player");
             await Tap((JoyButton)_controls.Back);
-            Require(!MiniPlayerFocused && GetViewport().GuiGetFocusOwner() == selection && _menu is null, "Back leaves the mini player for the interface's selection");
-            // The mouse simply reaches it: a click acts without taking the selection from the interface.
-            _miniButtons.Single(button => button.Name == "MiniPlayerToggle").EmitSignal(BaseButton.SignalName.Pressed);
-            Require(!_music.Playing && !MiniPlayerFocused && GetViewport().GuiGetFocusOwner() == selection, "a click on the mini player pauses and leaves the selection where it was");
-            _music.Toggle();
-            Require(_music == player && _music.Playing, "the music plays on");
+            await Frame();
+            Require(GetViewport().GuiGetFocusOwner() == selection && _menu is null, "Back returns to the interface's selection");
             foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
             {
                 ShowInterface(profile, type);
@@ -3512,23 +3503,12 @@ public partial class ProfilesScreen
                 await Frame();
                 Require(_music == player && _music.Playing && _music.Album?.Id == playingAlbum && _interface?.Type == type,
                     $"switching to {type} keeps the music playing");
-                UpdateMiniPlayer();
-                Require(MiniPlayerShown, $"the mini player shows over {type}");
+                Require(FindChild("MiniPlayer", true, false) is null && HintText.Contains(T("Música", "Music")), $"{type} has no mini player and its hints offer the music");
                 // A first-use tutorial left for later stays pending for its own check.
                 foreach (var tutorial in AllPopups().Where(panel => panel.Visible))
                     tutorial.Hide();
                 await Frame();
             }
-            // Over the XMB the full-player button opens the PS3 player (the idle visualizer view), not the universal one.
-            _miniButtons.Single(button => button.Name == "MiniPlayerFull").EmitSignal(BaseButton.SignalName.Pressed);
-            await Frame();
-            UpdateMiniPlayer();
-            Require(_interface?.HidesMiniPlayer?.Invoke() == true && !MiniPlayerShown && _windowLayer.Count == 0,
-                "the mini player's full-player button opens the XMB's own player");
-            _back?.Invoke();
-            await Frame();
-            UpdateMiniPlayer();
-            Require(_interface?.HidesMiniPlayer?.Invoke() == false && MiniPlayerShown, "Back closes the XMB player and the mini player returns");
             _music.Stop();
         }
 
@@ -4899,28 +4879,24 @@ public partial class ProfilesScreen
             Require(Player() is null && _interfaceBrowser is not null && FindChildrenIn<GridSurface>(_interfaceBrowser).Single().ContainsFocus,
                 "closing the video returns to the selected game in the Grid");
 
-            // The trailer is in the metadata row and plays inside the presentation.
+            // The presentation has no buttons (2026-12-23); the trailer opens from the options and plays inside it.
             await SetGridView(choice => PickOption(choice, "GridDistribution", (int)GridDistribution.Presentation));
             ShowGrid(profile, -1, game.Id);
             await Frame();
             await Frame();
             Require(Player() is null && !_video.Active, "selecting a game never starts its trailer");
-            var trailerButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "GridTrailerButton");
             var metadataRow = GridNode("GridPresentationRow");
             var chips = GridNode("GridPresentationChips");
             var caseView = (PresentationTurntable)GridNode("GridCasePresentation");
-            await Until(() => caseView.IsVisibleInTree() && trailerButton.IsVisibleInTree());
+            await Until(() => caseView.IsVisibleInTree() && chips.IsVisibleInTree());
             var rowRect = metadataRow.GetGlobalRect();
-            // 2026-12-20: the actions (Jugar, Tráiler, Más) have their own line inside the row, under the data.
-            Require(metadataRow.IsAncestorOf(trailerButton) && chips.GetParent() == metadataRow
-                && rowRect.Encloses(trailerButton.GetGlobalRect()) && rowRect.End.Y <= GridTiles().GetGlobalRect().Position.Y,
-                "the trailer button shares the row with game data just above the Grid");
+            Require(!FindChildrenIn<Button>(metadataRow).Any() && _gridJump is null && rowRect.End.Y <= GridTiles().GetGlobalRect().Position.Y,
+                "the presentation shows the game's data without buttons, just above the Grid, and has no jump to them");
             Require(caseView.Pivot.GetNodeOrNull<Node3D>("GridCaseModel") is not null
                 && caseView.GetGlobalRect().Position.Y >= GridNode("GridClockPill").GetGlobalRect().End.Y
                 && caseView.GetGlobalRect().End.Y <= rowRect.Position.Y,
                 "the selected game's physical model fits between the clock and the metadata row");
-            trailerButton.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
+            _interface!.Videos!(GridTiles());
             await PickVideo();
             await Until(() => _video.FramesShown >= 2);
             var hero = FindChildrenIn<Control>(_interfaceBrowser!).First(control => control.Name == "GridPresentation").GetGlobalRect();
@@ -4932,6 +4908,20 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             await Frame();
             Require(Player() is null, "and Back closes it");
+
+            // 2026-12-23: a single confirmation on a game plays it, also with the presentation.
+            var direct = _library.ListAll(profile.Id).Single(entry => entry.Title == "Test game 00");
+            ShowGrid(profile, -1, direct.Id);
+            await Frame();
+            await Frame();
+            GridTiles().GrabFocus();
+            int launched = shellLaunches.Count;
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            Require(shellLaunches.Count == launched + 1 && shellLaunches[^1] == "https://example.test/game-0", "one confirmation in the Grid plays the selected game");
+            ShowGrid(profile, -1, game.Id);
+            await Frame();
+            await Frame();
 
             // The launch curtain shows the game's logo or name over the whole Grid, never blocks input and goes away.
             var curtainRoot = FindChildrenIn<Control>(_interfaceBrowser!).Single(control => control.Name == "GridRoot");
@@ -4997,14 +4987,12 @@ public partial class ProfilesScreen
             Require(xmbBackground.Texture != _video.Texture || !_video.Active, "closing the trailer gives the XMB its background back");
             _database.SaveVideoPreferences(profile.Id, _database.GetVideoPreferences(profile.Id) with { XmbFullScreen = false });
 
-            // Shelf: the panel's Videos plays on the television, with the camera facing it, and returns to the game.
+            // Shelf: a video of the game plays on the television, with the camera facing it, and returns to the game.
             ShowShelf(profile, game.Platform, game.Id);
             await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
-            var videosButton = FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "ShelfVideos");
-            Require(videosButton.Text.Contains('2'), "the Shelf panel offers the game's videos");
             var camera = FindChildrenIn<Camera3D>(_interfaceBrowser!).Single(node => node.Name == "ShelfCamera");
             float gameX = CameraGoal(camera).X;
-            videosButton.EmitSignal(BaseButton.SignalName.Pressed);
+            _interface!.Videos!(_interface.Surface);
             await PickVideo();
             await Until(() => _video.FramesShown >= 2);
             await Frame();
@@ -5207,10 +5195,10 @@ public partial class ProfilesScreen
             var booklet = (BoxMesh)BoxOf(title.Text).Mesh;
             Require(booklet.Size.IsEqualApprox(new Vector3(1f, 1.5f, 0.012f)), "a booklet keeps its real 100 × 150 × 1.2 mm size on the shelf");
             var info = FindChildrenIn<PanelContainer>(browser).Single(panel => panel.Name == "ShelfInfoPanel");
-            Require(info.Visible && FindChildrenIn<Button>(info).Any(button => button.Name == "ShelfPlay" && !button.Disabled)
+            Require(info.Visible && !FindChildrenIn<Button>(info).Any(button => button.Name == "ShelfPlay" && button.Visible)
                 && FindChildrenIn<Button>(info).Any(button => button.Name == "ShelfInspect" && !button.Disabled)
                 && FindChildrenIn<Label>(info).Single(label => label.Name == "ShelfSelectedFacts").Text.Contains("100 × 150 × 1.2 mm"),
-                "the floating panel shows the format and offers Play and Inspect box");
+                "the floating panel shows the format and offers only Inspect box");
             if (DisplayServer.GetName() != "headless")
             {
                 await Frame();
@@ -5310,8 +5298,6 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(shellLaunches.Count == shellBefore + 1 && shellLaunches[^1] == "https://example.test/game-0"
                 && (LaunchStatusText().Contains("navegador") || LaunchStatusText().Contains("browser")), "Shelf confirmation plays the selected game directly");
-            FindChildrenIn<Button>(info).Single(button => button.Name == "ShelfPlay").EmitSignal(BaseButton.SignalName.Pressed);
-            Require(shellLaunches.Count == shellBefore + 2 && surface.HasFocus(), "the Play button of the panel plays directly");
             FindChildrenIn<Button>(info).Single(button => button.Name == "ShelfInspect").EmitSignal(BaseButton.SignalName.Pressed);
             Require(GetChildren().OfType<PanelContainer>().Any(panel => panel.Name == "GameInspection"), "the Inspect box button opens the inspection");
             await Tap((JoyButton)_controls.Back);
@@ -5364,11 +5350,11 @@ public partial class ProfilesScreen
             Require(Title().Text == quest.Title && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{quest.Id}")
                 && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{lights.Id}"),
                 "right from the end of a shelf reaches the soundtracks compartment of the record cabinet");
-            // 2026-12-12: the panel's buttons are for keyboard and mouse only, and the records have no Videos button.
+            // 2026-12-12: the panel's buttons are for keyboard and mouse only.
             var panelButtons = FindChildrenIn<MarginContainer>(info).Single(holder => holder.Name == "ShelfActions");
-            Require(!panelButtons.Visible && !InfoButton("ShelfVideos").Visible, "with a controller the panel shows no buttons, and a record has no Videos");
+            Require(!panelButtons.Visible, "with a controller the panel shows no buttons");
             SetInputKind(InputKind.Keyboard);
-            Require(panelButtons.Visible && !InfoButton("ShelfVideos").Visible, "with keyboard and mouse the buttons return, still without Videos");
+            Require(panelButtons.Visible, "with keyboard and mouse the buttons return");
             SetInputKind(InputKind.Controller, device);
             var sleeve = FindChildrenIn<MeshInstance3D>(browser).Single(node => node.Name == $"ShelfSleeve{quest.Id}");
             Require(((BoxMesh)sleeve.Mesh).Size.Y is > 3.13f and < 3.15f, "sleeves keep the real 314 mm size of a 12-inch record");
@@ -5408,14 +5394,12 @@ public partial class ProfilesScreen
             Require(Enumerable.Range(0, songs.ItemCount).Any(item => songs.GetItemText(item).Contains(_music.Track!.Title)
                 && songs.GetItemIcon(item) is { } mark && mark.GetWidth() > 0 && (songs.ItemCount == 1 || mark != songs.GetItemIcon((item + 1) % songs.ItemCount))),
                 $"the songs are listed, the current one marked ({string.Join(" | ", Enumerable.Range(0, songs.ItemCount).Select(songs.GetItemText))})");
-            // 2026-12-13: on the turntable the controls, the timeline and the volume stand under the album's card, and the
-            // mini player gives way to them.
+            // 2026-12-13: on the turntable the controls, the timeline and the volume stand under the album's card.
             var deckCard = FindChildrenIn<PanelContainer>(browser).Single(card => card.Name == "ShelfRecordPlayer");
-            UpdateMiniPlayer();
-            Require(deckCard.Visible && deckCard.GetGlobalRect().Position.Y >= info.GetGlobalRect().End.Y && !MiniPlayerShown
+            Require(deckCard.Visible && deckCard.GetGlobalRect().Position.Y >= info.GetGlobalRect().End.Y
                 && FindChildrenIn<HSlider>(deckCard).Select(slider => slider.Name.ToString()).Order().SequenceEqual(["ShelfRecordProgress", "ShelfRecordVolume"])
                 && FindChildrenIn<Button>(deckCard).Any(button => button.Name == "ShelfRecordToggle" && button.Icon is not null),
-                $"the turntable's controls stand under the album's card ({deckCard.Visible}, {deckCard.GetGlobalRect()}, card {info.GetGlobalRect()}, mini {MiniPlayerShown})");
+                $"the turntable's controls stand under the album's card ({deckCard.Visible}, {deckCard.GetGlobalRect()}, card {info.GetGlobalRect()})");
             // 2026-12-13: shuffle, repeat the album and repeat the song; Right from the songs reaches the controls, Confirm
             // presses the one under the cursor, Up and Down set the volume and Back returns to the songs.
             Button Deck(string name) => FindChildrenIn<Button>(deckCard).Single(button => button.Name == name);

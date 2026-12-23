@@ -26,7 +26,15 @@ public partial class ProfilesScreen
         AddChild(layer);
         _hintLayer = layer;
         InitializeHints(layer);
-        InitializeMiniPlayer(layer);
+        // The hint of the music shortcut comes and goes with the music.
+        bool heard = false;
+        _music.Changed += () =>
+        {
+            if (heard == _music.Active)
+                return;
+            heard = _music.Active;
+            RefreshInputHints();
+        };
         InitializeBackdrop();
 
         layer.AddChild(_noticePanel);
@@ -292,7 +300,6 @@ public partial class ProfilesScreen
         RepeatHeldDirection(delta);
         GridHoldTick(delta);
         PollHints(delta);
-        PollMiniPlayer(delta);
         SyncBackdrop();
         UpdateTutorial();
         UpdateAudio();

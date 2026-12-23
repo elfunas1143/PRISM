@@ -34,6 +34,9 @@ public partial class ProfilesScreen
 
     private static int Selected(ItemList list) => list.GetSelectedItems() is { Length: > 0 } items ? items[0] : -1;
 
+    /// <summary>The playing album's data or images changed: the player reads it again.</summary>
+    private void PlayingAlbumChanged(long albumId) => _music.ReloadAlbum(albumId);
+
     private void ShowMusicQueue(Control opener)
     {
         var (dialog, body, apply, cancel) = CreateMusicDialog("MusicQueue", T("Cola de reproducción", "Play queue"), opener);

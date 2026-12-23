@@ -217,13 +217,12 @@ public partial class ProfilesScreen
                 float angle = stage.Pivot.Rotation.Y;
                 await Shot("presentacion-caja-y-trailer", () =>
                 {
-                    var row = (HBoxContainer)_interfaceBrowser.FindChild("GridPresentationRow", true, false);
+                    var row = (Control)_interfaceBrowser.FindChild("GridPresentationRow", true, false);
                     var chips = (HBoxContainer)row.GetNode("GridPresentationChips");
-                    var button = (Button)row.GetNode("GridTrailerButton");
                     var logo = (TextureRect)_interfaceBrowser.FindChild("GridPresentationLogo", true, false);
                     var clock = (Control)_interfaceBrowser.FindChild("GridClockPill", true, false);
                     var rowRect = row.GetGlobalRect();
-                    if (chips.GetChildCount() < 5 || !button.Visible || !logo.Visible || logo.GetGlobalRect().End.Y > rowRect.Position.Y
+                    if (chips.GetChildCount() < 5 || !logo.Visible || logo.GetGlobalRect().End.Y > rowRect.Position.Y
                         || rowRect.End.Y > _gridSurface!.GetGlobalRect().Position.Y || !stage.Visible || Mathf.IsEqualApprox(angle, stage.Pivot.Rotation.Y)
                         || stage.GetGlobalRect().Position.Y < clock.GetGlobalRect().End.Y || stage.GetGlobalRect().End.Y > rowRect.Position.Y)
                         throw new InvalidOperationException("The Grid presentation must show the logo and the metadata row below the turning case.");
@@ -261,7 +260,7 @@ public partial class ProfilesScreen
 
             if (OS.GetCmdlineUserArgs().Contains("--grid-layouts-only"))
             {
-                // The four layouts, the jump with L3, the music panel and the cinema (2026-12-20).
+                // The four layouts, the music panel and the cinema (2026-12-20).
                 string[] names = ["a-escaparate", "b-barra", "c-panel", "d-portatil"];
                 foreach (var distribution in new[] { GridDistribution.Presentation, GridDistribution.Full, GridDistribution.Panel, GridDistribution.Handheld })
                 {
@@ -271,16 +270,6 @@ public partial class ProfilesScreen
                     await Settle(30);
                     await Shot("distribucion-" + names[(int)distribution]);
                 }
-                Look(look => look with { Distribution = GridDistribution.Presentation }, GridTileSize.Medium, GridNavigation.Pages);
-                Show("Hollow Knight");
-                await Settle(20);
-                _gridJump?.Invoke();
-                await Settle(10);
-                await Shot("salto-l3", () =>
-                {
-                    if (GetViewport().GuiGetFocusOwner()?.Name != "GridPlayButton")
-                        throw new InvalidOperationException("L3 must take the focus to Jugar in the showcase layout.");
-                });
                 ShowGridMusicPlayer(profile, _gridSurface!);
                 await Settle(20);
                 await Shot("reproductor-musica");

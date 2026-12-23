@@ -36,8 +36,7 @@ public partial class ProfilesScreen
     {
         GridDistribution.Full => T("Barra", "Bar"),
         GridDistribution.Panel => T("Panel", "Panel"),
-        GridDistribution.Handheld => T("Accesos", "Shortcuts"),
-        _ => T("Acciones", "Actions")
+        _ => T("Accesos", "Shortcuts")
     };
 
     private string GridJumpKey() => _lastInput != InputKind.Controller || _gridJumpButton == GridJumpButton.None ? "F6"

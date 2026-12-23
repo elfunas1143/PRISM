@@ -7,13 +7,16 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Cuadrícula: cuatro distribuciones
 
 - La Cuadrícula tiene ahora cuatro distribuciones para elegir en Personalizar Cuadrícula: A · Escaparate, B · Barra flotante, C · Panel lateral y D · Consola portátil.
-- Escaparate muestra tu perfil y la colección arriba a la izquierda, la música, los vídeos y el buscador junto al reloj, los botones Jugar, Tráiler y Más bajo los datos del juego, y las pestañas Recientes, Favoritos, Pendientes y Todos, que se cambian con LB y RB.
+- Escaparate muestra tu perfil y la colección arriba a la izquierda, la música, los vídeos y el buscador junto al reloj, los datos del juego bajo su logotipo y las pestañas Recientes, Favoritos, Pendientes y Todos, que se cambian con LB y RB.
 - Barra flotante deja toda la pantalla a los juegos, con una barra abajo para el perfil, la colección, la búsqueda, la música, los vídeos y la edición; el nombre del juego aparece bajo el icono seleccionado.
-- Panel lateral pone un carril oscuro a la izquierda con Inicio, Colecciones, Buscar, Música, Vídeos y Editar, y el juego seleccionado en una tarjeta con Continuar.
-- Consola portátil reúne en una sola pantalla una franja de estado, el arte del juego, una franja blanca con Tráiler y Abrir, botones redondos de colores, iconos con marco gris y una barra que indica por dónde vas. El tamaño de los iconos se cambia en Personalizar Cuadrícula.
+- Panel lateral pone un carril oscuro a la izquierda con Inicio, Colecciones, Buscar, Música, Vídeos y Editar, y el juego seleccionado en una tarjeta grande.
+- Consola portátil reúne en una sola pantalla una franja de estado, el arte del juego, una franja blanca con sus datos, botones redondos de colores e iconos con marco gris. El tamaño de los iconos se cambia en Personalizar Cuadrícula.
 - Los botones de las cuatro distribuciones tienen iconos dibujados, más grandes y todos con el mismo trazo; la foto del perfil es siempre redonda, la hora destaca sobre la fecha y el botón seleccionado se distingue con un contorno luminoso. En Escaparate se abre para mostrar su nombre, en Barra flotante se eleva con el nombre encima y en Consola portátil se rellena de su color.
 - Mientras suena música, las barras muestran la carátula, el título y unas barras de sonido en movimiento.
-- Con mando, L3 (F6 en el teclado) salta de la biblioteca a los botones de cada distribución, y L3 o B vuelven al mismo juego. En Escaparate, pulsar A sobre un juego lleva a Jugar y pulsarlo otra vez lo abre.
+- Con mando, L3 (F6 en el teclado) salta de la biblioteca a los botones de Barra flotante, Panel lateral y Consola portátil, y L3 o B vuelven al mismo juego. En Escaparate se llega con arriba.
+- Pulsar A sobre un juego lo abre directamente en todas las distribuciones. Ya no hay botones de Jugar, Tráiler ni opciones sobre el arte del juego; los tráileres y las opciones se abren desde Opciones (Y, u O en el teclado).
+- Se ha quitado el mini reproductor de las tres interfaces. Mientras suena música, R3 (F5 en el teclado) abre un menú con los controles.
+- En el Librero, la tarjeta del juego ya no tiene los botones Jugar y Vídeos: el juego se abre con A, con Enter o con un clic cuando está seleccionado.
 - Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Biblioteca, que se maneja con LB y RB para cambiar de canción y LT y RT para el volumen.
 - Nueva pantalla de tráileres: los tráileres del juego a la derecha con el botón Jugar y los de tu biblioteca abajo. Nunca empiezan solos.
 

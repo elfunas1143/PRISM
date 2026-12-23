@@ -223,15 +223,14 @@ public partial class ProfilesScreen
         var actionsHolder = new MarginContainer { Name = "ShelfActions", MouseFilter = MouseFilterEnum.Ignore, Visible = _lastInput != InputKind.Controller };
         actionsHolder.AddChild(actions);
         info.AddChild(actionsHolder);
+        // Only the records, the television and the statistics use it: a game is played from its box (2026-12-23).
         var playButton = new Button { Name = "ShelfPlay", Text = T("Jugar", "Play"), FocusMode = FocusModeEnum.None };
         var inspectButton = new Button { Name = "ShelfInspect", Text = T("Inspeccionar caja", "Inspect box"), FocusMode = FocusModeEnum.None };
-        var videosButton = new Button { Name = "ShelfVideos", Text = T("Vídeos", "Videos"), FocusMode = FocusModeEnum.None };
         // User's instruction (2026-12-14): beside Inspect record, the record's colour.
         var colorButton = new Button { Name = "ShelfVinylColor", Text = T("Cambiar color de vinilo", "Change record colour"), FocusMode = FocusModeEnum.None, Visible = false };
         actions.AddChild(playButton);
         actions.AddChild(inspectButton);
         actions.AddChild(colorButton);
-        actions.AddChild(videosButton);
         actions.Visible = !preview;
 
         // User's instruction (2026-12-12): the album's songs stand in their own card on the left while the turntable is
@@ -695,7 +694,6 @@ public partial class ProfilesScreen
         playButton.Pressed += () => { surface.GrabFocus(); Play(); };
         inspectButton.Pressed += () => { surface.GrabFocus(); Inspect(); };
         colorButton.Pressed += () => { surface.GrabFocus(); ChangeVinylColor(colorButton); };
-        videosButton.Pressed += () => { surface.GrabFocus(); OpenVideos(surface); };
         if (!preview)
         {
             _inspect = Inspect;
@@ -746,9 +744,7 @@ public partial class ProfilesScreen
                 {
                     if (mode == ShelfMode.Browse && !watching)
                         EditInterface(surface, Enum.Parse<ShelfEditCategory>(key));
-                },
-                // The turntable has its own controls under the album's card (2026-12-13).
-                HidesMiniPlayer = () => IsInstanceValid(deckPanel) && deckPanel.Visible
+                }
             };
             // 2026-12-12: on a record (a sleeve or the turntable) the options key opens the record's options, as it opens a
             // game's options on a box.
@@ -1669,7 +1665,8 @@ public partial class ProfilesScreen
             };
             hint.Visible = hint.Text.Length > 0;
             var slot = Selected();
-            inspectButton.Visible = videosButton.Visible = playButton.Visible = true;
+            inspectButton.Visible = true;
+            playButton.Visible = false;
             colorButton.Visible = false;
             foreach (var label in new[] { title, platformLabel, facts })
                 label.CustomMinimumSize = new Vector2(260, 0);
@@ -1695,7 +1692,6 @@ public partial class ProfilesScreen
                 RenderRecordsPanel();
                 return;
             }
-            playButton.Text = T("Jugar", "Play");
             inspectButton.Text = T("Inspeccionar caja", "Inspect box");
             if (atTop && rows.Count > 0 && topCursor >= 0 && topCursor < decorations.Count)
             {
@@ -1767,7 +1763,7 @@ public partial class ProfilesScreen
                 }
                 facts.Text = string.Join("\n", parts);
             }
-            playButton.Disabled = inspectButton.Disabled = videosButton.Disabled = slot is null || samples;
+            inspectButton.Disabled = slot is null || samples;
             // R16: the empty room shows only its message, without actions that do nothing. In the edit mode the game
             // is only moved: its name and its place on the shelf.
             actions.Visible = rows.Count > 0 && mode != ShelfMode.Edit;
@@ -1776,8 +1772,6 @@ public partial class ProfilesScreen
                 platformLabel.Text = $"{rows[row].Name} · {column + 1}/{layout.Lines[row].Slots.Count}";
                 facts.Text = "";
             }
-            videosButton.Text = slot is not null && !samples && _database.Videos.List(slot.Game.Id).Count is int count and > 0
-                ? T($"Vídeos ({count})", $"Videos ({count})") : T("Vídeos", "Videos");
             panel.ResetSize();
             // Beside the floating case (or the spine until it floats), on its right, centred on it.
             float halfCase = floatingShown ? Math.Max(floatingSize.X, floatingSize.Z) / 2 + 0.15f : Units(slot?.Thickness ?? 0) / 2;
@@ -1860,8 +1854,6 @@ public partial class ProfilesScreen
             inspectButton.Disabled = album is null;
             colorButton.Visible = !preview;
             colorButton.Disabled = album is null;
-            // The records have no videos: that button belongs to the games.
-            videosButton.Visible = false;
             // On the turntable the transport card replaces the Play button.
             bool deck = onDeck && album is not null && mode == ShelfMode.Browse && !preview;
             playButton.Visible = !deck;
@@ -2067,8 +2059,8 @@ public partial class ProfilesScreen
                 : T("Sin tráilers todavía: ábrelos para añadir uno.", "No trailers yet: open them to add one.");
             playButton.Text = T("Tráilers", "Trailers");
             playButton.Disabled = samples;
+            playButton.Visible = true;
             inspectButton.Visible = false;
-            videosButton.Visible = false;
             panel.ResetSize();
             Vector2 anchor = television is null ? new Vector2(stage.Size.X - panel.Size.X - 12, 12)
                 : Project(television.Center + new Vector3(television.Body.X / 2 + 0.4f, 0, 0)) + new Vector2(0, -panel.Size.Y / 2);
@@ -2884,7 +2876,6 @@ public partial class ProfilesScreen
             platformLabel.Text = $"{(item.Place == ShelfDecorationPlace.Top ? T("Encima del librero", "On top of the bookcase") : T("Base del librero", "Bookcase base"))} · {at + 1}/{order.Count}";
             facts.Text = "";
             playButton.Visible = inspectButton.Visible = false;
-            videosButton.Visible = false;
             var look = item.Look ?? new ShelfWidgetLook();
             if (item.Kind == GridWidgetKind.LastGame)
             {
@@ -2895,9 +2886,6 @@ public partial class ProfilesScreen
                     title.Text = shown.Game.Title;
                     platformLabel.Text = $"{WidgetName(item.Kind, shelf: true)} · {shown.Game.Platform}";
                     facts.Text = string.Join("\n", new[] { shown.Ago, shown.Played }.Where(text => text.Length > 0));
-                    playButton.Text = T("Jugar", "Play");
-                    playButton.Visible = true;
-                    playButton.Disabled = false;
                     inspectButton.Text = T("Inspeccionar caja", "Inspect box");
                     inspectButton.Visible = true;
                     inspectButton.Disabled = false;

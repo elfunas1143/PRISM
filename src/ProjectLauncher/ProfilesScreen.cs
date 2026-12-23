@@ -32,10 +32,6 @@ public partial class ProfilesScreen : CenterContainer
         // Typing never triggers a shortcut (I, O and the function keys are letters and keys of a text field too).
         if (input is InputEventKey && GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && !input.IsActionPressed("ui_cancel"))
             return;
-        // A shortcut pressed inside the mini player acts on the interface: the selection takes the focus back first.
-        if (MiniPlayerFocused && _windowLayer.Count == 0 && new[] { "launcher_universal", "launcher_search", "launcher_view_options", "launcher_inspect", "launcher_interfaces", "launcher_menu" }
-                .Any(action => input.IsActionPressed(action)))
-            LeaveMiniPlayer();
         if (HandleUniversalShortcut(input))
         {
             GetViewport().SetInputAsHandled();
@@ -46,7 +42,7 @@ public partial class ProfilesScreen : CenterContainer
             return;
         if (input is InputEventKey { Pressed: true, Echo: false } key && LauncherInput.ShortcutKey(key) == (long)GridEditKey
             && GridEditKeyAvailable && FrontInterface() is { Type: LauncherInterface.Grid or LauncherInterface.Shelf } front
-            && !MiniPlayerFocused && !(front.Type == LauncherInterface.Grid ? _gridEditing : _shelfEditState?.Invoke() is not null)
+            && !(front.Type == LauncherInterface.Grid ? _gridEditing : _shelfEditState?.Invoke() is not null)
             && (_holdStartReady?.Invoke() ?? true) && _gridHoldStart is { } editGrid)
         {
             GetViewport().SetInputAsHandled();
@@ -74,11 +70,7 @@ public partial class ProfilesScreen : CenterContainer
         if (input.IsActionPressed("launcher_music") && _store.GetActiveProfile() is { } listener && _back is not null)
         {
             GetViewport().SetInputAsHandled();
-            // Over an interface the shortcut enters the mini player; elsewhere (or with nothing playing) the quick menu.
-            if (MiniPlayerShown)
-                EnterMiniPlayer();
-            else
-                ShowMusicQuickMenu(listener);
+            ShowMusicQuickMenu(listener);
             return;
         }
         // R2: the alternative keys open the universal menu at a section: F2 (interfaces) and F1 (settings).

@@ -123,8 +123,6 @@ public partial class GridSurface : Control
     private int? _holding;
     public event Action? HoldingChanged;
     public GridNavigation Mode => _mode;
-    /// <summary>How far along the library the view is, from 0 to 1 (the handheld layout's scroll bar).</summary>
-    public float ScrollProgress => MaxScroll() > 0 ? Mathf.Clamp(_scroll / MaxScroll(), 0, 1) : Pages > 1 ? Page / (float)(Pages - 1) : 0;
     public GridPlan Plan
     {
         get

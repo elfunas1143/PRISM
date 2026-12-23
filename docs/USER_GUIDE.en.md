@@ -51,7 +51,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Universal menu | Menu (Start); also the Xbox / PS / Home button | Tab |
 | Settings (alternative) | Paddle 1 | F1 |
 | Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
-| Mini player (music quick menu outside the interfaces) | R3 | F5 |
+| Music quick menu | R3 | F5 |
 
 - **Hints:** the bottom-right corner of each interface shows the available controls, with the symbols of your controller (Xbox, PlayStation, Nintendo or generic) and your assignments. You can click them.
 - **No top bar:** since the redesign (R1) the interfaces fill the whole window. The library, search, music, interface options and interface switch are in the **universal menu**.
@@ -97,7 +97,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Random game:** press Confirm on the widget and it flicks through your games' artwork until it stops on one at random, with confetti. Confirm again to play it. Move to another tile and come back to pick again.
   - An application shortcut shows its original icon filling the tile, with a badge at the top right that sets it apart from games.
   - In **Time played**, preview a style and choose a size of 1 × 1, 2 × 1 or 2 × 2. Show the whole library or search for one game, including games that are not installed. Each widget remembers its period and time format. Press Confirm on the placed widget to open Statistics.
-- **Trailers:** with the presentation on top, the **Trailer** button under the logo plays it inside it (press up from the first row to reach it). On the full grid, from Game options › Videos, in a window.
+- **Trailers:** from Game options › Trailers. With the presentation on top they play inside it; on the full grid, in a window.
 - **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).
 
 ### Shelf
@@ -194,7 +194,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 - **Opening it:** the universal menu (**Music**) or, outside the interfaces, the quick menu (R3 / F5) opens the **Music** library, with a dark look of its own. On the left are the sections Albums, Soundtracks, Playlists, Favourites, Search and Statistics.
 - **Albums:** each album is a square cover with its name and artist. Confirm opens it with a large cover and its songs; B / Esc goes back to the covers.
-- **Playing:** the bar at the bottom shows the song, the controls, the progress and the volume. The full-screen button (or **Full player** in the mini player) opens the large player, in the colours of the cover. The music keeps playing when you go back to the games, and each new song is announced for a few seconds at the top right.
+- **Playing:** the bar at the bottom shows the song, the controls, the progress and the volume. The full-screen button opens the large player, in the colours of the cover. The music keeps playing when you go back to the games, and each new song is announced for a few seconds at the top right.
 - **Playlists:** «Favourite songs» and «Downloaded» are created and kept up to date by themselves. Your playlists can have an image of their own; otherwise a mosaic of their covers is made.
 - **Offline:** ✓ means a song is on your computer and the cloud that it plays online. **Remove download** deletes the downloaded file, and the song plays online again.
 - **Importing:**
@@ -217,7 +217,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Downloading:** YouTube videos can be downloaded to watch offline.
 - **Opening them:** from the game's options (Y / O) › **Videos**, with each one's thumbnail, title and duration. They never play by themselves.
 - **Where they play:**
-  - Grid: inside the presentation on top (Trailer button) or, on the full grid, in a window.
+  - Grid: inside the presentation on top or, on the full grid, in a window.
   - Shelf: on the television, with the controls in a panel beside it.
   - XMB: as the background, behind the menu, or full screen.
 - **While a video plays:** the music pauses. Over the television, the XMB or full screen, the controls hide after 3 seconds and come back when you press anything.
@@ -240,7 +240,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     9. User and settings: opens **Settings** full screen (see below).
     10. Show desktop.
     11. Exit and power (always confirmed).
-- **Mini player:** while music plays, a mini player appears in the bottom left corner of each interface with the song, its progress and the buttons Previous, Pause/Resume, Next, Now playing and Full player. With the mouse, just move the pointer to it. On the controller, R3 (F5 on the keyboard) enters it; left and right move along its buttons, Confirm uses them and B / Esc (or the same button) returns to the selected game. In the XMB it steps aside while the XMB's own player is open.
+- **Music quick menu:** on the controller, R3 (F5 on the keyboard) opens it over any interface, with the song, its progress and the controls. B / Esc returns to the selected game.
 - **Settings** (User and settings, or F1):
   - **Layout:** a full screen with the categories on the left and, on the right, the options of the chosen one, each with its current value and a description.
   - **Categories:** Users and profiles (including the language), Interfaces (startup interface, enabled interfaces and the interface's options), Display and accessibility, Sound, music and video, Controls, Emulators, Library and metadata, Artwork, Storage and downloads, Windows and power, and System (backup, run setup again, about).

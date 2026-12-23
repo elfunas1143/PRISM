@@ -181,62 +181,12 @@ public partial class ProfilesScreen
         title.AddThemeFontOverride("font", font);
         title.AddThemeColorOverride("font_color", panelLayout || handheld ? Colors.White : ink);
         details.AddChild(title);
-        // The game's data and, on a line of their own, its actions (2026-12-20).
+        // The game's data. Confirm plays the game directly: there are no action buttons (2026-12-23).
         var metadataRow = new VBoxContainer { Name = "GridPresentationRow", MouseFilter = MouseFilterEnum.Ignore };
         hero.AddChild(metadataRow);
-        var actionsRow = new HBoxContainer { Name = "GridActions", MouseFilter = MouseFilterEnum.Ignore };
         var chips = new HBoxContainer { Name = "GridPresentationChips", MouseFilter = MouseFilterEnum.Ignore,
             SizeFlagsVertical = SizeFlags.ShrinkCenter };
         metadataRow.AddChild(chips);
-        // With the presentation, the trailer plays inside it from its own button (2026-12-15); up from the first row reaches it.
-        var trailerButton = new Button
-        {
-            Name = "GridTrailerButton", Text = "▶  " + T("Tráiler", "Trailer"), Visible = false, SizeFlagsHorizontal = SizeFlags.ShrinkBegin,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = T("Ver el tráiler", "Watch the trailer")
-        };
-        // A: Jugar, Tráiler and Más; C: Continuar, Tráiler and Más; D: Tráiler and the blue Abrir (2026-12-20).
-        var playButton = new Button
-        {
-            Name = "GridPlayButton", Text = "▶  " + (panelLayout ? T("Continuar", "Continue") : handheld ? T("Abrir", "Open") : T("Jugar", "Play")),
-            Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = T("Jugar al juego seleccionado", "Play the selected game")
-        };
-        var moreButton = new Button
-        {
-            Name = "GridMoreButton", Text = "•••", Visible = false, SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            TooltipText = T("Más opciones", "More options"), AccessibilityName = T("Más opciones", "More options")
-        };
-        trailerButton.Text = "⊡  " + T("Tráiler", "Trailer");
-        bool onPicture = panelLayout;
-        var softFill = onPicture ? new Color(1, 1, 1, 0.2f) : dark ? new Color(1, 1, 1, 0.16f) : Colors.White;
-        var softInk = onPicture || dark ? Colors.White : GridKit.Ink;
-        var playFill = handheld ? new Color("2f8cff") : GridKit.Accent;
-        foreach (var (button, fill, text) in new[] { (playButton, playFill, Colors.White), (trailerButton, softFill, softInk), (moreButton, softFill, softInk) })
-        {
-            button.AddThemeFontOverride("font", GridFont(800));
-            foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
-            {
-                var box = GridKit.Box(state.Contains("hover") ? fill.Lightened(0.1f) : fill, 30, 0, null, 18, 8);
-                box.ShadowColor = new Color(0.1f, 0.14f, 0.3f, 0.16f);
-                box.ShadowSize = 6;
-                box.ShadowOffset = new Vector2(0, 2);
-                button.AddThemeStyleboxOverride(state, box);
-            }
-            button.AddThemeStyleboxOverride("focus", GridKit.Focus(30, 18));
-            foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color" })
-                button.AddThemeColorOverride(colour, text);
-        }
-        if (handheld)
-        {
-            actionsRow.AddChild(trailerButton);
-            actionsRow.AddChild(playButton);
-        }
-        else
-        {
-            actionsRow.AddChild(playButton);
-            actionsRow.AddChild(trailerButton);
-            actionsRow.AddChild(moreButton);
-            metadataRow.AddChild(actionsRow);
-        }
         var caseView = presentationShown && appearance.ShowCases && !preview && profile is not null
             ? new PresentationTurntable("GridCase") { FocusMode = FocusModeEnum.None }
             : null;
@@ -491,7 +441,6 @@ public partial class ProfilesScreen
         PanelContainer? whiteStrip = null;
         Label? stripName = null, stripCaption = null, sectionTitle = null;
         TextureRect? stripIcon = null;
-        ProgressBar? scrollBar = null;
         HBoxContainer? tabsRow = null;
         var statusStrip = new ColorRect { Name = "GridStatusStrip", Color = new Color("232838"), Visible = handheld && !preview, MouseFilter = MouseFilterEnum.Ignore };
         switch (layout)
@@ -646,7 +595,7 @@ public partial class ProfilesScreen
                 }
                 stripRow.AddChild(new Control { CustomMinimumSize = new Vector2(20, 0) * chromeUnit, MouseFilter = MouseFilterEnum.Ignore });
 
-                // The white strip under the game: its icon, name and data, with Tráiler and Abrir at the right.
+                // The white strip under the game: its icon, name and data.
                 whiteStrip = new PanelContainer { Name = "GridHandheldStrip", MouseFilter = MouseFilterEnum.Ignore, Visible = !preview && hasItems };
                 whiteStrip.AddThemeStyleboxOverride("panel", GridKit.Box(new Color(1, 1, 1, 0.97f), 0, 0, null, (int)(22 * chromeUnit), 10));
                 var inside = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -667,18 +616,7 @@ public partial class ProfilesScreen
                 stripCaption.AddThemeFontOverride("font", GridFont(600));
                 stripCaption.AddThemeColorOverride("font_color", new Color("6b7489"));
                 words.AddChild(stripCaption);
-                actionsRow.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-                actionsRow.AddThemeConstantOverride("separation", (int)(12 * chromeUnit));
-                inside.AddChild(actionsRow);
                 root.AddChild(whiteStrip);
-
-                // The blue bar shows where the view is. The icon size changes only in Personalizar Cuadrícula (2026-12-23).
-                scrollBar = new ProgressBar { Name = "GridScrollBar", MaxValue = 1, Step = 0.001, ShowPercentage = false, MouseFilter = MouseFilterEnum.Ignore,
-                    Visible = chromeShown && hasItems };
-                scrollBar.AddThemeFontSizeOverride("font_size", 1);
-                scrollBar.AddThemeStyleboxOverride("background", Frame(new Color("cfd6e6"), 5, 0, 0, 0, 0, 0));
-                scrollBar.AddThemeStyleboxOverride("fill", Frame(new Color("2f7bea"), 5, 0, 0, 0, 0, 0));
-                root.AddChild(scrollBar);
                 break;
             }
             default:
@@ -913,12 +851,6 @@ public partial class ProfilesScreen
                 shortcutHolder.Size = new Vector2(railWidth, size.Y - 28 * unit);
                 inset = railWidth + 28 * unit;
             }
-            // The mini player stands beside the rail of C, not over its clock.
-            if (!preview && _gridRailInset != inset)
-            {
-                _gridRailInset = inset;
-                PlaceMiniPlayer();
-            }
             if (handheld && !preview)
             {
                 strip = 64 * unit;
@@ -934,12 +866,6 @@ public partial class ProfilesScreen
                 PlaceDock(hints);
                 bottom = hints + shortcutHolder.Size.Y + 30 * unit;
             }
-            if (scrollBar is { Visible: true })
-            {
-                scrollBar.Size = new Vector2(size.X - 2 * margin, 10 * unit);
-                scrollBar.Position = new Vector2(margin, size.Y - hints - scrollBar.Size.Y - 24 * unit);
-                bottom = hints + scrollBar.Size.Y + 34 * unit;
-            }
             float span = size.X - inset;
 
             if (presentationShown && hasItems)
@@ -947,22 +873,9 @@ public partial class ProfilesScreen
                 float height = Mathf.Round(size.Y * appearance.PresentationHeight / 100f);
                 int gap = Math.Max(4, (int)(10 * unit));
                 metadataRow.AddThemeConstantOverride("separation", (int)(14 * unit));
-                actionsRow.AddThemeConstantOverride("separation", gap);
                 chips.AddThemeConstantOverride("separation", gap);
-                foreach (var button in new[] { playButton, trailerButton, moreButton })
-                    button.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
-                // In a short window the actions share the data's line, so the presentation keeps room for the case.
-                if (!handheld)
-                {
-                    Node home = height < 380 ? chips : metadataRow;
-                    if (actionsRow.GetParent() != home)
-                    {
-                        actionsRow.GetParent()?.RemoveChild(actionsRow);
-                        home.AddChild(actionsRow);
-                    }
-                }
                 var labels = chips.GetChildren().OfType<Label>().ToArray();
-                chips.Visible = (labels.Length > 0 || actionsRow.GetParent() == chips) && !handheld;
+                chips.Visible = labels.Length > 0 && !handheld;
                 int chipFont = (int)Mathf.Max(text * 0.85f, 18 * unit);
                 var widths = new float[labels.Length];
                 float available = span - 2 * margin - gap * Math.Max(0, labels.Length - 1) - (panelLayout ? span * 0.3f : 0);
@@ -1044,7 +957,7 @@ public partial class ProfilesScreen
                 }
                 else
                 {
-                    // A: the picture bleeds behind everything; data and actions at the lower left, the tabs at its foot.
+                    // A: the picture bleeds behind everything; data at the lower left, the tabs at its foot.
                     hero.Position = Vector2.Zero;
                     hero.Size = new Vector2(size.X, height + 40 * unit);
                     hero.Material = null;
@@ -1239,17 +1152,6 @@ public partial class ProfilesScreen
                 });
             }
         }
-        if (scrollBar is not null)
-        {
-            void Scrolled()
-            {
-                if (IsInstanceValid(scrollBar) && IsInstanceValid(surface))
-                    scrollBar.Value = Mathf.Max(0.04f, surface.ScrollProgress);
-
-            }
-            GetTree().ProcessFrame += Scrolled;
-            root.TreeExiting += () => GetTree().ProcessFrame -= Scrolled;
-        }
 
         void ShowSelection(int slot)
         {
@@ -1295,18 +1197,10 @@ public partial class ProfilesScreen
             Callable.From(SyncStrip).CallDeferred();
             // Screen readers name the selected cell.
             surface.AccessibilityName = caption.Text.Length > 0 ? $"{title.Text}, {caption.Text}" : title.Text;
-            bool actions = presentationShown && pending is not null && !samples && !editing;
-            if (playButton.Visible != actions || moreButton.Visible != actions)
-            {
-                playButton.Visible = moreButton.Visible = actions;
-                Callable.From(Arrange).CallDeferred();
-            }
             if (presentationShown)
             {
                 title.Visible = !widgetSelected && !logo.Visible;
-                if (widgetSelected)
-                    trailerButton.Hide();
-                else if (caption.Text.Length > 0)
+                if (!widgetSelected && caption.Text.Length > 0)
                     AddChip(caption.Text);
             }
             else
@@ -1347,20 +1241,12 @@ public partial class ProfilesScreen
             if (panelLayout && chips.GetChildCount() > 0)
                 chip.Text = "·  " + chip.Text;
             chips.AddChild(chip);
-            if (actionsRow.GetParent() == chips)
-                chips.MoveChild(actionsRow, chips.GetChildCount() - 1);
             SyncStrip();
             Callable.From(Arrange).CallDeferred();
         }
 
         debounce.Timeout += () =>
         {
-            bool hasTrailer = presentationShown && !samples && profile is not null && pending is { } shown && _database.Videos.List(shown.Id).Count > 0;
-            if (trailerButton.Visible != hasTrailer)
-            {
-                trailerButton.Visible = hasTrailer;
-                Callable.From(Arrange).CallDeferred();
-            }
             if (pending is { } game)
             {
                 if (!samples && profile is not null)
@@ -1581,21 +1467,6 @@ public partial class ProfilesScreen
                         region: inside ? () => hero.GetGlobalRect() : null),
                     () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)));
             }
-            trailerButton.Pressed += () => GridVideos(trailerButton);
-            playButton.Pressed += () =>
-            {
-                if (byId.TryGetValue(SelectedGame(), out var chosen))
-                    LaunchFromGrid(chosen);
-            };
-            moreButton.Pressed += () =>
-            {
-                if (FrontInterface() is { } context && byId.TryGetValue(SelectedGame(), out var chosen))
-                    ShowGameOptions(context, chosen, moreButton);
-            };
-            // The game's actions: left and right between them, down or Back to the library (2026-12-20).
-            Button[] actionButtons = handheld ? [trailerButton, playButton] : [playButton, trailerButton, moreButton];
-            Control? FirstAction() => actionButtons.FirstOrDefault(button => button.IsVisibleInTree()) is { } first
-                ? handheld && playButton.IsVisibleInTree() ? playButton : first : null;
             void BackToLibrary(Control from, InputEvent input, bool down)
             {
                 // With an empty library there is nothing to go back to: Back does what it does elsewhere.
@@ -1607,21 +1478,6 @@ public partial class ProfilesScreen
                     sounds.Play(GridSounds.Cue.Back);
                     surface.GrabFocus();
                 }
-            }
-            foreach (var button in actionButtons)
-            {
-                var self = button;
-                self.GuiInput += input => BackToLibrary(self, input, down: !handheld);
-                self.FocusEntered += () =>
-                {
-                    LinkGridButtons(actionButtons, surface, vertical: false, GridSurface.Side.Down);
-                    // A: up from the actions reaches the top bar.
-                    if (layout == GridDistribution.Presentation && shortcuts.Count > 2 && shortcuts[2].IsVisibleInTree())
-                        foreach (var action in actionButtons)
-                            action.FocusNeighborTop = action.GetPathTo(shortcuts[2]);
-                };
-                if (handheld)
-                    self.FocusNeighborBottom = self.GetPathTo(shortcuts[0]);
             }
             // The shortcuts: what each one opens. In D the profile and the collection sit in the status strip.
             foreach (var button in handheld ? [.. shortcuts, profileButton, collectionButton] : shortcuts)
@@ -1650,13 +1506,6 @@ public partial class ProfilesScreen
                     if (!IsInstanceValid(surface))
                         return;
                     LinkGridButtons(shortcuts, surface, panelLayout, libraryAt);
-                    if (handheld)
-                        foreach (var button in shortcuts)
-                            button.FocusNeighborTop = button.GetPathTo(playButton);
-                    if (layout == GridDistribution.Presentation)
-                        foreach (var button in shortcuts)
-                            if (FirstAction() is { } action)
-                                button.FocusNeighborBottom = button.GetPathTo(action);
                 }).CallDeferred();
             surface.EdgeReached += side =>
             {
@@ -1667,7 +1516,7 @@ public partial class ProfilesScreen
                     (GridDistribution.Full, GridSurface.Side.Down) => shortcuts.FirstOrDefault(),
                     (GridDistribution.Panel, GridSurface.Side.Left) => shortcuts.ElementAtOrDefault(1),
                     (GridDistribution.Handheld, GridSurface.Side.Up) => shortcuts.FirstOrDefault(),
-                    (_, GridSurface.Side.Up) when presentationShown => FirstAction(),
+                    (GridDistribution.Presentation, GridSurface.Side.Up) => shortcuts.Skip(2).Concat(shortcuts).FirstOrDefault(button => button.IsVisibleInTree()),
                     _ => null
                 };
                 if (next is not null && next.IsVisibleInTree())
@@ -1676,13 +1525,12 @@ public partial class ProfilesScreen
                     next.GrabFocus();
                 }
             };
-            // L3 (or F6) jumps out of the library: to the game's actions in A, the bar in B, the rail in C and the round
-            // buttons in D; L3 or Back there returns to the same game.
+            // L3 (or F6) jumps out of the library: to the bar in B, the rail in C and the round buttons
+            // in D; L3 or Back there returns to the same game. A has no jump: up from the first row reaches its bar.
             void Jump()
             {
                 Control? next = layout switch
                 {
-                    GridDistribution.Presentation => FirstAction(),
                     GridDistribution.Panel => shortcuts.ElementAtOrDefault(1),
                     _ => shortcuts.FirstOrDefault()
                 };
@@ -1691,7 +1539,7 @@ public partial class ProfilesScreen
                 sounds.Play(GridSounds.Cue.Move);
                 next.GrabFocus();
             }
-            _gridJump = editing ? null : Jump;
+            _gridJump = editing || layout == GridDistribution.Presentation ? null : Jump;
             _gridJumpLabel = GridJumpLabel(layout);
             surface.GuiInput += input =>
             {
@@ -1750,14 +1598,7 @@ public partial class ProfilesScreen
             }
             surface.Activated += slot =>
             {
-                // A: the first confirmation on a game goes to Jugar, the second plays it (2026-12-20).
-                if (surface.GameAt(slot) is { } id && byId.TryGetValue(id, out var game) && layout == GridDistribution.Presentation
-                    && playButton.IsVisibleInTree() && !surface.Editing && _lastInput != InputKind.Mouse)
-                {
-                    sounds.Play(GridSounds.Cue.Move);
-                    playButton.GrabFocus();
-                }
-                else if (surface.GameAt(slot) is { } gameId && byId.TryGetValue(gameId, out var chosen))
+                if (surface.GameAt(slot) is { } gameId && byId.TryGetValue(gameId, out var chosen))
                     LaunchFromGrid(chosen);
                 else if (surface.FolderAt(slot) is { } folderId && byFolder.TryGetValue(folderId, out var cellFolder))
                     OpenFolder(cellFolder, surface);

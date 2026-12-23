@@ -498,7 +498,7 @@ public partial class ProfilesScreen
                 {
                     GridJumpButton[] jumps = [GridJumpButton.L3, GridJumpButton.R3, GridJumpButton.None];
                     rows.Add([Segment("GridEditJump", T("Botón de salto rápido", "Quick jump button"),
-                        T("Desde los juegos lleva a los botones de la distribución; F6 en el teclado.", "From the games it takes you to the layout's buttons; F6 on the keyboard."),
+                        T("Desde los juegos lleva a los botones de la distribución; F6 en el teclado. En Escaparate se llega con arriba.", "From the games it takes you to the layout's buttons; F6 on the keyboard. In Showcase, press up."),
                         ["L3", "R3", T("Ninguno", "None")], Array.IndexOf(jumps, a.Jump), index => Appearance(look => look with { Jump = jumps[index] }))]);
                     var shown = Card("GridEditButtonsCard");
                     shown.AddChild(GridOptionHeading(T("Botones visibles", "Visible buttons"),

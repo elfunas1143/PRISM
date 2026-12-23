@@ -51,7 +51,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Menú universal | Menú (Start); también el botón Xbox / PS / Home | Tab |
 | Ajustes (alternativo) | Paleta 1 | F1 |
 | Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
-| Mini reproductor (menú rápido de música fuera de las interfaces) | R3 | F5 |
+| Menú rápido de música | R3 | F5 |
 
 - **Indicaciones:** en la esquina inferior derecha de cada interfaz se muestran los controles disponibles, con los símbolos de tu mando (Xbox, PlayStation, Nintendo o genérico) y tus asignaciones. Puedes pulsarlas con el ratón.
 - **Sin barra superior:** desde el rediseño (R1) las interfaces ocupan toda la ventana. La biblioteca, la búsqueda, la música, las opciones de la interfaz y el cambio de interfaz están en el **menú universal**.
@@ -97,7 +97,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Juego aleatorio:** pulsa Confirmar sobre el widget para que pase rápidamente por los fondos de tus juegos y se detenga en uno al azar, con confeti. Confirma otra vez para jugarlo. Si te mueves a otra casilla y vuelves, Confirmar elige de nuevo.
   - El acceso a una aplicación muestra su icono original ocupando la casilla, con una marca arriba a la derecha que lo distingue de los juegos.
   - En **Tiempo jugado**, elige un estilo con vista previa y un tamaño de 1 × 1, 2 × 1 o 2 × 2. Puedes ver la biblioteca completa o elegir un juego por nombre aunque no esté instalado. El periodo y el formato se guardan para cada widget. Pulsa Confirmar sobre el widget colocado para abrir Estadísticas.
-- **Tráileres:** con la presentación arriba, el botón **Tráiler** bajo el logotipo lo reproduce dentro de ella (pulsa arriba desde la primera fila para llegar a él). Con la cuadrícula completa, desde Opciones del juego › Vídeos, en una ventana.
+- **Tráileres:** desde Opciones del juego › Tráilers. Con la presentación arriba se reproducen dentro de ella; con la cuadrícula completa, en una ventana.
 - **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).
 
 ### Librero
@@ -194,7 +194,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 - **Abrir:** el menú universal (**Música**) o, fuera de las interfaces, el menú rápido (R3 / F5) abre la biblioteca **Música**, con su propio aspecto oscuro. A la izquierda están las secciones Álbumes, Bandas sonoras, Playlists, Favoritos, Buscar y Estadísticas.
 - **Álbumes:** cada álbum se ve como una portada cuadrada con su nombre y artista. Al confirmar se abre con la portada grande y sus canciones; B / Esc vuelve a las portadas.
-- **Reproducir:** la barra de abajo muestra la canción, los controles, el progreso y el volumen. El botón de pantalla completa (o **Reproductor completo** en el mini reproductor) abre el reproductor grande, con los colores de la portada. La música sigue sonando al volver a los juegos, y cada canción nueva se anuncia unos segundos arriba a la derecha.
+- **Reproducir:** la barra de abajo muestra la canción, los controles, el progreso y el volumen. El botón de pantalla completa abre el reproductor grande, con los colores de la portada. La música sigue sonando al volver a los juegos, y cada canción nueva se anuncia unos segundos arriba a la derecha.
 - **Playlists:** «Canciones favoritas» y «Descargadas» se crean y se actualizan solas. Tus playlists pueden llevar una imagen propia; si no, se genera un mosaico con sus portadas.
 - **Sin conexión:** ✓ indica que una canción está en tu equipo y la nube que se escucha en línea. **Quitar descarga** borra el archivo descargado y la canción vuelve a escucharse en línea.
 - **Importar:**
@@ -217,7 +217,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
 - **Descargar:** los vídeos de YouTube se pueden descargar para verlos sin conexión.
 - **Cómo se abren:** desde las opciones del juego (Y / O) › **Vídeos**, con la miniatura, el título y la duración de cada uno. Nunca se reproducen solos.
 - **Dónde se ven:**
-  - Cuadrícula: dentro de la presentación de arriba (botón Tráiler) o, con la cuadrícula completa, en una ventana.
+  - Cuadrícula: dentro de la presentación de arriba o, con la cuadrícula completa, en una ventana.
   - Librero: en el televisor, con los controles en un panel a su lado.
   - XMB: como fondo, detrás del menú, o a pantalla completa.
 - **Durante el vídeo:** la música se pausa. Sobre el televisor, la XMB o la pantalla completa, los controles se ocultan a los 3 segundos y vuelven al tocar cualquier botón.
@@ -240,7 +240,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
     10. Mostrar escritorio.
     11. Salir y energía (siempre con confirmación).
-- **Mini reproductor:** mientras suena música, abajo a la izquierda de cada interfaz aparece un mini reproductor con la canción, su progreso y los botones Anterior, Pausar/Reanudar, Siguiente, Reproducción actual y Reproductor completo. Con el ratón basta con llevar el puntero hasta él. Con el mando, R3 (con el teclado, F5) entra en él; izquierda y derecha recorren sus botones, Confirmar los usa y B / Esc (o el mismo botón) vuelve al juego seleccionado. En la XMB se aparta mientras está abierto su reproductor propio.
+- **Menú rápido de música:** con el mando, R3 (con el teclado, F5) lo abre sobre cualquier interfaz, con la canción, su progreso y los controles. B / Esc vuelve al juego seleccionado.
 - **Ajustes** (Usuario y configuración, o F1):
   - **Forma:** una pantalla completa con las categorías a la izquierda y, a la derecha, las opciones de la elegida, cada una con su valor actual y una descripción.
   - **Categorías:** Usuarios y perfiles (incluido el idioma), Interfaces (interfaz de inicio, interfaces activas y opciones de la interfaz), Pantalla y accesibilidad, Sonido, música y vídeo, Controles, Emuladores, Biblioteca y metadatos, Recursos gráficos, Almacenamiento y descargas, Windows y energía, y Sistema (respaldo, repetir asistente, acerca de).

@@ -508,29 +508,9 @@ public partial class ProfilesScreen
                 EditInterfaceAt = key => EditInterface(surface, Enum.Parse<XmbEditCategory>(key))
             };
             // Triangle opens the PS3 options menu at the side; the universal game options are its first entry.
-            // The PS3 player shows the song and its controls by itself: the mini player steps aside while it is up.
-            // The mini player's full-player button opens the PS3 player (the idle visualizer view), in the Music category.
             context = context with
             {
                 Options = _ => ToggleSideMenu(context),
-                HidesMiniPlayer = () => playerShown,
-                FullPlayer = opener =>
-                {
-                    if (!InMusic())
-                    {
-                        int music = Enumerable.Range(0, categories.Count).FirstOrDefault(index => categories[index].Key == XmbMusicKey, -1);
-                        if (music < 0)
-                        {
-                            ShowMusicPlayer(opener);
-                            return;
-                        }
-                        SelectCategory(music);
-                    }
-                    if (sideMenu is not null)
-                        CloseSideMenu();
-                    sounds?.Play(XmbSoundCue.Confirm);
-                    ShowPlayer(true);
-                }
             };
             RegisterInterface(context);
         }
@@ -738,7 +718,6 @@ public partial class ProfilesScreen
             if (playerShown)
                 surface.GrabFocus();
             UpdatePlayer();
-            UpdateMiniPlayer();
         }
 
         void UpdatePlayer()

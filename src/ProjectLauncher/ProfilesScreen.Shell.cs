@@ -42,11 +42,6 @@ public partial class ProfilesScreen
         /// <summary>The interface's own options menu for Y, when it has one (the XMB's PS3 side menu, R6).</summary>
         public Action<Control?>? Options { get; init; }
 
-        /// <summary>True while the interface shows a player of its own (the XMB's PS3 player), so the mini player steps aside.</summary>
-        public Func<bool>? HidesMiniPlayer { get; init; }
-
-        /// <summary>The interface's own full-screen player for the mini player's last button (the XMB's PS3 player).</summary>
-        public Action<Control>? FullPlayer { get; init; }
     }
 
     /// <summary>What an interface offers now: its own options, and the organisation of the selected game.</summary>
@@ -276,7 +271,7 @@ public partial class ProfilesScreen
         // (the window's own buttons remain).
         float covered = _menu is { Closing: false } menu && IsInstanceValid(menu.Dialog) && menu.Dialog.Visible ? MenuWidth(GetWindow().Size) : 0;
         _hintBar.OffsetRight = -24 - covered;
-        float room = GetViewportRect().Size.X - 48 - covered - (covered > 0 ? 0 : MiniPlayerWidth);
+        float room = GetViewportRect().Size.X - 48 - covered;
         if (covered > 0 && room < HintRoomBesideMenu)
         {
             _hintBar.Visible = false;
@@ -339,13 +334,6 @@ public partial class ProfilesScreen
             return inspection();
         if (FrontInterface() is { } context)
         {
-            // Inside the mini player its buttons are selected; Back returns to the interface.
-            if (MiniPlayerFocused)
-            {
-                hints.Add(new(confirm, T("Seleccionar", "Select"), null));
-                hints.Add(new(back, T("Volver", "Back"), LeaveMiniPlayer));
-                return hints;
-            }
             // The Grid's edit mode: Confirm lifts and drops, Options opens the edit menu, Back ends it.
             if (_gridEditing && _gridSurface is { } editing && IsInstanceValid(editing) && editing.IsVisibleInTree())
             {
@@ -376,8 +364,8 @@ public partial class ProfilesScreen
             if (context.Type == LauncherInterface.Grid && _gridShoulders is { } shoulders && _lastInput == InputKind.Controller)
                 hints.Add(new($"{LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols())} {LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols())}",
                     _gridShouldersLabel, () => shoulders(1)));
-            if (MiniPlayerShown)
-                hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), EnterMiniPlayer));
+            if (_music.Active)
+                hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), () => ShowMusicQuickMenu(context.Profile)));
             hints.Add(new(HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => OpenSearch(context)));
             if (context.Type is LauncherInterface.Grid or LauncherInterface.Shelf && _gridHoldStart is { } editGrid
                 && (controller ? context.Surface.HasFocus() : GridEditKeyAvailable) && (_holdStartReady?.Invoke() ?? true))

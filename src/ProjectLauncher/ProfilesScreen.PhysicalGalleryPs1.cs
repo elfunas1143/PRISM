@@ -498,22 +498,16 @@ public partial class ProfilesScreen
                     _database.Music.SetFavoriteAlbum(profile.Id, imported[0], true);
                     CloseAllWindows();
 
-                    // ---- The mini player (2026-12-12): over the Grid, entered with the music shortcut, and over the XMB ----
+                    // ---- A song playing: the Grid, the XMB and the side menu (there is no mini player since 2026-12-23) ----
                     if (set == "miniplayer")
                     {
                         _music.SetRepeat(MusicRepeat.All);
                         _music.Play(_database.Music.Tracks(imported[0]).Select(track => track.Id).ToArray());
                         ShowGrid(profile);
                         await Wait(1.0);
-                        UpdateMiniPlayer();
                         await Shot("grid", 1.0);
-                        SetInputKind(InputKind.Controller);
-                        EnterMiniPlayer();
-                        await Shot("grid-focused", 0.6);
-                        LeaveMiniPlayer();
                         ShowXmb(profile);
                         await Wait(1.0);
-                        UpdateMiniPlayer();
                         await Shot("xmb", 1.0);
                         // 2026-12-23: the card of what plays in the side menu, with the look of the XMB and of the Shelf.
                         ShowUniversalMenu(profile, null);
@@ -1120,7 +1114,7 @@ public partial class ProfilesScreen
                         await Wait(wait);
                         _lastInputMs = Time.GetTicksMsec();
                     }
-                    void Shelf() => FindChildrenIn<Button>(_interfaceBrowser!).First(button => button.Name == "ShelfVideos").EmitSignal(BaseButton.SignalName.Pressed);
+                    void Shelf() => _interface!.Videos!(_interface.Surface);
                     // 1. The widescreen CRT on its wooden unit, close up, with the player's panel beside it.
                     ShowShelf(profile, game.Platform, game.Id);
                     await Wait(1.2);
