@@ -147,7 +147,7 @@ public partial class ProfilesScreen
     }
 
     private void ConfirmDataChange(string title, string message, string action, Action confirmed) =>
-        ShowConfirm("DataConfirm", title, message, action, confirmed, GetViewport().GuiGetFocusOwner());
+        ShowConfirm("DataConfirm", title, message, action, confirmed, GetViewport().GuiGetFocusOwner(), icon: "warning");
 
     private void RefreshFromDatabase()
     {

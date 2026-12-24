@@ -113,6 +113,73 @@ public partial class ProfilesScreen
                 ShowXmb(profile);
                 await shot("xmb", 4);
                 break;
+            case "ventanas":
+                ShowGrid(profile, -1, game("Hollow Knight").Id);
+                await wait(2.5);
+                string place = Directory.CreateDirectory(Path.Combine(_dataDirectory, "Juegos")).FullName;
+                foreach (string folder in new[] { "GameCube", "PlayStation", "PlayStation 2", "Wii" })
+                    for (int item = 0; item < folder.Length; item++)
+                        Directory.CreateDirectory(Path.Combine(place, folder, item.ToString()));
+                foreach (string file in new[] { "Aventura", "Carreras", "Plataformas", "Puzles" })
+                {
+                    File.WriteAllBytes(Path.Combine(place, file + ".iso"), new byte[file.Length * 90000]);
+                    File.WriteAllBytes(Path.Combine(place, file + ".plbackup"), new byte[file.Length * 70000]);
+                }
+                ShowFileBrowser("GalleryBrowser", "Elegir un juego", null, FileBrowserMode.OpenFile, [".iso"], place, null, _ => { });
+                await wait(0.5);
+                FindChildrenIn<PrismLine>(front()).First(row => row.Title == "Carreras.iso").GrabFocus();
+                await shot("lugares", 0.6);
+                CloseAllWindows();
+                ShowFileBrowser("GallerySave", "Guardar el respaldo", null, FileBrowserMode.SaveFile, [".plbackup"], place, "PRISM-20261223.plbackup", _ => { });
+                await shot("lugares-guardar", 0.8);
+                CloseAllWindows();
+                ShowGlobalSearch(profile, null, LauncherInterface.Grid);
+                await wait(0.6);
+                var typing = FindChildrenIn<LineEdit>(front()).First();
+                typing.Text = "ha";
+                OpenKeyboard(typing, typing);
+                await shot("franja", 0.8);
+                CloseAllWindows();
+                await wait(0.3);
+                ConfirmRemoveGame(game("Hollow Knight"), this, () => { });
+                await shot("banda", 0.8);
+                CloseAllWindows();
+                ConfirmPower(PowerAction.CloseLauncher, null);
+                await shot("banda-salir", 0.8);
+                CloseAllWindows();
+                ShowNotice("GalleryNotice", NoticeKind.Error, "No se pudo abrir el juego", "El archivo ya no está en su carpeta. Conecta el disco o elige la nueva ubicación.", "FileNotFoundException\nD:\\Juegos\\Carreras.iso", null);
+                press("NoticeShowDetails");
+                await shot("banda-error", 0.8);
+                CloseAllWindows();
+                ShowToast("GalleryMusic", null, "Suena ahora", "Hollow Knight, tema principal");
+                ShowToast("GalleryDone", null, "Descarga terminada", "Hollow Knight, banda sonora", "check");
+                await shot("banda-notas", 0.8);
+                ClearToasts();
+                foreach (var (app, path) in new[] { ("Discord", "D:\\Programas\\Discord\\Discord.exe"), ("OBS Studio", "C:\\Program Files\\obs\\obs64.exe"), ("Spotify", "C:\\Spotify\\Spotify.exe"), ("Steam", "C:\\Steam\\steam.exe") })
+                    _database.Apps.Add(app, path, "");
+                ShowMachine(MachineSection.Apps, null);
+                await shot("centro", 0.8);
+                press("ExternalAppAdd");
+                await shot("centro-anadir", 0.8);
+                CloseAllWindows();
+                foreach (var section in new[] { MachineSection.Audio, MachineSection.Monitor, MachineSection.Windows })
+                {
+                    ShowMachine(section, null);
+                    await shot($"centro-{section.ToString().ToLowerInvariant()}", 1);
+                    CloseAllWindows();
+                }
+                ShowLinkDownload(profile, game("Hollow Knight"), () => { });
+                await shot("vitrina-enlace", 1.5);
+                CloseAllWindows();
+                foreach (var type in new[] { LauncherInterface.Xmb, LauncherInterface.Grid })
+                {
+                    ShowInterfacePreview(type, profile, profile.Settings.Display, null!, _ => { });
+                    await shot($"vitrina-previa-{type.ToString().ToLowerInvariant()}", 3);
+                    CloseAllWindows();
+                }
+                ShowTrailerGamePicker(profile, game("Hollow Knight"), () => { });
+                await shot("vitrina-trailer", 2.5);
+                break;
             case "ajustes":
                 ShowSettings(profile);
                 await shot("usuarios", 0.8);

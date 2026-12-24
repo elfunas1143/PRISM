@@ -4690,10 +4690,7 @@ public partial class ProfilesScreen
             var under = _menu!;
             Require(under.Root.Modulate.R < 0.8f && under.Dialog.GuiGetFocusOwner() is null && !under.Indicator.Visible && !under.Hints.Visible
                 , $"the menu under a window is dimmed, without selection or hints ({under.Root.Modulate}, {under.Dialog.GuiGetFocusOwner()?.Name})");
-            bool roomBeside = under.Side.GetGlobalRect().Position.X - 48 >= HintRoomBesideMenu;
-            Require(roomBeside ? _hintBar.Visible && _hintBar.GetChildCount() > 0 && _hintBar.GetGlobalRect().End.X <= under.Side.GetGlobalRect().Position.X + 1
-                    : !_hintBar.Visible,
-                $"the hints of the window show beside the menu panel, not under it ({_hintBar.GetGlobalRect()}, {under.Side.GetGlobalRect()})");
+            Require(_windowHintRows.TryGetValue(Dialog("AudioPanel").GetInstanceId(), out var ownHints) && ownHints.GetChildCount() > 0, "the window over the menu shows its own hints");
             await Close("AudioPanel");
             await Frame();
             Require(under.Root.Modulate.R > 0.99f && under.Dialog.GuiGetFocusOwner()?.Name == "UniversalAudio" && under.Indicator.Visible && under.Hints.Visible
@@ -4716,15 +4713,15 @@ public partial class ProfilesScreen
             // Monitor.
             await MenuTo();
             await Open("UniversalMenu", "UniversalMonitor");
-            InDialog<OptionButton>("MonitorChoice", "MonitorList").Select(1);
+            InDialog<PrismCard>("MonitorChoice", "Monitor0").EmitSignal(BaseButton.SignalName.Pressed);
             await Apply(Dialog("MonitorChoice"));
             Require(_database.GetWindowsPreferences().Monitor == 0, "the chosen monitor is remembered");
 
             // Windows settings: console mode, start with Windows, power plan, Windows pages and updates.
             await MenuTo();
             await Open("UniversalMenu", "UniversalSettings");
-            InDialog<OptionButton>("WindowsSettings", "WindowsMode").Select((int)LauncherMode.Console);
-            InDialog<CheckBox>("WindowsSettings", "WindowsAutoStart").ButtonPressed = true;
+            InDialog<PrismLine>("WindowsSettings", "WindowsModeConsole").EmitSignal(BaseButton.SignalName.Pressed);
+            InDialog<PrismToggle>("WindowsSettings", "WindowsAutoStart").ButtonPressed = true;
             InDialog<OptionButton>("WindowsSettings", "WindowsPowerPlan").Select(1);
             InDialog<Button>("WindowsSettings", "WindowsPagenotifications").EmitSignal(BaseButton.SignalName.Pressed);
             Require(opened.Contains("notifications"), "the Windows notification settings open");
@@ -5279,8 +5276,8 @@ public partial class ProfilesScreen
                 .HasThemeStyleboxOverride("normal"), "after the last trailer the cursor is on Add a trailer");
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
-            Require(FindChildrenIn<ItemList>(SmokeScreen).SingleOrDefault(list => list.Name == "TrailerGames") is { ItemCount: > 0 } trailerGames
-                && trailerGames.GetItemText(0).StartsWith(game.Title, StringComparison.Ordinal) && trailerGames.IsSelected(0),
+            Require(FindChildrenIn<PrismCard>(SmokeScreen).SingleOrDefault(tile => tile.Name == "TrailerGame0") is { } trailerGame
+                && trailerGame.AccessibilityName == game.Title && trailerGame.HasFocus(),
                 "Add a trailer chooses the game first, the one selected in the bookcase on top");
             await Tap((JoyButton)_controls.Back);
             await ToSignal(GetTree().CreateTimer(0.4), SceneTreeTimer.SignalName.Timeout);
@@ -8127,18 +8124,18 @@ public partial class ProfilesScreen
             string? picked = null;
             ShowFileBrowser("SmokeBrowser", "Smoke", null, FileBrowserMode.OpenFile, [".exe"], root, null, path => picked = path);
             var browser = Dialog("SmokeBrowser");
-            await Until(() => browser.Visible && browser.GuiGetFocusOwner() is UniversalRow { Name: var focused } && focused == "FileBrowserFolder",
+            await Until(() => browser.Visible && browser.GuiGetFocusOwner() is PrismLine { Name: var focused } && focused == "FileBrowserFolder",
                 "the file browser opens on its first folder");
-            Require(InWindow<Label>(browser, "FileBrowserPath").TooltipText == root && !FindChildrenIn<UniversalRow>(browser).Any(row => row.Title == "notas.txt"),
+            Require(InWindow<Label>(browser, "FileBrowserPath").TooltipText == root && !FindChildrenIn<PrismLine>(browser).Any(row => row.Title == "notas.txt"),
                 "the browser shows where it is and only the wanted files");
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => InWindow<Label>(browser, "FileBrowserPath").TooltipText == Path.Combine(root, "Juegos")
-                && browser.GuiGetFocusOwner() is UniversalRow { Title: "juego.exe" }, "Confirm enters the folder and selects its file");
+                && browser.GuiGetFocusOwner() is PrismLine { Title: "juego.exe" }, "Confirm enters the folder and selects its file");
             await Tap((JoyButton)_controls.Back);
-            await Until(() => InWindow<Label>(browser, "FileBrowserPath").TooltipText == root && browser.GuiGetFocusOwner() is UniversalRow { Title: "Juegos" },
+            await Until(() => InWindow<Label>(browser, "FileBrowserPath").TooltipText == root && browser.GuiGetFocusOwner() is PrismLine { Title: "Juegos" },
                 "Back goes up one level and selects the folder left");
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => browser.GuiGetFocusOwner() is UniversalRow { Title: "juego.exe" }, "into the folder again");
+            await Until(() => browser.GuiGetFocusOwner() is PrismLine { Title: "juego.exe" }, "into the folder again");
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => picked == Path.Combine(root, "Juegos", "juego.exe") && (!IsInstanceValid(browser) || !browser.Visible), "Confirm on a file chooses it and closes the browser");
 
@@ -8751,7 +8748,7 @@ public partial class ProfilesScreen
             InWindow<Button>(Dialog("GameOptions"), "GameOptionsRemove").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             confirm = Dialog("GameRemoveConfirm");
-            InWindow<CheckBox>(confirm, "GameRemoveExclude").ButtonPressed = true;
+            InWindow<PrismToggle>(confirm, "GameRemoveExclude").ButtonPressed = true;
             InWindow<Button>(confirm, "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => _windowLayer.Count == 0, "the removal closes its windows");

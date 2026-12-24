@@ -105,6 +105,27 @@ public static class FileBrowsing
         filter is null ? [] : [.. filter.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries)
             .Select(part => part.TrimStart('*')).Where(part => part.StartsWith('.') && part.Length > 1)];
 
+    /// <summary>The free space of a drive, or null when it cannot be read.</summary>
+    public static long? FreeSpace(string root)
+    {
+        try { return new DriveInfo(root).AvailableFreeSpace; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+    /// <summary>When a file last changed, or null when it cannot be read.</summary>
+    public static DateTime? Changed(string path)
+    {
+        try { return File.GetLastWriteTime(path); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>How many visible entries a folder holds, up to one more than <paramref name="limit"/>; null when it cannot be read.</summary>
+    public static int? Count(string folder, int limit)
+    {
+        try { return Directory.EnumerateFileSystemEntries(folder, "*", new EnumerationOptions { AttributesToSkip = FileAttributes.Hidden | FileAttributes.System }).Take(limit + 1).Count(); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return null; }
+    }
+
     private static long SafeLength(FileInfo file)
     {
         try { return file.Length; }

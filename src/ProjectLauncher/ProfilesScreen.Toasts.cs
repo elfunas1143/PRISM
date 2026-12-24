@@ -2,8 +2,8 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// Notifications (R8 started them, R16 completes them): small cards at the top right with an icon or a picture and a
-/// text, five seconds each, up to three stacked, never taking the focus or the input, without sound and without a
+/// Notifications (R8 started them, R16 completes them; look «Banda» of the canvas approved 2026-12-24): rounded pills
+/// centred at the top with an icon or a picture in a hexagon and a text, five seconds each, up to three stacked, never taking the focus or the input, without sound and without a
 /// history. None appear while a game runs (<see cref="NotificationQueue"/>): they are dropped, not kept for later.
 /// </summary>
 public partial class ProfilesScreen
@@ -36,37 +36,27 @@ public partial class ProfilesScreen
             shown[0].QueueFree();
             shown.RemoveAt(0);
         }
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        var card = new PanelContainer { Name = name, MouseFilter = Control.MouseFilterEnum.Ignore, FocusMode = FocusModeEnum.None };
-        var box = new StyleBoxFlat { BgColor = new Color(0.1f, 0.1f, 0.12f, 0.94f), BorderColor = new Color(1, 1, 1, 0.1f),
-            ContentMarginLeft = 12, ContentMarginRight = 18, ContentMarginTop = 12, ContentMarginBottom = 12, ShadowColor = new Color(0, 0, 0, 0.35f), ShadowSize = 10 };
-        box.SetBorderWidthAll(1);
-        box.SetCornerRadiusAll(16);
-        card.AddThemeStyleboxOverride("panel", box);
-        var row = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        row.AddThemeConstantOverride("separation", 12);
+        var ui = NewPrism();
+        var card = ui.Panel(ui.Card, 32, 2, ui.EdgeStrong);
+        card.Name = name;
+        card.FocusMode = FocusModeEnum.None;
+        card.CustomMinimumSize = new Vector2(0, ui.Ph(64));
+        var look = (StyleBoxFlat)card.GetThemeStylebox("panel");
+        (look.ContentMarginLeft, look.ContentMarginRight) = (ui.Px(12), ui.Px(28));
+        (look.ShadowColor, look.ShadowSize, look.ShadowOffset) = (new Color(0, 0, 0, 0.4f), ui.Pi(20), ui.V(0, 8));
+        var row = ui.Row(14);
         card.AddChild(row);
-        int side = font * 3;
-        row.AddChild(art is not null
-            ? new TextureRect
-            {
-                Name = "ToastArt", Texture = art, CustomMinimumSize = new Vector2(side, side), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = Control.MouseFilterEnum.Ignore, Material = RoundedCorners(0.12f)
-            }
-            : new TextureRect
-            {
-                Name = "ToastArt", Texture = UniversalIcons.Get(icon, side * 6 / 10), CustomMinimumSize = new Vector2(side, side),
-                StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = Control.MouseFilterEnum.Ignore
-            });
-        var texts = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(font * 16, 0), Alignment = BoxContainer.AlignmentMode.Center };
-        texts.AddThemeConstantOverride("separation", 0);
-        row.AddChild(texts);
-        var caption = new Label { Name = "ToastTitle", Text = title, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true,
-            MouseFilter = Control.MouseFilterEnum.Ignore };
-        texts.AddChild(caption);
-        var detail = new Label { Name = "ToastText", Text = text, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true,
-            Modulate = new Color(1, 1, 1, 0.65f), MouseFilter = Control.MouseFilterEnum.Ignore, Visible = text.Length > 0 };
-        texts.AddChild(detail);
+        // Something finished has the lavender of a tick; the rest, the violet of its icon.
+        bool done = art is null && icon == "check";
+        row.AddChild(new PrismHex(ui, 40, 45)
+        {
+            Name = "ToastArt", Whole = true, Fill = done ? ui.Main : ui.Badge, Picture = art, Icon = art is null ? icon : null, IconSize = 21, IconColor = done ? ui.Ink : ui.Text,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter
+        });
+        row.AddChild(Fitted(ui.Label(title, 19, 700, name: "ToastTitle"), 560));
+        var detail = Fitted(ui.Label(text, 19, 400, ui.Dim, name: "ToastText"), 560);
+        detail.Visible = text.Length > 0;
+        row.AddChild(detail);
         _toastLayer.AddChild(card);
         card.Resized += PlaceToasts;
         Callable.From(PlaceToasts).CallDeferred();
@@ -86,20 +76,33 @@ public partial class ProfilesScreen
         return card;
     }
 
+    /// <summary>A line as wide as its text, up to a width where it ends in an ellipsis.</summary>
+    private Label Fitted(Label label, float maximum)
+    {
+        float limit = NewPrism().Px(maximum);
+        if (label.GetThemeFont("font").GetStringSize(label.Text, HorizontalAlignment.Left, -1, label.GetThemeFontSize("font_size")).X > limit)
+        {
+            label.ClipText = true;
+            label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            label.CustomMinimumSize = new Vector2(limit, 0);
+        }
+        return label;
+    }
+
     private List<PanelContainer> Toasts() => _toastLayer is { } layer && IsInstanceValid(layer)
         ? layer.GetChildren().OfType<PanelContainer>().Where(card => !card.IsQueuedForDeletion()).ToList() : [];
 
-    /// <summary>Stacks the cards at the top right, the newest at the top.</summary>
+    /// <summary>Stacks the cards at the top, centred, the newest above.</summary>
     private void PlaceToasts()
     {
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float y = font * 1.5f;
+        var ui = NewPrism();
+        float y = ui.Px(32);
         var cards = Toasts();
         for (int index = cards.Count - 1; index >= 0; index--)
         {
             var card = cards[index];
-            card.Position = new Vector2(GetViewportRect().Size.X - card.Size.X - font * 1.5f, y);
-            y += card.Size.Y + font * 0.6f;
+            card.Position = new Vector2(MathF.Round((GetViewportRect().Size.X - card.Size.X) / 2), y);
+            y += card.Size.Y + ui.Px(12);
         }
     }
 

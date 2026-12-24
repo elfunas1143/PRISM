@@ -261,7 +261,7 @@ public partial class ProfilesScreen
     /// <param name="removed">Where to go once the game is gone (the interface reloads without it).</param>
     private void ConfirmRemoveGame(GameEntry game, Control opener, Action removed)
     {
-        var exclude = new CheckBox { Name = "GameRemoveExclude", Text = T("Excluir de futuras detecciones e importaciones", "Exclude from future scans and imports") };
+        var exclude = new PrismToggle(NewPrism(), "GameRemoveExclude", T("Excluir de futuras detecciones e importaciones", "Exclude from future scans and imports"), null, false, 60, 19, 18, 500);
         ShowConfirm("GameRemoveConfirm", T("¿Eliminar de la biblioteca?", "Remove from the library?"),
             T($"«{game.Title}» se quitará de PRISM con su ficha, recursos, vídeos, estadísticas y posición en las interfaces. "
               + "El juego no se desinstala y sus archivos no se tocan.",
@@ -303,7 +303,7 @@ public partial class ProfilesScreen
                     _library.RemoveExclusion(game);
                     window.Dialog.Hide();
                     Callable.From(() => { if (WindowLayer.CanTakeFocus(opener)) ShowGameExclusions(opener); }).CallDeferred();
-                }, row, destructive: false);
+                }, row, destructive: false, icon: "refresh");
             window.Body.AddChild(row);
             rows.Add(row);
         }

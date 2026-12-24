@@ -99,20 +99,24 @@ public partial class ProfilesScreen
     /// </summary>
     private void ShowTrailerGamePicker(LauncherProfile active, GameEntry? selected, Action returnTo)
     {
-        var page = BeginUniversalPage("TrailerGamePicker", "video", T("Añadir un tráiler", "Add a trailer"),
-            T("Elige el juego: se buscarán sus tráilers en YouTube para que elijas cuáles añadir.",
-                "Choose the game: its trailers are searched on YouTube so you can choose which to add."));
-        _back = returnTo;
-        var query = PageField(page, page.Main, "TrailerGameQuery", T("Filtrar por nombre o consola", "Filter by name or console"));
-        var status = PageNote(page.Main, "TrailerGameStatus");
-        var list = PageList(page, page.Main, "TrailerGames", T("Juegos", "Games"));
-        var shown = new List<GameEntry>();
-        var card = PageGameCard(page, active);
-        Button choose = PageButton(page, page.Actions, "TrailerGameChoose", "search", T("Buscar sus tráilers", "Find its trailers"), () => Choose(), primary: true);
-        Button back = PageButton(page, page.Actions, "TrailerGameBack", "back", T("Volver", "Back"), () => _back!());
-        SetFocusRows(null, [query], [list], [choose, back]);
         var counts = _database.Videos.Counts();
-        list.ItemSelected += index => ShowGame((int)index);
+        ShowGamePicker(active, new GamePicker("TrailerGame", T("Añadir un tráiler", "Add a trailer"), T("Elige el juego", "Choose the game"), T("Buscar sus tráilers", "Find its trailers"), "search",
+            game => counts.TryGetValue(game.Id, out int count) && count > 0 ? T($"Ya tiene {count} {(count == 1 ? "vídeo" : "vídeos")}", $"It already has {count} {(count == 1 ? "video" : "videos")}")
+                : T("Todavía no tiene vídeos", "It has no videos yet"),
+            game => ShowVideoSearch(active, game, returnTo)), selected, returnTo);
+    }
+
+    /// <summary>What a game is chosen for: the names of its controls, its texts and what happens with the one chosen.</summary>
+    private sealed record GamePicker(string Name, string Title, string About, string Action, string Icon, Func<GameEntry, string> State, Action<GameEntry> Chosen);
+
+    /// <summary>
+    /// Chooses a game of the library by its cover (look «Vitrina» of the canvas approved 2026-12-24): the one selected, large
+    /// in the violet panel, and the rest in five columns with a filter.
+    /// </summary>
+    private void ShowGamePicker(LauncherProfile active, GamePicker what, GameEntry? selected, Action returnTo)
+    {
+        var (ui, board) = BeginPrism(what.Name + "Picker", returnTo, active: active, hintBottom: 26);
+        var page = LayPrismPage(ui, board, what.Title, what.About, what.Name);
         var games = _library.ListAll(active.Id).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(game => game.Platform, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (selected is not null && games.FindIndex(game => game.Id == selected.Id) is int at and > 0)
@@ -121,58 +125,123 @@ public partial class ProfilesScreen
             games.RemoveAt(at);
             games.Insert(0, first);
         }
-        query.TextChanged += _ => Filter();
-        query.TextSubmitted += _ =>
-        {
-            if (list.ItemCount == 0)
-                return;
-            list.Select(0);
-            list.GrabFocus();
-        };
-        list.ItemActivated += _ => Choose();
-        Filter();
-        if (list.ItemCount > 0)
-            list.GrabFocus();
-        else
-            query.GrabFocus();
-        return;
 
-        void ShowGame(int index)
+        var card = ui.Column(16, what.Name + "Card");
+        page.Side.AddChild(card);
+        var title = ui.Label("", 27, 700, line: 35, wrap: true, align: HorizontalAlignment.Center, name: what.Name + "Title");
+        var state = ui.Label("", 19, 400, ui.Soft, 28, wrap: true, align: HorizontalAlignment.Center, name: what.Name + "State");
+        page.Side.AddChild(PrismUi.Spring(vertical: true));
+        var choose = WideButton(ui, what.Name + "Choose", what.Action, what.Icon, PrismButton.Main, 64);
+        page.Side.AddChild(choose);
+        var back = WideButton(ui, what.Name + "Back", T("Volver", "Back"), "prism-back");
+        back.Pressed += () => _back!();
+        page.Side.AddChild(back);
+
+        var top = ui.Row(16);
+        page.Main.AddChild(top);
+        var query = ui.Input(what.Name + "Query", placeholder: T("Filtrar por nombre o consola", "Filter by name or console"), height: 58, padLeft: 54);
+        var glass = ui.Icon("search", 22, ui.Main);
+        query.AddChild(glass);
+        glass.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterLeft);
+        glass.OffsetLeft = ui.Px(20);
+        glass.OffsetRight = ui.Px(42);
+        SetWide(query);
+        top.AddChild(query);
+        var status = ui.Label("", 18, 400, ui.Dim, name: what.Name + "Status");
+        top.AddChild(status);
+        var scroll = ui.Scroll(what.Name + "Scroll");
+        page.Main.AddChild(ScrollRoom(ui, scroll));
+        var grid = PrismGrid(ui, what.Name + "s", 5, 24);
+        var inset = ui.Inset(grid, 8, 8, 8, 8);
+        SetWide(inset);
+        scroll.AddChild(inset);
+        var shown = new List<(GameEntry Game, PrismCard Tile, Label Name)>();
+        GameEntry? chosen = null;
+        const int pageSize = 60;
+        query.TextChanged += _ => Filter();
+        query.TextSubmitted += _ => shown.FirstOrDefault().Tile?.GrabFocus();
+        choose.Pressed += () =>
         {
-            var game = index >= 0 && index < shown.Count ? shown[index] : null;
-            card(game?.Id ?? 0, game?.Title, game?.Platform.Trim() ?? "", game is null ? "" : counts.TryGetValue(game.Id, out int count)
-                ? T($"Ya tiene {count} vídeo(s).", $"It already has {count} video(s).") : T("Todavía no tiene vídeos.", "It has no videos yet."));
-        }
+            if (chosen is not null)
+                what.Chosen(chosen);
+        };
+        Filter();
+        ((Control?)shown.FirstOrDefault().Tile ?? query).GrabFocus();
+        RefreshInputHints();
 
         void Filter()
         {
             string text = SoundtrackQueries.Normalize(query.Text);
+            var found = text.Length == 0 ? games : games.Where(game => SoundtrackQueries.Normalize(game.Title + " " + game.Platform).Contains(text, StringComparison.Ordinal)).ToList();
+            Empty(grid);
             shown.Clear();
-            shown.AddRange(text.Length == 0 ? games : games.Where(game =>
-                SoundtrackQueries.Normalize(game.Title + " " + game.Platform).Contains(text, StringComparison.Ordinal)));
-            list.Clear();
-            foreach (var game in shown)
-            {
-                string line = game.Title + (game.Platform.Trim().Length > 0 ? " · " + game.Platform.Trim() : "");
-                if (counts.TryGetValue(game.Id, out int count))
-                    line += T($" · {count} vídeo(s)", $" · {count} video(s)");
-                list.AddItem(line);
-            }
-            if (list.ItemCount > 0)
-                list.Select(0);
-            ShowGame(list.ItemCount > 0 ? 0 : -1);
-            status.Text = games.Count == 0 ? T("Tu biblioteca no tiene juegos todavía.", "Your library has no games yet.")
-                : shown.Count == 0 ? T("Ningún juego coincide.", "No game matches.")
-                : T($"{shown.Count} juego(s).", $"{shown.Count} game(s).");
-            choose.Disabled = shown.Count == 0;
+            Add(found, 0);
+            Select(found.FirstOrDefault());
+            status.Text = games.Count == 0 ? T("Tu biblioteca no tiene juegos todavía", "Your library has no games yet") : found.Count == 0 ? T("Ningún juego coincide", "No game matches")
+                : found.Count == 1 ? T("1 juego", "1 game") : T($"{found.Count} juegos", $"{found.Count} games");
+            choose.Disabled = found.Count == 0;
+            Wire();
         }
 
-        void Choose()
+        // The covers come in groups as the selection goes down, so a large library opens as quickly as a small one.
+        void Add(List<GameEntry> found, int from)
         {
-            int[] picked = list.GetSelectedItems();
-            if (picked.Length == 0 || picked[0] >= shown.Count)
+            foreach (var game in found.Skip(from).Take(pageSize))
+            {
+                var tile = new PrismCard($"{what.Name}{shown.Count}") { AccessibilityName = game.Title, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+                tile.CustomMinimumSize = ui.V(200, 0);
+                ui.Paint(tile, Colors.Transparent, null, ui.Text, 14, 0);
+                var stack = ui.Column(10);
+                tile.Content.AddChild(stack);
+                stack.AddChild(GamePicture(ui, game.Id, 200, 298, 12, 420));
+                var name = ui.Label(game.Title, 18, 500, line: 24, cut: true);
+                stack.AddChild(name);
+                int index = shown.Count;
+                tile.FocusEntered += () =>
+                {
+                    Select(game);
+                    if (index >= shown.Count - 10 && shown.Count < found.Count)
+                    {
+                        Add(found, shown.Count);
+                        Wire();
+                    }
+                };
+                tile.Pressed += () => what.Chosen(game);
+                grid.AddChild(tile);
+                shown.Add((game, tile, name));
+            }
+            for (int blank = shown.Count; blank < 5; blank++)
+                grid.AddChild(new Control { CustomMinimumSize = ui.V(200, 0), MouseFilter = MouseFilterEnum.Ignore });
+        }
+
+        void Select(GameEntry? game)
+        {
+            if (chosen == game && card.GetChildCount() > 0)
                 return;
-            ShowVideoSearch(active, shown[picked[0]], returnTo);
+            chosen = game;
+            card.GetChildren().ToList().ForEach(child =>
+            {
+                card.RemoveChild(child);
+                if (child != title && child != state)
+                    child.QueueFree();
+            });
+            foreach (var (each, _, name) in shown)
+                ui.Style(name, 18, each == game ? 700 : 500, 24);
+            if (game is null)
+                return;
+            var picture = GamePicture(ui, game.Id, 270, 402, 14, 640);
+            picture.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+            card.AddChild(picture);
+            (title.Text, state.Text) = (game.Title, what.State(game));
+            card.AddChild(title);
+            card.AddChild(state);
+        }
+
+        void Wire()
+        {
+            var rows = shown.Select(item => (Control)item.Tile).Chunk(5).Select(row => (IReadOnlyList<Control>)row).ToList();
+            SetFocusRows(null, [[query], .. rows, choose.Disabled ? [back] : [choose, back]]);
+            LinkPanel(choose.Disabled ? [back] : [choose, back], () => choose.Disabled ? back : choose, rows);
         }
     }
 

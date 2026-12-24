@@ -1,6 +1,6 @@
 using Godot;
 
-public enum PrismButton { Plain, Main, Ghost }
+public enum PrismButton { Plain, Main, Ghost, Danger }
 
 /// <summary>
 /// The pieces of the violet screens of PRISM (canvas approved 2026-12-23): profiles, setup, settings, downloads, library,
@@ -69,6 +69,15 @@ public sealed class PrismUi
     public Color PanelDark => C("#221A40", "#000000");
     public Color Error => C("#FFB3C1", "#FFFFFF");
     public Color ErrorEdge => C("#9C4A6A", "#FFFFFF");
+    /// <summary>What removes or loses something: its edge, its ink and the hexagon of its warning.</summary>
+    public Color Danger => C("#E58AA0", "#FFFFFF");
+    public Color DangerInk => C("#FFC2CF", "#FFFFFF");
+    public Color DangerFill => C("#5A2438", "#303030");
+    public Color Amber => C("#5B3A1E", "#303030");
+    public Color AmberInk => C("#FFD9A8", "#FFFFFF");
+    /// <summary>A dark well inside a card or a window.</summary>
+    public Color Well => C("#0E0B18", "#000000");
+    public Color Bar => C("#AA8DF0", "#FFFF00");
     public Color FocusRing => C("#F2EBFF", "#FFFF00");
 
     // ---- Text ----
@@ -284,6 +293,7 @@ public sealed class PrismUi
         {
             case PrismButton.Main: Paint(button, Main, null, Ink, radius, 0, padLeft, padRight); break;
             case PrismButton.Ghost: Paint(button, Colors.Transparent, null, Text, radius, 0, padLeft, padRight); break;
+            case PrismButton.Danger: Paint(button, Colors.Transparent, Danger, DangerInk, radius, 2, padLeft, padRight); break;
             default: Paint(button, Card, Edge, Text, radius, 2, padLeft, padRight); break;
         }
     }
@@ -400,6 +410,37 @@ public sealed class PrismUi
         texts.AddChild(Label(about, 17, 400, line: tab ? 25 : 24, wrap: true, name: "About"));
         MarkCard(card, on, tab ? Colors.Transparent : null, border: !tab);
         return card;
+    }
+
+    /// <summary>An icon in a whole hexagon: the mark of the rows and the cards.</summary>
+    public PrismHex Badged(string icon, float width = 46, Color? fill = null, Color? ink = null) => new(this, width, MathF.Round(width * 1.13f))
+    {
+        Whole = true, Fill = fill ?? Badge, Icon = icon, IconSize = MathF.Round(width * 0.52f), IconColor = ink ?? Text, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter
+    };
+
+    /// <summary>A name with a line under it.</summary>
+    public VBoxContainer Two(string title, string about, float size = 20, string? titleName = null, string? aboutName = null)
+    {
+        var texts = Column();
+        texts.Alignment = BoxContainer.AlignmentMode.Center;
+        texts.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        texts.AddChild(Label(title, size, 700, line: MathF.Round(size * 1.36f), cut: true, name: titleName));
+        var under = Label(about, 16, 400, Dim, 22, cut: true, name: aboutName);
+        under.Visible = about.Length > 0;
+        texts.AddChild(under);
+        return texts;
+    }
+
+    /// <summary>The caption over a group of a page.</summary>
+    public Label Caption(string text, string? name = null) => Label(text, 20, 700, Soft, 28, name: name);
+
+    /// <summary>The heading of a section of a page and, beside it, what it is for.</summary>
+    public HBoxContainer Heading(string title, string about = "")
+    {
+        var row = Row(16);
+        row.AddChild(Label(title, 26, 700, line: 36));
+        row.AddChild(Label(about, 17, 400, Dim, cut: true));
+        return row;
     }
 
     // ---- Groups ----
@@ -1263,7 +1304,8 @@ public sealed partial class PrismToggle : PrismCard
     public Label Title { get; }
     public Label? About { get; }
 
-    public PrismToggle(PrismUi ui, string name, string title, string? about, bool on, float height = 76, float size = 21, float padX = 20, int weight = 700, Color? edge = null)
+    public PrismToggle(PrismUi ui, string name, string title, string? about, bool on, float height = 76, float size = 21, float padX = 20, int weight = 700, Color? edge = null,
+        string? icon = null)
         : base(name, ui.Px(height))
     {
         ToggleMode = true;
@@ -1271,8 +1313,10 @@ public sealed partial class PrismToggle : PrismCard
         ui.Paint(this, ui.Card, edge ?? ui.Edge, ui.Text);
         Pad(ui, padX, 8, padX, 8);
         AccessibilityName = title;
-        var row = ui.Row(18);
+        var row = ui.Row(icon is null ? 18 : 16);
         Content.AddChild(row);
+        if (icon is not null)
+            row.AddChild(ui.Badged(icon));
         var texts = ui.Column();
         texts.Alignment = BoxContainer.AlignmentMode.Center;
         texts.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -1288,5 +1332,90 @@ public sealed partial class PrismToggle : PrismCard
     {
         SetPressedNoSignal(on);
         _switch.On = on;
+    }
+}
+
+/// <summary>
+/// A row of a violet page: a hexagon with its icon, its name with a line under it and, at the end, a value or a control.
+/// It is a button; with <see cref="Hold"/> the control at its end takes the selection instead and the row lights up.
+/// </summary>
+public sealed partial class PrismLine : PrismCard
+{
+    private readonly PrismUi _ui;
+    private readonly Color _edge;
+    public HBoxContainer Line { get; }
+    public PrismHex? Hex { get; }
+    public Label TitleLabel { get; }
+    public Label AboutLabel { get; }
+    public string Title => TitleLabel.Text;
+    public bool Chosen { get; private set; }
+
+    public PrismLine(PrismUi ui, string name, string? icon, string title, string about = "", float height = 74, float size = 20, float hex = 46, Color? fill = null, Color? ink = null)
+        : base(name, ui.Px(height))
+    {
+        (_ui, _edge) = (ui, ui.EdgeLow);
+        AccessibilityName = about.Length > 0 ? $"{title}, {about}" : title;
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        Pad(ui, 18, 8, 18, 8);
+        Content.AddChild(Line = ui.Row(16));
+        if (icon is not null)
+            Line.AddChild(Hex = ui.Badged(icon, hex, fill, ink));
+        var texts = ui.Two(title, about, size);
+        Line.AddChild(texts);
+        (TitleLabel, AboutLabel) = (texts.GetChild<Label>(0), texts.GetChild<Label>(1));
+        Mark(false);
+    }
+
+    public string About
+    {
+        get => AboutLabel.Text;
+        set => (AboutLabel.Text, AboutLabel.Visible) = (value, value.Length > 0);
+    }
+
+    /// <summary>Lights the row: the one chosen, or the one whose control is selected.</summary>
+    public void Mark(bool on)
+    {
+        Chosen = on;
+        _ui.Paint(this, on ? _ui.Picked : _ui.Card, on ? _ui.Main : _edge, _ui.Text, 16);
+    }
+
+    public PrismLine Hold(params Control[] controls)
+    {
+        FocusMode = FocusModeEnum.None;
+        MouseFilter = MouseFilterEnum.Pass;
+        MouseDefaultCursorShape = CursorShape.Arrow;
+        foreach (var control in controls)
+        {
+            Line.AddChild(control);
+            control.FocusEntered += () => Mark(true);
+            control.FocusExited += () => Mark(false);
+        }
+        return this;
+    }
+}
+
+/// <summary>A slider drawn as a bar that fills; the row that holds it shows the selection.</summary>
+public sealed partial class PrismSlider : HSlider
+{
+    public PrismSlider(PrismUi ui, string name, string caption, double value, float height = 12)
+    {
+        (Name, AccessibilityName) = (name, caption);
+        (MinValue, MaxValue, Step, Value) = (0, 100, 1, value);
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        CustomMinimumSize = ui.V(200, 44);
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        StyleBoxFlat Track(Color color)
+        {
+            var box = ui.Box(color, height / 2);
+            box.ContentMarginTop = box.ContentMarginBottom = ui.Px(height / 2);
+            return box;
+        }
+        AddThemeStyleboxOverride("slider", Track(ui.Picked));
+        AddThemeStyleboxOverride("grabber_area", Track(ui.Bar));
+        AddThemeStyleboxOverride("grabber_area_highlight", Track(ui.Main));
+        var none = ImageTexture.CreateFromImage(Image.CreateEmpty(1, 1, false, Image.Format.Rgba8));
+        foreach (string icon in new[] { "grabber", "grabber_highlight", "grabber_disabled" })
+            AddThemeIconOverride(icon, none);
     }
 }

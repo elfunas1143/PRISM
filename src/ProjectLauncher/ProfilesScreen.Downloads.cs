@@ -65,38 +65,81 @@ public partial class ProfilesScreen
     /// A direct HTTPS link as a resource of the game, in a page of the game library (2026-12-18): the type, the link and
     /// the file name, then «Añadir a la cola» or «Descargar ahora», which open Downloads.
     /// </summary>
+    /// <summary>A resource from the direct link of its file (look «Vitrina» of the canvas approved 2026-12-24), over the screen on show.</summary>
     private void ShowLinkDownload(LauncherProfile active, GameEntry game, Action returnToResources)
     {
-        var page = BeginUniversalPage("LinkDownload", "download", T("Añadir enlace HTTPS", "Add HTTPS link"), GameCaption(game));
-        _back = returnToResources;
         var types = ResourceKinds.Where(kind => active.Settings.Resources.Allows(active.Settings.Interfaces, kind)).ToArray();
-        PageSection(page, page.Side, T("Enlace directo", "Direct link"));
-        PageNote(page.Side, "LinkDownloadHelp", T("Pega el enlace HTTPS del archivo (no el de una página web) y su nombre con la extensión, por ejemplo portada.png. La descarga aparece en Descargas.",
-            "Paste the HTTPS link of the file (not of a web page) and its name with the extension, for example cover.png. The download appears in Downloads."));
+        var (window, ui, column) = CreatePrismBox("LinkDownload", T("Añadir un enlace", "Add a link"), GetViewport().GuiGetFocusOwner(), 980, 0, heading: false);
+        RetireActions(window);
+        var close = BoxHeading(ui, column, T("Añadir un enlace", "Add a link"), window.Dialog);
+        close.Name = "LinkDownloadBack";
+        var about = ui.Row(16);
+        column.AddChild(about);
+        about.AddChild(GamePicture(ui, game.Id, 64, 64, 9, 128));
+        about.AddChild(ui.Two(game.Title, T("El enlace tiene que ser del archivo, no de una página web", "The link must be of the file, not of a web page"), 22));
+        var status = ui.Label("", 18, 500, ui.Error, 26, wrap: true, name: "LinkDownloadStatus");
         if (types.Length == 0)
         {
-            PageNote(page.Main, "LinkDownloadStatus", T("Activa algún tipo de recurso en el perfil.", "Enable at least one resource type in the profile."));
-            PageButton(page, page.Actions, "LinkDownloadBack", "back", T("Volver", "Back"), returnToResources).GrabFocus();
+            status.Text = T("Activa algún tipo de recurso en el perfil.", "Enable at least one resource type in the profile.");
+            column.AddChild(status);
+            SetFocusCycle([close]);
+            OpenPrismPage(window, close, null);
             return;
         }
-
-        var kindPicker = PagePicker(page, page.Main, "LinkDownloadKind", T("Tipo", "Type"), types.Select(ResourceName));
-        var url = PageFormField(page, page.Main, "LinkDownloadUrl", T("Enlace directo al archivo", "Direct file URL"), "https://");
-        var name = PageFormField(page, page.Main, "LinkDownloadName", T("Nombre con extensión", "File name with extension"), maxLength: 255);
-        var status = PageNote(page.Main, "LinkDownloadStatus");
-        PageButton(page, page.Actions, "LinkDownloadQueue", "plus", T("Añadir a la cola", "Add to queue"), () => Queue(false), primary: true);
-        PageButton(page, page.Actions, "LinkDownloadNow", "download", T("Descargar ahora", "Download now"), () => Queue(true));
-        PageButton(page, page.Actions, "LinkDownloadBack", "back", T("Volver", "Back"), returnToResources);
-        kindPicker.GrabFocus();
+        var chosen = types.Contains(ResourceKind.FrontCover) ? ResourceKind.FrontCover : types[0];
+        var (group, flow) = ChipGroup(ui, T("Qué es", "What it is"), "LinkDownloadKind");
+        column.AddChild(group);
+        var chips = new List<Button>();
+        foreach (var kind in types)
+        {
+            var chip = IconChip(ui, $"LinkDownloadKind{kind}", ResourceName(kind), kind switch
+            {
+                ResourceKind.Music => "music", ResourceKind.Manual or ResourceKind.Booklet => "document", ResourceKind.Disc => "disc", _ => "image"
+            }, kind == chosen);
+            chip.Pressed += () =>
+            {
+                chosen = kind;
+                foreach (var each in chips)
+                    ui.MarkChip(each, each == chip);
+            };
+            flow.AddChild(chip);
+            chips.Add(chip);
+        }
+        var url = ui.Input("LinkDownloadUrl", placeholder: "https://", height: 54);
+        column.AddChild(ui.Field(T("Enlace directo al archivo", "Direct link to the file"), url));
+        var name = ui.Input("LinkDownloadName", placeholder: T("portada.png", "cover.png"), height: 54);
+        name.MaxLength = 255;
+        column.AddChild(ui.Field(T("Nombre con extensión", "Name with its extension"), name));
+        column.AddChild(status);
+        var foot = ui.Row(16);
+        column.AddChild(foot);
+        var queue = ui.Button("LinkDownloadQueue", T("Añadir a la cola", "Add to the queue"), "plus");
+        queue.Pressed += () => Queue(false);
+        var now = ui.Button("LinkDownloadNow", T("Descargar ahora", "Download now"), "download", PrismButton.Main);
+        now.Pressed += () => Queue(true);
+        foot.AddChild(queue);
+        foot.AddChild(PrismUi.Spring());
+        foot.AddChild(now);
+        // The name is taken from the link until one is typed.
+        bool typed = false;
+        name.TextChanged += _ => typed = name.Text.Length > 0;
+        url.TextChanged += text =>
+        {
+            if (!typed && Uri.TryCreate(text.Trim(), UriKind.Absolute, out var link) && Path.GetFileName(Uri.UnescapeDataString(link.AbsolutePath)) is { Length: > 0 } file && Path.HasExtension(file))
+                name.Text = file;
+        };
+        SetFocusRows(null, [close], chips, [url], [name], [queue, now]);
+        OpenPrismPage(window, chips[Array.IndexOf(types, chosen)], null);
 
         void Queue(bool immediate)
         {
             try
             {
-                ResourceKind kind = types[kindPicker.Selected];
-                bool added = _database.Downloads.Enqueue(active.Id, game.Id, kind, url.Text, name.Text, immediate);
-                if (added)
+                if (_database.Downloads.Enqueue(active.Id, game.Id, chosen, url.Text, name.Text, immediate))
+                {
+                    window.Dialog.Hide();
                     ShowDownloads(active, returnToResources);
+                }
                 else
                     status.Text = T("Ese enlace ya está en la cola. Puedes iniciarlo desde Descargas.", "That link is already queued. Start it from Downloads.");
             }

@@ -80,7 +80,7 @@ public partial class ProfilesScreen
         ui.Pin(board, exit, 72, null, null, 48);
         exit.Pressed += () => ShowConfirm("ProfileSelectorExitConfirm", T("¿Cerrar PRISM?", "Close PRISM?"),
             T("El launcher se cerrará y volverá el escritorio.", "The launcher closes and the desktop comes back."), T("Cerrar", "Close"),
-            () => RunPower(PowerAction.CloseLauncher), exit, destructive: false);
+            () => RunPower(PowerAction.CloseLauncher), exit, destructive: false, icon: "power");
 
         Tween? moving = null;
         void Place(bool animate)

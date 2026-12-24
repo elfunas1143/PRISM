@@ -2,8 +2,8 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The on-screen keyboard (R13-02), inspired by the PlayStation 5 one: a centred universal window with the typed text,
-/// a row of suggestions, a traditional QWERTY layout with ñ, rounded keys and the function keys (shift, symbols, space,
+/// The on-screen keyboard (R13-02; look «Franja» of the canvas approved 2026-12-24): a sheet at the foot of the screen,
+/// so what is being written stays in view above it, with the typed text, a row of suggestions, a traditional QWERTY layout with ñ, rounded keys and the function keys (shift, symbols, space,
 /// delete, cursor and Done). It works entirely with the controller (□ deletes, △ adds a space, L1/R1 move the cursor,
 /// L2 shifts, R2 or Start confirm, ○ cancels), with the physical keyboard (typing, Backspace, Delete, Enter, Ctrl+V) and
 /// with the mouse. It writes in any field: Done copies the text to the field; cancelling leaves the field untouched.
@@ -23,53 +23,77 @@ public partial class ProfilesScreen
         if (returnTo == field)
             TextEntry.SkipNextFocus(field);
         string caption = field.PlaceholderText.Trim().Length > 0 ? field.PlaceholderText.Trim() : T("Teclado", "Keyboard");
-        var window = CreateUniversalWindow(KeyboardName, caption, returnTo);
-        window.Actions.Visible = false;
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
-        bool high = _display.HighContrast;
+        var (window, ui, board) = CreatePrismWindow(KeyboardName, caption, returnTo, back: new Color(13 / 255f, 9 / 255f, 26 / 255f, _display.HighContrast ? 0.75f : 0.45f));
+        RetireActions(window);
+        var sheet = ui.Panel(ui.Window, padX: 120, padY: 24);
+        sheet.Name = "Box";
+        sheet.MouseFilter = MouseFilterEnum.Stop;
+        sheet.CustomMinimumSize = ui.V(0, 640);
+        var edge = (StyleBoxFlat)sheet.GetThemeStylebox("panel");
+        edge.BorderColor = ui.Stroke;
+        edge.BorderWidthTop = Math.Max(1, ui.Pi(2));
+        edge.ContentMarginTop = ui.Px(28);
+        ui.Pin(board, sheet, 0, null, 0, 0);
+        var body = ui.Column(14, "KeyboardBody");
+        sheet.AddChild(body);
 
         string draft = field.Text;
         int caret = draft.Length;
         bool shift = false, symbols = false, confirmed = false;
 
-        var text = new LineEdit
-        {
-            Name = "KeyboardText", Text = draft, MaxLength = field.MaxLength, Secret = field.Secret, Editable = true,
-            FocusMode = FocusModeEnum.None, MouseFilter = MouseFilterEnum.Ignore, CaretBlink = true, ContextMenuEnabled = false,
-            PlaceholderText = caption, AccessibilityName = T("Texto escrito", "Typed text"), CustomMinimumSize = new Vector2(0, Px(54))
-        };
+        var written = ui.Row(22);
+        body.AddChild(written);
+        var about = ui.Caption(caption.Length > 42 ? caption[..41] + "…" : caption);
+        written.AddChild(about);
+        var text = ui.Input("KeyboardText", draft, height: 64, size: 26);
+        text.MaxLength = field.MaxLength;
+        text.Secret = field.Secret;
+        text.FocusMode = FocusModeEnum.None;
+        text.MouseFilter = MouseFilterEnum.Ignore;
+        text.CaretBlink = true;
+        text.ContextMenuEnabled = false;
+        text.AccessibilityName = T("Texto escrito", "Typed text");
+        text.AddThemeStyleboxOverride("normal", ui.Box(ui.Card, 14, 2, ui.Main, 20));
+        text.AddThemeConstantOverride("caret_width", Math.Max(1, ui.Pi(3)));
+        SetWide(text);
         text.Set("caret_force_displayed", true);
-        text.AddThemeFontSizeOverride("font_size", Px(22));
-        text.AddThemeStyleboxOverride("normal", new StyleBoxFlat
-        {
-            BgColor = high ? Colors.Black : new Color(0, 0, 0, 0.35f), BorderColor = new Color(1, 1, 1, high ? 1 : 0.22f),
-            BorderWidthBottom = 2, CornerRadiusTopLeft = Px(12), CornerRadiusTopRight = Px(12), CornerRadiusBottomLeft = Px(12),
-            CornerRadiusBottomRight = Px(12), ContentMarginLeft = Px(16), ContentMarginRight = Px(16)
-        });
-        window.Body.AddChild(text);
+        written.AddChild(text);
 
-        var suggestions = new HBoxContainer { Name = "KeyboardSuggestions", CustomMinimumSize = new Vector2(0, Px(40)) };
-        suggestions.AddThemeConstantOverride("separation", Px(8));
-        window.Body.AddChild(suggestions);
+        // The row keeps its place without suggestions, so the keys never move while writing.
+        var suggested = ui.Row(12);
+        suggested.CustomMinimumSize = new Vector2(0, ui.Ph(44));
+        body.AddChild(suggested);
+        var suggestedCaption = ui.Label(T("Sugerencias", "Suggestions"), 18, 400, ui.Dim);
+        suggested.AddChild(suggestedCaption);
+        var suggestions = ui.Row(12, "KeyboardSuggestions");
+        SetWide(suggestions);
+        suggested.AddChild(suggestions);
         var pool = (TextEntry.SuggestionsFor(field)?.Invoke() ?? KeyboardDefaultSuggestions())
             .Where(item => item.Trim().Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(4000).ToList();
 
-        var keys = new VBoxContainer { Name = "KeyboardKeys" };
-        keys.AddThemeConstantOverride("separation", Px(8));
-        window.Body.AddChild(keys);
-        float keyWidth = Px(58), keyHeight = Px(50);
+        var keys = ui.Column(10, "KeyboardKeys");
+        body.AddChild(keys);
 
-        Button Key(HBoxContainer row, string name, string label, float units, Action press, string? spoken = null, bool accent = false)
+        Button Key(HBoxContainer row, string name, string label, float units, Action press, string? spoken = null, PrismButton kind = PrismButton.Plain, string? icon = null)
         {
-            var key = new Button
+            bool word = label.Length > 1;
+            var key = ui.Button(name, label, icon, kind, 64, word ? 19 : 26, 22, padLeft: 6, padRight: 6);
+            // Every row shares its width among its keys.
+            key.CustomMinimumSize = new Vector2(ui.Px(40), ui.Ph(64));
+            key.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            key.SizeFlagsStretchRatio = units;
+            key.Alignment = HorizontalAlignment.Center;
+            key.ClipText = true;
+            key.AccessibilityName = spoken ?? label;
+            if (kind == PrismButton.Plain)
             {
-                Name = name, Text = label, CustomMinimumSize = new Vector2(keyWidth * units + Px(8) * (units - 1), keyHeight),
-                AccessibilityName = spoken ?? label, FocusMode = FocusModeEnum.All
-            };
-            KeyboardKeyStyle(key, Px(12), accent, high);
-            key.AddThemeFontSizeOverride("font_size", Px(20));
+                ui.Style(key, word ? 19 : 26, 500);
+                ui.Paint(key, units != 1 && name != "KeySpace" || icon is not null ? ui.PanelMid : ui.Card, ui.Edge, ui.Text, 14, 2, 6, 6);
+                // The key selected is the one filled with lavender.
+                key.AddThemeStyleboxOverride("focus", ui.Box(ui.Main, 14, 2, ui.Main));
+                key.AddThemeColorOverride("font_focus_color", ui.Ink);
+                key.AddThemeColorOverride("icon_focus_color", ui.Ink);
+            }
             key.Pressed += press;
             row.AddChild(key);
             return key;
@@ -77,8 +101,7 @@ public partial class ProfilesScreen
 
         HBoxContainer Row()
         {
-            var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-            row.AddThemeConstantOverride("separation", Px(8));
+            var row = ui.Row(10);
             keys.AddChild(row);
             return row;
         }
@@ -90,7 +113,7 @@ public partial class ProfilesScreen
         {
             rows[line] = Row();
             if (line == 3)
-                Key(rows[line], "KeyShift", T("Mayús", "Shift"), 1.5f, ToggleShift, T("Mayúsculas", "Shift"));
+                Key(rows[line], "KeyShift", T("Mayús", "Shift"), 1.6f, ToggleShift, T("Mayúsculas", "Shift"));
             for (int column = 0; column < KeyboardLetters[line].Length; column++)
             {
                 var key = Key(rows[line], $"Key{line}_{column}", "", 1, () => { });
@@ -98,27 +121,35 @@ public partial class ProfilesScreen
                 key.Pressed += () => Insert(key.Text);
             }
             if (line == 3)
-                Key(rows[line], "KeyDelete", T("Borrar", "Delete"), 1.5f, Delete);
+                Key(rows[line], "KeyDelete", T("Borrar", "Delete"), 1.6f, Delete, icon: "back");
         }
         rows[4] = Row();
-        layer = Key(rows[4], "KeySymbols", "?123", 1.5f, () =>
+        layer = Key(rows[4], "KeySymbols", "?123", 1.6f, () =>
         {
             symbols = !symbols;
             Relabel();
         }, T("Símbolos", "Symbols"));
         Key(rows[4], "KeyComma", ",", 1, () => Insert(","), TextEntry.SpokenName(',', Spanish));
-        Key(rows[4], "KeySpace", T("Espacio", "Space"), 3, () => Insert(" "));
+        Key(rows[4], "KeySpace", T("Espacio", "Space"), 4, () => Insert(" "));
         Key(rows[4], "KeyPeriod", ".", 1, () => Insert("."), TextEntry.SpokenName('.', Spanish));
-        Key(rows[4], "KeyLeft", "←", 1, () => MoveCaret(-1), T("Mover el cursor a la izquierda", "Move the cursor left"));
-        Key(rows[4], "KeyRight", "→", 1, () => MoveCaret(1), T("Mover el cursor a la derecha", "Move the cursor right"));
-        Key(rows[4], "KeyDone", T("Confirmar", "Done"), 1.5f, Confirm, accent: true);
+        Key(rows[4], "KeyLeft", "", 1, () => MoveCaret(-1), T("Mover el cursor a la izquierda", "Move the cursor left"), icon: "back");
+        Key(rows[4], "KeyRight", "", 1, () => MoveCaret(1), T("Mover el cursor a la derecha", "Move the cursor right"), icon: "chevron");
+        Key(rows[4], "KeyDone", T("Confirmar", "Done"), 2.2f, Confirm, kind: PrismButton.Main, icon: "check");
 
-        window.Body.AddChild(new Label
+        body.AddChild(PrismUi.Spring(vertical: true));
+        var help = PrismHintRow(ui, "KeyboardHelp");
+        help.Alignment = BoxContainer.AlignmentMode.Center;
+        body.AddChild(help);
+        PrismWindowHints(window.Dialog, help, (confirm, back) =>
         {
-            Name = "KeyboardHelp", ThemeTypeVariation = "UniversalCaption", HorizontalAlignment = HorizontalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Mando: □/X borra · △/Y espacio · L1/R1 mueven el cursor · L2 mayúsculas · R2 o Start confirman · ○/B cancela. También puedes escribir con el teclado físico.",
-                "Controller: □/X deletes · △/Y space · L1/R1 move the cursor · L2 shift · R2 or Start confirm · ○/B cancels. You can also type on a physical keyboard.")
+            if (_lastInput != InputKind.Controller)
+                return [new(confirm, T("Confirmar", "Done"), Confirm), new(T("Retroceso", "Backspace"), T("Borrar", "Delete"), Delete),
+                    new(T("Inicio|Fin", "Home|End"), T("Mover el cursor", "Move the cursor"), null), new("Ctrl|V", T("Pegar", "Paste"), null), new(back, T("Cancelar", "Cancel"), window.Dialog.Hide)];
+            string Of(JoyButton button) => LauncherInput.ButtonName(button, CurrentSymbols());
+            bool sony = Of(JoyButton.LeftShoulder) == "L1";
+            return [new(Of(JoyButton.X), T("Borrar", "Delete"), Delete), new(Of(JoyButton.Y), T("Espacio", "Space"), () => Insert(" ")),
+                new($"{Of(JoyButton.LeftShoulder)}|{Of(JoyButton.RightShoulder)}", T("Mover el cursor", "Move the cursor"), null),
+                new(sony ? "L2" : "LT", T("Mayúsculas", "Shift"), ToggleShift), new(sony ? "R2" : "RT", T("Confirmar", "Done"), Confirm), new(back, T("Cancelar", "Cancel"), window.Dialog.Hide)];
         });
 
         Relabel();
@@ -183,7 +214,7 @@ public partial class ProfilesScreen
             }
         };
 
-        OpenPreferencesDialog(window.Dialog, new Vector2I(Px(860), Px(640)), characterKeys[0].Key);
+        OpenFullScreenWindow(window.Dialog, characterKeys[0].Key);
 
         void Insert(string characters)
         {
@@ -263,17 +294,11 @@ public partial class ProfilesScreen
                 suggestions.RemoveChild(old);
                 old.QueueFree();
             }
-            foreach (string suggestion in draft.Trim().Length == 0 ? [] : SearchText.Rank(pool, draft, item => [item], 5)
+            foreach (string suggestion in draft.Trim().Length == 0 ? [] : SearchText.Rank(pool, draft, item => [item], 4)
                 .Where(item => !string.Equals(item, draft, StringComparison.OrdinalIgnoreCase)))
             {
-                var chip = new Button
-                {
-                    Name = "KeyboardSuggestion", Text = suggestion, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                    CustomMinimumSize = new Vector2(0, Px(38)), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                    AccessibilityName = T($"Sugerencia: {suggestion}", $"Suggestion: {suggestion}")
-                };
-                KeyboardKeyStyle(chip, Px(19), false, high);
-                chip.AddThemeFontSizeOverride("font_size", Px(16));
+                var chip = ui.Chip("KeyboardSuggestion", suggestion.Length > 34 ? suggestion[..33] + "…" : suggestion, false, 44);
+                chip.AccessibilityName = T($"Sugerencia: {suggestion}", $"Suggestion: {suggestion}");
                 string chosen = suggestion;
                 chip.Pressed += () =>
                 {
@@ -284,6 +309,7 @@ public partial class ProfilesScreen
                 };
                 suggestions.AddChild(chip);
             }
+            suggestedCaption.Visible = suggestions.GetChildCount() > 0;
             // Each row of keys goes round with left and right; up and down change row, the suggestions above them.
             SetFocusCycle([.. suggestions.GetChildren().OfType<Button>(),
                 .. keys.GetChildren().OfType<HBoxContainer>().SelectMany(row => row.GetChildren().OfType<Button>())]);
@@ -305,30 +331,6 @@ public partial class ProfilesScreen
     }
 
     private bool Spanish => _language == LauncherLanguage.Spanish;
-
-    /// <summary>The rounded keys of the PlayStation 5 keyboard: dark at rest, white with dark text when selected.</summary>
-    private static void KeyboardKeyStyle(Button key, int radius, bool accent, bool high)
-    {
-        StyleBoxFlat Box(Color fill, Color? border = null) => new()
-        {
-            BgColor = fill, CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius, CornerRadiusBottomLeft = radius,
-            CornerRadiusBottomRight = radius, BorderColor = border ?? Colors.Transparent, BorderWidthBottom = border is null ? 0 : 2,
-            BorderWidthTop = border is null ? 0 : 2, BorderWidthLeft = border is null ? 0 : 2, BorderWidthRight = border is null ? 0 : 2,
-            ContentMarginLeft = 6, ContentMarginRight = 6
-        };
-        Color rest = high ? Colors.Black : accent ? new Color("2f6fde") : new Color(1, 1, 1, 0.10f);
-        key.AddThemeStyleboxOverride("normal", Box(rest, high ? Colors.White : null));
-        key.AddThemeStyleboxOverride("hover", Box(high ? Colors.Black : accent ? new Color("3d7ff0") : new Color(1, 1, 1, 0.18f), high ? Colors.Yellow : null));
-        key.AddThemeStyleboxOverride("pressed", Box(high ? Colors.Black : accent ? new Color("2559b5") : new Color(1, 1, 1, 0.28f), high ? Colors.White : null));
-        key.AddThemeStyleboxOverride("hover_pressed", Box(high ? Colors.Black : new Color(1, 1, 1, 0.32f), high ? Colors.Yellow : null));
-        key.AddThemeStyleboxOverride("focus", Box(high ? Colors.Yellow : Colors.White));
-        key.AddThemeStyleboxOverride("disabled", Box(new Color(1, 1, 1, 0.04f)));
-        key.AddThemeColorOverride("font_color", Colors.White);
-        key.AddThemeColorOverride("font_hover_color", Colors.White);
-        key.AddThemeColorOverride("font_pressed_color", Colors.White);
-        key.AddThemeColorOverride("font_focus_color", new Color("101318"));
-        key.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
-    }
 
     /// <summary>What the keyboard suggests when a field has no list of its own: titles, platforms, albums and artists.</summary>
     private IEnumerable<string> KeyboardDefaultSuggestions()

@@ -436,7 +436,13 @@ public partial class ProfilesScreen
                 status.Text = "";
                 PaintInterfaces();
             };
-            preview.Pressed += () => ShowInterfacePreview(focusedInterface, editing, display, preview);
+            preview.Pressed += () => ShowInterfacePreview(focusedInterface, editing, display, preview, chosen =>
+            {
+                enabledInterfaces |= chosen;
+                focusedInterface = chosen;
+                status.Text = "";
+                PaintInterfaces();
+            });
             var before = PreviousButton();
             var next = NextButton();
             ui.Pin(page, Footer(before, next), 72, null, 72, 82);

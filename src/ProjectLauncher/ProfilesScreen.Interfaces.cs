@@ -27,23 +27,86 @@ public partial class ProfilesScreen
     private LauncherProfile FreshProfile(LauncherProfile profile) =>
         _store.GetActiveProfile() is { } active && active.Id == profile.Id ? active : profile;
 
-    private void ShowInterfacePreview(LauncherInterface type, LauncherProfile? profile, DisplayPreferences display, Button opener)
+    /// <summary>
+    /// The interfaces as they are, with example games when there are none (look «Vitrina» of the canvas approved 2026-12-24):
+    /// one tab for each, the interface alive under them and, when it can be chosen from here, the button that does it.
+    /// </summary>
+    /// <param name="use">Takes the interface on show; null when there is nothing to choose.</param>
+    private void ShowInterfacePreview(LauncherInterface type, LauncherProfile? profile, DisplayPreferences display, Button opener, Action<LauncherInterface>? use = null)
     {
-        var (dialog, body, close, cancel) = CreatePreferencesDialog(type + "Preview",
-            T($"Vista previa de {InterfaceName(type)}", $"{InterfaceName(type)} preview"), opener);
-        dialog.Theme = AppearanceTheme(display, _uiScale);
-        var browser = new VBoxContainer { CustomMinimumSize = new Vector2(0, Mathf.Clamp(GetWindow().Size.Y - 150, 174, 440)) };
-        body.AddChild(browser);
-        Control? firstFocus = type switch
+        string title = T("Vista previa", "Preview");
+        var (window, ui, column) = CreatePrismBox(type + "Preview", title, opener, 1300, 940, heading: false);
+        RetireActions(window);
+        ((StyleBoxFlat)column.GetParent<PanelContainer>().GetThemeStylebox("panel")).ContentMarginTop = ui.Px(26);
+        column.AddThemeConstantOverride("separation", ui.Pi(18));
+        var tabs = ui.Row(10, "InterfacePreviewTabs");
+        var close = BoxHeading(ui, column, title, window.Dialog, tabs);
+        Action<LauncherInterface> go = _ => { };
+        var chips = new List<(LauncherInterface Type, Button Chip)>();
+        foreach (var each in Interfaces)
         {
-            LauncherInterface.Shelf => BuildShelf(browser, profile, display, preview: true),
-            LauncherInterface.Xmb => BuildXmb(browser, profile, display, preview: true),
-            _ => BuildGrid(browser, profile, preview: true)
+            var chip = IconChip(ui, $"InterfacePreview{each}", InterfaceName(each), "interfaces", each == type, 54);
+            chip.Pressed += () => go(each);
+            tabs.AddChild(chip);
+            chips.Add((each, chip));
+        }
+        var frame = new PanelContainer { Name = "InterfacePreviewFrame", ClipContents = true, SizeFlagsVertical = SizeFlags.ExpandFill, Theme = AppearanceTheme(display, _uiScale) };
+        frame.AddThemeStyleboxOverride("panel", ui.Box(ui.Well, 18));
+        frame.CustomMinimumSize = ui.V(0, 300);
+        column.AddChild(frame);
+        var foot = ui.Row(16);
+        column.AddChild(foot);
+        var about = ui.Two("", T("Muévete por ella como si ya la usaras", "Move around it as if you were already using it"), 22);
+        foot.AddChild(about);
+        Button? take = null;
+        LauncherInterface shown = type;
+        if (use is not null)
+        {
+            take = ui.Button("InterfacePreviewUse", T("Usar esta interfaz", "Use this interface"), "check", PrismButton.Main);
+            take.Pressed += () =>
+            {
+                window.Dialog.Hide();
+                use(shown);
+            };
+            foot.AddChild(take);
+        }
+        SetFocusRows(null, [.. new IEnumerable<Control?>[] { [.. chips.Select(chip => chip.Chip), close] }, take is null ? [] : [take]]);
+        window.Dialog.WindowInput += input =>
+        {
+            int step = PairStep(input);
+            if (step == 0)
+                return;
+            window.Dialog.SetInputAsHandled();
+            int at = chips.FindIndex(chip => chip.Type == shown);
+            Show(chips[(at + step + chips.Count) % chips.Count].Type);
         };
-        cancel.Hide();
-        close.Text = T("Cerrar", "Close");
-        close.Pressed += dialog.Hide;
-        OpenPreferencesDialog(dialog, new Vector2I(860, 570), firstFocus ?? close);
+        go = Show;
+        var first = Build(type);
+        OpenFullScreenWindow(window.Dialog, first ?? close);
+
+        void Show(LauncherInterface next)
+        {
+            if (next == shown)
+                return;
+            (Build(next) ?? close).GrabFocus();
+        }
+
+        Control? Build(LauncherInterface next)
+        {
+            shown = next;
+            foreach (var (each, chip) in chips)
+                ui.MarkChip(chip, each == next);
+            about.GetChild<Label>(0).Text = InterfaceName(next);
+            Empty(frame);
+            var browser = new VBoxContainer { Name = "InterfacePreviewBody" };
+            frame.AddChild(browser);
+            return next switch
+            {
+                LauncherInterface.Shelf => BuildShelf(browser, profile, display, preview: true),
+                LauncherInterface.Xmb => BuildXmb(browser, profile, display, preview: true),
+                _ => BuildGrid(browser, profile, preview: true)
+            };
+        }
     }
 
     private int _previewWrites;
