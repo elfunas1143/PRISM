@@ -25,7 +25,7 @@ Project Launcher is a game and media launcher for Windows 10 (1809 or later) and
    - **Done:** the summary and "Save profile".
    The avatar can be changed later in **Settings › Users and profiles › Profile settings**.
 
-**Tutorials:** the first time you open each interface its tutorial appears over the interface itself. It asks you to do each thing (move, inspect, open the options, search and open the universal menu), shows the button or key of the device you are using and waits until you do it. Back skips it. Replay it in **Settings › Interfaces › … tutorial**.
+**Tutorials:** the first time you open each interface its tutorial appears over the interface itself: after a welcome, everything but the selection goes dark and the explanation stands beside it. It asks you to do each thing (move, inspect, open the options, search and open the universal menu), shows the button or key of the device you are using and waits until you do it. At the end it goes over the buttons and can be repeated. Back skips it. Replay it in **Settings › Interfaces › … tutorial**.
 
 2. Add your games in **Game library**: files and shortcuts, ROM folders, links, and the installed **Steam** and **Epic Games** games. When importing ROMs you pick the console from a list and the launcher already knows which files to look for; **Other platform…** lets you type any other.
    - At startup, local games whose files have disappeared are removed from the library along with their own artwork. Sessions and play time remain in **Statistics**. Steam and Epic entries stay in the library and open the store's install action if their game is missing.
@@ -99,7 +99,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Random game:** press Confirm on the widget and it flicks through your games' artwork until it stops on one at random, with confetti. Confirm again to play it. Move to another tile and come back to pick again.
   - An application shortcut shows its original icon filling the tile, with a badge at the top right that sets it apart from games.
   - In **Time played**, preview a style and choose a size of 1 × 1, 2 × 1 or 2 × 2. Show the whole library or search for one game, including games that are not installed. Each widget remembers its period and time format. Press Confirm on the placed widget to open Statistics.
-- **Videos:** the Videos button, or Game options › Trailers, opens those of the game and of your library.
+- **Videos:** the Videos button, or Game options › Trailers, opens those of the game, in a row under its artwork, and those of other games of your library. Confirm plays them full screen, Options (Y / O) starts the game and **Manage videos** adds, downloads, renames or removes them.
 - **Collections:** the collections button offers All, Recent, Favourites, Pending and your own. LB / RB (Q / E) go from one to the next.
 - **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).
 
@@ -243,7 +243,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     4. Search.
     5. Switch interface.
     6. Edit interface: the active interface's options. It opens each interface's panel by categories, in its own look.
-    7. Quick settings, under the profile: left and right change the volume (or drag the bar), and X (□ on PlayStation, Y on Nintendo, the X key) mutes or changes the quality, the screen or the Desktop / Console mode without opening anything. Confirm opens the full window: audio, graphics performance (frame rate limit, reduce motion and low power, saved at once), monitor and Windows settings.
+    7. Quick settings, under the profile: left and right change the volume (or drag the bar), and X (□ on PlayStation, Y on Nintendo, the X key) mutes or changes the quality, the screen or the Desktop / Console mode without opening anything. Confirm opens the full window: audio, performance (graphics quality, frame rate limit, reduce motion and low power, saved at once), monitor and Windows settings.
     8. Downloads.
     9. User and settings: opens **Settings** full screen (see below).
     10. Show desktop.

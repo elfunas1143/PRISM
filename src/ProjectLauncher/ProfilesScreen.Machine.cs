@@ -4,12 +4,12 @@ using ProjectLauncher.Core;
 
 /// <summary>
 /// «Equipo» (look «Centro» of the canvas approved 2026-12-24): the applications the user adds, the sound, the monitor and
-/// what concerns Windows, in one place with four sections. Settings and the side menu open it at the section asked for;
+/// what concerns Windows, and the graphics performance, in one place with five sections. Settings and the side menu open it at the section asked for;
 /// the quick settings of the side menu are apart.
 /// </summary>
 public partial class ProfilesScreen
 {
-    private enum MachineSection { Apps, Audio, Monitor, Windows }
+    private enum MachineSection { Apps, Audio, Monitor, Windows, Performance }
 
     private void ShowExternalApps(LauncherProfile profile, Control? opener) => ShowMachine(MachineSection.Apps, opener);
 
@@ -19,6 +19,8 @@ public partial class ProfilesScreen
 
     private void ShowWindowsSettings(LauncherProfile profile, Control? opener) => ShowMachine(MachineSection.Windows, opener);
 
+    private void ShowGraphicsQuick(LauncherProfile profile, Control? opener) => ShowMachine(MachineSection.Performance, opener);
+
     /// <summary>What a section leaves in the page: its rows for the controller, the first one to select, and its foot.</summary>
     private sealed record MachineView(PrismUi Ui, PopupPanel Dialog, VBoxContainer Content, HBoxContainer Foot, List<IReadOnlyList<Control>> Rows, Action Wire)
     {
@@ -27,13 +29,14 @@ public partial class ProfilesScreen
 
     private void ShowMachine(MachineSection start, Control? opener)
     {
-        string[] names = ["ExternalApps", "AudioPanel", "MonitorChoice", "WindowsSettings"];
+        string[] names = ["ExternalApps", "AudioPanel", "MonitorChoice", "WindowsSettings", "GraphicsQuick"];
         (string Icon, string Title, string About)[] sections =
         [
             ("apps", T("Aplicaciones", "Applications"), T("Programas que añades tú", "Programs you add yourself")),
             ("audio", "Audio", T("Volumen y salida", "Volume and output")),
             ("monitor", "Monitor", T("Dónde se ve PRISM", "Where PRISM shows")),
-            ("windows", T("Ajustes de Windows", "Windows settings"), T("Modo, energía y versión", "Mode, power and version"))
+            ("windows", T("Ajustes de Windows", "Windows settings"), T("Modo, energía y versión", "Mode, power and version")),
+            ("stats", T("Rendimiento", "Performance"), T("Calidad, fotogramas y energía", "Quality, frames and power"))
         ];
         var (window, page) = CreatePrismPage(names[(int)start], T("Equipo", "Computer"), T("PRISM y Windows", "PRISM and Windows"), opener, (confirm, back) =>
         [
@@ -77,7 +80,7 @@ public partial class ProfilesScreen
             for (int index = 0; index < tabs.Count; index++)
                 MarkPanelTab(ui, tabs[index], index == (int)section);
             Empty(page.Main);
-            page.Main.AddChild(ui.Heading(sections[(int)section].Title, sections[(int)section].About));
+            page.Main.AddChild(ui.Heading(sections[(int)section].Title, section == MachineSection.Performance ? T("Se aplica al momento", "Applied at once") : sections[(int)section].About));
             var scroll = ui.Scroll("MachineScroll");
             page.Main.AddChild(ScrollRoom(ui, scroll));
             var content = ui.Column(12, "MachineContent");
@@ -94,6 +97,7 @@ public partial class ProfilesScreen
                 case MachineSection.Apps: BuildApps(made); break;
                 case MachineSection.Audio: BuildAudio(made); break;
                 case MachineSection.Monitor: BuildMonitor(made); break;
+                case MachineSection.Performance: BuildPerformance(made); break;
                 default: BuildWindows(made, opener); break;
             }
             Wire();
@@ -503,6 +507,107 @@ public partial class ProfilesScreen
                 ui.Paint(cards[index].Card, on ? ui.Picked : ui.Card, on ? ui.Main : ui.Edge, ui.Text, 18, 4);
                 (cards[index].Emblem.Visible, cards[index].Number.Visible) = (on, !on);
             }
+        }
+    }
+
+    // --- Performance: quality, frames, motion and low power, each saved at once ----------------------------------
+
+    private void BuildPerformance(MachineView view)
+    {
+        var (ui, body) = (view.Ui, view.Content);
+        var profile = _store.GetActiveProfile();
+        DisplayPreferences Now() => _store.GetActiveProfile()?.Settings.Display ?? _display;
+        // «Low power» is what holds the other two: 30 FPS and no motion.
+        static bool Saving(DisplayPreferences display) => display is { Fps: 30, ReduceMotion: true };
+        var chips = new List<Button>();
+        Label note = null!;
+        PrismToggle motion = null!, saver = null!;
+
+        body.AddChild(ui.Caption(T("Calidad gráfica", "Graphics quality")));
+        var levels = PrismGrid(ui, "GraphicsQuality", 4, 16);
+        body.AddChild(levels);
+        var cards = new List<(PrismCard Card, GraphicsPreset Preset, TextureRect Tick)>();
+        foreach (var (preset, about) in new[]
+        {
+            (GraphicsPreset.Low, T("Para equipos modestos", "For modest computers")), (GraphicsPreset.Medium, T("Sombras simples", "Simple shadows")),
+            (GraphicsPreset.High, T("Recomendado", "Recommended")), (GraphicsPreset.Ultra, T("Todos los efectos", "Every effect"))
+        })
+        {
+            var card = new PrismCard($"GraphicsQuality{preset}", ui.Ph(170)) { AccessibilityName = $"{GraphicsPresetName(preset)}, {about}" };
+            SetWide(card);
+            card.Pad(ui, 20, 20, 20, 20);
+            var stack = ui.Column(0);
+            card.Content.AddChild(stack);
+            var head = ui.Row(0);
+            stack.AddChild(head);
+            head.AddChild(new PrismLevel(ui, cards.Count + 1, 4));
+            head.AddChild(PrismUi.Spring());
+            var tick = ui.Icon("check", 26, ui.Main);
+            tick.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            head.AddChild(tick);
+            stack.AddChild(PrismUi.Spring(vertical: true));
+            stack.AddChild(ui.Two(GraphicsPresetName(preset), about, 22));
+            card.Pressed += () =>
+            {
+                // The size of the cache is not part of any level.
+                SaveGraphics(GraphicsPreferences.For(preset, CurrentGraphics.CacheMb));
+                Paint();
+            };
+            levels.AddChild(card);
+            cards.Add((card, preset, tick));
+        }
+        view.Rows.Add([.. cards.Select(card => card.Card)]);
+
+        body.AddChild(ui.Caption(T("Límite de fotogramas", "Frame rate limit")));
+        var limits = ChipFlow(ui, "GraphicsFps");
+        body.AddChild(limits);
+        foreach (int limit in FrameRates)
+        {
+            var chip = ui.Chip($"GraphicsFps{limit}", FrameRateName(limit), false, 56, 20, 26);
+            chip.Pressed += () => Save(display => display with { Fps = limit });
+            limits.AddChild(chip);
+            chips.Add(chip);
+        }
+        view.Rows.Add(chips);
+        note = ui.Label("", 18, 400, ui.Dim, 26, wrap: true, name: "GraphicsFpsNote");
+        body.AddChild(note);
+
+        motion = new PrismToggle(ui, "GraphicsMotion", T("Reducir movimiento", "Reduce motion"), " ", false, 74, 20, 18, edge: ui.EdgeLow, icon: "resize");
+        motion.Toggled += on => Save(display => display with { ReduceMotion = on });
+        body.AddChild(motion);
+        view.Rows.Add([motion]);
+        saver = new PrismToggle(ui, "GraphicsLowPower", T("Bajo consumo", "Low power"), T("30 FPS y sin animaciones", "30 FPS and no animations"), false, 74, 20, 18, edge: ui.EdgeLow, icon: "sleep");
+        saver.Toggled += on => Save(display => on ? display with { Fps = 30, ReduceMotion = true }
+            : display with { Fps = DisplayPreferences.Default.Fps, ReduceMotion = DisplayPreferences.Default.ReduceMotion });
+        body.AddChild(saver);
+        view.Rows.Add([saver]);
+        Paint();
+        view.First = cards.FirstOrDefault(card => card.Preset == CurrentGraphics.Preset).Card ?? cards[2].Card;
+
+        void Save(Func<DisplayPreferences, DisplayPreferences> change)
+        {
+            if (profile is not null)
+                SaveProfileSettings(profile.Id, settings => settings with { Display = change(settings.Display) });
+            Paint();
+        }
+
+        void Paint()
+        {
+            var display = Now();
+            bool saving = Saving(display);
+            foreach (var (card, preset, tick) in cards)
+            {
+                bool on = CurrentGraphics.Preset == preset;
+                ui.Paint(card, on ? ui.Picked : ui.Card, on ? ui.Main : ui.EdgeLow, ui.Text, 18, on ? 4 : 2, 0, 0);
+                tick.Visible = on;
+            }
+            for (int index = 0; index < chips.Count; index++)
+                ui.MarkChip(chips[index], FrameRates[index] == display.Fps);
+            string custom = CurrentGraphics.Preset == GraphicsPreset.Custom ? T(" Calidad: a tu medida, en Ajustes › Pantalla.", " Quality: your own, in Settings › Display.") : "";
+            note.Text = (saving ? T("Lo fija Bajo consumo.", "Set by Low power.") : T("Menos fotogramas gastan menos energía.", "Fewer frames use less power.")) + custom;
+            motion.Set(display.ReduceMotion);
+            motion.About!.Text = saving ? T("Lo fija Bajo consumo", "Set by Low power") : T("Sin animaciones ni desplazamientos de cámara", "No animations or camera moves");
+            saver.Set(saving);
         }
     }
 

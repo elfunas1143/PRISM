@@ -19,7 +19,8 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - En el Librero, la tarjeta del juego ya no tiene los botones Jugar y Vídeos: el juego se abre con A, con Enter o con un clic cuando está seleccionado.
 - Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Tu música, que se abre con R3 (F5 en el teclado). Toma los colores y la letra del tema de la Cuadrícula, muestra el volumen y las próximas canciones, y tiene siempre a mano la biblioteca de música (también con Y). LT y RT cambian el volumen.
 - En la cola de la Cuadrícula, elegir una canción pone justo esa, también con el modo aleatorio.
-- Nueva pantalla de tráileres: los tráileres del juego a la derecha con el botón Jugar y los de tu biblioteca abajo. Nunca empiezan solos.
+- Nueva pantalla de vídeos: el arte del juego ocupa todo el ancho, con sus vídeos en fila y, debajo, los de otros juegos de tu biblioteca. Desde ahí se reproducen, se gestionan o se inicia el juego. Nunca empiezan solos.
+- Los vídeos abiertos desde esa pantalla llenan el launcher, con los controles encima: saltos de diez segundos, pausa y volumen. Desaparecen si no tocas nada.
 
 ### Cuadrícula: Personalizar Cuadrícula
 
@@ -145,7 +146,8 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 - **Primer uso:** en Avatares de personajes, LB y RB (Q y E) cambian de categoría y avanzan rápido al mantenerlos, igual que la cruceta. Los mismos botones recorren las interfaces y los apartados de Apariencia y contenido.
 - Al cambiar algo desde «Todo listo», un botón te devuelve directamente al final. «Qué se descarga» se recorre bien con mando y ya no ofrece capturas de pantalla.
-- **Tutorial:** si no tienes juegos, aparecen unos de ejemplo que se van al terminar u omitirlo, y ya puedes moverte con el mando entre Omitir y Siguiente.
+- **Tutorial:** nuevo aspecto: se oscurece todo menos lo que tienes seleccionado y la explicación sale a su lado, con una bienvenida y un final que resume los botones. Si no tienes juegos, aparecen unos de ejemplo que se van al terminar u omitirlo, y ya puedes moverte con el mando entre Omitir y Siguiente.
+- **Rendimiento gráfico:** ahora es un apartado de Equipo, junto a Aplicaciones, Audio, Monitor y Ajustes de Windows, con la calidad y el límite de fotogramas a la vista.
 - **Descarga anticipada:** si la eliges, PRISM busca solo las imágenes que faltan de tus juegos, también al importarlos. Nunca cambia una imagen que ya tengas.
 - **Ayuda de botones:** las tres interfaces usan el estilo de la XMB, con los colores de tu mando (Xbox, PlayStation o Nintendo) y en blanco con teclado.
 - **Cuadrícula:** Recientes, Favoritos, Pendientes y Todos se eligen ahora en el botón de colecciones, junto a las tuyas. En Escaparate es una lista desplegable; en las otras tres distribuciones, una ventana. LB y RB (Q y E) pasan de una a otra en las cuatro.

@@ -869,6 +869,7 @@ public partial class ProfilesScreen
                     SetInputKind(InputKind.Controller);
                     if (_tutorial is { } run)
                     {
+                        StageTutorial(run, TutorialStage.Steps);
                         run.Index = 1;
                         RefreshTutorial(run);
                     }

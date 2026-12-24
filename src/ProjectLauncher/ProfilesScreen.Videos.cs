@@ -250,10 +250,11 @@ public partial class ProfilesScreen
     /// <summary>
     /// Plays a video. Back stops it; at its end the player closes and the interface returns to the selected game.
     /// <paramref name="region"/> gives the XMB stage for the embedded surface, and <paramref name="television"/> receives
-    /// the picture for the Shelf television (null when the player closes).
+    /// the picture for the Shelf television (null when the player closes). With <paramref name="look"/> the picture fills
+    /// the launcher and its controls lie over it (look «Proyección» of the canvas approved 2026-12-24).
     /// </summary>
     private void PlayVideo(LauncherProfile active, GameVideo video, VideoSurface surface, Control? opener, Func<Rect2>? region = null,
-        Action<Texture2D?>? television = null, Action? closed = null, bool rememberGrid = false)
+        Action<Texture2D?>? television = null, Action? closed = null, bool rememberGrid = false, PrismUi? look = null)
     {
         var preferences = _database.GetVideoPreferences(active.Id);
         var previousBack = _back;
@@ -277,6 +278,14 @@ public partial class ProfilesScreen
         root.AddChild(frame);
         var column = new VBoxContainer();
         frame.AddChild(column);
+        Button full = null!;
+        Label time = null!, total = null!;
+        bool dragging = false, ended = false;
+        float chrome = 1;
+        Button toggle = null!;
+        // The window as it was, when this player made it full screen.
+        DisplayServer.WindowMode? windowed = null;
+        Button? closer = null;
         var heading = new Label { Name = "VideoTitle", Text = video.Title, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true };
         column.AddChild(heading);
         var picture = new TextureRect
@@ -291,27 +300,27 @@ public partial class ProfilesScreen
             AccessibilityName = T("Posición", "Position") };
         column.AddChild(progress);
         // The controls wrap onto a second line in a narrow panel, such as the one beside the Shelf's television.
-        var controls = new HFlowContainer { Name = "VideoControls" };
+        Container controls = new HFlowContainer { Name = "VideoControls" };
         column.AddChild(controls);
-        Button Control(string name, string text, string tip, Action pressed)
+        if (look is not null)
+            Project(look);
+        else
         {
-            var button = new Button { Name = name, Text = text, TooltipText = tip, AccessibilityName = tip };
-            button.Pressed += pressed;
-            controls.AddChild(button);
-            return button;
+            Button Control(string name, string text, string tip, Action pressed)
+            {
+                var button = new Button { Name = name, Text = text, TooltipText = tip, AccessibilityName = tip };
+                button.Pressed += pressed;
+                controls.AddChild(button);
+                return button;
+            }
+            toggle = Control("VideoToggle", "⏸", T("Pausa o reproducir", "Pause or play"), TogglePlay);
+            Control("VideoBack10", "⏪ 10 s", T("Atrás 10 segundos", "Back 10 seconds"), () => _video.SeekBy(-10_000));
+            Control("VideoForward10", "10 s ⏩", T("Adelante 10 segundos", "Forward 10 seconds"), () => _video.SeekBy(10_000));
+            full = Control("VideoFullScreen", "⛶", T("Pantalla completa", "Full screen"), () => SetSurface(surface == VideoSurface.FullScreen ? original : VideoSurface.FullScreen));
+            Control("VideoStop", "⏹", T("Detener y volver", "Stop and return"), () => Close());
+            time = new Label { Name = "VideoTime", SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right };
+            controls.AddChild(time);
         }
-        Button full = null!;
-        Label time = null!;
-        bool dragging = false, ended = false;
-        float chrome = 1;
-        Button toggle = null!;
-        toggle = Control("VideoToggle", "⏸", T("Pausa o reproducir", "Pause or play"), TogglePlay);
-        Control("VideoBack10", "⏪ 10 s", T("Atrás 10 segundos", "Back 10 seconds"), () => _video.SeekBy(-10_000));
-        Control("VideoForward10", "10 s ⏩", T("Adelante 10 segundos", "Forward 10 seconds"), () => _video.SeekBy(10_000));
-        full = Control("VideoFullScreen", "⛶", T("Pantalla completa", "Full screen"), () => SetSurface(surface == VideoSurface.FullScreen ? original : VideoSurface.FullScreen));
-        Control("VideoStop", "⏹", T("Detener y volver", "Stop and return"), () => Close());
-        time = new Label { Name = "VideoTime", SizeFlagsHorizontal = SizeFlags.ExpandFill, HorizontalAlignment = HorizontalAlignment.Right };
-        controls.AddChild(time);
         progress.DragStarted += () => dragging = true;
         progress.DragEnded += changed =>
         {
@@ -324,7 +333,10 @@ public partial class ProfilesScreen
             if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click)
             {
                 if (click.DoubleClick)
-                    full.EmitSignal(BaseButton.SignalName.Pressed);
+                {
+                    if (full.Visible)
+                        full.EmitSignal(BaseButton.SignalName.Pressed);
+                }
                 else
                     TogglePlay();
                 picture.AcceptEvent();
@@ -346,6 +358,102 @@ public partial class ProfilesScreen
         GD.Print($"Video player opened: {surface}");
         return;
 
+        // The same parts laid over the picture, in the violet look.
+        void Project(PrismUi ui)
+        {
+            foreach (var part in new Control[] { heading, picture, status, progress, controls })
+            {
+                column.RemoveChild(part);
+                if (part is not TextureRect)
+                    part.QueueFree();
+            }
+            frame.RemoveChild(column);
+            column.QueueFree();
+            root.Theme = ui.Theme(Theme);
+            frame.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Colors.Black });
+            var sheet = new Control { Name = "VideoSheet", MouseFilter = MouseFilterEnum.Ignore };
+            frame.AddChild(sheet);
+            sheet.AddChild(picture);
+            picture.CustomMinimumSize = Vector2.Zero;
+            picture.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            heading = ui.Label(video.Title, 32, 700, line: 42, cut: true, name: "VideoTitle");
+            status = ui.Label("", 19, 400, ui.Soft, 27, wrap: true, name: "VideoStatus");
+            foreach (var text in new[] { heading, status })
+            {
+                text.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.8f));
+                text.AddThemeConstantOverride("shadow_outline_size", ui.Pi(8));
+            }
+            ui.Pin(sheet, heading, 72, 40, 160, null);
+            ui.Pin(sheet, status, 72, 84, 160, null);
+            var shade = new PanelContainer { Name = "VideoShade", MouseFilter = MouseFilterEnum.Pass };
+            shade.AddThemeStyleboxOverride("panel", new StyleBoxTexture
+            {
+                Texture = new GradientTexture2D
+                {
+                    Gradient = new Gradient { Offsets = [0, 1], Colors = [new Color(13 / 255f, 9 / 255f, 26 / 255f, 0), new Color(13 / 255f, 9 / 255f, 26 / 255f, ui.Contrast ? 1 : 0.92f)] },
+                    FillFrom = Vector2.Zero, FillTo = new Vector2(0, 1), Width = 8, Height = 256
+                },
+                ContentMarginLeft = ui.Px(72), ContentMarginRight = ui.Px(72), ContentMarginTop = ui.Px(110), ContentMarginBottom = ui.Px(40)
+            });
+            ui.Pin(sheet, shade, 0, null, 0, 0);
+            controls = shade;
+            var lines = ui.Column(14);
+            shade.AddChild(lines);
+            var line = ui.Row(16);
+            lines.AddChild(line);
+            line.AddChild(time = ui.Label("0:00", 18, 700, name: "VideoTime"));
+            progress = new PrismSlider(ui, "VideoProgress", T("Posición", "Position"), 0, 10) { MaxValue = 1, Step = 0.001, FocusMode = FocusModeEnum.None };
+            line.AddChild(progress);
+            line.AddChild(total = ui.Label("0:00", 18, 700, name: "VideoLength"));
+            var row = ui.Row(10, "VideoControls");
+            lines.AddChild(row);
+            Button Add(string name, string text, string tip, string icon, Action pressed, PrismButton kind = PrismButton.Plain)
+            {
+                var button = ui.Button(name, text, icon, kind, 50);
+                button.TooltipText = button.AccessibilityName = tip;
+                button.Pressed += pressed;
+                row.AddChild(button);
+                return button;
+            }
+            Add("VideoBack10", "10 s", T("Atrás 10 segundos", "Back 10 seconds"), "prism-back", () => _video.SeekBy(-10_000));
+            toggle = Add("VideoToggle", T("Pausa", "Pause"), T("Pausa o reproducir", "Pause or play"), "pause", TogglePlay, PrismButton.Main);
+            Add("VideoForward10", "10 s", T("Adelante 10 segundos", "Forward 10 seconds"), "prism-next", () => _video.SeekBy(10_000));
+            row.AddChild(PrismUi.Spring());
+            Button loud = null!;
+            loud = Add("VideoLoudness", $"{preferences.Volume} %", T("Volumen de los vídeos", "Volume of the videos"), "audio", () =>
+            {
+                int next = NextOf(Volumes, _video.Volume / 10 * 10);
+                _video.Volume = next;
+                _database.SaveVideoPreferences(active.Id, _database.GetVideoPreferences(active.Id) with { Volume = next });
+                loud.Text = $"{next} %";
+            });
+            // The picture already fills the launcher; with the launcher in a window, this takes the whole screen.
+            full = Add("VideoFullScreen", T("Pantalla completa", "Full screen"), T("Pantalla completa", "Full screen"), "resize", () =>
+            {
+                if (windowed is { } before)
+                {
+                    DisplayServer.WindowSetMode(before);
+                    windowed = null;
+                }
+                else
+                {
+                    windowed = DisplayServer.WindowGetMode();
+                    DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
+                }
+                full.Text = windowed is null ? T("Pantalla completa", "Full screen") : T("Salir de pantalla completa", "Leave full screen");
+            });
+            full.Visible = DisplayServer.GetName() != "headless" && DisplayServer.WindowGetMode() is not (DisplayServer.WindowMode.Fullscreen or DisplayServer.WindowMode.ExclusiveFullscreen);
+            var leave = ui.Button("VideoStop", "", "prism-close", height: 56);
+            leave.TooltipText = leave.AccessibilityName = T("Detener y volver", "Stop and return");
+            leave.Pressed += Close;
+            ui.Pin(sheet, leave, null, 36, 72, null);
+            LinkFocus([.. row.GetChildren().OfType<Button>().Where(button => button.Visible)], vertical: false);
+            foreach (var button in row.GetChildren().OfType<Button>())
+                button.FocusNeighborTop = button.GetPathTo(leave);
+            leave.FocusNeighborBottom = leave.GetPathTo(toggle);
+            closer = leave;
+        }
+
         // R11: at the end the player stays; Confirm plays the video again.
         void TogglePlay()
         {
@@ -365,7 +473,7 @@ public partial class ProfilesScreen
             if (Math.Abs(chrome - alpha) < 0.001f)
                 return;
             chrome = alpha;
-            foreach (var part in new CanvasItem[] { heading, status, progress, controls })
+            foreach (var part in new CanvasItem?[] { heading, status, progress, controls, closer }.OfType<CanvasItem>())
                 part.Modulate = part.Modulate with { A = alpha };
             frame.SelfModulate = frame.SelfModulate with { A = picture.Visible ? 1 : alpha };
         }
@@ -373,14 +481,17 @@ public partial class ProfilesScreen
         void SetSurface(VideoSurface next)
         {
             surface = next;
-            full.Text = surface == VideoSurface.FullScreen ? "🗗" : "⛶";
-            full.TooltipText = surface == VideoSurface.FullScreen ? T("Salir de pantalla completa", "Leave full screen") : T("Pantalla completa", "Full screen");
+            if (look is null)
+            {
+                full.Text = surface == VideoSurface.FullScreen ? "🗗" : "⛶";
+                full.TooltipText = surface == VideoSurface.FullScreen ? T("Salir de pantalla completa", "Leave full screen") : T("Pantalla completa", "Full screen");
+            }
             backdrop.Visible = surface is VideoSurface.Window or VideoSurface.FullScreen;
             backdrop.Color = surface == VideoSurface.FullScreen ? Colors.Black : new Color(0, 0, 0, 0.78f);
             backdrop.MouseFilter = backdrop.Visible ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
             bool outside = surface == VideoSurface.Television;
             picture.Visible = !outside;
-            heading.Visible = surface != VideoSurface.FullScreen;
+            heading.Visible = look is not null || surface != VideoSurface.FullScreen;
             television?.Invoke(outside ? _video.Texture : null);
             chrome = -1;
             Chrome(1);
@@ -415,7 +526,12 @@ public partial class ProfilesScreen
             picture.Texture = _video.Texture;
             if (surface == VideoSurface.Television)
                 television?.Invoke(_video.Texture);
-            toggle.Text = ended ? "↻" : _video.Playing || _video.Loading ? "⏸" : "▶";
+            bool running = _video.Playing || _video.Loading;
+            if (look is null)
+                toggle.Text = ended ? "↻" : running ? "⏸" : "▶";
+            else
+                (toggle.Text, toggle.Icon) = (ended ? T("Ver de nuevo", "Watch again") : running ? T("Pausa", "Pause") : T("Reproducir", "Play"),
+                    UniversalIcons.Get(ended ? "refresh" : running ? "pause" : "play", look.Pi(24)));
             toggle.TooltipText = ended ? T("Ver de nuevo", "Watch again") : T("Pausa o reproducir", "Pause or play");
             status.Text = _video.Error is { } error
                 ? error switch
@@ -437,7 +553,10 @@ public partial class ProfilesScreen
             long length = _video.LengthMs;
             if (!dragging)
                 progress.Value = length > 0 ? Math.Clamp(_video.PositionMs / (double)length, 0, 1) : 0;
-            time.Text = $"{MusicTime(_video.PositionMs)} / {MusicTime(length)}";
+            if (look is null)
+                time.Text = $"{MusicTime(_video.PositionMs)} / {MusicTime(length)}";
+            else
+                (time.Text, total.Text) = (MusicTime(_video.PositionMs), MusicTime(length));
             bool hides = surface is VideoSurface.Television or VideoSurface.FullScreen;
             bool idle = Time.GetTicksMsec() - _lastInputMs > VideoControlsHideSeconds * 1000;
             Chrome(hides && idle && _video.Playing ? 0 : 1);
@@ -466,6 +585,8 @@ public partial class ProfilesScreen
             GetTree().ProcessFrame -= Tick;
             double measured = _video.Local ? 0 : _video.MeasuredBitsPerSecond;
             _video.Stop();
+            if (windowed is { } before)
+                DisplayServer.WindowSetMode(before);
             television?.Invoke(null);
             var saved = _database.GetVideoPreferences(active.Id);
             if (measured > 0)

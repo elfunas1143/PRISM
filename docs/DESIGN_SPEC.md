@@ -78,9 +78,10 @@ Donde contradigan a otros apartados, mandan estas.
 
 - **LB/RB y Q/E** cambian siempre de apartado: categorías de avatares, interfaces, secciones de Apariencia y contenido, colecciones de la Cuadrícula, pestañas del panel de música. Mantenidos, avanzan rápido.
 - **Asistente:** editar desde «Todo listo» ofrece «Volver al resumen».
-- **Tutorial:** sin juegos, usa unos de ejemplo que se borran al terminar, omitir o cerrar.
+- **Tutorial (*Foco*):** todo oscuro menos la selección y la tarjeta del paso a su lado (en la XMB, debajo); bienvenida y final con los botones aprendidos. Sin juegos, usa unos de ejemplo que se borran al terminar, omitir o cerrar.
 - **Ayuda de botones:** en las tres interfaces, el estilo de la XMB; colores según el tipo de mando y blanco con teclado.
-- **Cuadrícula:** Todos, Recientes, Favoritos, Pendientes y las colecciones se eligen en el botón de colecciones (lista desplegable en Escaparate, ventana en las demás). No hay pestañas. Los tráileres se abren en su pantalla de vídeos.
+- **Cuadrícula:** Todos, Recientes, Favoritos, Pendientes y las colecciones se eligen en el botón de colecciones (lista desplegable en Escaparate, ventana en las demás). No hay pestañas. Los tráileres se abren en su pantalla de vídeos (*Proyección*): arte a todo el ancho, vídeos en fila y reproducción que llena el launcher.
+- **Rendimiento gráfico (*Equipo*):** quinto apartado de Equipo; cada cambio se guarda al momento. Los ajustes rápidos del menú lateral no cambian.
 - **Librero:** del televisor a los juegos y a los vinilos se pasa solo con LB/RB o Q/E. Sin cuadros de serie en la pared; «Cuadro en la pared» cuelga una imagen o un GIF enmarcado.
 - **Colecciones que solo filtran por plataforma:** no aparecen en el Librero ni en la XMB (ya tienen esa plataforma); en la Cuadrícula, sí.
 - **Opciones de un juego:** el elemento seleccionado queda nítido sobre el fondo desenfocado.

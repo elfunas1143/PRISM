@@ -724,7 +724,7 @@ public partial class ProfilesScreen
         if (_gridShoulders is not null)
         {
             var keys = new GridShoulderKeys { Name = "GridShoulderKeys", MouseFilter = MouseFilterEnum.Ignore,
-                Enabled = () => _windowLayer.Count == 0 && _menu is null && !_gridEditing, Step = step => _gridShoulders?.Invoke(step) };
+                Enabled = () => _windowLayer.Count == 0 && _menu is null && !_gridEditing && !HasNode("GridCinemaLayer") && _tutorial is null or { Stage: TutorialStage.Steps }, Step = step => _gridShoulders?.Invoke(step) };
             root.AddChild(keys);
         }
         // D: soft diagonal stripes over the background, as in the handheld console menus.

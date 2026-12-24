@@ -528,6 +528,7 @@ public partial class ProfilesScreen
             {
                 ShowXmb(_store.GetActiveProfile()!);
                 await ToSignal(GetTree().CreateTimer(1), SceneTreeTimer.SignalName.Timeout);
+                EndTutorial(completed: false);
             }
             if (Part("Xmb")) await CheckXmb();
             if (Part("XmbPresentation")) await CheckXmbPresentation();
@@ -3695,6 +3696,7 @@ public partial class ProfilesScreen
                 // A first-use tutorial left for later stays pending for its own check.
                 foreach (var tutorial in AllPopups().Where(panel => panel.Visible))
                     tutorial.Hide();
+                EndTutorial(completed: false);
                 await Frame();
                 // 2026-12-23: over the Grid (and since 2026-12-24 over the three interfaces) the music shortcut opens its own panel, with the music library one button away.
                 Control? Part(string name) => FindChild(name, true, false) as Control;
@@ -5172,10 +5174,27 @@ public partial class ProfilesScreen
                 await Until(() => _video.FramesShown >= 2);
             }
             await Cinema("the options of a game open the Grid's videos");
+            // Look «Proyección» (2026-12-24): the video fills the launcher, with its controls over it.
+            Require(InPlayer<Button>("VideoToggle").HasFocus() && InPlayer<Button>("VideoToggle").Text == T("Pausa", "Pause")
+                && InPlayer<TextureRect>("VideoPicture").Size.IsEqualApprox(GetViewportRect().Size), "the video fills the launcher and pausing is at hand");
+            await Tap(JoyButton.DpadLeft);
+            Require(InPlayer<Button>("VideoBack10").HasFocus(), "left goes along the controls");
             Require(Player() is not null && _interfaceBrowser is not null && _interfaceBrowser.IsInsideTree(), "the Grid plays a game's video over the interface");
             await Tap((JoyButton)_controls.Back);
             await Frame();
             Require(Player() is null && FindChild("GridCinema", true, false) is not null, "closing the video returns to the videos");
+            string InCinema() => GetViewport().GuiGetFocusOwner()?.Name.ToString() ?? "";
+            Require(InCinema() == "GridCinemaWatch", $"on the button that played it ({InCinema()})");
+            await Tap(JoyButton.DpadDown);
+            Require(InCinema().StartsWith("GridCinemaVideo", StringComparison.Ordinal), $"down goes to the videos of the game ({InCinema()})");
+            await Tap(JoyButton.DpadUp);
+            Require(InCinema() == "GridCinemaWatch", $"and up comes back ({InCinema()})");
+            await Tap(JoyButton.DpadUp);
+            Require(InCinema() == "GridCinemaManage", $"managing is above ({InCinema()})");
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _windowLayer.Active?.Name.ToString() == "VideoWindow");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Count == 0 && InCinema() == "GridCinemaWatch");
             await Tap((JoyButton)_controls.Back);
             await Frame();
             await Frame();
@@ -8064,11 +8083,23 @@ public partial class ProfilesScreen
             var run = _tutorial!;
             Require(!_store.HasCompletedTutorial(owner.Id, type) && run.Overlay.Name == $"{type}Tutorial" && run.Index == 0,
                 $"the {type} tutorial starts pending at its first step");
+            // Look «Foco» (2026-12-24): a welcome first, where left and right choose and nothing reaches the interface.
+            Require(run.Stage == TutorialStage.Welcome && !run.OnSkip, "the tutorial welcomes with «Start» chosen");
+            var selectedBefore = _interface?.SelectedGame()?.Id;
+            await Tap(JoyButton.DpadLeft);
+            Require(run.OnSkip && run.Stage == TutorialStage.Welcome, "left goes to skipping");
+            await Tap(JoyButton.DpadRight);
+            Require(!run.OnSkip && _interface?.SelectedGame()?.Id == selectedBefore, "right goes back to starting, and the interface does not move");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_tutorial == run && run.Stage == TutorialStage.Steps && run.Index == 0 && _windowLayer.Count == 0, "Confirm starts the steps and no game");
+            await Frame();
+            Require(GetViewportRect().Size.X < 900 || !run.Card.GetGlobalRect().Intersects(run.Target ?? default) && GetViewportRect().Grow(1).Encloses(run.Card.GetGlobalRect()),
+                $"the step stands beside the selection, inside the screen ({run.Card.GetGlobalRect()} {run.Target})");
             if (keyboardFirst)
             {
                 await PressKey(Key.Right);
                 await Frame();
-                Require(run.Key.Text is "Flechas" or "Arrows", $"with the keyboard the tutorial names the arrow keys ({run.Key.Text})");
+                Require(run.Key.Text == "← ↑ ↓ →", $"with the keyboard the tutorial shows the arrow keys ({run.Key.Text})");
                 await PressKey(Key.Left);
                 await Frame();
                 Require(run.Index == 1 && run.Key.Text == LauncherInput.KeyName(LauncherInput.KeyOf(ShortcutAction.Inspect)),
@@ -8093,6 +8124,12 @@ public partial class ProfilesScreen
                 if (!run.Overlay.Visible)
                 {
                     await Frame();
+                    continue;
+                }
+                if (run.Stage == TutorialStage.Done)
+                {
+                    Require(_store.HasCompletedTutorial(owner.Id, type) && run.Moved.GetChildCount() == 4, "the end sums up the buttons learnt, with the tutorial already kept");
+                    await Tap((JoyButton)_controls.Confirm);
                     continue;
                 }
                 switch (run.Step.Kind)
@@ -8725,15 +8762,31 @@ public partial class ProfilesScreen
             int savedFps = _store.GetActiveProfile()!.Settings.Display.Fps;
             await PressMenuRow("UniversalGraphics");
             var graphics = Dialog("GraphicsQuick");
-            // R17: the graphics profile comes first.
-            Require(InWindow<UniversalRow>(graphics, "GraphicsQuality").HasFocus() && InWindow<UniversalRow>(graphics, "GraphicsQuality").Value == GraphicsPresetName(CurrentGraphics.Preset),
-                "the graphics window starts on the graphics profile");
-            await Tap(JoyButton.DpadDown);
-            Require(InWindow<UniversalRow>(graphics, "GraphicsFps").HasFocus() && InWindow<UniversalRow>(graphics, "GraphicsFps").Value == FrameRateName(savedFps),
-                "the graphics window shows the frame rate limit");
+            // Look «Equipo» (2026-12-24): one more section of the computer's page; the graphics quality comes first.
+            string InGraphics() => graphics.GuiGetFocusOwner()?.Name.ToString() ?? "";
+            Require(InGraphics() == $"GraphicsQuality{CurrentGraphics.Preset}", $"the performance section starts on the quality in use ({InGraphics()})");
+            var savedGraphics = CurrentGraphics;
+            await Tap(JoyButton.DpadLeft);
             await Tap((JoyButton)_controls.Confirm);
-            await Until(() => _store.GetActiveProfile()!.Settings.Display.Fps == NextOf(FrameRates, savedFps)
-                && InWindow<UniversalRow>(graphics, "GraphicsFps").Value == FrameRateName(NextOf(FrameRates, savedFps)), "the frame rate limit is saved at once");
+            Require(CurrentGraphics.Preset != savedGraphics.Preset && InGraphics() == $"GraphicsQuality{CurrentGraphics.Preset}", "Confirm on another quality applies it at once");
+            SaveGraphics(savedGraphics);
+            await Tap(JoyButton.DpadDown);
+            Require(InGraphics().StartsWith("GraphicsFps", StringComparison.Ordinal), $"down goes to the frame rate limits ({InGraphics()})");
+            InWindow<Button>(graphics, "GraphicsFps144").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_store.GetActiveProfile()!.Settings.Display.Fps == 144, "the frame rate limit is saved at once");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            Require(InGraphics() == "GraphicsLowPower", $"the switches follow ({InGraphics()})");
+            bool savedMotion = _store.GetActiveProfile()!.Settings.Display.ReduceMotion;
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_store.GetActiveProfile()!.Settings.Display is { Fps: 30, ReduceMotion: true } && InWindow<Button>(graphics, "GraphicsMotion").ButtonPressed, "Low power holds the frames and the motion");
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_store.GetActiveProfile()!.Settings.Display.Fps == DisplayPreferences.Default.Fps, "and gives them back");
+            await Tap(JoyButton.LeftShoulder);
+            Require(InGraphics().StartsWith("WindowsMode", StringComparison.Ordinal), $"the shoulders go along the sections ({InGraphics()})");
+            await Tap(JoyButton.RightShoulder);
+            SaveProfileSettings(profile.Id, settings => settings with { Display = settings.Display with { ReduceMotion = savedMotion } });
             SaveProfileSettings(profile.Id, settings => settings with { Display = settings.Display with { Fps = savedFps } });
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(graphics) || !graphics.Visible, "Back closes the graphics window");

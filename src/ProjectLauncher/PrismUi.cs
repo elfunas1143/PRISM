@@ -1596,3 +1596,27 @@ public sealed partial class PrismChoice : VBoxContainer
             control.FocusNeighborTop = control.GetPathTo(Nearest(lines[^1], control));
     }
 }
+
+/// <summary>A level drawn as bars that grow, lit up to the one given.</summary>
+public sealed partial class PrismLevel : Control
+{
+    private readonly PrismUi _ui;
+    private readonly (int Level, int Count) _state;
+
+    public PrismLevel(PrismUi ui, int level, int count)
+    {
+        (_ui, _state) = (ui, (level, count));
+        CustomMinimumSize = ui.V(count * 20 - 6, 54);
+        MouseFilter = MouseFilterEnum.Ignore;
+        SizeFlagsVertical = SizeFlags.ShrinkBegin;
+    }
+
+    public override void _Draw()
+    {
+        for (int index = 0; index < _state.Count; index++)
+        {
+            float height = MathF.Round(_ui.Px(54) * (index + 1) / _state.Count);
+            DrawStyleBox(_ui.Box(index < _state.Level ? _ui.Main : _ui.Edge, 4), new Rect2(_ui.Px(index * 20), _ui.Px(54) - height, _ui.Px(14), height));
+        }
+    }
+}

@@ -25,7 +25,7 @@ Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (180
    - **Listo:** el resumen y «Guardar perfil».
    El avatar se cambia después en **Ajustes › Usuarios y perfiles › Ajustes del perfil**.
 
-**Tutoriales:** la primera vez que abres cada interfaz aparece su tutorial sobre la propia interfaz. Te pide hacer cada cosa (moverte, inspeccionar, abrir las opciones, buscar y abrir el menú universal), te muestra el botón o la tecla del dispositivo que usas y espera a que lo hagas. Atrás lo omite. Se repite en **Ajustes › Interfaces › Tutorial de …**.
+**Tutoriales:** la primera vez que abres cada interfaz aparece su tutorial sobre la propia interfaz: tras una bienvenida, se oscurece todo menos lo que tienes seleccionado y la explicación sale a su lado. Te pide hacer cada cosa (moverte, inspeccionar, abrir las opciones, buscar y abrir el menú universal), te muestra el botón o la tecla del dispositivo que usas y espera a que lo hagas. Al final repasa los botones y permite repetirlo. Atrás lo omite. Se repite en **Ajustes › Interfaces › Tutorial de …**.
 
 2. Añade tus juegos en **Biblioteca de juegos**: archivos y accesos directos, carpetas de ROM, enlaces, y los juegos instalados de **Steam** y **Epic Games**. Al importar ROM eliges la consola de una lista y el launcher ya sabe qué archivos buscar; **Otra plataforma…** permite escribir cualquier otra.
    - Al iniciar, los juegos locales cuyo archivo haya desaparecido salen de la biblioteca junto con sus imágenes propias. Las partidas y el tiempo jugado siguen en **Estadísticas**. Steam y Epic conservan sus fichas y abren la instalación en su tienda cuando lanzas un juego ausente.
@@ -99,7 +99,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Juego aleatorio:** pulsa Confirmar sobre el widget para que pase rápidamente por los fondos de tus juegos y se detenga en uno al azar, con confeti. Confirma otra vez para jugarlo. Si te mueves a otra casilla y vuelves, Confirmar elige de nuevo.
   - El acceso a una aplicación muestra su icono original ocupando la casilla, con una marca arriba a la derecha que lo distingue de los juegos.
   - En **Tiempo jugado**, elige un estilo con vista previa y un tamaño de 1 × 1, 2 × 1 o 2 × 2. Puedes ver la biblioteca completa o elegir un juego por nombre aunque no esté instalado. El periodo y el formato se guardan para cada widget. Pulsa Confirmar sobre el widget colocado para abrir Estadísticas.
-- **Vídeos:** el botón Vídeos, o Opciones del juego › Tráilers, abre los del juego y los de tu biblioteca.
+- **Vídeos:** el botón Vídeos, o Opciones del juego › Tráilers, abre los del juego, en fila bajo su imagen, y los de otros juegos de tu biblioteca. Confirmar reproduce a pantalla completa, Opciones (Y / O) inicia el juego y **Gestionar vídeos** los añade, descarga, renombra o quita.
 - **Colecciones:** en el botón de colecciones eliges Todos, Recientes, Favoritos, Pendientes o una de las tuyas. LB / RB (Q / E) pasan de una a otra.
 - **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).
 
@@ -243,7 +243,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     4. Buscar.
     5. Cambiar de interfaz.
     6. Editar interfaz: las opciones de la interfaz activa. Abre el panel por categorías de cada interfaz, con su propio aspecto.
-    7. Ajustes rápidos, bajo el perfil: el volumen se cambia con izquierda y derecha (o arrastrando la barra), y X (□ en PlayStation, Y en Nintendo, tecla X) silencia o cambia la calidad, la pantalla o el modo Escritorio / Consola sin abrir nada. Confirmar abre la ventana completa: audio, rendimiento gráfico (límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor y ajustes de Windows.
+    7. Ajustes rápidos, bajo el perfil: el volumen se cambia con izquierda y derecha (o arrastrando la barra), y X (□ en PlayStation, Y en Nintendo, tecla X) silencia o cambia la calidad, la pantalla o el modo Escritorio / Consola sin abrir nada. Confirmar abre la ventana completa: audio, rendimiento (calidad gráfica, límite de fotogramas, reducir movimiento y bajo consumo, que se guardan al momento), monitor y ajustes de Windows.
     8. Descargas.
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
     10. Mostrar escritorio.

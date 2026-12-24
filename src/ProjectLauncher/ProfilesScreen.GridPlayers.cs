@@ -2,8 +2,7 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The Grid's dark cinema for the trailers (2026-12-20), which starts nothing on its own, and the pieces it shares with the
-/// music panel.
+/// The Grid's videos, which start nothing on their own, and the pieces of its music panel.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -86,175 +85,305 @@ public partial class ProfilesScreen
         return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(@"m\:ss");
     }
 
-    // ── Cinema ───────────────────────────────────────────────────────────────
+    // ── Videos ───────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// The trailers' cinema: the game's trailers at the right with Jugar, the library's trailers below, and the picture
-    /// in the middle. Nothing plays until the user confirms one; the music pauses while it does (the player handles it).
+    /// The Grid's videos (look «Proyección» of the canvas approved 2026-12-24): the artwork of the game across the screen
+    /// with the chosen video, its videos in a row and, under them, one game of the library after another. Nothing plays
+    /// until the user confirms one, which fills the screen; the music pauses while it does (the player handles it).
     /// </summary>
     private void ShowGridCinema(LauncherProfile profile, GameEntry? game, Control opener, Action closed, Action<GameEntry> launch)
     {
-        var previousBack = _back;
-        var previousOptions = _viewOptions;
-        var everything = _database.Videos.All();
+        var (previousBack, previousOptions, previousInspect, previousShortcut) = (_back, _viewOptions, _inspect, _interfaceShortcut);
+        var under = _interfaceBrowser;
         var library = _database.Library.ListAll(profile.Id).ToDictionary(entry => entry.Id);
-        var own = game is null ? [] : _database.Videos.List(game.Id);
-        // Without trailers of its own, the cinema starts with the library's.
-        if (own.Count == 0)
-            own = [.. everything.Where(video => library.ContainsKey(video.GameId)).Take(1)];
-        var current = own.FirstOrDefault();
-        var shown = current is not null && library.TryGetValue(current.GameId, out var owner) ? owner : game;
-
+        // Opened with no game selected, it starts with the first one that has videos.
+        var shown = game ?? _database.Videos.All().Select(video => library.GetValueOrDefault(video.GameId)).FirstOrDefault(entry => entry is not null);
+        GameVideo? current = null;
+        bool open = true;
+        Button? main = null, play = null;
+        var ui = NewPrism();
         var layer = new CanvasLayer { Name = "GridCinemaLayer", Layer = 32 };
         AddChild(layer);
-        var root = new Control { Name = "GridCinema" };
-        root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        var root = new Control { Name = "GridCinema", MouseFilter = MouseFilterEnum.Stop, Theme = ui.Theme(Theme) };
         layer.AddChild(root);
-        var backdrop = new ColorRect { Color = new Color("07080c") };
-        backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-        root.AddChild(backdrop);
-        var stage = new PanelContainer { Name = "GridCinemaStage" };
-        stage.AddThemeStyleboxOverride("panel", GridKit.Box(new Color("111319"), 14, 0, null, 0));
+        root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var stage = new PrismStage(ui);
         root.AddChild(stage);
-        var stageColumn = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        stage.AddChild(stageColumn);
-        var stageTitle = GridPlayerLabel("", GridPx(30), Colors.White, 800);
-        stageTitle.HorizontalAlignment = HorizontalAlignment.Center;
-        stageColumn.AddChild(stageTitle);
-        var stageCaption = GridPlayerLabel("", GridPx(18), new Color(1, 1, 1, 0.65f), 600);
-        stageCaption.HorizontalAlignment = HorizontalAlignment.Center;
-        stageColumn.AddChild(stageCaption);
-        var watch = GridPlayerButton("GridCinemaWatch", "▶  " + T("Ver tráiler", "Watch trailer"), primary: true);
-        watch.Alignment = HorizontalAlignment.Center;
-        watch.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
-        stageColumn.AddChild(watch);
+        stage.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var board = stage.Board;
 
-        var side = new VBoxContainer { Name = "GridCinemaSide" };
-        side.AddThemeConstantOverride("separation", GridPx(8));
-        root.AddChild(side);
-        var shelf = new HBoxContainer { Name = "GridCinemaLibrary" };
-        shelf.AddThemeConstantOverride("separation", GridPx(10));
-        var shelfScroll = new ScrollContainer { VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
-        shelfScroll.AddChild(shelf);
-        root.AddChild(shelfScroll);
-        var shelfTitle = GridPlayerLabel(T("TRÁILERES DE TU BIBLIOTECA", "TRAILERS IN YOUR LIBRARY"), GridPx(15), new Color(1, 1, 1, 0.7f), 800);
-        root.AddChild(shelfTitle);
-        var hint = GridPlayerLabel(T("A Ver · Y Jugar · B Cerrar", "A Watch · Y Play · B Close"), GridPx(15), new Color(1, 1, 1, 0.55f), 600);
-        root.AddChild(hint);
-        bool open = true;
-
-        var sideButtons = new List<Button>();
-        var shelfButtons = new List<Button>();
-        Button? play = null;
-
-        void Select(GameVideo? video)
+        // ---- The artwork, darker where the texts are ----
+        var art = new PrismPicture(ui, null, 100, 650, 0, ui.PanelMid) { Name = "GridCinemaArt" };
+        ui.Pin(board, art, 0, 0, 0, null);
+        TextureRect Shade(Vector2 to, float[] offsets, Color[] colors)
         {
-            current = video;
-            shown = video is not null && library.TryGetValue(video.GameId, out var entry) ? entry : game;
-            stageTitle.Text = shown?.Title ?? T("Sin tráileres", "No trailers");
-            stageCaption.Text = video is null ? T("Añade tráileres desde las opciones del juego → Vídeos.", "Add trailers from the game's options → Videos.")
-                : $"{video.Title}" + (video.DurationMs > 0 ? $" · {Clock(video.DurationMs)}" : "");
-            watch.Visible = video is not null;
-            BuildSide();
-        }
-
-        void BuildSide()
-        {
-            foreach (var child in side.GetChildren())
+            var shade = new TextureRect
             {
-                side.RemoveChild(child);
+                Texture = new GradientTexture2D { Gradient = new Gradient { Offsets = offsets, Colors = colors }, FillFrom = Vector2.Zero, FillTo = to, Width = 256, Height = 256 },
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
+                CustomMinimumSize = ui.V(100, 652)
+            };
+            ui.Pin(board, shade, 0, 0, 0, null);
+            return shade;
+        }
+        float dark = ui.Contrast ? 0.96f : 0.9f;
+        Shade(new Vector2(1, 0), [0, 0.7f], [ui.Back with { A = dark }, ui.Back with { A = ui.Contrast ? 0.6f : 0.25f }]);
+        Shade(new Vector2(0, 1), [0.45f, 1], [ui.Back with { A = 0 }, ui.Back]);
+        var content = new Control { Name = "GridCinemaContent", MouseFilter = MouseFilterEnum.Pass };
+        board.AddChild(content);
+        content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        // ---- The keys, with the symbols of the device in use ----
+        var hints = PrismHintRow(ui, "GridCinemaHints");
+        ui.Pin(board, hints, 72, null, 72, 32);
+        var keys = (InputKind)(-1);
+        var clock = new Godot.Timer { WaitTime = 0.12, Autostart = true };
+        root.AddChild(clock);
+        clock.Timeout += () =>
+        {
+            // Another interface took the place of the Grid: this one leaves with it.
+            if (_interfaceBrowser != under)
+                Close(false);
+            else
+                Keys();
+        };
+
+        Show(shown, null);
+        _inspect = null;
+        _interfaceShortcut = false;
+        // Y plays the game shown, as in the hints.
+        _viewOptions = _ => play?.EmitSignal(BaseButton.SignalName.Pressed);
+        _back = () => Close(true);
+        Keys();
+        Callable.From(() =>
+        {
+            if (open && main is not null && IsInstanceValid(main))
+                main.GrabFocus();
+        }).CallDeferred();
+        return;
+
+        void Keys()
+        {
+            if (keys == _lastInput && hints.GetChildCount() > 0)
+                return;
+            keys = _lastInput;
+            foreach (var child in hints.GetChildren())
+            {
+                hints.RemoveChild(child);
                 child.QueueFree();
             }
-            sideButtons.Clear();
-            side.AddChild(GridPlayerLabel(T("DE ESTE JUEGO", "FROM THIS GAME"), GridPx(15), new Color(1, 1, 1, 0.7f), 800));
+            bool pad = _lastInput == InputKind.Controller;
+            hints.AddChild(PrismHintItem(new(pad ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Confirm) : "Enter", T("Confirmar", "Confirm"), null), ui, 17));
+            if (play is not null)
+                hints.AddChild(PrismHintItem(new(HintKey(ShortcutAction.ViewOptions), T("Jugar", "Play"), () => play?.EmitSignal(BaseButton.SignalName.Pressed)), ui, 17));
+            hints.AddChild(PrismHintItem(new(pad ? LauncherInput.ButtonLabel(CurrentSymbols(), _controls.Back) : "Esc", T("Volver", "Back"), () => Close(true)), ui, 17));
+        }
+
+        void Show(GameEntry? next, long? select)
+        {
+            shown = next;
+            foreach (var child in content.GetChildren())
+            {
+                content.RemoveChild(child);
+                child.QueueFree();
+            }
+            art.Show(null);
             var mine = shown is null ? [] : _database.Videos.List(shown.Id);
-            foreach (var video in mine.Take(8))
+            current = mine.FirstOrDefault(video => video.Id == select) ?? mine.FirstOrDefault();
+            bool empty = mine.Count == 0;
+            long wanted = shown?.Id ?? 0;
+            RequestGameArt(profile, wanted, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover], 1920, (texture, _) =>
             {
-                var chosen = video;
-                var row = GridPlayerButton($"GridCinemaVideo{video.Id}", (video.Id == current?.Id ? "▶  " : "") + video.Title + (video.DurationMs > 0 ? $"  {Clock(video.DurationMs)}" : ""), dark: true);
-                row.Pressed += () => Watch(chosen);
-                side.AddChild(row);
-                sideButtons.Add(row);
+                if (IsInstanceValid(art) && shown?.Id == wanted && texture is not null)
+                    art.Show(texture);
+            });
+
+            // ---- Header ----
+            var header = ui.Row(12, "GridCinemaHeader");
+            ui.Pin(content, header, 72, 44, 72, null);
+            var heading = ui.Label(T("Vídeos", "Videos"), 34, 700, line: 44);
+            SetWide(heading);
+            header.AddChild(heading);
+            var top = new List<Control>();
+            Button Tool(string name, string text, string icon, Action run)
+            {
+                var button = ui.Button(name, text, icon, height: 56);
+                button.Pressed += run;
+                header.AddChild(button);
+                top.Add(button);
+                return button;
             }
-            play = null;
-            if (shown is { } playable && playable.Id > 0)
+            if (!empty)
+                Tool("GridCinemaManage", T("Gestionar vídeos", "Manage videos"), "edit", Manage);
+            play = shown is { Id: > 0 } playable ? Tool("GridCinemaPlay", T("Jugar", "Play"), "controller", () =>
             {
-                play = GridPlayerButton("GridCinemaPlay", "▶  " + T("Jugar", "Play"), primary: true);
-                play.Alignment = HorizontalAlignment.Center;
-                play.Pressed += () =>
+                Close(false);
+                launch(playable);
+            }) : null;
+
+            // ---- The chosen video ----
+            var info = ui.Column(12, "GridCinemaInfo");
+            ui.Place(info, 72, empty ? 170 : 118);
+            info.CustomMinimumSize = ui.V(760, 0);
+            content.AddChild(info);
+            float tall = empty ? 200 : 150;
+            var brand = new Control { CustomMinimumSize = ui.V(620, tall), MouseFilter = MouseFilterEnum.Ignore };
+            info.AddChild(brand);
+            var name = ui.Label(shown?.Title ?? "", 46, 700, ui.Soft, 58, wrap: true, name: "GridCinemaGame");
+            name.VerticalAlignment = VerticalAlignment.Center;
+            brand.AddChild(name);
+            name.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            name.MaxLinesVisible = 2;
+            var logo = new TextureRect { Name = "GridCinemaLogo", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspect, MouseFilter = MouseFilterEnum.Ignore };
+            brand.AddChild(logo);
+            logo.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            RequestGameArt(profile, wanted, [ResourceKind.Logo], 1024, (texture, _) =>
+            {
+                if (IsInstanceValid(logo) && texture is not null)
+                    (logo.Texture, name.Visible) = (texture, false);
+            });
+            var title = ui.Label(T("Todavía no hay vídeos", "There are no videos yet"), 40, 700, line: 52, cut: true, name: "GridCinemaTitle");
+            info.AddChild(title);
+            var about = ui.Label(T("Búscalos en YouTube o elige un archivo tuyo.", "Find them on YouTube or choose a file of yours."), 22, 400, ui.Contrast ? ui.Text : new Color("#E4DAFF"), 31, cut: true, name: "GridCinemaAbout");
+            info.AddChild(about);
+            info.AddChild(ui.Gap(6));
+            main = null;
+            if (!empty || shown is { Id: > 0 })
+            {
+                main = empty ? ui.Button("GridCinemaAdd", T("Añadir vídeos", "Add videos"), "plus", PrismButton.Main, 68)
+                    : ui.Button("GridCinemaWatch", T("Reproducir", "Play"), "play", PrismButton.Main, 68);
+                main.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+                main.Pressed += () =>
                 {
-                    Close(false);
-                    launch(playable);
+                    if (empty)
+                        Manage();
+                    else if (current is not null)
+                        Watch(current);
                 };
-                side.AddChild(play);
-                sideButtons.Add(play);
+                info.AddChild(main);
             }
-            side.AddChild(GridPlayerLabel(T("El tráiler nunca empieza solo.", "Trailers never start on their own."), GridPx(13), new Color(1, 1, 1, 0.5f), 600));
-            Link();
-        }
 
-        foreach (var video in everything.Where(video => library.ContainsKey(video.GameId)).DistinctBy(video => video.GameId).Take(24))
-        {
-            var chosen = video;
-            var button = GridPlayerButton($"GridCinemaShelf{video.Id}", library[video.GameId].Title + (video.DurationMs > 0 ? $"\n{Clock(video.DurationMs)}" : ""), dark: true);
-            button.CustomMinimumSize = new Vector2(GridPx(220), GridPx(84));
-            button.Pressed += () =>
+            // ---- The videos of the game, and one game of the library after another ----
+            var rails = ui.Column(6, "GridCinemaRails");
+            ui.Pin(content, rails, 72, empty ? 700 : 566, 0, null);
+            var tiles = new List<(PrismCard Tile, PrismPicture Picture, Label Name, GameVideo Video)>();
+            if (!empty)
             {
-                Select(chosen);
-                watch.GrabFocus();
-            };
-            shelf.AddChild(button);
-            shelfButtons.Add(button);
-        }
-
-        void Link()
-        {
-            var stageButton = (Control)watch;
-            if (sideButtons.Count > 0)
-            {
-                watch.FocusNeighborRight = watch.GetPathTo(sideButtons[0]);
-                foreach (var button in sideButtons)
-                    button.FocusNeighborLeft = button.GetPathTo(stageButton);
-                for (int index = 0; index < sideButtons.Count; index++)
+                var row = Rail(T("De este juego", "From this game"), "GridCinemaVideos", 20);
+                foreach (var video in mine)
                 {
-                    sideButtons[index].FocusNeighborTop = sideButtons[index].GetPathTo(sideButtons[Math.Max(0, index - 1)]);
-                    sideButtons[index].FocusNeighborBottom = index + 1 < sideButtons.Count ? sideButtons[index].GetPathTo(sideButtons[index + 1])
-                        : shelfButtons.Count > 0 ? sideButtons[index].GetPathTo(shelfButtons[0]) : new NodePath(".");
+                    var own = video;
+                    var (tile, picture, label) = Tile(row, $"GridCinemaVideo{video.Id}", video, video.Title, 300, 169, 14, 19);
+                    tile.FocusEntered += () => Choose(own);
+                    tile.Pressed += () =>
+                    {
+                        Choose(own);
+                        Watch(own);
+                    };
+                    tiles.Add((tile, picture, label, own));
                 }
             }
-            if (shelfButtons.Count > 0)
+            var others = new List<Control>();
+            var rest = _database.Videos.All().Where(video => video.GameId != wanted && library.ContainsKey(video.GameId)).DistinctBy(video => video.GameId).Take(24).ToList();
+            if (rest.Count > 0)
             {
-                watch.FocusNeighborBottom = watch.GetPathTo(shelfButtons[0]);
-                foreach (var button in shelfButtons)
-                    button.FocusNeighborTop = button.GetPathTo(stageButton);
+                var row = Rail(T("De tu biblioteca", "From your library"), "GridCinemaLibrary", 16);
+                foreach (var video in rest)
+                {
+                    var (tile, _, _) = Tile(row, $"GridCinemaShelf{video.Id}", video, library[video.GameId].Title, 176, 64, 12, 17);
+                    tile.Pressed += () =>
+                    {
+                        Show(library[video.GameId], video.Id);
+                        main?.GrabFocus();
+                    };
+                    others.Add(tile);
+                }
             }
+            SetFocusRows(null, top, [main], tiles.Select(each => (Control)each.Tile), others);
+            main ??= others.FirstOrDefault() as Button ?? play;
+            if (current is not null)
+                Choose(current);
+            keys = (InputKind)(-1);
+
+            void Choose(GameVideo video)
+            {
+                current = video;
+                title.Text = video.Title;
+                about.Text = VideoKindName(video.Kind) + (video.DurationMs > 0 ? $" · {Clock(video.DurationMs)}" : "");
+                foreach (var each in tiles)
+                {
+                    bool on = each.Video.Id == video.Id;
+                    each.Picture.Edge(on ? 4 : 0, ui.Main);
+                    ui.Style(each.Name, 19, on ? 700 : 500, 26);
+                    if (on && main is not null && main.Name == "GridCinemaWatch")
+                        main.FocusNeighborBottom = main.GetPathTo(each.Tile);
+                }
+            }
+
+            HBoxContainer Rail(string caption, string id, float gap)
+            {
+                rails.AddChild(ui.Caption(caption));
+                var scroll = ui.Scroll(id, horizontal: true, bar: false);
+                var row = ui.Row(gap);
+                // Room for the ring of the selection, and to the right so the last one is not at the very edge.
+                scroll.AddChild(ui.Inset(row, 8, 8, 72, 2));
+                rails.AddChild(ui.Inset(scroll, -8, 0, 0, 0));
+                return row;
+            }
+        }
+
+        (PrismCard Tile, PrismPicture Picture, Label Name) Tile(HBoxContainer row, string id, GameVideo video, string text, float width, float height, float radius, float size)
+        {
+            var column = ui.Column(size > 17 ? 10 : 8);
+            column.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+            row.AddChild(column);
+            var tile = new PrismCard(id) { CustomMinimumSize = ui.V(width, height), AccessibilityName = video.DurationMs > 0 ? $"{text}, {Clock(video.DurationMs)}" : text, TooltipText = text };
+            ui.Paint(tile, Colors.Transparent, null, ui.Text, radius, 0, 0, 0);
+            column.AddChild(tile);
+            var thumbnail = VideoThumbnail(video.Thumbnail, 480);
+            // A video without a picture shows the cover of its game.
+            var picture = thumbnail is null ? GamePicture(ui, video.GameId, width, height, radius, 480, [ResourceKind.Background, ResourceKind.Card, ResourceKind.FrontCover, ResourceKind.Icon])
+                : new PrismPicture(ui, thumbnail, width, height, radius, ui.PanelMid);
+            tile.AddChild(picture);
+            picture.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            if (video.DurationMs > 0)
+            {
+                var time = ui.Panel(ui.Back, 7, 0, null, 8);
+                time.AddChild(ui.Label(Clock(video.DurationMs), 15, 700, line: 24));
+                ui.Pin(tile, time, null, null, 8, 8);
+            }
+            var name = ui.Label(text, size, 500, line: size > 17 ? 26 : 23, cut: true);
+            name.CustomMinimumSize = new Vector2(ui.Px(width), name.CustomMinimumSize.Y);
+            column.AddChild(name);
+            return (tile, picture, name);
+        }
+
+        // Managing goes over this screen, which shows what changed when it comes back.
+        void Manage()
+        {
+            if (shown is not { } managed)
+                return;
+            ShowGameVideos(profile, managed, () =>
+            {
+                if (!open || !IsInstanceValid(root))
+                    return;
+                Show(managed, current?.Id);
+                main?.GrabFocus();
+            });
         }
 
         void Watch(GameVideo video)
         {
-            Select(video);
-            PlayVideo(profile, video, VideoSurface.Embedded, watch, region: () => stage.GetGlobalRect(), closed: () =>
+            var from = GetViewport().GuiGetFocusOwner();
+            PlayVideo(profile, video, VideoSurface.FullScreen, from ?? main, look: ui, closed: () =>
             {
-                if (open && IsInstanceValid(watch))
-                {
-                    _back = () => Close(true);
-                    watch.GrabFocus();
-                }
+                if (!open || !IsInstanceValid(root))
+                    return;
+                _back = () => Close(true);
+                if (GetViewport().GuiGetFocusOwner() is not { } focus || !root.IsAncestorOf(focus))
+                    main?.GrabFocus();
             });
-        }
-
-        void Place()
-        {
-            var size = GetViewportRect().Size;
-            float margin = GridPx(36), sideWidth = Mathf.Min(size.X * 0.24f, GridPx(420)), shelfHeight = GridPx(96);
-            stage.Position = new Vector2(margin, margin);
-            stage.Size = new Vector2(size.X - margin * 3 - sideWidth, size.Y - margin * 4 - shelfHeight - GridPx(30));
-            side.Position = new Vector2(size.X - margin - sideWidth, margin);
-            side.Size = new Vector2(sideWidth, stage.Size.Y);
-            shelfTitle.Position = new Vector2(margin, stage.Position.Y + stage.Size.Y + margin * 0.6f);
-            shelfScroll.Position = new Vector2(margin, shelfTitle.Position.Y + GridPx(28));
-            shelfScroll.Size = new Vector2(size.X - margin * 2, shelfHeight);
-            hint.Position = new Vector2(margin, size.Y - margin);
         }
 
         void Close(bool returnToGrid)
@@ -262,10 +391,9 @@ public partial class ProfilesScreen
             if (!open)
                 return;
             open = false;
-            GetViewport().SizeChanged -= Place;
-            _back = previousBack;
-            _viewOptions = previousOptions;
             layer.QueueFree();
+            if (_interfaceBrowser == under)
+                (_back, _viewOptions, _inspect, _interfaceShortcut) = (previousBack, previousOptions, previousInspect, previousShortcut);
             if (returnToGrid)
             {
                 if (IsInstanceValid(opener) && opener.IsVisibleInTree())
@@ -275,26 +403,5 @@ public partial class ProfilesScreen
             }
             RefreshInputHints();
         }
-
-        watch.Pressed += () =>
-        {
-            if (current is not null)
-                Watch(current);
-        };
-        // Y plays the game shown, as in the hints.
-        _viewOptions = _ => play?.EmitSignal(BaseButton.SignalName.Pressed);
-        _back = () => Close(true);
-        GetViewport().SizeChanged += Place;
-        Place();
-        Select(current);
-        Callable.From(() =>
-        {
-            if (watch.Visible)
-                watch.GrabFocus();
-            else if (shelfButtons.FirstOrDefault() is { } first)
-                first.GrabFocus();
-            else if (play is not null)
-                play.GrabFocus();
-        }).CallDeferred();
     }
 }

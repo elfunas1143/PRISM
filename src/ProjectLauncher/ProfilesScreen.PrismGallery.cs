@@ -362,10 +362,21 @@ public partial class ProfilesScreen
                 _database.Videos.Add(watched.Id, "Entrevista con el equipo", VideoKind.Interview, YouTubeLinks.TrackPath("galeria0003"), "", 372_000, null);
                 ShowGridCinema(profile, watched, _gridSurface!, () => { }, _ => { });
                 await shot("cine", 1.2);
+                PlayVideo(profile, _database.Videos.List(watched.Id)[0], VideoSurface.FullScreen, null, look: NewPrism());
+                await shot("cine-viendo", 1.5);
+                _back?.Invoke();
+                await wait(0.3);
+                _back?.Invoke();
+                await wait(0.5);
+                ShowGridCinema(profile, game("Celeste"), _gridSurface!, () => { }, _ => { });
+                await shot("cine-vacio", 1.2);
                 _back?.Invoke();
                 await wait(0.5);
                 ShowGraphicsQuick(profile, null);
                 await shot("rendimiento", 0.8);
+                FindChildrenIn<Button>(front()).Single(button => button.Name == "GraphicsLowPower").ButtonPressed ^= true;
+                await shot("rendimiento-ahorro", 0.8);
+                FindChildrenIn<Button>(front()).Single(button => button.Name == "GraphicsLowPower").ButtonPressed ^= true;
                 CloseAllWindows();
                 ShowVideoPicker(profile, watched, null!, _ => { }, () => { });
                 await shot("ver", 1);
@@ -753,6 +764,27 @@ public partial class ProfilesScreen
                     throw new InvalidOperationException("The samples of the tutorial stayed in the library.");
                 break;
             }
+            case "tutorial":
+                foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
+                {
+                    EndTutorial(completed: false);
+                    _tutorialRequest = type;
+                    ShowInterfaceAt(profile, type, game("Celeste").Id);
+                    await shot($"{type}-bienvenida", 3);
+                    StageTutorial(_tutorial!, TutorialStage.Steps);
+                    _tutorial!.Moves = 1;
+                    RefreshTutorial(_tutorial);
+                    await shot($"{type}-1", 1);
+                    SetInputKind(InputKind.Controller);
+                    _tutorial.Index = type == LauncherInterface.Xmb ? 4 : 1;
+                    RefreshTutorial(_tutorial);
+                    await shot($"{type}-mando", 1);
+                    StageTutorial(_tutorial, TutorialStage.Done);
+                    await shot($"{type}-final", 0.8);
+                    SetInputKind(InputKind.Keyboard);
+                }
+                EndTutorial(completed: true);
+                break;
             case "manual":
                 var read = game("Hollow Knight");
                 string pages = Path.Combine(_dataDirectory, "manual-galeria.cbz");
