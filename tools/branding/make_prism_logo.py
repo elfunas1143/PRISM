@@ -3,7 +3,7 @@ with a lavender-to-violet gradient. Writes the PNG the start screen embeds and t
 
     python tools/branding/make_prism_logo.py
 
-Output: src/ProjectLauncher/Branding/prism-emblem.png (1024 px, transparent) and prism.ico (16-256 px).
+Output: src/ProjectLauncher/Branding/prism-emblem.png (1024 px, transparent) and src/ProjectLauncher/prism.ico (16-256 px; outside Branding, which is left out of the export).
 """
 import math
 import pathlib
@@ -92,7 +92,7 @@ def main():
     ImageDraw.Draw(icon).rounded_rectangle([0, 0, 255, 255], radius=56, fill=(20, 18, 31, 255))
     mark = emblem(512).resize((216, 216), Image.LANCZOS)
     icon.alpha_composite(mark, (20, 20))
-    icon.save(OUT / "prism.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    icon.save(OUT.parent / "prism.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     icon.save(OUT / "prism-icon.png")
     print("written", OUT)
 
