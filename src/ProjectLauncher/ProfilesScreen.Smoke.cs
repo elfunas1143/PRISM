@@ -6026,6 +6026,9 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             await Until(() => !IsInstanceValid(inspection) || inspection.IsQueuedForDeletion(), "Back puts the record away, then closes the inspection");
             Require(FindChildrenIn<SubViewportContainer>(browser).Any(view => view.HasFocus()), "the Shelf keeps the focus after the inspection (P-R0-04)");
+            // The songs last two seconds: one that ended by itself just before Confirm left the cursor on another, which played instead of pausing.
+            var repeated = _music.Queue.Repeat;
+            _music.SetRepeat(MusicRepeat.One);
             await Tap(JoyButton.DpadUp);
             Require(Title().Text == lights.Title && InfoButton("ShelfPlay").Text == T("Pausa", "Pause"), "up again reaches the turntable with the current album");
             // The record on the turntable, inspected and put back on it, keeps playing where it was.
@@ -6038,6 +6041,7 @@ public partial class ProfilesScreen
             await Frame();
             await Tap((JoyButton)_controls.Confirm);
             Require(!_music.Playing, "Confirm on the turntable pauses");
+            _music.SetRepeat(repeated);
             // Left and right no longer change the song (right goes to the controls, 2026-12-13); up and down move along the
             // list and Confirm plays the one chosen.
             var heard = _music.Track;
