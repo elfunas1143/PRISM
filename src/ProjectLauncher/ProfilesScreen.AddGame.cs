@@ -84,6 +84,7 @@ public partial class ProfilesScreen
             tiles[index].Tile.FocusEntered += () => Choose(kind);
         }
         Choose(start);
+        AddFinish(window, ui, () => (submit, T("Importar", "Import")));
         OpenPrismPage(window, tiles[(int)start].Tile, () =>
         {
             if (!onlyIfChanged || changed)

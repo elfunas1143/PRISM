@@ -44,6 +44,9 @@ public partial class ProfilesScreen
         reviewPart.Pressed += () => Show(false);
         editPart.Pressed += () => Show(true);
         Show(edit, first: true);
+        // Each part has its own button.
+        AddFinish(window, ui, () => actions.GetChildren().OfType<Button>().LastOrDefault(button => button.Name == "BatchApply" || button.Name == "EditBatchApply") is { } apply
+            ? (apply, apply.Name == "BatchApply" ? T("Aplicar", "Apply") : T("Revisar cambios", "Review changes")) : (null, ""));
         OpenPrismPage(window, entry ?? (edit ? editPart : reviewPart), () =>
         {
             if (!onlyIfChanged || changed)

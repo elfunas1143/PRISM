@@ -52,6 +52,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Settings (alternative) | Paddle 1 | F1 |
 | Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
 | Music quick menu (in the Grid, its music panel) | R3 | F5 |
+| Go to the main button where several things are marked (Add, Import…) | Menu (Start) | Ctrl+Enter |
 
 - **Hints:** the bottom-right corner of each interface shows the available controls, with the symbols of your controller (Xbox, PlayStation, Nintendo or generic) and your assignments. You can click them.
 - **No top bar:** since the redesign (R1) the interfaces fill the whole window. The library, search, music, interface options and interface switch are in the **universal menu**.

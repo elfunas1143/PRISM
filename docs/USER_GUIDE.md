@@ -52,6 +52,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Ajustes (alternativo) | Paleta 1 | F1 |
 | Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
 | Menú rápido de música (en la Cuadrícula, su panel de música) | R3 | F5 |
+| Ir al botón principal, donde se marcan varias cosas (Añadir, Importar…) | Menú (Start) | Ctrl+Enter |
 
 - **Indicaciones:** en la esquina inferior derecha de cada interfaz se muestran los controles disponibles, con los símbolos de tu mando (Xbox, PlayStation, Nintendo o genérico) y tus asignaciones. Puedes pulsarlas con el ratón.
 - **Sin barra superior:** desde el rediseño (R1) las interfaces ocupan toda la ventana. La biblioteca, la búsqueda, la música, las opciones de la interfaz y el cambio de interfaz están en el **menú universal**.

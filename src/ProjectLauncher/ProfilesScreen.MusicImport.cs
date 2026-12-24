@@ -369,6 +369,7 @@ public partial class ProfilesScreen
             return (IEnumerable<Control?>)row;
         });
         SetFocusRows(null, [[close], .. rows, [apply]]);
+        AddFinish(window, ui, () => (apply, T("Importar", "Import")));
         OpenFullScreenWindow(window.Dialog, choices.Count > 0 ? choices[0].Kind.First ?? apply : apply);
 
         void Count()

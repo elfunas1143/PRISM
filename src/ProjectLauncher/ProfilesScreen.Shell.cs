@@ -335,7 +335,7 @@ public partial class ProfilesScreen
         bool overGrid = _gridHintsHidden && _gridSurface is { } grid && IsInstanceValid(grid) && grid.IsVisibleInTree() && _windowLayer.Count == 0
             && !(_menu is { Closing: false } open && IsInstanceValid(open.Dialog) && open.Dialog.Visible) && _interfaceBrowser is not null;
         // The music panel of the Grid shows its own keys, and so does a violet window over the interface.
-        _hintBar.Modulate = overGrid || _gridMusicClose is not null || (_windowLayer.Active is { } front && front.HasMeta(PrismBlurMeta)) ? Colors.Transparent : Colors.White;
+        _hintBar.Modulate = overGrid || _gridMusicClose is not null || (_windowLayer.Active is { } front && (front.HasMeta(PrismBlurMeta) || _windowFinish.ContainsKey(front.GetInstanceId()))) ? Colors.Transparent : Colors.White;
         // Under a window opened from the side menu, the panel would cover the hints of that window: they move left
         // of the panel, over the dimmed interface.
         // In a window so small that the panel covers it all there is no room beside it, and the hints are left out
@@ -395,7 +395,7 @@ public partial class ProfilesScreen
             if (_menu is { } menu && menu.Dialog == window)
                 return hints;
             if (_windowHints.TryGetValue(window.GetInstanceId(), out var own))
-                return own();
+                return WithFinish(window, own());
             hints.Add(new(confirm, T("Seleccionar", "Select"), null));
             hints.Add(new(back, T("Cerrar", "Close"), window.Hide));
             return hints;

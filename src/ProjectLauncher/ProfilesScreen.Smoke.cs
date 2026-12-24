@@ -3406,6 +3406,8 @@ public partial class ProfilesScreen
                 "the classification starts on the suggestion for each album");
             Classify(kinds[quest], MusicKind.Game);
             Classify(kinds[lights], MusicKind.Album);
+            includes[1].GrabFocus();
+            await CheckFinish("Apply", "MusicClassifyInclude1");
             await Apply(classify);
             Require(_database.Music.Albums(MusicSection.Soundtracks).Single() is { Title: "Skyward Quest OST", Kind: MusicKind.Game, Cover: not null }
                 && _database.Music.Albums(MusicSection.Albums).Single() is { Title: "Northern Lights", Kind: MusicKind.Album, TrackCount: 3 },
@@ -4121,6 +4123,7 @@ public partial class ProfilesScreen
             var link = Dialog("SoundtrackLinkDialog");
             FindChildrenIn<Button>(link).Single(button => button.Name == $"SoundtrackLibraryAlbum{removed}").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+            await CheckFinish("SoundtrackLinkApply", $"SoundtrackLibraryAlbum{removed}");
             InWindow<Button>(link, "SoundtrackLinkApply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Linked() == 2);
@@ -4949,6 +4952,11 @@ public partial class ProfilesScreen
                 await Tap((JoyButton)_controls.Confirm);
             }
             Require(Enumerable.Range(0, 2).All(index => FindChildrenIn<PrismTick>(Result(index)).Single().On) && Find<Button>("VideoAddChosen").Text.Contains('2'), "one or more videos are chosen");
+            // The menu button goes to Add from anywhere, without pressing it, and Back returns to the result (2026-12-24).
+            await CheckFinish("VideoAddChosen", "VideoResult1");
+            Find<LineEdit>("VideoQuery").GrabFocus();
+            await PressKey(Key.Enter, ctrl: true);
+            Require(Find<Button>("VideoAddChosen").HasFocus() && Results() == 3, "Ctrl+Enter goes to the button from the search field, without searching");
             await Press("VideoAddChosen");
             await Until(() => Items() == 2);
             var videos = _database.Videos.List(game.Id);
@@ -6457,6 +6465,7 @@ public partial class ProfilesScreen
             await ShelfOption("Añadir a una colección…", "Add to a collection…");
             FindChildrenIn<PrismLine>(Dialog("ShelfAddToCollection")).First().GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+            await CheckFinish("Apply", null);
             await Apply(Dialog("ShelfAddToCollection"));
             Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "Favoritas").Games.Single().Title == game,
                 "a game is added to the manual collection from its platform shelf");
@@ -6770,6 +6779,7 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadDown);
             Require(pendingRows[1].HasFocus(), "controller selects a second pending game");
             await Tap((JoyButton)_controls.Confirm);
+            await CheckFinish("BatchApply", null);
             Require(Ticked(pendingRows[0]) && Ticked(pendingRows[1]) && !Ticked(pendingRows[2]), "Confirm on a game marks its match");
             Require(games.All(game => _database.Metadata.GetDetails(game.GameId).ReleaseYear == ""), "marking each game leaves the library intact");
             await FocusAndConfirm("Aplicar a 2 juegos", "Apply to 2 games");
@@ -6840,6 +6850,7 @@ public partial class ProfilesScreen
             Require(apply.Disabled, "a game can be left out of the import");
             await Tap((JoyButton)_controls.Confirm);
             Require(!apply.Disabled, "and marked again");
+            await CheckFinish("ImportSubmit", null);
             Require(_library.ListPage("Steam fixture game").Entries.Count == 0, "the Steam preview is read-only");
             var auto = FindChildrenIn<PrismToggle>(SmokeScreen).Single(node => node.Name == "StoreAutoRefresh");
             Require(!auto.ButtonPressed, "automatic refresh is opt-in");
@@ -7947,6 +7958,22 @@ public partial class ProfilesScreen
             Input.FlushBufferedEvents();
             await Frame();
             await Frame();
+        }
+
+        // The menu button goes to the main button of the window on show and Back to the item left; the window stays open.
+        async Task CheckFinish(string button, string? item)
+        {
+            var window = _windowLayer.Active!;
+            var from = window.GuiGetFocusOwner();
+            RefreshInputHints();
+            Require(from is not null && (item is null || from.Name == item) && HintText.Contains(T("Ir a ", "Go to "), StringComparison.Ordinal),
+                $"the way to {button} is announced ({from?.Name}; {HintText})");
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            Require(window.GuiGetFocusOwner()?.Name == button && _windowLayer.Active == window && !UniversalMenuOpen,
+                $"the menu button goes to {button} without pressing it ({window.GuiGetFocusOwner()?.Name})");
+            Require(HintText.Contains(T("Seguir eligiendo", "Keep choosing"), StringComparison.Ordinal), $"Back is announced as the way to go on choosing ({HintText})");
+            await Tap((JoyButton)_controls.Back);
+            Require(_windowLayer.Active == window && window.GuiGetFocusOwner() == from, $"Back returns to the item left ({window.GuiGetFocusOwner()?.Name})");
         }
 
         async Task Tap(JoyButton button)

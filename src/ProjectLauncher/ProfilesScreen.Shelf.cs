@@ -3261,6 +3261,7 @@ public partial class ProfilesScreen
                 added();
         };
         SetFocusRows(null, [[close], .. rows.Select(row => new Control?[] { row }), [create, save]]);
+        AddFinish(window, ui, () => (save, T("Guardar", "Save")));
         OpenFullScreenWindow(window.Dialog, rows.Count > 0 ? rows[0] : create);
     }
 

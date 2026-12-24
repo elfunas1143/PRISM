@@ -139,6 +139,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Añadir vídeos con mando
 
 - En «Añadir vídeos», arriba y abajo pasan por todas las filas de tipos, izquierda y derecha vuelven a la opción y al resultado donde estabas, y el botón Añadir ya no recibe la selección mientras está apagado.
+- Donde se marcan varias cosas (vídeos, juegos de Steam y Epic, música, bandas sonoras, metadatos en lote y colecciones), el botón Menú del mando, o Ctrl+Enter, lleva a Añadir, Importar o el botón que corresponda sin pulsarlo. Atrás vuelve a lo que estabas eligiendo.
 
 ## 1.1.0 — 2026-12-18
 

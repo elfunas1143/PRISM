@@ -436,6 +436,7 @@ public partial class ProfilesScreen
             window.Dialog.Hide();
             done(chosen.First(), chosen.Count == 1 ? T("Se asoció 1 álbum.", "1 album was associated.") : T($"Se asociaron {chosen.Count} álbumes.", $"{chosen.Count} albums were associated."));
         };
+        AddFinish(window, ui, () => (apply, T("Asociar", "Associate")));
         OpenFullScreenWindow(window.Dialog, available.Length > 0 ? query : close);
 
         void Update()
@@ -740,6 +741,7 @@ public partial class ProfilesScreen
         foot.AddChild(preview);
         var import = ui.Button("SoundtrackImport", T("Importar", "Import"), "import", PrismButton.Main);
         foot.AddChild(import);
+        AddFinish(window, ui, () => (import, T("Importar", "Import")));
 
         var candidates = new List<SoundtrackCandidate>();
         var rows = new List<(PrismCard Row, PrismPicture Cover, Label About, PrismTick Tick)>();

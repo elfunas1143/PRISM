@@ -98,6 +98,8 @@ public partial class ProfilesScreen
                 .OfType<OptionButton>().Any(option => option.GetPopup().Visible))
             {
                 dialog.SetInputAsHandled();
+                if (LeaveFinish(dialog))
+                    return;
                 // A window can take Back for itself first (the resource manager leaves its preview).
                 if (_windowBack.TryGetValue(dialog.GetInstanceId(), out var back) && back())
                     return;

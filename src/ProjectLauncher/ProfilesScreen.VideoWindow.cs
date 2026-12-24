@@ -95,6 +95,8 @@ public partial class ProfilesScreen
         PrismWindowHints(window.Dialog, hints, (confirm, back) =>
             [new(confirm, state.View == VideoView.Watch ? T("Reproducir", "Play") : T("Confirmar", "Confirm"), null), new(back, state.View == state.Root ? T("Cerrar", "Close") : T("Volver", "Back"), Back)]);
 
+        AddFinish(window, ui, () => (state.View == VideoView.Add ? body.FindChild("VideoAddChosen", true, false) as Button : null, T("Añadir", "Add")));
+
         // The player takes the place of the window, which comes back as it was.
         bool playing = false;
         _windowBack[window.Dialog.GetInstanceId()] = () =>
