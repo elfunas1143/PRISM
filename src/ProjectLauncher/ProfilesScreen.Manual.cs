@@ -6,6 +6,8 @@ public partial class ProfilesScreen
 {
     private const int ManualPageLimit = 2048;
 
+    private enum ManualView { Read, Pages, Magnify }
+
     /// <summary>How long each half of a page turn takes, in seconds (R4).</summary>
     private const double ManualTurnHalf = 0.17;
 
@@ -13,7 +15,8 @@ public partial class ProfilesScreen
         _database.Resources.List(game.Id).Any(resource => resource.Kind == ResourceKind.Manual && resource.Present);
 
     /// <summary>
-    /// Pages through the game's manual. Left and right, the bumpers or Page Up and Page Down turn pages. In a wide
+    /// Pages through the game's manual (look «Atril» of the canvas approved 2026-12-23): the pages fill the screen between
+    /// two arrows, with a bar that shows how far it goes, a view of all the pages and another one that magnifies. Left and right, the bumpers or Page Up and Page Down turn pages. In a wide
     /// window the manual opens as a booklet (R4): the cover alone on the right, then facing pages (2–3, 4–5…), and the
     /// page turns over the spine; in a narrow window one page is shown at a time.
     /// </summary>
@@ -30,19 +33,71 @@ public partial class ProfilesScreen
             manual = null;
         }
         bool reduceMotion = _display.ReduceMotion;
-        var (dialog, body, close, cancel) = CreatePreferencesDialog("ManualReader", T($"Manual de {game.Title}", $"{game.Title} manual"), opener);
-        close.Text = T("Cerrar", "Close");
-        cancel.Hide();
-        close.Pressed += dialog.Hide;
-        // The window fits its content, so the pages ask for most of the screen's height.
+        var (window, ui, board) = CreatePrismWindow("ManualReader", T($"Manual de {game.Title}", $"{game.Title} manual"), opener);
+        var dialog = window.Dialog;
         var host = GetWindow();
-        var canvas = new Control
+        var view = ManualView.Read;
+        // The faces of the prism behind the arrows.
+        Control[] wings = [.. new[] { false, true }.Select(right =>
         {
-            Name = "ManualCanvas", ClipContents = true, SizeFlagsVertical = SizeFlags.ExpandFill,
-            CustomMinimumSize = new Vector2(0, Math.Clamp(host.Size.Y * 0.68f, 120, 760))
-        };
-        body.SizeFlagsVertical = SizeFlags.ExpandFill;
-        body.AddChild(canvas);
+            var face = new PrismFacets(ui, 250, 886).Face(ui.Contrast ? ui.Card : new Color("#1E1838"), right ? [250, 0, 0, 144, 0, 886, 250, 886] : [0, 0, 250, 144, 250, 886, 0, 886]);
+            board.AddChild(face);
+            face.SetAnchorsPreset(right ? LayoutPreset.TopRight : LayoutPreset.TopLeft);
+            (face.OffsetLeft, face.OffsetRight, face.OffsetTop, face.OffsetBottom) = (right ? -ui.Px(250) : 0, right ? 0 : ui.Px(250), ui.Px(90), ui.Px(976));
+            return (Control)face;
+        })];
+        var column = ui.Column(14, "ManualColumn");
+        var frame = ui.Inset(column, 48, 22, 48, 24);
+        board.AddChild(frame);
+        frame.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+
+        // ---- Header ----
+        var header = ui.Row(16);
+        column.AddChild(header);
+        header.AddChild(GamePicture(ui, game.Id, 40, 59, 8, 128));
+        var names = ui.Column();
+        names.Alignment = BoxContainer.AlignmentMode.Center;
+        SetWide(names);
+        header.AddChild(names);
+        names.AddChild(ui.Label(T("Manual", "Manual"), 28, 700, line: 36));
+        names.AddChild(ui.Label(game.Title, 18, 400, ui.Soft, 24, cut: true));
+        var tools = ui.Row(12);
+        header.AddChild(tools);
+        Button Tool(string name, string text, string icon, float size, float iconSize, float pad)
+        {
+            var button = ui.Button(name, text, icon, height: 54, size: size, iconSize: iconSize, padLeft: pad, padRight: pad);
+            tools.AddChild(button);
+            return button;
+        }
+        var allPages = Tool("ManualPages", T("Todas las páginas", "All pages"), "prism-pages", 19, 22, 20);
+        var magnify = Tool("ManualZoom", T("Ampliar", "Magnify"), "prism-zoom", 19, 22, 20);
+        var close = Tool("ManualClose", "", "prism-close", 20, 24, 0);
+        close.CustomMinimumSize = new Vector2(ui.Ph(54), ui.Ph(54));
+        close.TooltipText = close.AccessibilityName = T("Cerrar", "Close");
+        var resume = Tool("ManualResume", T("Seguir leyendo", "Keep reading"), "prism-back", 20, 24, 24);
+
+        // ---- The pages, between the arrows ----
+        var middle = ui.Row(24);
+        middle.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(middle);
+        PrismCard Arrow(string name, string text, string icon)
+        {
+            var arrow = new PrismCard(name) { CustomMinimumSize = ui.V(72, 83), SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = text, TooltipText = text };
+            ui.Paint(arrow, Colors.Transparent, null, ui.Text, 18, 0, 0, 0);
+            var hex = new PrismHex(ui, 72, 83) { Whole = true, Fill = ui.Badge, Icon = icon, IconSize = 30, IconColor = ui.Text };
+            arrow.AddChild(hex);
+            hex.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            return arrow;
+        }
+        var previous = Arrow("ManualPrevious", T("Página anterior", "Previous page"), "prism-back");
+        var next = Arrow("ManualNext", T("Página siguiente", "Next page"), "prism-next");
+        middle.AddChild(previous);
+        var canvas = new Panel { Name = "ManualCanvas", ClipContents = true, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
+        canvas.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        var canvasRoom = ui.Inset(canvas, 0, 5, 0, 5);
+        SetWide(canvasRoom);
+        middle.AddChild(canvasRoom);
+        middle.AddChild(next);
         TextureRect Sheet(string name) => new()
         {
             Name = name, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale,
@@ -70,19 +125,51 @@ public partial class ProfilesScreen
             }
         };
         canvas.AddChild(spine);
-        var number = new Label { Name = "ManualPageNumber", HorizontalAlignment = HorizontalAlignment.Center, AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(number);
-        var turn = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        body.AddChild(turn);
-        var previous = new Button { Name = "ManualPrevious", Text = T("Página anterior", "Previous page") };
-        var next = new Button { Name = "ManualNext", Text = T("Página siguiente", "Next page") };
-        turn.AddChild(previous);
-        turn.AddChild(next);
-        var fullscreen = new Button { Name = "ManualFullscreen", Text = T("Pantalla completa", "Full screen") };
-        turn.AddChild(fullscreen);
+        // ---- All the pages ----
+        var sheets = ui.Scroll("ManualSheets", bar: false);
+        var sheetsRoom = ScrollRoom(ui, sheets);
+        column.AddChild(sheetsRoom);
+        var sheetsCenter = new CenterContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        sheets.AddChild(sheetsCenter);
+        var sheetGrid = new GridContainer { Columns = 5, MouseFilter = MouseFilterEnum.Ignore };
+        sheetGrid.AddThemeConstantOverride("h_separation", ui.Pi(18));
+        sheetGrid.AddThemeConstantOverride("v_separation", ui.Pi(18));
+        sheetsCenter.AddChild(ui.Inset(sheetGrid, 6, 6, 6, 6));
+
+        // ---- Footers: where it is, or how much it is magnified ----
+        var footer = ui.Row(28);
+        column.AddChild(footer);
+        var number = ui.Label("", 20, 700, name: "ManualPageNumber");
+        number.CustomMinimumSize = new Vector2(ui.Px(250) * ui.TextScale, 0);
+        footer.AddChild(number);
+        var progress = new PrismProgress(ui) { Name = "ManualProgress" };
+        SetWide(progress);
+        footer.AddChild(progress);
+        var zoomBox = ui.Panel(ui.PanelMid, 16, 2, ui.EdgeStrong, 10, 0);
+        zoomBox.CustomMinimumSize = new Vector2(0, ui.Ph(60));
+        footer.AddChild(zoomBox);
+        var zoomRow = ui.Row(8);
+        zoomBox.AddChild(zoomRow);
+        Button ZoomStep(string name, string text, string icon)
+        {
+            var button = new Button { Name = name, Icon = UniversalIcons.Get(icon, ui.Pi(22)), IconAlignment = HorizontalAlignment.Center, CustomMinimumSize = ui.V(46, 46),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = text, TooltipText = text, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
+            ui.Paint(button, Colors.Transparent, null, ui.Main, 10, 0, 0, 0);
+            return button;
+        }
+        var zoomOut = ZoomStep("ManualZoomOut", T("Alejar", "Zoom out"), "prism-minus");
+        var zoomIn = ZoomStep("ManualZoomIn", T("Acercar", "Zoom in"), "prism-plus");
+        zoomRow.AddChild(zoomOut);
+        var zoomText = ui.Label("", 20, 700, align: HorizontalAlignment.Center, name: "ManualZoomText");
+        zoomText.CustomMinimumSize = new Vector2(ui.Px(76) * ui.TextScale, 0);
+        zoomRow.AddChild(zoomText);
+        zoomRow.AddChild(zoomIn);
+        var zoomTip = ui.Label(T("Mueve la página con las flechas o el stick.", "Move the page with the arrows or the stick."), 19, 400, ui.Dim, cut: true);
+        footer.AddChild(zoomTip);
+        var hints = PrismHintRow(ui, "ManualHints");
+        footer.AddChild(hints);
         var previousMode = host.Mode;
         bool expanded = false;
-        Rect2I previousBounds = default;
         float zoom = 1;
         Vector2 offset = Vector2.Zero;
         int current = 0;
@@ -93,6 +180,11 @@ public partial class ProfilesScreen
         int goal = 0;
         bool goalBooklet = false, goalAnimated = false, showing = true, rendering = false, closed = false;
         var cache = new Dictionary<int, Texture2D?>();
+        // The small pictures of all the pages are made after the ones being read.
+        var small = new Dictionary<int, Texture2D?>();
+        var slots = new Dictionary<int, (TextureRect Picture, Label Number)>();
+        var sheetCards = new List<(PrismCard Card, int Start)>();
+        bool sheetsBooklet = false;
         var recent = new List<int>();
         Tween? turning = null;
         var leaves = new List<Control>();
@@ -104,9 +196,25 @@ public partial class ProfilesScreen
             else
                 LayoutPage();
         };
-        fullscreen.Pressed += ToggleFullscreen;
         previous.Pressed += () => Show(Step(-1));
         next.Pressed += () => Show(Step(1));
+        progress.Chosen += index => Show(StartOf(index));
+        progress.Describe = index => PageName(StartOf(index));
+        allPages.Pressed += () => Go(ManualView.Pages);
+        magnify.Pressed += () => SetZoom(1.95f);
+        zoomIn.Pressed += () => SetZoom(zoom * 1.25f);
+        zoomOut.Pressed += () => SetZoom(zoom / 1.25f);
+        resume.Pressed += () => Go(ManualView.Read);
+        close.Pressed += dialog.Hide;
+        previous.FocusEntered += RefreshInputHints;
+        next.FocusEntered += RefreshInputHints;
+        _windowBack[dialog.GetInstanceId()] = () =>
+        {
+            if (view == ManualView.Read)
+                return false;
+            Go(ManualView.Read);
+            return true;
+        };
         dialog.WindowInput += HandleInput;
         dialog.VisibilityChanged += () =>
         {
@@ -126,18 +234,165 @@ public partial class ProfilesScreen
             Show(_database.Resources.GetManualPage(profileId, game.Id), animate: false);
         else
         {
-            previous.Hide();
-            next.Hide();
-            fullscreen.Hide();
-            number.Text = T("No se pudo abrir el manual. Revisa el archivo en Recursos.", "The manual could not be opened. Check the file in Resources.");
+            foreach (var control in new Control[] { previous, next, allPages, magnify, progress })
+                control.Hide();
+            var problem = ui.Label(T("No se pudo abrir el manual. Revisa el archivo en Recursos.", "The manual could not be opened. Check the file in Resources."), 22, 400, ui.Dim, 32,
+                wrap: true, align: HorizontalAlignment.Center);
+            canvas.AddChild(problem);
+            problem.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            problem.VerticalAlignment = VerticalAlignment.Center;
         }
-        SetFocusCycle(new Control[] { previous, next, fullscreen, close }.Where(control => control.Visible).ToArray());
-        if (count > 1)
+        LinkFocus(new Control[] { allPages, magnify, close }.Where(control => control.Visible).ToArray(), vertical: false);
+        LinkFocus([previous, next], vertical: false);
+        foreach (var control in new Control[] { allPages, magnify, close })
+            control.FocusNeighborBottom = control.GetPathTo(count > 0 ? next : close);
+        foreach (var control in new Control[] { previous, next })
         {
-            previous.FocusNeighborRight = previous.GetPathTo(next);
-            next.FocusNeighborLeft = next.GetPathTo(previous);
+            control.FocusNeighborTop = control.GetPathTo(allPages);
+            control.FocusNeighborBottom = control.GetPathTo(control);
         }
-        OpenPreferencesDialog(dialog, new Vector2I(1400, 980), count > 1 ? (next.Disabled ? previous : next) : close);
+        PrismWindowHints(dialog, hints, (confirm, back) => view == ManualView.Magnify
+            ? [new(_lastInput == InputKind.Controller ? "LT|RT" : "+|−", T("Ampliar", "Magnify"), null), new(back, T("Seguir leyendo", "Keep reading"), () => Go(ManualView.Read))]
+            : [new(confirm, previous.HasFocus() ? T("Anterior", "Previous") : T("Siguiente", "Next"), null), new(back, T("Volver", "Back"), dialog.Hide),
+                new(_lastInput == InputKind.Controller ? PairKeys("", "") : "← →", T("Pasar página", "Turn the page"), null)]);
+        Arrange();
+        OpenFullScreenWindow(dialog, count > 1 ? (next.Disabled ? previous : next) : close);
+
+        // Shows the parts of the view chosen.
+        void Arrange()
+        {
+            bool read = view == ManualView.Read, magnified = view == ManualView.Magnify, some = count > 0;
+            foreach (var wing in wings)
+                wing.Visible = read;
+            allPages.Visible = magnify.Visible = previous.Visible = next.Visible = number.Visible = progress.Visible = read && some;
+            allPages.Visible = read && count > 1;
+            previous.Visible = next.Visible = read && count > 1;
+            close.Visible = read;
+            resume.Visible = !read;
+            middle.Visible = view != ManualView.Pages;
+            sheetsRoom.Visible = view == ManualView.Pages;
+            footer.Visible = view != ManualView.Pages;
+            foreach (string margin in new[] { "margin_top", "margin_bottom" })
+                canvasRoom.AddThemeConstantOverride(margin, ui.Pi(magnified ? 5 : 18));
+            zoomBox.Visible = zoomTip.Visible = magnified;
+            // The magnified page fills the room, with rounded corners.
+            canvas.ClipChildren = magnified ? CanvasItem.ClipChildrenMode.AndDraw : CanvasItem.ClipChildrenMode.Disabled;
+            canvas.AddThemeStyleboxOverride("panel", magnified ? ui.Box(ui.Back, 14) : new StyleBoxEmpty());
+            RefreshInputHints();
+        }
+
+        void Go(ManualView to)
+        {
+            if (view == to || (to == ManualView.Pages && count < 2))
+                return;
+            view = to;
+            if (to != ManualView.Magnify)
+            {
+                zoom = 1;
+                offset = Vector2.Zero;
+            }
+            if (to == ManualView.Pages)
+                BuildSheets();
+            Arrange();
+            if (to == ManualView.Read)
+                (count > 1 ? next.Disabled ? previous : (Control)next : close).GrabFocus();
+            else if (to == ManualView.Magnify)
+                resume.GrabFocus();
+            else
+                sheetCards.FirstOrDefault(card => card.Start == goal).Card?.GrabFocus();
+            Callable.From(LayoutPage).CallDeferred();
+            Render();
+        }
+
+        void SetZoom(float value)
+        {
+            zoom = Mathf.Clamp(value, 1, 4);
+            if (zoom < 1.01f)
+                zoom = 1;
+            Go(zoom > 1 ? ManualView.Magnify : ManualView.Read);
+            zoomText.Text = $"{zoom * 100:0} %";
+            FinishTurn();
+            LayoutPage();
+        }
+
+        int Pairs() => !goalBooklet ? count : 1 + count / 2;
+        int StartOf(int pair) => !goalBooklet || pair <= 0 ? Math.Max(0, pair) : pair * 2 - 1;
+        int PairOf(int start) => !goalBooklet ? start : (start + 1) / 2;
+        string PageName(int start) => goalBooklet && start == 0 ? T("Portada", "Cover") : FacingIndex(start) is >= 0 and var other
+            ? T($"Páginas {start + 1}–{other + 1}", $"Pages {start + 1}–{other + 1}") : T($"Página {start + 1}", $"Page {start + 1}");
+
+        // All the pages, as the reader shows them: the cover alone and then in pairs.
+        void BuildSheets()
+        {
+            if (sheetCards.Count == 0 || sheetsBooklet != goalBooklet)
+            {
+                sheetsBooklet = goalBooklet;
+                EmptyBox(sheetGrid);
+                sheetCards.Clear();
+                slots.Clear();
+                for (int pair = 0; pair < Pairs(); pair++)
+                {
+                    int start = StartOf(pair);
+                    var card = new PrismCard($"ManualSheet{pair}") { AccessibilityName = PageName(start) };
+                    card.Pad(ui, 8, 8, 8, 8);
+                    var stack = ui.Column(6);
+                    card.Content.AddChild(stack);
+                    var place = new Control { CustomMinimumSize = ui.V(270, 213), ClipContents = true, MouseFilter = MouseFilterEnum.Ignore };
+                    stack.AddChild(place);
+                    if (goalBooklet)
+                    {
+                        if (start > 0)
+                            Slot(place, start, 0);
+                        if (start == 0 || FacingIndex(start) >= 0)
+                            Slot(place, start == 0 ? 0 : start + 1, 135);
+                    }
+                    else
+                        Slot(place, start, 67.5f);
+                    stack.AddChild(ui.Label(PageName(start), 16, 500, ui.Dim, 22, align: HorizontalAlignment.Center, name: "SheetName"));
+                    card.Pressed += () =>
+                    {
+                        Show(start, animate: false);
+                        Go(ManualView.Read);
+                    };
+                    sheetGrid.AddChild(card);
+                    sheetCards.Add((card, start));
+                }
+                SetFocusRows(null, [[resume], .. sheetCards.Select(item => (Control)item.Card).Chunk(5)]);
+            }
+            foreach (var (card, start) in sheetCards)
+            {
+                bool on = start == goal;
+                ui.Paint(card, on ? ui.Badge : Colors.Transparent, on ? ui.Main : Colors.Transparent, ui.Text, 14, 2, 0, 0);
+                var name = (Label)card.FindChild("SheetName", true, false);
+                ui.Style(name, 16, on ? 700 : 500, 22);
+                name.AddThemeColorOverride("font_color", on ? ui.Text : ui.Dim);
+            }
+        }
+
+        void Slot(Control place, int index, float x)
+        {
+            var paper = ui.Panel(new Color("#E9E2F7"), 4);
+            ui.At(place, paper, x, 0, 135, 213);
+            var label = ui.Label((index + 1).ToString(), 18, 700, new Color("#5B43A6"), align: HorizontalAlignment.Center);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            paper.AddChild(label);
+            var picture = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore };
+            ui.At(place, picture, x, 0, 135, 213);
+            slots[index] = (picture, label);
+            if (small.TryGetValue(index, out var known))
+                FillSlot(index, known);
+        }
+
+        void FillSlot(int index, Texture2D? texture)
+        {
+            if (!slots.TryGetValue(index, out var slot) || !IsInstanceValid(slot.Picture) || texture is null)
+                return;
+            // A page of nearly the shape of its place fills it; another one is shown whole.
+            float shape = texture.GetSize().X / texture.GetSize().Y / (135f / 213);
+            slot.Picture.StretchMode = shape is > 0.8f and < 1.25f ? TextureRect.StretchModeEnum.Scale : TextureRect.StretchModeEnum.KeepAspectCentered;
+            slot.Picture.Texture = texture;
+            slot.Number.Visible = false;
+        }
 
         // Facing pages need a landscape canvas; a portrait or tiny one shows one page at a time.
         bool Booklet() => count > 1 && (canvas.Size.Y > 0 ? canvas.Size.X >= canvas.Size.Y * 1.1f : host.Size.X >= host.Size.Y);
@@ -213,29 +468,18 @@ public partial class ProfilesScreen
             spine.Position = new Vector2(x - spine.Size.X / 2, mine.Position.Y);
         }
 
+        // F11: the program takes the whole screen while the manual is open.
         void ToggleFullscreen()
         {
             expanded = !expanded;
             if (expanded)
-            {
                 previousMode = host.Mode;
-                previousBounds = new Rect2I(dialog.Position, dialog.Size);
-                host.Mode = Window.ModeEnum.Fullscreen;
-                dialog.Position = Vector2I.Zero;
-                dialog.Size = host.Size;
-            }
-            else
-            {
-                host.Mode = previousMode;
-                dialog.Size = previousBounds.Size;
-                dialog.Position = previousBounds.Position;
-            }
-            fullscreen.Text = expanded ? T("Salir de pantalla completa", "Exit full screen") : T("Pantalla completa", "Full screen");
+            host.Mode = expanded ? Window.ModeEnum.Fullscreen : previousMode;
         }
 
         void HandleInput(InputEvent input)
         {
-            if (count == 0) return;
+            if (count == 0 || (view == ManualView.Pages && input is not InputEventKey { Pressed: true, Keycode: Key.F11 })) return;
             switch (input)
             {
                 case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder }:
@@ -244,18 +488,22 @@ public partial class ProfilesScreen
                 case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder }:
                 case InputEventKey { Pressed: true, Keycode: Key.Pageup }:
                     Show(Step(-1)); break;
-                case InputEventKey { Pressed: true, Keycode: Key.Right or Key.Left } arrow when zoom == 1:
-                    Show(Step(arrow.Keycode == Key.Right ? 1 : -1)); break;
+                // Left and right turn the page while the arrows of the screen have the focus.
+                case not null when view == ManualView.Read && (previous.HasFocus() || next.HasFocus()) && (input.IsActionPressed("ui_left") || input.IsActionPressed("ui_right")):
+                    bool forward = input.IsActionPressed("ui_right");
+                    if (!(forward ? next : previous).Disabled)
+                        (forward ? next : previous).GrabFocus();
+                    Show(Step(forward ? 1 : -1)); break;
                 case InputEventKey { Pressed: true, Keycode: Key.F11 }:
                     ToggleFullscreen(); break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp }:
                 case InputEventJoypadMotion { Axis: JoyAxis.TriggerRight, AxisValue: > 0.5f }:
                 case InputEventKey { Pressed: true, Keycode: Key.Plus or Key.Equal or Key.KpAdd }:
-                    zoom = Math.Min(4, zoom * 1.25f); break;
+                    SetZoom(zoom * 1.25f); break;
                 case InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelDown }:
                 case InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft, AxisValue: > 0.5f }:
                 case InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract }:
-                    zoom = Math.Max(1, zoom / 1.25f); break;
+                    SetZoom(zoom / 1.25f); break;
                 case InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag when zoom > 1:
                     offset += drag.Relative; break;
                 default:
@@ -287,21 +535,34 @@ public partial class ProfilesScreen
             return -1;
         }
 
+        // While all the pages are in view, their small pictures, from the one being read onwards.
+        int NextSmall()
+        {
+            if (view != ManualView.Pages)
+                return -1;
+            for (int step = 0; step < count; step++)
+                if ((Math.Max(0, goal - 5) + step) % count is var index && !small.ContainsKey(index))
+                    return index;
+            return -1;
+        }
+
         void Render()
         {
-            if (rendering || closed || manual is null || NextToRender() is not (>= 0 and var index))
+            if (rendering || closed || manual is null || (NextToRender() is var wanted && wanted < 0 && NextSmall() < 0))
                 return;
+            int index = wanted >= 0 ? wanted : NextSmall();
+            bool reading = wanted >= 0;
             rendering = true;
             _ = Task.Run(() =>
             {
                 Image? image = null;
-                try { image = ReadManualImage(manual, index); }
+                try { image = ReadManualImage(manual, index, reading ? ManualPageLimit : 320); }
                 catch (Exception error) { GD.Print($"Manual page unavailable ({error.GetType().Name})."); }
-                Callable.From(() => Rendered(index, image)).CallDeferred();
+                Callable.From(() => Rendered(index, image, reading)).CallDeferred();
             });
         }
 
-        void Rendered(int index, Image? image)
+        void Rendered(int index, Image? image, bool reading)
         {
             rendering = false;
             using (image)
@@ -311,7 +572,15 @@ public partial class ProfilesScreen
                     manual?.Dispose();
                     return;
                 }
-                cache[index] = image is null ? null : ImageTexture.CreateFromImage(image);
+                var texture = image is null ? null : ImageTexture.CreateFromImage(image);
+                if (!reading)
+                {
+                    small[index] = texture;
+                    FillSlot(index, texture);
+                    Render();
+                    return;
+                }
+                cache[index] = texture;
             }
             // Rendered pages are kept for the last few pairs, so turning back and forth does not render again.
             recent.Add(index);
@@ -345,14 +614,14 @@ public partial class ProfilesScreen
 
         void Describe()
         {
-            int other = FacingIndex(goal);
-            string pages = other >= 0
-                ? T($"Páginas {goal + 1}–{other + 1} de {count}", $"Pages {goal + 1}–{other + 1} of {count}")
-                : T($"Página {goal + 1} de {count}", $"Page {goal + 1} of {count}");
+            string pages = goalBooklet && goal == 0 ? PageName(0) : T($"{PageName(goal)} de {count}", $"{PageName(goal)} of {count}");
             bool broken = cache.TryGetValue(goal, out var known) && known is null;
-            number.Text = (broken ? T("Esta página no se puede mostrar. ", "This page cannot be shown. ") : "") + pages;
+            number.Text = (broken ? T("No se puede mostrar. ", "It cannot be shown. ") : "") + pages;
+            progress.Set(Pairs(), PairOf(goal));
             previous.Disabled = goal == 0;
             next.Disabled = Step(1) >= count;
+            foreach (var arrow in new[] { previous, next })
+                arrow.Modulate = new Color(1, 1, 1, arrow.Disabled ? 0.35f : 1);
         }
 
         void Display()
@@ -458,13 +727,13 @@ public partial class ProfilesScreen
     }
 
     /// <summary>A manual page at reading size. Slow (a PDF page takes over 100 ms): never on the main thread.</summary>
-    private static Image? ReadManualImage(GameManual manual, int index)
+    private static Image? ReadManualImage(GameManual manual, int index, int limit = ManualPageLimit)
     {
         if (manual.ReadPage(index) is not { } stored || DecodePresentationImage(stored) is not { } image)
             return null;
         int longest = Math.Max(image.GetWidth(), image.GetHeight());
-        if (longest > ManualPageLimit)
-            image.Resize(Math.Max(1, image.GetWidth() * ManualPageLimit / longest), Math.Max(1, image.GetHeight() * ManualPageLimit / longest),
+        if (longest > limit)
+            image.Resize(Math.Max(1, image.GetWidth() * limit / longest), Math.Max(1, image.GetHeight() * limit / longest),
                 Image.Interpolation.Bilinear);
         return image;
     }

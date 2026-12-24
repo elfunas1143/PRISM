@@ -1787,7 +1787,7 @@ public partial class ProfilesScreen
         {
             if (preview || samples || inRecords || mode != ShelfMode.Browse || Selected() is not { } slot)
                 return;
-            ShowVideoPicker(profile!, slot.Game, opener, WatchVideo, () => ShowGameVideos(profile!, slot.Game, ReturnToSelection()));
+            ShowVideoPicker(profile!, slot.Game, opener, WatchVideo, ReturnToSelection());
         }
 
         void WatchVideo(GameVideo video)
@@ -2088,7 +2088,7 @@ public partial class ProfilesScreen
             foreach (var (video, game) in trailers)
             {
                 int index = trailerList.AddItem(video.Title, VideoThumbnail(video.Thumbnail) ?? placeholder);
-                trailerList.SetItemTooltip(index, $"{game.Title} · {VideoLine(video)}");
+                trailerList.SetItemTooltip(index, $"{game.Title} · {video.Title} · {VideoKindName(video.Kind)} · {VideoWhere(video)}");
             }
             trailerCursor = Math.Clamp(trailerCursor, 0, trailers.Count);
         }

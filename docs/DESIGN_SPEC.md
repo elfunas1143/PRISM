@@ -53,6 +53,20 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 - Ventanas generales por interfaz (2026-12-20): el buscador, las opciones del juego y el menú lateral toman el aspecto de la interfaz activa. Hecho para la Cuadrícula (claro, tarjetas blancas, iconos de color, contorno luminoso). El menú lateral lo tiene también en el Librero y la XMB (2026-12-23), con la misma estructura y órdenes: **Librero**, panel flotante de nogal con doble marco de latón, serifa, títulos de grupo como las placas de latón de los estantes, opciones con lomo de latón, iconos e indicadores ámbar, selección ámbar e Interfaz y Herramientas en dos columnas; **XMB**, banda oscura a todo lo alto del borde derecho, tipografía de la XMB, sin tarjetas (líneas finas), iconos e indicadores blancos y selección como una luz blanca que se desvanece hacia la derecha. Con alto contraste se usa el aspecto universal en las tres. El buscador y las opciones del juego conservan por ahora el aspecto universal en el Librero y la XMB, igual que las ventanas que abre el menú.
 - Explorador de archivos propio con mando para respaldos, biblioteca y avatar; Atrás sube un nivel; no se usan los selectores de Godot (D-R18-01).
 
+## Aspecto Prisma de las pantallas universales (instrucción del usuario, 2026-12-23)
+
+Lienzo aprobado: https://claude.ai/artifact/LMsno9f7moTxfjLmM1SeHV. El programa sigue las maquetas elegidas **de manera exacta**. Donde contradiga lo escrito en otros apartados sobre el aspecto de estas pantallas, manda este.
+
+- Colores del logotipo del inicio: fondo casi negro violáceo, texto lavanda, acción principal en lavanda, facetas y hexágonos del prisma. Con alto contraste, negro, blanco y amarillo.
+- **Selección de perfil: Prisma.** El elegido, en el centro; izquierda y derecha cambian.
+- **Asistente:** Nuevo perfil, *Ficha*; Avatares de personajes, *Índice* (lista de categorías y panal); Elige tus interfaces, *Escaparate* (pensado para que haya más interfaces); Apariencia y contenido, *Secciones* sin ventanas (Metadatos solo en la configuración inicial y al editar); Todo listo, *Resumen*, con cada elección como atajo a su paso.
+- **Ajustes: Lateral. Descargas: Bandeja** (filtros por estado).
+- **Biblioteca de juegos: Cartel**, con sus submenús en ventanas. Al añadir una ROM o una carpeta de ROM se elige el emulador: un perfil disponible o uno nuevo configurado ahí mismo.
+- **Vídeos: Visor simple.** La ventana solo elige cuál reproducir; todo lo demás está en «Gestionar vídeos».
+- **Bandas sonoras de un juego: Álbum**, con sus submenús en ventanas.
+- **Manual: Atril.** Pasar página a los lados, «Todas las páginas» y «Ampliar».
+- La ficha del juego, el explorador de archivos y las confirmaciones pequeñas no se dibujaron en el lienzo.
+
 ## Configuración (R12)
 
 - Pantalla completa inspirada en PS5: categorías a la izquierda, opciones con valor y descripción breve a la derecha (U). «Usuario y configuración» y F1 la abren (T, D-R12-01). Valores simples se cambian en el sitio (T).

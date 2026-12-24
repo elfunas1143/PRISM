@@ -141,6 +141,25 @@ public static class UniversalIcons
         ["music-list"] = "<g stroke-width=\"2.1\"><path d=\"M4 6.5h16M4 12h16M4 17.5h10\"/></g>",
         ["music-heart"] = "<g stroke-width=\"2.1\"><path d=\"M12 20S3.5 15 3.5 9A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8.5 2c0 6-8.5 11-8.5 11z\"/></g>",
         ["music-repeat-one"] = "<g stroke-width=\"2.1\"><path d=\"M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20\"/><path d=\"M17 3l3 3-3 3\"/><path d=\"M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4\"/><path d=\"M7 21l-3-3 3-3\"/><path d=\"M11.2 10.8l1.3-.9v4.4\"/></g>",
+        // The violet screens of PRISM (canvas approved 2026-12-23): arrows and a tick with a thicker stroke.
+        ["prism-heart"] = "<path d=\"M12 20.6s-7.6-4.6-9.4-9.2C1.3 8 3.5 4.4 7 4.4c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.5 0 5.7 3.6 4.4 7-1.8 4.6-9.4 9.2-9.4 9.2z\"/>",
+        ["prism-pages"] = "<path stroke-width=\"2\" d=\"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z\"/>",
+        ["prism-zoom"] = "<path stroke-width=\"2\" d=\"M10.5 4a6.5 6.5 0 1 1 0 13a6.5 6.5 0 0 1 0 -13zM15.3 15.3L21 21M10.5 7.8v5.4M7.8 10.5h5.4\"/>",
+        ["prism-note"] = "<path stroke-width=\"2.25\" d=\"M6.75 18.75V4.5l11.25-2.25v13.5\"/><circle cx=\"4.125\" cy=\"18.75\" r=\"2.85\" fill=\"#ffffff\" stroke=\"none\"/><circle cx=\"15.375\" cy=\"15.75\" r=\"2.85\" fill=\"#ffffff\" stroke=\"none\"/>",
+        ["prism-close"] = "<path stroke-width=\"2.2\" d=\"M6 6l12 12M18 6L6 18\"/>",
+        ["prism-triangle"] = "<path fill=\"#ffffff\" stroke=\"none\" d=\"M8 5l12 7-12 7z\"/>",
+        ["prism-run"] = "<path d=\"M7 4l13 8-13 8z\"/>",
+        ["prism-grid"] = "<path d=\"M4 3h3a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z M10.5 3h3a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z M17 3h3a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z M4.5 10h15a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1 -1.5 1.5h-15a1.5 1.5 0 0 1 -1.5 -1.5v-8a1.5 1.5 0 0 1 1.5 -1.5z\"/>",
+        ["prism-back"] = "<path stroke-width=\"2.2\" d=\"M15 5l-7 7 7 7\"/>",
+        ["prism-next"] = "<path stroke-width=\"2.2\" d=\"M9 5l7 7-7 7\"/>",
+        ["prism-minus"] = "<path stroke-width=\"2.4\" d=\"M6 12h12\"/>",
+        ["prism-plus"] = "<path stroke-width=\"2.4\" d=\"M12 6v12M6 12h12\"/>",
+        ["prism-tick"] = "<path stroke-width=\"3.4\" d=\"M5 13l5 5 9-11\"/>",
+        ["prism-star"] = "<path d=\"M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z\"/>",
+        ["prism-star-full"] = "<path fill=\"#ffffff\" d=\"M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.500 9.700l5.900-.8z\"/>",
+        ["prism-play"] = "<path fill=\"#ffffff\" stroke=\"none\" d=\"M7 4.5v15l12-7.5z\"/>",
+        ["heart-line"] = "<path d=\"M12 20.6s-7.6-4.6-9.4-9.2C1.3 8 3.5 4.4 7 4.4c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.5 0 5.7 3.6 4.4 7-1.8 4.6-9.4 9.2-9.4 9.2z\"/>",
+        ["prism-exit"] = "<path d=\"M10 4H5v16h5M9 12h11M16 8l4 4-4 4\"/>",
         ["sets"] = "<rect x=\"3\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"13\" y=\"3\" width=\"8\" height=\"8\" rx=\"1.5\"/><rect x=\"3\" y=\"13\" width=\"8\" height=\"8\" rx=\"1.5\"/><circle cx=\"17\" cy=\"17\" r=\"4\"/>"
     };
 

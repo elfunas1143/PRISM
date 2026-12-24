@@ -28,6 +28,7 @@ Todas las órdenes se ejecutan desde la raíz con `powershell -NoProfile -Execut
 | `ConsoleLive.ps1 -Portable <exe>` | Modo consola real (oculta la barra de tareas). |
 | `Benchmark.ps1` | Rendimiento con bibliotecas sintéticas de 500 y 5000 juegos; informe en `build/benchmark-*.json` (referencia en `build/r17-baseline`). |
 | `GridGallery.ps1` / `PhysicalGallery.ps1 -Set <conjunto>` | Capturas con biblioteca aislada en `build/screenshots/<conjunto>`. Requieren el arte de `build/grid-gallery-art` (lo descarga `GridGallery.ps1`). Conjuntos: `ps1`, `formats`, `shelf`, `xmb`, `xmbredesign` (21 capturas del rediseño de la XMB: juegos, opciones, música, reproductor y tráileres), `resources`, `music`, `records`, `xmbmusic`, `tv`, `settings`, `library`, `downloads`, `profiles`, `sounds`, `graphics`, `final`, `pages`, `editpanels`, `menus`. `PlatformLogoAssets.ps1` vuelve a descargar de Wikimedia Commons los logotipos incluidos de las placas (omite los existentes). |
+| `PhysicalGallery.ps1 -Set prisma-<grupo>` | Capturas de las pantallas con el aspecto Prisma. Grupos: los `case` de `ProfilesScreen.PrismGallery.cs` (`videos`, `bandas`, `manual`, `asistente`, `ajustes`…). `PRISM_GALLERY_SIZE` (1680x1050), `PRISM_GALLERY_TEXT` (145) y `PRISM_GALLERY_CONTRAST` (1) cambian la ventana, el texto y el contraste. |
 | `GridGallery.ps1 -BackgroundBlendOnly` | Dos capturas del degradado en la Cuadrícula con presentación, una con imagen personalizada y otra con el fondo del juego. |
 | `GridGallery.ps1 -EditingChangesOnly` | Dos capturas en ventana real, de la vista previa de un widget de imagen y del modo para sacar juegos de una carpeta. |
 | `GridGallery.ps1 -WidgetImagesOnly` | Dos capturas en ventana real, de la vista previa de un JPEG de 1920 píxeles y de un SVG transparente. Genera ambos archivos localmente. |
@@ -85,3 +86,5 @@ Mando físico (Xbox, PlayStation, Nintendo): navegación de las tres interfaces,
 - Las capturas automáticas son pequeñas y sin ventana real; no sustituyen la revisión visual del usuario.
 - Solo hay juegos instalados de Steam y Epic en el equipo de pruebas.
 - `Test.ps1` no tiene `-NoDotnet`: un parámetro desconocido lanza la batería completa.
+
+**Regresión con mando por partes.** `PROJECT_LAUNCHER_SMOKE_PARTS=Videos,Launch` pasa solo esos bloques de `ProfilesScreen.Smoke.cs` (los nombres de `Part("…")`), para corregir uno sin esperar a los demás. Algunos usan datos de los anteriores (empieza por `GridPagination`), así que la pasada válida es la completa, sin la variable.

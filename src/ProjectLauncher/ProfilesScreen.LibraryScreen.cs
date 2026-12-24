@@ -2,12 +2,10 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The game library (instrucción del usuario, 2026-12-18; maqueta https://claude.ai/artifact/UbyLYTs3PToGMtjF89LU6y):
-/// quick views with their count (all, recently played, favourites, installed), the platforms as chips, a «Filtros (n)»
-/// window for source, collection, status and installation, the order, and the games as a grid of covers that fills the
-/// width or as a list with columns. No pages: the games are added as the list scrolls, and LT / RT (Page Up / Page Down)
-/// jump to the next or previous letter. The selected game is shown on the right with its art, play time and Play.
-/// Confirming a game opens its details, as before.
+/// The game library (look «Cartel» of the canvas approved 2026-12-23): the selected game at the top with its cover, its
+/// figures and Play; under it the quick views with their count, the platforms, the order and filters, and the games as a
+/// grid of covers or as a list. No pages: the games are added as the list scrolls, and LT / RT (Page Up / Page Down) jump
+/// to the next or previous letter. Confirming a game opens its details.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -23,23 +21,15 @@ public partial class ProfilesScreen
 
     private static readonly Color LibraryAccent = new("#4f8cff");
 
+    private string[] LibrarySorts() => [T("Título", "Title"), T("Último jugado", "Last played"), T("Tiempo jugado", "Time played"), T("Añadidos recientemente", "Recently added")];
+
     private void ShowLibraryScreen(LauncherProfile active, LibraryState state, string? focus = null, long focusGame = 0)
     {
         active = FreshProfile(active);
-        var browser = BeginInterface(active, "LibraryScreen", null, StyleScope.Universal);
-        browser.Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast);
-        var style = LauncherStyles.For(StyleScope.Universal);
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
-        var dim = new Color(style.TextDim, 1);
-        var text = style.Text;
-        var accent = _display.HighContrast ? Colors.Yellow : LibraryAccent;
-        var ink = new Color(0.03f, 0.06f, 0.12f);
         Action close = state.ReturnTo ?? (() => ReturnToLauncher(active));
+        var (ui, board) = BeginPrism("LibraryScreen", close, active: active);
+        var browser = _interfaceBrowser!;
         void Reopen(LibraryState next, string? focusName = null, long game = 0) => ShowLibraryScreen(active, next, focusName, game);
-        Action reopenHere = () => ShowLibraryScreen(active, state);
-        _back = close;
 
         // ---- The games of this view ----
         var all = _library.ListAll(active.Id);
@@ -77,79 +67,32 @@ public partial class ProfilesScreen
         var games = inView.ToList();
         bool byTitle = sort == 0 && state.Search.Trim().Length == 0;
 
-        // ---- Stage: the glow of the selected game behind the page ----
-        var stage = new Control { Name = "LibraryStage", SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
-        browser.AddChild(stage);
-        var glowGradient = new Gradient { Colors = [new Color(accent, 0.16f), new Color(accent, 0)], Offsets = [0, 1] };
-        var glow = new TextureRect
-        {
-            Name = "LibraryGlow", MouseFilter = MouseFilterEnum.Ignore, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            Texture = new GradientTexture2D { Gradient = glowGradient, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1, 0.5f), Width = 256, Height = 256 },
-            Visible = !_display.HighContrast
-        };
-        glow.SetAnchorsPreset(LayoutPreset.TopRight);
-        glow.OffsetLeft = -Px(760);
-        glow.OffsetTop = -Px(380);
-        glow.OffsetRight = Px(200);
-        glow.OffsetBottom = Px(580);
-        stage.AddChild(glow);
+        int selected = -1;
+        long SelectedGame() => selected >= 0 ? games[selected].Id : 0;
 
-        var page = new VBoxContainer { Name = "LibraryPage" };
-        page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        page.AddThemeConstantOverride("separation", 0);
-        stage.AddChild(page);
-        var main = new MarginContainer { Name = "LibraryMain", SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var (edge, value) in new[] { ("left", 40), ("right", 40), ("top", 26), ("bottom", 0) })
-            main.AddThemeConstantOverride($"margin_{edge}", Px(value));
-        page.AddChild(main);
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", Px(16));
-        main.AddChild(column);
-
-        Button Pill(string name, string label, string? icon = null, bool primary = false) => LibraryPill(name, label, icon, primary);
+        // ---- The band of the selected game ----
+        ui.Pin(board, new PrismFacets(ui, 1680, 400) { Name = "LibraryBand" }
+            .Face(ui.PanelLight, 160, 240, 576, 0, 1680, 0, 1680, 400, 160, 400)
+            .Face(ui.PanelMid, 160, 240, 160, 400, 0, 400, 0, 148)
+            .Face(ui.Badge, 160, 240, 0, 148, 0, 0, 576, 0), 0, 0, 0, null).CustomMinimumSize = ui.V(0, 400);
 
         // ---- Header ----
-        var header = new HBoxContainer { Name = "LibraryHeader" };
-        header.AddThemeConstantOverride("separation", Px(16));
-        column.AddChild(header);
-        var badge = new PanelContainer { CustomMinimumSize = new Vector2(Px(48), Px(48)), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        badge.AddThemeStyleboxOverride("panel", MusicBox(accent, Px(14)));
-        badge.AddChild(new TextureRect { Texture = UniversalIcons.Get("controller", Px(26)), StretchMode = TextureRect.StretchModeEnum.KeepCentered, Modulate = ink });
-        header.AddChild(badge);
-        var headText = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
-        headText.AddThemeConstantOverride("separation", 0);
-        header.AddChild(headText);
-        var heading = new Label { Name = "LibraryHeading", Text = T("Biblioteca de juegos", "Game library") };
-        heading.AddThemeFontSizeOverride("font_size", Px(28));
-        heading.AddThemeColorOverride("font_color", text);
-        headText.AddChild(heading);
-        int installed = all.Count(LibraryBrowsing.IsInstalled);
-        int platformCount = LibraryBrowsing.Platforms(all).Count;
-        var playedTotal = TimeSpan.FromTicks(played.Values.Sum(item => item.Observed.Ticks));
-        bool narrowed = !query.IsEmpty || state.View != 0;
-        var count = new Label
-        {
-            Name = "LibraryCount",
-            Text = narrowed
-                ? T($"{games.Count} de {all.Count} juegos", $"{games.Count} of {all.Count} games")
-                : string.Join(" · ", new[]
-                {
-                    T($"{all.Count} juegos", $"{all.Count} games"), T($"{installed} instalados", $"{installed} installed"),
-                    T($"{platformCount} plataformas", $"{platformCount} platforms"),
-                    playedTotal > TimeSpan.Zero ? T($"{FormatPlayTime(playedTotal)} jugadas", $"{FormatPlayTime(playedTotal)} played") : ""
-                }.Where(part => part.Length > 0))
-        };
-        count.AddThemeColorOverride("font_color", dim);
-        count.AddThemeFontSizeOverride("font_size", Px(14));
-        headText.AddChild(count);
-        var search = new LineEdit
-        {
-            Name = "LibrarySearch", Text = state.Search, MaxLength = 160, PlaceholderText = T("Buscar juego", "Search games"),
-            CustomMinimumSize = new Vector2(Px(320), Px(42)), ClearButtonEnabled = true, SizeFlagsVertical = SizeFlags.ShrinkCenter,
-            RightIcon = UniversalIcons.Get("search", Px(18))
-        };
-        search.AddThemeStyleboxOverride("normal", MusicBox(new Color(1, 1, 1, 0.05f), Px(999), new Color(1, 1, 1, 0.1f), 1, Px(8), Px(16)));
-        search.AddThemeStyleboxOverride("focus", MusicFocus(Px(999)));
+        var header = ui.Row(14, "LibraryHeader");
+        ui.Pin(board, header, 72, 28, 72, null);
+        var heading = ui.Label(T("Biblioteca de juegos", "Game library"), 36, 700, line: 46, cut: true, name: "LibraryHeading");
+        SetWide(heading);
+        header.AddChild(heading);
+        var search = ui.Input("LibrarySearch", state.Search, T("Buscar juego", "Search games"), strong: false, padLeft: 60);
+        search.MaxLength = 160;
+        search.ClearButtonEnabled = true;
+        search.CustomMinimumSize = new Vector2(ui.Px(340), search.CustomMinimumSize.Y);
+        search.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        search.SizeFlagsHorizontal = SizeFlags.Fill;
+        search.AccessibilityName = T("Buscar juego", "Search games");
+        var glass = ui.Icon("search", 26, ui.Faint);
+        search.AddChild(glass);
+        glass.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
+        (glass.OffsetLeft, glass.OffsetRight) = (ui.Px(20), ui.Px(46));
         header.AddChild(search);
         TextEntry.SetSuggestions(search, () => all.Select(game => game.Title));
         TextEntry.OpenOnFocus(search);
@@ -158,293 +101,219 @@ public partial class ProfilesScreen
         search.TextChanged += _ => debounce.Start();
         debounce.Timeout += () => Reopen(state with { Search = search.Text }, "LibrarySearch");
         search.TextSubmitted += value => Reopen(state with { Search = value }, "LibrarySearch");
-        var viewRow = new HBoxContainer { Name = "LibraryViewSwitch", SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        viewRow.AddThemeConstantOverride("separation", Px(6));
-        header.AddChild(viewRow);
-        var gridView = Pill("LibraryViewGrid", T("Cuadrícula", "Grid"), "grid");
-        var listView = Pill("LibraryViewList", T("Lista", "List"), "queue");
-        foreach (var (button, grid) in new[] { (gridView, true), (listView, false) })
-        {
-            button.ToggleMode = true;
-            button.ButtonPressed = _libraryGrid == grid;
-            bool wantGrid = grid;
-            button.Pressed += () =>
-            {
-                _libraryGrid = wantGrid;
-                Reopen(state, button.Name);
-            };
-            viewRow.AddChild(button);
-        }
+        var batch = ui.Button("LibraryBatch", T("Metadatos en lote", "Batch metadata"), "document", height: 56);
+        batch.Pressed += () => ShowBatch(false, () => Reopen(state, "LibraryBatch"), onlyIfChanged: true);
+        header.AddChild(batch);
+        var add = ui.Button("LibraryAdd", T("Añadir juego", "Add game"), "plus", PrismButton.Main, 56);
+        add.Pressed += () => ShowAddGame(AddGameKind.Windows, () => Reopen(state, "LibraryAdd"), onlyIfChanged: true);
+        header.AddChild(add);
 
-        // ---- Quick views, order and filters ----
-        var views = new HBoxContainer { Name = "LibraryViews" };
-        views.AddThemeConstantOverride("separation", Px(10));
-        column.AddChild(views);
+        // ---- The selected game ----
+        var hero = new Control { Name = "LibraryPreview", MouseFilter = MouseFilterEnum.Ignore, Visible = games.Count > 0 };
+        board.AddChild(hero);
+        hero.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var heroCover = ui.At(hero, new PrismPicture(ui, null, 172, 257, 14, ui.PanelMid) { Name = "LibraryPreviewCover" }, 72, 112, 172, 257);
+        var heroPlatform = PlatformTag(heroCover, "");
+        var info = ui.Column(0, "LibraryPreviewInfo");
+        ui.Pin(hero, info, 280, 130, 72, null);
+        var heroTitle = ui.Label("", 46, 700, line: 58, cut: true, name: "LibraryPreviewTitle");
+        info.AddChild(heroTitle);
+        info.AddChild(ui.Gap(4));
+        var heroFacts = ui.Label("", 20, 400, ui.Soft, 30, cut: true, name: "LibraryPreviewFacts");
+        info.AddChild(heroFacts);
+        info.AddChild(ui.Gap(12));
+        var figures = ui.Row(36, "LibraryPreviewStats");
+        info.AddChild(figures);
+        Label Figure(string caption)
+        {
+            var pair = ui.Row(6);
+            pair.AddChild(ui.Label(caption, 19, 400, ui.Dim, 28));
+            var value = ui.Label("", 19, 700, line: 28);
+            pair.AddChild(value);
+            figures.AddChild(pair);
+            return value;
+        }
+        var figurePlayed = Figure(T("Jugado", "Played"));
+        var figureLast = Figure(T("Última vez", "Last time"));
+        var figureStatus = Figure(T("Estado", "Status"));
+        info.AddChild(ui.Gap(22));
+        var heroRow = ui.Row(12);
+        info.AddChild(heroRow);
+        var heroActions = ui.Row(12, "LibraryPreviewActions");
+        heroRow.AddChild(heroActions);
+        heroRow.AddChild(ui.Gap(0, 6));
+        var launchStatus = ui.Label("", 17, 500, ui.Soft, 24, wrap: true, name: "LibraryLaunchStatus");
+        SetWide(launchStatus);
+        launchStatus.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        launchStatus.MaxLinesVisible = 2;
+        heroRow.AddChild(launchStatus);
+        var launchStats = new Label { Visible = false };
+        heroRow.AddChild(launchStats);
+
+        // ---- Quick views, platforms, order and filters ----
+        var bar = ui.Row(10, "LibraryViews");
+        ui.Pin(board, bar, 72, 420, 72, null);
         var viewButtons = new List<Button>();
         string[] viewNames = ["LibraryViewAll", "LibraryViewRecent", "LibraryViewFavorites", "LibraryViewInstalled"];
-        string[] viewLabels = [T("Todos", "All"), T("Jugados recientemente", "Recently played"), T("Favoritos", "Favourites"), T("Instalados", "Installed")];
+        string[] viewLabels = [T("Todos", "All"), T("Recientes", "Recent"), T("Favoritos", "Favourites"), T("Instalados", "Installed")];
         for (int view = 0; view < viewNames.Length; view++)
         {
             int at = view;
-            int total = filtered.Count(game => InView(game, at));
-            var button = Pill(viewNames[view], $"{viewLabels[view]}  {total}");
-            button.ToggleMode = true;
-            button.ButtonPressed = state.View == view;
+            var button = ui.Chip(viewNames[view], $"{viewLabels[view]} {filtered.Count(game => InView(game, at))}", state.View == view);
             button.Pressed += () => Reopen(state with { View = at }, viewNames[at]);
-            views.AddChild(button);
+            bar.AddChild(button);
             viewButtons.Add(button);
         }
-        views.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        string[] sorts = [T("Título", "Title"), T("Último jugado", "Last played"), T("Tiempo jugado", "Time played"), T("Añadidos recientemente", "Recently added")];
-        var sortButton = Pill("LibrarySort", sorts[sort], "layers");
-        sortButton.TooltipText = T("Cambiar el orden", "Change the order");
-        sortButton.Disabled = state.View == 1;
-        sortButton.Pressed += () => Reopen(state with { Sort = (state.Sort + 1) % sorts.Length }, "LibrarySort");
-        views.AddChild(sortButton);
-        int activeFilters = (state.Source is null ? 0 : 1) + (state.Collection == 0 ? 0 : 1) + (state.Personal == 0 ? 0 : 1) + (state.Install == LibraryInstallFilter.All ? 0 : 1);
-        var filtersButton = Pill("LibraryFilters", activeFilters == 0 ? T("Filtros", "Filters") : T($"Filtros ({activeFilters})", $"Filters ({activeFilters})"), "options");
-        filtersButton.Pressed += () => ShowLibraryFilters(state, collections, filtersButton, next => Reopen(next, "LibraryFilters"));
-        views.AddChild(filtersButton);
-
-        // ---- Platforms ----
-        var platformScroll = new ScrollContainer
-        {
-            Name = "LibraryPlatforms", HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
-            FollowFocus = true, CustomMinimumSize = new Vector2(0, Px(40))
-        };
-        column.AddChild(platformScroll);
-        var platformRow = new HBoxContainer();
-        platformRow.AddThemeConstantOverride("separation", Px(8));
-        platformScroll.AddChild(platformRow);
+        var line = ui.Inset(new ColorRect { Color = ui.Edge, CustomMinimumSize = ui.V(2, 32), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore }, 8, 0, 8, 0);
+        bar.AddChild(line);
+        var platformScroll = ui.Scroll("LibraryPlatforms", horizontal: true, bar: false);
+        SetWide(platformScroll);
+        bar.AddChild(platformScroll);
+        var platformRow = ui.Row(10);
+        // Room for the ring of the focus inside the scroll area.
+        platformScroll.AddChild(ui.Inset(platformRow, 5, 5, 5, 5));
         var platformButtons = new List<Button>();
         var inViewForPlatforms = LibraryBrowsing.Apply(all, query with { Platform = null }).Where(game => InView(game, state.View)).ToList();
-        var platformNames = new List<string?> { null };
-        platformNames.AddRange(LibraryBrowsing.Platforms(all));
-        for (int index = 0; index < platformNames.Count; index++)
+        string?[] platformNames = [null, .. LibraryBrowsing.Platforms(all)];
+        for (int index = 0; index < platformNames.Length; index++)
         {
             string? platform = platformNames[index];
             int total = platform is null ? inViewForPlatforms.Count
                 : inViewForPlatforms.Count(game => string.Equals(game.Platform.Trim(), platform, StringComparison.OrdinalIgnoreCase));
-            bool on = string.Equals(state.Platform, platform, StringComparison.OrdinalIgnoreCase) || platform is null && state.Platform is null;
-            var chip = new Button
-            {
-                Name = platform is null ? "LibraryPlatformAll" : $"LibraryPlatform{index}", Text = $"{platform ?? T("Todas", "All")}  {total}",
-                ToggleMode = true, ButtonPressed = on, FocusMode = FocusModeEnum.All
-            };
-            chip.AddThemeStyleboxOverride("normal", MusicBox(Colors.Transparent, Px(10), new Color(1, 1, 1, 0.09f), 1, Px(6), Px(12)));
-            chip.AddThemeStyleboxOverride("hover", MusicBox(new Color(1, 1, 1, 0.06f), Px(10), new Color(1, 1, 1, 0.14f), 1, Px(6), Px(12)));
-            var chosenBox = MusicBox(new Color(accent, 0.18f), Px(10), accent, 1, Px(6), Px(12));
-            chip.AddThemeStyleboxOverride("pressed", chosenBox);
-            chip.AddThemeStyleboxOverride("hover_pressed", chosenBox);
-            chip.AddThemeStyleboxOverride("focus", MusicFocus(Px(10)));
-            chip.AddThemeFontSizeOverride("font_size", Px(14));
-            foreach (string state2 in new[] { "font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color" })
-                chip.AddThemeColorOverride(state2, on ? text : new Color(text, 0.82f));
-            string? chosenPlatform = platform;
-            chip.Pressed += () => Reopen(state with { Platform = chosenPlatform }, chip.Name);
+            var chip = ui.Chip(platform is null ? "LibraryPlatformAll" : $"LibraryPlatform{index}", $"{platform ?? T("Todas", "All")} {total}",
+                string.Equals(state.Platform, platform, StringComparison.OrdinalIgnoreCase));
+            chip.Pressed += () => Reopen(state with { Platform = platform }, chip.Name);
             platformRow.AddChild(chip);
             platformButtons.Add(chip);
         }
-
-        // ---- Body: the games and the selected game ----
-        var body = new HBoxContainer { Name = "LibraryBody", SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", Px(24));
-        column.AddChild(body);
-        var gamesColumn = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        gamesColumn.AddThemeConstantOverride("separation", Px(6));
-        body.AddChild(gamesColumn);
-        // The header sits where the rows put their cells: the scroll margin, the row padding and the scroll bar.
-        var listHeaderMargin = new MarginContainer { Visible = !_libraryGrid };
-        listHeaderMargin.AddThemeConstantOverride("margin_left", Px(22));
-                gamesColumn.AddChild(listHeaderMargin);
-        var listHeader = new HBoxContainer { Name = "LibraryListHeader" };
-        listHeader.AddThemeConstantOverride("separation", Px(14));
-        listHeaderMargin.AddChild(listHeader);
-        (string Text, int Width)[] listColumns = [("", 44), (T("Juego", "Game"), 0), (T("Plataforma", "Platform"), 170), (T("Último jugado", "Last played"), 140), (T("Tiempo", "Time"), 100), (T("Estado", "Status"), 110), ("", 20)];
-        foreach (var (caption, width) in listColumns)
+        int activeFilters = (state.Source is null ? 0 : 1) + (state.Collection == 0 ? 0 : 1) + (state.Personal == 0 ? 0 : 1) + (state.Install == LibraryInstallFilter.All ? 0 : 1);
+        var filtersButton = ui.Button("LibraryFilters", LibrarySorts()[sort] + (activeFilters == 0 ? "" : activeFilters == 1 ? T(" · 1 filtro", " · 1 filter")
+            : T($" · {activeFilters} filtros", $" · {activeFilters} filters")), "options", height: 56, padLeft: 22, padRight: 22);
+        filtersButton.TooltipText = T("Orden y filtros", "Order and filters");
+        void Filters() => ShowLibraryFilters(state, collections, filtersButton, next => Reopen(next, "LibraryFilters"));
+        filtersButton.Pressed += Filters;
+        bar.AddChild(filtersButton);
+        var viewPicker = ui.Panel(ui.Card, 14, 2, ui.Edge, 5, 5);
+        viewPicker.Name = "LibraryViewSwitch";
+        viewPicker.CustomMinimumSize = new Vector2(0, ui.Ph(56));
+        viewPicker.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        bar.AddChild(viewPicker);
+        var viewPair = ui.Row(4);
+        viewPicker.AddChild(viewPair);
+        var viewModes = new List<Button>();
+        foreach (var (name, icon, caption, grid) in new[]
+            { ("LibraryViewGrid", "prism-grid", T("Cuadrícula", "Grid"), true), ("LibraryViewList", "queue", T("Lista", "List"), false) })
         {
-            var label = new Label { Text = caption.ToUpperInvariant(), CustomMinimumSize = new Vector2(Px(width), 0), SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill };
-            label.AddThemeFontSizeOverride("font_size", Px(12));
-            label.AddThemeColorOverride("font_color", dim);
-            listHeader.AddChild(label);
+            bool on = _libraryGrid == grid;
+            var mode = ui.Button(name, "", icon, height: 42, iconSize: 24);
+            mode.CustomMinimumSize = new Vector2(ui.Px(52), 0);
+            mode.SizeFlagsVertical = SizeFlags.ExpandFill;
+            ui.Paint(mode, on ? ui.Main : Colors.Transparent, null, on ? ui.Ink : ui.Text, 9, 0, 0, 0);
+            mode.TooltipText = mode.AccessibilityName = caption;
+            mode.Pressed += () =>
+            {
+                _libraryGrid = grid;
+                Reopen(state, name, SelectedGame());
+            };
+            viewPair.AddChild(mode);
+            viewModes.Add(mode);
         }
-        var gamesRow = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        gamesRow.AddThemeConstantOverride("separation", Px(8));
-        gamesColumn.AddChild(gamesRow);
-        var scroll = new ScrollContainer
+
+        // ---- The games ----
+        var area = ui.Row(6, "LibraryBody");
+        ui.Pin(board, area, 66, 492, 60, 100);
+        var gamesColumn = ui.Column(8);
+        SetWide(gamesColumn);
+        area.AddChild(gamesColumn);
+        (string Text, float Width)[] listColumns = [(T("Juego", "Game"), 0), (T("Plataforma", "Platform"), 220), (T("Último jugado", "Last played"), 200), (T("Tiempo", "Time"), 200), (T("Estado", "Status"), 180)];
+        if (!_libraryGrid && games.Count > 0)
         {
-            Name = "LibraryScroll", SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true
-        };
-        gamesRow.AddChild(scroll);
-        var scrollMargin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (string edge in new[] { "left", "right", "top", "bottom" })
-            scrollMargin.AddThemeConstantOverride($"margin_{edge}", Px(8));
-        scroll.AddChild(scrollMargin);
-        var items = new GridContainer { Name = "LibraryGames", SizeFlagsHorizontal = SizeFlags.ExpandFill, Columns = 1 };
-        items.AddThemeConstantOverride("h_separation", Px(18));
-        items.AddThemeConstantOverride("v_separation", Px(_libraryGrid ? 22 : 4));
-        scrollMargin.AddChild(items);
-        var empty = new Label
+            var captions = ui.Row(14, "LibraryListHeader");
+            gamesColumn.AddChild(ui.Inset(captions, 90, 6, 26, 0));
+            foreach (var (caption, width) in listColumns)
+            {
+                var label = ui.Label(caption, 16, 700, ui.Faint, 24, cut: true);
+                Cell(label, width);
+                captions.AddChild(label);
+            }
+        }
+        void Cell(Label label, float width)
         {
-            Name = "LibraryEmpty", AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = games.Count == 0,
-            Text = all.Count == 0 ? T("Todavía no hay juegos. Usa «Añadir juego».", "There are no games yet. Use Add game.")
-                : T("Sin juegos en esta vista.", "No games in this view.")
-        };
-        empty.AddThemeColorOverride("font_color", dim);
-        empty.AddThemeFontSizeOverride("font_size", Px(18));
-        scrollMargin.AddChild(empty);
+            if (width == 0)
+                SetWide(label);
+            else
+            {
+                label.SizeFlagsHorizontal = SizeFlags.Fill;
+                label.CustomMinimumSize = new Vector2(ui.Ph(width), label.CustomMinimumSize.Y);
+            }
+        }
+        var scroll = ui.Scroll("LibraryScroll", bar: false);
+        gamesColumn.AddChild(scroll);
+        var items = new GridContainer { Name = "LibraryGames", Columns = 1, MouseFilter = MouseFilterEnum.Ignore };
+        SetWide(items);
+        items.AddThemeConstantOverride("h_separation", ui.Pi(18));
+        items.AddThemeConstantOverride("v_separation", ui.Pi(_libraryGrid ? 20 : 8));
+        var inside = ui.Inset(items, 6, _libraryGrid ? 6 : 0, 6, 6);
+        SetWide(inside);
+        scroll.AddChild(inside);
+        var empty = ui.Label(all.Count == 0 ? T("Todavía no hay juegos. Usa «Añadir juego».", "There are no games yet. Use Add game.")
+            : T("Sin juegos en esta vista.", "No games in this view."), 22, 400, ui.Dim, 32, wrap: true, align: HorizontalAlignment.Center, name: "LibraryEmpty");
+        empty.Visible = games.Count == 0;
+        ui.Pin(board, empty, 72, 538, 72, null);
 
         // The letter rail: where each letter starts, in the title order.
         var letters = new SortedDictionary<char, int>();
         if (byTitle)
             for (int index = 0; index < games.Count; index++)
-            {
-                string folded = SearchText.Fold(games[index].Title);
-                char first = folded.Length > 0 && char.IsLetter(folded[0]) ? char.ToUpperInvariant(folded[0]) : '#';
-                letters.TryAdd(first, index);
-            }
-        var rail = new VBoxContainer { Name = "LibraryLetters", Visible = byTitle && letters.Count > 1, CustomMinimumSize = new Vector2(Px(24), 0), Alignment = BoxContainer.AlignmentMode.Center };
-        rail.AddThemeConstantOverride("separation", Px(2));
-        gamesRow.AddChild(rail);
-        listHeaderMargin.AddThemeConstantOverride("margin_right", Px(22) + Px(8) + (rail.Visible ? Px(24) + Px(8) : 0));
-        var railLabels = new Dictionary<char, Label>();
+                letters.TryAdd(LetterOf(games[index]), index);
+        var rail = ui.Column(2, "LibraryLetters");
+        rail.CustomMinimumSize = new Vector2(ui.Px(32), 0);
+        rail.Alignment = BoxContainer.AlignmentMode.Center;
+        // The room is kept, so the covers do not change size with the order.
+        rail.Visible = _libraryGrid;
+        area.AddChild(rail);
+        var railLetters = new Dictionary<char, Button>();
 
-        // ---- The selected game ----
-        var preview = new PanelContainer { Name = "LibraryPreview", CustomMinimumSize = new Vector2(Px(400), 0), Visible = games.Count > 0 };
-        preview.AddThemeStyleboxOverride("panel", MusicBox(new Color(0.07f, 0.09f, 0.13f, 0.96f), Px(20), new Color(1, 1, 1, 0.08f), 1));
-        body.AddChild(preview);
-        var previewColumn = new VBoxContainer();
-        previewColumn.AddThemeConstantOverride("separation", 0);
-        preview.AddChild(previewColumn);
-        var banner = new Control { Name = "LibraryPreviewBanner", CustomMinimumSize = new Vector2(0, Px(190)), ClipContents = true };
-        previewColumn.AddChild(banner);
-        var bannerArt = new TextureRect
-        {
-            Name = "LibraryPreviewBackground", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-            MouseFilter = MouseFilterEnum.Ignore, Material = RoundedCorners(0.04f)
-        };
-        bannerArt.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        banner.AddChild(bannerArt);
-        var shade = new TextureRect
-        {
-            MouseFilter = MouseFilterEnum.Ignore, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            Texture = new GradientTexture2D
-            {
-                Gradient = new Gradient { Colors = [new Color(0.07f, 0.09f, 0.13f, 0.1f), new Color(0.07f, 0.09f, 0.13f, 1)], Offsets = [0, 1] },
-                FillFrom = new Vector2(0, 0), FillTo = new Vector2(0, 1), Width = 4, Height = 64
-            }
-        };
-        shade.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        banner.AddChild(shade);
-        var bannerCover = new TextureRect
-        {
-            Name = "LibraryPreviewCover", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-            MouseFilter = MouseFilterEnum.Ignore, Material = RoundedCorners(0.06f), Size = new Vector2(Px(96), Px(144)), Position = new Vector2(Px(22), Px(30))
-        };
-        banner.AddChild(bannerCover);
-        var previewMargin = new MarginContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var (edge, value) in new[] { ("left", 22), ("right", 22), ("top", 14), ("bottom", 20) })
-            previewMargin.AddThemeConstantOverride($"margin_{edge}", Px(value));
-        previewColumn.AddChild(previewMargin);
-        var info = new VBoxContainer();
-        info.AddThemeConstantOverride("separation", Px(12));
-        previewMargin.AddChild(info);
-        var previewText = new VBoxContainer();
-        previewText.AddThemeConstantOverride("separation", Px(2));
-        info.AddChild(previewText);
-        var previewPlatform = new Label { Name = "LibraryPreviewPlatform", ClipText = true };
-        previewPlatform.AddThemeFontSizeOverride("font_size", Px(12));
-        previewPlatform.AddThemeColorOverride("font_color", accent.Lightened(0.25f));
-        previewText.AddChild(previewPlatform);
-        var previewTitle = new Label { Name = "LibraryPreviewTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2 };
-        previewTitle.AddThemeFontSizeOverride("font_size", Px(24));
-        previewTitle.AddThemeColorOverride("font_color", text);
-        previewText.AddChild(previewTitle);
-        var previewFacts = new Label { Name = "LibraryPreviewFacts", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true };
-        previewFacts.AddThemeFontSizeOverride("font_size", Px(14));
-        previewFacts.AddThemeColorOverride("font_color", dim);
-        previewText.AddChild(previewFacts);
-        var statsRow = new GridContainer { Name = "LibraryPreviewStats", Columns = 3 };
-        statsRow.AddThemeConstantOverride("h_separation", Px(8));
-        info.AddChild(statsRow);
-        Label StatCard(string caption)
-        {
-            var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            card.AddThemeStyleboxOverride("panel", MusicBox(new Color(1, 1, 1, 0.05f), Px(12), null, 0, Px(10)));
-            var lines = new VBoxContainer();
-            lines.AddThemeConstantOverride("separation", 0);
-            card.AddChild(lines);
-            var top = new Label { Text = caption.ToUpperInvariant(), ClipText = true };
-            top.AddThemeFontSizeOverride("font_size", Px(11));
-            top.AddThemeColorOverride("font_color", dim);
-            lines.AddChild(top);
-            // Two lines at most, so «menos de 1 min» or a long date is read whole.
-            var value = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2 };
-            value.AddThemeFontSizeOverride("font_size", Px(15));
-            value.AddThemeColorOverride("font_color", text);
-            lines.AddChild(value);
-            statsRow.AddChild(card);
-            return value;
-        }
-        var statPlayed = StatCard(T("Jugado", "Played"));
-        var statLast = StatCard(T("Última vez", "Last time"));
-        var statStatus = StatCard(T("Estado", "Status"));
-        var previewActions = new HBoxContainer { Name = "LibraryPreviewActions" };
-        previewActions.AddThemeConstantOverride("separation", Px(8));
-        info.AddChild(previewActions);
-        var previewStatus = new Label { Name = "LibraryLaunchStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart, Visible = false };
-        previewStatus.AddThemeFontSizeOverride("font_size", Px(13));
-        previewStatus.AddThemeColorOverride("font_color", dim);
-        var previewStats = new Label { Visible = false };
-        var previewBlurb = new Label { Name = "LibraryPreviewDescription", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 4, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-        previewBlurb.AddThemeFontSizeOverride("font_size", Px(13));
-        previewBlurb.AddThemeColorOverride("font_color", dim);
-        info.AddChild(previewStatus);
-        info.AddChild(previewBlurb);
-        info.AddChild(previewStats);
-
-        // ---- Bottom bar ----
-        var bar = new PanelContainer { Name = "LibraryBar" };
-        bar.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = new Color(0.05f, 0.06f, 0.09f, 0.96f), BorderColor = new Color(1, 1, 1, 0.07f), BorderWidthTop = 1,
-            ContentMarginLeft = Px(40), ContentMarginRight = Px(40), ContentMarginTop = Px(14), ContentMarginBottom = Px(14)
-        });
-        page.AddChild(bar);
-        var actions = new HBoxContainer { Name = "LibraryActions" };
-        actions.AddThemeConstantOverride("separation", Px(12));
-        bar.AddChild(actions);
-        var add = Pill("LibraryAdd", T("Añadir juego", "Add game"), "plus", primary: true);
-        add.Pressed += () => ShowImportMenu(reopenHere);
-        actions.AddChild(add);
-        var scan = Pill("LibraryScan", T("Buscar juegos instalados", "Find installed games"), "search");
-        scan.Pressed += () => ShowLibraryScan(scan, reopenHere);
-        actions.AddChild(scan);
-        var batch = Pill("LibraryBatch", T("Metadatos en lote…", "Batch metadata…"), "document");
-        batch.Pressed += () => ShowLibraryBatch(batch, reopenHere);
-        actions.AddChild(batch);
-        var back = Pill("LibraryBack", T("Volver", "Back"), "back");
+        // ---- Foot ----
+        var back = ui.Button("LibraryBack", T("Volver", "Back"), "prism-back", height: 56);
         back.Pressed += close;
-        actions.AddChild(back);
-        // Room for the hints of the window's footer.
-        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(44)) });
+        ui.Pin(board, back, 72, null, null, 24);
+        _viewOptions = _ => Filters();
+        _screenHints = () =>
+        {
+            bool controller = _lastInput == InputKind.Controller;
+            var symbols = CurrentSymbols();
+            return
+            [
+                new(controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter", T("Confirmar", "Confirm"), null),
+                new(controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc", T("Volver", "Back"), close),
+                new(HintKey(ShortcutAction.ViewOptions), T("Filtros", "Filters"), Filters),
+                new(HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () => ShowUniversalMenu(active, GetViewport().GuiGetFocusOwner()))
+            ];
+        };
+        RefreshInputHints();
 
         // ---- The cards ----
         var cards = new List<Button>();
-        int selected = -1;
-        int CardSide()
+        var covers = new List<Control>();
+        var marks = new List<Action<bool>>();
+        int marked = -1;
+        float RowWidth() => scroll.Size.X > 0 ? scroll.Size.X - ui.Px(12) : ui.Px(1504);
+        int GridColumns() => Math.Max(1, (int)((RowWidth() + ui.Px(18)) / ui.Px(216)));
+        float CoverHeight() => (RowWidth() - ui.Px(18) * (items.Columns - 1)) / items.Columns * 312 / 209;
+
+        // The platform on the corner of a cover.
+        Label PlatformTag(Control cover, string text)
         {
-            float width = scroll.Size.X - Px(16);
-            int columns = Math.Max(1, (int)((width + Px(18)) / (Px(184) + Px(18))));
-            return width <= 0 ? Px(184) : Math.Max(Px(184), (int)((width - Px(18) * (columns - 1)) / columns));
+            var tag = ui.Panel(ui.Back, 7, 0, null, 10);
+            tag.Name = "Platform";
+            tag.CustomMinimumSize = new Vector2(0, ui.Ph(22));
+            cover.AddChild(tag);
+            (tag.AnchorLeft, tag.AnchorTop, tag.AnchorRight, tag.AnchorBottom) = (0.03f, 0.024f, 0.03f, 0.024f);
+            var label = ui.Label(text, 14, 700, name: "PlatformName");
+            tag.AddChild(label);
+            return label;
         }
-        int GridColumns()
-        {
-            float width = scroll.Size.X - Px(16);
-            return Math.Max(1, (int)((width + Px(18)) / (Px(184) + Px(18))));
-        }
-        int shownWidth = Px(184);
 
         Button MakeCard(GameEntry game, int index)
         {
@@ -453,160 +322,70 @@ public partial class ProfilesScreen
             string favorite = game.Personal.Favorite ? " · ★" : "";
             string status = game.Personal.Status == GameStatus.Pending ? "" : " · " + GameStatusLabel(game.Personal.Status);
             string edition = game.Edition.Length == 0 ? "" : " · " + game.Edition;
-            var card = new Button
+            var card = new PrismCard($"LibraryGame{game.Id}", _libraryGrid ? 0 : ui.Ph(80))
             {
-                Name = $"LibraryGame{game.Id}", FocusMode = FocusModeEnum.All, TooltipText = game.Title,
-                AccessibilityName = $"{game.Title}. {game.Platform}{edition}. {availability}{status}{favorite}"
+                TooltipText = game.Title, AccessibilityName = $"{game.Title}. {game.Platform}{edition}. {availability}{status}{favorite}"
             };
             card.SetMeta("index", index);
-            TextureRect picture;
+            SetWide(card);
+            PrismPicture picture;
             if (_libraryGrid)
             {
-                int width = shownWidth, height = (int)(shownWidth * 1.5f);
-                card.CustomMinimumSize = new Vector2(width, height + Px(50));
-                foreach (string state2 in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
-                    card.AddThemeStyleboxOverride(state2, new StyleBoxEmpty());
-                var cover = new Panel { Name = "LibraryCardCover", MouseFilter = MouseFilterEnum.Ignore, Size = new Vector2(width, height), ClipContents = true };
-                cover.AddThemeStyleboxOverride("panel", MusicBox(new Color(1, 1, 1, 0.06f), Px(10)));
-                card.AddChild(cover);
-                picture = new TextureRect
-                {
-                    Name = "Picture", MouseFilter = MouseFilterEnum.Ignore, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Size = new Vector2(width, height), Material = RoundedCorners(0.045f)
-                };
-                cover.AddChild(picture);
-                var tag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, Position = new Vector2(Px(8), Px(8)) };
-                tag.AddThemeStyleboxOverride("panel", MusicBox(new Color(0, 0, 0, 0.6f), Px(6), null, 0, Px(2), Px(7)));
-                var tagText = new Label { Text = game.Platform.Length > 0 ? game.Platform : SourceName(game.Source), MouseFilter = MouseFilterEnum.Ignore };
-                tagText.AddThemeFontSizeOverride("font_size", Px(11));
-                tagText.AddThemeColorOverride("font_color", Colors.White);
-                tag.AddChild(tagText);
-                cover.AddChild(tag);
-                var ring = new Panel { Name = "LibraryCardRing", MouseFilter = MouseFilterEnum.Ignore, Visible = false, Size = new Vector2(width, height) };
-                var ringBox = MusicBox(Colors.Transparent, Px(10), new Color(1, 1, 1, 0.95f), 3);
-                ringBox.DrawCenter = false;
-                ringBox.ExpandMarginLeft = ringBox.ExpandMarginRight = ringBox.ExpandMarginTop = ringBox.ExpandMarginBottom = 4;
-                ring.AddThemeStyleboxOverride("panel", ringBox);
-                card.AddChild(ring);
-                // The title and its caption in a box as wide as the cover: a container keeps a long title inside
-                // the card (cut with an ellipsis) instead of running over the next one.
-                var under = new VBoxContainer { Name = "LibraryCardText", MouseFilter = MouseFilterEnum.Ignore };
-                under.AddThemeConstantOverride("separation", 0);
-                under.SetAnchorsPreset(LayoutPreset.FullRect);
-                under.OffsetTop = height + Px(8);
-                card.AddChild(under);
-                var titleLine = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-                titleLine.AddThemeConstantOverride("separation", Px(6));
-                under.AddChild(titleLine);
-                var name = new Label
-                {
-                    Name = "LibraryCardTitle", Text = game.Title, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                    MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill
-                };
-                name.AddThemeFontSizeOverride("font_size", Px(14));
-                name.AddThemeColorOverride("font_color", text);
-                titleLine.AddChild(name);
-                if (game.Personal.Favorite)
-                    titleLine.AddChild(new TextureRect
-                    {
-                        Name = "LibraryCardFavorite", Texture = UniversalIcons.Get("heart", Px(15)), MouseFilter = MouseFilterEnum.Ignore,
-                        StretchMode = TextureRect.StretchModeEnum.KeepCentered, Modulate = new Color("#ff7a90")
-                    });
-                var caption = new Label
-                {
-                    Name = "LibraryCardCaption", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore,
-                    Text = stats is null ? T("Sin jugar", "Not played") : T($"{FormatPlayTime(stats.Observed)} jugadas", $"{FormatPlayTime(stats.Observed)} played")
-                };
-                caption.AddThemeFontSizeOverride("font_size", Px(12));
-                caption.AddThemeColorOverride("font_color", dim);
-                under.AddChild(caption);
-                Tween? lift = null;
-                void Lift(bool on)
-                {
-                    ring.Visible = on;
-                    lift?.Kill();
-                    float target = on ? -Px(6) : 0;
-                    if (_display.ReduceMotion || !card.IsInsideTree())
-                    {
-                        cover.Position = new Vector2(0, target);
-                        ring.Position = new Vector2(0, target);
-                        return;
-                    }
-                    lift = card.CreateTween().SetParallel();
-                    lift.TweenProperty(cover, "position:y", target, 0.18).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-                    lift.TweenProperty(ring, "position:y", target, 0.18).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-                }
-                card.FocusEntered += () => Lift(true);
-                card.FocusExited += () => Lift(false);
+                ui.Paint(card, Colors.Transparent, null, ui.Text, 12, 0, 0, 0);
+                foreach (string look in new[] { "hover", "pressed", "hover_pressed", "focus" })
+                    card.AddThemeStyleboxOverride(look, new StyleBoxEmpty());
+                var stack = ui.Column(0);
+                card.Content.AddChild(stack);
+                picture = new PrismPicture(ui, null, 0, 0, 12, ui.PanelMid) { Name = "LibraryCardCover", CustomMinimumSize = new Vector2(0, CoverHeight()) };
+                stack.AddChild(picture);
+                PlatformTag(picture, game.Platform.Length > 0 ? game.Platform : SourceName(game.Source));
+                var ring = new Panel { Name = "LibraryCardRing", MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+                var outline = ui.Box(Colors.Transparent, 17, 5, ui.Main);
+                outline.DrawCenter = false;
+                outline.ExpandMarginLeft = outline.ExpandMarginRight = outline.ExpandMarginTop = outline.ExpandMarginBottom = ui.Px(5);
+                ring.AddThemeStyleboxOverride("panel", outline);
+                picture.AddChild(ring);
+                ring.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+                stack.AddChild(ui.Gap(10));
+                stack.AddChild(ui.Label(game.Title, 18, 700, line: 25, cut: true, name: "LibraryCardTitle"));
+                stack.AddChild(ui.Label(stats is null ? T("Sin jugar", "Not played") : FormatPlayTime(stats.Observed), 15, 400, ui.Dim, 21, cut: true, name: "LibraryCardCaption"));
+                covers.Add(picture);
+                marks.Add(on => ring.Visible = on);
             }
             else
             {
-                card.CustomMinimumSize = new Vector2(0, Px(72));
-                card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-                foreach (string state2 in new[] { "normal", "disabled" })
-                    card.AddThemeStyleboxOverride(state2, new StyleBoxEmpty());
-                card.AddThemeStyleboxOverride("hover", MusicBox(new Color(1, 1, 1, 0.05f), Px(12)));
-                card.AddThemeStyleboxOverride("pressed", MusicBox(new Color(1, 1, 1, 0.1f), Px(12)));
-                card.AddThemeStyleboxOverride("hover_pressed", MusicBox(new Color(1, 1, 1, 0.1f), Px(12)));
-                card.AddThemeStyleboxOverride("focus", MusicBox(new Color(1, 1, 1, 0.08f), Px(12), new Color(1, 1, 1, 0.92f), 2));
-                var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-                margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-                foreach (var (edge, value) in new[] { ("left", 14), ("right", 14), ("top", 7), ("bottom", 7) })
-                    margin.AddThemeConstantOverride($"margin_{edge}", Px(value));
-                card.AddChild(margin);
-                var line = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-                line.AddThemeConstantOverride("separation", Px(14));
-                margin.AddChild(line);
-                picture = new TextureRect
-                {
-                    Name = "Picture", CustomMinimumSize = new Vector2(Px(44), Px(58)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter,
-                    Material = RoundedCorners(0.08f)
-                };
-                line.AddChild(picture);
-                var titles = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
-                titles.AddThemeConstantOverride("separation", 0);
-                line.AddChild(titles);
-                var title = new Label { Name = "Title", Text = game.Title, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
-                title.AddThemeFontSizeOverride("font_size", Px(16));
-                title.AddThemeColorOverride("font_color", text);
-                titles.AddChild(title);
-                var caption = new Label { Name = "Caption", Text = availability + (game.Edition.Length > 0 ? " · " + game.Edition : ""), ClipText = true, MouseFilter = MouseFilterEnum.Ignore };
-                caption.AddThemeFontSizeOverride("font_size", Px(13));
-                caption.AddThemeColorOverride("font_color", dim);
-                titles.AddChild(caption);
+                card.Pad(ui, 12, 0, 20, 0);
+                var row = ui.Row(14);
+                card.Content.AddChild(row);
+                picture = new PrismPicture(ui, null, 44, 64, 7, ui.PanelMid) { Name = "Picture", SizeFlagsVertical = SizeFlags.ShrinkCenter };
+                row.AddChild(picture);
                 string[] cells =
                 [
-                    game.Platform,
-                    stats is null ? T("Nunca", "Never") : FormatDate(stats.LastLaunched),
-                    stats is null ? "—" : FormatPlayTime(stats.Observed),
-                    GameStatusLabel(game.Personal.Status)
+                    game.Title, game.Platform, stats is null ? T("Nunca", "Never") : FormatDate(stats.LastLaunched),
+                    stats is null ? T("Sin jugar", "Not played") : FormatPlayTime(stats.Observed),
+                    game.Availability == GameAvailability.MissingFile ? availability : GameStatusLabel(game.Personal.Status)
                 ];
-                int[] widths = [170, 140, 100, 110];
                 for (int cell = 0; cell < cells.Length; cell++)
                 {
-                    var value = new Label { Text = cells[cell], CustomMinimumSize = new Vector2(Px(widths[cell]), 0), ClipText = true, MouseFilter = MouseFilterEnum.Ignore,
-                        TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, VerticalAlignment = VerticalAlignment.Center };
-                    value.AddThemeFontSizeOverride("font_size", Px(14));
-                    value.AddThemeColorOverride("font_color", new Color(text, 0.85f));
-                    line.AddChild(value);
+                    var value = ui.Label(cells[cell], cell == 0 ? 19 : 17, cell == 0 ? 700 : 400, cell == 0 ? ui.Text : ui.Soft, cut: true);
+                    Cell(value, listColumns[cell].Width);
+                    row.AddChild(value);
                 }
-                line.AddChild(new TextureRect
-                {
-                    Name = "LibraryCardFavorite", Texture = game.Personal.Favorite ? UniversalIcons.Get("heart", Px(15)) : null, CustomMinimumSize = new Vector2(Px(20), 0),
-                    StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color("#ff7a90")
-                });
+                marks.Add(on => ui.Paint(card, on ? ui.CardOn : ui.Card, on ? ui.Main : ui.EdgeLow, ui.Text, 14, 2, 0, 0));
+                marks[^1](false);
             }
-            var shownPicture = picture;
-            RequestGameArt(null, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], _libraryGrid ? 360 : 128, (texture, _) =>
-            {
-                if (IsInstanceValid(shownPicture))
-                    shownPicture.Texture = texture ?? UniversalIcons.Get("controller", Px(48));
-            });
-            var target = game;
-            card.Pressed += () => ShowMetadata(active, target, () => ShowLibraryScreen(active, state, null, target.Id));
+            RequestGameArt(null, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], _libraryGrid ? 420 : 128, (texture, _) => ShowCover(picture, texture));
+            card.Pressed += () => ShowMetadata(active, game, () => ShowLibraryScreen(active, state, null, game.Id));
             card.FocusEntered += () => Select(index);
             return card;
+        }
+
+        void ShowCover(PrismPicture picture, Texture2D? texture)
+        {
+            if (!IsInstanceValid(picture))
+                return;
+            picture.Fit = texture is null;
+            picture.Show(texture ?? UniversalIcons.Get("controller", 96));
         }
 
         void AddCards(int upTo)
@@ -621,117 +400,86 @@ public partial class ProfilesScreen
                 cards.Add(card);
             }
             WireFocus();
+            Mark();
         }
 
-        void Rebuild()
+        void Mark()
         {
-            int keep = Math.Max(cards.Count, LibraryChunk);
-            bool focused = cards.Any(card => card.HasFocus());
-            foreach (var card in cards)
-            {
-                items.RemoveChild(card);
-                card.QueueFree();
-            }
-            cards.Clear();
-            if (_libraryGrid)
-            {
-                items.Columns = GridColumns();
-                shownWidth = CardSide();
-            }
-            AddCards(keep);
-            if (focused && selected >= 0 && selected < cards.Count)
-            {
-                cards[selected].GrabFocus();
-                BringIntoView(cards[selected]);
-            }
+            if (marked >= 0 && marked < marks.Count && marked != selected)
+                marks[marked](false);
+            marked = selected;
+            if (selected >= 0 && selected < marks.Count)
+                marks[selected](true);
         }
 
         long previewGame = 0;
-        Button? previewPlay = null;
+        Button? play = null;
         void Select(int index)
         {
             if (index < 0 || index >= games.Count)
                 return;
             selected = index;
+            Mark();
             var game = games[index];
-            foreach (var (letter, label) in railLabels)
-                label.AddThemeColorOverride("font_color", LetterOf(game) == letter ? text : dim);
+            foreach (var (letter, button) in railLetters)
+            {
+                bool on = LetterOf(game) == letter;
+                ui.Paint(button, on ? ui.Main : Colors.Transparent, null, on ? ui.Ink : ui.Faint, 8, 0, 0, 0);
+            }
             if (previewGame == game.Id)
                 return;
             previewGame = game.Id;
-            var details = _database.Metadata.GetDetails(game.Id);
-            played.TryGetValue(game.Id, out var stats);
-            previewPlatform.Text = (game.Platform.Length > 0 ? game.Platform : SourceName(game.Source)).ToUpperInvariant();
-            previewTitle.Text = game.Title;
-            string year = details.ReleaseYear.Length > 0 ? details.ReleaseYear : details.ReleaseDate.Length >= 4 ? details.ReleaseDate[..4] : "";
-            previewFacts.Text = string.Join(" · ", new[] { details.Developer, year, details.Genre.Split(',')[0].Trim() }.Where(part => part.Length > 0));
-            previewFacts.Visible = previewFacts.Text.Length > 0;
-            statPlayed.Text = stats is null ? "—" : FormatPlayTime(stats.Observed);
-            statLast.Text = stats is null ? T("Nunca", "Never") : FormatDate(stats.LastLaunched);
-            statStatus.Text = GameStatusLabel(game.Personal.Status);
-            previewBlurb.Text = details.Description;
-            previewBlurb.Visible = details.Description.Length > 0;
-            previewStatus.Text = "";
-            previewStatus.Visible = false;
-            bannerArt.Texture = null;
-            bannerCover.Texture = null;
             long id = game.Id;
-            RequestGameArt(null, game.Id, [ResourceKind.Background, ResourceKind.Screenshot, ResourceKind.Card, ResourceKind.FrontCover], 640, (texture, _) =>
+            var details = _database.Metadata.GetDetails(id);
+            played.TryGetValue(id, out var stats);
+            heroPlatform.Text = game.Platform.Length > 0 ? game.Platform : SourceName(game.Source);
+            heroTitle.Text = game.Title;
+            string year = details.ReleaseYear.Length > 0 ? details.ReleaseYear : details.ReleaseDate.Length >= 4 ? details.ReleaseDate[..4] : "";
+            string facts = string.Join(" · ", new[] { details.Developer, year }.Where(part => part.Length > 0));
+            heroFacts.Text = facts.Length > 0 ? facts : LibraryAvailability(game);
+            figurePlayed.Text = stats is null ? T("Sin jugar", "Not played") : FormatPlayTime(stats.Observed);
+            figureLast.Text = stats is null ? T("Nunca", "Never") : FormatDate(stats.LastLaunched);
+            figureStatus.Text = game.Availability == GameAvailability.MissingFile ? $"{GameStatusLabel(game.Personal.Status)} · {LibraryAvailability(game)}" : GameStatusLabel(game.Personal.Status);
+            launchStatus.Text = "";
+            heroCover.Show(null);
+            RequestGameArt(null, id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], 420, (texture, _) =>
             {
-                if (IsInstanceValid(bannerArt) && previewGame == id)
-                    bannerArt.Texture = texture;
-            });
-            RequestGameArt(null, game.Id, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], 240, (texture, _) =>
-            {
-                if (IsInstanceValid(bannerCover) && previewGame == id)
-                {
-                    bannerCover.Texture = texture;
-                    // Without a background of its own, the cover fills the banner too.
-                    if (bannerArt.Texture is null)
-                        bannerArt.Texture = texture;
-                    if (texture?.GetImage() is { } image && !_display.HighContrast)
-                    {
-                        image.Resize(8, 8, Image.Interpolation.Bilinear);
-                        var tint = image.GetPixel(4, 3).Lightened(0.15f);
-                        glowGradient.Colors = [new Color(tint, 0.2f), new Color(tint, 0)];
-                    }
-                }
+                if (previewGame == id)
+                    ShowCover(heroCover, texture);
             });
             // Play, the favourite and the details of this game.
-            foreach (var child in previewActions.GetChildren())
+            foreach (var child in heroActions.GetChildren())
             {
-                previewActions.RemoveChild(child);
+                heroActions.RemoveChild(child);
                 child.QueueFree();
             }
-            var play = AddPlayButton(active, game, previewStatus, previewStats, previewActions);
+            play = AddPlayButton(active, game, launchStatus, launchStats, heroActions);
             play.Name = "LibraryPlay";
-            play.Icon = UniversalIcons.Get("play", Px(18));
-            play.ExpandIcon = false;
-            play.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            StyleLibraryPill(play, primary: true);
-            play.AddThemeFontSizeOverride("font_size", Px(16));
-            play.Pressed += () => previewStatus.Visible = true;
-            previewPlay = play;
-            var favorite = Pill("LibraryFavorite", "", "heart");
-            favorite.CustomMinimumSize = new Vector2(Px(44), 0);
-            favorite.TooltipText = game.Personal.Favorite ? T("Quitar de favoritos", "Remove from favourites") : T("Añadir a favoritos", "Add to favourites");
-            favorite.AccessibilityName = favorite.TooltipText;
-            if (game.Personal.Favorite)
-                favorite.AddThemeColorOverride("icon_normal_color", new Color("#ff7a90"));
+            play.CustomMinimumSize = new Vector2(0, ui.Ph(60));
+            play.Icon = UniversalIcons.Get("prism-run", ui.Pi(24));
+            play.AddThemeConstantOverride("h_separation", ui.Pi(12));
+            play.MouseDefaultCursorShape = CursorShape.PointingHand;
+            ui.Dress(play, PrismButton.Main);
+            bool loved = game.Personal.Favorite;
+            var favorite = ui.Button("LibraryFavorite", "", loved ? "heart" : "prism-heart", height: 60, iconSize: 26);
+            favorite.CustomMinimumSize = new Vector2(ui.Ph(60), ui.Ph(60));
+            if (loved)
+                ui.Paint(favorite, ui.Main, ui.Main, ui.Ink, 14, 2, 0, 0);
+            favorite.TooltipText = favorite.AccessibilityName = loved ? T("Quitar de favoritos", "Remove from favourites") : T("Añadir a favoritos", "Add to favourites");
             favorite.Pressed += () =>
             {
                 var current = _library.GetPersonalDetails(active.Id, id);
                 _library.SavePersonalDetails(active.Id, id, current with { Favorite = !current.Favorite });
                 Reopen(state, "LibraryFavorite", id);
             };
-            previewActions.AddChild(favorite);
-            var open = Pill("LibraryOpen", T("Abrir ficha", "Open details"));
+            heroActions.AddChild(favorite);
+            var open = ui.Button("LibraryOpen", T("Abrir ficha", "Open details"), "info");
             open.Pressed += () => ShowMetadata(active, game, () => ShowLibraryScreen(active, state, null, id));
-            previewActions.AddChild(open);
+            heroActions.AddChild(open);
             WireFocus();
         }
 
-        char LetterOf(GameEntry game)
+        static char LetterOf(GameEntry game)
         {
             string folded = SearchText.Fold(game.Title);
             return folded.Length > 0 && char.IsLetter(folded[0]) ? char.ToUpperInvariant(folded[0]) : '#';
@@ -744,8 +492,7 @@ public partial class ProfilesScreen
             index = Math.Clamp(index, 0, games.Count - 1);
             AddCards(index + LibraryChunk);
             cards[index].GrabFocus();
-            var card = cards[index];
-            BringIntoView(card);
+            BringIntoView(cards[index]);
         }
 
         // After the new cards are laid out (a moment later), the list brings the game into view.
@@ -769,118 +516,97 @@ public partial class ProfilesScreen
                 FocusGame(letters[keys[Math.Clamp(position + direction, 0, keys.Count - 1)]]);
         }
 
-        foreach (var (letter, start) in letters)
+        if (_libraryGrid && letters.Count > 1)
         {
-            var label = new Label { Name = $"LibraryLetter{letter}", Text = letter.ToString(), HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Stop };
-            label.AddThemeFontSizeOverride("font_size", Px(11));
-            label.AddThemeColorOverride("font_color", dim);
-            int first = start;
-            label.GuiInput += input =>
+            foreach (var (letter, start) in letters)
             {
-                if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
-                    FocusGame(first);
-            };
-            rail.AddChild(label);
-            railLabels[letter] = label;
+                var button = new Button { Name = $"LibraryLetter{(letter == '#' ? "Other" : letter)}", Text = letter.ToString(), FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
+                ui.Paint(button, Colors.Transparent, null, ui.Faint, 8, 0, 0, 0);
+                button.Pressed += () => FocusGame(start);
+                rail.AddChild(button);
+                railLetters[letter] = button;
+            }
+            // A whole alphabet is taller than the covers: its letters shrink to fit.
+            rail.Resized += FitLetters;
+            FitLetters();
+        }
+        void FitLetters()
+        {
+            float room = area.Size.Y > 1 ? area.Size.Y : ui.Px(458);
+            float height = Math.Min(ui.Px(30), room / railLetters.Count - ui.Px(2));
+            foreach (var button in railLetters.Values)
+            {
+                button.CustomMinimumSize = new Vector2(ui.Px(32), height);
+                ui.Style(button, Math.Min(16 / ui.TextScale * Math.Min(ui.TextScale, 1.2f), height / ui.K * 0.62f / ui.TextScale), 700);
+            }
         }
 
-        // ---- Focus: rows of the header, the views, the platforms, the games (with the selected game beside them) and the bar ----
+        // ---- Focus: the header, the selected game, the views and platforms, the games and Back ----
         void WireFocus() => Callable.From(() =>
         {
             if (!IsInstanceValid(browser) || !browser.IsInsideTree())
                 return;
-            static void Link(Control from, Godot.Side side, Control to)
-            {
-                NodePath path = from.GetPathTo(to);
-                switch (side)
-                {
-                    case Godot.Side.Left: from.FocusNeighborLeft = path; break;
-                    case Godot.Side.Right: from.FocusNeighborRight = path; break;
-                    case Godot.Side.Top: from.FocusNeighborTop = path; break;
-                    default: from.FocusNeighborBottom = path; break;
-                }
-            }
-            static void Row(IReadOnlyList<Control> row)
-            {
-                for (int index = 0; index < row.Count; index++)
-                {
-                    Link(row[index], Godot.Side.Left, row[Math.Max(0, index - 1)]);
-                    Link(row[index], Godot.Side.Right, row[Math.Min(row.Count - 1, index + 1)]);
-                }
-            }
             static List<Control> Usable(IEnumerable<Node> nodes) => nodes.OfType<Control>()
                 .Where(control => control.Visible && control.FocusMode != FocusModeEnum.None && control is not BaseButton { Disabled: true }).ToList();
-            var heads = Usable(new Node[] { search }.Concat(viewRow.GetChildren()));
-            Row(heads);
-            var viewRowControls = Usable(views.GetChildren());
-            Row(viewRowControls);
-            var chips = Usable(platformRow.GetChildren());
-            Row(chips);
-            var bottom = Usable(actions.GetChildren());
-            Row(bottom);
-            var previewRow = Usable(previewActions.GetChildren());
-            Row(previewRow);
-            foreach (var control in bottom)
-                Link(control, Godot.Side.Bottom, control);
+            static void Up(Control from, Control to) => from.FocusNeighborTop = from.GetPathTo(to);
+            static void Down(Control from, Control to) => from.FocusNeighborBottom = from.GetPathTo(to);
+            Control[] heads = [search, batch, add];
+            var heroButtons = games.Count > 0 ? Usable(heroActions.GetChildren()) : [];
+            List<Control> filters = [.. viewButtons, .. platformButtons, filtersButton, .. viewModes];
+            LinkFocus(heads, vertical: false);
+            LinkFocus(heroButtons, vertical: false);
+            LinkFocus(filters, vertical: false);
+            Control middle = heroButtons.FirstOrDefault() ?? viewButtons[state.View];
             foreach (var control in heads)
             {
-                Link(control, Godot.Side.Top, control);
-                if (viewRowControls.Count > 0)
-                    Link(control, Godot.Side.Bottom, viewRowControls[0]);
+                Up(control, control);
+                Down(control, middle);
             }
-            Control below = chips.FirstOrDefault(chip => chip is Button { ButtonPressed: true }) ?? (Control?)chips.FirstOrDefault() ?? bottom[0];
-            foreach (var control in viewRowControls)
+            foreach (var control in heroButtons)
             {
-                Link(control, Godot.Side.Top, heads[0]);
-                Link(control, Godot.Side.Bottom, below);
+                Up(control, search);
+                Down(control, viewButtons[state.View]);
             }
-            Control firstGame = cards.Count > 0 ? cards[0] : bottom[0];
-            Control current = selected >= 0 && selected < cards.Count ? cards[selected] : firstGame;
-            foreach (var chip in chips)
+            Control current = selected >= 0 && selected < cards.Count ? cards[selected] : cards.FirstOrDefault() ?? back;
+            foreach (var control in filters)
             {
-                Link(chip, Godot.Side.Top, viewRowControls.FirstOrDefault() ?? heads[0]);
-                Link(chip, Godot.Side.Bottom, current);
+                Up(control, heroButtons.FirstOrDefault() ?? search);
+                Down(control, current);
             }
             int columns = _libraryGrid ? Math.Max(1, items.Columns) : 1;
             for (int index = 0; index < cards.Count; index++)
             {
-                if (index < columns)
-                    Link(cards[index], Godot.Side.Top, below);
-                if (index + columns >= cards.Count && cards.Count >= games.Count)
-                    Link(cards[index], Godot.Side.Bottom, bottom[0]);
-                if (index % columns == 0)
-                    Link(cards[index], Godot.Side.Left, cards[index]);
-                if (index % columns == columns - 1 || index == cards.Count - 1)
-                    Link(cards[index], Godot.Side.Right, previewRow.FirstOrDefault() ?? cards[index]);
+                Up(cards[index], index < columns ? viewButtons[state.View] : cards[index - columns]);
+                Down(cards[index], index + columns < cards.Count ? cards[index + columns] : cards.Count >= games.Count ? back : cards[index]);
+                cards[index].FocusNeighborLeft = cards[index].GetPathTo(cards[index % columns == 0 ? index : index - 1]);
+                cards[index].FocusNeighborRight = cards[index].GetPathTo(cards[index % columns == columns - 1 || index == cards.Count - 1 ? index : index + 1]);
             }
-            foreach (var control in previewRow)
-            {
-                Link(control, Godot.Side.Top, previewRow.Count > 0 ? control : current);
-                Link(control, Godot.Side.Bottom, bottom[^1]);
-            }
-            if (previewRow.Count > 0)
-                Link(previewRow[0], Godot.Side.Left, current);
-            foreach (var control in bottom)
-                Link(control, Godot.Side.Top, current);
+            Up(back, current);
+            Down(back, back);
+            back.FocusNeighborLeft = back.FocusNeighborRight = back.GetPathTo(back);
         }).CallDeferred();
 
         // More games as the list nears its end.
         scroll.GetVScrollBar().ValueChanged += value =>
         {
-            var bar2 = scroll.GetVScrollBar();
-            if (value + bar2.Page >= bar2.MaxValue - Px(600))
+            var position = scroll.GetVScrollBar();
+            if (value + position.Page >= position.MaxValue - ui.Px(600))
                 AddCards(cards.Count + LibraryChunk);
         };
-        scroll.Resized += () =>
+        void FitGrid()
         {
-            if (_libraryGrid && (GridColumns() != items.Columns || Math.Abs(CardSide() - shownWidth) > 3))
-                Rebuild();
-        };
-        if (_libraryGrid)
-        {
+            if (!_libraryGrid)
+                return;
+            int before = items.Columns;
             items.Columns = GridColumns();
-            shownWidth = CardSide();
+            float height = CoverHeight();
+            foreach (var cover in covers)
+                cover.CustomMinimumSize = new Vector2(0, height);
+            if (before != items.Columns)
+                WireFocus();
         }
+        scroll.Resized += FitGrid;
+        FitGrid();
 
         // LT / RT and Page Up / Page Down jump between letters; X (or V) inspects the selected game.
         bool leftTrigger = false, rightTrigger = false;
@@ -916,7 +642,6 @@ public partial class ProfilesScreen
             }
         };
         browser.AddChild(relay);
-        _viewOptions = _ => ShowLibraryFilters(state, collections, filtersButton, next => Reopen(next, "LibraryFilters"));
         _inspect = () =>
         {
             if (selected >= 0 && selected < games.Count && selected < cards.Count)
@@ -929,6 +654,7 @@ public partial class ProfilesScreen
         if (games.Count > 0)
             Select(Math.Max(0, wanted));
         AddCards(Math.Max(LibraryChunk, wanted + LibraryChunk));
+        WireFocus();
         Control? named = focus is null ? null : browser.FindChild(focus, true, false) as Control;
         if (named is LineEdit typing)
         {
@@ -940,7 +666,11 @@ public partial class ProfilesScreen
         if (wanted >= 0 && named is null)
             FocusGame(wanted);
         else
+        {
             (named ?? (cards.Count > 0 ? cards[0] : add)).GrabFocus();
+            if (wanted >= 0 && wanted < cards.Count)
+                BringIntoView(cards[wanted]);
+        }
     }
 
     /// <summary>The size of the library and the game details at the text size of the profile.</summary>
@@ -980,114 +710,75 @@ public partial class ProfilesScreen
         button.AddThemeFontSizeOverride("font_size", Px(15));
     }
 
-    /// <summary>The library's filters (2026-12-18): source, collection, favourites and status, installation; Apply shows them.</summary>
+    /// <summary>The order and the filters of the library, all in view; closing the window shows the result.</summary>
     private void ShowLibraryFilters(LibraryState state, IReadOnlyList<UserCollection> collections, Control opener, Action<LibraryState> apply)
     {
-        var (dialog, body, applyButton, cancel) = CreateGameDialog("LibraryFiltersDialog", T("Filtros", "Filters"), opener);
-        applyButton.Text = T("Aplicar", "Apply");
-        OptionButton Picker(string name, string caption)
+        var (window, ui, column) = CreatePrismBox("LibraryFiltersDialog", T("Orden y filtros", "Order and filters"), opener, 1000, 0);
+        var draft = state;
+        var groups = ui.Column(22, "LibraryFilterGroups");
+        var rows = new List<IEnumerable<Control?>>();
+        var marks = new List<Action>();
+
+        void Group(string name, string caption, (string Text, Func<LibraryState, bool> On, Func<LibraryState, LibraryState> Set)[] options)
         {
-            body.AddChild(new Label { Text = caption, ThemeTypeVariation = "UniversalCaption" });
-            var picker = new OptionButton { Name = name, AccessibilityName = caption, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            body.AddChild(picker);
-            return picker;
+            var (group, flow) = ChipGroup(ui, caption, name);
+            groups.AddChild(group);
+            var chips = new List<Control?>();
+            for (int index = 0; index < options.Length; index++)
+            {
+                var (text, on, set) = options[index];
+                var chip = ui.Chip($"{name}{index}", text, on(draft));
+                chip.Pressed += () =>
+                {
+                    draft = set(draft);
+                    foreach (var mark in marks)
+                        mark();
+                };
+                marks.Add(() => ui.MarkChip(chip, on(draft)));
+                flow.AddChild(chip);
+                chips.Add(chip);
+            }
+            rows.Add(chips);
         }
-        var source = Picker("LibrarySource", T("Origen", "Source"));
-        source.AddItem(T("Todos los orígenes", "All sources"), 0);
-        source.AddItem(T("Ejecutables y accesos directos", "Executables and shortcuts"), (int)GameSource.Windows);
-        source.AddItem("ROM / ISO", (int)GameSource.Rom);
-        source.AddItem(T("Enlaces cloud", "Cloud links"), (int)GameSource.Cloud);
-        source.AddItem("Steam", (int)GameSource.Steam);
-        source.AddItem("Epic Games", (int)GameSource.Epic);
-        source.Select(state.Source is null ? 0 : source.GetItemIndex((int)state.Source.Value));
-        var collection = Picker("LibraryCollection", T("Colección", "Collection"));
-        collection.AddItem(T("Todas las colecciones", "All collections"), 0);
-        foreach (var item in collections)
-            collection.AddItem(item.Name, (int)item.Id);
-        collection.Select(state.Collection == 0 ? 0 : Math.Max(0, collection.GetItemIndex((int)state.Collection)));
-        collection.Disabled = collections.Count == 0;
-        var personal = Picker("LibraryPersonalFilter", T("Favoritos y estado", "Favourites and status"));
-        personal.AddItem(T("Todos los juegos", "All games"));
-        personal.AddItem(T("Favoritos", "Favorites"));
-        foreach (GameStatus status in Enum.GetValues<GameStatus>())
-            personal.AddItem(GameStatusLabel(status));
-        personal.Select(state.Personal);
-        var install = Picker("LibraryInstall", T("Instalación", "Installation"));
-        install.AddItem(T("Instalados y sin instalar", "Installed and not installed"));
-        install.AddItem(T("Instalados", "Installed"));
-        install.AddItem(T("Sin instalar", "Not installed"));
-        install.Select((int)state.Install);
-        var clear = new Button { Name = "LibraryFiltersClear", Text = T("Quitar filtros", "Clear filters") };
-        body.AddChild(clear);
+
+        Group("LibrarySort", T("Ordenar por", "Sort by"), [.. LibrarySorts().Select((text, index) =>
+            (text, (Func<LibraryState, bool>)(item => item.Sort == index), (Func<LibraryState, LibraryState>)(item => item with { Sort = index })))]);
+        Group("LibrarySource", T("Origen", "Source"), [.. new (string, GameSource?)[]
+        {
+            (T("Todos", "All"), null), (T("Ejecutables", "Executables"), GameSource.Windows), ("ROM / ISO", GameSource.Rom), ("Cloud", GameSource.Cloud),
+            ("Steam", GameSource.Steam), ("Epic Games", GameSource.Epic)
+        }.Select(item => (item.Item1, (Func<LibraryState, bool>)(each => each.Source == item.Item2), (Func<LibraryState, LibraryState>)(each => each with { Source = item.Item2 })))]);
+        Group("LibraryPersonalFilter", T("Favoritos y estado", "Favourites and status"), [.. new[] { T("Todos", "All"), T("Favoritos", "Favourites") }
+            .Concat(Enum.GetValues<GameStatus>().Select(GameStatusLabel))
+            .Select((text, index) => (text, (Func<LibraryState, bool>)(item => item.Personal == index), (Func<LibraryState, LibraryState>)(item => item with { Personal = index })))]);
+        Group("LibraryInstall", T("Instalación", "Installation"), [.. new[] { T("Todos", "All"), T("Instalados", "Installed"), T("Sin instalar", "Not installed") }
+            .Select((text, index) => (text, (Func<LibraryState, bool>)(item => item.Install == (LibraryInstallFilter)index),
+                (Func<LibraryState, LibraryState>)(item => item with { Install = (LibraryInstallFilter)index })))]);
+        Group("LibraryCollection", T("Colección", "Collection"), [.. new[] { (Name: T("Todas las colecciones", "All collections"), Id: 0L) }.Concat(collections.Select(item => (item.Name, item.Id)))
+            .Select(item => (item.Name, (Func<LibraryState, bool>)(each => each.Collection == item.Id), (Func<LibraryState, LibraryState>)(each => each with { Collection = item.Id })))]);
+        column.AddChild(FitScroll(ui, ui.Scroll("LibraryFiltersScroll", bar: false), groups, 760));
+
+        var footer = ui.Row(14);
+        column.AddChild(footer);
+        var clear = ui.Button("LibraryFiltersClear", T("Quitar filtros", "Clear filters"), "trash");
         clear.Pressed += () =>
         {
-            dialog.Hide();
-            apply(state with { Source = null, Collection = 0, Personal = 0, Install = LibraryInstallFilter.All });
+            draft = draft with { Source = null, Collection = 0, Personal = 0, Install = LibraryInstallFilter.All };
+            foreach (var mark in marks)
+                mark();
         };
-        applyButton.Pressed += () =>
+        footer.AddChild(clear);
+        footer.AddChild(PrismUi.Spring());
+        var show = ui.Button("LibraryFiltersShow", T("Ver juegos", "Show games"), "check", PrismButton.Main);
+        show.Pressed += window.Dialog.Hide;
+        footer.AddChild(show);
+        rows.Add([clear, show]);
+        var first = rows[0].OfType<Control>().ElementAt(state.Sort);
+        SetFocusRows(first, [.. rows]);
+        OpenPrismPage(window, first, () =>
         {
-            int id = source.GetSelectedId();
-            dialog.Hide();
-            apply(state with
-            {
-                Source = id == 0 ? null : (GameSource)id, Collection = collection.GetSelectedId(), Personal = personal.Selected,
-                Install = (LibraryInstallFilter)install.Selected
-            });
-        };
-        SetPreferencesFocus(applyButton, cancel, source, collection, personal, install, clear);
-        OpenPreferencesDialog(dialog, new Vector2I(520, 640), source);
-    }
-
-    /// <summary>The stores whose installed games the library can find (Steam, Epic Games).</summary>
-    private void ShowLibraryScan(Control opener, Action reopen)
-    {
-        var (dialog, body, apply, cancel) = CreateGameDialog("LibraryScanDialog", T("Buscar juegos instalados", "Find installed games"), opener);
-        apply.Hide();
-        cancel.Text = T("Cerrar", "Close");
-        var choices = new List<Control>();
-        foreach (var (name, icon, source, title) in new[]
-        {
-            ("LibraryScanSteam", "controller", GameSource.Steam, T("Steam instalado", "Installed Steam games")),
-            ("LibraryScanEpic", "apps", GameSource.Epic, T("Epic Games instalado", "Installed Epic Games"))
-        })
-        {
-            var button = new Button { Name = name, Text = title, Icon = UniversalIcons.Get(icon, 22), Alignment = HorizontalAlignment.Left };
-            var store = source;
-            button.Pressed += () =>
-            {
-                dialog.Hide();
-                ShowStoreImport(store, reopen);
-            };
-            body.AddChild(button);
-            choices.Add(button);
-        }
-        SetPreferencesFocus(cancel, cancel, choices.ToArray());
-        OpenPreferencesDialog(dialog, new Vector2I(520, 360), choices[0]);
-    }
-
-    /// <summary>The batch metadata actions of the library: review the found matches or edit fields of many games.</summary>
-    private void ShowLibraryBatch(Control opener, Action reopen)
-    {
-        var (dialog, body, apply, cancel) = CreateGameDialog("LibraryBatchDialog", T("Metadatos en lote", "Batch metadata"), opener);
-        apply.Hide();
-        cancel.Text = T("Cerrar", "Close");
-        Button Choice(string name, string icon, string title, string detail, Action run)
-        {
-            var button = new Button { Name = name, Text = title, Icon = UniversalIcons.Get(icon, 22), Alignment = HorizontalAlignment.Left, TooltipText = detail };
-            button.Pressed += () =>
-            {
-                dialog.Hide();
-                run();
-            };
-            body.AddChild(button);
-            body.AddChild(new Label { Text = detail, ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart });
-            return button;
-        }
-        var review = Choice("LibraryBatchReview", "document", T("Revisar metadatos en lote", "Review metadata in batch"),
-            T("Confirma o descarta las coincidencias encontradas para varios juegos.", "Confirm or dismiss the matches found for several games."), () => ShowMetadataBatch(reopen));
-        var edit = Choice("LibraryBatchEdit", "text", T("Editar metadatos en lote", "Edit metadata in batch"),
-            T("Cambia el mismo campo en varios juegos a la vez.", "Change the same field in several games at once."), () => ShowBulkMetadataEdit(reopen));
-        SetPreferencesFocus(cancel, cancel, review, edit);
-        OpenPreferencesDialog(dialog, new Vector2I(560, 420), review);
+            if (draft != state)
+                apply(draft);
+        });
     }
 }

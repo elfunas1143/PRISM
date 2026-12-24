@@ -1035,7 +1035,7 @@ public partial class ProfilesScreen
                 float y = local.Y + picked.Size.Y + 6 * unit;
                 if (y + namePill.Size.Y > size.Y - bottom)
                     y = local.Y - namePill.Size.Y - 6 * unit;
-                namePill.Position = new Vector2(Mathf.Clamp(local.X + (picked.Size.X - namePill.Size.X) / 2, margin * 0.4f, size.X - namePill.Size.X - margin * 0.4f), y);
+                namePill.Position = new Vector2(Mathf.Clamp(local.X + (picked.Size.X - namePill.Size.X) / 2, margin * 0.4f, Mathf.Max(margin * 0.4f, size.X - namePill.Size.X - margin * 0.4f)), y);
             }
             scope.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
             editHint.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(text * 0.9f, 20 * unit));
@@ -1470,7 +1470,7 @@ public partial class ProfilesScreen
                 bool inside = presentationShown && hero.Visible;
                 ShowVideoPicker(profile!, watched, opener, video => PlayVideo(profile!, video, inside ? VideoSurface.Embedded : VideoSurface.Window, opener,
                         region: inside ? () => hero.GetGlobalRect() : null),
-                    () => ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id)));
+                    () => ShowGrid(profile!, -1, watched.Id));
             }
             void BackToLibrary(Control from, InputEvent input, bool down)
             {

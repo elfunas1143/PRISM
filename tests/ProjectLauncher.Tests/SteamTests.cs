@@ -31,6 +31,27 @@ public sealed class SteamTests : IDisposable
     }
 
     [Fact]
+    public void ImportsOnlyTheChosenGamesAndKeepsTheOnesAlreadyInTheLibrary()
+    {
+        string main = Path.Combine(_temp.FullName, "Steam");
+        Configure(main, Path.Combine(_temp.FullName, "Other"));
+        Manifest(main, 60, "First game", "First");
+        Manifest(main, 61, "Second game", "Second");
+        WriteAppInfo(main, (60, "game"), (61, "game"));
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
+        database.Profiles.CreateAndActivate("Test", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid), MetadataMode.Automatic);
+
+        Assert.Empty(database.Steam.KnownGames());
+        Assert.Equal(1, database.Steam.Import(main, false, new HashSet<uint> { 61 }).Added);
+        Assert.Equal("Second game", Assert.Single(database.Library.ListPage().Entries).Title);
+        Assert.Equal(new uint[] { 61 }, database.Steam.KnownGames());
+        // Choosing another one later leaves the first in place.
+        Assert.Equal(1, database.Steam.Import(main, false, new HashSet<uint> { 60 }).Added);
+        Assert.Equal(2, database.Library.ListPage().Entries.Count);
+        Assert.All(database.Library.ListPage().Entries, entry => Assert.Equal(GameAvailability.Installed, entry.Availability));
+    }
+
+    [Fact]
     public void RefreshPreservesIdentityManualTitleAndHistoryAcrossMoveAndUninstall()
     {
         string main = Path.Combine(_temp.FullName, "Steam");

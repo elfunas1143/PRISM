@@ -83,11 +83,37 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Si suena música, una tarjeta muestra la portada y la canción con Anterior, Pausar y Siguiente.
 - Las secciones se agrupan en Biblioteca, Interfaz y Herramientas, con datos útiles: cuántos juegos tienes, la interfaz activa y las descargas en curso. Escritorio y Salir y energía quedan fijos abajo.
 
+### Aspecto nuevo de PRISM
+
+- La selección de perfil, el asistente, Ajustes, Descargas, la biblioteca de juegos, Vídeos, Bandas sonoras y el visor de manuales estrenan un mismo diseño con los violetas del logotipo del inicio y las caras del prisma. Se adapta al tamaño de la ventana, al tamaño del texto y al alto contraste.
+- ¿Quién va a jugar?: el perfil elegido se ve en el centro, en un hexágono grande, y los demás a los lados.
+- Nuevo perfil: una ficha muestra cómo va quedando mientras eliges el nombre, el idioma y el avatar.
+- Avatares de personajes: las categorías van en una lista con su número de personajes y, al lado, los de la elegida.
+- Elige tus interfaces: cada una se ve en grande con una imagen real; ahí mismo se activa, se elige para empezar y se prueba.
+- Apariencia y contenido: las opciones están a la vista, con una muestra que cambia al momento, sin abrir ventanas.
+- Todo listo: resume tus elecciones y cada una lleva a su paso para cambiarla.
+- Ajustes: las categorías quedan siempre a la izquierda y cada opción enseña cómo se cambia: flechas, interruptor o barra.
+- Descargas: se filtran por estado (en curso, pendientes, con error y completadas) y cada una lleva sus propios botones.
+
+### Vídeos de un juego
+
+- La ventana Vídeos solo sirve para elegir qué ver: el vídeo en grande y la lista a su lado.
+- Gestionar vídeos reúne lo demás: descargar, cambiar el tipo, renombrar, quitar, añadir y las preferencias.
+- Al buscar en YouTube puedes marcar varios resultados y añadirlos a la vez.
+
+### Bandas sonoras de un juego
+
+- Se ven como un álbum: la carátula grande, sus canciones para reproducirlas y, debajo, los demás álbumes del juego.
+- Al buscar ves las canciones de cada resultado antes de importarlo, y puedes marcar varios.
+- Desde tu biblioteca puedes asociar varios álbumes a la vez, eligiéndolos por su carátula, y pasar uno a otro juego.
+
 ### Biblioteca de juegos
-- Nueva biblioteca: vistas rápidas Todos, Jugados recientemente, Favoritos e Instalados con su recuento, plataformas en chips, orden y una ventana «Filtros» con origen, colección, estado e instalación.
-- La cuadrícula de portadas es la vista predeterminada y llena el ancho; también hay lista con columnas. Ya no hay páginas: los juegos se cargan al desplazarte, y LT / RT (Re Pág / Av Pág) saltan de letra.
-- Al seleccionar un juego, un panel a la derecha muestra su arte, tu tiempo jugado y su estado, con Jugar, Favorito y Abrir ficha.
-- Abajo: Añadir juego, Buscar juegos instalados, Metadatos en lote… y Volver.
+
+- Nueva biblioteca: el juego seleccionado ocupa la parte de arriba con su arte, tus datos, Jugar, Favorito y Abrir ficha; debajo, las portadas a todo el ancho. También hay vista de lista.
+- Las vistas Todos, Recientes, Favoritos e Instalados y las plataformas están a mano, y el orden y los filtros comparten una ventana con todas las opciones a la vista.
+- Añadir juego reúne en una ventana las ROM, los programas, los accesos, Steam y Epic. De Steam y Epic puedes elegir qué juegos añadir.
+- Al añadir una ROM o una carpeta de ROM eliges también el emulador: uno de tus perfiles o uno nuevo que configuras ahí mismo.
+- Metadatos en lote enseña las portadas y resume el cambio antes de confirmarlo.
 - Nueva ficha del juego: el arte del juego de fondo, la caja 3D, cuatro cifras (tiempo jugado, última partida, partidas y estado), Jugar, Favorito, Mis datos y «Más…» con editar título, historial, colecciones, imágenes, abrir la carpeta, ocultar y quitar.
 - En la ficha, la pestaña General muestra la descripción, los datos, tu valoración y las últimas partidas; Bandas sonoras abre cada álbum en la biblioteca de música.
 - Las imágenes de la biblioteca y de la ficha se ven también si PRISM empieza en el Librero o la XMB; los títulos largos ya no se montan sobre la portada de al lado.
@@ -103,6 +129,8 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ### Lector de manuales
 
+- El manual ocupa casi toda la pantalla, con las flechas a los lados y una barra que muestra por dónde vas; al pulsarla saltas a ese punto.
+- Todas las páginas enseña las miniaturas para ir a cualquiera, y Ampliar acerca la página, que se mueve con las flechas, el stick o el ratón.
 - Pasar de página en un manual ya no corta la música. Las páginas se preparan en segundo plano y la siguiente se adelanta, así que el paso de página también es más fluido.
 
 ## 1.1.0 — 2026-12-18

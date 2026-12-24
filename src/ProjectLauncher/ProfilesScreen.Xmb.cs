@@ -526,7 +526,7 @@ public partial class ProfilesScreen
                 Videos = opener =>
                 {
                     if (games.Count > 0 && !InMusic() && !InVideos())
-                        ShowVideoPicker(profile!, games[current], opener, WatchVideo, () => ShowGameVideos(profile!, games[current], ReturnToSelection()));
+                        ShowVideoPicker(profile!, games[current], opener, WatchVideo, ReturnToSelection());
                 },
                 InterfaceActions = XmbActions,
                 EditInterface = opener => EditInterface(opener),

@@ -245,7 +245,7 @@ public partial class ProfilesScreen
 
                 ShowSettings(profile);
                 var settings = _settingsView!;
-                var categories = settings.Categories.GetChildren().OfType<UniversalRow>().ToArray();
+                var categories = settings.Tabs.ToArray();
                 foreach (var row in categories)
                     row.GrabFocus();
                 await Shot("ajustes-una-categoria", () =>

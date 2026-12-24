@@ -30,6 +30,24 @@ public sealed class EpicTests : IDisposable
     }
 
     [Fact]
+    public void ImportsOnlyTheChosenGamesAndKeepsTheOnesAlreadyInTheLibrary()
+    {
+        string install = MakeInstall("First");
+        Write("base", install);
+        Write("other", install, "c2", "Other");
+        var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));
+        database.Profiles.CreateAndActivate("Tester", new(LauncherLanguage.English, LauncherInterface.Grid, LauncherInterface.Grid), MetadataMode.Automatic);
+        var scan = EpicScanner.Scan(Manifests);
+        Assert.Equal(2, scan.Games.Count);
+
+        Assert.Empty(database.Epic.KnownGames());
+        Assert.Equal(1, database.Epic.Import(scan, false, new HashSet<string> { "fixture:c2:Other" }).Added);
+        Assert.Equal(new[] { "fixture:c2:Other" }, database.Epic.KnownGames());
+        Assert.Equal(1, database.Epic.Import(scan, false, new HashSet<string> { "fixture:c1:Base" }).Added);
+        Assert.Equal(2, database.Library.ListPage().Entries.Count);
+    }
+
+    [Fact]
     public void RefreshPreservesIdentityThroughChangesAndOnlyMarksAbsenceAfterACompleteScan()
     {
         var database = new LauncherDatabase(Path.Combine(_temp.FullName, "launcher.sqlite"));

@@ -334,16 +334,16 @@ public partial class ProfilesScreen
     {
         bool overGrid = _gridHintsHidden && _gridSurface is { } grid && IsInstanceValid(grid) && grid.IsVisibleInTree() && _windowLayer.Count == 0
             && !(_menu is { Closing: false } open && IsInstanceValid(open.Dialog) && open.Dialog.Visible) && _interfaceBrowser is not null;
-        // The music panel of the Grid shows its own keys.
-        _hintBar.Modulate = overGrid || _gridMusicClose is not null ? Colors.Transparent : Colors.White;
+        // The music panel of the Grid shows its own keys, and so does a violet window over the interface.
+        _hintBar.Modulate = overGrid || _gridMusicClose is not null || (_windowLayer.Active is { } front && front.HasMeta(PrismBlurMeta)) ? Colors.Transparent : Colors.White;
         // Under a window opened from the side menu, the panel would cover the hints of that window: they move left
         // of the panel, over the dimmed interface.
         // In a window so small that the panel covers it all there is no room beside it, and the hints are left out
         // (the window's own buttons remain).
         float covered = _menu is { Closing: false } menu && IsInstanceValid(menu.Dialog) && menu.Dialog.Visible ? MenuWidth(GetWindow().Size) : 0;
         // The XMB's own margins (canvas approved 2026-12-23).
-        _hintBar.OffsetRight = (XmbHintsLook ? -46 * XmbUnit : -24) - covered;
-        _hintBar.OffsetBottom = XmbHintsLook ? -24 * XmbUnit : -14;
+        _hintBar.OffsetRight = (PrismHintsLook ? -72 * PrismUi.ScaleFor(GetViewportRect().Size) : XmbHintsLook ? -46 * XmbUnit : -24) - covered;
+        _hintBar.OffsetBottom = PrismHintsLook ? -_prismHintBottom * PrismUi.ScaleFor(GetViewportRect().Size) : XmbHintsLook ? -24 * XmbUnit : -14;
         float room = GetViewportRect().Size.X - 48 - covered;
         if (covered > 0 && room < HintRoomBesideMenu)
         {
@@ -394,8 +394,6 @@ public partial class ProfilesScreen
             // The universal menu shows its own hints at the foot of the panel.
             if (_menu is { } menu && menu.Dialog == window)
                 return hints;
-            if (_characterWindow is { } characters && characters == window)
-                return CharacterAvatarHints(confirm, back, characters);
             if (_windowHints.TryGetValue(window.GetInstanceId(), out var own))
                 return own();
             hints.Add(new(confirm, T("Seleccionar", "Select"), null));
@@ -452,6 +450,8 @@ public partial class ProfilesScreen
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () => ShowUniversalMenu(context.Profile, context.Surface)));
             return hints;
         }
+        if (_screenHints is { } screenHints)
+            return screenHints();
         hints.Add(new(confirm, T("Confirmar", "Confirm"), null));
         if (_back is { } leave)
             hints.Add(new(back, T("Volver", "Back"), leave));
@@ -476,11 +476,10 @@ public partial class ProfilesScreen
         }
         var style = _style;
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
-        _hintBar.AddThemeConstantOverride("separation", XmbHintsLook ? (int)Math.Round(20 * XmbUnit) : style.HintSpacing);
+        _hintBar.AddThemeConstantOverride("separation", PrismHintsLook ? _prism!.Pi(25) : XmbHintsLook ? (int)Math.Round(20 * XmbUnit) : style.HintSpacing);
         foreach (var hint in hints)
-            _hintBar.AddChild(XmbHintsLook ? XmbHintItem(hint, XmbUnit, Math.Max(1f, size / 16f)) : HintItem(hint, style, size));
+            _hintBar.AddChild(PrismHintsLook ? PrismHintItem(hint, _prism!, _prismHintSize) : XmbHintsLook ? XmbHintItem(hint, XmbUnit, Math.Max(1f, size / 16f)) : HintItem(hint, style, size));
         FitHints();
-        MirrorCharacterHints(hints);
         MirrorWindowHints(hints);
     }
 
@@ -495,6 +494,12 @@ public partial class ProfilesScreen
         {
             row.RemoveChild(child);
             child.QueueFree();
+        }
+        if (_prismWindows.TryGetValue(window.GetInstanceId(), out var prism))
+        {
+            foreach (var hint in hints)
+                row.AddChild(PrismHintItem(hint, prism, 17));
+            return;
         }
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
         var style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);

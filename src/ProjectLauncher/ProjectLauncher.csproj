@@ -22,6 +22,9 @@
          (scripts/PlatformLogoAssets.ps1, licences in docs/LICENSING.md). -->
     <EmbeddedResource Include="PlatformLogos/*.png" LogicalName="PlatformLogos.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Branding/prism-emblem.png" LogicalName="Branding.prism-emblem.png" />
+    <EmbeddedResource Include="Branding/interface-grid.jpg" LogicalName="Branding.interface-grid.jpg" />
+    <EmbeddedResource Include="Branding/interface-shelf.jpg" LogicalName="Branding.interface-shelf.jpg" />
+    <EmbeddedResource Include="Branding/interface-xmb.jpg" LogicalName="Branding.interface-xmb.jpg" />
   </ItemGroup>
   <ItemGroup>
     <!-- Copies libvlc/win-x64 next to the assembly in the build and in the exported game. -->

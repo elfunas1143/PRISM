@@ -808,8 +808,13 @@ public partial class ProfilesScreen
                     FindChildrenIn<Button>(_interfaceBrowser!).Single(button => button.Name == "WizardCharacterAvatars").EmitSignal(BaseButton.SignalName.Pressed);
                     await Shot("screen", 1.6);
                     var screen = AllPopups().Single(panel => panel.Name == "CharacterAvatars" && panel.Visible);
+                    void Category(string key) => FindChildrenIn<Button>(screen).Single(button => button.Name == $"CharacterCategory_{key}").EmitSignal(BaseButton.SignalName.Pressed);
+                    Category("hololive");
+                    await Frame();
                     FindChildrenIn<Button>(screen).First(button => button.Name.ToString().StartsWith("Character_hololive_", StringComparison.Ordinal)).GrabFocus();
                     await Shot("hololive", 1.6);
+                    Category("bijou");
+                    await Frame();
                     var pick = FindChildrenIn<Button>(screen).Where(button => button.Name.ToString().StartsWith("Character_bijou_", StringComparison.Ordinal)).ElementAt(3);
                     pick.GrabFocus();
                     await Shot("bijou", 1.6);

@@ -114,243 +114,305 @@ public partial class ProfilesScreen
 
     private readonly DownloadActivity _downloadActivity = new();
 
+    private DownloadState? _downloadsFilter;
+
+    /// <summary>
+    /// The downloads (look «Bandeja» of the canvas approved 2026-12-23): the violet panel filters them by state, each with
+    /// its count, and at the right they are in groups; the one selected shows what can be done with it.
+    /// </summary>
     private void ShowDownloads(LauncherProfile active, Action? returnTo = null, string? focusKey = null)
     {
         active = FreshProfile(active);
-        var browser = BeginInterface(active, "DownloadsScreen", null, StyleScope.Universal);
-        browser.Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast);
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
         Action close = returnTo ?? (() => ReturnToLauncher(active));
-        _back = close;
+        var (ui, board) = BeginPrism("DownloadsScreen", close, active: active);
+        var browser = _interfaceBrowser!;
+        DownloadState?[] filters = [null, DownloadState.Active, DownloadState.Pending, DownloadState.Failed, DownloadState.Completed];
+        string[] filterIcons = ["download", "play", "clock", "warning", "check"];
+        _downloadsFilter = null;
 
-        var margin = new MarginContainer { Name = "DownloadsMargin", SizeFlagsVertical = SizeFlags.ExpandFill };
-        foreach (var (edge, value) in new[] { ("left", 56), ("right", 56), ("top", 34), ("bottom", 60) })
-            margin.AddThemeConstantOverride($"margin_{edge}", Px(value));
-        browser.AddChild(margin);
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", Px(12));
-        margin.AddChild(column);
-        var top = new HBoxContainer();
-        top.AddThemeConstantOverride("separation", Px(14));
-        column.AddChild(top);
-        var heading = new Label { Name = "DownloadsHeading", Text = T("Descargas", "Downloads"), ThemeTypeVariation = "UniversalHeader" };
-        heading.AddThemeFontSizeOverride("font_size", Px(32));
-        top.AddChild(heading);
-        var summary = new Label
+        var side = PrismSide(ui, board, "DownloadsSidebar", 800);
+        var left = ui.Column();
+        ui.Pin(side, left, 24, 48, 24, null);
+        left.AddChild(ui.Inset(ui.Label(T("Descargas", "Downloads"), 46, 700, line: 58, name: "DownloadsHeading"), 20, 0, 20, 0));
+        left.AddChild(ui.Gap(6));
+        var summary = ui.Label("", 19, 400, ui.Soft, 28, wrap: true, name: "DownloadsSummary");
+        left.AddChild(ui.Inset(summary, 20, 0, 20, 0));
+        left.AddChild(ui.Gap(28));
+        var nav = ui.Column(6, "DownloadsFilters");
+        left.AddChild(nav);
+        var tabs = new List<(Button Tab, Label Count)>();
+        for (int index = 0; index < filters.Length; index++)
         {
-            Name = "DownloadsSummary", ThemeTypeVariation = "UniversalCaption", SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        top.AddChild(summary);
-
-        var scroll = new ScrollContainer
-        {
-            Name = "DownloadsScroll", SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true
-        };
-        column.AddChild(scroll);
-        var groups = new VBoxContainer { Name = "DownloadsGroups", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        groups.AddThemeConstantOverride("separation", Px(10));
-        scroll.AddChild(groups);
-
-        var actions = new HBoxContainer { Name = "DownloadsActions" };
-        actions.AddThemeConstantOverride("separation", Px(10));
-        column.AddChild(actions);
-        Button Action(string name, string icon, string text)
-        {
-            var button = new Button { Name = name, Text = text, Icon = UniversalIcons.Get(icon, Px(20)), CustomMinimumSize = new Vector2(0, Px(42)) };
-            actions.AddChild(button);
-            return button;
+            var state = filters[index];
+            var tab = ui.SideTab($"DownloadsFilter{(state is { } known ? known.ToString() : "All")}", state is { } named ? StateName(named) : T("Todas", "All"), filterIcons[index],
+                index == 0, 60, 21);
+            nav.AddChild(tab);
+            tabs.Add((tab, ui.TabCount(tab, "0", 21)));
         }
-        var retry = Action("DownloadsRetry", "refresh", T("Descargar ahora o reintentar", "Download now or retry"));
-        var cancel = Action("DownloadsCancel", "trash", T("Cancelar descarga", "Cancel download"));
-        var clear = Action("DownloadsClear", "check", T("Quitar completadas", "Clear finished"));
-        var back = Action("DownloadsBack", "back", T("Volver", "Back"));
-        back.Pressed += close;
 
-        var cards = new Dictionary<string, (Button Card, ProgressBar Bar, Label Status, DownloadCard Model)>();
+        var column = ui.Column();
+        ui.Pin(board, column, ui.SideWidth + 56, 42, 72, 82);
+        var scroll = ui.Scroll("DownloadsScroll", bar: false);
+        column.AddChild(ScrollRoom(ui, scroll));
+        var groups = ui.Column(26, "DownloadsGroups");
+        var inset = ui.Inset(groups, 6, 6, 6, 6);
+        SetWide(inset);
+        inset.SizeFlagsVertical = SizeFlags.ExpandFill;
+        scroll.AddChild(inset);
+        column.AddChild(ui.Gap(18));
+        var footer = ui.Row(16, "DownloadsActions");
+        column.AddChild(footer);
+        var back = ui.Back_("DownloadsBack", T("Volver", "Back"));
+        back.Pressed += close;
+        footer.AddChild(back);
+        footer.AddChild(PrismUi.Spring());
+        var clear = ui.Button("DownloadsClear", T("Quitar completadas", "Clear finished"), "check", height: 60, size: 21);
+        footer.AddChild(clear);
+
+        var cards = new Dictionary<string, (PrismCard Card, PanelContainer Box, HBoxContainer Actions, ProgressBar Bar, Label Status, DownloadCard Model)>();
         string? selected = focusKey;
         string layout = "";
+        PrismCard? FirstCard() => cards.Values.FirstOrDefault().Card;
+        for (int index = 0; index < filters.Length; index++)
+        {
+            var state = filters[index];
+            tabs[index].Tab.FocusEntered += () => Filter(state);
+            tabs[index].Tab.Pressed += () =>
+            {
+                Filter(state);
+                FirstCard()?.GrabFocus();
+            };
+        }
         var timer = new Godot.Timer { WaitTime = 1, Autostart = true };
         browser.AddChild(timer);
         timer.Timeout += Refresh;
         Refresh();
         if (focusKey is not null && cards.TryGetValue(focusKey, out var wanted))
             wanted.Card.GrabFocus();
-        else if (cards.Values.FirstOrDefault() is { Card: { } first })
-            first.GrabFocus();
         else
-            back.GrabFocus();
+            (FirstCard() as Control ?? back).GrabFocus();
 
-        retry.Pressed += () =>
-        {
-            if (Selected() is not { CanRetry: true, ResourceId: { } id })
-                return;
-            _database.Downloads.RequestNow(active.Id, id);
-            Refresh();
-        };
-        cancel.Pressed += () =>
-        {
-            if (Selected() is not { CanCancel: true } card)
-                return;
-            ConfirmDataChange(T("¿Cancelar esta descarga?", "Cancel this download?"),
-                T("Se descartará lo que se haya descargado de esta tarea.", "Any partial bytes for this task will be discarded."),
-                T("Cancelar descarga", "Cancel download"), () =>
-                {
-                    if (card.ResourceId is { } resource)
-                        _database.Downloads.Remove(active.Id, resource);
-                    else if (card.ActivityId is { } activity)
-                        _downloadActivity.Cancel(activity);
-                    Refresh();
-                    (cards.Values.FirstOrDefault().Card as Control ?? back).GrabFocus();
-                });
-        };
         clear.Pressed += () =>
         {
             _database.Downloads.ClearCompleted(active.Id);
             foreach (var item in _downloadActivity.List().Where(item => item.State == DownloadState.Completed))
                 _downloadActivity.Cancel(item.Id);
             Refresh();
-            (cards.Values.FirstOrDefault().Card as Control ?? back).GrabFocus();
+            (FirstCard() as Control ?? back).GrabFocus();
         };
 
-        DownloadCard? Selected() => selected is not null && cards.TryGetValue(selected, out var entry) ? entry.Model : null;
+        void Filter(DownloadState? state)
+        {
+            if (_downloadsFilter == state)
+                return;
+            _downloadsFilter = state;
+            for (int index = 0; index < filters.Length; index++)
+                ui.MarkTab(tabs[index].Tab, filters[index] == state);
+            scroll.ScrollVertical = 0;
+            Refresh();
+        }
+
+        void Retry(DownloadCard card)
+        {
+            if (card is not { CanRetry: true, ResourceId: { } id })
+                return;
+            _database.Downloads.RequestNow(active.Id, id);
+            Refresh();
+        }
+
+        void Cancel(DownloadCard card) => ConfirmDataChange(T("¿Cancelar esta descarga?", "Cancel this download?"),
+            T("Se descartará lo que se haya descargado de esta tarea.", "Any partial bytes for this task will be discarded."),
+            T("Cancelar descarga", "Cancel download"), () =>
+            {
+                if (card.ResourceId is { } resource)
+                    _database.Downloads.Remove(active.Id, resource);
+                else if (card.ActivityId is { } activity)
+                    _downloadActivity.Cancel(activity);
+                Refresh();
+                (FirstCard() as Control ?? back).GrabFocus();
+            });
 
         void Refresh()
         {
             if (!IsInstanceValid(groups))
                 return;
-            var models = DownloadCards(active);
-            string next = string.Join("|", models.Select(model => $"{model.Key}:{model.State}:{model.CanRetry}:{model.CanCancel}"));
-            int active_ = models.Count(model => model.State == DownloadState.Active);
-            int pending = models.Count(model => model.State == DownloadState.Pending);
-            int failed = models.Count(model => model.State == DownloadState.Failed);
-            int done = models.Count(model => model.State == DownloadState.Completed);
-            summary.Text = models.Count == 0 ? T("No hay descargas.", "No downloads.")
-                : T($"{active_} en curso · {pending} pendientes · {failed} con error · {done} completadas",
-                    $"{active_} in progress · {pending} pending · {failed} failed · {done} finished");
+            var every = DownloadCards(active);
+            var models = every.Where(model => _downloadsFilter is null || model.State == _downloadsFilter).ToList();
+            int Count(DownloadState state) => every.Count(model => model.State == state);
+            summary.Text = every.Count == 0 ? T("Nada en curso", "Nothing in progress")
+                : T($"{Count(DownloadState.Active)} en curso · {Count(DownloadState.Pending)} pendientes · {Count(DownloadState.Failed)} con error",
+                    $"{Count(DownloadState.Active)} in progress · {Count(DownloadState.Pending)} pending · {Count(DownloadState.Failed)} failed");
+            for (int index = 0; index < filters.Length; index++)
+                tabs[index].Count.Text = (filters[index] is { } state ? Count(state) : every.Count).ToString();
+            clear.Visible = Count(DownloadState.Completed) > 0;
+            string next = $"{_downloadsFilter}#{every.Count}#" + string.Join("|", models.Select(model => $"{model.Key}:{model.State}:{model.CanRetry}:{model.CanCancel}"));
             if (next != layout)
             {
                 layout = next;
-                string? focused = GetViewport()?.GuiGetFocusOwner() is Button { } owner && cards.Values.Any(entry => entry.Card == owner)
-                    ? cards.First(entry => entry.Value.Card == owner).Key : null;
+                string? focused = GetViewport()?.GuiGetFocusOwner() is { } owner
+                    ? cards.FirstOrDefault(entry => entry.Value.Box.IsAncestorOf(owner)).Key : null;
                 foreach (Node child in groups.GetChildren())
                 {
                     groups.RemoveChild(child);
                     child.QueueFree();
                 }
                 cards.Clear();
+                foreach (var (tab, _) in tabs)
+                    tab.FocusNeighborRight = new NodePath();
                 if (models.Count == 0)
-                    groups.AddChild(new Label
-                    {
-                        Name = "DownloadsEmpty", ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                        Text = T("Aquí aparecen las imágenes, la música y los vídeos que se descargan.", "Artwork, music and videos being downloaded appear here.")
-                    });
+                    groups.AddChild(Empty(every.Count == 0));
                 foreach (var state in new[] { DownloadState.Active, DownloadState.Pending, DownloadState.Failed, DownloadState.Completed })
                 {
                     var members = models.Where(model => model.State == state).ToArray();
                     if (members.Length == 0)
                         continue;
-                    var title = new Label { Name = $"DownloadsGroup{state}", Text = StateName(state) + $" · {members.Length}", ThemeTypeVariation = "UniversalHeader" };
-                    title.AddThemeFontSizeOverride("font_size", Px(20));
-                    groups.AddChild(title);
-                    var flow = new HFlowContainer { Name = $"DownloadsCards{state}" };
-                    flow.AddThemeConstantOverride("h_separation", Px(12));
-                    flow.AddThemeConstantOverride("v_separation", Px(12));
-                    groups.AddChild(flow);
+                    var group = ui.Column(12);
+                    groups.AddChild(group);
+                    group.AddChild(ui.Label(StateName(state) + $" · {members.Length}", 20, 700, ui.Soft, 28, name: $"DownloadsGroup{state}"));
+                    var grid = new GridContainer { Name = $"DownloadsCards{state}", Columns = 2, MouseFilter = MouseFilterEnum.Ignore };
+                    grid.AddThemeConstantOverride("h_separation", ui.Pi(14));
+                    grid.AddThemeConstantOverride("v_separation", ui.Pi(14));
+                    group.AddChild(grid);
                     foreach (var model in members)
-                        cards[model.Key] = BuildCard(flow, model);
+                        cards[model.Key] = BuildCard(grid, model);
+                    // A lone card keeps the width of its column.
+                    if (members.Length == 1)
+                        grid.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
                 }
-                if (focused is not null && cards.TryGetValue(focused, out var again))
-                    again.Card.GrabFocus();
-                else if (focused is not null)
-                    (cards.Values.FirstOrDefault().Card as Control ?? back).GrabFocus();
+                if (selected is null || !cards.ContainsKey(selected))
+                    selected = cards.Keys.FirstOrDefault();
+                if (focused is not null)
+                    ((cards.TryGetValue(focused, out var again) ? again.Card : FirstCard()) as Control ?? back).GrabFocus();
+                foreach (var (tab, _) in tabs)
+                    tab.FocusNeighborRight = tab.GetPathTo(FirstCard() as Control ?? back);
             }
             foreach (var model in models)
                 if (cards.TryGetValue(model.Key, out var entry))
                 {
                     cards[model.Key] = entry with { Model = model };
                     entry.Status.Text = model.Status;
-                    entry.Bar.Visible = model.Progress is not null;
+                    entry.Bar.Visible = model.State == DownloadState.Active && model.Progress is not null;
                     entry.Bar.Value = (model.Progress ?? 0) * 100;
                     entry.Card.AccessibilityName = $"{model.Title} · {model.Caption} · {model.Status}";
                 }
-            UpdateActions();
+            Mark();
         }
 
-        void UpdateActions()
+        // Only the selected download shows its actions.
+        void Mark()
         {
-            var card = Selected();
-            retry.Disabled = card is not { CanRetry: true };
-            cancel.Disabled = card is not { CanCancel: true };
-            clear.Disabled = !cards.Values.Any(entry => entry.Model.State == DownloadState.Completed);
-        }
-
-        (Button, ProgressBar, Label, DownloadCard) BuildCard(HFlowContainer flow, DownloadCard model)
-        {
-            var card = new Button { Name = $"DownloadCard{model.Key}", CustomMinimumSize = new Vector2(Px(400), Px(112)), FocusMode = FocusModeEnum.All };
-            flow.AddChild(card);
-            var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-            row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-            foreach (var side in new[] { Godot.Side.Left, Godot.Side.Right })
-                row.SetAnchorAndOffset(side, side == Godot.Side.Left ? 0 : 1, side == Godot.Side.Left ? Px(10) : -Px(12));
-            row.AddThemeConstantOverride("separation", Px(12));
-            card.AddChild(row);
-            var picture = new TextureRect
+            foreach (var (key, entry) in cards)
             {
-                Name = "Picture", CustomMinimumSize = new Vector2(Px(68), Px(88)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter,
-                Texture = UniversalIcons.Get(model.Icon, Px(48)), MouseFilter = MouseFilterEnum.Ignore
-            };
-            row.AddChild(picture);
-            if (model.GameId != 0)
-                RequestGameArt(active, model.GameId, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], 128, (texture, _) =>
+                bool on = key == selected;
+                var look = ui.Box(on ? ui.CardOn : ui.Card, 18, 2, on ? ui.Main : entry.Model.State == DownloadState.Failed ? ui.ErrorEdge : ui.EdgeLow, 14, 14);
+                if (entry.Card.HasFocus())
                 {
-                    if (IsInstanceValid(picture) && texture is not null)
-                        picture.Texture = texture;
+                    // The ring of the selection goes around the whole box, actions included.
+                    look.BorderColor = ui.FocusRing;
+                    look.SetBorderWidthAll(Math.Max(2, ui.Pi(4)));
+                    look.SetExpandMarginAll(ui.Px(2));
+                }
+                entry.Box.AddThemeStyleboxOverride("panel", look);
+                entry.Actions.Visible = on && (entry.Model.CanRetry || entry.Model.CanCancel);
+            }
+        }
+
+        Control Empty(bool none)
+        {
+            var center = new CenterContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+            var stack = ui.Column();
+            stack.CustomMinimumSize = ui.V(720, 0);
+            center.AddChild(stack);
+            stack.AddChild(new PrismHex(ui, 240, 280) { Faceted = true, Frame = 10, Icon = "download", IconSize = 96, IconColor = ui.Main });
+            stack.AddChild(ui.Gap(32));
+            stack.AddChild(ui.Label(none ? T("No hay descargas", "No downloads") : T("Nada en este estado", "Nothing in this state"), 38, 700, line: 48, align: HorizontalAlignment.Center, name: "DownloadsEmpty"));
+            stack.AddChild(ui.Gap(10));
+            stack.AddChild(ui.Label(T("Aquí aparecen las imágenes, la música y los vídeos que se descargan.", "Artwork, music and videos being downloaded appear here."), 21, 400, ui.Dim, 32,
+                wrap: true, align: HorizontalAlignment.Center));
+            return center;
+        }
+
+        (PrismCard, PanelContainer, HBoxContainer, ProgressBar, Label, DownloadCard) BuildCard(GridContainer grid, DownloadCard model)
+        {
+            var box = new PanelContainer { Name = $"DownloadBox{model.Key}", SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkBegin, MouseFilter = MouseFilterEnum.Ignore };
+            grid.AddChild(box);
+            var stack = ui.Column();
+            box.AddChild(stack);
+            var card = new PrismCard($"DownloadCard{model.Key}");
+            ui.Paint(card, Colors.Transparent, null, ui.Text, 12, 0);
+            foreach (string state in new[] { "hover", "pressed", "hover_pressed", "focus" })
+                card.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+            stack.AddChild(card);
+            var body = ui.Column(14);
+            card.Content.AddChild(body);
+            var row = ui.Row(18);
+            body.AddChild(row);
+            var picture = new PrismPicture(ui, null, 76, 76, 12, ui.Badge) { Name = "Picture", SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            row.AddChild(picture);
+            var icon = ui.Icon(model.Icon, 35);
+            picture.AddChild(icon);
+            icon.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            if (model.GameId != 0)
+                RequestGameArt(active, model.GameId, [ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon], 256, (texture, _) =>
+                {
+                    if (!IsInstanceValid(picture) || texture is null)
+                        return;
+                    picture.Show(texture);
+                    icon.Hide();
                 });
-            var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = MouseFilterEnum.Ignore };
-            text.AddThemeConstantOverride("separation", Px(4));
-            row.AddChild(text);
-            var title = new Label { Text = model.Title, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, MouseFilter = MouseFilterEnum.Ignore };
-            title.AddThemeFontSizeOverride("font_size", Px(17));
-            text.AddChild(title);
-            text.AddChild(new Label
-            {
-                Text = model.Caption, ThemeTypeVariation = "UniversalCaption", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                MouseFilter = MouseFilterEnum.Ignore
-            });
-            var bar = new ProgressBar
-            {
-                Name = "Progress", MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(0, Px(6)),
-                MouseFilter = MouseFilterEnum.Ignore
-            };
-            bar.AddThemeStyleboxOverride("background", new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.12f), CornerRadiusTopLeft = Px(3), CornerRadiusTopRight = Px(3), CornerRadiusBottomLeft = Px(3), CornerRadiusBottomRight = Px(3) });
-            bar.AddThemeStyleboxOverride("fill", new StyleBoxFlat { BgColor = model.State == DownloadState.Failed ? new Color("#eb6263") : UniversalChart.Series[0], CornerRadiusTopLeft = Px(3), CornerRadiusTopRight = Px(3), CornerRadiusBottomLeft = Px(3), CornerRadiusBottomRight = Px(3) });
-            text.AddChild(bar);
-            var status = new Label
-            {
-                Name = "Status", ThemeTypeVariation = "UniversalCaption", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                MouseFilter = MouseFilterEnum.Ignore
-            };
-            text.AddChild(status);
+            var texts = ui.Column();
+            texts.Alignment = BoxContainer.AlignmentMode.Center;
+            SetWide(texts);
+            row.AddChild(texts);
+            texts.AddChild(ui.Label(model.Title, 22, 700, line: 30, cut: true));
+            texts.AddChild(ui.Label(model.Caption, 16, 400, ui.Dim, 23, cut: true));
+            bool failed = model.State == DownloadState.Failed;
+            var status = ui.Label(model.Status, 17, 500, failed ? ui.Error : ui.Soft, 24, cut: !failed, wrap: failed, name: "Status");
+            texts.AddChild(status);
+            var bar = new ProgressBar { Name = "Progress", MinValue = 0, MaxValue = 100, ShowPercentage = false, CustomMinimumSize = new Vector2(0, ui.Px(10)), MouseFilter = MouseFilterEnum.Ignore };
+            bar.AddThemeStyleboxOverride("background", ui.Box(ui.EdgeLow, 5));
+            bar.AddThemeStyleboxOverride("fill", ui.Box(ui.Main, 5));
+            body.AddChild(bar);
+            var actions = ui.Row(12);
+            // Its gap over the card comes and goes with it.
+            stack.AddThemeConstantOverride("separation", ui.Pi(14));
+            stack.AddChild(actions);
             string key = model.Key;
+            var buttons = new List<Control>();
+            Button Action(string name, string glyph, string text, bool main, Action<DownloadCard> run)
+            {
+                var button = ui.Button(name, text, glyph, main ? PrismButton.Main : PrismButton.Plain, 48, 18, 22, padLeft: 20, padRight: 20, radius: 12);
+                ui.Style(button, 18, 700);
+                if (!main)
+                    ui.Paint(button, Colors.Transparent, ui.EdgeStrong, ui.Text, 12, 2, 20, 20);
+                button.AddThemeConstantOverride("h_separation", ui.Pi(10));
+                button.Pressed += () => run(cards.TryGetValue(key, out var entry) ? entry.Model : model);
+                actions.AddChild(button);
+                buttons.Add(button);
+                return button;
+            }
+            if (model.CanRetry)
+                Action("DownloadsRetry", "refresh", failed ? T("Reintentar", "Retry") : T("Descargar ahora", "Download now"), true, Retry);
+            if (model.CanCancel)
+                Action("DownloadsCancel", "trash", T("Cancelar", "Cancel"), false, Cancel);
+            LinkFocus(buttons, vertical: false);
             card.FocusEntered += () =>
             {
                 selected = key;
-                UpdateActions();
+                Mark();
             };
+            card.FocusExited += () => Callable.From(() =>
+            {
+                if (IsInstanceValid(box) && box.IsInsideTree())
+                    Mark();
+            }).CallDeferred();
             card.Pressed += () =>
             {
                 selected = key;
-                UpdateActions();
-                if (!retry.Disabled)
-                    retry.GrabFocus();
-                else if (!cancel.Disabled)
-                    cancel.GrabFocus();
+                Mark();
+                buttons.FirstOrDefault()?.GrabFocus();
             };
-            return (card, bar, status, model);
+            return (card, box, actions, bar, status, model);
         }
     }
 

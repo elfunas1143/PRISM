@@ -151,17 +151,7 @@ public partial class ProfilesScreen
             }
             catch (Exception error)
             {
-                if (error is not (FileNotFoundException or InvalidEmulatorException))
-                    GD.PushWarning($"Emulator not saved ({error.GetType().Name}).");
-                status.Text = error switch
-                {
-                    FileNotFoundException => T("No se encontró el ejecutable.", "The executable was not found."),
-                    InvalidEmulatorException { ParamName: "name" } => T("Escribe un nombre que no use otro emulador.", "Enter a name that no other emulator uses."),
-                    InvalidEmulatorException { ParamName: "executable" } => T("Elige un programa .exe de Windows con su ruta completa.", "Choose a Windows .exe program with its full path."),
-                    InvalidEmulatorException { ParamName: "arguments" } => T("Revisa los argumentos: cierra todas las comillas.", "Check the arguments: close every quote."),
-                    InvalidEmulatorException { ParamName: "platforms" } => T("Elige al menos una plataforma.", "Choose at least one platform."),
-                    _ => T("No se pudo guardar el emulador.", "Could not save the emulator.")
-                };
+                status.Text = EmulatorProblem(error);
             }
         });
         if (existing is not null)

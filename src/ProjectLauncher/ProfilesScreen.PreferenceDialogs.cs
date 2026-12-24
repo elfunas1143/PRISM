@@ -39,7 +39,9 @@ public partial class ProfilesScreen
         var dialog = new PopupPanel
         {
             Name = name, Exclusive = true, Transient = true, WrapControls = false, Transparent = true, TransparentBg = true,
-            Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
+            // Over a violet screen or window, the common windows take its colours.
+            Theme = PrismHintsLook || _windowLayer.Active is { } front && _prismWindows.ContainsKey(front.GetInstanceId())
+                ? NewPrism().Theme(Theme) : LauncherStyles.UniversalTheme(Theme, _display.HighContrast)
         };
         _windowLayer.Declare(dialog, opener);
         var bounds = new Control { Name = "Bounds" };
@@ -541,11 +543,11 @@ public partial class ProfilesScreen
     }
 
     /// <summary>
-    /// Dimmed and blurred while a window is open, except a live preview and the side menu on its way out (it fades the
+    /// Dimmed and blurred while a window is open, except the violet ones (they darken the screen themselves), a live preview and the side menu on its way out (it fades the
     /// backdrop itself as it slides away, and must not bring it back).
     /// </summary>
     private bool BackdropWanted(Window? active) =>
-        active is not null && !LiveWindows.Contains(active.Name) && !active.HasMeta(WindowLiveMeta) && !(_menu is { Closing: true } closing && active == closing.Dialog);
+        active is not null && (!_prismWindows.ContainsKey(active.GetInstanceId()) || active.HasMeta(PrismBlurMeta)) && !LiveWindows.Contains(active.Name) && !active.HasMeta(WindowLiveMeta) && !(_menu is { Closing: true } closing && active == closing.Dialog);
 
     /// <summary>
     /// The backdrop is updated when a window shows or hides; a window can also leave with the screen it belonged to

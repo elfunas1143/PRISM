@@ -28,7 +28,20 @@ public sealed class EpicLibrary(LauncherDatabase database)
         }
     }
 
-    public EpicImportResult Import(EpicScan reviewed, bool autoRefresh)
+    /// <summary>The Epic Games the library already knows, by their product.</summary>
+    public IReadOnlySet<string> KnownGames()
+    {
+        using var connection = database.Open();
+        using var command = new SqliteCommand("SELECT product_key FROM epic_installations;", connection);
+        using var rows = command.ExecuteReader();
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        while (rows.Read())
+            known.Add(rows.GetString(0));
+        return known;
+    }
+
+    /// <param name="only">The new games to add; null adds every one found.</param>
+    public EpicImportResult Import(EpicScan reviewed, bool autoRefresh, IReadOnlySet<string>? only = null)
     {
         lock (_refreshLock)
         {
@@ -36,7 +49,7 @@ public sealed class EpicLibrary(LauncherDatabase database)
             var visibleReview = FilterExcluded(reviewed, database.Library.Exclusions());
             if (reviewed.Complete != scan.Complete || !visibleReview.Games.SequenceEqual(scan.Games))
                 throw new EpicScanChangedException();
-            return Apply(scan, autoRefresh);
+            return Apply(scan, autoRefresh, only: only);
         }
     }
 
@@ -66,7 +79,7 @@ public sealed class EpicLibrary(LauncherDatabase database)
         return scan with { Games = scan.Games.Where(game => !excluded.Contains(game.ProductKey)).ToArray() };
     }
 
-    private EpicImportResult Apply(EpicScan scan, bool? autoRefresh, bool onlyKnown = false)
+    private EpicImportResult Apply(EpicScan scan, bool? autoRefresh, bool onlyKnown = false, IReadOnlySet<string>? only = null)
     {
         using var connection = database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -94,7 +107,7 @@ public sealed class EpicLibrary(LauncherDatabase database)
         using var update = new SqliteCommand("UPDATE epic_installations SET install_path=$path WHERE product_key=$product;", connection, transaction);
         var updateProduct = update.Parameters.Add("$product", SqliteType.Text);
         var updatePath = update.Parameters.Add("$path", SqliteType.Text);
-        int added = 0;
+        int added = 0, skipped = 0;
         foreach (var game in scan.Games)
         {
             if (previous.Remove(game.ProductKey, out string? previousPath))
@@ -103,8 +116,11 @@ public sealed class EpicLibrary(LauncherDatabase database)
                     UpdatePath(game.ProductKey, game.Folder);
                 continue;
             }
-            if (onlyKnown)
+            if (onlyKnown || only is not null && !only.Contains(game.ProductKey))
+            {
+                skipped++;
                 continue;
+            }
             string reference = "epic:" + game.ProductKey;
             location.Value = reference;
             locationKey.Value = reference.ToUpperInvariant();
@@ -135,7 +151,7 @@ public sealed class EpicLibrary(LauncherDatabase database)
             settings.ExecuteNonQuery();
         }
         transaction.Commit();
-        return new EpicImportResult(scan, added, scan.Games.Count - added);
+        return new EpicImportResult(scan, added, scan.Games.Count - added - skipped);
 
         void UpdatePath(string product, string? path)
         {

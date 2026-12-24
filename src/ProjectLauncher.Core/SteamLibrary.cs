@@ -40,12 +40,25 @@ public sealed class SteamLibrary(LauncherDatabase database)
         }
     }
 
-    public SteamImportResult Import(string clientFolder, bool autoRefresh)
+    /// <summary>The Steam games the library already knows, by their id.</summary>
+    public IReadOnlySet<uint> KnownGames()
+    {
+        using var connection = database.Open();
+        using var command = new SqliteCommand("SELECT app_id FROM steam_installations;", connection);
+        using var rows = command.ExecuteReader();
+        var known = new HashSet<uint>();
+        while (rows.Read())
+            known.Add((uint)rows.GetInt64(0));
+        return known;
+    }
+
+    /// <param name="only">The new games to add; null adds every one found.</param>
+    public SteamImportResult Import(string clientFolder, bool autoRefresh, IReadOnlySet<uint>? only = null)
     {
         lock (_refreshLock)
         {
             var scan = SteamScanner.Scan(clientFolder);
-            return Apply(scan, autoRefresh);
+            return Apply(scan, autoRefresh, only: only);
         }
     }
 
@@ -75,7 +88,7 @@ public sealed class SteamLibrary(LauncherDatabase database)
         return scan with { Games = scan.Games.Where(game => !excluded.Contains(game.AppId.ToString(CultureInfo.InvariantCulture))).ToArray() };
     }
 
-    private SteamImportResult Apply(SteamScan scan, bool? autoRefresh, bool onlyKnown = false)
+    private SteamImportResult Apply(SteamScan scan, bool? autoRefresh, bool onlyKnown = false, IReadOnlySet<uint>? only = null)
     {
         using var connection = database.Open();
         using var transaction = connection.BeginTransaction(deferred: false);
@@ -105,7 +118,7 @@ public sealed class SteamLibrary(LauncherDatabase database)
         using var update = new SqliteCommand("UPDATE steam_installations SET install_path=$path WHERE app_id=$app;", connection, transaction);
         var updateId = update.Parameters.Add("$app", SqliteType.Integer);
         var updatePath = update.Parameters.Add("$path", SqliteType.Text);
-        int added = 0;
+        int added = 0, skipped = 0;
         foreach (var game in scan.Games)
         {
             if (previous.Remove(game.AppId, out string? priorPath))
@@ -114,8 +127,11 @@ public sealed class SteamLibrary(LauncherDatabase database)
                     UpdatePath(game.AppId, game.Folder);
                 continue;
             }
-            if (onlyKnown)
+            if (onlyKnown || only is not null && !only.Contains(game.AppId))
+            {
+                skipped++;
                 continue;
+            }
             string normalizedTitle = LibraryStore.Shorten(game.Title);
             reference.Value = "steam://rungameid/" + game.AppId.ToString(CultureInfo.InvariantCulture);
             title.Value = normalizedTitle;
@@ -144,7 +160,7 @@ public sealed class SteamLibrary(LauncherDatabase database)
             settings.ExecuteNonQuery();
         }
         transaction.Commit();
-        return new SteamImportResult(scan, added, scan.Games.Count - added);
+        return new SteamImportResult(scan, added, scan.Games.Count - added - skipped);
 
         void UpdatePath(uint app, string? path)
         {
