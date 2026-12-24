@@ -136,6 +136,10 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Todas las páginas enseña las miniaturas para ir a cualquiera, y Ampliar acerca la página, que se mueve con las flechas, el stick o el ratón.
 - Pasar de página en un manual ya no corta la música. Las páginas se preparan en segundo plano y la siguiente se adelanta, así que el paso de página también es más fluido.
 
+### Añadir vídeos con mando
+
+- En «Añadir vídeos», arriba y abajo pasan por todas las filas de tipos, izquierda y derecha vuelven a la opción y al resultado donde estabas, y el botón Añadir ya no recibe la selección mientras está apagado.
+
 ## 1.1.0 — 2026-12-18
 
 ### Inspección 3D

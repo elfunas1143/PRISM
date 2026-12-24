@@ -4904,6 +4904,27 @@ public partial class ProfilesScreen
             Require(_language != LauncherLanguage.Spanish || Result(0).AccessibilityName.Contains("español", StringComparison.Ordinal), "videos in the program's language come first");
             Require(_database.Videos.List(game.Id).Count == 0, "searching adds nothing");
 
+            // The controller walks each side on its own and going across comes back to the same result (2026-12-24).
+            string At() => GetViewport().GuiGetFocusOwner()?.Name.ToString() ?? "";
+            string Owner() => (_windowLayer.Active ?? (Viewport)GetTree().Root).GuiGetFocusOwner()?.Name.ToString() ?? At();
+            var kinds = Enumerable.Range(0, 6).Select(index => Find<Button>($"VideoFind{index}")).ToArray();
+            var kindLines = kinds.GroupBy(chip => chip.Position.Y).OrderBy(line => line.Key).Select(line => line.ToArray()).ToArray();
+            Require(kindLines.Length > 1, $"the kinds take several lines ({kindLines.Length})");
+            kinds[0].GrabFocus();
+            await Tap(JoyButton.DpadDown);
+            Require(kindLines[1].Any(chip => chip.Name == Owner()), $"down goes to the next line of kinds ({Owner()})");
+            Result(1).GrabFocus();
+            await Tap(JoyButton.DpadLeft);
+            Require(kindLines[1].Any(chip => chip.Name == Owner()), $"left goes back to where the other side was left ({Owner()})");
+            kindLines[1][^1].GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            Require(Owner() == "VideoResult1", $"right returns to the same result ({Owner()})");
+            await Tap(JoyButton.DpadDown);
+            await Tap(JoyButton.DpadDown);
+            Require(Owner() == "VideoPreview", $"with nothing marked, the last result leads to Preview, not to the button that is off ({Owner()})");
+            await Tap(JoyButton.DpadUp);
+            Require(Owner() == "VideoResult2", $"up from the buttons returns to the result ({Owner()})");
+
             // A preview pauses the music, shows the picture and gives it back when it stops.
             StartMusic();
             await Until(() => album is null || _music.Playing);

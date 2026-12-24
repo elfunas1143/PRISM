@@ -779,6 +779,8 @@ public partial class ProfilesScreen
             var add = ui.Button("VideoAddChosen", T("Añadir", "Add"), "plus", PrismButton.Main);
             foot.AddChild(add);
             var rows = new List<(PrismCard Row, PrismPicture Picture, PrismTick Tick)>();
+            // The control of the left side last used.
+            Control? aside = null;
             var existing = _database.Videos.List(game.Id).Select(video => video.Source).ToHashSet(StringComparer.Ordinal);
             query.TextChanged += text => state.Query = text;
             query.TextSubmitted += _ => Search([query.Text]);
@@ -811,44 +813,60 @@ public partial class ProfilesScreen
                 Watch(new GameVideo(0, game.Id, found.Title, found.Kind, found.Source, found.Channel, found.DurationMs ?? 0, null, null, null, 0), VideoSurface.Window);
             };
             add.Pressed += AddChosen;
+            foreach (var control in sourceChips.Concat(kindChips).Append<Control>(query).Append(go))
+                control.FocusEntered += () => aside = control;
+            if (kindChips[0].GetParent() is Container flow)
+                flow.SortChildren += () => Callable.From(Wire).CallDeferred();
             Fill();
             first = rows.Count > 0 ? rows[Math.Min(state.Result, rows.Count - 1)].Row : query;
             if (state.Found.Count == 0 && state.Generation == 0)
                 Search([.. queries.Take(2)]);
             Update();
 
+            // The two sides are walked apart: up and down keep to the side, and going across returns to where each one was
+            // left. The kinds take as many lines as fit, so their rows are read once laid out.
             void Wire()
             {
-                SetFocusRows(null, [[up], .. above, kindChips]);
+                if (!IsInstanceValid(list) || !list.IsInsideTree())
+                    return;
+                Control[][] lines = [sourceChips.ToArray(), [query, go], .. kindChips.GroupBy(chip => chip.Position.Y).OrderBy(line => line.Key).Select(line => line.ToArray<Control>())];
+                SetFocusRows(null, [[up], .. lines]);
+                foreach (var chip in lines[^1])
+                    chip.FocusNeighborBottom = chip.GetPathTo(chip);
+                up.FocusNeighborTop = up.FocusNeighborRight = up.GetPathTo(up);
+                up.FocusNeighborLeft = up.GetPathTo(sourceChips[^1]);
                 var cards = rows.Select(item => (Control)item.Row).ToList();
                 LinkFocus(cards, vertical: true);
-                LinkFocus([preview, add], vertical: false);
-                Control beside = cards.Count > 0 ? cards[Math.Min(state.Result, cards.Count - 1)] : add;
-                foreach (var control in kindChips.Append(go))
-                    if (control == go || control == kindChips[^1])
-                        control.FocusNeighborRight = control.GetPathTo(beside);
-                foreach (var chip in kindChips)
-                {
-                    chip.FocusNeighborTop = chip.GetPathTo(query);
-                    chip.FocusNeighborBottom = chip.GetPathTo(chip);
-                }
-                up.FocusNeighborTop = up.GetPathTo(up);
+                // A button that is off is skipped.
+                Control foot = add.Disabled ? preview : add;
+                preview.FocusNeighborRight = preview.GetPathTo(foot);
+                add.FocusNeighborLeft = add.GetPathTo(preview);
+                add.FocusNeighborRight = add.GetPathTo(add);
+                foreach (var button in new[] { preview, add })
+                    button.FocusNeighborBottom = button.GetPathTo(button);
                 foreach (var card in cards)
-                {
-                    card.FocusNeighborLeft = card.GetPathTo(query);
                     card.FocusNeighborRight = card.GetPathTo(card);
-                }
                 if (cards.Count > 0)
                 {
                     cards[0].FocusNeighborTop = cards[0].GetPathTo(up);
-                    cards[^1].FocusNeighborBottom = cards[^1].GetPathTo(add);
+                    cards[^1].FocusNeighborBottom = cards[^1].GetPathTo(foot);
                 }
-                foreach (var button in new[] { preview, add })
-                {
-                    button.FocusNeighborTop = button.GetPathTo(cards.Count > 0 ? cards[^1] : up);
-                    button.FocusNeighborBottom = button.GetPathTo(button);
-                }
-                preview.FocusNeighborLeft = preview.GetPathTo(query);
+                Cross();
+            }
+
+            void Cross()
+            {
+                Control? card = rows.Count > 0 ? rows[Math.Clamp(state.Result, 0, rows.Count - 1)].Row : null;
+                var side = aside is not null && IsInstanceValid(aside) ? aside : query;
+                foreach (var edge in kindChips.GroupBy(chip => chip.Position.Y).Select(line => line.Last()).Append(go).Append(sourceChips[^1]))
+                    edge.FocusNeighborRight = edge.GetPathTo(card ?? edge);
+                if (card is null)
+                    return;
+                up.FocusNeighborBottom = up.GetPathTo(card);
+                card.FocusNeighborLeft = card.GetPathTo(side);
+                preview.FocusNeighborLeft = preview.GetPathTo(side);
+                preview.FocusNeighborTop = preview.GetPathTo(card);
+                add.FocusNeighborTop = add.GetPathTo(card);
             }
 
             void Fill()
@@ -871,7 +889,11 @@ public partial class ProfilesScreen
                     if (known)
                         row.Modulate = new Color(1, 1, 1, 0.6f);
                     MarkRow(row, tick.On);
-                    row.FocusEntered += () => state.Result = at;
+                    row.FocusEntered += () =>
+                    {
+                        state.Result = at;
+                        Cross();
+                    };
                     row.Pressed += () =>
                     {
                         if (known)
@@ -897,6 +919,7 @@ public partial class ProfilesScreen
                 bool running = state.Searching is not null;
                 go.Text = running ? T("Cancelar", "Cancel") : T("Buscar", "Search");
                 go.Icon = UniversalIcons.Get(running ? "close" : "search", ui.Pi(24));
+                Wire();
             }
 
             async void Search(IReadOnlyList<string> texts)
