@@ -41,12 +41,14 @@ public partial class ProfilesScreen
         ("Hogwarts Legacy", "2023", "Avalanche Software", "Rol", "Role-playing", 0, 0)
     ];
 
-    private async Task RunReadmeGallery(string art, LauncherProfile profile, Func<string, GameEntry> game, Func<string, double, Task> shot, Func<double, Task> wait, Action<string> press)
+    /// <summary>The logos, facts, hours, ratings and collections of the invented profile; the trailer uses them too.</summary>
+    private void PrepareReadmeGames(string art, LauncherProfile profile, Func<string, GameEntry> game, IReadOnlyCollection<string>? without = null)
     {
-        foreach (string folder in Directory.GetDirectories(art).Where(each => File.Exists(Path.Combine(each, "title.txt")) && File.Exists(Path.Combine(each, "logo.png"))))
+        bool Has(string title) => without?.Contains(title) != true;
+        foreach (string folder in Directory.GetDirectories(art).Where(each => File.Exists(Path.Combine(each, "title.txt")) && File.Exists(Path.Combine(each, "logo.png")) && Has(File.ReadAllText(Path.Combine(each, "title.txt")).Trim())))
             _database.Resources.Import(game(File.ReadAllText(Path.Combine(folder, "title.txt")).Trim()).Id, ResourceKind.Logo, Path.Combine(folder, "logo.png"));
         int nth = 0;
-        foreach (var item in ReadmeGames)
+        foreach (var item in ReadmeGames.Where(each => Has(each.Title)))
         {
             var entry = game(item.Title);
             _database.Metadata.SaveDetails(entry.Id, new GameDetails(ReleaseYear: item.Year, Developer: item.Developer, Genre: T(item.Genre, item.GenreEn),
@@ -66,12 +68,16 @@ public partial class ProfilesScreen
         void Shelf(string name, params string[] titles)
         {
             long list = _database.UserCollections.Create(profile.Id, name, null);
-            foreach (string title in titles)
+            foreach (string title in titles.Where(Has))
                 _database.UserCollections.Add(profile.Id, list, game(title).Id);
         }
         Shelf(T("Imprescindibles", "Must-plays"), "Celeste", "Hollow Knight", "Outer Wilds", "Portal 2", "Hades", "ELDEN RING", "Stardew Valley", "The Witcher 3: Wild Hunt", "Baldur's Gate 3", "Red Dead Redemption 2", "God of War", "Half-Life 2");
         Shelf(T("Partidas cortas", "Quick games"), "Balatro", "Dead Cells", "Slay the Spire", "Vampire Survivors", "Rocket League", "Cuphead", "Hades", "Deep Rock Galactic", "Terraria", "Portal");
+    }
 
+    private async Task RunReadmeGallery(string art, LauncherProfile profile, Func<string, GameEntry> game, Func<string, double, Task> shot, Func<double, Task> wait, Action<string> press)
+    {
+        PrepareReadmeGames(art, profile, game);
         var layouts = _database.GridLayouts;
         void Look(GridDistribution layout) => _database.Collections.SaveGridPreferences(profile.Id,
             _database.Collections.GetGridPreferences(profile.Id) with { Appearance = GridAppearance.Default with { Distribution = layout } });
@@ -129,8 +135,37 @@ public partial class ProfilesScreen
         _back?.Invoke();
         await wait(0.5);
 
-        // Invented records, with drawn covers.
+        ImportReadmeRecords();
+        ShowMusic(profile, () => ShowGrid(profile));
+        await shot("musica", 2);
+
+        // PC games face outwards, so the shelves show their covers.
+        _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
+        ShowShelf(profile, "Windows", chosen);
+        await wait(12);
+        // One shelf down, so the three rows show.
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = true });
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = false });
+        await shot("librero", 3);
+        ShowXmb(profile, "Windows", chosen);
+        await shot("xmb", 5);
+        ShowStatistics(profile);
+        await shot("estadisticas", 2);
+        ShowProfileSelector();
+        await shot("perfiles", 2);
+    }
+
+    /// <summary>Invented records, with drawn covers. With <paramref name="recording"/>, every song is a copy of it and can be played.</summary>
+    private void ImportReadmeRecords(string? recording = null)
+    {
         string audio = Directory.CreateDirectory(Path.Combine(_dataDirectory, "Musica")).FullName;
+        string SongFile(int album, int at)
+        {
+            string file = Path.Combine(audio, $"{album}-{at}{(recording is null ? ".flac" : Path.GetExtension(recording))}");
+            if (recording is not null)
+                File.Copy(recording, file);
+            return file;
+        }
         var records = new[]
         {
             ("Marea nocturna", "Night Tide", "Faro Norte", "1b2a5c", "f4c95d", 9), ("Ciudad de cristal", "Glass City", "Los Satélites", "7a2e3b", "f0e2c8", 11),
@@ -157,25 +192,8 @@ public partial class ProfilesScreen
                 drawn.SavePng(cover);
             }
             _database.Music.Import(new MusicAlbumProposal(audio, T(name, english), band, (2016 + index).ToString(), T("Electrónica", "Electronic"), MusicKind.Album,
-                [.. Enumerable.Range(1, count).Select(at => new MusicTrackProposal(Path.Combine(audio, $"{index}-{at}.flac"), T(songs[at - 1].Item1, songs[at - 1].Item2), "", 1, at, 150000 + (at * 37 + index * 13) % 110 * 1000))],
-                cover, null, null, null), MusicKind.Album);
+                [.. Enumerable.Range(1, count).Select(at => new MusicTrackProposal(SongFile(index, at), T(songs[at - 1].Item1, songs[at - 1].Item2), "", 1, at, 150000 + (at * 37 + index * 13) % 110 * 1000))],
+                cover, null, null, null), recording is not null && index % 3 == 1 ? MusicKind.Movie : MusicKind.Album);
         }
-        ShowMusic(profile, () => ShowGrid(profile));
-        await shot("musica", 2);
-
-        // PC games face outwards, so the shelves show their covers.
-        _database.PhysicalFormats.PcDefault = PcPresentation.Booklet;
-        ShowShelf(profile, "Windows", chosen);
-        await wait(12);
-        // One shelf down, so the three rows show.
-        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = true });
-        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Down, PhysicalKeycode = Key.Down, Pressed = false });
-        await shot("librero", 3);
-        ShowXmb(profile, "Windows", chosen);
-        await shot("xmb", 5);
-        ShowStatistics(profile);
-        await shot("estadisticas", 2);
-        ShowProfileSelector();
-        await shot("perfiles", 2);
     }
 }

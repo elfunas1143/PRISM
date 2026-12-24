@@ -52,8 +52,9 @@ public partial class ProfilesScreen
                 await Shot("indice", 1.6);
                 CloseAllWindows();
             }
-            string owner = group == "readme" ? "Vega" : "Funas";
-            foreach (var (name, avatar) in new[] { ("Alex", ""), ("Dani", "controller"), (owner, "music"), (group == "readme" ? "Sam" : "Invitado", "") })
+            bool invented = group == "readme" || group.StartsWith("trailer-", StringComparison.Ordinal);
+            string owner = invented ? "Vega" : "Funas";
+            foreach (var (name, avatar) in new[] { ("Alex", ""), ("Dani", "controller"), (owner, "music"), (invented ? "Sam" : "Invitado", "") })
             {
                 long id = _database.Profiles.CreateAndActivate(name, settings);
                 if (avatar.Length > 0)
@@ -72,7 +73,9 @@ public partial class ProfilesScreen
             foreach (string folder in Directory.GetDirectories(art).Where(each => File.Exists(Path.Combine(each, "title.txt"))))
             {
                 string title = File.ReadAllText(Path.Combine(folder, "title.txt")).Trim();
-                bool rom = group != "readme" && games.Count % 3 == 1;
+                if (group.StartsWith("trailer-", StringComparison.Ordinal) && TrailerLeavesOut.Contains(title))
+                    continue;
+                bool rom = !invented && games.Count % 3 == 1;
                 string file = Path.Combine(files, $"{games.Count:00}{(rom ? ".iso" : ".exe")}");
                 File.WriteAllBytes(file, [1]);
                 games.Add((file, title, folder, rom));
@@ -89,6 +92,8 @@ public partial class ProfilesScreen
             }
             if (group == "readme")
                 await RunReadmeGallery(art, profile, Game, Shot, Wait, Press);
+            else if (group.StartsWith("trailer-", StringComparison.Ordinal))
+                await RunTrailer(art, group["trailer-".Length..], profile, Game);
             else
                 await RunPrismGroup(group, profile, Game, Shot, Wait, Press, Find, Front);
             GD.Print("PROJECT_LAUNCHER_GALLERY_OK");

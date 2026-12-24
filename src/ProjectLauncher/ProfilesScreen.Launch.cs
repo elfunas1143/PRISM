@@ -154,10 +154,10 @@ public partial class ProfilesScreen
     /// Whether the launcher's window has the focus. User's report (2026-12-13): the controller is read by every
     /// application at once, so once a game (or any other window) has the focus the launcher stops listening to it, and a
     /// direction held when the focus left stops repeating; the keyboard already goes only to the focused window.
-    /// The controller regression drives the launcher with simulated presses and is not held back.
+    /// The controller regression and the trailer drive the launcher with simulated presses and are not held back.
     /// </summary>
     internal static bool ApplicationFocused { get; private set; } = true;
-    private static readonly bool ControllerSmoke = OS.GetCmdlineUserArgs().Contains("--controller-smoke");
+    private static readonly bool ControllerSmoke = OS.GetCmdlineUserArgs().Any(argument => argument == "--controller-smoke" || argument.StartsWith("prisma-trailer-", StringComparison.Ordinal));
 
     /// <summary>Controller input goes nowhere while another application has the focus.</summary>
     internal static bool ControllerHeldBack => !ApplicationFocused && !ControllerSmoke;
