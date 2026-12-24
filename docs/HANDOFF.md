@@ -21,6 +21,7 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
 - **Cambios sin terminar** Ninguno tras el commit local.
 - **Sin verificar / límites conocidos**
   - Diferencias con el lienzo: la búsqueda de música en YouTube no separa Todo/Álbumes/Canciones/Artistas (solo devuelve álbumes y listas); la inspección muestra más formatos y dos datos más.
+  - Recorrido con mando: «Confirm on the turntable pauses» (`CheckShelfRecords`) falló una vez en el portable `portable-f16ea3e3` y pasó en las dos repeticiones con el mismo ejecutable. Causa sin confirmar; la prueba solo espera un fotograma tras cerrar la inspección y las canciones duran 2 s.
   - Nada de esto se ha probado con un mando físico; solo con la regresión y las capturas (`build/screenshots/ventanas`, `ventanas-edicion`).
   - No implementado: reordenar botones en «Barra y botones», varias imágenes y pase de diapositivas en Imagen o GIF, moverse entre juegos dentro del widget Últimos juegos, la hora de última apertura de una aplicación y traer al frente una aplicación ya abierta.
   - El editor de widgets mantiene una sola página con los pasos como guía, no tres pantallas separadas, ni miniaturas de cada estilo.
