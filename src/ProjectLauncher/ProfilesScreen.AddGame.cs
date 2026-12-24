@@ -758,18 +758,8 @@ public partial class ProfilesScreen
                 ui.MarkChip(other, other == chip);
             chosen = preset;
             if (preset is not null)
-                (name.Text, arguments.Text) = (FreeName(preset.Name), preset.Arguments);
+                (name.Text, arguments.Text) = (FreeEmulatorName(preset.Name), preset.Arguments);
             Explain();
-        }
-
-        // Two builds of the same emulator can live side by side: the second one gets a number.
-        string FreeName(string wanted)
-        {
-            var used = _database.Emulators.List().Select(item => LibraryStoreKey(item.Name)).ToHashSet();
-            string free = wanted;
-            for (int number = 2; used.Contains(LibraryStoreKey(free)); number++)
-                free = $"{wanted} {number}";
-            return free;
         }
 
         void Explain() => noteText.Text = chosen is { } preset

@@ -417,6 +417,9 @@ public partial class ProfilesScreen
             controlPickers[0].Select(1);
             controlPickers[0].EmitSignal(OptionButton.SignalName.ItemSelected, 1);
             controlPickers[1].Select((int)ControllerSymbols.Nintendo);
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "ControlsKeyTab").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(FindChildrenIn<Control>(SmokeScreen).Single(node => node.Name == "ControlsKeys").IsVisibleInTree(), "the keyboard has its own page");
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "ControlsPadTab").EmitSignal(BaseButton.SignalName.Pressed);
             await FocusAndConfirm("Guardar controles", "Save controls");
             // R2: saving returns to the interface with the menu where it was; its hints already use the new convention.
             await Until(() => SettingsShown && GetViewport().GuiGetFocusOwner()?.Name == "ControlsOpen", "saving the controls returns to Settings, on Controls");
@@ -449,27 +452,29 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Añadir a la cola", "Add to queue");
             Require(_database.Downloads.List(_store.GetActiveProfile()!).Count == 1, "controller queues a real download task");
             await MenuTo("UniversalUser", "SettingsSystem", "SystemBackup");
-            await FocusAndConfirm("Crear respaldo", "Create backup");
+            await FocusAndConfirm("Crear copia", "Make backup");
             string backup = Path.Combine(directory, "fixture.plbackup");
-            FindChildrenIn<LineEdit>(SmokeScreen).Single().Text = backup;
-            await FocusAndConfirm("Exportar", "Export");
-            await Until(() => File.Exists(backup) && _back is not null, "backup exported through the UI");
-            await Tap(JoyButton.A);
-            await FocusAndConfirm("Restablecer todo", "Reset all");
+            var makeBackup = Dialog("CreateBackup");
+            InWindow<LineEdit>(makeBackup, "BackupName").Text = "fixture";
+            InWindow<LineEdit>(makeBackup, "BackupFolder").Text = directory;
+            InWindow<Button>(makeBackup, "BackupSave").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => File.Exists(backup) && _windowLayer.Count == 0, "backup exported through the UI");
+            await FocusAndConfirm("Restablecer", "Reset");
             var reset = Dialog("DataConfirm");
             Require(InWindow<Button>(reset, "Cancel").HasFocus(), "reset defaults to cancellation");
             await Tap(JoyButton.B);
             Require(_store.GetActiveProfile() != null, "cancel leaves profiles untouched");
-            await FocusAndConfirm("Restablecer todo", "Reset all");
+            await FocusAndConfirm("Restablecer", "Reset");
             reset = Dialog("DataConfirm");
             InWindow<Button>(reset, "Apply").GrabFocus();
             await Tap(JoyButton.B);
             Require(_store.GetActiveProfile() is null && _library.ListPage().Entries.Count == 0, "confirmed reset clears app data");
 
             await FocusAndConfirm("Restaurar respaldo", "Restore backup");
-            await FocusAndConfirm("Restaurar un respaldo", "Restore a backup");
-            FindChildrenIn<LineEdit>(SmokeScreen).Single().Text = backup;
-            await FocusAndConfirm("Restaurar", "Restore");
+            await FocusAndConfirm("Elegir copia", "Choose backup");
+            FindChildrenIn<PrismLine>(Dialog("BackupBrowser")).Single(row => row.Title == Path.GetFileName(backup)).EmitSignal(BaseButton.SignalName.Pressed);
+            await Until(() => AllPopups().Any(panel => panel.Name == "DataConfirm" && panel.Visible), "choosing a backup asks before replacing the data");
             var restore = Dialog("DataConfirm");
             InWindow<Button>(restore, "Apply").GrabFocus();
             await Tap(JoyButton.A);
@@ -985,8 +990,7 @@ public partial class ProfilesScreen
             await Frame();
             string root = Path.GetPathRoot(path)!;
             string rootTitle = FileBrowsing.Drives().Single(entry => entry.Path == root).Name;
-            void Open(string title) => FindChildrenIn<UniversalRow>(browserWindow)
-                .Single(row => row.Title.Equals(title, StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
+            void Open(string title) => FindChildrenIn<PrismCard>(browserWindow).Single(row => row.IsVisibleInTree() && (row is PrismLine line ? line.Title : row.Name.ToString().StartsWith("FileBrowserDrive", StringComparison.Ordinal) ? row.AccessibilityName : "").Equals(title, StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
             Open(rootTitle);
             foreach (string part in Path.GetRelativePath(root, Path.GetDirectoryName(path)!).Split(Path.DirectorySeparatorChar))
                 Open(part);
@@ -1565,8 +1569,7 @@ public partial class ProfilesScreen
             await Frame();
             string drive = Path.GetPathRoot(picture)!;
             string driveTitle = FileBrowsing.Drives().Single(entry => entry.Path == drive).Name;
-            void OpenBrowserRow(string title) => FindChildrenIn<UniversalRow>(imageBrowser)
-                .Single(row => row.Title.Equals(title, StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
+            void OpenBrowserRow(string title) => FindChildrenIn<PrismCard>(imageBrowser).Single(row => row.IsVisibleInTree() && (row is PrismLine line ? line.Title : row.Name.ToString().StartsWith("FileBrowserDrive", StringComparison.Ordinal) ? row.AccessibilityName : "").Equals(title, StringComparison.OrdinalIgnoreCase)).EmitSignal(BaseButton.SignalName.Pressed);
             OpenBrowserRow(driveTitle);
             foreach (string part in Path.GetRelativePath(drive, Path.GetDirectoryName(picture)!).Split(Path.DirectorySeparatorChar))
                 OpenBrowserRow(part);
@@ -7480,30 +7483,33 @@ public partial class ProfilesScreen
             await MenuTo("UniversalUser", "SettingsEmulators");
             await FocusAndConfirm("Añadir emulador", "Add emulator");
             LineEdit Field(string name) => FindChildrenIn<LineEdit>(SmokeScreen).Single(field => field.Name == name);
-            // A ready-made profile fills the name, the arguments and its consoles; only the executable is left.
-            var profileChoice = FindChildrenIn<OptionButton>(SmokeScreen).Single(choice => choice.Name == "EmulatorProfile");
-            int dolphin = RomPlatforms.Presets.ToList().FindIndex(preset => preset.Key == "dolphin") + 1;
-            profileChoice.Select(profileChoice.GetItemIndex(dolphin));
-            profileChoice.EmitSignal(OptionButton.SignalName.ItemSelected, profileChoice.Selected);
-            OptionButton PlatformRow(string platform) => FindChildrenIn<OptionButton>(SmokeScreen).Single(choice => choice.TooltipText == platform);
-            Require(profileChoice.HasFocus() && Field("EmulatorName").Text == "Dolphin" && Field("EmulatorArguments").Text == "-b -e \"{rom}\""
-                && PlatformRow("GameCube").GetSelectedId() == 2 && PlatformRow("Wii").GetSelectedId() == 2 && PlatformRow("Fixture console").GetSelectedId() == 0,
-                "an emulator profile fills its name, arguments and consoles");
-            PlatformRow("GameCube").Select(0);
-            PlatformRow("Wii").Select(0);
-            Field("EmulatorName").Text = "Fixture emulator";
-            Field("EmulatorExecutable").Text = Path.Combine(emulatorFolder, "missing.exe");
-            Field("EmulatorArguments").Text = "/c if exist {rom} (exit 0) else (exit 3)";
-            var platformChoice = FindChildrenIn<OptionButton>(SmokeScreen).Single(choice => choice.TooltipText == "Fixture console");
-            platformChoice.Select(2);
-            await FocusAndConfirm("Guardar", "Save");
-            Require(_database.Emulators.List().Count == 0 && FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "EmulatorStatus").Text.Length > 0,
-                "the emulator editor rejects a missing executable");
-            Field("EmulatorExecutable").Text = program;
-            await FocusAndConfirm("Guardar", "Save");
+            // The ready-made profiles come first; «Custom» opens the whole editor.
+            var presets = Dialog("EmulatorPresets");
+            InWindow<PrismLine>(presets, "EmulatorProfiledolphin").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(FindChildrenIn<Label>(presets).Any(label => label.Text.Contains("Dolphin", StringComparison.Ordinal) && label.Text != "Dolphin"), "a ready-made profile asks for its own program");
+            InWindow<Button>(presets, "EmulatorPresetAdd").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(_database.Emulators.List().Count == 0 && InWindow<Label>(presets, "EmulatorStatus").Visible, "a profile without its program is not added");
+            InWindow<Button>(presets, "EmulatorProfileCustom").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var editor = Dialog("EmulatorEditor");
+            LineEdit EditorField(string name) => FindChildrenIn<LineEdit>(editor).Single(field => field.Name == name);
+            EditorField("EmulatorName").Text = "Fixture emulator";
+            EditorField("EmulatorExecutable").Text = Path.Combine(emulatorFolder, "missing.exe");
+            EditorField("EmulatorArguments").Text = "/c if exist {rom} (exit 0) else (exit 3)";
+            var platformChip = FindChildrenIn<Button>(editor).Single(chip => chip.TooltipText == "Fixture console");
+            platformChip.GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(platformChip.GetMeta("platform_state").AsInt32() == 2, "a second press makes the emulator the default of the console");
+            InWindow<Button>(editor, "EmulatorSave").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(_database.Emulators.List().Count == 0 && InWindow<Label>(editor, "EmulatorStatus").Text.Length > 0, "the emulator editor rejects a missing executable");
+            EditorField("EmulatorExecutable").Text = program;
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _windowLayer.Count == 0, "saving the emulator returns to the consoles");
             var emulator = _database.Emulators.List().SingleOrDefault();
             Require(emulator is { Name: "Fixture emulator" } && emulator.Platforms.Single() is { Platform: "Fixture console", IsDefault: true }
-                && _content.GetChildren().OfType<Button>().Any(button => button.Name == "Emulator" + emulator.Id && button.HasFocus()),
+                && GetViewport().GuiGetFocusOwner() is PrismCard { TooltipText: "Fixture console" } ready && ready.AccessibilityName.Contains("Fixture emulator", StringComparison.Ordinal),
                 "the controller saves an emulator as the platform default");
 
             ShowXmb(active, "Fixture console", game.Id);
@@ -7749,17 +7755,12 @@ public partial class ProfilesScreen
             FinishMenuClose(_menu!);
 
             await MenuTo("UniversalUser", "SettingsStorage", "StorageOpen");
-            await Until(() => SmokeScreen.Name == "StorageScreen" && FindChildrenIn<UniversalChart>(SmokeScreen).Any(chart => chart.Name == "StorageBreakdown"),
-                "Storage shows the breakdown chart by content type");
-            var chart = FindChildrenIn<UniversalChart>(SmokeScreen).Single();
-            Require(chart.AccessibilityName.Split(" · ").Length >= 8, "the breakdown names every content type with its size");
-            var largest = FindChildrenIn<ItemList>(SmokeScreen).Single(list => list.Name == "StorageLargest");
-            await Until(() => largest.ItemCount > 0 && largest.IsItemSelectable(0), "storage lists the largest resources");
-            var sizes = Enumerable.Range(0, largest.ItemCount).Where(largest.IsItemSelectable).Select(index => largest.GetItemText(index)).ToArray();
-            Require(sizes.Length >= 1, "the largest resources have their size, game and type");
-            largest.GrabFocus();
-            largest.Select(0);
-            largest.EmitSignal(ItemList.SignalName.ItemActivated, 0);
+            await Until(() => SmokeScreen.Name == "StorageScreen" && !FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "StorageTotal").Text.EndsWith('…'), "Storage adds up what PRISM takes");
+            Require(FindChildrenIn<PanelContainer>(SmokeScreen).Count(block => block.Name.ToString().StartsWith("StorageBlock", StringComparison.Ordinal) && !block.IsQueuedForDeletion()) == 8,
+                "each content type has its block with its size");
+            await Until(() => FindChildrenIn<PrismLine>(SmokeScreen).Any(row => row.Name == "StorageLargest0"), "storage lists the largest resources");
+            FindChildrenIn<PrismLine>(SmokeScreen).Single(row => row.Name == "StorageLargest0").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
             await Until(() => SmokeScreen.Name == "GameDetailsScreen" && FindChildrenIn<Control>(SmokeScreen).Any(node => node.Name == "DetailsPageResources" && node.Visible),
                 "confirming a large resource opens its game on the Resources tab");
             await Tap((JoyButton)_controls.Back);
@@ -7817,9 +7818,9 @@ public partial class ProfilesScreen
             Require(editedPreview.GetPixel(0, 0).IsEqualApprox(Colors.Blue), "the derivative displays edited pixels");
 
             ShowStorage(active);
-            var button = FindChildrenIn<Button>(SmokeScreen).Single(item => item.Text is "Limpiar caché de presentación" or "Clear presentation cache");
+            var button = FindChildrenIn<Button>(SmokeScreen).Single(item => item.Name == "StorageClearCache");
             await Until(() => !button.Disabled, "storage reports the cache and enables cleanup");
-            await FocusAndConfirm("Limpiar caché de presentación", "Clear presentation cache");
+            await FocusAndConfirmNamed("StorageClearCache");
             InWindow<Button>(Dialog("DataConfirm"), "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => !button.Disabled && cache.Inspect().Files == 0, "the controller clears the derivatives through Storage");
@@ -8359,7 +8360,7 @@ public partial class ProfilesScreen
             }
             string Names(Node parent, string prefix) => string.Join(",", parent.GetChildren().OfType<HBoxContainer>().Select(row => row.Name.ToString())
                 .Where(name => name.StartsWith(prefix, StringComparison.Ordinal)).Select(name => name[prefix.Length..]));
-            Require(_providersView!.Sections.GetChildren().OfType<UniversalRow>().Select(row => row.Name.ToString())
+            Require(_providersView!.Sections.GetChildren().OfType<PrismCard>().Select(row => row.Name.ToString())
                 .SequenceEqual(["ProvidersGames", "ProvidersCover", "ProvidersBack", "ProvidersVinyl"]) && Has("ProvidersCoverGroup"),
                 "the providers screen has the games and the album's front, back and record");
 
@@ -8368,7 +8369,7 @@ public partial class ProfilesScreen
             Require(GetViewport().GuiGetFocusOwner()?.Name == "ProviderEnabledlaunchbox", "right enters the game providers, on the first one");
             string games = Names(_providersView.Content, "Provider");
             Require(games == "launchbox,steamgriddb,commons,bing,archive", $"the games list only the providers of game images, in order ({games})");
-            Require(((UniversalRow)Live("ProviderEnabledlaunchbox")).Value == OnOff(true), "each provider shows whether it is on");
+            Require(((ProviderLine)Live("ProviderEnabledlaunchbox")).On == true, "each provider shows whether it is on");
             await Focus("ProviderEnabledsteamgriddb");
             Require(((LineEdit)Live("ProviderKeysteamgriddb")).Secret && Has("ProviderTeststeamgriddb"), "the card of a provider with a key shows the key hidden and its check");
             await Tap(JoyButton.DpadRight);
@@ -8376,13 +8377,14 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadLeft);
             await Press("ProviderEnabledbing");
             await Until(() => !_database.Providers.Order().Single(item => item.Provider.Id == "bing").Enabled
-                && GetViewport().GuiGetFocusOwner()?.Name == "ProviderEnabledbing" && ((UniversalRow)Live("ProviderEnabledbing")).Value == OnOff(false),
+                && GetViewport().GuiGetFocusOwner()?.Name == "ProviderEnabledbing" && ((ProviderLine)Live("ProviderEnabledbing")).On == false,
                 "Confirm switches a provider off at once and keeps it selected");
             await Press("ProviderEnabledbing");
             await Until(() => _database.Providers.Order().Single(item => item.Provider.Id == "bing").Enabled, "and on again");
             await Press("ProviderDownsteamgriddb");
             string order = string.Join(",", _database.Providers.Order().Select(item => item.Provider.Id));
             Require(order == "launchbox,commons,steamgriddb,musicbrainz,discogs,itunes,theaudiodb,deezer,bing,archive", $"the games keep the new order at once ({order})");
+            await Focus("ProviderEnabledlaunchbox");
             Require(Has("ProviderLaunchBoxUpdate") && Has("ProviderLaunchBoxInfo"), "the games have the LaunchBox database and its state");
             await Tap((JoyButton)_controls.Back);
             Require(GetViewport().GuiGetFocusOwner()?.Name == "ProvidersGames", "Back goes from the rows to their section");
@@ -8407,8 +8409,8 @@ public partial class ProfilesScreen
             // The record: its own order and switches, and the options of its search.
             await Section("ProvidersVinyl");
             var vinylRows = FindChildrenIn<VinylSourceRow>(SmokeScreen).Where(row => !row.IsQueuedForDeletion()).Select(row => row.SourceId).ToArray();
-            Require(vinylRows.SequenceEqual(["discogs", "musicbrainz", "bing"]) && ((UniversalRow)Live("VinylSourceEnabledbing")).Value == OnOff(false)
-                && ((UniversalRow)Live("VinylLevel")).Value == T("Rápida", "Quick") && Has("VinylEscalate") && Has("VinylUncertainDefault") && Has("ProviderMusicLibrary"),
+            Require(vinylRows.SequenceEqual(["discogs", "musicbrainz", "bing"]) && ((ProviderLine)Live("VinylSourceEnabledbing")).On == false
+                && ((ProviderLine)Live("VinylLevel")).Value == T("Rápida", "Quick") && Has("VinylEscalate") && Has("VinylUncertainDefault") && Has("ProviderMusicLibrary"),
                 $"the record lists its providers in order with Bing off, and its search options ({string.Join(",", vinylRows)})");
             await Focus("VinylSourceEnableddiscogs");
             Require(((LineEdit)Live("ProviderKeydiscogs")).Secret, "the record's providers have their card with the key");
@@ -8769,13 +8771,26 @@ public partial class ProfilesScreen
         async Task CheckAbout()
         {
             await MenuTo("UniversalUser", "SettingsSystem", "SystemAbout");
-            var notices = FindChildrenIn<TextEdit>(SmokeScreen).Single(edit => edit.Name == "AboutNotices");
-            Require(FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "AboutVersion").Text.Contains(LauncherVersion.Current.ToString(), StringComparison.Ordinal)
-                && notices.Text.Contains("LibVLC", StringComparison.Ordinal) && notices.Text.Contains("LGPL-2.1", StringComparison.Ordinal),
-                "About shows the version and the third-party notices");
-            await FocusAndConfirm("Licencias del motor Godot", "Godot Engine licenses");
-            Require(notices.Text.StartsWith($"Godot Engine {Engine.GetVersionInfo()["major"]}.{Engine.GetVersionInfo()["minor"]}", StringComparison.Ordinal) && notices.Text.Contains("FreeType", StringComparison.Ordinal)
-                && notices.Text.Contains("License texts", StringComparison.Ordinal), "About shows Godot's license and its components");
+            Require(FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "AboutVersion").Text.Contains(LauncherVersion.Current.ToString(), StringComparison.Ordinal), "About shows the version");
+            await FocusAndConfirmNamed("AboutNoticesOpen");
+            var notices = Dialog("AboutNotices");
+            var vlc = FindChildrenIn<PrismLine>(notices).Single(row => row.Title.StartsWith("LibVLC (", StringComparison.Ordinal));
+            Require(FindChildrenIn<PrismLine>(notices).Count() >= 10 && vlc.TooltipText.Contains("LGPL-2.1", StringComparison.Ordinal), "the third-party notices list each component with its license");
+            vlc.EmitSignal(BaseButton.SignalName.Pressed);
+            await Frame();
+            Require(InWindow<TextEdit>(Dialog("AboutLicense"), "AboutText").Text.Contains("GNU LESSER GENERAL PUBLIC LICENSE", StringComparison.Ordinal), "a component opens the text of its license");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Count == 1, "Back closes the license");
+            InWindow<Button>(notices, "AboutOptional").EmitSignal(BaseButton.SignalName.Pressed);
+            Require(FindChildrenIn<PrismLine>(notices).Any(row => row.Title == "yt-dlp"), "the optional downloads have their own list");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the notices");
+            await FocusAndConfirmNamed("AboutGodotOpen");
+            string engine = InWindow<TextEdit>(Dialog("AboutLicense"), "AboutText").Text;
+            Require(engine.StartsWith($"Godot Engine {Engine.GetVersionInfo()["major"]}.{Engine.GetVersionInfo()["minor"]}", StringComparison.Ordinal) && engine.Contains("FreeType", StringComparison.Ordinal)
+                && engine.Contains("License texts", StringComparison.Ordinal), "About shows Godot's license and its components");
+            await Tap((JoyButton)_controls.Back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the engine licenses");
             await FocusAndConfirm("Volver", "Back");
             // R2: leaving a screen of the menu restores the interface and reopens the menu where it was.
             // R12: a screen opened from Settings returns to Settings, on the option that opened it.
@@ -8801,20 +8816,21 @@ public partial class ProfilesScreen
                 "the core's key and button codes match the engine's");
             await MenuTo("UniversalUser", "SettingsControls");
             Button Shortcut(string name) => FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == name);
+            string ShownKey(string name) => Shortcut(name) switch { PadLabel pad => pad.Shown, KeyRow key => key.Shown, _ => "" };
             Label Status() => FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "ShortcutStatus");
-            Require(Shortcut("ShortcutPadUniversal").Text == "+" && Shortcut("ShortcutKeyUniversal").Text == "Tab"
-                && Shortcut("ShortcutKeySearch").Text == LauncherInput.KeyName((Godot.Key)(ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyF))
-                && Shortcut("ShortcutPadMenu").Text == "P1" && Shortcut("ShortcutKeyMenu").Text == "F1" && Status().Text == "",
+            Require(ShownKey("ShortcutPadUniversal") == "+" && ShownKey("ShortcutKeyUniversal") == "Tab"
+                && ShownKey("ShortcutKeySearch") == LauncherInput.KeyName((Godot.Key)(ControlShortcuts.KeyMaskCtrl | ControlShortcuts.KeyF))
+                && ShownKey("ShortcutPadMenu") == "P1" && ShownKey("ShortcutKeyMenu") == "F1" && Status().Text == "",
                 "the shortcuts show the automatic assignment in the chosen symbols");
             // Esc cancels a capture and leaves the shortcut as it was.
             Shortcut("ShortcutPadMenu").EmitSignal(BaseButton.SignalName.Pressed);
             await PressKey(Godot.Key.Escape);
-            Require(Shortcut("ShortcutPadMenu").Text == "P1" && _back is not null, "Esc cancels the capture without leaving the screen");
+            Require(ShownKey("ShortcutPadMenu") == "P1" && _back is not null, "Esc cancels the capture without leaving the screen");
             Shortcut("ShortcutPadMenu").EmitSignal(BaseButton.SignalName.Pressed);
             await Tap(JoyButton.Misc1);
             Shortcut("ShortcutKeyMenu").EmitSignal(BaseButton.SignalName.Pressed);
             await PressKey(Godot.Key.F9);
-            Require(Shortcut("ShortcutPadMenu").Text == "Capture" && Shortcut("ShortcutKeyMenu").Text == "F9" && Status().Text == "",
+            Require(ShownKey("ShortcutPadMenu") == "Capture" && ShownKey("ShortcutKeyMenu") == "F9" && Status().Text == "",
                 "a pressed button and key are captured for the menu");
             // A key with Ctrl is captured with it, and Ctrl alone waits for the key.
             Shortcut("ShortcutKeyMusic").EmitSignal(BaseButton.SignalName.Pressed);
@@ -8824,7 +8840,7 @@ public partial class ProfilesScreen
             await PressKey(Godot.Key.M, ctrl: true);
             Input.ParseInputEvent(new InputEventKey { PhysicalKeycode = Godot.Key.Ctrl, Keycode = Godot.Key.Ctrl, Pressed = false });
             await Frame();
-            Require(Shortcut("ShortcutKeyMusic").Text == LauncherInput.KeyName((Godot.Key)(ControlShortcuts.KeyMaskCtrl | (long)Godot.Key.M))
+            Require(ShownKey("ShortcutKeyMusic") == LauncherInput.KeyName((Godot.Key)(ControlShortcuts.KeyMaskCtrl | (long)Godot.Key.M))
                 && Status().Text == "", "Ctrl and a key are captured together");
             // The same button for two shortcuts, and a reserved key, are conflicts that block the save.
             Shortcut("ShortcutPadInspect").EmitSignal(BaseButton.SignalName.Pressed);
@@ -8836,8 +8852,9 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Guardar controles", "Save controls");
             Require(_back is not null && Shortcut("ShortcutPadMenu").IsInsideTree() && _database.Shortcuts.Get().Count == 0,
                 "a conflicting assignment is not saved");
+            Shortcut("ControlsKeyTab").EmitSignal(BaseButton.SignalName.Pressed);
             await FocusAndConfirm("Restablecer atajos", "Reset shortcuts");
-            Require(Shortcut("ShortcutPadInspect").Text != "Capture" && Status().Text == "", "reset brings the automatic shortcuts back");
+            Require(ShownKey("ShortcutPadInspect") != "Capture" && Status().Text == "", "reset brings the automatic shortcuts back");
             Shortcut("ShortcutPadMenu").EmitSignal(BaseButton.SignalName.Pressed);
             await Tap(JoyButton.Misc1);
             Shortcut("ShortcutKeyMenu").EmitSignal(BaseButton.SignalName.Pressed);
@@ -8850,6 +8867,7 @@ public partial class ProfilesScreen
                 "the saved shortcut replaces the menu button and key");
             // Back to the automatic shortcuts for the rest of the regression.
             await MenuTo("UniversalUser", "SettingsControls");
+            Shortcut("ControlsKeyTab").EmitSignal(BaseButton.SignalName.Pressed);
             await FocusAndConfirm("Restablecer atajos", "Reset shortcuts");
             await FocusAndConfirm("Guardar controles", "Save controls");
             Require(_database.Shortcuts.Get().Count == 0 && LauncherInput.Button(ShortcutAction.Menu) == JoyButton.Paddle1

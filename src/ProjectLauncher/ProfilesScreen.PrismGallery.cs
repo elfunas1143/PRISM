@@ -113,6 +113,47 @@ public partial class ProfilesScreen
                 ShowXmb(profile);
                 await shot("xmb", 4);
                 break;
+            case "paginas":
+                ShowControls(profile);
+                await shot("mando", 0.8);
+                press("ControlsKeyTab");
+                await shot("mando-teclado", 0.6);
+                string programs = Directory.CreateDirectory(Path.Combine(_dataDirectory, "Emuladores")).FullName;
+                foreach (var preset in RomPlatforms.Presets.Take(3))
+                {
+                    string exe = Path.Combine(programs, preset.Key + ".exe");
+                    File.Copy(Path.Combine(System.Environment.SystemDirectory, "where.exe"), exe, true);
+                    _database.Emulators.Save(null, new EmulatorDraft(preset.Name, exe, preset.Arguments, [.. preset.Platforms.Select(platform => new EmulatorPlatform(platform, true))]));
+                }
+                ShowEmulators(profile);
+                await shot("consolas", 0.8);
+                press("EmulatorConsole0");
+                await shot("consolas-elegir", 0.8);
+                find("ConsoleEmulatorEdit" + _database.Emulators.List()[0].Id).EmitSignal(BaseButton.SignalName.Pressed);
+                await shot("consolas-editor", 0.8);
+                CloseAllWindows();
+                press("EmulatorAdd");
+                await shot("consolas-anadir", 0.8);
+                CloseAllWindows();
+                ShowStorage(profile);
+                await shot("bloques", 2.5);
+                ShowProviderSettings();
+                await shot("orden", 0.8);
+                find("ProviderEnabledsteamgriddb").GrabFocus();
+                await shot("orden-clave", 0.6);
+                find("ProvidersVinyl").GrabFocus();
+                await shot("orden-vinilo", 0.6);
+                ShowDataTools(profile);
+                await shot("caminos", 0.8);
+                press("DataCreate");
+                await shot("caminos-crear", 0.8);
+                CloseAllWindows();
+                ShowAbout(profile);
+                await shot("presentacion", 0.8);
+                press("AboutNoticesOpen");
+                await shot("presentacion-avisos", 0.8);
+                CloseAllWindows();
+                break;
             case "ventanas":
                 ShowGrid(profile, -1, game("Hollow Knight").Id);
                 await wait(2.5);

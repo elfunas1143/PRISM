@@ -4,23 +4,182 @@ using System.IO;
 
 public partial class ProfilesScreen
 {
+    /// <summary>The folder of the last copy made or restored, where the next one starts.</summary>
+    private string? _backupFolder;
+
+    /// <summary>
+    /// Settings › Backups and data (look «Caminos» of the canvas approved 2026-12-24): what a copy keeps, in the panel,
+    /// and three ways: make one, bring one back or start over. Without a profile yet, only a copy can be brought back.
+    /// </summary>
     private void ShowDataTools(LauncherProfile? active)
     {
-        ClearScreen();
-        _back = () => ReturnFromDataTools(active);
-        AddHeading(active is null ? T("Restaurar respaldo", "Restore backup") : T("Respaldo y restablecimiento", "Backup and reset"));
-        _content.AddChild(new Label
+        var (ui, board) = BeginPrism("DataScreen", () => ReturnFromDataTools(active), active: active, hintBottom: 26);
+        var page = LayPrismPage(ui, board, T("Copias y datos", "Backups and data"), active is null ? T("Recupera lo que guardaste", "Bring back what you saved") : T("Guarda, recupera o borra", "Save, bring back or delete"), "Data");
+        void Group(string caption, string icon, Color ink, params string[] lines)
         {
-            Text = T("El respaldo incluye perfiles, ajustes y biblioteca. Los archivos de juegos y multimedia quedan fuera.",
-                "The backup includes profiles, settings and the library. Game and media files are excluded."),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
-        });
-        Button? export = active is null ? null : AddButton(T("Crear respaldo", "Create backup"), () => ShowBackupFile(active, export: true));
-        var restore = AddButton(T("Restaurar un respaldo", "Restore a backup"), () => ShowBackupFile(active, export: false));
+            page.Side.AddChild(ui.Inset(ui.Caption(caption), 8, 4, 8, 0));
+            foreach (string line in lines)
+            {
+                var row = ui.Row(12);
+                row.AddChild(ui.Icon(icon, 22, ink));
+                row.AddChild(ui.Label(line, 19, 400, line: 27, wrap: true));
+                page.Side.AddChild(ui.Inset(row, 8, 0, 8, 0));
+            }
+        }
+        Group(T("Se guarda", "It keeps"), "check", ui.Main, T("Perfiles", "Profiles"), T("Ajustes", "Settings"), T("Biblioteca", "Library"));
+        page.Side.AddChild(ui.Gap(6));
+        Group(T("Queda fuera", "It leaves out"), "prism-close", ui.Faint, T("Archivos de los juegos", "Game files"), T("Imágenes, música y vídeos", "Images, music and videos"), T("Claves de los proveedores", "Provider keys"));
+        page.Side.AddChild(PrismUi.Spring(vertical: true));
+        var back = WideButton(ui, "DataBack", T("Volver", "Back"), "prism-back");
+        back.Pressed += () => _back?.Invoke();
+        page.Side.AddChild(back);
+
+        var ways = new List<Control>();
+        Button Way(string name, string icon, string title, string about, string action, PrismButton kind)
+        {
+            bool danger = kind == PrismButton.Danger;
+            var card = ui.Panel(ui.Card, 18, 2, ui.EdgeLow, 36, 20);
+            card.SizeFlagsVertical = SizeFlags.ExpandFill;
+            page.Main.AddChild(card);
+            var row = ui.Row(32);
+            card.AddChild(row);
+            row.AddChild(ui.Badged(icon, 104, danger ? ui.DangerFill : ui.Badge, danger ? ui.DangerInk : ui.Text));
+            var texts = ui.Column(4);
+            texts.Alignment = BoxContainer.AlignmentMode.Center;
+            SetWide(texts);
+            row.AddChild(texts);
+            texts.AddChild(ui.Label(title, 28, 700, line: 38, wrap: true));
+            texts.AddChild(ui.Label(about, 19, 400, ui.Dim, 28, wrap: true));
+            var button = ui.Button(name, action, icon switch { "restart" => "trash", _ => icon }, kind, 62);
+            row.AddChild(button);
+            // The way selected lights up.
+            void Light(bool on) => card.AddThemeStyleboxOverride("panel", ui.Box(on ? ui.Picked : ui.Card, 18, 2, on ? ui.Main : ui.EdgeLow, 36, 20));
+            button.FocusEntered += () => Light(true);
+            button.FocusExited += () => Light(false);
+            ways.Add(button);
+            return button;
+        }
         if (active is not null)
-            AddButton(T("Restablecer todo", "Reset all"), () => ConfirmReset(active));
-        AddButton(T("Volver", "Back"), () => ReturnFromDataTools(active));
-        (export ?? restore).GrabFocus();
+        {
+            var create = Way("DataCreate", "backup", T("Crear una copia", "Make a backup"), T("Guarda tus perfiles, ajustes y biblioteca en un archivo.", "Saves your profiles, settings and library to a file."), T("Crear copia", "Make backup"), PrismButton.Main);
+            create.Pressed += () => ShowCreateBackup(create);
+        }
+        var restore = Way("DataRestore", "import", T("Restaurar una copia", "Restore a backup"), T("Sustituye lo que tienes ahora por lo que guardaste.", "Replaces what you have now with what you saved."), T("Elegir copia", "Choose backup"), PrismButton.Plain);
+        restore.Pressed += () => ShowFileBrowser("BackupBrowser", T("Elegir una copia", "Choose a backup"), restore, FileBrowserMode.OpenFile, [LauncherBackups.Extension], BackupFolder(), null,
+            path => Callable.From(() => ConfirmRestore(path)).CallDeferred());
+        if (active is not null)
+        {
+            var reset = Way("DataReset", "restart", T("Empezar de cero", "Start over"), T("Borra perfiles, ajustes, biblioteca e imágenes. Tus juegos y tus copias se conservan.",
+                "Deletes profiles, settings, the library and images. Your games and your backups are kept."), T("Restablecer", "Reset"), PrismButton.Danger);
+            reset.Pressed += () => ConfirmReset(active);
+        }
+        var rows = ways.Select(way => (IReadOnlyList<Control>)[way]).ToList();
+        SetFocusRows(null, [.. rows]);
+        LinkPanel([back], () => back, rows);
+        ways[0].GrabFocus();
+        RefreshInputHints();
+
+        void ConfirmRestore(string path) => ConfirmDataChange(T("¿Restaurar esta copia?", "Restore this backup?"),
+            T("Se reemplazarán los perfiles, los ajustes y la biblioteca actuales. Las rutas a archivos externos se conservarán como estaban en el respaldo.",
+              "This replaces the current profiles, settings and library. Paths to external files are kept as recorded in the backup."),
+            T("Restaurar", "Restore"), () => _ = Restore(path));
+
+        async Task Restore(string path)
+        {
+            restore.Disabled = back.Disabled = true;
+            _back = null;
+            restore.Text = T("Restaurando…", "Restoring…");
+            try
+            {
+                await Task.Run(() => _database.Backups.Restore(path));
+                _backupFolder = Path.GetDirectoryName(path);
+                _gridArt?.Forget("");
+                RefreshFromDatabase();
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Backup restore failed ({error.GetType().Name}).");
+                ShowDataTools(active);
+                ShowNotice("BackupProblem", NoticeKind.Error, T("No se pudo restaurar la copia", "Could not restore the backup"),
+                    T("El archivo no se pudo leer o es de una versión que esta no entiende. Tus datos siguen como estaban.", "The file could not be read or is from a version this one does not understand. Your data is as it was."), error.Message, null);
+            }
+        }
+    }
+
+    private string? BackupFolder() => _backupFolder is { } last && Directory.Exists(last) ? last : Directory.Exists(_backupDirectory) ? _backupDirectory : null;
+
+    /// <summary>A copy with the name and in the folder chosen.</summary>
+    private void ShowCreateBackup(Control opener)
+    {
+        var (window, ui, column) = CreatePrismBox("CreateBackup", T("Crear una copia", "Make a backup"), opener, 900, 0, heading: false);
+        RetireActions(window);
+        var close = BoxHeading(ui, column, T("Crear una copia", "Make a backup"), window.Dialog);
+        string date = DateTime.Now.ToString("d MMMM yyyy", System.Globalization.CultureInfo.GetCultureInfo(_language == LauncherLanguage.English ? "en" : "es"));
+        var name = ui.Input("BackupName", T($"PRISM {date.Replace(" ", " de ")}", $"PRISM {date}"), height: 54);
+        name.MaxLength = 120;
+        column.AddChild(ui.Field(T("Nombre", "Name"), name));
+        var folder = ui.Input("BackupFolder", BackupFolder() ?? _backupDirectory, height: 54);
+        var place = ui.Row(16);
+        column.AddChild(place);
+        var field = ui.Field(T("Carpeta", "Folder"), folder);
+        SetWide(field);
+        place.AddChild(field);
+        var browse = ui.Button("BackupBrowse", T("Explorar", "Browse"), "folder", height: 54);
+        browse.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        browse.Pressed += () => ShowFileBrowser("BackupBrowser", T("Elegir la carpeta", "Choose the folder"), browse, FileBrowserMode.OpenFolder, [], Directory.Exists(folder.Text) ? folder.Text : null, null, path => folder.Text = path);
+        place.AddChild(browse);
+        var status = ui.Label("", 18, 500, ui.Error, 26, wrap: true, name: "BackupStatus");
+        status.Visible = false;
+        column.AddChild(status);
+        var foot = ui.Row(16);
+        column.AddChild(foot);
+        foot.AddChild(PrismUi.Spring());
+        var save = ui.Button("BackupSave", T("Guardar copia", "Save backup"), "check", PrismButton.Main, 58);
+        foot.AddChild(save);
+        save.Pressed += async () =>
+        {
+            string file = string.Concat(name.Text.Trim().Split(Path.GetInvalidFileNameChars())).TrimEnd('.', ' ');
+            string target = folder.Text.Trim();
+            if (file.Length == 0 || !Path.IsPathFullyQualified(target))
+            {
+                Say(file.Length == 0 ? T("Escribe un nombre para la copia.", "Write a name for the backup.") : T("Elige una carpeta o escribe su ruta completa.", "Choose a folder or enter its full path."));
+                return;
+            }
+            if (file.EndsWith(LauncherBackups.Extension, StringComparison.OrdinalIgnoreCase))
+                file = file[..^LauncherBackups.Extension.Length];
+            string path = Path.Combine(target, file + LauncherBackups.Extension);
+            // A copy never replaces another one.
+            for (int number = 2; File.Exists(path); number++)
+                path = Path.Combine(target, $"{file} ({number}){LauncherBackups.Extension}");
+            save.Disabled = close.Disabled = browse.Disabled = true;
+            save.Text = T("Guardando…", "Saving…");
+            try
+            {
+                await Task.Run(() =>
+                {
+                    if (target.TrimEnd(Path.DirectorySeparatorChar).Equals(_backupDirectory.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase))
+                        Directory.CreateDirectory(_backupDirectory);
+                    _database.Backups.Export(path);
+                });
+                _backupFolder = target;
+                if (IsInstanceValid(window.Dialog))
+                    window.Dialog.Hide();
+                ShowToast("BackupToast", null, T("Copia guardada", "Backup saved"), Path.GetFileName(path), "check");
+            }
+            catch (Exception error)
+            {
+                GD.PushWarning($"Backup export failed ({error.GetType().Name}).");
+                if (!IsInstanceValid(save))
+                    return;
+                save.Disabled = close.Disabled = browse.Disabled = false;
+                save.Text = T("Guardar copia", "Save backup");
+                Say(T("No se pudo crear la copia. Elige una carpeta donde se pueda escribir.", "Could not make the backup. Choose a folder that can be written to."));
+            }
+        };
+        SetFocusRows(null, [close], [name], [folder, browse], [save]);
+        OpenFullScreenWindow(window.Dialog, save);
+
+        void Say(string text) => (status.Text, status.Visible) = (text, true);
     }
 
     private void ReturnFromDataTools(LauncherProfile? active)
@@ -29,95 +188,6 @@ public partial class ProfilesScreen
             ShowEditor();
         else
             ReturnToLauncher(active);
-    }
-
-    private void ShowBackupFile(LauncherProfile? active, bool export)
-    {
-        ClearScreen();
-        _back = () => ShowDataTools(active);
-        AddHeading(export ? T("Crear respaldo", "Create backup") : T("Restaurar respaldo", "Restore backup"));
-        string defaultPath = export ? Path.Combine(_backupDirectory, $"ProjectLauncher-{DateTime.Now:yyyyMMdd-HHmmssfff}{LauncherBackups.Extension}") : "";
-        var path = AddTextField(T("Archivo de respaldo", "Backup file"), defaultPath);
-        var browse = AddButton(T("Explorar…", "Browse…"), () => BrowseBackup(path, export));
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        _content.AddChild(status);
-        var submit = new Button { Text = export ? T("Exportar", "Export") : T("Restaurar", "Restore") };
-        _content.AddChild(submit);
-        var back = AddButton(T("Volver", "Back"), () => ShowDataTools(active));
-        submit.Pressed += () =>
-        {
-            string target = path.Text.Trim();
-            if (!Path.IsPathFullyQualified(target))
-            {
-                status.Text = T("Elige un archivo o escribe una ruta completa.", "Choose a file or enter a full path.");
-                path.GrabFocus();
-                return;
-            }
-
-            if (export)
-                _ = ApplyBackup(target);
-            else
-                ConfirmDataChange(
-                    T("¿Restaurar este respaldo?", "Restore this backup?"),
-                    T("Se reemplazarán los perfiles, los ajustes y la biblioteca actuales. Las rutas a archivos externos se conservarán como estaban en el respaldo.",
-                      "This replaces the current profiles, settings and library. Paths to external files are kept as recorded in the backup."),
-                    T("Restaurar", "Restore"),
-                    () => _ = ApplyBackup(target));
-        };
-        browse.GrabFocus();
-
-        async Task ApplyBackup(string target)
-        {
-            submit.Disabled = back.Disabled = browse.Disabled = true;
-            _back = null;
-            status.Text = T("Procesando…", "Working…");
-            bool restored = false;
-            try
-            {
-                if (export)
-                {
-                    await Task.Run(() =>
-                    {
-                        if (Path.GetDirectoryName(target)?.Equals(_backupDirectory, StringComparison.OrdinalIgnoreCase) == true)
-                            Directory.CreateDirectory(_backupDirectory);
-                        _database.Backups.Export(target);
-                    });
-                    status.Text = T("Respaldo guardado.", "Backup saved.");
-                }
-                else
-                {
-                    await Task.Run(() => _database.Backups.Restore(target));
-                    _gridArt?.Forget("");
-                    restored = true;
-                }
-            }
-            catch (Exception error)
-            {
-                GD.PushWarning($"Backup operation failed ({error.GetType().Name}: {(error is Microsoft.Data.Sqlite.SqliteException sqlite ? sqlite.SqliteErrorCode + " " + sqlite.Message : "")}).");
-                status.Text = export
-                    ? T("No se pudo crear el respaldo. Elige una ruta disponible y un nombre nuevo.", "Could not create the backup. Choose a writable location and a new file name.")
-                    : T("El respaldo no se pudo leer o es incompatible con esta versión.", "The backup could not be read or is incompatible with this version.");
-            }
-            finally
-            {
-                submit.Disabled = back.Disabled = browse.Disabled = false;
-                _back = () => ShowDataTools(active);
-                back.GrabFocus();
-            }
-
-            if (restored)
-                RefreshFromDatabase();
-        }
-    }
-
-    /// <summary>R18: the launcher's own file browser, in place of Godot's file dialog (P-R12-01).</summary>
-    private void BrowseBackup(LineEdit field, bool export)
-    {
-        string? folder = field.Text.Length > 0 && Path.GetDirectoryName(field.Text) is { } typed && Directory.Exists(typed) ? typed
-            : Directory.Exists(_backupDirectory) ? _backupDirectory : null;
-        ShowFileBrowser("BackupBrowser", export ? T("Guardar el respaldo", "Save the backup") : T("Elegir un respaldo", "Choose a backup"), field,
-            export ? FileBrowserMode.SaveFile : FileBrowserMode.OpenFile, [LauncherBackups.Extension], folder,
-            export ? Path.GetFileName(field.Text) : null, path => field.Text = path);
     }
 
     private void ConfirmReset(LauncherProfile active)

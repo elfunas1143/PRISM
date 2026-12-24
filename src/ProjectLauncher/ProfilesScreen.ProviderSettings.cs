@@ -2,11 +2,10 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// Settings › Artwork › Image providers (instrucción del usuario, 2026-12-18): a full screen with the layout of Settings.
-/// Its sections are on the left: the games, with one order for every image and the LaunchBox database, and the albums,
-/// split into front, back and record, each with its own order (the record with its search options). The rows are on the
-/// right, each with its icon, description and value, and a card with the details of the selected provider (state,
-/// check, personal key). Every change is saved at once, as in Settings; Back returns to the option that opened it.
+/// Settings › Artwork › Image providers (look «Orden» of the canvas approved 2026-12-24): the sections in the violet
+/// panel — the games, with one order for every image, and the albums, split into front, back and record, each with its
+/// own order — and at the right the providers by turn, each with its switch and its arrows, beside a card with the
+/// details of the selected one (its state, a real check, its key or its database). Every change is saved at once.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -17,13 +16,15 @@ public partial class ProfilesScreen
         public required VBoxContainer Sections { get; init; }
         public required VBoxContainer Content { get; init; }
         public required ScrollContainer ContentScroll { get; init; }
+        public required PrismUi Ui { get; init; }
         public required PanelContainer Card { get; init; }
         public required VBoxContainer CardBody { get; init; }
         public required Label Title { get; init; }
         public required Label Caption { get; init; }
         public required Label Status { get; init; }
-        public required Func<float, int> Px { get; init; }
         public string Section { get; set; } = "";
+        /// <summary>The control under the panel's sections that goes back.</summary>
+        public required Button Leave { get; init; }
         /// <summary>The first control of each row on the right: Left goes from it to the sections.</summary>
         public List<Control> Leading { get; } = [];
         public Godot.Timer? Ticker { get; set; }
@@ -38,8 +39,8 @@ public partial class ProfilesScreen
     private (string Name, string Icon, string Title, string Caption, string? Group)[] ProviderSections() =>
     [
         ("ProvidersGames", "controller", T("Juegos", "Games"),
-            T("Se consultan de arriba abajo para todas las imágenes de los juegos. Las claves son opcionales y personales: se guardan cifradas para tu usuario de Windows y nunca van a las copias de seguridad.",
-                "They are queried top to bottom for every image of the games. Keys are optional and personal: they are stored encrypted for your Windows user and never go into backups."), null),
+            T("Las claves se guardan cifradas en este Windows y nunca van a las copias de seguridad.",
+                "Keys are stored encrypted on this Windows and never go into backups."), null),
         ("ProvidersCover", "image", T("Portada", "Front cover"),
             T("Se consultan de arriba abajo. Antes que el proveedor cuenta el formato de la edición: vinilo, CD, otros formatos físicos y digital. El interruptor de un proveedor vale para todas las imágenes que ofrece, menos el vinilo.",
                 "They are queried top to bottom. The edition's format counts before the provider: vinyl, CD, other physical formats and digital. A provider's switch applies to every image it offers except the record."),
@@ -63,140 +64,90 @@ public partial class ProfilesScreen
     /// <summary>Opens the providers screen; from Settings, Back returns to its option.</summary>
     private void ShowProviderSettings(string? section = null)
     {
-        var browser = BeginPageShell(ProvidersScreenName);
-        browser.Theme = LauncherStyles.UniversalTheme(Theme, _display.HighContrast);
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
+        var (ui, board) = BeginPrism(ProvidersScreenName, null, active: _store.GetActiveProfile(), hintBottom: 26);
+        var page = LayPrismPage(ui, board, T("Proveedores de imágenes", "Image providers"), T("Ajustes › Recursos gráficos", "Settings › Artwork"), "Providers");
+        var sections = ui.Column(12, "ProvidersSections");
+        page.Side.AddChild(sections);
+        page.Side.AddChild(PrismUi.Spring(vertical: true));
+        var status = ui.Label("", 17, 400, ui.Soft, 24, wrap: true, name: "ProviderStatus");
+        page.Side.AddChild(ui.Inset(status, 8, 0, 8, 0));
+        var leave = WideButton(ui, "ProvidersLeave", T("Volver", "Back"), "prism-back");
+        page.Side.AddChild(leave);
 
-        var root = new Control { Name = "ProvidersRoot", SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        browser.AddChild(root);
-        var layout = new HBoxContainer { Name = "ProvidersLayout" };
-        layout.AddThemeConstantOverride("separation", 0);
-        root.AddChild(layout);
-        layout.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-
-        // ---- Sections, as the categories of Settings ----
-        var side = new PanelContainer { Name = "ProvidersSidebar", CustomMinimumSize = new Vector2(Px(390), 0) };
-        side.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = _display.HighContrast ? Colors.Black : new Color(1, 1, 1, 0.035f), BorderColor = new Color(1, 1, 1, _display.HighContrast ? 1 : 0.08f),
-            BorderWidthRight = _display.HighContrast ? 2 : 1, ContentMarginLeft = Px(22), ContentMarginRight = Px(22), ContentMarginTop = Px(34), ContentMarginBottom = Px(22)
-        });
-        layout.AddChild(side);
-        var sideColumn = new VBoxContainer();
-        sideColumn.AddThemeConstantOverride("separation", Px(6));
-        side.AddChild(sideColumn);
-        var heading = new Label { Name = "ProvidersHeading", Text = T("Proveedores de imágenes", "Image providers"), ThemeTypeVariation = "UniversalHeader",
-            AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        heading.AddThemeFontSizeOverride("font_size", Px(30));
-        sideColumn.AddChild(heading);
-        sideColumn.AddChild(new Label { Text = T("Ajustes › Recursos gráficos", "Settings › Artwork"), ThemeTypeVariation = "UniversalCaption" });
-        sideColumn.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(12)) });
-        var sections = new VBoxContainer { Name = "ProvidersSections", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        sections.AddThemeConstantOverride("separation", Px(2));
-        sideColumn.AddChild(sections);
-        var status = new Label { Name = "ProviderStatus", ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        sideColumn.AddChild(status);
-
-        // ---- The section's rows, and the card with the selection's details ----
-        var main = new MarginContainer { Name = "ProvidersMain", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        foreach (var (edge, value) in new[] { ("left", 56), ("right", 56), ("top", 40), ("bottom", 64) })
-            main.AddThemeConstantOverride($"margin_{edge}", Px(value));
-        layout.AddChild(main);
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", Px(6));
-        main.AddChild(column);
-        var title = new Label { Name = "ProvidersSectionTitle", ThemeTypeVariation = "UniversalHeader" };
-        title.AddThemeFontSizeOverride("font_size", Px(30));
-        column.AddChild(title);
-        var caption = new Label { Name = "ProvidersSectionCaption", ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        column.AddChild(caption);
-        column.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(14)) });
-        var body = new HBoxContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", Px(28));
-        column.AddChild(body);
-        var contentScroll = new ScrollContainer { Name = "ProvidersContentScroll", SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.55f, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
-        body.AddChild(contentScroll);
-        var content = new VBoxContainer { Name = "ProvidersContent", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        content.AddThemeConstantOverride("separation", Px(2));
-        contentScroll.AddChild(content);
-        var card = new PanelContainer { Name = "ProvidersCard", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkBegin };
-        card.AddThemeStyleboxOverride("panel", PageBox(new Color(1, 1, 1, _display.HighContrast ? 0 : 0.045f), 20, Px(22),
-            _display.HighContrast ? Colors.Yellow : new Color(1, 1, 1, 0.08f)));
+        var head = ui.Heading(" ", T("PRISM pregunta de arriba abajo hasta encontrar la imagen", "PRISM asks from top to bottom until it finds the image"));
+        page.Main.AddChild(head);
+        var (title, caption) = (head.GetChild<Label>(0), head.GetChild<Label>(1));
+        (title.Name, caption.Name) = ("ProvidersSectionTitle", "ProvidersSectionCaption");
+        var body = ui.Row(28);
+        body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        page.Main.AddChild(body);
+        var contentScroll = ui.Scroll("ProvidersContentScroll");
+        var room = ScrollRoom(ui, contentScroll);
+        SetWide(room);
+        body.AddChild(room);
+        var content = ui.Column(12, "ProvidersContent");
+        var inset = ui.Inset(content, 6, 6, 6, 6);
+        SetWide(inset);
+        contentScroll.AddChild(inset);
+        var card = ui.Panel(ui.Card, 18, 2, ui.Stroke, 26, 26);
+        card.Name = "ProvidersCard";
+        card.CustomMinimumSize = ui.V(400, 0);
+        card.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         body.AddChild(card);
-        var cardBody = new VBoxContainer { Name = "ProvidersCardBody" };
-        cardBody.AddThemeConstantOverride("separation", Px(10));
+        var cardBody = ui.Column(0, "ProvidersCardBody");
         card.AddChild(cardBody);
 
-        var indicator = new SelectionIndicator { Name = "ProvidersSelection", ThemeTypeVariation = "SelectionIndicator", ReduceMotion = _display.ReduceMotion, Scope = layout };
-        root.AddChild(indicator);
-        root.MoveChild(indicator, 0);
-
-        var view = new ProvidersView
-        {
-            Sections = sections, Content = content, ContentScroll = contentScroll, Card = card, CardBody = cardBody, Title = title, Caption = caption,
-            Status = status, Px = Px
-        };
+        var view = new ProvidersView { Ui = ui, Sections = sections, Content = content, ContentScroll = contentScroll, Card = card, CardBody = cardBody, Title = title, Caption = caption, Status = status, Leave = leave };
         _providersView = view;
-        var group = new ButtonGroup { AllowUnpress = false };
-        var rows = new List<UniversalRow>();
+        var tabs = new List<PrismCard>();
         foreach (var (name, icon, text, _, groupTitle) in ProviderSections())
         {
             if (groupTitle is not null)
-            {
-                var groupLabel = new Label { Name = name + "Group", Text = groupTitle, ThemeTypeVariation = "UniversalCaption" };
-                var groupMargin = new MarginContainer();
-                groupMargin.AddThemeConstantOverride("margin_top", Px(14));
-                groupMargin.AddThemeConstantOverride("margin_left", Px(8));
-                groupMargin.AddChild(groupLabel);
-                sections.AddChild(groupMargin);
-            }
-            var row = new UniversalRow(name, icon, text) { ToggleMode = true, ButtonGroup = group, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-            sections.AddChild(row);
-            rows.Add(row);
+                sections.AddChild(ui.Inset(ui.Label(groupTitle, 18, 400, ui.Soft, 26, name: name + "Group"), 16, 14, 16, 0));
+            var tab = PanelTab(ui, name, icon, text);
+            sections.AddChild(tab);
+            tabs.Add(tab);
             string current = name;
             // As in Settings, selecting a section shows its rows at once.
-            row.FocusEntered += () =>
+            tab.FocusEntered += () =>
             {
                 if (view.Section != current && _providersView == view)
                     RenderProviderSection(view, current, focus: false);
             };
-            row.Pressed += () => EnterProviderSection(view);
-            row.GuiInput += input =>
+            tab.Pressed += () => EnterProviderSection(view);
+            tab.GuiInput += input =>
             {
                 if (input.IsActionPressed("ui_right") && !LauncherInput.IsRepeat(input))
                 {
-                    row.AcceptEvent();
+                    tab.AcceptEvent();
                     EnterProviderSection(view);
                 }
             };
         }
-        for (int index = 0; index < rows.Count; index++)
-        {
-            rows[index].FocusNeighborTop = rows[index].GetPathTo(rows[(index + rows.Count - 1) % rows.Count]);
-            rows[index].FocusNeighborBottom = rows[index].GetPathTo(rows[(index + 1) % rows.Count]);
-            rows[index].FocusNeighborLeft = rows[index].GetPathTo(rows[index]);
-        }
+        LinkFocus([.. tabs, leave], vertical: true, around: true);
+        foreach (var item in (Control[])[.. tabs, leave])
+            item.FocusNeighborLeft = item.GetPathTo(item);
 
         var active = _store.GetActiveProfile();
-        _back = () =>
+        void Leave()
         {
-            var focused = GetViewport().GuiGetFocusOwner();
-            if (focused is not null && !sections.IsAncestorOf(focused) && sections.GetNodeOrNull<UniversalRow>(view.Section) is { } selected)
-            {
-                selected.GrabFocus();
-                return;
-            }
             _providersView = null;
             if (active is not null)
                 ReturnToLauncher(active);
+        }
+        leave.Pressed += Leave;
+        _back = () =>
+        {
+            var focused = GetViewport().GuiGetFocusOwner();
+            if (focused is not null && !page.Side.IsAncestorOf(focused) && tabs.FirstOrDefault(tab => tab.Name == view.Section) is { } selected)
+                selected.GrabFocus();
+            else
+                Leave();
         };
 
-        string first = section is not null && rows.Any(row => row.Name == section) ? section : rows[0].Name;
+        string first = section is not null && tabs.Any(tab => tab.Name == section) ? section : tabs[0].Name;
         RenderProviderSection(view, first, focus: false);
-        sections.GetNode<UniversalRow>(first).GrabFocus();
+        tabs.First(tab => tab.Name == first).GrabFocus();
         GD.Print("Providers: screen opened.");
         RefreshInputHints();
     }
@@ -214,10 +165,9 @@ public partial class ProfilesScreen
     {
         var entry = ProviderSections().First(item => item.Name == section);
         view.Section = section;
-        foreach (var row in view.Sections.GetChildren().OfType<UniversalRow>())
-            row.SetPressedNoSignal(row.Name == section);
+        foreach (var tab in view.Sections.GetChildren().OfType<PrismCard>())
+            MarkPanelTab(view.Ui, tab, tab.Name == section);
         view.Title.Text = entry.Title;
-        view.Caption.Text = entry.Caption;
         foreach (Node child in view.Content.GetChildren())
         {
             view.Content.RemoveChild(child);
@@ -226,7 +176,6 @@ public partial class ProfilesScreen
         ClearProviderCard(view);
         view.Card.Visible = false;
         view.Leading.Clear();
-        view.Ticker?.QueueFree();
         view.Ticker = null;
         switch (ProviderSectionPart(section))
         {
@@ -234,8 +183,9 @@ public partial class ProfilesScreen
             case MusicArt.Vinyl: BuildProvidersVinyl(view); break;
             case { } part: BuildProvidersAlbumPart(view, part); break;
         }
+        view.Content.AddChild(view.Ui.Label(entry.Caption, 17, 400, view.Ui.Dim, 26, wrap: true));
         // Left from any row goes back to its section; the selection is remembered per section.
-        var back = view.Sections.GetNodeOrNull<UniversalRow>(section);
+        var back = view.Sections.GetNodeOrNull<PrismCard>(section);
         foreach (var control in view.Leading)
         {
             if (back is not null)
@@ -250,6 +200,7 @@ public partial class ProfilesScreen
         {
             view.Leading[0].FocusNeighborTop = view.Leading[0].GetPathTo(view.Leading[0]);
             view.Leading[^1].FocusNeighborBottom = view.Leading[^1].GetPathTo(view.Leading[^1]);
+            view.Leave.FocusNeighborRight = view.Leave.GetPathTo(view.Leading[0]);
         }
         view.ContentScroll.ScrollVertical = 0;
         if (focus)
@@ -267,72 +218,69 @@ public partial class ProfilesScreen
 
     // ---- Building blocks ----
 
-    /// <summary>A row with the look of Settings; its first control is reached from the sections with Right.</summary>
-    private UniversalRow ProviderRow(ProvidersView view, Container parent, string name, string icon, string title, string? description, string? value = null,
-        bool submenu = false)
+    /// <summary>A row of the page; its first control is reached from the sections with Right.</summary>
+    private static ProviderLine ProviderRow(ProvidersView view, Container parent, string name, string? icon, string title, string? description, string? value = null, bool? on = null, int turn = 0)
     {
-        var row = new UniversalRow(name, icon, title, description, submenu ? RowTrail.Submenu : RowTrail.None)
-        {
-            Value = value, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-        };
+        var row = new ProviderLine(view.Ui, name, icon, turn, title, description ?? "", value, on);
         parent.AddChild(row);
         view.Leading.Add(row);
         return row;
     }
 
     /// <summary>A small square button with an icon (move up or down), in the row it moves.</summary>
-    private Button ProviderIconButton(ProvidersView view, Container parent, string name, string icon, string accessible, bool disabled, Action pressed)
+    private static Button ProviderIconButton(ProvidersView view, ProviderLine row, string name, string icon, string accessible, bool disabled, Action pressed)
     {
-        var button = new Button
-        {
-            Name = name, Icon = UniversalIcons.Get(icon, view.Px(20)), Disabled = disabled, AccessibilityName = accessible, TooltipText = accessible,
-            CustomMinimumSize = new Vector2(view.Px(44), view.Px(44)), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, IconAlignment = HorizontalAlignment.Center
-        };
+        var button = view.Ui.Button(name, "", icon, height: 44, iconSize: 22, radius: 12);
+        view.Ui.Paint(button, view.Ui.PanelMid, null, view.Ui.Main, 12, 0, 0, 0);
+        button.AccessibilityName = button.TooltipText = accessible;
+        button.Disabled = disabled;
+        if (disabled)
+            button.Modulate = new Color(1, 1, 1, 0.35f);
         button.Pressed += pressed;
-        parent.AddChild(button);
+        row.Line.AddChild(button);
         return button;
     }
 
-    private Button ProviderPill(ProvidersView view, Container parent, string name, string icon, string text, Action pressed)
+    private static Button ProviderPill(ProvidersView view, Container parent, string name, string icon, string text, Action pressed, PrismButton kind = PrismButton.Plain)
     {
-        var button = new Button
-        {
-            Name = name, Text = text, Icon = UniversalIcons.Has(icon) ? UniversalIcons.Get(icon, view.Px(20)) : null,
-            CustomMinimumSize = new Vector2(0, view.Px(42)), ExpandIcon = false
-        };
+        var button = WideButton(view.Ui, name, text, icon, kind, kind == PrismButton.Main ? 58 : 54);
         button.Pressed += pressed;
         parent.AddChild(button);
         return button;
     }
 
     /// <summary>A small title between groups of rows.</summary>
-    private static void ProviderGroup(ProvidersView view, Container parent, string text)
-    {
-        var label = new Label { Text = text, ThemeTypeVariation = "UniversalHeader" };
-        label.AddThemeFontSizeOverride("font_size", view.Px(20));
-        var margin = new MarginContainer();
-        margin.AddThemeConstantOverride("margin_top", view.Px(16));
-        margin.AddThemeConstantOverride("margin_bottom", view.Px(4));
-        margin.AddChild(label);
-        parent.AddChild(margin);
-    }
+    private static void ProviderGroup(ProvidersView view, Container parent, string text) => parent.AddChild(view.Ui.Inset(view.Ui.Heading(text), 0, 10, 0, 0));
 
-    private static Label ProviderNote(Container parent, string name, string text)
+    private static Label ProviderNote(ProvidersView view, Container parent, string name, string text)
     {
-        var label = new Label { Name = name, Text = text, ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            CustomMinimumSize = new Vector2(120, 0) };
+        var label = view.Ui.Label(text, 18, 400, view.Ui.Dim, 26, wrap: true, name: name);
+        label.Visible = text.Length > 0;
         parent.AddChild(label);
         return label;
     }
 
-    /// <summary>An item of a list that can be reordered: the row and its up and down buttons, in one line.</summary>
-    private HBoxContainer ProviderLine(Container parent, string name)
+    /// <summary>The place of a provider in its list, with its row inside.</summary>
+    private static HBoxContainer ProviderPlace(Container parent, string name)
     {
-        var line = new HBoxContainer { Name = name };
-        line.AddThemeConstantOverride("separation", 6);
+        var line = new HBoxContainer { Name = name, MouseFilter = MouseFilterEnum.Ignore };
         parent.AddChild(line);
         return line;
     }
+
+    /// <summary>What a provider offers, in the words of its card (how it is asked is in ArtworkProviders.Evaluated).</summary>
+    private string ProviderAbout(string id) => id switch
+    {
+        "launchbox" => T("Portadas, contraportadas, lomos y discos. Se busca en tu equipo, sin conexión, una vez descargada.", "Fronts, backs, spines and discs. It is searched on your computer, offline, once downloaded."),
+        "steamgriddb" => T("Portadas, fondos, logotipos e iconos hechos por la comunidad. Necesita una clave gratuita, que está en Preferencias › API de su web.", "Covers, backgrounds, logos and icons made by the community. It needs a free key, found in Preferences › API on its site."),
+        "commons" => T("Imágenes de uso libre, con el enlace a su página de origen.", "Free-to-use images, with the link to their source page."),
+        "bing" => T("Busca en la web por el título, la plataforma y la parte. Lee la página pública de Bing, sin servicio oficial: si Bing la bloquea, deja de preguntar.", "Searches the web by title, platform and part. It reads Bing's public page, with no official service: if Bing blocks it, it stops asking."),
+        "archive" => T("Manuales escaneados de juegos de consola, PC y Xbox. El elegido se descarga entero, hasta 200 MB.", "Scanned manuals of console, PC and Xbox games. The chosen one is downloaded whole, up to 200 MB."),
+        "musicbrainz" => T("Portadas, contraportadas y vinilos de cada edición del álbum, con su formato.", "Fronts, backs and records of each edition of the album, with its format."),
+        "discogs" => T("Portadas de cada edición y fotos del disco. Necesita un token personal, que está en Ajustes › Desarrolladores de su web.", "Fronts of each edition and photos of the record. It needs a personal token, found in Settings › Developers on its site."),
+        "itunes" => T("Portadas de las ediciones digitales de Apple.", "Fronts of Apple's digital editions."),
+        _ => ArtworkProviders.Evaluated.First(item => item.Id == id) is var evaluation ? T(evaluation.Spanish, evaluation.English) : ""
+    };
 
     private static string ProviderIcon(IArtworkProvider provider) => provider.Access switch
     {
@@ -347,13 +295,13 @@ public partial class ProfilesScreen
 
     private static bool ForGames(IArtworkProvider provider) => GameKinds.Any(kind => provider.Supports(ArtworkRequest.For(kind)));
 
-    /// <summary>The value of a provider's row: off, on, or on but without the key it needs.</summary>
-    private string ProviderValue(IArtworkProvider provider, bool enabled) => !enabled ? OnOff(false)
-        : provider.Access == ProviderAccess.Credential && !_database.Credentials.Has(provider.Id) ? T("Sin clave", "No key") : OnOff(true);
+    /// <summary>What a provider's row warns of: the key it needs and does not have.</summary>
+    private string? ProviderValue(IArtworkProvider provider) =>
+        provider.Access == ProviderAccess.Credential && !_database.Credentials.Has(provider.Id) ? T("Falta la clave", "Key missing") : null;
 
     private string ProviderAccessText(IArtworkProvider provider) => provider.Access switch
     {
-        ProviderAccess.LocalBase => T("Base descargada en tu equipo", "Database downloaded to your computer"),
+        ProviderAccess.LocalBase => T("Base en tu equipo", "Database on your computer"),
         ProviderAccess.Credential => T("Con tu clave personal", "With your personal key"),
         _ => T("Sin cuenta", "No account")
     };
@@ -384,25 +332,22 @@ public partial class ProfilesScreen
         {
             int at = index;
             var (provider, enabled) = all[places[index]];
-            var line = ProviderLine(view.Content, $"Provider{provider.Id}");
+            var line = ProviderPlace(view.Content, $"Provider{provider.Id}");
             string description = ProviderAccessText(provider) + (AlbumParts.Any(art => provider.Supports(ArtworkRequest.ForAlbum(art)))
-                ? T(" · también busca arte de álbumes", " · also searches album art") : "");
-            var row = ProviderRow(view, line, $"ProviderEnabled{provider.Id}", ProviderIcon(provider), $"{index + 1}. {provider.Name}", description,
-                ProviderValue(provider, enabled));
+                ? T(", también álbumes", ", albums too") : "");
+            var row = ProviderRow(view, line, $"ProviderEnabled{provider.Id}", null, provider.Name, description, ProviderValue(provider), enabled, index + 1);
             row.Pressed += () =>
             {
                 SwitchProvider(provider.Id);
                 Again($"ProviderEnabled{provider.Id}");
             };
             row.FocusEntered += () => ShowProviderCard(view, provider, row, GameCheck(provider));
-            ProviderIconButton(view, line, $"ProviderUp{provider.Id}", "up", T("Subir", "Move up"), index == 0, () => Move(at, at - 1, provider.Id, "ProviderUp"));
-            ProviderIconButton(view, line, $"ProviderDown{provider.Id}", "down", T("Bajar", "Move down"), index == places.Count - 1,
+            ProviderIconButton(view, row, $"ProviderUp{provider.Id}", "up", T("Subir", "Move up"), index == 0, () => Move(at, at - 1, provider.Id, "ProviderUp"));
+            ProviderIconButton(view, row, $"ProviderDown{provider.Id}", "down", T("Bajar", "Move down"), index == places.Count - 1,
                 () => Move(at, at + 1, provider.Id, "ProviderDown"));
         }
         if (places.Count > 0)
             ShowProviderCard(view, all[places[0]].Provider, null, GameCheck(all[places[0]].Provider));
-        ProviderGroup(view, view.Content, "LaunchBox Games Database");
-        BuildProvidersLaunchBox(view);
     }
 
     /// <summary>The request a provider's check makes for the games: the first image it offers.</summary>
@@ -412,37 +357,43 @@ public partial class ProfilesScreen
 
     private static void FocusIn(Node parent, string path)
     {
-        if (parent.GetNodeOrNull<Button>(path) is { Disabled: false } button)
+        if (parent.FindChild(path.Split('/')[^1], recursive: true, owned: false) is Button { Disabled: false } button)
             button.GrabFocus();
     }
 
     /// <summary>The card of a provider: what it offers, its state in this session, a real check and its personal key.</summary>
-    private void ShowProviderCard(ProvidersView view, IArtworkProvider provider, UniversalRow? row, ArtworkRequest check)
+    private void ShowProviderCard(ProvidersView view, IArtworkProvider provider, ProviderLine? row, ArtworkRequest check)
     {
         if (view.CardBody.GetNodeOrNull($"ProviderCard{provider.Id}") is not null)
             return;
         ClearProviderCard(view);
         view.Card.Visible = true;
-        var holder = new VBoxContainer { Name = $"ProviderCard{provider.Id}" };
-        holder.AddThemeConstantOverride("separation", view.Px(10));
+        var ui = view.Ui;
+        var holder = ui.Column(18, $"ProviderCard{provider.Id}");
         view.CardBody.AddChild(holder);
-        var name = new Label { Text = provider.Name, ThemeTypeVariation = "UniversalHeader", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        name.AddThemeFontSizeOverride("font_size", view.Px(24));
-        holder.AddChild(name);
-        var evaluation = ArtworkProviders.Evaluated.First(item => item.Id == provider.Id);
-        ProviderNote(holder, $"ProviderInfo{provider.Id}", T(evaluation.Spanish, evaluation.English));
+        var head = ui.Row(16);
+        holder.AddChild(head);
+        head.AddChild(ui.Badged(ProviderIcon(provider), 60));
+        var name = ui.Label(provider.Name, 23, 700, line: 31, wrap: true);
+        SetWide(name);
+        head.AddChild(name);
+        ProviderNote(view, holder, $"ProviderInfo{provider.Id}", ProviderAbout(provider.Id));
         var controls = new List<Control>();
         var parts = AlbumParts.Where(art => provider.Supports(ArtworkRequest.ForAlbum(art))).Select(PartName).ToArray();
         LineEdit? keyField = null;
-        if (provider.Access != ProviderAccess.LocalBase)
+        if (provider.Access == ProviderAccess.LocalBase)
+            controls.Add(BuildProvidersLaunchBox(view, holder));
+        else
         {
-            var state = ProviderNote(holder, $"ProviderState{provider.Id}",
-                (parts.Length > 0 ? T($"Arte musical: {string.Join(", ", parts)}. ", $"Album art: {string.Join(", ", parts)}. ") : "") + ProviderStateText(provider.Id));
+            var state = ProviderNote(view, holder, $"ProviderState{provider.Id}",
+                (parts.Length > 0 ? T($"Arte musical: {string.Join(", ", parts)}. ", $"Album art: {string.Join(", ", parts)}. ") : "")
+                + (ProviderHealth.Last(provider.Id) is null ? "" : ProviderStateText(provider.Id)));
             {
                 Button? test = null;
-                test = ProviderPill(view, holder, $"ProviderTest{provider.Id}", "refresh", T("Comprobar la conexión", "Check the connection"), async () =>
+                test = ProviderPill(view, holder, $"ProviderTest{provider.Id}", "refresh", T("Comprobar conexión", "Check connection"), async () =>
                 {
                     test!.Disabled = true;
+                    state.Visible = true;
                     state.Text = T("Comprobando…", "Checking…");
                     string typed = keyField?.Text.Trim() ?? "";
                     // The check asks for an image of the section it was opened from: an album or a game.
@@ -457,29 +408,19 @@ public partial class ProfilesScreen
                         ? T($"Conexión correcta ({outcome.Count} imágenes de prueba).", $"Connection works ({outcome.Count} test images).")
                         : ProviderOutcomeText(outcome);
                 });
-                test.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
                 controls.Add(test);
             }
         }
         if (provider.Access == ProviderAccess.Credential)
         {
             bool has = _database.Credentials.Has(provider.Id);
-            var keyCaption = new Label { Text = T("Tu clave", "Your key"), ThemeTypeVariation = "UniversalCaption" };
-            holder.AddChild(keyCaption);
-            var keyRow = new HBoxContainer();
-            keyRow.AddThemeConstantOverride("separation", view.Px(8));
-            holder.AddChild(keyRow);
-            keyField = new LineEdit
-            {
-                Name = $"ProviderKey{provider.Id}", Secret = true, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, view.Px(42)),
-                AccessibilityName = T($"Clave de {provider.Name}", $"{provider.Name} key"), MaxLength = 512,
-                PlaceholderText = has ? T("Clave guardada (escribe otra para cambiarla)", "Key saved (type another to change it)")
-                    : T("Sin clave: el proveedor no se consulta", "No key: the provider is not queried")
-            };
-            keyRow.AddChild(keyField);
+            keyField = ui.Input($"ProviderKey{provider.Id}", placeholder: has ? T("Clave guardada", "Key saved") : T("Pega aquí tu clave", "Paste your key here"), height: 54);
+            (keyField.Secret, keyField.MaxLength) = (true, 512);
+            keyField.AccessibilityName = T($"Clave de {provider.Name}", $"{provider.Name} key");
+            keyField.TooltipText = has ? T("Escribe otra para cambiarla", "Type another to change it") : T("Sin clave: el proveedor no se consulta", "No key: the provider is not queried");
+            holder.AddChild(ui.Field(T("Tu clave", "Your key"), keyField));
             controls.Add(keyField);
-            var keyActions = new HFlowContainer();
-            keyActions.AddThemeConstantOverride("h_separation", view.Px(8));
+            var keyActions = ui.Column(18);
             holder.AddChild(keyActions);
             var field = keyField;
             void SaveKey()
@@ -503,7 +444,7 @@ public partial class ProfilesScreen
                 }
             }
             field.TextSubmitted += _ => SaveKey();
-            var save = ProviderPill(view, keyActions, $"ProviderKeySave{provider.Id}", "check", T("Guardar la clave", "Save the key"), SaveKey);
+            var save = ProviderPill(view, keyActions, $"ProviderKeySave{provider.Id}", "check", T("Guardar la clave", "Save the key"), SaveKey, PrismButton.Main);
             controls.Add(save);
             if (has)
             {
@@ -518,55 +459,74 @@ public partial class ProfilesScreen
                             GD.Print($"Providers: key of {provider.Id} deleted.");
                             if (ProvidersShown && _providersView == view)
                                 RenderProviderSection(view, view.Section, focus: true, select: $"ProviderEnabled{provider.Id}");
-                        }, clear));
+                        }, clear), PrismButton.Danger);
                 controls.Add(clear);
             }
+            // The check goes after the key, as it uses the one typed.
+            if (controls[0].GetParent() == holder)
+            {
+                var check_ = controls[0];
+                holder.MoveChild(check_, -1);
+                controls.RemoveAt(0);
+                controls.Add(check_);
+            }
         }
-        // Right from the provider's line goes to its card; Left from the first control of each line of the card returns to it.
-        if (row is not null && controls.Count > 0 && row.GetParent() is HBoxContainer line
-            && line.GetChildren().OfType<Button>().Where(button => button != row).ToArray() is [var up, .., var down])
+        // Right from the provider's row goes through its arrows to its card; left comes back.
+        LinkFocus(controls, vertical: true);
+        if (row is null || controls.Count == 0)
+            return;
+        Control[] chain = [row, .. row.Line.GetChildren().OfType<Button>().Where(button => !button.Disabled), controls[0]];
+        for (int index = 0; index < chain.Length - 1; index++)
         {
-            row.FocusNeighborRight = row.GetPathTo(up);
-            down.FocusNeighborRight = down.GetPathTo(controls[0]);
-            foreach (var control in controls.Where(control => control.GetParent().GetChild(0) == control || control.GetParent() == holder))
-                control.FocusNeighborLeft = control.GetPathTo(row);
+            chain[index].FocusNeighborRight = chain[index].GetPathTo(chain[index + 1]);
+            chain[index + 1].FocusNeighborLeft = chain[index + 1].GetPathTo(chain[index]);
+        }
+        foreach (var control in controls)
+        {
+            control.FocusNeighborLeft = control.GetPathTo(row);
+            control.FocusNeighborRight = control.GetPathTo(control);
         }
     }
 
     // ---- LaunchBox ----
 
-    private void BuildProvidersLaunchBox(ProvidersView view)
+    /// <summary>The LaunchBox database inside its card: whether it is here, and the button that downloads or updates it.</summary>
+    private Button BuildProvidersLaunchBox(ProvidersView view, Container parent)
     {
-        var row = ProviderRow(view, view.Content, "ProviderLaunchBoxUpdate", "download", "", "");
-        var info = ProviderNote(view.Content, "ProviderLaunchBoxInfo", "");
+        var info = new PrismLine(view.Ui, "ProviderLaunchBoxInfo", "download", " ", " ", 80);
+        info.TitleLabel.AutowrapMode = info.AboutLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        info.Hold();
+        parent.AddChild(info);
+        Button row = null!;
+        row = ProviderPill(view, parent, "ProviderLaunchBoxUpdate", "download", "", Start, PrismButton.Main);
         void Refresh()
         {
             if (!IsInstanceValid(row))
                 return;
             var summary = _database.LaunchBox.Summary();
             bool running = _launchBoxUpdate is { IsCompleted: false };
-            row.Title = summary is null ? T("Descargar la base", "Download the database") : T("Actualizar la base", "Update the database");
-            row.Description = summary is null ? T("Unos 110 MB de descarga y 300 MB en la caché", "About 110 MB to download and 300 MB in the cache")
-                : T($"Actualizada el {summary.Built.LocalDateTime:d}", $"Updated on {summary.Built.LocalDateTime:d}");
-            row.Value = running ? T("Descargando", "Downloading") : summary is null ? T("Sin descargar", "Not downloaded") : T($"{summary.Games:N0} juegos", $"{summary.Games:N0} games");
-            string state = summary is null
-                ? T("Sus portadas, contraportadas, lomos, discos y conjuntos se buscan en tu equipo una vez descargada.",
-                    "Its fronts, backs, spines, discs and sets are searched on your computer once downloaded.")
-                : T($"{summary.Games:N0} juegos y {summary.Images:N0} imágenes.", $"{summary.Games:N0} games and {summary.Images:N0} images.");
+            row.Text = running ? T("Descargando…", "Downloading…") : summary is null ? T("Descargar la base", "Download the database") : T("Actualizar la base", "Update the database");
+            string title = summary is null ? T("Base sin descargar", "Database not downloaded") : T($"{summary.Games:N0} juegos", $"{summary.Games:N0} games");
+            string state = summary is null ? T("110 MB; ocupa 300 MB", "110 MB; takes 300 MB")
+                : T($"{summary.Images:N0} imágenes, del {summary.Built.LocalDateTime:d}", $"{summary.Images:N0} images, from {summary.Built.LocalDateTime:d}");
             if (running && _launchBoxProgress is { } progress)
                 state = progress.Step == LaunchBoxStep.Downloading
                     ? T($"Descargando… {FormatBytes(progress.Done)} de {FormatBytes(progress.Total)}", $"Downloading… {FormatBytes(progress.Done)} of {FormatBytes(progress.Total)}")
                     : T($"Preparando la búsqueda… {(progress.Total > 0 ? 100 * progress.Done / progress.Total : 0)} %",
                         $"Preparing the search… {(progress.Total > 0 ? 100 * progress.Done / progress.Total : 0)} %");
             else if (_launchBoxUpdate is { IsFaulted: true })
-                state += T(" La última descarga falló; vuelve a intentarlo.", " The last download failed; try again.");
-            info.Text = state;
+                state = T("La última descarga falló; vuelve a intentarlo.", "The last download failed; try again.");
+            info.TitleLabel.Text = title;
+            info.About = state;
+            info.AccessibilityName = $"{title}, {state}";
         }
         Refresh();
         view.Ticker = new Godot.Timer { WaitTime = 0.5, Autostart = true };
         view.Ticker.Timeout += Refresh;
-        view.Content.AddChild(view.Ticker);
-        row.Pressed += () =>
+        parent.AddChild(view.Ticker);
+        return row;
+
+        void Start()
         {
             if (_launchBoxUpdate is { IsCompleted: false })
                 return;
@@ -576,7 +536,7 @@ public partial class ProfilesScreen
             _launchBoxUpdate = Task.Run(() => index.UpdateAsync(client, progress));
             GD.Print("Providers: LaunchBox database update started.");
             Refresh();
-        };
+        }
     }
 
     // ---- Albums: front and back, each with its own order ----
@@ -585,8 +545,7 @@ public partial class ProfilesScreen
     {
         var ids = _database.Providers.MusicOrder(part, enabledOnly: false).Select(item => item.Id).ToList();
         var enabled = _database.Providers.Order().ToDictionary(item => item.Provider.Id, item => item.Enabled);
-        var list = new VBoxContainer { Name = "ProviderMusicList" };
-        list.AddThemeConstantOverride("separation", view.Px(2));
+        var list = view.Ui.Column(12, "ProviderMusicList");
         view.Content.AddChild(list);
         void Move(int from, int to, string id, string button)
         {
@@ -602,17 +561,17 @@ public partial class ProfilesScreen
             string id = ids[index];
             if (ArtworkProviders.Find(id) is not { } provider)
                 continue;
-            var line = ProviderLine(list, $"Provider{id}");
-            var row = ProviderRow(view, line, $"ProviderEnabled{id}", ProviderIcon(provider), $"{index + 1}. {provider.Name}", ProviderAccessText(provider),
-                ProviderValue(provider, enabled.GetValueOrDefault(id, true)));
+            var line = ProviderPlace(list, $"Provider{id}");
+            var row = ProviderRow(view, line, $"ProviderEnabled{id}", null, provider.Name, ProviderAccessText(provider), ProviderValue(provider),
+                enabled.GetValueOrDefault(id, true), index + 1);
             row.Pressed += () =>
             {
                 SwitchProvider(id);
                 RenderProviderSection(view, view.Section, focus: true, select: $"ProviderEnabled{id}");
             };
             row.FocusEntered += () => ShowProviderCard(view, provider, row, ArtworkRequest.ForAlbum(part));
-            ProviderIconButton(view, line, $"ProviderUp{id}", "up", T("Subir", "Move up"), index == 0, () => Move(at, at - 1, id, "ProviderUp"));
-            ProviderIconButton(view, line, $"ProviderDown{id}", "down", T("Bajar", "Move down"), index == ids.Count - 1, () => Move(at, at + 1, id, "ProviderDown"));
+            ProviderIconButton(view, row, $"ProviderUp{id}", "up", T("Subir", "Move up"), index == 0, () => Move(at, at - 1, id, "ProviderUp"));
+            ProviderIconButton(view, row, $"ProviderDown{id}", "down", T("Bajar", "Move down"), index == ids.Count - 1, () => Move(at, at + 1, id, "ProviderDown"));
         }
         if (ids.Count > 0 && ArtworkProviders.Find(ids[0]) is { } first)
             ShowProviderCard(view, first, null, ArtworkRequest.ForAlbum(part));
@@ -633,9 +592,10 @@ public partial class ProfilesScreen
         ProviderGroup(view, view.Content, T("Biblioteca", "Library"));
         var library = ProviderRow(view, view.Content, "ProviderMusicLibrary", "refresh", T("Completar la biblioteca", "Complete the library"),
             T("Pone la portada, la contraportada y el vinilo que falten; nunca cambia lo que elegiste tú", "Adds the missing front, back and record; never changes what you chose"));
-        var info = ProviderNote(view.Content, "ProviderMusicLibraryInfo", "");
+        var info = ProviderNote(view, view.Content, "ProviderMusicLibraryInfo", "");
         library.Pressed += async () =>
         {
+            info.Visible = true;
             if (_libraryArtRun is { IsCancellationRequested: false })
                 return;
             using var run = new CancellationTokenSource();
@@ -680,8 +640,7 @@ public partial class ProfilesScreen
 
         // The providers, in order: Confirm switches one on or off; the arrows or a drag move it.
         var order = settings.Ordered().ToList();
-        var list = new VBoxContainer { Name = "VinylSourceList" };
-        list.AddThemeConstantOverride("separation", view.Px(2));
+        var list = view.Ui.Column(12, "VinylSourceList");
         view.Content.AddChild(list);
         void Reorder(int from, int to, string id, string? button)
         {
@@ -702,7 +661,6 @@ public partial class ProfilesScreen
             var provider = ArtworkProviders.Find(item.Id);
             var line = new VinylSourceRow { Name = $"VinylSource{item.Id}", SourceId = item.Id, Title = source.Name, MouseFilter = Control.MouseFilterEnum.Pass,
                 TooltipText = T("Arrastra para cambiar el orden", "Drag to change the order") };
-            line.AddThemeConstantOverride("separation", 6);
             line.Moved = (dragged, onto) =>
             {
                 int from = order.FindIndex(entry => entry.Id == dragged), to = order.FindIndex(entry => entry.Id == onto);
@@ -714,12 +672,12 @@ public partial class ProfilesScreen
             string note = source.Group switch
             {
                 VinylSourceGroup.Unofficial => T("No oficial: lee la página de resultados de Bing", "Unofficial: reads Bing's results page"),
-                VinylSourceGroup.Discogs when !_database.Credentials.Has("discogs") => T("Necesita el token personal de Discogs", "Needs the Discogs personal token"),
                 _ => provider is null ? "" : ProviderAccessText(provider)
             };
             string description = string.Join(" · ", new[] { note, state }.Where(text => text.Length > 0));
-            var row = ProviderRow(view, line, $"VinylSourceEnabled{item.Id}", source.Group == VinylSourceGroup.Unofficial ? "warning" : "disc",
-                $"{index + 1}. {source.Name}", description.Length > 0 ? description : null, OnOff(item.Enabled));
+            var row = ProviderRow(view, line, $"VinylSourceEnabled{item.Id}", null, source.Name, description,
+                provider is null ? null : ProviderValue(provider), item.Enabled, index + 1);
+            row.MouseFilter = MouseFilterEnum.Pass;
             row.TooltipText = description;
             row.Pressed += () =>
             {
@@ -728,8 +686,8 @@ public partial class ProfilesScreen
             };
             if (provider is not null)
                 row.FocusEntered += () => ShowProviderCard(view, provider, row, ArtworkRequest.ForAlbum(MusicArt.Vinyl));
-            ProviderIconButton(view, line, $"VinylSourceUp{item.Id}", "up", T("Subir", "Move up"), index == 0, () => Reorder(at, at - 1, item.Id, "VinylSourceUp"));
-            ProviderIconButton(view, line, $"VinylSourceDown{item.Id}", "down", T("Bajar", "Move down"), index == order.Count - 1,
+            ProviderIconButton(view, row, $"VinylSourceUp{item.Id}", "up", T("Subir", "Move up"), index == 0, () => Reorder(at, at - 1, item.Id, "VinylSourceUp"));
+            ProviderIconButton(view, row, $"VinylSourceDown{item.Id}", "down", T("Bajar", "Move down"), index == order.Count - 1,
                 () => Reorder(at, at + 1, item.Id, "VinylSourceDown"));
         }
         if (order.Count > 0 && ArtworkProviders.Find(order[0].Id) is { } first)
@@ -751,12 +709,48 @@ public partial class ProfilesScreen
         level.Pressed += () => Save(settings with { Level = (VinylSearchLevel)(((int)settings.Level + 1) % 3) }, "VinylLevel");
         var escalate = ProviderRow(view, view.Content, "VinylEscalate", "layers", T("Ampliar sola", "Widen by itself"),
             T("Si la búsqueda rápida encuentra poco, pasa a la ampliada", "If the quick search finds little, it goes on to the extended one"),
-            OnOff(settings.Escalate));
+            on: settings.Escalate);
         escalate.Pressed += () => Save(settings with { Escalate = !settings.Escalate }, "VinylEscalate");
         var uncertain = ProviderRow(view, view.Content, "VinylUncertainDefault", "eye", T("Mostrar inciertos", "Show uncertain"),
             T("Discos cuyo formato no se pudo confirmar (podrían ser un CD o una etiqueta)", "Records whose format could not be confirmed (they could be a CD or a label)"),
-            OnOff(settings.ShowUncertain));
+            on: settings.ShowUncertain);
         uncertain.Pressed += () => Save(settings with { ShowUncertain = !settings.ShowUncertain }, "VinylUncertainDefault");
         BuildLibraryCompletion(view);
+    }
+}
+
+/// <summary>A row of the providers: its turn or its icon, what it is, what it warns of or its value, and its switch.</summary>
+public sealed partial class ProviderLine : PrismLine
+{
+    /// <summary>Whether its switch is on; null when it has none.</summary>
+    public bool? On { get; }
+    public string Value { get; }
+
+    public ProviderLine(PrismUi ui, string name, string? icon, int turn, string title, string about, string? value, bool? on)
+        : base(ui, name, icon ?? "", title, about, 86)
+    {
+        (On, Value) = (on, value ?? "");
+        if (turn > 0 && Hex is { } hex)
+        {
+            (hex.Icon, hex.Letter, hex.LetterSize, hex.LetterWeight) = (null, turn.ToString(), 20, 700);
+            hex.QueueRedraw();
+        }
+        // The one selected lights up, its turn too.
+        FocusEntered += () => Light(true);
+        FocusExited += () => Light(false);
+        if (Value.Length > 0)
+            Line.AddChild(ui.Label(Value, on is null ? 18 : 17, on is null ? 700 : 400, on is null ? ui.Text : ui.AmberInk));
+        if (on is { } state)
+            Line.AddChild(new PrismSwitch(ui, state) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+
+        void Light(bool lit)
+        {
+            Mark(lit);
+            if (turn > 0 && Hex is { } mark)
+            {
+                (mark.Fill, mark.IconColor) = lit ? (ui.Main, ui.Ink) : (ui.Badge, ui.Text);
+                mark.QueueRedraw();
+            }
+        }
     }
 }

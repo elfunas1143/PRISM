@@ -128,8 +128,18 @@ public partial class ProfilesScreen
     /// <summary>A button as wide as its column, with its icon and its text centred.</summary>
     private static Button WideButton(PrismUi ui, string name, string text, string icon, PrismButton kind = PrismButton.Plain, float height = 58)
     {
-        var button = ui.Button(name, text, icon, kind, height);
+        // The text is centred in what its icon leaves free, so the two together are in the middle.
+        float room = 24 + 24 + 12;
+        var button = ui.Button(name, text.Length == 0 ? " " : text, null, kind, height, padLeft: 24 + 36);
         button.Alignment = HorizontalAlignment.Center;
+        button.Draw += () =>
+        {
+            float wide = Math.Min(button.Size.X - ui.Px(room + 24), button.GetThemeFont("font").GetStringSize(button.Text, HorizontalAlignment.Left, -1, button.GetThemeFontSize("font_size")).X);
+            float center = ui.Px(room) + (button.Size.X - ui.Px(room + 24)) / 2;
+            var glyph = UniversalIcons.Get(icon, ui.Pi(24));
+            button.DrawTexture(glyph, new Vector2(center - wide / 2 - ui.Px(12) - glyph.GetWidth(), (button.Size.Y - glyph.GetHeight()) / 2).Round(),
+                button.GetThemeColor(button.Disabled ? "font_disabled_color" : "font_color"));
+        };
         button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         return button;
     }

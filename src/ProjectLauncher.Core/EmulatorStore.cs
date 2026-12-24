@@ -112,6 +112,15 @@ public sealed class EmulatorStore
         return id.Value;
     }
 
+    /// <summary>Leaves a console without an emulator; the emulators that opened it stay with their other consoles.</summary>
+    public void ClearPlatform(string platform)
+    {
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction(deferred: false);
+        Execute(connection, transaction, "DELETE FROM emulator_platforms WHERE platform_key=$key;", ("$key", LibraryStore.Fold(platform)));
+        transaction.Commit();
+    }
+
     public void Delete(long id)
     {
         using var connection = _database.Open();

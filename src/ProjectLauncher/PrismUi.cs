@@ -543,6 +543,9 @@ public sealed class PrismUi
         return child;
     }
 
+    /// <summary>Moves a control already on the board.</summary>
+    public void Place(Control child, float left, float top) => child.Position = V(left, top);
+
     /// <summary>Pins a control to the edges of its parent by their distances in the board; null leaves that edge free.</summary>
     public T Pin<T>(Control parent, T child, float? left, float? top, float? right, float? bottom) where T : Control
     {
@@ -690,6 +693,8 @@ public sealed partial class PrismFacets : Control
 
     public override void _Draw()
     {
+        if (Size.X < 1 || Size.Y < 1)
+            return;
         var stretch = Size / _board;
         foreach (var (points, color) in _faces)
         {
@@ -1339,7 +1344,7 @@ public sealed partial class PrismToggle : PrismCard
 /// A row of a violet page: a hexagon with its icon, its name with a line under it and, at the end, a value or a control.
 /// It is a button; with <see cref="Hold"/> the control at its end takes the selection instead and the row lights up.
 /// </summary>
-public sealed partial class PrismLine : PrismCard
+public partial class PrismLine : PrismCard
 {
     private readonly PrismUi _ui;
     private readonly Color _edge;
