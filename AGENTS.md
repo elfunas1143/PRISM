@@ -80,7 +80,7 @@ Agrupa las correcciones que comparten componentes. Genera el portable una vez al
 
 - Todo cambio que el usuario note (corrección, función nueva, cambio de comportamiento o de controles) se anota en [CHANGELOG.md](CHANGELOG.md), sección «Sin publicar», en el mismo commit que lo introduce. Los cambios internos sin efecto visible (pruebas, refactorizaciones, documentación para agentes) no se anotan.
 - Redacción: en español, para el usuario y no para programadores; una línea por cambio que diga qué cambió y cómo se usa, agrupada por sistema (Inspección 3D, Librero, Música…). Sin nombres de archivos, clases ni identificadores internos.
-- **Al publicar una versión:** cuando el usuario pida subir una versión nueva a GitHub, antes de ejecutar `Release.ps1` muéstrale el texto completo de «Sin publicar» con el número de versión propuesto y espera a que apruebe la redacción o pida cambios. Solo con su aprobación: renombra la sección a `## <versión> — <fecha>`, deja una «Sin publicar» vacía, haz el commit y usa ese texto como `-Notes`.
+- **Al publicar una versión:** cuando el usuario pida subir una versión nueva a GitHub, antes de ejecutar `Release.ps1` muéstrale el texto completo de «Sin publicar» con el número de versión propuesto y espera a que apruebe la redacción o pida cambios. Solo con su aprobación: renombra la sección a `## <versión> — <fecha>`, deja una «Sin publicar» vacía, haz el commit y usa ese texto como `-Notes`. Publica también su traducción al inglés: en [CHANGELOG.en.md](CHANGELOG.en.md) y debajo del texto en español en la versión de GitHub (`gh release edit --notes-file`).
 
 ## Continuidad y commits
 

@@ -1,5 +1,7 @@
 # Registro de cambios de PRISM
 
+[English](CHANGELOG.en.md) · Español
+
 Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en el mismo commit que lo introduce. Al publicar una versión, esa sección se revisa con el usuario y pasa a ser la de la nueva versión (ver AGENTS.md, «Registro de cambios»).
 
 ## Sin publicar

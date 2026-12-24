@@ -15,7 +15,7 @@ Go to **[the latest version](../../releases/latest)** and pick one of these:
 - **Installer** (`PRISM-Setup`): the easiest option.
 - **Portable** (`portable.zip`): unzip it into a folder and open `PRISM.exe`.
 
-PRISM does not include games or emulators. The [user guide](docs/USER_GUIDE.en.md) explains how to use it, and the [changelog](CHANGELOG.md) (in Spanish) lists what is new.
+PRISM does not include games or emulators. The [user guide](docs/USER_GUIDE.en.md) explains how to use it, and the [changelog](CHANGELOG.en.md) lists what is new.
 
 ## Three ways to see your collection
 
