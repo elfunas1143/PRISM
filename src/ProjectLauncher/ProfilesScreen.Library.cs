@@ -32,27 +32,33 @@ public partial class ProfilesScreen
         _ => T("Enlace guardado", "Saved link")
     };
 
-    /// <summary>The game's title, in a window of the game library (2026-12-18; before, a screen of its own).</summary>
+    /// <summary>The game's title, in a violet box over the screen on show.</summary>
     private void ShowTitleEditor(GameEntry entry, Action returnToLibrary)
     {
-        var opener = GetViewport().GuiGetFocusOwner();
-        var (dialog, body, save, cancel) = CreateGameDialog("TitleEditor", T("Editar título", "Edit title"), opener);
-        save.Text = T("Guardar", "Save");
-        body.AddChild(new Label { Text = T("Título", "Title"), ThemeTypeVariation = "UniversalCaption" });
-        var title = new LineEdit
-        {
-            Name = "TitleEditorField", Text = entry.Title, MaxLength = 160, AccessibilityName = T("Título", "Title"),
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
-        };
-        body.AddChild(title);
-        var status = new Label { Name = "TitleEditorStatus", ThemeTypeVariation = "UniversalCaption", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        save.Pressed += () =>
+        var (window, ui, column) = CreatePrismBox("TitleEditor", T("Editar título", "Edit title"), GetViewport().GuiGetFocusOwner(), 820, 0, heading: false);
+        RetireActions(window);
+        var close = BoxHeading(ui, column, T("Editar título", "Edit title"), window.Dialog);
+        var title = ui.Input("TitleEditorField", entry.Title);
+        title.MaxLength = 160;
+        title.AccessibilityName = T("Título", "Title");
+        column.AddChild(ui.Field(T("Título", "Title"), title));
+        var foot = ui.Row(14);
+        column.AddChild(foot);
+        var status = ui.Label("", 18, 500, ui.Error, 26, wrap: true, name: "TitleEditorStatus");
+        foot.AddChild(status);
+        var save = ui.Button("Apply", T("Guardar", "Save"), "check", PrismButton.Main);
+        foot.AddChild(save);
+        save.Pressed += Save;
+        title.TextSubmitted += _ => Save();
+        SetFocusRows(null, [close], [title], [save]);
+        OpenFullScreenWindow(window.Dialog, title);
+
+        void Save()
         {
             try
             {
                 _library.UpdateTitle(entry.Id, title.Text);
-                dialog.Hide();
+                window.Dialog.Hide();
                 returnToLibrary();
             }
             catch (Exception error)
@@ -60,9 +66,7 @@ public partial class ProfilesScreen
                 GD.PushWarning($"Title update failed ({error.GetType().Name}).");
                 status.Text = T("No se pudo guardar. Escribe un título válido.", "Could not save. Enter a valid title.");
             }
-        };
-        SetPreferencesFocus(save, cancel, title);
-        OpenPreferencesDialog(dialog, new Vector2I(560, 340), title);
+        }
     }
 
     private void AddHeading(string text)

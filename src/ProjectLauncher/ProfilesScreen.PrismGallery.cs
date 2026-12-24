@@ -40,7 +40,7 @@ public partial class ProfilesScreen
                 GD.Print($"Prism gallery: {name}.");
             }
             Window Front() => AllPopups().Last(panel => panel.Visible);
-            Button Find(string name) => (_windowLayer.Active is { } front ? FindChildrenIn<Button>(front) : FindChildrenIn<Button>(_interfaceBrowser!)).First(button => button.Name == name);
+            Button Find(string name) => (_windowLayer.Active is { } front ? FindChildrenIn<Button>(front) : FindChildrenIn<Button>(_inspection ?? _interfaceBrowser!)).First(button => button.Name == name);
             void Press(string name) => Find(name).EmitSignal(BaseButton.SignalName.Pressed);
             await Wait(0.3);
 
@@ -112,6 +112,61 @@ public partial class ProfilesScreen
                 await shot("shelf", 14);
                 ShowXmb(profile);
                 await shot("xmb", 4);
+                break;
+            case "ficha":
+                var ficha = _database.Library.ListAll(profile.Id).First(each => each.Source == GameSource.Rom);
+                foreach (var preset in RomPlatforms.Presets.Where(preset => preset.Platforms.Contains("PlayStation 2")).Take(2))
+                {
+                    string player = Path.Combine(_dataDirectory, preset.Key + ".exe");
+                    File.Copy(Path.Combine(System.Environment.SystemDirectory, "where.exe"), player, true);
+                    _database.Emulators.Save(null, new EmulatorDraft(preset.Name, player, preset.Arguments, [new EmulatorPlatform("PlayStation 2", true)]));
+                }
+                _database.Metadata.SaveDetails(ficha.Id, new GameDetails());
+                ShowMetadata(profile, ficha, () => ShowGrid(profile));
+                await shot("vacia", 2);
+                _database.Metadata.SaveDetails(ficha.Id, new GameDetails(OriginalTitle: ficha.Title, Description: "Un texto de prueba que ocupa varias líneas para ver cómo queda la descripción del juego en la pestaña General, con su interlineado y su ancho.",
+                    Developer: "Estudio de prueba", Publisher: "Editora de prueba", ReleaseYear: "2003", Genre: "Carreras", Players: "1 a 4", Franchise: "Saga de prueba"));
+                _library.SavePersonalDetails(profile.Id, ficha.Id, new PersonalGameDetails(true, 4, GameStatus.Playing));
+                foreach (int day in new[] { 9, 6, 4, 3, 2, 1 })
+                {
+                    var from = DateTimeOffset.Now.AddDays(-day);
+                    long session = _database.Sessions.Begin(profile.Id, ficha.Id, from);
+                    _database.Sessions.Observe(session, new SessionObservation(from, from.AddMinutes(20 + day * 9)));
+                    _database.Sessions.Close(session);
+                }
+                foreach (string list in new[] { "Carreras", "Para jugar en compañía", "Infancia" })
+                    _database.UserCollections.Create(profile.Id, list, null);
+                _database.UserCollections.Add(profile.Id, _database.UserCollections.List(profile.Id)[0].Id, ficha.Id);
+                _database.Metadata.Request(ficha.Id, "Batch alpha", LauncherLanguage.Spanish);
+                await _database.Metadata.RunNextAsync(new FixtureMetadataProvider());
+                ShowMetadata(profile, ficha, () => ShowGrid(profile));
+                await shot("general", 2);
+                foreach (string tab in new[] { "Metadata", "Resources", "Emulation", "Extras" })
+                {
+                    find("DetailsTab" + tab).GrabFocus();
+                    await shot(tab.ToLowerInvariant(), 0.8);
+                }
+                find("DetailsTabGeneral").GrabFocus();
+                foreach (var (button, name) in new[] { ("PersonalDetails", "mis-datos"), ("SessionHistory", "historial"), ("MetadataEdit", "campos"), ("GameResourceAdd", "anadir"), ("DetailsMore", "mas") })
+                {
+                    press(button);
+                    await shot(name, 0.8);
+                    if (name == "campos")
+                    {
+                        press("MetadataGroup1");
+                        await shot("campos-publicacion", 0.5);
+                    }
+                    CloseAllWindows();
+                }
+                ShowAddToCollection(profile.Id, find("DetailsMore"), ficha, [], () => { });
+                await shot("coleccion", 0.8);
+                CloseAllWindows();
+                ShowTitleEditor(ficha, () => { });
+                await shot("titulo", 0.8);
+                CloseAllWindows();
+                break;
+            case "recursos":
+                await RunResourceGallery(profile, game, shot, press, find);
                 break;
             case "paginas":
                 ShowControls(profile);
@@ -357,6 +412,197 @@ public partial class ProfilesScreen
                 CloseAllWindows();
                 (YouTubeBackendOverride, SoundtrackSearchOverride) = (null, null);
                 break;
+            case "musica":
+                ShowMusic(profile, () => ShowGrid(profile));
+                await shot("vacia", 1);
+                string audio = Directory.CreateDirectory(Path.Combine(_dataDirectory, "Musica")).FullName;
+                var colours = new[] { ("2B5C8A", "F2B84B"), ("7A2E3B", "F0E2C8"), ("1F6F54", "D9F26B"), ("40307A", "FF8FB1"), ("8A5A2B", "FBE3A2"), ("20333A", "7FE0E8"), ("5C1F5E", "FFD36E"), ("30353F", "C8D2E0"), ("9A3412", "FFE3C2") };
+                var made = new List<long>();
+                for (int index = 0; index < colours.Length; index++)
+                {
+                    string cover = Path.Combine(audio, $"portada-{index}.png");
+                    using (var art = Image.CreateEmpty(480, 480, false, Image.Format.Rgba8))
+                    {
+                        art.Fill(new Color("#" + colours[index].Item1));
+                        for (int y = 0; y < 480; y++)
+                            for (int x = 0; x < 480; x++)
+                                if ((x - 240) * (x - 240) + (y - 240) * (y - 240) < 26000 || (x + y * (index + 1) / 3) % 96 < 10)
+                                    art.SetPixel(x, y, new Color("#" + colours[index].Item2));
+                        art.SavePng(cover);
+                    }
+                    var songsOf = Enumerable.Range(1, 9 + index).Select(at => new MusicTrackProposal(index % 3 == 1 ? YouTubeLinks.TrackPath($"GALERIA{index:00}{at:00}") : Path.Combine(audio, $"{index}-{at}.flac"),
+                        $"Canción de ejemplo {at}", index == 2 ? $"Invitado {at}" : "", 1, at, 150000 + at * 17000)).ToArray();
+                    var type = index switch { 0 or 3 or 6 => MusicKind.Game, 7 => MusicKind.Movie, _ => MusicKind.Album };
+                    long id = _database.Music.Import(new MusicAlbumProposal(audio, $"Disco de ejemplo {index + 1}", "Grupo de prueba", (1998 + index).ToString(), "Electrónica", type, songsOf, cover, null, null, null), type);
+                    if (type == MusicKind.Game)
+                        _database.Music.SetGame(id, index == 6 ? "Saga de prueba" : $"Juego {index}", index == 6 ? "PlayStation 2" : "Windows");
+                    made.Add(id);
+                }
+                long another = _database.Music.Import(new MusicAlbumProposal(audio, "Disco de ejemplo 7 (portátil)", "Grupo de prueba", "2005", "", MusicKind.Game,
+                    [new MusicTrackProposal(Path.Combine(audio, "p-1.flac"), "Tema portátil", "", 1, 1, 91000)], null, null, null, null), MusicKind.Game);
+                _database.Music.SetGame(another, "Saga de prueba", "Game Boy");
+                foreach (string listName in new[] { "Para concentrarse", "Carreras" })
+                    _database.Music.AddToPlaylist(_database.Music.CreatePlaylist(profile.Id, listName), [.. made.Take(4).Select(id => _database.Music.Tracks(id)[0].Id)]);
+                _database.Music.SetFavoriteAlbum(profile.Id, made[1], true);
+                _database.Music.SetFavoriteTrack(profile.Id, _database.Music.Tracks(made[2])[2].Id, true);
+                ShowMusic(profile, () => ShowGrid(profile));
+                await shot("escenario", 1.5);
+                press("MusicViewList");
+                await shot("lista", 1);
+                press("MusicViewGrid");
+                press("MusicPlaylists");
+                await shot("playlists", 1);
+                ShowMusic(profile, () => ShowGrid(profile), MusicTab.Albums, made[2]);
+                await shot("album", 1.5);
+                press("MusicMore");
+                await shot("album-mas", 0.6);
+                press("MusicMore");
+                press("MusicTabInfo");
+                await shot("album-informacion", 0.6);
+                press("MusicTabArt");
+                await shot("album-arte", 0.8);
+                ShowMusic(profile, () => ShowGrid(profile), MusicTab.Soundtracks, made[6]);
+                press("MusicTabVersions");
+                await shot("album-versiones", 1);
+                var opener = find("MusicPlay");
+                foreach (var way in Enum.GetValues<MusicImportFrom>())
+                {
+                    ShowMusicImport(profile, opener, () => { }, (_, _) => { }, way);
+                    await shot($"importar-{way.ToString().ToLowerInvariant()}", 0.8);
+                    CloseAllWindows();
+                }
+                ShowMusicClassification(opener, [new MusicAlbumProposal(audio, "Disco nuevo", "Grupo de prueba", "", "", MusicKind.Album, [new MusicTrackProposal("a.flac", "Uno", "", 1, 1, 1000)], Path.Combine(audio, "portada-1.png"), null, null, null),
+                    new MusicAlbumProposal(audio, "Película de prueba", "", "", "", MusicKind.Movie, [new MusicTrackProposal("b.flac", "Dos", "", 1, 1, 1000)], Path.Combine(audio, "portada-4.png"), null, null, null)], () => { });
+                await shot("clasificar", 0.8);
+                CloseAllWindows();
+                foreach (var (picture, open) in new (string, Action)[]
+                {
+                    ("nueva-playlist", () => ShowPlaylistName(profile.Id, opener, null, _ => { })),
+                    ("a-playlist", () => ShowAddToPlaylist(profile.Id, opener, [1, 2, 3], () => { })),
+                    ("imagen-playlist", () => ShowPlaylistImage(profile.Id, opener, _database.Music.Playlists(profile.Id)[0], () => { })),
+                    ("color", () => ShowVinylColor(_database.Music.Album(made[0])!, opener)),
+                    ("cancion", () => ShowMusicTrackEditor(opener, _database.Music.Tracks(made[2])[0], () => { })),
+                    ("editar-album", () => ShowMusicAlbumEditor(profile, opener, _database.Music.Album(made[0])!, () => { })),
+                    ("preferencias", () => ShowMusicPreferences(profile.Id, opener)),
+                    ("cola", () => ShowMusicQueue(opener)),
+                    ("menu-rapido", () => ShowMusicQuickMenu(profile)),
+                    ("quitar", () => ConfirmMusic(opener, "MusicDeleteConfirm", "¿Quitar «Disco de ejemplo 1» de la biblioteca? Los archivos no se borran.", () => { }))
+                })
+                {
+                    open();
+                    await shot(picture, 0.8);
+                    CloseAllWindows();
+                    await wait(0.2);
+                }
+                ShowSoundtrackGamePicker(profile, false, () => { }, _ => { });
+                await shot("otra-obra", 0.8);
+                ShowSoundtrackGamePicker(profile, true, () => { }, _ => { });
+                await shot("juego", 1.5);
+                break;
+            case "estadisticas":
+                ShowStatistics(profile);
+                await shot("vacia", 1);
+                var owned = _database.Library.ListAll(profile.Id).Take(9).ToArray();
+                for (int index = 0; index < 60; index++)
+                {
+                    var when = DateTimeOffset.Now.AddHours(-3).AddDays(-index * 5.4);
+                    long play = _database.Sessions.Begin(profile.Id, owned[index * index % owned.Length].Id, when);
+                    if (index % 17 != 5)
+                        _database.Sessions.Observe(play, new SessionObservation(when, when.AddMinutes(25 + index * 37 % 140)));
+                    _database.Sessions.Close(play);
+                }
+                ShowStatistics(profile);
+                await shot("tablero", 1.5);
+                press("StatisticsAll");
+                await shot("todos", 1);
+                CloseAllWindows();
+                break;
+            case "inspeccion":
+                var shown = _database.Library.ListAll(profile.Id).First(each => each.Source == GameSource.Rom);
+                _database.Metadata.SaveDetails(shown.Id, new GameDetails(Developer: "Estudio de prueba", Publisher: "Editora de prueba", ReleaseYear: "2003", Genre: "Carreras",
+                    Description: "Un texto de prueba que ocupa varias líneas para ver la descripción en el panel."));
+                var near = _database.Library.ListAll(profile.Id).ToArray();
+                ShowGrid(profile);
+                await wait(1);
+                _inspectionInfoShown = false;
+                ShowInspection(profile, shown, null, siblings: near);
+                await shot("caja", 2);
+                press("InspectionInfoToggle");
+                await shot("informacion", 1);
+                press("InspectionInfoToggle");
+                press("InspectionOpen");
+                await shot("abierta", 2);
+                press("InspectionMedia");
+                await shot("disco", 2.5);
+                press("InspectionPutBack");
+                await wait(2);
+                press("InspectionFormatButton");
+                await shot("formato", 1);
+                CloseAllWindows();
+                CloseInspection();
+                long vinyl = _database.Music.Import(new MusicAlbumProposal(files_(), "Disco de ejemplo", "Grupo de prueba", "2011", "Electrónica", MusicKind.Game,
+                    [new MusicTrackProposal(Path.Combine(files_(), "1.flac"), "Canción", "", 1, 1, 180000)], front_(shown), null, null, null), MusicKind.Game);
+                ShowVinylInspection(profile, _database.Music.Albums().First(each => each.Id == vinyl), null);
+                await shot("vinilo", 2);
+                press("InspectionMedia");
+                await shot("vinilo-fuera", 2.5);
+                CloseInspection();
+                break;
+                string files_() => _dataDirectory;
+                string front_(GameEntry entry)
+                {
+                    string path = Path.Combine(_dataDirectory, "portada-vinilo.png");
+                    using var image = DecodePresentationImage(_database.Resources.ReadPresentationImage(entry.Id, ResourceKind.FrontCover)!)!;
+                    image.SavePng(path);
+                    return path;
+                }
+            case "propias":
+                foreach (string word in new[] { "celeste", "hades" })
+                {
+                    var saved = _database.Collections.GetGridPreferences(profile.Id);
+                    _database.Collections.SaveGridPreferences(profile.Id, saved with { Appearance = saved.Appearance with { RecentSearches = [word, .. saved.Appearance.RecentSearches] } });
+                }
+                var lately = _database.Library.ListAll(profile.Id).Take(5).ToArray();
+                foreach (var each in lately)
+                    _database.Sessions.Close(_database.Sessions.Begin(profile.Id, each.Id, DateTimeOffset.Now.AddHours(-each.Id)));
+                long tune = _database.Music.Import(new MusicAlbumProposal(_dataDirectory, "Cantos de Celeste", "Grupo de prueba", "2018", "", MusicKind.Album,
+                    [new MusicTrackProposal(Path.Combine(_dataDirectory, "c.flac"), "Celeste al amanecer", "", 1, 1, 180000)], null, null, null, null), MusicKind.Album);
+                foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb })
+                {
+                    ShowInterfaceAt(profile, type, lately[1].Id);
+                    await wait(5);
+                    var over = FrontInterface()!;
+                    ShowGlobalSearch(profile, over.Surface, type);
+                    await shot($"{type}-buscar", 1.2);
+                    CloseAllWindows();
+                    ShowGlobalSearch(profile, over.Surface, type, "ce");
+                    await shot($"{type}-resultados", 1.2);
+                    CloseAllWindows();
+                    if (type == LauncherInterface.Shelf)
+                    {
+                        ShowGameOptions(over, lately[1], over.Surface);
+                        await shot($"{type}-opciones", 1);
+                        press("GameOptionsSettings");
+                        await shot($"{type}-ajustes", 1);
+                        CloseAllWindows();
+                        ShowVinylOptions(over, _database.Music.Album(tune)!, over.Surface, () => { }, () => { });
+                        await shot($"{type}-vinilo", 1);
+                        CloseAllWindows();
+                    }
+                    else
+                    {
+                        _viewOptions?.Invoke(over.Surface);
+                        await shot($"{type}-opciones", 1);
+                        press("XmbOptionGame");
+                        await shot($"{type}-opciones-juego", 1);
+                        _back?.Invoke();
+                        _back?.Invoke();
+                    }
+                    ShowCollectionEditor(profile.Id, over.Surface, null, _ => { });
+                    await shot($"{type}-coleccion", 1);
+                    CloseAllWindows();
+                }
+                break;
             case "manual":
                 var read = game("Hollow Knight");
                 string pages = Path.Combine(_dataDirectory, "manual-galeria.cbz");
@@ -420,5 +666,77 @@ public partial class ProfilesScreen
             File.WriteAllText(Path.Combine(apps, $"appmanifest_{id}.acf"), $"\"AppState\"\n{{\n\"appid\" \"{id}\"\n\"name\" \"{title}\"\n\"StateFlags\" \"4\"\n\"installdir\" \"{title}\"\n}}\n");
         }
         info.Write(0U);
+    }
+
+    /// <summary>The resource manager with synthetic providers: the art of the fixture games stands for the versions found.</summary>
+    private async Task RunResourceGallery(LauncherProfile profile, Func<string, GameEntry> game, Func<string, double, Task> shot, Action<string> press, Func<string, Button> find)
+    {
+        var all = _database.Library.ListAll(profile.Id);
+        var target = all.First(each => each.Source == GameSource.Rom);
+        string At(GameEntry entry, ResourceKind kind)
+        {
+            string file = Path.Combine(_dataDirectory, $"gallery-{entry.Id}-{kind}.png");
+            using var image = DecodePresentationImage(_database.Resources.ReadPresentationImage(entry.Id, kind)!)!;
+            image.SavePng(file);
+            return file;
+        }
+        string front = At(target, ResourceKind.FrontCover), hero = At(target, ResourceKind.Background);
+        using (var spine = Image.LoadFromFile(front))
+        {
+            string file = Path.Combine(_dataDirectory, "gallery-spine.png");
+            using var strip = spine.GetRegion(new Rect2I(spine.GetWidth() / 3, 0, Math.Max(3, (int)(spine.GetHeight() * 0.074f)), spine.GetHeight()));
+            strip.SavePng(file);
+            foreach (var entry in all)
+                _database.Resources.Import(entry.Id, ResourceKind.Spine, file);
+        }
+        _database.Resources.Import(target.Id, ResourceKind.FullCover, hero);
+        _database.Metadata.SaveDetails(target.Id, new GameDetails(Region: "Europe"));
+        string[] regions = ["Germany", "Spain", "North America", "Europe", "Japan", "World", "France", "Italy", "United Kingdom", "Korea"];
+        var covers = all.Select(entry => File.ReadAllBytes(At(entry, ResourceKind.FrontCover))).ToArray();
+        ArtworkCandidate Found(string provider, int index, string region) => new(provider, $"Version {index}", new Uri($"https://images.launchbox-app.com/v{index}.png"),
+            new Uri($"https://images.launchbox-app.com/v{index}.png"), 600 + index * 97, 900 + index * 131, "", new Uri("https://example.test/")) { Region = region, Variant = (ArtworkVariant)(1 + index % 4) };
+        _artworkSearchOverride = (query, request) => request.Kind == ResourceKind.FullCover ? new ArtworkSearchResult([], [])
+            : new ArtworkSearchResult([.. regions.Select((region, index) => Found(index == 5 ? "steamgriddb" : "launchbox", index, region))],
+                [new("launchbox", ProviderOutcomeKind.Found, 9), new("steamgriddb", ProviderOutcomeKind.Found, 1), new("commons", ProviderOutcomeKind.Empty, 0), new("bing", ProviderOutcomeKind.Offline, 0)]);
+        _artworkFetchOverride = (candidate, _) => (covers[Math.Abs(candidate.Title.GetHashCode()) % covers.Length], ".png");
+        _artworkSetsOverride = _ => [.. new[] { "Spain", "North America", "Germany" }.Select((region, at) => new ArtworkSet("launchbox", region, "Sony Playstation 2",
+            [(ResourceKind.FrontCover, 0, Found("launchbox", at, region)), (ResourceKind.BackCover, 0, Found("launchbox", at + 3, region)), (ResourceKind.Spine, 0, Found("launchbox", at + 6, region))]))];
+        ShowGrid(profile, -1, target.Id);
+        await shot("cuadricula", 3);
+        ShowResourceManager(_interface!, profile, target, null);
+        await shot("taller", 2);
+        find("ResourceResult1").GrabFocus();
+        await shot("version", 0.6);
+        press("ResourceResult1");
+        await shot("comparar", 1);
+        press("ResourceUse");
+        await shot("confirmar", 0.8);
+        press("Cancel");
+        press("ResourcePreviewBack");
+        press("ResourceFiltersToggle");
+        await shot("filtros", 0.8);
+        press("ResourceFiltersDone");
+        press("ResourceTools");
+        await shot("mas", 0.8);
+        press("ResourceToolEdit");
+        await shot("editar", 1.2);
+        press("Cancel");
+        await shot("vuelta", 0.6);
+        press("ResourceTools");
+        await shot("mas2", 0.5);
+        press("ResourceToolSplit");
+        await shot("dividir", 1.2);
+        press("Cancel");
+        foreach (var (tab, name) in new[] { ("ResourceTabSets", "conjuntos"), ("ResourceTabFormat", "formato") })
+        {
+            press(tab);
+            await shot(name, 1.2);
+        }
+        press(FindChildrenIn<Button>(_windowLayer.Active!).First(button => button.Text == T("Música", "Music") && button.Name.ToString().StartsWith("ResourceTab")).Name);
+        await shot("musica", 1);
+        CloseAllWindows();
+        ShowArtworkRegion(null, new Button());
+        await shot("region", 0.8);
+        CloseAllWindows();
     }
 }

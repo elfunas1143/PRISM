@@ -99,11 +99,11 @@ public sealed record MusicAlbumProposal(string Folder, string Title, string Arti
 
 public sealed record MusicPlaylist(long Id, string Name, int TrackCount, string? Image = null);
 
-public sealed record MusicPlayCount(string Name, string Detail, int Plays, long Seconds);
+public sealed record MusicPlayCount(string Name, string Detail, int Plays, long Seconds, long AlbumId = 0);
 
 /// <summary>A profile's listening, kept apart for soundtracks and albums.</summary>
 public sealed record MusicStatistics(MusicSection Section, int Plays, long Seconds, IReadOnlyList<MusicPlayCount> Tracks,
-    IReadOnlyList<MusicPlayCount> Albums, IReadOnlyList<MusicPlayCount> Artists);
+    IReadOnlyList<MusicPlayCount> Albums, IReadOnlyList<MusicPlayCount> Artists, int Songs = 0);
 
 public sealed record MusicPreferences
 {
@@ -818,7 +818,7 @@ public sealed class MusicStore
         IReadOnlyList<MusicPlayCount> Query(string select, string group)
         {
             using var command = new SqliteCommand($"""
-                SELECT {select}, SUM(p.plays), SUM(p.seconds)
+                SELECT {select}, SUM(p.plays), SUM(p.seconds), MIN(a.id)
                 FROM music_plays p JOIN music_tracks t ON t.id=p.track_id JOIN music_albums a ON a.id=t.album_id
                 WHERE p.profile_id=$profile AND (a.kind <= 4) = ($section = 0)
                 GROUP BY {group} HAVING SUM(p.plays) > 0 OR SUM(p.seconds) > 0
@@ -830,14 +830,14 @@ public sealed class MusicStore
             using var reader = command.ExecuteReader();
             var rows = new List<MusicPlayCount>();
             while (reader.Read())
-                rows.Add(new MusicPlayCount(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt64(3)));
+                rows.Add(new MusicPlayCount(reader.GetString(0), reader.GetString(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt64(4)));
             return rows;
         }
         var tracks = Query("t.title, a.title", "t.id");
         var albums = Query("a.title, a.artist", "a.id");
         var artists = Query("CASE WHEN t.artist = '' THEN a.artist ELSE t.artist END, ''", "CASE WHEN t.artist = '' THEN a.artist ELSE t.artist END COLLATE NOCASE");
         using var totals = new SqliteCommand("""
-            SELECT COALESCE(SUM(p.plays), 0), COALESCE(SUM(p.seconds), 0)
+            SELECT COALESCE(SUM(p.plays), 0), COALESCE(SUM(p.seconds), 0), COUNT(DISTINCT CASE WHEN p.plays > 0 OR p.seconds > 0 THEN t.id END)
             FROM music_plays p JOIN music_tracks t ON t.id=p.track_id JOIN music_albums a ON a.id=t.album_id
             WHERE p.profile_id=$profile AND (a.kind <= 4) = ($section = 0);
             """, connection);
@@ -845,7 +845,7 @@ public sealed class MusicStore
         totals.Parameters.AddWithValue("$section", (int)section);
         using var reader = totals.ExecuteReader();
         reader.Read();
-        return new MusicStatistics(section, reader.GetInt32(0), reader.GetInt64(1), tracks, albums, artists);
+        return new MusicStatistics(section, reader.GetInt32(0), reader.GetInt64(1), tracks, albums, artists, reader.GetInt32(2));
     }
 
     // ---- Preferences -------------------------------------------------------------------------------------------

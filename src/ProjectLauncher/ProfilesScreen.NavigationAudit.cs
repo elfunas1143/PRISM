@@ -75,7 +75,8 @@ public partial class ProfilesScreen
             bool sameRow = overlap >= 0.5f * Math.Min(own.Size.Y, other.Size.Y);
             if (side is Godot.Side.Top or Godot.Side.Bottom)
             {
-                if (sameRow)
+                // Left and right change a slider's value, so up and down are the only way to the one beside it.
+                if (sameRow && !(control is Slider && neighbour is Slider))
                     yield return $"{side} moves sideways to {neighbour.Name}";
                 continue;
             }

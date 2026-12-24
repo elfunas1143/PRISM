@@ -39,147 +39,38 @@ public partial class ProfilesScreen
 
     private void InitializeYouTubeMusic() => _music.Locate = (track, cancellation) => YouTube.LocationAsync(track, cancellation);
 
-    /// <summary>
-    /// Import from YouTube: soundtracks (of a game in the library or of another game, chosen by name and console) go to
-    /// Soundtracks; music found by song, album or artist goes to Albums. A link can still be pasted.
-    /// </summary>
-    private void ShowYouTubeImport(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab, Action? previous = null)
-    {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicYouTubeDialog", T("Importar desde YouTube", "Import from YouTube"), opener);
-        apply.Visible = false;
-        apply.Disabled = true;
-        cancel.Text = T("Cerrar", "Close");
-        if (previous is not null)
-            BackToPreviousWindow(dialog, cancel, previous);
-        // The menus it opens go back to it (instrucción del usuario, 2026-12-14).
-        void Reopen() => ShowYouTubeImport(profile, ValidOpener(opener), done, showTab, previous);
-        Action again = () =>
-        {
-            done();
-            Callable.From(Reopen).CallDeferred();
-        };
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("¿Qué quieres importar? Las canciones suenan en streaming sin reproductor visible; luego puedes descargarlas por canción o por álbum.",
-                "What do you want to import? The songs stream with no visible player; later you can download them by song or by album.")
-        });
-        var soundtracks = new Button { Name = "MusicYouTubeSoundtracks", Text = T("Bandas sonoras", "Soundtracks"),
-            TooltipText = T("Se guardan en Bandas sonoras.", "They go to Soundtracks.") };
-        body.AddChild(soundtracks);
-        var music = new Button { Name = "MusicYouTubeMusic", Text = T("Música: canciones, álbumes y artistas…", "Music: songs, albums and artists…"),
-            TooltipText = T("Se guarda en Álbumes.", "It goes to Albums.") };
-        body.AddChild(music);
-        var pasteLink = new Button { Name = "MusicYouTubeLinkOpen", Text = T("Pegar un enlace…", "Paste a link…") };
-        body.AddChild(pasteLink);
-        var status = new Label { Name = "MusicYouTubeStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        var (install, deno) = AddYouTubeTool(dialog, body, status, busy => soundtracks.Disabled = music.Disabled = pasteLink.Disabled = busy);
-        body.AddChild(status);
-
-        bool Ready()
-        {
-            if (YouTube.Backend.Available || SoundtrackSearchOverride is not null)
-                return true;
-            status.Text = T("Primero descarga yt-dlp.", "Download yt-dlp first.");
-            install.GrabFocus();
-            return false;
-        }
-        soundtracks.Pressed += () =>
-        {
-            if (!Ready())
-                return;
-            dialog.Hide();
-            ShowYouTubeSoundtrackSource(profile, opener, done, showTab, Reopen);
-        };
-        music.Pressed += () =>
-        {
-            if (!Ready())
-                return;
-            dialog.Hide();
-            ShowSoundtrackSearch(profile, SoundtrackTarget.ForMusic(), again, ids => showTab(MusicTab.Albums, ids.FirstOrDefault()));
-        };
-        pasteLink.Pressed += () =>
-        {
-            dialog.Hide();
-            ShowYouTubeLinkImport(opener, done, Reopen);
-        };
-        SetPreferencesFocus(apply, cancel, [soundtracks, music, pasteLink, .. new[] { install, deno }.Where(button => button.Visible)]);
-        OpenPreferencesDialog(dialog, new Vector2I(640, 440), soundtracks);
-    }
-
-    /// <summary>
-    /// Back (the Back button, Esc or B) closes the window and opens <paramref name="previous"/>, the menu it came from,
-    /// instead of leaving the whole import.
-    /// </summary>
-    private void BackToPreviousWindow(PopupPanel dialog, Button cancel, Action previous)
-    {
-        cancel.Text = T("Volver", "Back");
-        cancel.Pressed -= dialog.Hide;
-        void Back()
-        {
-            dialog.Hide();
-            Callable.From(previous).CallDeferred();
-        }
-        cancel.Pressed += Back;
-        _windowBack[dialog.GetInstanceId()] = () =>
-        {
-            Back();
-            return true;
-        };
-    }
-
-    /// <summary>The control a reopened menu gives the focus back to: the old one if the library was not rebuilt.</summary>
-    private Control ValidOpener(Control opener) => IsInstanceValid(opener) && opener.IsInsideTree() ? opener
-        : GetViewport().GuiGetFocusOwner() ?? opener;
-
-    /// <summary>A soundtrack is looked for from a game of the library or from any game typed by name.</summary>
-    private void ShowYouTubeSoundtrackSource(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab, Action? previous = null)
-    {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicYouTubeSoundtrackSource", T("Bandas sonoras", "Soundtracks"), opener);
-        apply.Visible = false;
-        apply.Disabled = true;
-        if (previous is not null)
-            BackToPreviousWindow(dialog, cancel, previous);
-        // Back from the game list comes back to this menu over the music library.
-        Action again = () =>
-        {
-            done();
-            Callable.From(() => ShowYouTubeSoundtrackSource(profile, ValidOpener(opener), done, showTab, previous)).CallDeferred();
-        };
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Elige el juego: la búsqueda en YouTube tiene en cuenta su nombre y su consola, porque a veces cada consola tiene su propia banda sonora.",
-                "Choose the game: the YouTube search takes its name and console into account, because each console sometimes has its own soundtrack.")
-        });
-        var library = new Button { Name = "MusicYouTubeFromLibrary", Text = T("Un juego de tu biblioteca…", "A game in your library…") };
-        body.AddChild(library);
-        var other = new Button { Name = "MusicYouTubeOtherGame", Text = T("Banda sonora externa", "External soundtrack") };
-        body.AddChild(other);
-        void Finished(IReadOnlyList<long> ids) => showTab(MusicTab.Soundtracks, ids.FirstOrDefault());
-        library.Pressed += () =>
-        {
-            dialog.Hide();
-            ShowSoundtrackGamePicker(profile, true, again, Finished);
-        };
-        other.Pressed += () =>
-        {
-            dialog.Hide();
-            ShowSoundtrackGamePicker(profile, false, again, Finished);
-        };
-        SetPreferencesFocus(apply, cancel, library, other);
-        OpenPreferencesDialog(dialog, new Vector2I(560, 320), library);
-    }
-
     /// <summary>The yt-dlp and Deno state with their install buttons; <paramref name="busy"/> disables the rest meanwhile.</summary>
-    private (Button Install, Button Deno) AddYouTubeTool(Node dialog, Container body, Label status, Action<bool> busy)
+    private (Button Install, Button Deno) AddYouTubeTool(Node dialog, Container body, Label status, Action<bool> busy, PrismUi? ui = null)
     {
-        var tool = new Label { Name = "MusicYouTubeTool", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(tool);
-        var install = new Button { Name = "MusicYouTubeInstall" };
-        body.AddChild(install);
-        var deno = new Button { Name = "MusicYouTubeDeno" };
-        body.AddChild(deno);
+        Label tool;
+        Button install, deno;
+        if (ui is null)
+        {
+            tool = new Label { Name = "MusicYouTubeTool", AutowrapMode = TextServer.AutowrapMode.WordSmart };
+            body.AddChild(tool);
+            install = new Button { Name = "MusicYouTubeInstall" };
+            body.AddChild(install);
+            deno = new Button { Name = "MusicYouTubeDeno" };
+            body.AddChild(deno);
+        }
+        else
+        {
+            // A strip of the violet windows: its state and, at the end, what updates it.
+            var strip = ui.Panel(ui.CardOn, 14, padX: 20, padY: 12);
+            body.AddChild(strip);
+            var row = ui.Row(14);
+            strip.AddChild(row);
+            row.AddChild(ui.Icon("info", 24, ui.Soft));
+            tool = ui.Label("", 17, 400, ui.Soft, 25, wrap: true, name: "MusicYouTubeTool");
+            row.AddChild(tool);
+            install = ui.Button("MusicYouTubeInstall", " ", "refresh", height: 46, size: 18);
+            deno = ui.Button("MusicYouTubeDeno", " ", "refresh", height: 46, size: 18);
+            foreach (var button in new[] { install, deno })
+            {
+                button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+                row.AddChild(button);
+            }
+        }
 
         void ShowTool()
         {
@@ -197,6 +88,14 @@ public partial class ProfilesScreen
                     "Optional: Deno (about 45 MB, from its official GitHub page, SHA-256 checked) prevents missing formats when YouTube changes."));
             deno.Text = hasDeno ? T("Actualizar Deno", "Update Deno") : T("Descargar Deno (opcional)", "Download Deno (optional)");
             deno.Visible = YouTubeBackendOverride is null;
+            if (ui is not null)
+            {
+                // The strip says only what matters now; the rest is in the tips of its buttons.
+                (install.TooltipText, deno.TooltipText) = (tool.Text.Split(System.Environment.NewLine)[0], tool.Text.Split(System.Environment.NewLine)[^1]);
+                tool.Text = ready ? T("yt-dlp está listo.", "yt-dlp is ready.") : T("Hace falta yt-dlp (unos 18 MB).", "yt-dlp is needed (about 18 MB).");
+                install.Text = ready ? T("Actualizar", "Update") : T("Descargar", "Download");
+                deno.Text = hasDeno ? T("Actualizar Deno", "Update Deno") : T("Añadir Deno", "Add Deno");
+            }
         }
         ShowTool();
 
@@ -253,64 +152,6 @@ public partial class ProfilesScreen
         return (install, deno);
     }
 
-    /// <summary>The link of a playlist, a YouTube Music album or a video, classified before it is stored.</summary>
-    private void ShowYouTubeLinkImport(Control opener, Action done, Action? previous = null)
-    {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicYouTubeLinkDialog", T("Pegar un enlace de YouTube", "Paste a YouTube link"), opener);
-        if (previous is not null)
-            BackToPreviousWindow(dialog, cancel, previous);
-        apply.Text = T("Leer", "Read");
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Pega el enlace de una lista, un álbum de YouTube Music o un vídeo. Después confirmarás si es una banda sonora o un álbum.",
-                "Paste the link of a playlist, a YouTube Music album or a video. Next you confirm whether it is a soundtrack or an album.")
-        });
-        var link = new LineEdit { Name = "MusicYouTubeLink", SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = "https://www.youtube.com/playlist?list=…" };
-        body.AddChild(link);
-        var status = new Label { Name = "MusicYouTubeLinkStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        var (install, deno) = AddYouTubeTool(dialog, body, status, busy => apply.Disabled = busy);
-        body.AddChild(status);
-
-        apply.Pressed += async () =>
-        {
-            if (!YouTubeLinks.TryNormalize(link.Text, out _))
-            {
-                status.Text = T("Ese enlace no es de una lista, un álbum o un vídeo de YouTube.", "That link is not a YouTube playlist, album or video.");
-                return;
-            }
-            if (!YouTube.Backend.Available)
-            {
-                status.Text = T("Primero descarga yt-dlp.", "Download yt-dlp first.");
-                install.GrabFocus();
-                return;
-            }
-            apply.Disabled = install.Disabled = true;
-            status.Text = T("Leyendo la lista de YouTube…", "Reading the YouTube list…");
-            try
-            {
-                var proposal = await YouTube.ReadAsync(link.Text);
-                if (!IsInstanceValid(dialog))
-                    return;
-                dialog.Hide();
-                ShowMusicClassification(opener, [proposal], done);
-                return;
-            }
-            catch (Exception error) when (error is YouTubeException or IOException or InvalidOperationException
-                or System.ComponentModel.Win32Exception or OperationCanceledException)
-            {
-                GD.Print($"YouTube list rejected: {error.Message}");
-                if (IsInstanceValid(dialog))
-                    status.Text = T($"No se pudo leer: {error.Message}", $"It could not be read: {error.Message}");
-            }
-            if (IsInstanceValid(dialog))
-                apply.Disabled = install.Disabled = false;
-        };
-        SetPreferencesFocus(apply, cancel, [.. new[] { install, deno }.Where(button => button.Visible)]);
-        link.FocusNeighborBottom = link.GetPathTo(install.Visible ? install : apply);
-        OpenPreferencesDialog(dialog, new Vector2I(640, 420), link);
-    }
-
     /// <summary>Downloads the streamed songs of an album, or one song, reporting progress in <paramref name="status"/>.</summary>
     private async void DownloadYouTube(MusicAlbum album, MusicTrack? track, Label status, Action finished)
     {
@@ -321,7 +162,7 @@ public partial class ProfilesScreen
         }
         if (!YouTube.Backend.Available)
         {
-            status.Text = T("Hace falta yt-dlp: instálalo desde Importar… › Desde YouTube…", "yt-dlp is needed: install it from Import… › From YouTube…");
+            status.Text = T("Hace falta yt-dlp: instálalo desde Importar música › Música de YouTube", "yt-dlp is needed: install it from Import music › Music from YouTube");
             return;
         }
         _youtubeTask = track?.Title ?? album.Title;

@@ -219,57 +219,55 @@ public partial class ProfilesScreen
             Require(_database.Sessions.Get(profile.Id, imported.Id).Launches == 0 && !_gameRunning && RenderingServer.RenderLoopEnabled,
                 "a failed launch records no session and keeps drawing");
             await _database.Metadata.RunNextAsync(new FixtureMetadataProvider());
-            await Until(() => FindChildrenIn<OptionButton>(SmokeScreen).Any(button => button.Visible && button.ItemCount == 1),
+            await Until(() => FindChildrenIn<PrismLine>(SmokeScreen).Count(line => line.Name.ToString().StartsWith("MetadataMatch")) == 1,
                 "metadata suggestions appear in the game details");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "", "a suggestion does not edit the game");
             Require(_database.Metadata.GetDetails(imported.Id).ExternalRatings == "", "external ratings wait for approval");
-            await FocusAndConfirm("Confirmar coincidencia", "Confirm match");
+            await FocusAndConfirm("Usar esta ficha", "Use these details");
             Require(_database.Metadata.GetDetails(imported.Id) is { ReleaseYear: "2007", ExternalRatings: "90/100" },
                 "controller approves the selected metadata and its external rating");
             await FocusAndConfirm("Editar campos", "Edit fields");
             var detailsPopup = AllPopups().Single(popup => popup.Name == "MetadataEditor");
-            var (saveDetails, _) = CheckPreferenceFooter(detailsPopup);
+            var saveDetails = InWindow<Button>(detailsPopup, "Apply");
             var extendedFields = FindChildrenIn<LineEdit>(detailsPopup).ToDictionary(field => field.Name.ToString());
             extendedFields[nameof(MetadataField.Franchise)].Text = "Fixture series";
             extendedFields[nameof(MetadataField.DiscCount)].Text = "2";
             extendedFields[nameof(MetadataField.ExternalRatings)].Text = "87/100";
+            InWindow<Button>(detailsPopup, "MetadataGroup2").GrabFocus();
+            await Tap(JoyButton.DpadRight);
+            Require(extendedFields[nameof(MetadataField.Players)].HasFocus(), "right from a group of fields reaches its first field");
             extendedFields[nameof(MetadataField.ExternalRatings)].GrabFocus();
             await Tap(JoyButton.DpadDown);
             Require(saveDetails.HasFocus(), "controller reaches the pinned Save button from the final metadata field");
             await Tap((JoyButton)_controls.Confirm);
             Require(_database.Metadata.GetDetails(imported.Id) is { Franchise: "Fixture series", DiscCount: "2", ReleaseYear: "2007", ExternalRatings: "87/100" },
                 "new manual metadata saves alongside previously approved values");
-            await FocusAndConfirm("Mis datos del juego", "My game details");
+            await FocusAndConfirm("Mis datos", "My details");
             var personalPopup = AllPopups().Single(popup => popup.Name == "PersonalGameDetails");
-            var (savePersonal, cancelPersonal) = CheckPreferenceFooter(personalPopup);
+            Require(InWindow<Button>(personalPopup, "PersonalRating1").HasFocus(), "my details open at the rating");
+            for (int index = 0; index < 3; index++)
+                await Tap(JoyButton.DpadRight);
             await Tap((JoyButton)_controls.Confirm);
             await Tap(JoyButton.DpadDown);
-            var gameStatus = FindChildrenIn<OptionButton>(personalPopup).Single(option => option.Name == "PersonalStatus");
-            Require(gameStatus.HasFocus(), "the controller moves from Favorite to Status");
+            Require(personalPopup.GuiGetFocusOwner()?.Name.ToString().StartsWith("PersonalStatus") == true, "the controller moves from the rating to the status");
+            InWindow<Button>(personalPopup, "PersonalStatusPlaying").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Tap(JoyButton.DpadDown);
-            await Tap((JoyButton)_controls.Confirm);
-            Require(gameStatus.GetSelectedId() == (int)GameStatus.Playing, "the controller selects the play status");
-            await Tap(JoyButton.DpadDown);
-            var personalRating = FindChildrenIn<OptionButton>(personalPopup).Single(option => option.Name == "PersonalRating");
-            Require(personalRating.HasFocus(), "the controller moves from Status to Rating");
-            await Tap((JoyButton)_controls.Confirm);
-            for (int index = 0; index < 4; index++)
-                await Tap(JoyButton.DpadDown);
+            Require(InWindow<Button>(personalPopup, "PersonalFavorite").HasFocus(), "the controller moves from the status to the favourite");
             await Tap((JoyButton)_controls.Confirm);
             await Tap(JoyButton.DpadDown);
-            Require(savePersonal.HasFocus(), "the controller reaches Save after Rating");
+            var savePersonal = InWindow<Button>(personalPopup, "Apply");
+            Require(savePersonal.HasFocus(), "the controller reaches Save after the favourite");
             await Tap((JoyButton)_controls.Confirm);
             Require(_library.GetPersonalDetails(profile.Id, imported.Id) is { Favorite: true, Rating: 4, Status: GameStatus.Playing },
                 "the controller saves profile-specific details");
             Require(_database.Metadata.GetDetails(imported.Id).ExternalRatings == "87/100",
                 "saving a personal rating keeps the external score separate");
-            await FocusAndConfirm("Mis datos del juego", "My game details");
+            await FocusAndConfirm("Mis datos", "My details");
             personalPopup = AllPopups().Single(popup => popup.Name == "PersonalGameDetails");
-            (_, cancelPersonal) = CheckPreferenceFooter(personalPopup);
+            InWindow<Button>(personalPopup, "PersonalFavorite").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            cancelPersonal.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
+            await Tap((JoyButton)_controls.Back);
             Require(_library.GetPersonalDetails(profile.Id, imported.Id).Favorite, "cancelling preserves the saved favorite");
             await Tap((JoyButton)_controls.Back);
             await PickLibraryFilter("LibraryPersonalFilter", 1);
@@ -438,14 +436,19 @@ public partial class ProfilesScreen
             await MenuTo("UniversalLibrary", "LibraryManage");
             LibraryRows()[0].GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await FocusAndConfirm("Recursos del juego", "Game resources");
-            await FocusAndConfirm("Añadir recurso", "Add resource");
-            FindChildrenIn<LineEdit>(SmokeScreen).Single().Text = image;
-            await FocusAndConfirm("Guardar recurso", "Save resource");
-            await Until(() => _database.Resources.Usage().Bytes > 0 && _back is not null
-                && FindChildrenIn<Button>(SmokeScreen).Any(button => button.Text is "Añadir enlace HTTPS" or "Add HTTPS link"),
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "DetailsTabResources").GrabFocus();
+            await AddResource("ResourceFromFile");
+            // An icon, not a cover: a cover would change the size of the game's booklet.
+            InWindow<Button>(Dialog("ResourceImport"), "ResourceImportKindIcon").EmitSignal(BaseButton.SignalName.Pressed);
+            InWindow<LineEdit>(Dialog("ResourceImport"), "ResourceImportFile").Text = image;
+            InWindow<LineEdit>(Dialog("ResourceImport"), "ResourceImportFile").EmitSignal(LineEdit.SignalName.TextChanged, image);
+            InWindow<Button>(Dialog("ResourceImport"), "ResourceImportSave").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => _database.Resources.Usage().Bytes > 0 && _windowLayer.Count == 0
+                && FindChildrenIn<Button>(SmokeScreen).Any(button => button.Name == "DetailsPageResources" || button.Name == "GameResourceAdd" && button.IsVisibleInTree()),
                 "the game resource is copied and referenced");
-            await FocusAndConfirm("Añadir enlace HTTPS", "Add HTTPS link");
+            await AddResource("ResourceFromLink");
+            await Until(() => AllPopups().Any(popup => popup.Name == "LinkDownload" && popup.Visible), "the link of a resource has its own window");
             var linkFields = FindChildrenIn<LineEdit>(SmokeScreen).ToArray();
             linkFields[0].Text = "https://example.test/controller-fixture.png";
             linkFields[1].Text = "controller-fixture.png";
@@ -494,6 +497,10 @@ public partial class ProfilesScreen
             await Frame();
             gridWindow.Size = new Vector2I(1280, 720);
             await Until(() => GetViewportRect().Size == new Vector2(1280, 720), "the Grid checks run in a 1280 × 720 window");
+            // A run by parts that skips an interface's own part finds its tutorial done, as the complete run would.
+            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb })
+                if (!Part(type.ToString()))
+                    _store.CompleteTutorial(profile.Id, type);
             if (Part("GridPagination")) await CheckGridPagination();
             if (Part("GridCollection")) await CheckGridCollection();
             if (Part("GridLayout")) await CheckGridLayout();
@@ -570,6 +577,8 @@ public partial class ProfilesScreen
             {
                 foreach (string name in new[] { "XmbOptionGame", "XmbOptionDetails" })
                 {
+                    await Until(() => FindChildrenIn<Button>(side).Any(button => button.Name == name),
+                        $"the XMB options offer {name} ({string.Join(", ", FindChildrenIn<Button>(side).Select(button => button.Name))})");
                     FindChildrenIn<Button>(side).Single(button => button.Name == name).GrabFocus();
                     await Tap((JoyButton)_controls.Confirm);
                 }
@@ -649,6 +658,10 @@ public partial class ProfilesScreen
             await Frame();
         }
 
+        // Chooses a kind of music by its name: a window may offer only some of them.
+        void Classify(PrismChoice choice, MusicKind kind) =>
+            choice.Select(Enumerable.Range(0, choice.ItemCount).First(index => choice.GetItemText(index) == MusicKindShort(kind)));
+
         T2 InWindow<T2>(Window window, string name) where T2 : Node => FindChildrenIn<T2>(window).Single(node => node.Name == name);
 
         // The step of the assistant on screen, and the way to another one with its own buttons.
@@ -676,6 +689,24 @@ public partial class ProfilesScreen
             var button = matching.Count == 1 ? matching[0] : matching.Single(button => button.IsVisibleInTree());
             Reveal(button).GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
+        }
+
+        /// <summary>Opens «Añadir recurso» from the resources of the game details and chooses where it comes from.</summary>
+        async Task AddResource(string? from)
+        {
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "GameResourceAdd").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Until(() => AllPopups().Any(popup => popup.Name == "ResourceImport" && popup.Visible), "a resource is added in its own window");
+            if (from is null)
+                return;
+            InWindow<Button>(Dialog("ResourceImport"), from).GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+        }
+
+        async Task ChooseResource(string spanish, string english)
+        {
+            FindChildrenIn<PrismCard>(SmokeScreen).Single(card => card.Name.ToString().StartsWith("GameResource") && (card.AccessibilityName == spanish || card.AccessibilityName == english)).GrabFocus();
+            await Frame();
         }
 
         /// <summary>
@@ -2333,7 +2364,7 @@ public partial class ProfilesScreen
             await ShowWidget(playTime.Id);
             await Tap((JoyButton)_controls.Confirm);
             await Frame();
-            Require(FindChildrenIn<Label>(SmokeScreen).Any(label => label.Name == "StatisticsSummary"), "confirming the play time widget opens the statistics");
+            Require(FindChildrenIn<Label>(SmokeScreen).Any(label => label.Name == "StatisticsHeading"), "confirming the play time widget opens the statistics");
 
             await ShowWidget(clock.Id);
             await GridOption("Quitar widget", "Remove widget");
@@ -2479,7 +2510,7 @@ public partial class ProfilesScreen
             var title = FindChildrenIn<Label>(browser).Single(label => label.Name == "XmbSelectedTitle");
             var background = FindChildrenIn<TextureRect>(browser).Single(rect => rect.Name == "XmbBackground");
             var timer = FindChildrenIn<Godot.Timer>(browser).Single(node => node.Name == "XmbPresentationDelay");
-            Require(title.Text == "Test game 00", "XMB opens on the first platform with sorted games");
+            Require(title.Text == "Test game 00", $"XMB opens on the first platform with sorted games ({title.Text})");
             var surface = FindChildrenIn<PanelContainer>(browser).Single(node => node.Name == "XmbNavigation");
             // R1: nothing sits above the XMB: up from the first game wraps to the last one, and the universal menu
             // (Menu, Tab) is the way to switch interface, with the focus back on the same game when it closes.
@@ -2863,8 +2894,7 @@ public partial class ProfilesScreen
                 var manager = await Open(LauncherInterface.Grid);
                 await Until(() => manager.Size == GetWindow().Size && manager.Position == Vector2I.Zero,
                     $"the resource manager covers the whole window ({manager.Size}, {GetWindow().Size})");
-                Require(InWindow<Label>(manager, "ResourceCrumbs").Text.Contains("PLAYSTATION") && InWindow<Label>(manager, "ResourceTitle").Text == game.Title,
-                    "the manager shows the breadcrumb and the game's title");
+                Require(InWindow<Label>(manager, "ResourceTitle").Text == $"{game.Title} · PlayStation", "the manager shows the game's title and its platform");
                 string[] names = [.. Tabs(manager).Select(button => button.Text)];
                 Require(names.Contains(T("Disco 1", "Disc 1")) && names.Contains(T("Disco 2", "Disc 2")) && !names.Contains(T("Interior", "Inside")) && !names.Contains(T("Carátula completa", "Full cover"))
                     && names.Contains(T("Formato y estante", "Format and shelf")) && names[0] == T("Conjuntos", "Sets") && !names.Contains(T("Etiqueta del cartucho", "Cartridge label")),
@@ -2873,17 +2903,12 @@ public partial class ProfilesScreen
                 // The screen covers the hint bar, so it shows the hints at its own foot: tab, group, filters, select, close.
                 await Until(() => InWindow<HBoxContainer>(manager, "ResourceHints").GetChildren().OfType<HBoxContainer>().Count() >= 4,
                     "the manager shows its hints at its foot");
-                // Two levels (instrucción del usuario, 2026-12-18): the box's tabs only, with their place among all of them.
-                Require(Shown(manager).SequenceEqual([T("Conjuntos", "Sets"), T("Portada", "Front cover"), T("Contraportada", "Back cover"), T("Lomo", "Spine")]),
-                    $"only the box's tabs are shown ({string.Join(", ", Shown(manager))})");
-                Require(InWindow<Label>(manager, "ResourceTabCounter").Text == $"2 / {Tabs(manager).Length}"
-                    && FindChildrenIn<Button>(manager).Count(button => button.Name.ToString().StartsWith("ResourceGroup", StringComparison.Ordinal) && button.Name != "ResourceGroupPrevious"
-                        && button.Name != "ResourceGroupNext") == 4,
-                    $"the counter says where the tab is and the four groups are there ({InWindow<Label>(manager, "ResourceTabCounter").Text})");
-                Require(InWindow<Button>(manager, "ResourceStepPrevious").Text == LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols()),
-                    $"the glyphs show the controller's shoulder buttons ({InWindow<Button>(manager, "ResourceStepPrevious").Text})");
+                // Every part in sight, in its group (look «Taller», 2026-12-24).
+                Require(Shown(manager).Take(4).SequenceEqual([T("Conjuntos", "Sets"), T("Portada", "Front cover"), T("Contraportada", "Back cover"), T("Lomo", "Spine")])
+                    && FindChildrenIn<Label>(manager).Count(label => label.Name.ToString().StartsWith("ResourceGroup", StringComparison.Ordinal)) == 4,
+                    $"the box's parts come first, under the four groups ({string.Join(", ", Shown(manager))})");
                 // Each tab says whether it has its image: the disc 1 label does, the back cover does not.
-                int State(string text) => Tabs(manager).Single(button => button.Text == text).GetNode<Panel>("ResourceTabState").GetMeta("state").AsInt32();
+                int State(string text) => Tabs(manager).Single(button => button.Text == text).GetNode<Control>("ResourceTabState").GetMeta("state").AsInt32();
                 Require(State(T("Disco 1", "Disc 1")) != State(T("Contraportada", "Back cover")), "each tab says whether it has its image");
                 await Tap(JoyButton.RightShoulder);
                 Require(Pressed(manager).Text == T("Contraportada", "Back cover"), "RB moves to the next tab");
@@ -2899,7 +2924,7 @@ public partial class ProfilesScreen
                 Require(Pressed(manager).Text == T("Portada", "Front cover"), "Q goes back");
                 // LT / RT (A / D) change group, to its first tab.
                 await Pull(JoyAxis.TriggerRight);
-                Require(Pressed(manager).Text == T("Disco 1", "Disc 1") && Shown(manager).Contains(T("Disco 2", "Disc 2")) && !Shown(manager).Contains(T("Portada", "Front cover")),
+                Require(Pressed(manager).Text == T("Disco 1", "Disc 1"),
                     $"RT moves to the media group ({Pressed(manager).Text}: {string.Join(", ", Shown(manager))})");
                 await Pull(JoyAxis.TriggerLeft);
                 Require(Pressed(manager).Text == T("Conjuntos", "Sets"), "LT goes back to the box group");
@@ -2907,11 +2932,10 @@ public partial class ProfilesScreen
                 Require(Pressed(manager).Text == T("Disco 1", "Disc 1"), "D moves to the next group");
                 await PressKey(Key.A);
                 Require(Pressed(manager).Text == T("Conjuntos", "Sets"), "A goes back to the previous group");
-                Require(InWindow<Button>(manager, "ResourceGroupPrevious").Text is "A" or "LT" or "L2" or "ZL", "the group glyph names A or the trigger");
                 // The interface filter: the one in use says so. The Grid and the XMB keep the 3D box's parts while their
                 // 3D cases are on, and lose them when they are off.
                 var shownIn = InWindow<OptionButton>(manager, "ResourceInterfaceFilter");
-                Require(shownIn.ItemCount == 4 && shownIn.GetItemText(1) == T("Cuadrícula (En uso)", "Grid (In use)") && shownIn.GetItemText(2) == T("Librero", "Shelf"),
+                Require(shownIn.ItemCount == 4 && shownIn.GetItemText(1) == T("Cuadrícula (en uso)", "Grid (in use)") && shownIn.GetItemText(2) == T("Librero", "Shelf"),
                     $"the interface filter marks the one in use ({shownIn.GetItemText(1)})");
                 var gridBefore = _database.Collections.GetGridPreferences(profile.Id);
                 async Task<string[]> TabsFor(int choice)
@@ -3072,6 +3096,8 @@ public partial class ProfilesScreen
                 await Until(() => FindChildrenIn<Button>(manager).Any(button => button.Name == "ResourceSet0"), "the sets tab lists the editions");
                 InWindow<Button>(manager, "ResourceSet0").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
+                Require(InWindow<Button>(manager, "ResourceSetUse").HasFocus(), "choosing an edition goes to its button");
+                await Tap((JoyButton)_controls.Confirm);
                 var setConfirm = Dialog("ResourceSetConfirm");
                 InWindow<Button>(setConfirm, "Apply").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
@@ -3111,7 +3137,7 @@ public partial class ProfilesScreen
                 // Format and shelf: shown with PlayStation 2 games while it runs as the PlayStation game it is.
                 Tabs(manager).Single(button => button.Name == "ResourceTabFormat").EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
-                var shelf = InWindow<OptionButton>(manager, "ResourceShelf");
+                var shelf = InWindow<PrismChoice>(manager, "ResourceShelf");
                 shelf.Select(Enumerable.Range(0, shelf.ItemCount).Single(index => shelf.GetItemText(index) == "PlayStation 2"));
                 InWindow<Button>(manager, "ResourceFormatApply").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
@@ -3120,7 +3146,7 @@ public partial class ProfilesScreen
                     && _library.ListAll(profile.Id).Single(entry => entry.Id == game.Id).Platform == "PlayStation"
                     && _database.PhysicalFormats.Assign(game).Format.Key == "dvd-case",
                     "the game moves to the PlayStation 2 shelf with its case and still runs as a PlayStation game");
-                Require(Tabs(manager).Any(button => button.Text == T("Disco 2", "Disc 2")) && InWindow<OptionButton>(manager, "ResourceShelf").Selected > 0,
+                Require(Tabs(manager).Any(button => button.Text == T("Disco 2", "Disc 2")) && InWindow<PrismChoice>(manager, "ResourceShelf").Selected > 0,
                     "the tabs follow the new format and the shelf stays chosen");
                 Require(!InWindow<LineEdit>(manager, "ResourceModelPath").IsVisibleInTree() && !InWindow<Button>(manager, "ResourceModelRemove").IsVisibleInTree(),
                     "the own GLB model is hidden in the format tab");
@@ -3336,7 +3362,6 @@ public partial class ProfilesScreen
             // Music opens the music library directly (2026-12-12: no Music page in the menu).
             await OpenUniversal("UniversalMusic");
             Require(_interfaceBrowser?.Name == "MusicBrowser" && _menu is null, "Music in the universal menu opens the music library directly");
-            await Tab("MusicSoundtracks");
             Require(_interfaceBrowser?.Name == "MusicBrowser", "the universal menu opens the music section");
             T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
             async Task Press(string name)
@@ -3359,9 +3384,9 @@ public partial class ProfilesScreen
                     await Tap((JoyButton)_controls.Back);
                 await Press(name);
             }
-            Require(Find<Label>("MusicEmpty").Text.Contains(T("Importar", "Import")), "an empty section explains how to import music");
-            // R8: the music library has its own identity, not the Grid's.
-            Require(_style.Scope == StyleScope.Music && Find<Button>("MusicSoundtracks").ButtonPressed, "the music library uses its own style and opens on the chosen section");
+            Require(Find<Label>("MusicEmpty").IsVisibleInTree(), "an empty library explains itself");
+            Require(Find<Button>("MusicEmptyFolder").HasFocus() && !Find<Button>("MusicSoundtracks").IsVisibleInTree(),
+                "an empty library only offers the ways to bring music in, on the first one");
 
             // Import asks for the classification of every album, starting on the suggestion.
             await Press("MusicImport");
@@ -3371,19 +3396,21 @@ public partial class ProfilesScreen
             for (int wait = 0; wait < 200 && !AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible); wait++)
                 await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
             var classify = Dialog("MusicClassify");
-            var kinds = FindChildrenIn<OptionButton>(classify).ToArray();
-            var includes = FindChildrenIn<CheckBox>(classify).ToArray();
-            Require(kinds.Length == 2 && includes.All(include => include.ButtonPressed), "every found album is proposed for import");
-            int quest = Array.FindIndex(includes, include => include.Text.StartsWith("Skyward Quest OST"));
+            var kinds = FindChildrenIn<PrismChoice>(classify).ToArray();
+            var includes = FindChildrenIn<Button>(classify).Where(button => button.Name.ToString().StartsWith("MusicClassifyInclude", StringComparison.Ordinal)).ToArray();
+            Require(kinds.Length == 2 && includes.Length == 2 && includes.All(include => include.ButtonPressed), "every found album is proposed for import");
+            int quest = Array.FindIndex(includes, include => include.AccessibilityName.Contains("Skyward Quest OST"));
             int lights = 1 - quest;
-            Require(quest >= 0 && kinds[quest].Selected == (int)MusicKind.OtherMedia && kinds[lights].Selected == (int)MusicKind.Ep,
+            string Suggested(int index) => kinds[index].GetItemText(kinds[index].Selected);
+            Require(quest >= 0 && Suggested(quest) == MusicKindShort(MusicKind.OtherMedia) && Suggested(lights) == MusicKindShort(MusicKind.Ep),
                 "the classification starts on the suggestion for each album");
-            kinds[quest].Select((int)MusicKind.Game);
-            kinds[lights].Select((int)MusicKind.Album);
+            Classify(kinds[quest], MusicKind.Game);
+            Classify(kinds[lights], MusicKind.Album);
             await Apply(classify);
             Require(_database.Music.Albums(MusicSection.Soundtracks).Single() is { Title: "Skyward Quest OST", Kind: MusicKind.Game, Cover: not null }
                 && _database.Music.Albums(MusicSection.Albums).Single() is { Title: "Northern Lights", Kind: MusicKind.Album, TrackCount: 3 },
                 "the confirmed classification and the folder cover are stored");
+            await Tab("MusicSoundtracks");
             // R8: square covers with the album and its artist underneath; Confirm opens the album with its large cover and songs.
             var grid = Find<GridContainer>("MusicGrid");
             Require(grid.GetChildCount() == 1 && FindChildrenIn<Label>(grid).Any(label => label.Name == "MusicCardTitle" && label.Text == "Skyward Quest OST")
@@ -3421,7 +3448,10 @@ public partial class ProfilesScreen
                 "the library's player keeps only the transport and the timeline");
             Find<Button>("MusicNext").GrabFocus();
             await Tap(JoyButton.DpadRight);
-            Require(GetViewport().GuiGetFocusOwner()?.Name == "MusicImport", $"right from the transport reaches Import music ({GetViewport().GuiGetFocusOwner()?.Name})");
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "MusicNext", $"right from the last transport button stays on it ({GetViewport().GuiGetFocusOwner()?.Name})");
+            Find<Button>("MusicPrevious").GrabFocus();
+            await Tap(JoyButton.DpadLeft);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "MusicBack", $"left from the transport reaches Back ({GetViewport().GuiGetFocusOwner()?.Name})");
             // The album ends on its own for the checks below.
             _music.SetRepeat(MusicRepeat.Off);
             // A real listen is recorded once enough of the song was heard.
@@ -3436,7 +3466,7 @@ public partial class ProfilesScreen
             Require(_database.Music.FavoriteAlbums(profile.Id).Contains(lightsId), "an album is marked as a favourite");
             await More("MusicAddToPlaylist");
             var naming = Dialog("MusicPlaylistName");
-            FindChildrenIn<LineEdit>(naming).Single().Text = "Viaje";
+            FindChildrenIn<LineEdit>(naming).Single(field => field.Name == "MusicPlaylistNameField").Text = "Viaje";
             await Apply(naming);
             var playlist = _database.Music.Playlists(profile.Id).Single();
             Require(playlist is { Name: "Viaje", TrackCount: 3 }, "adding to a playlist creates the first one with the songs");
@@ -3454,7 +3484,8 @@ public partial class ProfilesScreen
             await Press("MusicCard2");
             Require(Songs() == 5 && Find<Label>("MusicTitle").Text == "Viaje", "a playlist mixes soundtracks and albums");
             // Its own image, chosen from a file.
-            await More("MusicPlaylistImage");
+            await Press("MusicTabArt");
+            await Press("MusicArtPlaylistChange");
             var picker = Dialog("MusicPlaylistImageDialog");
             FindChildrenIn<LineEdit>(picker).Single(field => field.Name == "MusicPlaylistImagePath").Text = Path.Combine(soundtrack, "cover.png");
             await Apply(picker);
@@ -3507,19 +3538,18 @@ public partial class ProfilesScreen
                 $"closing the record inspection leaves a valid focus in the music section ({GetViewport().GuiGetFocusOwner()?.Name})");
             _database.Music.SetArt(lightsId, MusicArt.Cd, null);
 
-            // 2026-12-18: an album is renamed from «Más…».
-            await More("MusicRename");
-            var renaming = Dialog("MusicAlbumRename");
-            FindChildrenIn<LineEdit>(renaming).Single(field => field.Name == "MusicAlbumRenameTitle").Text = "Northern Lights II";
-            await Apply(renaming);
+            // 2026-12-24: an album is renamed and reclassified in its «Información» tab.
+            await Press("MusicTabInfo");
+            Find<LineEdit>("MusicInfoTitle").Text = "Northern Lights II";
+            await Press("MusicInfoSave");
             Require(_database.Music.Album(lightsId)!.Title == "Northern Lights II" && Find<Label>("MusicTitle").Text == "Northern Lights II",
                 "an album is renamed and its page shows the new name");
             _database.Music.UpdateAlbum(lightsId, "Northern Lights", "", "", "", MusicKind.Album);
             // Reclassifying moves the album and its statistics to the other section.
-            await More("MusicEdit");
-            var edit = Dialog("MusicAlbumEditor");
-            FindChildrenIn<OptionButton>(edit).Single(option => option.Name == "MusicAlbumKind").Select((int)MusicKind.Movie);
-            await Apply(edit);
+            if (!Find<Button>("MusicInfoSave").IsVisibleInTree())
+                await Press("MusicTabInfo");
+            Find<PrismChoice>("MusicInfoKind").Select((int)MusicKind.Movie);
+            await Press("MusicInfoSave");
             Require(_database.Music.Album(lightsId)!.Kind == MusicKind.Movie && _database.Music.Statistics(profile.Id, MusicSection.Soundtracks).Plays >= 1
                 && _database.Music.Statistics(profile.Id, MusicSection.Albums).Plays == 0, "reclassifying moves the album and its statistics");
             _database.Music.UpdateAlbum(lightsId, "Northern Lights", "", "", "", MusicKind.Album);
@@ -3593,6 +3623,8 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Confirm);
             Require(!_music.Playing, "the quick menu pauses the music");
             await Tap((JoyButton)_controls.Back);
+            if (Find<Control>("MusicDetail").Visible)
+                await Press("MusicBack");
             await Press("MusicBack");
             Require(_interfaceBrowser?.Name == "XmbBrowser", "Back returns from the music section to the XMB");
             // R2: the music section was opened from the menu, so the menu comes back on Music.
@@ -3813,7 +3845,7 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             await XmbOption("Preferencias de música…", "Music preferences…");
             var preferences = Dialog("MusicPreferences");
-            FindChildrenIn<CheckBox>(preferences).Single(box => box.Name == "MusicAutoVisualizer").ButtonPressed = true;
+            FindChildrenIn<Button>(preferences).Single(box => box.Name == "MusicAutoVisualizer").ButtonPressed = true;
             await Apply(preferences);
             Require(_database.Music.GetPreferences(profile.Id).AutoVisualizer, "the automatic visualizer change is saved");
             _database.Music.SavePreferences(profile.Id, _database.Music.GetPreferences(profile.Id) with { AutoVisualizer = false });
@@ -3863,7 +3895,6 @@ public partial class ProfilesScreen
             // Music opens the music library directly (2026-12-12: no Music page in the menu).
             await OpenUniversal("UniversalMusic");
             Require(_interfaceBrowser?.Name == "MusicBrowser" && _menu is null, "Music in the universal menu opens the music library directly");
-            await Press("MusicSoundtracks");
             T2 Find<T2>(string name) where T2 : Node => FindChildrenIn<T2>(_interfaceBrowser!).Single(node => node.Name == name);
             async Task Press(string name)
             {
@@ -3878,31 +3909,26 @@ public partial class ProfilesScreen
 
             await Press("MusicImport");
             var import = Dialog("MusicImportDialog");
-            var fromYouTube = FindChildrenIn<Button>(import).Single(button => button.Name == "MusicImportYouTube");
-            fromYouTube.GrabFocus();
+            Require(FindChildrenIn<Button>(import).Count(button => button.Name.ToString().StartsWith("MusicImportTab", StringComparison.Ordinal)) == 4
+                && !FindChildrenIn<Button>(import).Single(button => button.Name == "MusicYouTubeInstall").Visible, "one window has the four ways to import");
+            FindChildrenIn<Button>(import).Single(button => button.Name == "MusicImportTabLink").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            var choice = Dialog("MusicYouTubeDialog");
-            var soundtracksChoice = FindChildrenIn<Button>(choice).Single(button => button.Name == "MusicYouTubeSoundtracks");
-            Require(soundtracksChoice.HasFocus() && FindChildrenIn<Button>(choice).Any(button => button.Name == "MusicYouTubeMusic")
-                && !FindChildrenIn<Button>(choice).Single(button => button.Name == "MusicYouTubeInstall").Visible,
-                "the YouTube import offers soundtracks or music first");
-            FindChildrenIn<Button>(choice).Single(button => button.Name == "MusicYouTubeLinkOpen").GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
-            var dialog = Dialog("MusicYouTubeLinkDialog");
+            var dialog = import;
             var link = FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "MusicYouTubeLink");
             Require(link.HasFocus(), "a link can still be pasted");
             link.Text = "https://example.com/not-youtube";
             await Apply(dialog);
-            Require(FindChildrenIn<Label>(dialog).Single(label => label.Name == "MusicYouTubeLinkStatus").Text.Length > 0 && dialog.Visible,
+            Require(FindChildrenIn<Label>(dialog).Single(label => label.Name == "MusicImportStatus").Text.Length > 0 && dialog.Visible,
                 "a link that is not from YouTube is explained and the dialog stays");
             link.Text = "https://music.youtube.com/playlist?list=OLAK5uy_smokeplaylist01";
             await Apply(dialog);
             await Until(() => AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
             var classify = Dialog("MusicClassify");
-            var kind = FindChildrenIn<OptionButton>(classify).Single();
-            Require(kind.Selected == (int)MusicKind.OtherMedia && FindChildrenIn<CheckBox>(classify).Single().Text.StartsWith("Starfall Original Soundtrack"),
+            var kind = FindChildrenIn<PrismChoice>(classify).Single();
+            Require(kind.GetItemText(kind.Selected) == MusicKindShort(MusicKind.OtherMedia)
+                && FindChildrenIn<Label>(classify).Single(label => label.Name == "MusicClassifyTitle0").Text.StartsWith("Starfall Original Soundtrack"),
                 "a YouTube album also needs its classification, starting on the suggestion");
-            kind.Select((int)MusicKind.Game);
+            Classify(kind, MusicKind.Game);
             await Apply(classify);
             var album = _database.Music.Albums(MusicSection.Soundtracks).Single(item => item.Title == "Starfall Original Soundtrack");
             Require(album is { Artist: "Nova Composer", TrackCount: 2, Cover: not null }
@@ -3924,7 +3950,7 @@ public partial class ProfilesScreen
                 tracks.SetSelected(tracks.GetRoot().GetChild(index), 1);
             }
             SelectSong(0);
-            Require(tracks.GetRoot().GetChild(0).GetTooltipText(5).Contains("YouTube") && Find<Button>("MusicDownload").Visible && Find<Button>("MusicDownloadTrack").Visible,
+            Require(tracks.GetRoot().GetChild(0).GetTooltipText(4).Contains("YouTube") && Find<Button>("MusicDownload").Visible && Find<Button>("MusicDownloadTrack").Visible,
                 "streamed songs are marked and can be downloaded by album or by song");
 
             // Hidden playback: no player is shown; the song plays through the launcher and feeds the visualizers.
@@ -3960,6 +3986,8 @@ public partial class ProfilesScreen
             _music.Stop();
             _database.Music.DeleteAlbum(album.Id);
             YouTubeBackendOverride = null;
+            if (Find<Control>("MusicDetail").Visible)
+                await Press("MusicBack");
             await Press("MusicBack");
             // R2: the music section was opened from the menu, which comes back on Music over the XMB.
             await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "root" && _interface?.Type == LauncherInterface.Xmb);
@@ -3974,6 +4002,9 @@ public partial class ProfilesScreen
         {
             var profile = _store.GetActiveProfile()!;
             string tone = Path.Combine(_dataDirectory, "MusicFixture", "youtube-tone.wav");
+            Directory.CreateDirectory(Path.GetDirectoryName(tone)!);
+            if (!File.Exists(tone))
+                WriteTone(tone, 3);
             var fake = new SmokeYouTube(tone, MusicCover(Colors.Purple).SavePngToBuffer());
             YouTubeBackendOverride = fake;
             SoundtrackSearchOverride = new SoundtrackSearch([new YouTubeSoundtrackProvider(fake)]);
@@ -4029,7 +4060,7 @@ public partial class ProfilesScreen
             Find<Button>("SoundtrackTrack0").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => _soundtrackPreview is { Active: true });
-            Require(_soundtrackPreview is { Active: true } && !_music.Playing, "a song can be previewed before importing, without the library player");
+            Require(_soundtrackPreview is { Active: true } && !_music.Playing, $"a song can be previewed before importing, without the library player (preview {_soundtrackPreview?.Active}, library {_music.Playing}, {FindChildrenIn<Label>(SmokeScreen).FirstOrDefault(label => label.Name == "SoundtrackStatus")?.Text})");
             await Until(() => Find<Button>("SoundtrackPreview").Text == T("Detener vista previa", "Stop preview"));
             await Press("SoundtrackPreview");
             Require(_soundtrackPreview is { Active: false }, "the preview stops");
@@ -4047,7 +4078,7 @@ public partial class ProfilesScreen
             await Apply(confirm);
             await Until(() => AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
             var classify = Dialog("MusicClassify");
-            Require(FindChildrenIn<OptionButton>(classify).All(kind => kind.Selected == (int)MusicKind.Game), "a game's soundtracks are proposed as game soundtracks");
+            Require(FindChildrenIn<PrismChoice>(classify).All(kind => kind.GetItemText(kind.Selected) == MusicKindShort(MusicKind.Game)), "a game's soundtracks are proposed as game soundtracks");
             await Apply(classify);
             await Until(() => Linked() == 2);
             var linked = _database.Music.GameAlbums(game.Id);
@@ -4096,6 +4127,8 @@ public partial class ProfilesScreen
             Require(_database.Music.GameAlbums(game.Id).Any(album => album.Id == removed), "an album already in the library is associated again");
 
             // Moving it to another game, chosen by its cover, and back.
+            if (_library.ListAll(profile.Id).All(entry => entry.Id == game.Id))
+                _library.Import(new GameImport(GameSource.Cloud, "https://example.test/other-soundtrack", "Cloud", Title: "Other soundtrack game"));
             var other = _library.ListAll(profile.Id).First(entry => entry.Id != game.Id);
             Find<Button>("SoundtrackAlbum0").GrabFocus();
             long moved = _database.Music.GameAlbums(game.Id)[0].Id;
@@ -4153,8 +4186,7 @@ public partial class ProfilesScreen
                 ShowMusic(profile, () => ShowXmb(profile), MusicTab.Albums);
                 await Frame();
                 await Press("MusicImport");
-                await Choose("MusicImportDialog", "MusicImportYouTube");
-                await Choose("MusicYouTubeDialog", option);
+                await Choose("MusicImportDialog", option);
             }
             async Task Type(LineEdit field, string text)
             {
@@ -4163,6 +4195,7 @@ public partial class ProfilesScreen
                 await Frame();
             }
             int Results() => FindChildrenIn<Button>(SmokeScreen).Count(button => button.Name.ToString().StartsWith("SoundtrackResult", StringComparison.Ordinal) && !button.IsQueuedForDeletion());
+            List<PrismLine> Suggestions() => [.. FindChildrenIn<PrismLine>(SmokeScreen).Where(line => line.Name.ToString().StartsWith("SoundtrackGame", StringComparison.Ordinal) && !line.IsQueuedForDeletion())];
             // Imports the selected result once its songs are shown, confirming and classifying it.
             async Task ImportResult(int index, int kinds, int kind)
             {
@@ -4176,32 +4209,25 @@ public partial class ProfilesScreen
                 await Apply(Dialog("SoundtrackImportConfirm"));
                 await Until(() => AllPopups().Any(panel => panel.Name == "MusicClassify" && panel.Visible));
                 var classify = Dialog("MusicClassify");
-                var option = FindChildrenIn<OptionButton>(classify).Single();
-                Require(option.ItemCount == kinds && option.Selected == kind, $"only the destination section's kinds are offered ({option.ItemCount}, {option.Selected})");
+                var option = FindChildrenIn<PrismChoice>(classify).Single();
+                Require(option.ItemCount == kinds && option.GetItemText(option.Selected) == MusicKindShort((MusicKind)kind), $"only the destination section's kinds are offered ({option.ItemCount}, {option.Selected})");
                 await Apply(classify);
                 await Until(() => _interfaceBrowser?.Name == "MusicBrowser" && Has<Control>("MusicDetail") && Find<Control>("MusicDetail").Visible);
             }
 
             // Back goes to the previous menu instead of leaving the import (instrucción del usuario, 2026-12-14).
             bool Open(string name) => AllPopups().Any(panel => panel.Name == name && panel.Visible && !panel.IsQueuedForDeletion());
-            async Task GoBack(string from, string to)
-            {
-                Require(FindChildrenIn<Button>(Dialog(from)).Single(button => button.Name == "Cancel").Text == T("Volver", "Back"), $"{from} offers Back");
-                await Choose(from, "Cancel");
-                await Until(() => Open(to));
-                Require(Open(to) && !Open(from), $"Back in {from} returns to {to}");
-            }
-            await OpenYouTube("MusicYouTubeSoundtracks");
-            await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeOtherGame");
-            await Until(() => Has<ItemList>("SoundtrackGames"));
-            Require(Has<ItemList>("SoundtrackGames"), "the soundtrack game list opens");
+            await OpenYouTube("MusicImportTabSoundtrack");
+            await Choose("MusicImportDialog", "MusicYouTubeOtherGame");
+            await Until(() => Has<LineEdit>("SoundtrackGameQuery"));
+            Require(Has<LineEdit>("SoundtrackGameQuery"), "the soundtrack game list opens");
             _back!();
-            await Until(() => Open("MusicYouTubeSoundtrackSource"));
-            Require(Open("MusicYouTubeSoundtrackSource") && _interfaceBrowser?.Name == "MusicBrowser", "Back from the game list reopens the soundtracks menu over the music");
-            await GoBack("MusicYouTubeSoundtrackSource", "MusicYouTubeDialog");
+            await Until(() => Open("MusicImportDialog"));
+            Require(Open("MusicImportDialog") && FindChildrenIn<Button>(Dialog("MusicImportDialog")).Single(button => button.Name == "MusicYouTubeOtherGame").IsVisibleInTree()
+                && _interfaceBrowser?.Name == "MusicBrowser", "Back from the game list reopens the import on the soundtracks, over the music");
             // The mouse over a button shows its tooltip without dimming the screen nor taking the window's place.
-            var youtubeMenu = Dialog("MusicYouTubeDialog");
-            var hovered = FindChildrenIn<Button>(youtubeMenu).Single(button => button.Name == "MusicYouTubeSoundtracks");
+            var youtubeMenu = Dialog("MusicImportDialog");
+            var hovered = FindChildrenIn<Button>(youtubeMenu).Single(button => button.Name == "MusicImportTabSoundtrack");
             var spot = hovered.GetGlobalRect().GetCenter() + new Vector2(youtubeMenu.Position.X, youtubeMenu.Position.Y);
             for (int step = 0; step < 3; step++)
             {
@@ -4213,23 +4239,22 @@ public partial class ProfilesScreen
             Require(_windowLayer.Active == youtubeMenu, "a tooltip is not a window: the menu stays the active one and nothing new dims the screen");
             Input.ParseInputEvent(new InputEventMouseMotion { Position = Vector2.One, GlobalPosition = Vector2.One });
             await Frame();
-            await GoBack("MusicYouTubeDialog", "MusicImportDialog");
             await Choose("MusicImportDialog", "Cancel");
             await Until(() => !Open("MusicImportDialog"));
 
             // A game of the library: the search starts at once with its name and console.
-            await OpenYouTube("MusicYouTubeSoundtracks");
-            await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeFromLibrary");
-            await Until(() => Has<ItemList>("SoundtrackGames"));
+            await OpenYouTube("MusicImportTabSoundtrack");
+            await Choose("MusicImportDialog", "MusicYouTubeFromLibrary");
+            await Until(() => Has<Button>("SoundtrackGame0"));
             var all = _library.ListAll(profile.Id);
             var game = all.FirstOrDefault(entry => SoundtrackPlatforms.QueryName(entry.Platform).Length > 0) ?? all.First();
             await Type(Find<LineEdit>("SoundtrackGameQuery"), game.Title);
-            var list = Find<ItemList>("SoundtrackGames");
-            string wanted = game.Title + (game.Platform.Trim().Length > 0 ? " · " + game.Platform.Trim() : "");
-            int row = Enumerable.Range(0, list.ItemCount).FirstOrDefault(index => list.GetItemText(index) == wanted, -1);
-            Require(row >= 0 && list.ItemCount < all.Count || all.Count == 1, "the library games are listed and filtered while typing");
-            list.Select(row);
-            list.GrabFocus();
+            var covers = FindChildrenIn<PrismCard>(SmokeScreen).Where(tile => int.TryParse(tile.Name.ToString().Replace("SoundtrackGame", ""), out _) && !tile.IsQueuedForDeletion()).ToList();
+            // Two games can share a title: the search goes on with the first one shown.
+            game = all.OrderBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase).ThenBy(entry => entry.Platform, StringComparer.CurrentCultureIgnoreCase)
+                .First(entry => SoundtrackQueries.Normalize(entry.Title + " " + entry.Platform).Contains(SoundtrackQueries.Normalize(game.Title), StringComparison.Ordinal));
+            Require(covers.Count > 0 && covers[0].AccessibilityName == game.Title && (covers.Count < all.Count || all.Count == 1), "the library games are shown by their covers and filtered while typing");
+            covers[0].GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Results() >= 2);
             Require(Find<Button>("SoundtrackUsePlatform").Visible == SoundtrackPlatforms.QueryName(game.Platform).Length > 0,
@@ -4238,23 +4263,21 @@ public partial class ProfilesScreen
             var fromLibrary = Added().Single();
             Require(fromLibrary.GameTitle == game.Title && fromLibrary.GamePlatform == (game.Platform.Trim().Length > 0 ? game.Platform.Trim() : null)
                 && _database.Music.GameAlbums(game.Id).Any(album => album.Id == fromLibrary.Id) && Find<Label>("MusicTitle").Text == fromLibrary.Title
-                && Find<Label>("MusicBreadcrumb").Text.EndsWith(T("Bandas sonoras", "Soundtracks")),
+                && Find<Button>("MusicSoundtracks").ButtonPressed,
                 "a library game's soundtrack is associated with it, remembers its console and opens in Soundtracks");
             _database.Music.DeleteAlbum(fromLibrary.Id);
 
             // A game not in the library: suggestions once per console; each version's soundtrack joins one card.
             foreach (var (release, result) in new[] { (0, 0), (1, 1) })
             {
-                await OpenYouTube("MusicYouTubeSoundtracks");
-                await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeOtherGame");
+                await OpenYouTube("MusicImportTabSoundtrack");
+                await Choose("MusicImportDialog", "MusicYouTubeOtherGame");
                 await Until(() => Has<LineEdit>("SoundtrackGameQuery"));
                 await Type(Find<LineEdit>("SoundtrackGameQuery"), "smoke");
-                var suggestions = Find<ItemList>("SoundtrackGames");
-                await Until(() => suggestions.ItemCount == 2);
-                Require(suggestions.ItemCount == 2 && suggestions.GetItemText(0) == "Smoke Quest · PlayStation 2 · 2004" && suggestions.GetItemText(1) == "Smoke Quest · Game Boy · 2005",
+                await Until(() => Suggestions().Count == 2);
+                Require(Suggestions().Select(line => line.AccessibilityName).SequenceEqual(["Smoke Quest, PlayStation 2 · 2004", "Smoke Quest, Game Boy · 2005"]),
                     "a game is suggested while typing, once per console");
-                suggestions.Select(release);
-                suggestions.GrabFocus();
+                Suggestions()[release].GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
                 await Until(() => Results() >= 2);
                 await ImportResult(result, 5, (int)MusicKind.Game);
@@ -4281,21 +4304,19 @@ public partial class ProfilesScreen
                 _database.Music.DeleteAlbum(album.Id);
 
             // A film's soundtrack (instrucción del usuario, 2026-12-14): the kind of work is chosen first; it is proposed as a film's.
-            await OpenYouTube("MusicYouTubeSoundtracks");
-            await Choose("MusicYouTubeSoundtrackSource", "MusicYouTubeOtherGame");
+            await OpenYouTube("MusicImportTabSoundtrack");
+            await Choose("MusicImportDialog", "MusicYouTubeOtherGame");
             await Until(() => Has<LineEdit>("SoundtrackGameQuery"));
-            Require(Find<Control>("SoundtrackGameEmpty").Visible && !Find<ItemList>("SoundtrackGames").Visible
+            Require(Find<Control>("SoundtrackGameEmpty").Visible && !Find<Control>("SoundtrackGames").IsVisibleInTree()
                 && FindChildrenIn<Button>(Find<Control>("SoundtrackWorkKinds")).Count() == 5 && Find<Button>("SoundtrackWorkGame").ButtonPressed,
                 "the external soundtrack offers five kinds of work and waits for a title with a message");
             await Press("SoundtrackWorkMovie");
             Require(Find<Button>("SoundtrackWorkMovie").ButtonPressed && !Find<Button>("SoundtrackWorkGame").ButtonPressed
                 && Find<LineEdit>("SoundtrackGameQuery").PlaceholderText == T("Título de la película", "Film title"), "choosing Film changes the hint");
             await Type(Find<LineEdit>("SoundtrackGameQuery"), "smoke");
-            var films = Find<ItemList>("SoundtrackGames");
-            await Until(() => films.ItemCount == 1);
-            Require(films.ItemCount == 1 && films.GetItemText(0) == "Smoke Movie · 1999" && films.Visible, "a film is suggested once, with its year and no console");
-            films.Select(0);
-            films.GrabFocus();
+            await Until(() => Suggestions().Count == 1);
+            Require(Suggestions().Single() is { AccessibilityName: "Smoke Movie, 1999" } film0 && film0.IsVisibleInTree(), "a film is suggested once, with its year and no console");
+            Suggestions()[0].GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => Results() >= 2);
             Require(!Has<Button>("SoundtrackUsePlatform"), "a film has no console to take into account");
@@ -4305,16 +4326,16 @@ public partial class ProfilesScreen
             _database.Music.DeleteAlbum(film.Id);
 
             // Music: a search box for songs, albums or artists; what is imported goes to Albums.
-            await OpenYouTube("MusicYouTubeMusic");
+            await OpenYouTube("MusicImportTabMusic");
             await Until(() => Has<LineEdit>("SoundtrackQuery"));
             var query = Find<LineEdit>("SoundtrackQuery");
             Require(query.Text.Length == 0 && query.HasFocus() && Results() == 0 && !Has<Button>("SoundtrackUsePlatform"),
                 "the music search waits for what to look for");
             query.Text = "Smoke Composer";
             await Press("SoundtrackSearchButton");
-            await ImportResult(0, 5, 0);
+            await ImportResult(0, 5, (int)MusicKind.Album);
             var music = Added().Single();
-            Require(music.Section == MusicSection.Albums && music.GameTitle is null && Find<Label>("MusicBreadcrumb").Text.EndsWith(T("Álbumes", "Albums")),
+            Require(music.Section == MusicSection.Albums && music.GameTitle is null && Find<Button>("MusicAlbums").ButtonPressed,
                 "music found by name is imported into Albums");
             _database.Music.DeleteAlbum(music.Id);
 
@@ -5403,7 +5424,7 @@ public partial class ProfilesScreen
             Require(surface.HasFocus() && title.Text == _library.ListByPlatform("Windows").Single().Title, "Shelf starts centered on a real game's shelf");
             // Digital games get the booklet at its real size, standing face out.
             var booklet = (BoxMesh)BoxOf(title.Text).Mesh;
-            Require(booklet.Size.IsEqualApprox(new Vector3(1f, 1.5f, 0.012f)), "a booklet keeps its real 100 × 150 × 1.2 mm size on the shelf");
+            Require(booklet.Size.IsEqualApprox(new Vector3(1f, 1.5f, 0.012f)), $"a booklet keeps its real 100 × 150 × 1.2 mm size on the shelf ({title.Text}, {booklet.Size})");
             var info = FindChildrenIn<PanelContainer>(browser).Single(panel => panel.Name == "ShelfInfoPanel");
             Require(info.Visible && !FindChildrenIn<Button>(info).Any(button => button.Name == "ShelfPlay" && button.Visible)
                 && FindChildrenIn<Button>(info).Any(button => button.Name == "ShelfInspect" && !button.Disabled)
@@ -5833,7 +5854,7 @@ public partial class ProfilesScreen
                 Require(AlbumTab().Name == "ResourceTabAlbumVinyl", "RB moves to the album's next tab");
                 InWindow<Button>(albumImages, "ResourceTabAlbumBack").EmitSignal(BaseButton.SignalName.Pressed);
                 Require(InWindow<Label>(albumImages, "ResourceSection").Text == T("Contraportada", "Back cover"), "the album's section is titled by its part");
-                Require(!InWindow<Control>(albumImages, "ResourceGroupsBar").Visible, "an album has no groups nor interface filter");
+                Require(!InWindow<Control>(albumImages, "ResourceInterfaceFilter").Visible, "an album has no interface filter");
                 InWindow<Button>(albumImages, "ResourceSearch").EmitSignal(BaseButton.SignalName.Pressed);
                 await Frame();
                 var backResults = FindChildrenIn<Button>(albumImages).Where(button => button.Name.ToString() is { Length: > 14 } name && name.StartsWith("ResourceResult") && name[14..].All(char.IsDigit)).ToList();
@@ -5913,7 +5934,7 @@ public partial class ProfilesScreen
                 GD.Print("Controller smoke: inspection neighbours OK (Shelf records).");
             }
             // The record view takes the record out, as a disc out of its case.
-            for (int step = 0; step < 4 && !FindChildrenIn<Button>(inspection).Single(button => button.Name == "InspectionViewPreset").Text.Contains(T("disco", "record")); step++)
+            for (int step = 0; step < 4 && !FindChildrenIn<Button>(inspection).Single(button => button.Name == "InspectionViewPreset3").GetMeta("prism_on").AsBool(); step++)
                 await Tap(LauncherInput.Button(ShortcutAction.Inspect));
             await ToSignal(GetTree().CreateTimer(1.3), SceneTreeTimer.SignalName.Timeout);
             var vinyl = FindChildrenIn<Node3D>(inspection).Single(node => node.Name == "VinylRecord");
@@ -6413,6 +6434,8 @@ public partial class ProfilesScreen
             await Tap(JoyButton.DpadUp);
             string game = Title().Text;
             await ShelfOption("Añadir a una colección…", "Add to a collection…");
+            FindChildrenIn<PrismLine>(Dialog("ShelfAddToCollection")).First().GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
             await Apply(Dialog("ShelfAddToCollection"));
             Require(_database.Shelves.Rows(profile.Id).Single(row => row.Name == "Favoritas").Games.Single().Title == game,
                 "a game is added to the manual collection from its platform shelf");
@@ -6782,7 +6805,7 @@ public partial class ProfilesScreen
             }
 
             await MenuTo("UniversalUser", "SettingsResources", "ResourcesRegion");
-            await SelectRegion(null, null, 2);
+            await SelectRegion(null, 2);
             Require(_database.Preferences.GetArtworkRegion().Effective == ArtworkRegion.Spain, "the global artwork region is saved");
             await MenuTo("UniversalLibrary", "LibraryManage");
             await FocusAndConfirm("Añadir juego", "Add game");
@@ -6824,11 +6847,13 @@ public partial class ProfilesScreen
             }
             LibraryRows()[0].GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await FocusAndConfirm("Recursos del juego", "Game resources");
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "DetailsTabResources").GrabFocus();
             long steamGame = _library.ListPage(source: GameSource.Steam).Entries.Single().Id;
-            await SelectRegion("Región del arte de este juego", "Artwork region for this game", 2);
+            await AddResource(null);
+            await SelectRegion("ResourceRegion", 2);
             Require(_database.Preferences.GetArtworkRegion(steamGame).Effective == ArtworkRegion.LatinAmerica, "game artwork overrides the global region");
-            await FocusAndConfirm("Buscar arte local de Steam", "Find local Steam artwork");
+            InWindow<Button>(Dialog("ResourceImport"), "ResourceFromSteam").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
             var artDialog = AllPopups().Single(popup => popup.Name == "SteamArtwork");
             var (copy, _) = CheckPreferenceFooter(artDialog);
             await Tap(JoyButton.DpadDown);
@@ -6839,18 +6864,23 @@ public partial class ProfilesScreen
                 "the controller copies the region-specific Steam background");
             await Tap((JoyButton)_controls.Back);
 
-            async Task SelectRegion(string? spanish, string? english, int steps)
+            async Task SelectRegion(string? from, int steps)
             {
-                if (spanish is not null)
-                    await FocusAndConfirm(spanish, english!);
+                if (from is not null)
+                {
+                    InWindow<Button>(Dialog("ResourceImport"), from).GrabFocus();
+                    await Tap((JoyButton)_controls.Confirm);
+                }
                 var popup = AllPopups().Single(panel => panel.Name == "ArtworkRegionDialog");
                 var (applyRegion, _) = CheckPreferenceFooter(popup);
                 await Tap((JoyButton)_controls.Confirm);
                 for (int index = 0; index < steps; index++)
                     await Tap(JoyButton.DpadDown);
                 await Tap((JoyButton)_controls.Confirm);
+                var regions = InWindow<OptionButton>(popup, "ArtworkRegionPicker");
+                await Until(() => !regions.GetPopup().Visible && regions.HasFocus(), "the list of regions closes on the one chosen");
                 await Tap(JoyButton.DpadDown);
-                Require(applyRegion.HasFocus(), "the controller can confirm an artwork preference");
+                Require(applyRegion.HasFocus(), $"the controller can confirm an artwork preference (focus on {GetViewport().GuiGetFocusOwner()?.Name}, region {regions.Selected})");
                 await Tap((JoyButton)_controls.Confirm);
             }
         }
@@ -6902,13 +6932,11 @@ public partial class ProfilesScreen
             resources.Import(game.Id, ResourceKind.Icon, path);
             ShowMetadata(active, game, () => ShowLibrary(active, title));
             await Frame();
-            await FocusAndConfirm("Recursos del juego", "Game resources");
-            await FocusAndConfirm("Buscar imágenes en Commons", "Find images on Commons");
-            var commons = AllPopups().Single(dialog => dialog.Name == "CommonsArtwork");
-            var (queueCommons, cancelCommons) = CheckPreferenceFooter(commons);
-            Require(queueCommons.Disabled, "a Commons search cannot queue a file before selection");
-            cancelCommons.GrabFocus();
-            await Tap((JoyButton)_controls.Confirm);
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "DetailsTabResources").GrabFocus();
+            await AddResource("ResourceFromCommons");
+            Require(InWindow<Button>(Dialog("ResourceImport"), "ResourceImportSave").Disabled, "a Commons search cannot queue a file before selection");
+            await Tap((JoyButton)_controls.Back);
+            await ChooseResource("Icono", "Icon");
 
             var popup = await OpenEditor();
             var (save, cancel) = CheckPreferenceFooter(popup);
@@ -6983,7 +7011,8 @@ public partial class ProfilesScreen
             resources.Import(game.Id, ResourceKind.FullCover, path);
             ShowMetadata(active, game, () => ShowLibrary(active, title));
             await Frame();
-            await FocusAndConfirm("Recursos del juego", "Game resources");
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "DetailsTabResources").GrabFocus();
+            await ChooseResource("Carátula completa", "Full cover");
 
             await FocusAndConfirm("Dividir carátula", "Split cover");
             var popup = AllPopups().Single(dialog => dialog.Name == "CoverSplit");
@@ -6994,10 +7023,11 @@ public partial class ProfilesScreen
             Require(left.Value == 12, "the controller moves the proposed cut by one pixel");
             await Tap(JoyButton.DpadDown);
             await Tap(JoyButton.DpadDown);
-            var reverse = FindChildrenIn<CheckButton>(popup).Single(button => button.Name == "CoverFrontOnLeft");
+            var reverse = FindChildrenIn<PrismToggle>(popup).Single(button => button.Name == "CoverFrontOnLeft");
             Require(reverse.HasFocus(), "the controller reaches cover orientation");
             await Tap((JoyButton)_controls.Confirm);
-            await Tap(JoyButton.DpadDown);
+            // Save is beside the switch.
+            await Tap(JoyButton.DpadRight);
             Require(save.HasFocus(), "the controller reaches Save after editing the cut");
             await Tap((JoyButton)_controls.Confirm);
             await Until(() => !IsInstanceValid(popup) && resources.List(game.Id).Count == 4, "the three cover parts persist together");
@@ -7010,7 +7040,7 @@ public partial class ProfilesScreen
             await FocusAndConfirm("Dividir carátula", "Split cover");
             popup = AllPopups().Single(dialog => dialog.Name == "CoverSplit");
             var (replace, cancel) = CheckPreferenceFooter(popup);
-            Require(replace.Text is "Reemplazar piezas" or "Replace parts", "existing parts get an explicit replacement action");
+            Require(replace.Text is "Reemplazar las tres piezas" or "Replace the three parts", "existing parts get an explicit replacement action");
             cancel.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             CheckPart(ResourceKind.FrontCover, 12, Colors.Blue);
@@ -7087,6 +7117,8 @@ public partial class ProfilesScreen
             _database.Resources.Import(game.Id, ResourceKind.FrontCover, fixture);
             _database.Resources.Import(game.Id, ResourceKind.Disc, fixture);
             Control Overlay() => GetChildren().OfType<Control>().SingleOrDefault(child => child.Name == "GameInspection" && !child.IsQueuedForDeletion())!;
+            string Facts() => string.Join("\n", FindChildrenIn<Label>(FindChildrenIn<Control>(Overlay()).Single(group => group.Name == "InspectionFormat")).Select(label => label.Text));
+            bool Viewing(int view) => Action($"InspectionViewPreset{view}").GetMeta("prism_on").AsBool();
             Node3D Part(string name) => FindChildrenIn<Node3D>(Overlay()).Single(node => node.Name == name);
             Button Action(string name) => FindChildrenIn<Button>(Overlay()).Single(button => button.Name == name);
             var inspect = LauncherInput.Button(ShortcutAction.Inspect);
@@ -7099,7 +7131,7 @@ public partial class ProfilesScreen
                 "the inspect button opens the shared 3D inspection from XMB with the view focused");
             Require(Part("Medium1") is not null && Part("Medium2") is not null && Part("FrontCover") is not null
                 && FindChildrenIn<Node3D>(Overlay()).Count(node => node.Name == "DiscLabel") == 2
-                && FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains(T("multidisco", "Multi-disc")),
+                && Facts().Contains(T("multidisco", "Multi-disc")),
                 "a two-disc PlayStation game uses the multi-disc jewel case with its cover and every disc inside");
             Require(!FindChildrenIn<Node3D>(Overlay()).Any(node => node.Name == "BackCover"), "a surface without artwork stays empty");
             // 2026-12-18: the bumpers go to the previous and next game of the XMB without closing the inspection.
@@ -7121,12 +7153,14 @@ public partial class ProfilesScreen
             await MoveStick(JoyAxis.LeftY, 1);
             Require(GetViewport().GuiGetFocusOwner() is Button { Name: var first } && first == "InspectionOpen", "the left stick goes down to the actions");
             await MoveStick(JoyAxis.LeftY, -1);
+            Require(GetViewport().GuiGetFocusOwner() is Button { Name: var preset } && preset == "InspectionViewPreset0", "over the actions are the views of the object");
+            await MoveStick(JoyAxis.LeftY, -1);
             Require(FindChildrenIn<SubViewportContainer>(Overlay()).Single().HasFocus() && Mathf.IsZeroApprox(turntable.RotationDegrees.Y),
                 "the left stick goes back up to the model without turning it");
             await Tap(JoyButton.DpadRight);
             Require(Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 15), "the D-pad rotates the model freely");
             await Tap(inspect);
-            await Until(() => Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 180) && Action("InspectionViewPreset").Text == T("Vista: reverso", "View: back"),
+            await Until(() => Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 180) && Viewing(1),
                 "the inspect button moves to the next view, named on its button");
             float distance = Part("InspectionCamera").Position.Z;
             Input.ParseInputEvent(new InputEventJoypadMotion { Device = device, Axis = JoyAxis.TriggerRight, AxisValue = 1 });
@@ -7174,10 +7208,10 @@ public partial class ProfilesScreen
             formatButton.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             var dialog = AllPopups().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
-            var choice = FindChildrenIn<OptionButton>(dialog).Single();
-            Require(choice.HasFocus() && choice.Selected == 0, "the format dialog starts on the automatic proposal");
+            var choice = FindChildrenIn<PrismChoice>(dialog).Single();
+            Require(choice.First!.HasFocus() && choice.Selected == 0, "the format dialog starts on the automatic proposal");
             choice.Select(PhysicalFormats.All.ToList().FindIndex(format => format.Key == PhysicalFormats.CodeCardKey) + 1);
-            var customDimensions = FindChildrenIn<CheckBox>(dialog).Single(button => button.Name == "CustomDimensions");
+            var customDimensions = FindChildrenIn<PrismToggle>(dialog).Single(button => button.Name == "CustomDimensions");
             customDimensions.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             var widthField = FindChildrenIn<LineEdit>(dialog).Single(field => field.Name == "PhysicalWidth");
@@ -7191,7 +7225,7 @@ public partial class ProfilesScreen
             widthField.Text = "147,5";
             FindChildrenIn<Button>(dialog).Single(button => button.Name == "Apply").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            string FormatText() => FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text;
+            string FormatText() => Facts();
             Require(FormatText().Contains(T("medidas personalizadas", "custom dimensions")) && FormatText().Contains("147"),
                 "the format summary classifies custom dimensions");
             Require(_database.PhysicalFormats.Assign(game).Format is { Width: 147.5f, DimensionSource: DimensionSource.Custom }
@@ -7203,7 +7237,7 @@ public partial class ProfilesScreen
             Action("InspectionFormatButton").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             dialog = AllPopups().Single(panel => panel.Name == "InspectionFormatDialog" && panel.Visible);
-            customDimensions = FindChildrenIn<CheckBox>(dialog).Single(button => button.Name == "CustomDimensions");
+            customDimensions = FindChildrenIn<PrismToggle>(dialog).Single(button => button.Name == "CustomDimensions");
             Require(customDimensions.ButtonPressed, "the format dialog remembers the custom dimensions");
             customDimensions.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
@@ -7278,7 +7312,7 @@ public partial class ProfilesScreen
             await Tap((JoyButton)_controls.Back);
             _database.Metadata.SaveDetails(game.Id, withFourDiscs with { DiscCount = "2" });
             await Tap(inspect);
-            Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("cd-jewel-multi.glb")
+            Require(Facts().Contains("cd-jewel-multi.glb")
                 && Part("Medium2").Visible && !Part("Medium3").Visible && Part("FrontCover").Visible,
                 "a GLB that meets the contract is used, with the game's discs and artwork");
             Require(Part("CaseBack") is MeshInstance3D caseBack && caseBack.GetActiveMaterial(0) is BaseMaterial3D { Roughness: < 0.3f },
@@ -7307,19 +7341,19 @@ public partial class ProfilesScreen
             _database.Packages.Choose("model:cd-jewel-multi", ("smoke.case-model", "models/package-case.glb"));
             // Community content is suspended (R0): the chosen package model is kept but not used.
             await Tap(inspect);
-            Require(!FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("package-case.glb"),
+            Require(!Facts().Contains("package-case.glb"),
                 "a package model is not used while community content is suspended");
             await Tap((JoyButton)_controls.Back);
             // The preserved code still works with the switch on.
             LauncherFeatures.CommunityContent = true;
             await Tap(inspect);
-            Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains("package-case.glb")
+            Require(Facts().Contains("package-case.glb")
                 && Part("Medium2").Visible, "a format model chosen from a package is used in the inspection");
             await Tap((JoyButton)_controls.Back);
             LauncherFeatures.CommunityContent = LauncherFeatures.CommunityContentDefault;
             _database.Packages.Uninstall("smoke.case-model");
             await Tap(inspect);
-            Require(FindChildrenIn<Label>(Overlay()).Single(label => label.Name == "InspectionFormat").Text.Contains(T("Modelo procedural", "Procedural model"))
+            Require(Facts().Contains(T("Modelo procedural", "Procedural model"))
                 && Part("CaseHinge") is not null, "a GLB without the contract pivots falls back to the procedural model");
             await Tap((JoyButton)_controls.Back);
             File.Delete(glb);
@@ -7401,8 +7435,11 @@ public partial class ProfilesScreen
             await Until(() => Mathf.IsEqualApprox(Part("CaseHinge").RotationDegrees.Y, -165), "Confirm opens the case with the manual");
             Action("InspectionMedia").GrabFocus();
             for (int press = 0; press < 3; press++)
+            {
+                Action("InspectionMedia").GrabFocus();
                 await Tap((JoyButton)_controls.Confirm);
-            await Until(() => Part("Manual").GetParent().Name == "InspectionHeld" && Action("InspectionMedia").Text == T("Guardar", "Put back")
+            }
+            await Until(() => Part("Manual").GetParent().Name == "InspectionHeld" && Action("InspectionMedia").Text == T("Guardar manual", "Put the manual back")
                 && Action("InspectionPlay").Disabled, "after the discs the manual slides out of the lid");
             await Until(() => Part("Manual").Position.Length() < 0.001f && !Part("InspectionTurntable").Visible, "the manual comes to the centre with the case out of view");
             view3d.GrabFocus();
@@ -7527,10 +7564,11 @@ public partial class ProfilesScreen
             await OpenInterfaceDetails();
             Require(FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "GameEmulatorSummary").Text.Contains("Fixture emulator"),
                 "the ROM details show the emulator in use");
-            await FocusAndConfirm("Emulador del juego", "Game emulator");
-            var popup = AllPopups().Single(panel => panel.Name == "GameEmulator" && panel.Visible);
-            var (saveEmulator, _) = CheckPreferenceFooter(popup);
-            FindChildrenIn<LineEdit>(popup).Single(field => field.Name == "GameEmulatorArguments").Text = "/c exit 0";
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "DetailsTabEmulation").GrabFocus();
+            await Tap(JoyButton.DpadDown);
+            Require(GetViewport().GuiGetFocusOwner()?.Name == "GameEmulatorDefault", "down from the tab reaches what opens the game");
+            var saveEmulator = FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "GameEmulatorSave");
+            FindChildrenIn<LineEdit>(SmokeScreen).Single(field => field.Name == "GameEmulatorArguments").Text = "/c exit 0";
             saveEmulator.GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
             Require(_database.Emulators.GetGameArguments(game.Id, emulator!.Id) == "/c exit 0" && _database.Emulators.GetGameEmulator(game.Id) is null,
@@ -7658,21 +7696,30 @@ public partial class ProfilesScreen
             var active = _store.GetActiveProfile()!;
             var game = _library.ListPage("LaunchFixture").Entries.Single();
             await MenuTo("UniversalLibrary", "LibraryStatistics");
-            var list = FindChildrenIn<ItemList>(SmokeScreen).Single(node => node.Name == "StatisticsList");
-            string Item(int index) => list.GetItemText(index);
-            var items = Enumerable.Range(0, list.ItemCount).Select(Item).ToArray();
-            Require(list.HasFocus() && list.IsItemSelectable(list.GetSelectedItems().Single()) && !list.IsItemSelectable(0),
-                "statistics open with the first entry selected and section headers skipped");
-            Require(items.Any(text => text.StartsWith("Windows · ")) && items.Any(text => text.StartsWith("Fixture console · "))
-                && items.Any(text => text.Contains("LaunchFixture")) && items.Any(text => text.Contains("Fixture Quest (USA)")),
+            string[] Read(string list) => FindChildrenIn<PrismCard>(FindChildrenIn<Control>(SmokeScreen).Single(node => node.Name == list)).Select(row => row.AccessibilityName).ToArray();
+            Require(FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "StatisticsGames").HasFocus(), "statistics open on the section shown");
+            Require(Read("StatisticsPlatforms").Any(text => text.StartsWith("Windows: ")) && Read("StatisticsPlatforms").Any(text => text.StartsWith("Fixture console: "))
+                && Read("StatisticsRanking").Any(text => text.Contains("LaunchFixture")) && Read("StatisticsRecent").Any(text => text.Contains("Fixture Quest (USA)")),
                 "statistics list platforms, most played games and recent sessions");
             var totals = _database.Sessions.ByPlatform(active.Id);
-            string summary = FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "StatisticsSummary").Text;
-            Require(totals.Sum(platform => platform.Launches) >= 3 && summary.Contains($": {totals.Sum(platform => platform.Launches)}")
-                && summary.Contains($"({totals.Sum(platform => platform.UnmeasuredLaunches)} "),
-                "the summary counts measured sessions and the cloud launch without a duration");
-            await Tap(JoyButton.DpadDown);
-            Require(list.HasFocus(), "the controller scrolls through the statistics");
+            Require(totals.Sum(platform => platform.Launches) >= 3 && FindChildrenIn<Label>(FindChildrenIn<Control>(SmokeScreen).Single(node => node.Name == "StatisticsFigures"))
+                    .Any(label => label.Text == totals.Sum(platform => platform.Launches).ToString())
+                && FindChildrenIn<Label>(SmokeScreen).Single(label => label.Name == "StatisticsUnmeasured").Text.StartsWith($"{totals.Sum(platform => platform.UnmeasuredLaunches)} "),
+                $"the figures count the sessions and tell apart the cloud launch without a duration (launches {totals.Sum(platform => platform.Launches)}, unmeasured {totals.Sum(platform => platform.UnmeasuredLaunches)}, shown {string.Join(", ", FindChildrenIn<Label>(FindChildrenIn<Control>(SmokeScreen).Single(node => node.Name == "StatisticsFigures")).Select(label => label.Text))})");
+            await Tap(JoyButton.DpadRight);
+            Require(GetViewport().GuiGetFocusOwner() is Control inside && !inside.Name.ToString().StartsWith("StatisticsMusic", StringComparison.Ordinal) && inside.Name != "StatisticsGames",
+                "right goes from the sections into the statistics");
+            FindChildrenIn<Button>(SmokeScreen).Single(button => button.Name == "StatisticsAll").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            var played = Dialog("StatisticsAllGames");
+            string First() => InWindow<PrismCard>(played, "StatisticsRow0").AccessibilityName;
+            Require(First().StartsWith(_database.Sessions.MostPlayed(active.Id)[0].Title, StringComparison.Ordinal), "the table of games starts with the most played");
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            await Tap((JoyButton)_controls.Confirm);
+            Require(First().StartsWith(_database.Sessions.MostPlayed(active.Id, 5000).Select(each => each.Title).Order(StringComparer.CurrentCultureIgnoreCase).First(), StringComparison.Ordinal),
+                "and can be ordered by name");
+            await Tap((JoyButton)_controls.Back);
             await Tap((JoyButton)_controls.Back);
             await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "library"
                 && menu.Dialog.GuiGetFocusOwner()?.Name == "LibraryStatistics", "Back returns to the interface with the menu on Statistics");
@@ -7681,10 +7728,10 @@ public partial class ProfilesScreen
             ShowXmb(active, "Windows", game.Id);
             await Frame();
             await OpenInterfaceDetails();
-            await FocusAndConfirm("Historial de partidas", "Session history");
+            await FocusAndConfirm("Ver todas", "See all");
             var popup = AllPopups().Single(panel => panel.Name == "SessionHistory" && panel.Visible);
-            var history = FindChildrenIn<ItemList>(popup).Single();
-            Require(history.ItemCount == 1 && history.HasFocus() && !history.GetItemText(0).Contains("sin duración") && !history.GetItemText(0).Contains("no measured"),
+            var history = FindChildrenIn<PrismCard>(popup).Where(row => row.Name.ToString().StartsWith("SessionHistoryRow")).ToArray();
+            Require(history.Length == 1 && history[0].HasFocus() && !history[0].AccessibilityName.Contains("sin duración") && !history[0].AccessibilityName.Contains("no measured"),
                 "the game details list its measured session");
             await Tap((JoyButton)_controls.Back);
             Require(!IsInstanceValid(popup) || !popup.Visible, "Back closes the session history");
@@ -7768,17 +7815,17 @@ public partial class ProfilesScreen
 
             ShowStatistics(active);
             await Frame();
-            Require(FindChildrenIn<UniversalChart>(SmokeScreen).Select(item => item.Name.ToString()).ToHashSet()
-                .IsSupersetOf(["StatisticsPlatformChart", "StatisticsMonthChart", "StatisticsGamesChart"]), "game statistics show the platform, month and ranking charts");
+            Require(new[] { "StatisticsPlatforms", "StatisticsMonths", "StatisticsRanking" }.All(name => FindChildrenIn<Control>(SmokeScreen).Single(item => item.Name == name).GetChildCount() > 0),
+                "game statistics show the platform, month and ranking charts");
             var months = _database.Sessions.ByMonth(active.Id, TimeZoneInfo.Local, DateTimeOffset.Now);
-            Require(FindChildrenIn<UniversalChart>(SmokeScreen).Single(item => item.Name == "StatisticsMonthChart").AccessibilityName.Split(" · ").Length == months.Count,
+            Require(FindChildrenIn<Control>(SmokeScreen).Single(item => item.Name == "StatisticsMonths").GetChildCount() == months.Count,
                 "the month chart has one column per month, from the recorded sessions");
             await FocusAndConfirm("Álbumes", "Albums");
             await Until(() => SmokeScreen.Name == "StatisticsScreen" && Pick<Button>("StatisticsMusicAlbums").ButtonPressed, "the albums tab opens the music statistics");
             var music = _database.Music.Statistics(active.Id, MusicSection.Albums);
-            Require(music.Plays == 0 || FindChildrenIn<UniversalChart>(SmokeScreen).Any(item => item.Name == "StatisticsArtistChart"),
+            Require(music.Plays == 0 || FindChildrenIn<Control>(SmokeScreen).Any(item => item.Name == "StatisticsArtists"),
                 "music statistics chart the plays by artist when there are any");
-            await FocusAndConfirm("Soundtracks", "Soundtracks");
+            await FocusAndConfirm("Bandas sonoras", "Soundtracks");
             await Until(() => Pick<Button>("StatisticsMusicSoundtracks").ButtonPressed, "soundtracks have their own statistics");
             await Tap((JoyButton)_controls.Back);
             await Frame();

@@ -1036,7 +1036,7 @@ public partial class ProfilesScreen
                     // 10. The game's resources, and adding a local file and an HTTPS link to them.
                     ShowResources(profile, game, () => ShowLibrary(profile));
                     await Shot("resources", 0.8);
-                    ShowResourceImport(game, () => ShowLibrary(profile));
+                    ShowResourceImport(profile, game, null, () => ShowLibrary(profile));
                     await Shot("resource-file", 0.8);
                     ShowLinkDownload(profile, game, () => ShowLibrary(profile));
                     await Shot("resource-link", 0.8);

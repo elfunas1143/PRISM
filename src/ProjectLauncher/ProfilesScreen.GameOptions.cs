@@ -16,12 +16,13 @@ public partial class ProfilesScreen
             ShowGridGameOptions(context, game, opener);
             return;
         }
-        var window = CreateUniversalWindow("GameOptions", game.Title, opener);
+        var skin = SkinOver(context.Type);
+        var window = CreateOwnWindow(skin, "GameOptions", game.Title, opener);
         var dialog = window.Dialog;
         window.Apply.Hide();
         window.Cancel.Text = T("Cerrar", "Close");
         window.Actions.Hide();
-        BuildGameHeader(window, game, context.Profile);
+        BuildGameHeader(window, game, context.Profile, skin);
         var profile = context.Profile;
         var rows = new List<UniversalRow>();
         var indicator = AddSelection(window);
@@ -126,14 +127,20 @@ public partial class ProfilesScreen
     }
 
     /// <summary>The header of a game window: its cover or icon, the title, the real platform, the store and its state.</summary>
-    private void BuildGameHeader(UniversalWindow window, GameEntry game, LauncherProfile profile)
+    private void BuildGameHeader(UniversalWindow window, GameEntry game, LauncherProfile profile, EditSkin? skin = null)
     {
         int font = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
         var art = LoadPresentationArt(game.Id, ResourceKind.FrontCover) ?? LoadPresentationArt(game.Id, ResourceKind.Icon)
             ?? LoadPresentationArt(game.Id, ResourceKind.Card);
         var cover = new PanelContainer { Name = "GameOptionsCover", CustomMinimumSize = new Vector2(font * 4.5f, font * 6f), ClipContents = true };
         var frame = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.06f) };
-        frame.SetCornerRadiusAll(10);
+        frame.SetCornerRadiusAll(skin == EditSkin.Xmb ? 0 : skin == EditSkin.Shelf ? 4 : 10);
+        if (skin == EditSkin.Shelf)
+        {
+            frame.BorderColor = EditKit.ShelfBrass;
+            frame.SetBorderWidthAll(2);
+            frame.SetContentMarginAll(2);
+        }
         cover.AddThemeStyleboxOverride("panel", frame);
         cover.AddChild(new TextureRect
         {
@@ -183,7 +190,7 @@ public partial class ProfilesScreen
     /// <summary>A secondary window of rows over the game options: each row closes both windows and runs.</summary>
     private void ShowGameActionList(string name, string title, IReadOnlyList<(string Text, Action Run)> actions, Control opener)
     {
-        var window = CreateUniversalWindow(name, title, opener);
+        var window = CreateOwnWindow(SkinOver(FrontInterface()?.Type) is EditSkin.Grid ? null : SkinOver(FrontInterface()?.Type), name, title, opener);
         window.Apply.Hide();
         window.Cancel.Text = T("Volver", "Back");
         var indicator = AddSelection(window);
@@ -209,7 +216,8 @@ public partial class ProfilesScreen
     /// <summary>The game's own settings: its title and metadata, the artwork region, the emulator, personal details.</summary>
     private void ShowGameSettings(InterfaceContext context, GameEntry game, Control opener)
     {
-        var window = CreateUniversalWindow("GameSettings", T("Ajustes del videojuego", "Game settings"), opener);
+        var skin = SkinOver(context.Type);
+        var window = CreateOwnWindow(skin, "GameSettings", T("Ajustes del videojuego", "Game settings"), opener);
         window.Apply.Hide();
         window.Cancel.Text = T("Volver", "Back");
         var indicator = AddSelection(window);
@@ -243,7 +251,7 @@ public partial class ProfilesScreen
         var organize = GameOrganizeActions(context, game);
         if (organize.Count > 0)
         {
-            window.Body.AddChild(new Label { Name = "GameSettingsPlace", Text = T("En ", "In ") + InterfaceName(context.Type), ThemeTypeVariation = "UniversalCaption" });
+            window.Body.AddChild(OwnHeading(skin, "GameSettingsPlace", T("En ", "In ") + InterfaceName(context.Type)));
             int index = 0;
             foreach (var (text, run) in organize)
                 Item($"GameSettingsOrganize{index++}", "move", text, null, _ =>

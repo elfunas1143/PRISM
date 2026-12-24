@@ -161,11 +161,11 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 ## 5. La ficha, la inspección y el manual
 
-- **Ficha:** datos (con búsqueda en Wikidata o en tu propia biblioteca), tus datos personales (favorito, valoración, estado), recursos, bandas sonoras, vídeos, emulador e historial de partidas.
+- **Ficha:** la caja del juego a la izquierda y cinco pestañas: **General** (descripción, tus datos y partidas), **Datos** (con búsqueda en Wikidata o en tu propia biblioteca), **Recursos** (miniaturas, también de lo que falta), **Emulador** (elegir un perfil o configurar uno) y **Vídeos, música y manual**.
 - **Inspección 3D:**
   - gira la caja con la cruceta o el stick derecho (la palanca izquierda no la gira: abajo baja a los botones y arriba vuelve a la caja); con el ratón, arrástrala y suéltala para que siga girando un poco;
   - acerca con los gatillos o la rueda (la rueda acerca hacia donde está el cursor); doble clic vuelve a la vista inicial;
-  - Inspeccionar (X / V) pasa por las vistas: portada, reverso, lomo e interior (en un vinilo, el disco); el botón dice en cuál estás;
+  - Inspeccionar (X / V) pasa por las vistas: portada, reverso, lomo e interior (en un vinilo, el disco); también se eligen en los botones de vista;
   - los hombros (LB / RB; Q / E en el teclado) pasan al juego o álbum anterior o siguiente sin cerrar la inspección;
   - el panel de información muestra también tu tiempo jugado, tu última partida y cuántas partidas llevas;
   - Confirmar abre la caja, saca el disco o el cartucho y juega.
@@ -196,8 +196,8 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 ## 6. Música
 
-- **Abrir:** el menú universal (**Música**) o, fuera de las interfaces, el menú rápido (R3 / F5) abre la biblioteca **Música**, con su propio aspecto oscuro. A la izquierda están las secciones Álbumes, Bandas sonoras, Playlists, Favoritos, Buscar y Estadísticas.
-- **Álbumes:** cada álbum se ve como una portada cuadrada con su nombre y artista. Al confirmar se abre con la portada grande y sus canciones; B / Esc vuelve a las portadas.
+- **Abrir:** el menú universal (**Música**) o, fuera de las interfaces, el menú rápido (R3 / F5) abre la biblioteca **Música**. Arriba están las secciones Todo, Álbumes, Bandas sonoras y Playlists, el buscador, el orden y los filtros.
+- **Álbumes:** el seleccionado ocupa la parte de arriba, con el vinilo fuera de la funda y sus canciones; debajo están todas las portadas. Al confirmar se abre con la portada grande y sus canciones; B / Esc vuelve a las portadas.
 - **Reproducir:** la barra de abajo muestra la canción, los controles, el progreso y el volumen. El botón de pantalla completa abre el reproductor grande, con los colores de la portada. La música sigue sonando al volver a los juegos, y cada canción nueva se anuncia unos segundos arriba a la derecha.
 - **Playlists:** «Canciones favoritas» y «Descargadas» se crean y se actualizan solas. Tus playlists pueden llevar una imagen propia; si no, se genera un mosaico con sus portadas.
 - **Sin conexión:** ✓ indica que una canción está en tu equipo y la nube que se escucha en línea. **Quitar descarga** borra el archivo descargado y la canción vuelve a escucharse en línea.
@@ -255,6 +255,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
   - **Sonido, música y vídeo:** el volumen de cada categoría (sonidos de la interfaz, música ambiental, música, música de los juegos y tráilers), la música ambiental de cada interfaz y el juego de sonidos (diseñado, suave o personalizado). Para el personalizado, pon en la carpeta de sonidos archivos `move`, `confirm`, `back`, `error`, `open` o `launch` (.wav, .ogg o .mp3), o en sus subcarpetas `grid`, `shelf` o `xmb` para una sola interfaz. La música ambiental calla cuando suena otra música, un tráiler o un juego. Los sonidos de la interfaz se activan en **Controles**.
 - **Notificaciones:** tarjetas pequeñas arriba a la derecha durante 5 segundos (canción nueva, descarga completada, mando conectado…). No suenan, no se guardan y no aparecen mientras juegas.
   - **El resto** abre su ventana o su pantalla de siempre; al cerrarla vuelves a la misma opción de Ajustes.
+- **Buscar (View / Ctrl+F):** juegos, música y aplicaciones, con filtros (LB / RB o Q / E), tus últimas búsquedas y los juegos que jugaste hace poco. Tiene el aspecto de la interfaz en la que estás.
 - **Opciones del juego (Y / O):** muestran el juego (imagen, plataforma, tienda, estado) y sus acciones: jugar, inspeccionar, ficha, imágenes y modelo 3D, tráilers, banda sonora, favoritos, organizar, ajustes del juego y eliminar de la biblioteca. **Eliminar de la biblioteca** pide confirmación y no desinstala el juego ni toca sus archivos.
 - **Modo consola** (en los ajustes o con el acceso «modo consola»):
   - abre el launcher a pantalla completa y oculta la barra de tareas;
@@ -324,11 +325,11 @@ Para un juego importado desde Steam, abre **Recursos del juego → Buscar arte l
 
 **Menú universal › Usuario y configuración › Recursos gráficos › Región del arte** establece la preferencia global para el arte de Steam. Desde **Recursos del juego → Región del arte de este juego** puedes elegir una excepción o volver a heredar el ajuste global.
 
-En **Recursos del juego → Buscar imágenes en Commons** puedes buscar por título o escribir `File:` seguido del nombre exacto. Abre la ficha para revisar la imagen y su licencia, elige el tipo de recurso y añádela a la cola. La búsqueda inicial admite PNG, JPEG y WebP con licencia CC0. En modo bajo demanda, inicia la descarga desde **Descargas de recursos**.
+Las imágenes de Wikimedia Commons aparecen en el administrador de recursos junto a las de los demás proveedores; elige Commons en **Buscar en** para ver solo las suyas.
 
 En **Fuentes de metadatos** puedes activar Biblioteca local o Wikidata, ordenar las sugerencias y decidir cuándo buscar. Biblioteca local aprovecha fichas de otras ediciones guardadas y funciona sin conexión. Abre **Ficha y metadatos** de un juego para revisar y confirmar sugerencias o editar los campos manualmente.
 
-**Editar campos** abre un formulario desplazable con Guardar y Cancelar en el pie. La ficha admite fecha completa, franquicia, jugadores, modos, idiomas, clasificación de edad, región, formato, discos y datos técnicos, entre otros campos.
+**Editar campos** reparte los campos en cuatro grupos, con Guardar y Cancelar en el pie. La ficha admite fecha completa, franquicia, jugadores, modos, idiomas, clasificación de edad, región, formato, discos y datos técnicos, entre otros campos.
 
 En **Ficha y metadatos → Mis datos del juego** puedes marcar un favorito, darle una valoración de 1 a 5 y elegir su estado. La biblioteca permite filtrar por favoritos o por estado del perfil activo.
 

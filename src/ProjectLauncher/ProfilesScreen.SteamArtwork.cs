@@ -36,23 +36,32 @@ public partial class ProfilesScreen
             return;
         }
 
-        var (dialog, body, save, cancel) = CreatePreferencesDialog("SteamArtwork", T("Arte local de Steam", "Local Steam artwork"), opener);
-        save.Text = T("Copiar imágenes", "Copy images");
+        var (window, ui, column) = CreatePrismBox("SteamArtwork", T("Arte local de Steam", "Local Steam artwork"), opener, 1000, 0, heading: false);
+        RetireActions(window);
+        var dialog = window.Dialog;
+        var cancel = BoxHeading(ui, column, T("Arte local de Steam", "Local Steam artwork"), dialog);
         if (region != ArtworkRegion.Any)
-            body.AddChild(new Label { Text = T($"Región preferida · {ArtworkRegionName(region)}", $"Preferred region · {ArtworkRegionName(region)}") });
+            column.AddChild(ui.Label(T($"Región preferida: {ArtworkRegionName(region)}", $"Preferred region: {ArtworkRegionName(region)}"), 19, 400, ui.Soft, 27));
+        var columns = ui.Row(30);
+        column.AddChild(columns);
+        var well = ui.Panel(ui.PanelDark, 18, 0, null, 18, 18);
+        well.CustomMinimumSize = ui.V(400, 330);
+        columns.AddChild(well);
         var art = new TextureRect
         {
-            CustomMinimumSize = new Vector2(0, 115), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore
         };
-        body.AddChild(art);
+        well.AddChild(art);
+        var body = ui.Column(16);
+        SetWide(body);
+        columns.AddChild(body);
         var choicesByField = new Dictionary<OptionButton, SteamArtworkCandidate[]>();
-        var notice = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        var notice = ui.Label("", 18, 500, ui.Error, 25, wrap: true);
         foreach (var group in choices)
         {
             string kind = ResourceName(group[0].Kind);
-            body.AddChild(new Label { Text = kind });
-            var option = new OptionButton { Name = "SteamArt" + group[0].Kind, AccessibilityName = kind };
+            var option = new PrismStepper(ui, "SteamArt" + group[0].Kind, kind);
+            ui.Style(option, 18, 500);
             option.AddItem(T("Omitir", "Skip"));
             for (int index = 0; index < group.Length; index++)
             {
@@ -61,25 +70,30 @@ public partial class ProfilesScreen
                 option.AddItem($"{label} · {Path.GetFileName(candidate.Path)}");
             }
             option.Select(region == ArtworkRegion.Any || group[0].Region == region || group[0].Region == ArtworkRegion.Any ? 1 : 0);
-            body.AddChild(option);
+            body.AddChild(ui.Field(kind, option));
             choicesByField.Add(option, group);
         }
-        body.AddChild(notice);
+        column.AddChild(notice);
+        var foot = ui.Row(12);
+        column.AddChild(foot);
+        foot.AddChild(PrismUi.Spring());
+        var save = ui.Button("Apply", T("Copiar imágenes", "Copy images"), "check", PrismButton.Main, 58);
+        foot.AddChild(save);
         var fields = choicesByField.Keys.ToArray();
         foreach (var (option, group) in choicesByField)
         {
             option.FocusEntered += () => Preview(option, group);
             option.ItemSelected += _ => Preview(option, group);
         }
-        SetPreferencesFocus(save, cancel, fields);
-        OpenPreferencesDialog(dialog, new Vector2I(650, 555), fields[0]);
+        SetFocusRows(null, [[cancel], .. fields.Select(field => new Control?[] { field }), [save]]);
+        OpenFullScreenWindow(dialog, fields[0]);
 
         void Preview(OptionButton option, SteamArtworkCandidate[] group)
         {
             art.Texture = null;
             notice.Text = "";
             save.Disabled = choicesByField.Keys.All(field => field.Selected == 0);
-            SetPreferencesFocus(save, cancel, fields);
+            SetFocusRows(null, [[cancel], .. fields.Select(field => new Control?[] { field }), [save]]);
             if (option.Selected <= 0)
                 return;
             try

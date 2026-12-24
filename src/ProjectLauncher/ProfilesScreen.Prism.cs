@@ -16,6 +16,8 @@ public partial class ProfilesScreen
 
     private PrismUi NewPrism() => new(GetViewportRect().Size, _display.TextPercent, _display.HighContrast, _display.ReduceMotion);
 
+    /// <summary>The open inspection shows its hints in its own violet, over any interface.</summary>
+    private bool InspectionHintsLook => _inspection is not null && _inspectionPrism is not null;
     private bool PrismHintsLook => _prism is not null && _interfaceBrowser is { } screen && IsInstanceValid(screen) && screen.HasMeta(PrismMeta);
 
     /// <summary>Starts a violet screen in place of the one on show. What it holds goes on the board.</summary>

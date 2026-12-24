@@ -56,134 +56,134 @@ public partial class ProfilesScreen
     /// by name, suggested while typing once per console it came out on. Choosing one searches YouTube at once.
     /// </summary>
     private void ShowSoundtrackGamePicker(LauncherProfile active, bool library, Action returnTo, Action<IReadOnlyList<long>> finished, string typed = "",
-        MusicKind kind = MusicKind.Game)
+        MusicKind kind = MusicKind.Game, GameEntry? last = null)
     {
         StopSoundtrackPreview();
-        var kinds = WorkKinds();
-        var page = BeginUniversalPage("SoundtrackGamePicker", "music",
-            library ? T("Banda sonora de un juego de tu biblioteca", "Soundtrack of a game in your library") : T("Banda sonora externa", "External soundtrack"),
-            library
-                ? T("Elige el juego: se buscarán en YouTube sus bandas sonoras, oficiales y no oficiales, teniendo en cuenta su consola.",
-                    "Choose the game: its soundtracks, official and unofficial, are searched on YouTube taking its console into account.")
-                : T("De un videojuego, una película, una serie, un anime u otra obra: elige qué es, escribe su título y elige una sugerencia.",
-                    "From a video game, a film, a series, an anime or another work: choose what it is, type its title and pick a suggestion."));
-        // External soundtracks: one pill per kind of work, the chosen one in the accent colour.
-        var kindRow = new HBoxContainer { Name = "SoundtrackWorkKinds" };
-        kindRow.AddThemeConstantOverride("separation", page.Px(10));
-        var kindButtons = new List<Button>();
-        if (!library)
+        if (library)
         {
-            page.Main.AddChild(kindRow);
+            // The games of the library by their covers, as for a trailer (look «Vitrina»).
+            ShowGamePicker(active, new GamePicker("SoundtrackGame", T("Elegir juego", "Choose game"), T("Para buscar su banda sonora", "To find its soundtrack"),
+                T("Buscar su música", "Find its music"), "search", game => _database.Music.GameAlbums(game.Id).Count switch
+                {
+                    0 => T("Todavía no tiene banda sonora", "It has no soundtrack yet"),
+                    1 => T("Ya tiene 1 banda sonora", "It already has 1 soundtrack"),
+                    int count => T($"Ya tiene {count} bandas sonoras", $"It already has {count} soundtracks")
+                }, game => ShowSoundtrackSearch(active, game, () => ShowSoundtrackGamePicker(active, true, returnTo, finished, last: game), finished)), last, returnTo);
+            return;
         }
+        var kinds = WorkKinds();
         CancellationTokenSource? running = null;
         int generation = 0;
-        _back = () =>
+        var (ui, board) = BeginPrism("SoundtrackGamePicker", () =>
         {
             running?.Cancel();
             returnTo();
-        };
-        var query = PageField(page, page.Main, "SoundtrackGameQuery",
-            library ? T("Filtrar por nombre o consola", "Filter by name or console") : kinds.First(work => work.Kind == kind).Placeholder, typed);
-        query.AccessibilityName = library ? T("Filtrar juegos", "Filter games") : T("Título de la obra", "Title of the work");
-        var status = PageNote(page.Main, "SoundtrackGameStatus");
-        var list = PageList(page, page.Main, "SoundtrackGames", library ? T("Juegos", "Games") : T("Sugerencias", "Suggestions"));
-        // Before anything is typed (or with nothing found) a message in the middle replaces the empty list.
-        var empty = new VBoxContainer { Name = "SoundtrackGameEmpty", SizeFlagsVertical = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, Visible = false };
-        empty.AddThemeConstantOverride("separation", page.Px(12));
-        page.Main.AddChild(empty);
-        var emptyIcon = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(0, page.Px(80)),
-            Modulate = new Color(1, 1, 1, 0.5f) };
-        empty.AddChild(emptyIcon);
-        var emptyTitle = PageSection(page, empty, "");
-        emptyTitle.HorizontalAlignment = HorizontalAlignment.Center;
-        var emptyText = PageNote(empty, "SoundtrackGameEmptyText");
-        emptyText.HorizontalAlignment = HorizontalAlignment.Center;
-        var shownGames = new List<GameEntry>();
-        var releases = new List<GameRelease>();
-        var card = PageGameCard(page, active);
-        Button choose = PageButton(page, page.Actions, "SoundtrackGameChoose", "search", T("Buscar su banda sonora", "Find its soundtrack"), () => Choose(), primary: true);
-        Button back = PageButton(page, page.Actions, "SoundtrackGameBack", "back", T("Volver", "Back"), () => _back!());
-        if (!library)
-        {
-            var group = new ButtonGroup();
-            foreach (var work in kinds)
-            {
-                var chosen = work.Kind;
-                var pill = PageButton(page, kindRow, "SoundtrackWork" + chosen, work.Icon, work.Name, () =>
-                {
-                    if (kind == chosen)
-                        return;
-                    kind = chosen;
-                    ShowKind();
-                    Suggest();
-                });
-                pill.ToggleMode = true;
-                pill.ButtonGroup = group;
-                pill.ButtonPressed = chosen == kind;
-                pill.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-                if (!_display.HighContrast)
-                {
-                    var on = PageBox(_style.Selection.Darkened(0.1f), 22, 0);
-                    on.ContentMarginLeft = on.ContentMarginRight = page.Px(16);
-                    pill.AddThemeStyleboxOverride("pressed", on);
-                    pill.AddThemeStyleboxOverride("hover_pressed", on);
-                }
-                kindButtons.Add(pill);
-            }
-        }
-        if (library)
-            SetFocusRows(null, [query], [list], [choose, back]);
-        else
-            SetFocusRows(null, kindButtons, [query], [list], [choose, back]);
-        ShowKind();
-        list.ItemSelected += index => ShowGame((int)index);
-        card(0, null, "", "");
+        }, active: active, hintBottom: 26);
+        var page = LayPrismPage(ui, board, T("Otra obra", "Another work"), T("Elige qué es y escribe su título.", "Choose what it is and type its title."), "SoundtrackGame");
+        // The card of the suggestion under the selection.
+        var card = ui.Column(14, "SoundtrackGameCard");
+        page.Side.AddChild(card);
+        var picture = new PrismPicture(ui, null, 270, 300, 14) { SizeFlagsHorizontal = SizeFlags.ShrinkCenter };
+        card.AddChild(picture);
+        var cardTitle = ui.Label("", 27, 700, line: 35, wrap: true, align: HorizontalAlignment.Center, name: "SoundtrackGameTitle");
+        card.AddChild(cardTitle);
+        var cardAbout = ui.Label("", 19, 400, ui.Soft, 28, wrap: true, align: HorizontalAlignment.Center, name: "SoundtrackGameAbout");
+        cardAbout.MaxLinesVisible = 5;
+        cardAbout.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        card.AddChild(cardAbout);
+        page.Side.AddChild(PrismUi.Spring(vertical: true));
+        var choose = WideButton(ui, "SoundtrackGameChoose", T("Buscar su música", "Find its music"), "search", PrismButton.Main, 64);
+        Action pick = () => { }, refresh = () => { };
+        choose.Pressed += () => pick();
+        page.Side.AddChild(choose);
+        var back = WideButton(ui, "SoundtrackGameBack", T("Volver", "Back"), "prism-back");
+        back.Pressed += () => _back!();
+        page.Side.AddChild(back);
 
-        var games = library
-            ? _library.ListAll(active.Id).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
-                .ThenBy(game => game.Platform, StringComparer.CurrentCultureIgnoreCase).ToArray()
-            : [];
-        var wait = new Godot.Timer { Name = "SoundtrackGameWait", OneShot = true, WaitTime = 0.6 };
-        page.Root.AddChild(wait);
-        wait.Timeout += () => Suggest();
-        query.TextChanged += _ =>
+        var kindRow = ui.Row(10, "SoundtrackWorkKinds");
+        page.Main.AddChild(kindRow);
+        var kindButtons = new List<Button>();
+        foreach (var work in kinds)
         {
-            if (library)
-                Filter();
-            else
-                wait.Start();
-        };
+            var chosen = work.Kind;
+            var chip = ui.Chip("SoundtrackWork" + chosen, work.Name, chosen == kind, 52, 19, 22);
+            chip.ToggleMode = true;
+            chip.Pressed += () =>
+            {
+                kind = chosen;
+                refresh();
+            };
+            kindRow.AddChild(chip);
+            kindButtons.Add(chip);
+        }
+        var query = ui.Input("SoundtrackGameQuery", typed, height: 58);
+        query.AccessibilityName = T("Título de la obra", "Title of the work");
+        page.Main.AddChild(query);
+        var status = ui.Label("", 18, 400, ui.Dim, 26, wrap: true, name: "SoundtrackGameStatus");
+        page.Main.AddChild(status);
+        var scroll = ui.Scroll("SoundtrackGamesScroll");
+        var listRoom = ScrollRoom(ui, scroll);
+        page.Main.AddChild(listRoom);
+        var list = ui.Column(10, "SoundtrackGames");
+        var listInset = ui.Inset(list, 8, 6, 14, 6);
+        SetWide(listInset);
+        scroll.AddChild(listInset);
+        // Before anything is typed (or with nothing found) a message in the middle replaces the empty list.
+        var empty = ui.Column(12, "SoundtrackGameEmpty");
+        empty.SizeFlagsVertical = SizeFlags.ExpandFill;
+        empty.Alignment = BoxContainer.AlignmentMode.Center;
+        empty.Visible = false;
+        page.Main.AddChild(empty);
+        var emptyIcon = new TextureRect { StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = ui.V(0, 96), Modulate = ui.Main, MouseFilter = MouseFilterEnum.Ignore };
+        empty.AddChild(emptyIcon);
+        var emptyTitle = ui.Label("", 28, 700, line: 38, align: HorizontalAlignment.Center);
+        empty.AddChild(emptyTitle);
+        var emptyText = ui.Label("", 20, 400, ui.Soft, 30, wrap: true, align: HorizontalAlignment.Center, name: "SoundtrackGameEmptyText");
+        empty.AddChild(emptyText);
+        var releases = new List<GameRelease>();
+        var rows = new List<PrismLine>();
+        int selected = -1, pictureOf = 0;
+        var wait = new Godot.Timer { Name = "SoundtrackGameWait", OneShot = true, WaitTime = 0.6 };
+        list.AddChild(wait, false, InternalMode.Front);
+        wait.Timeout += () => Suggest();
+        query.TextChanged += _ => wait.Start();
         query.TextSubmitted += _ =>
         {
-            if (list.ItemCount > 0 && (library || releases.Count > 0))
-            {
-                list.Select(0);
-                list.GrabFocus();
-            }
-            else if (!library)
+            if (rows.Count > 0)
+                rows[0].GrabFocus();
+            else
                 Choose();
         };
-        list.ItemActivated += _ => Choose();
+        pick = Choose;
+        refresh = () =>
+        {
+            ShowKind();
+            Suggest();
+        };
         list.TreeExiting += () => running?.Cancel();
-        if (library)
-            Filter();
-        else if (typed.Trim().Length >= 2)
+        ShowKind();
+        FillRows();
+        ShowGame(-1);
+        if (typed.Trim().Length >= 2)
             Suggest();
         else
             Waiting();
         query.GrabFocus();
+        RefreshInputHints();
         return;
 
         // The kind changes the field's hint, the message and the icon of the empty list.
         void ShowKind()
         {
-            if (library)
-                return;
             var work = kinds.First(item => item.Kind == kind);
             query.PlaceholderText = work.Placeholder;
-            emptyIcon.Texture = UniversalIcons.Get(work.Icon, page.Px(72));
-            foreach (var pill in kindButtons)
-                pill.SetPressedNoSignal(pill.Name == "SoundtrackWork" + kind);
+            emptyIcon.Texture = UniversalIcons.Get(work.Icon, ui.Pi(84));
+            foreach (var chip in kindButtons)
+            {
+                bool on = chip.Name == "SoundtrackWork" + kind;
+                chip.SetPressedNoSignal(on);
+                ui.MarkChip(chip, on);
+            }
         }
 
         void Waiting(string? title = null)
@@ -192,31 +192,41 @@ public partial class ProfilesScreen
             status.Text = "";
             emptyTitle.Text = title ?? T("¿De qué obra es la banda sonora?", "Which work is the soundtrack from?");
             emptyText.Text = title is null ? work.Empty : T("Puedes buscar con el título tal como lo escribiste.", "You can search with the title as typed.");
-            Empty(true);
+            ShowEmpty(true);
         }
 
-        void Empty(bool shown)
+        void ShowEmpty(bool shown)
         {
             empty.Visible = shown;
-            list.Visible = !shown;
+            listRoom.Visible = !shown;
         }
 
-        void Filter()
+        void FillRows()
         {
-            string text = SoundtrackQueries.Normalize(query.Text);
-            shownGames.Clear();
-            shownGames.AddRange(text.Length == 0 ? games : games.Where(game =>
-                SoundtrackQueries.Normalize(game.Title + " " + game.Platform).Contains(text, StringComparison.Ordinal)));
-            list.Clear();
-            foreach (var game in shownGames)
-                list.AddItem(game.Title + (game.Platform.Trim().Length > 0 ? " · " + game.Platform.Trim() : ""));
-            if (list.ItemCount > 0)
-                list.Select(0);
-            ShowGame(list.ItemCount > 0 ? 0 : -1);
-            status.Text = games.Length == 0 ? T("Tu biblioteca no tiene juegos todavía.", "Your library has no games yet.")
-                : shownGames.Count == 0 ? T("Ningún juego coincide.", "No game matches.")
-                : T($"{shownGames.Count} juego(s).", $"{shownGames.Count} game(s).");
-            choose.Disabled = shownGames.Count == 0;
+            foreach (var row in rows)
+            {
+                list.RemoveChild(row);
+                row.QueueFree();
+            }
+            rows.Clear();
+            for (int index = 0; index < releases.Count; index++)
+            {
+                int own = index;
+                var release = releases[index];
+                var row = new PrismLine(ui, $"SoundtrackGame{index}", kinds.First(item => item.Kind == kind).Icon, release.Title, string.Join(" · ", new[] {
+                    release.Platform.Length > 0 || kind != MusicKind.Game ? release.Platform : T("consola desconocida", "unknown console"), release.Year }.Where(part => part.Length > 0)), 82);
+                row.FocusEntered += () => ShowGame(own);
+                row.Pressed += () =>
+                {
+                    ShowGame(own);
+                    Choose();
+                };
+                list.AddChild(row);
+                rows.Add(row);
+            }
+            IReadOnlyList<Control>[] main = [kindButtons, [query], .. rows.Select(row => new Control[] { row })];
+            SetFocusRows(null, [.. main]);
+            LinkPanel([choose, back], () => choose, main);
         }
 
         async void Suggest()
@@ -225,14 +235,14 @@ public partial class ProfilesScreen
             running?.Cancel();
             int search = ++generation;
             releases.Clear();
-            list.Clear();
+            FillRows();
             ShowGame(-1);
             if (text.Length < 2)
             {
                 Waiting();
                 return;
             }
-            Empty(false);
+            ShowEmpty(false);
             running = new CancellationTokenSource();
             var token = running.Token;
             status.Text = T("Buscando juegos…", "Looking for games…");
@@ -242,13 +252,8 @@ public partial class ProfilesScreen
                 if (!IsInstanceValid(list) || search != generation)
                     return;
                 releases.AddRange(found);
-                foreach (var release in releases)
-                    list.AddItem(string.Join(" · ", new[] { release.Title,
-                        release.Platform.Length > 0 || kind != MusicKind.Game ? release.Platform : T("consola desconocida", "unknown console"), release.Year }
-                        .Where(part => part.Length > 0)));
-                if (list.ItemCount > 0)
-                    list.Select(0);
-                ShowGame(list.ItemCount > 0 ? 0 : -1);
+                FillRows();
+                ShowGame(rows.Count > 0 ? 0 : -1);
                 if (releases.Count == 0)
                     Waiting(T("Sin sugerencias", "No suggestions"));
                 else
@@ -268,42 +273,46 @@ public partial class ProfilesScreen
             }
         }
 
-        // The card shows the game of the library with its cover, or the suggestion with its console and year.
+        // The card shows the suggestion with its picture, console and year.
         void ShowGame(int index)
         {
-            if (library && index >= 0 && index < shownGames.Count)
+            selected = index;
+            card.Visible = index >= 0 && index < releases.Count;
+            for (int at = 0; at < rows.Count; at++)
+                rows[at].Mark(at == index);
+            if (!card.Visible)
+                return;
+            var release = releases[index];
+            cardTitle.Text = release.Title;
+            cardAbout.Text = string.Join("\n", new[] { string.Join(" · ", new[] { release.Platform, release.Year }.Where(part => part.Length > 0)), release.Description }.Where(part => part.Length > 0));
+            ShowPicture(release, ++pictureOf);
+        }
+
+        async void ShowPicture(GameRelease release, int turn)
+        {
+            picture.Visible = false;
+            byte[]? bytes;
+            // The same game on several consoles shares one picture: the finder keeps it for the session.
+            try { bytes = await GameReleases.ImageAsync(release, CancellationToken.None); }
+            catch (Exception error) when (error is HttpRequestException or IOException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException)
             {
-                var game = shownGames[index];
-                int albums = _database.Music.GameAlbums(game.Id).Count;
-                card(game.Id, game.Title, game.Platform.Trim(), albums > 0 ? T($"Ya tiene {albums} banda(s) sonora(s).", $"It already has {albums} soundtrack(s).")
-                    : T("Todavía no tiene banda sonora.", "It has no soundtrack yet."));
+                GD.Print($"Game picture failed: {error.GetType().Name}: {error.Message}");
+                return;
             }
-            else if (!library && index >= 0 && index < releases.Count)
-            {
-                var release = releases[index];
-                // The same game on several consoles shares one picture: the finder keeps it for the session.
-                card(-1 - index, release.Title, string.Join(" · ", new[] { release.Platform, release.Year }.Where(part => part.Length > 0)), release.Description,
-                    () => GameReleases.ImageAsync(release, CancellationToken.None));
-            }
-            else
-                card(0, null, "", "");
+            if (!IsInstanceValid(picture) || turn != pictureOf || VideoThumbnail(bytes, 640) is not { } texture)
+                return;
+            picture.Show(texture);
+            picture.Visible = true;
         }
 
         void Choose()
         {
-            int index = list.GetSelectedItems() is { Length: > 0 } selected ? selected[0] : -1;
             string text = query.Text;
             var chosenKind = kind;
-            Action reopen = () => ShowSoundtrackGamePicker(active, library, returnTo, finished, text, chosenKind);
+            Action reopen = () => ShowSoundtrackGamePicker(active, false, returnTo, finished, text, chosenKind);
             running?.Cancel();
-            if (library)
-            {
-                if (index >= 0 && index < shownGames.Count)
-                    ShowSoundtrackSearch(active, shownGames[index], reopen, finished);
-                return;
-            }
-            if (index >= 0 && index < releases.Count)
-                ShowSoundtrackSearch(active, SoundtrackTarget.ForWork(releases[index].Title, releases[index].Platform, kind), reopen, finished);
+            if (selected >= 0 && selected < releases.Count)
+                ShowSoundtrackSearch(active, SoundtrackTarget.ForWork(releases[selected].Title, releases[selected].Platform, kind), reopen, finished);
             else if (text.Trim().Length >= 2)
                 ShowSoundtrackSearch(active, SoundtrackTarget.ForWork(text.Trim(), "", kind), reopen, finished);
             else

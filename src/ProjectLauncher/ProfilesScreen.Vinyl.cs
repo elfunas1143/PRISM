@@ -189,11 +189,8 @@ public partial class ProfilesScreen
                     Exits: new Dictionary<Node3D, Vector3> { [vinyl.Record] = vinyl.RecordOut });
             },
             _ => string.Join(" · ", new[] { album.Artist, MusicKindName(album.Kind) }.Where(value => value.Length > 0)),
-            T("Objeto físico", "Physical object"),
-            _ => T($"Disco de vinilo de 12 pulgadas\nFunda de {SleeveSize * 100:0} × {SleeveSize * 100:0} mm · disco de {RecordRadius * 200:0} mm",
-                $"12-inch vinyl record\n{SleeveSize * 100:0} × {SleeveSize * 100:0} mm sleeve · {RecordRadius * 200:0} mm record"),
-            T("Ficha del álbum", "Album record"), InfoText,
-            () => T("Sacar vinilo", "Take record out"),
+            _ => Groups(),
+            () => T("Sacar vinilo", "Take record out"), () => T("Guardar vinilo", "Put the record back"),
             onTurntable ? T("Poner en la tornamesa", "Put on the turntable") : T("Reproducir álbum", "Play album"), (_, _, _) =>
             {
                 // On the Shelf the inspection closes and the turntable takes the record and plays it (instrucción del
@@ -209,26 +206,28 @@ public partial class ProfilesScreen
                     _music.Play(tracks);
                 return onTurntable && tracks.Length > 0;
             }, PlayNeedsMedium: false,
-            "VinylColorButton", T("Cambiar color de vinilo", "Change record colour"), (button, _) => ShowVinylColor(album, button),
+            "VinylColorButton", T("Color del vinilo", "Record colour"), "palette", (button, _) => ShowVinylColor(album, button),
             Open: true, SpineYaw: -90, InsideTakesOut: true,
             Neighbour: InspectionNeighbours(siblings, siblings?.ToList().FindIndex(item => item.Id == album.Id) ?? -1,
                 item => VinylInspection(profile, item, siblings, onTurntable)));
 
-        string InfoText()
+        IReadOnlyList<InspectionGroup> Groups()
         {
-            var lines = new List<string>();
-            foreach (var (label, value) in new[]
-            {
-                (T("Artista", "Artist"), album.Artist), (T("Año", "Year"), album.Year), (T("Género", "Genre"), album.Genre),
-                (T("Tipo", "Type"), MusicKindName(album.Kind)), (T("Juego", "Game"), album.GameTitle ?? ""),
-                (T("Canciones", "Songs"), album.TrackCount > 0
-                    ? T($"{album.TrackCount} canción(es) · {MusicTime(album.DurationMs)}", $"{album.TrackCount} song(s) · {MusicTime(album.DurationMs)}") : "")
-            })
-            {
-                if (value.Length > 0)
-                    lines.Add(InspectionLine(profile, label, value));
-            }
-            return string.Join("\n\n", lines);
+            static IReadOnlyList<(string, string)> Filled(params (string Label, string Value)[] rows) => [.. rows.Where(row => row.Value.Length > 0)];
+            return
+            [
+                new("InspectionInfo", T("Álbum", "Album"), Filled((T("Artista", "Artist"), album.Artist),
+                    (T("Canciones", "Songs"), album.TrackCount > 0 ? album.TrackCount.ToString(System.Globalization.CultureInfo.CurrentCulture) : ""),
+                    (T("Duración", "Length"), album.TrackCount > 0 ? MusicTime(album.DurationMs) : ""))),
+                new("InspectionOrigin", T("Origen", "Origin"), Filled((T("Año", "Year"), album.Year), (T("Género", "Genre"), album.Genre),
+                    (T("Tipo", "Type"), MusicKindName(album.Kind)), (T("Juego", "Game"), album.GameTitle ?? ""))),
+                new("InspectionFormat", T("Objeto físico", "Physical object"),
+                [
+                    (T("Formato", "Format"), T("Vinilo de 12 pulgadas", "12-inch record")),
+                    (T("Funda", "Sleeve"), $"{SleeveSize * 100:0} × {SleeveSize * 100:0} mm"),
+                    (T("Disco", "Record"), $"{RecordRadius * 200:0} mm")
+                ])
+            ];
         }
     }
 }

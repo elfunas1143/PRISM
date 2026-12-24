@@ -8,7 +8,7 @@ public partial class ProfilesScreen
     /// The game's 3D box beside its details (R13-05): the physical model of the inspection (R4), turning slowly, still
     /// with reduced motion. Selecting it opens the inspection. When the model cannot be built, the front cover.
     /// </summary>
-    private void BuildDetailsModel(Container stage, LauncherProfile profile, GameEntry game, GameDetails details)
+    private void BuildDetailsModel(Container stage, LauncherProfile profile, GameEntry game, GameDetails details, float wide = 2.9f, float tall = 1.4f)
     {
         var view = new SubViewportContainer
         {
@@ -41,7 +41,7 @@ public partial class ProfilesScreen
         try
         {
             var built = BuildPhysicalModel(turntable, "DetailsBox", profile, game, _database.PhysicalFormats.Assign(game), details);
-            float distance = Math.Max(built.Size.X * 2.9f, built.Size.Y * 1.4f) + built.Size.Z;
+            float distance = Math.Max(built.Size.X * wide, built.Size.Y * tall) + built.Size.Z;
             camera.Position = new Vector3(0, 0, distance);
             turntable.RotationDegrees = new Vector3(0, -20, 0);
             if (!_display.ReduceMotion)

@@ -2,11 +2,11 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// The music library (R8; redesigned 2026-12-18 as the music's twin of the game library): a header with the totals, the
-/// sections with their counts (All, Albums, Soundtracks, Playlists), search, order and filters, the covers in a grid or a
-/// list with the selected entry beside them, and an entry page with the sleeve and its record, its actions («Más…» for the
-/// rest) and its tabs (Songs, Details, Art, Versions). A simple bar plays; the interfaces have the full players. Automatic
-/// playlists: favourite songs and downloaded songs. Every song and album says whether it plays without a connection.
+/// The music library («Escenario», 2026-12-24): the selected entry on a violet stage with its record coming out of the
+/// sleeve and its first songs, the sections with their counts, search, order and filters, and the covers in a grid or a
+/// list; and an entry page with the sleeve on its pennant, its actions («Más» for the rest) and its tabs (Songs, Details,
+/// Art, Versions). A simple player at the foot; the interfaces have the full players. Automatic playlists: favourite songs
+/// and downloaded songs. Every song and album says whether it plays without a connection.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -27,7 +27,6 @@ public partial class ProfilesScreen
         void fragment() {
             vec2 d = abs(UV - 0.5) - (0.5 - radius);
             float dist = length(max(d, 0.0)) - radius;
-            COLOR = texture(TEXTURE, UV) * COLOR;
             COLOR.a *= 1.0 - smoothstep(-0.006, 0.006, dist);
         }
         """;
@@ -58,392 +57,358 @@ public partial class ProfilesScreen
                 leaveMusic();
             };
         }
-        var browser = BeginInterface(profile, "MusicBrowser", null, StyleScope.Music);
-        var style = _style;
+        var (ui, board) = BeginPrism("MusicBrowser", null, active: profile, hintBottom: 50);
+        var browser = _interfaceBrowser!;
         long profileId = profile.Id;
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
-        var dim = new Color(style.TextDim, 1);
+        // With large text the secondary buttons keep only their icon, and their name in the tooltip.
+        bool tight = ui.TextScale > 1.15f;
 
-        // ---- Stage: the glow of the selected cover behind the page ----
-        var stage = new Control { Name = "MusicStage", SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
-        browser.AddChild(stage);
-        var glowGradient = new Gradient { Colors = [new Color(style.Accent, 0.2f), new Color(style.Accent, 0)], Offsets = [0, 1] };
-        var glow = new TextureRect
-        {
-            Name = "MusicGlow", MouseFilter = Control.MouseFilterEnum.Ignore, StretchMode = TextureRect.StretchModeEnum.Scale,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            Texture = new GradientTexture2D { Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1, 0.5f), Gradient = glowGradient }
-        };
-        glow.SetAnchorsPreset(Control.LayoutPreset.TopRight);
-        glow.OffsetLeft = -Px(820);
-        glow.OffsetTop = -Px(380);
-        glow.OffsetRight = Px(260);
-        glow.OffsetBottom = Px(700);
-        stage.AddChild(glow);
-        var pageMargin = new MarginContainer { Name = "MusicMain" };
-        pageMargin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        foreach (var (edge, value) in new[] { ("left", 40), ("right", 40), ("top", 26), ("bottom", 14) })
-            pageMargin.AddThemeConstantOverride($"margin_{edge}", Px(value));
-        stage.AddChild(pageMargin);
-        var page = new VBoxContainer();
-        page.AddThemeConstantOverride("separation", Px(18));
-        pageMargin.AddChild(page);
-
-        // ---- Header: badge, title, summary, preferences and the view ----
-        var header = new HBoxContainer { Name = "MusicHeader" };
-        header.AddThemeConstantOverride("separation", Px(16));
+        // ---- Header: the title, what there is, and the library's own actions ----
+        var page = ui.Column(18, "MusicMain");
+        ui.Pin(board, page, 72, 28, 72, 120);
+        var header = ui.Row(12, "MusicHeader");
         page.AddChild(header);
-        var badge = new PanelContainer { CustomMinimumSize = new Vector2(Px(48), Px(48)), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        badge.AddThemeStyleboxOverride("panel", MusicBox(style.Accent, Px(14)));
-        badge.AddChild(new TextureRect { Texture = UniversalIcons.Get("music", Px(24)), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-            Modulate = new Color(0.08f, 0.02f, 0.04f) });
-        header.AddChild(badge);
-        var headText = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center };
-        headText.AddThemeConstantOverride("separation", 0);
-        header.AddChild(headText);
-        var heading = new Label { Name = "MusicHeading", Text = T("Biblioteca de música", "Music library") };
-        heading.AddThemeFontSizeOverride("font_size", Px(28));
-        heading.AddThemeColorOverride("font_color", style.Text);
-        headText.AddChild(heading);
-        var summary = new Label { Name = "MusicSummary" };
-        summary.AddThemeFontSizeOverride("font_size", Px(14));
-        summary.AddThemeColorOverride("font_color", dim);
-        headText.AddChild(summary);
-        var settings = PillButton("MusicPreferencesButton", "settings", T("Preferencias…", "Preferences…"));
-        settings.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        header.AddChild(settings);
-        var viewSwitch = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        viewSwitch.AddThemeStyleboxOverride("panel", MusicBox(new Color(1, 1, 1, 0.06f), Px(999), new Color(1, 1, 1, 0.08f), 1, Px(4)));
-        header.AddChild(viewSwitch);
-        var viewRow = new HBoxContainer();
-        viewRow.AddThemeConstantOverride("separation", Px(2));
-        viewSwitch.AddChild(viewRow);
-        var viewGroup = new ButtonGroup();
-        var gridView = Segment("MusicViewGrid", "grid", T("Cuadrícula", "Grid"), viewGroup);
-        var listView = Segment("MusicViewList", "queue", T("Lista", "List"), viewGroup);
-        viewRow.AddChild(gridView);
-        viewRow.AddChild(listView);
+        header.AddChild(ui.Label(T("Música", "Music"), 36, 700, line: 46, name: "MusicHeading"));
+        header.AddChild(ui.Gap(0, 8));
+        var summary = ui.Label("", 18, 400, ui.Soft, 26, cut: true, name: "MusicSummary");
+        summary.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        header.AddChild(summary);
+        var import = ui.Button("MusicImport", T("Importar", "Import"), "import", height: 54);
+        var newPlaylist = ui.Button("MusicNewPlaylist", T("Nueva playlist", "New playlist"), "plus", height: 54);
+        var settings = ui.Button("MusicPreferencesButton", tight ? "" : T("Preferencias", "Preferences"), "settings", height: 54);
+        settings.TooltipText = settings.AccessibilityName = T("Preferencias", "Preferences");
+        foreach (var button in new[] { import, newPlaylist, settings })
+            header.AddChild(button);
 
-        // ---- Filters: the sections with their counts, the search, the order and two filters ----
-        var filters = new HBoxContainer { Name = "MusicFilters" };
-        filters.AddThemeConstantOverride("separation", Px(10));
+        // ---- The stage: the selected entry, with its record coming out of the sleeve and its first songs ----
+        var preview = new Control { Name = "MusicPreview", CustomMinimumSize = ui.V(0, 396), MouseFilter = MouseFilterEnum.Ignore };
+        page.AddChild(preview);
+        var stage = ui.Panel(ui.PanelMid, 24, ui.Contrast ? 2 : 0, ui.Edge);
+        stage.ClipChildren = CanvasItem.ClipChildrenMode.AndDraw;
+        ui.Pin(preview, stage, 0, 0, 0, 0);
+        var scenery = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        stage.AddChild(scenery);
+        ui.At(scenery, new PrismFacets(ui, 560, 170).Face(ui.PanelTop, 0, 0, 560, 0, 280, 170), 0, 0, 560, 170);
+        var songsBack = ui.Pin(scenery, new ColorRect { Color = ui.PanelDark, MouseFilter = MouseFilterEnum.Ignore }, null, 0, 0, 0);
+        songsBack.OffsetLeft = -ui.Px(510);
+        var previewArt = MusicSleeve("MusicPreviewCover", ui.Pi(320), ui.Pi(290), ui.Pi(114), ui.Pi(15));
+        ui.At(preview, previewArt.Root, 38, 38);
+        var previewColumn = ui.Column(0);
+        previewColumn.Alignment = BoxContainer.AlignmentMode.Center;
+        ui.Pin(preview, previewColumn, 478, 28, 518, 28);
+        var previewKind = ui.Label("", 20, 700, ui.Soft, 28, cut: true, name: "MusicPreviewKind");
+        previewColumn.AddChild(previewKind);
+        previewColumn.AddChild(ui.Gap(6));
+        var previewTitle = ui.Label("", 38, 700, line: 50, wrap: true, name: "MusicPreviewTitle");
+        previewTitle.MaxLinesVisible = 2;
+        previewTitle.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        previewColumn.AddChild(previewTitle);
+        previewColumn.AddChild(ui.Gap(6));
+        var previewFacts = ui.Label("", 19, 400, ui.Soft, 26, cut: true, name: "MusicPreviewFacts");
+        previewColumn.AddChild(previewFacts);
+        previewColumn.AddChild(ui.Gap(26));
+        var previewActions = ui.Row(10);
+        previewColumn.AddChild(previewActions);
+        var previewPlay = ui.Button("MusicPreviewPlay", T("Reproducir", "Play"), "prism-run", PrismButton.Main, 58);
+        var previewShuffle = ui.Button("MusicPreviewShuffle", "", "shuffle", height: 58);
+        previewShuffle.TooltipText = previewShuffle.AccessibilityName = T("Aleatorio", "Shuffle");
+        var previewFavorite = ui.Button("MusicPreviewFavorite", "", "heart-line", height: 58);
+        var previewOpen = ui.Button("MusicPreviewOpen", tight ? "" : T("Abrir ficha", "Open"), "inspect", height: 58);
+        previewOpen.TooltipText = previewOpen.AccessibilityName = T("Abrir ficha", "Open");
+        foreach (var button in new[] { previewPlay, previewShuffle, previewFavorite, previewOpen })
+            previewActions.AddChild(button);
+        var previewSongs = ui.Column(2, "MusicPreviewSongs");
+        previewSongs.CustomMinimumSize = ui.V(474, 0);
+        ui.Pin(preview, previewSongs, null, 38, 28, null);
+
+        // ---- Filters: the sections with their counts, the search, the order, two filters and the view ----
+        var filters = ui.Row(8, "MusicFilters");
         page.AddChild(filters);
-        var tabGroup = new ButtonGroup();
         var tabs = new Dictionary<MusicTab, Button>();
         foreach (var (key, name) in new[]
         {
             (MusicTab.All, "MusicAll"), (MusicTab.Albums, "MusicAlbums"), (MusicTab.Soundtracks, "MusicSoundtracks"), (MusicTab.Playlists, "MusicPlaylists")
         })
         {
-            var button = Segment(name, "", "", tabGroup, pill: true);
+            var button = ui.Chip(name, "", key == tab, 54, 18, 17);
+            button.ToggleMode = true;
             filters.AddChild(button);
             tabs[key] = button;
         }
-        filters.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.12f), CustomMinimumSize = new Vector2(1, Px(26)), SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        var search = new LineEdit { Name = "MusicSearch", CustomMinimumSize = new Vector2(Px(300), 0), Text = _musicSearch,
-            PlaceholderText = T("Buscar álbum, artista o canción", "Search album, artist or song"), RightIcon = UniversalIcons.Get("search", Px(18)) };
-        search.AddThemeStyleboxOverride("normal", MusicBox(new Color(1, 1, 1, 0.06f), Px(999), new Color(1, 1, 1, 0.1f), 1, Px(8), Px(16)));
-        search.AddThemeStyleboxOverride("focus", MusicFocus(Px(999)));
-        search.AddThemeColorOverride("font_placeholder_color", dim);
+        filters.AddChild(ui.Gap(0, 0));
+        var search = ui.Input("MusicSearch", _musicSearch, T("Buscar álbum, artista o canción", "Search album, artist or song"), 54, strong: false);
+        search.AccessibilityName = T("Buscar álbum, artista o canción", "Search album, artist or song");
+        search.CustomMinimumSize = new Vector2(ui.Px(150), search.CustomMinimumSize.Y);
+        search.ClearButtonEnabled = true;
         filters.AddChild(search);
-        filters.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        var sort = PillButton("MusicSort", "layers", "");
-        filters.AddChild(sort);
-        var onlyFavorites = Segment("MusicFilterFavorites", "heart", T("Favoritos", "Favourites"), null, pill: true);
-        onlyFavorites.SetPressedNoSignal(_musicOnlyFavorites);
-        filters.AddChild(onlyFavorites);
-        var onlyOffline = Segment("MusicFilterOffline", "offline", T("Sin conexión", "Offline"), null, pill: true);
-        onlyOffline.SetPressedNoSignal(_musicOnlyOffline);
-        filters.AddChild(onlyOffline);
-
-        // ---- Body: the cards (grid or list) and the selected entry beside them ----
-        var body = new HBoxContainer { Name = "MusicBody", SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddThemeConstantOverride("separation", Px(28));
-        page.AddChild(body);
-        var gridPage = new VBoxContainer { Name = "MusicGridPage", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        gridPage.AddThemeConstantOverride("separation", Px(8));
-        body.AddChild(gridPage);
-        var listHeader = new HBoxContainer { Name = "MusicListHeader" };
-        listHeader.AddThemeConstantOverride("separation", Px(14));
-        gridPage.AddChild(listHeader);
-        foreach (var (caption, width) in new[] { ("", 56), (T("Título", "Title"), 0), (T("Tipo", "Type"), 200), (T("Año", "Year"), 64), (T("Canciones", "Songs"), 96), (T("Duración", "Length"), 90), ("", 28) })
+        filters.AddChild(ui.Gap(0, 0));
+        Button FilterChip(string name, string text, string icon, bool on, bool small = false)
         {
-            var label = new Label { Text = caption.ToUpperInvariant(), CustomMinimumSize = new Vector2(Px(width), 0), SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill };
-            label.AddThemeFontSizeOverride("font_size", Px(12));
-            label.AddThemeColorOverride("font_color", dim);
+            var chip = ui.Chip(name, small ? "" : text, on, 54, 18, small ? 0 : 17);
+            chip.Icon = UniversalIcons.Get(icon, ui.Pi(24));
+            chip.AddThemeConstantOverride("h_separation", ui.Pi(10));
+            chip.TooltipText = chip.AccessibilityName = text;
+            if (small)
+            {
+                chip.CustomMinimumSize = new Vector2(ui.Px(56), chip.CustomMinimumSize.Y);
+                chip.IconAlignment = HorizontalAlignment.Center;
+            }
+            filters.AddChild(chip);
+            return chip;
+        }
+        var sort = FilterChip("MusicSort", T("Recientes", "Recent"), "layers", false);
+        var onlyFavorites = FilterChip("MusicFilterFavorites", T("Favoritos", "Favourites"), "heart", _musicOnlyFavorites, tight);
+        onlyFavorites.ToggleMode = true;
+        onlyFavorites.SetPressedNoSignal(_musicOnlyFavorites);
+        var onlyOffline = FilterChip("MusicFilterOffline", T("Sin conexión", "Offline"), "offline", _musicOnlyOffline, tight);
+        onlyOffline.ToggleMode = true;
+        onlyOffline.SetPressedNoSignal(_musicOnlyOffline);
+        var gridView = FilterChip("MusicViewGrid", T("Cuadrícula", "Grid"), "grid", !_musicListView, small: true);
+        var listView = FilterChip("MusicViewList", T("Lista", "List"), "queue", _musicListView, small: true);
+
+        // ---- The entries, as covers or as a list ----
+        var gridPage = ui.Column(8, "MusicGridPage");
+        gridPage.SizeFlagsVertical = SizeFlags.ExpandFill;
+        page.AddChild(gridPage);
+        var listHeader = ui.Row(14, "MusicListHeader");
+        var listHeaderInset = ui.Inset(listHeader, 16, 0, 16, 0);
+        gridPage.AddChild(listHeaderInset);
+        foreach (var (caption, width) in new[] { ("", 54), (T("Título", "Title"), 0), (T("Tipo", "Type"), 394), (T("Año", "Year"), 74), (T("Canciones", "Songs"), 104), (T("Duración", "Length"), 96), ("", 56) })
+        {
+            var label = ui.Label(caption, 16, 700, ui.Soft, 24, cut: true);
+            label.CustomMinimumSize = new Vector2(ui.Px(width), label.CustomMinimumSize.Y);
+            label.SizeFlagsHorizontal = width == 0 ? SizeFlags.ExpandFill : SizeFlags.Fill;
             listHeader.AddChild(label);
         }
-        var empty = new Label { Name = "MusicEmpty", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        empty.AddThemeColorOverride("font_color", dim);
-        empty.AddThemeFontSizeOverride("font_size", Px(18));
-        gridPage.AddChild(empty);
-        var gridScroll = new ScrollContainer { Name = "MusicGridScroll", SizeFlagsVertical = SizeFlags.ExpandFill, FollowFocus = true,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        gridPage.AddChild(gridScroll);
-        var gridMargin = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (string edge in new[] { "left", "top", "right", "bottom" })
-            gridMargin.AddThemeConstantOverride($"margin_{edge}", Px(8));
-        gridScroll.AddChild(gridMargin);
-        var grid = new GridContainer { Name = "MusicGrid", Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        grid.AddThemeConstantOverride("h_separation", Px(24));
-        grid.AddThemeConstantOverride("v_separation", Px(24));
-        gridMargin.AddChild(grid);
-        int coverSide = Px(180);
+        var emptySection = ui.Label("", 20, 400, ui.Soft, 28, wrap: true, name: "MusicEmptySection");
+        gridPage.AddChild(emptySection);
+        var gridScroll = ui.Scroll("MusicGridScroll", bar: false);
+        gridPage.AddChild(ScrollRoom(ui, gridScroll));
+        var grid = PrismGrid(ui, "MusicGrid", 7, 16);
+        var gridInset = ui.Inset(grid, 6, 6, 6, 6);
+        SetWide(gridInset);
+        gridScroll.AddChild(gridInset);
         // Handlers made before the local functions they reach call them through these.
         Action rewire = () => { }, reopenAll = () => { }, rebuild = () => { };
         // The covers fill the width: as many columns as fit at the least size, then each grows to share what is left.
-        int shownSide = coverSide;
-        int GridColumns() => Math.Max(1, (int)((gridScroll.Size.X - Px(16) + Px(24)) / (coverSide + Px(24))));
-        int CardSide()
+        float coverSide = 200, shownSide = coverSide;
+        int GridColumns() => Math.Max(1, (int)((gridScroll.Size.X / ui.K - 12 + 16) / (coverSide + 16)));
+        float CardSide()
         {
-            float width = gridScroll.Size.X - Px(16);
+            float width = gridScroll.Size.X / ui.K - 12;
             int columns = GridColumns();
-            return width <= 0 ? coverSide : Math.Max(coverSide, (int)((width - Px(24) * (columns - 1)) / columns));
+            return width <= 0 ? coverSide : Math.Max(coverSide, (width - 16 * (columns - 1)) / columns);
         }
         gridScroll.Resized += () =>
         {
-            if (!_musicListView && (GridColumns() != grid.Columns || Math.Abs(CardSide() - shownSide) > 3))
+            if (!_musicListView && (GridColumns() != grid.Columns || Math.Abs(CardSide() - shownSide) > 1))
                 rebuild();
         };
 
-        var preview = new PanelContainer { Name = "MusicPreview", CustomMinimumSize = new Vector2(Px(380), 0) };
-        preview.AddThemeStyleboxOverride("panel", MusicBox(new Color(0.094f, 0.094f, 0.106f, 0.86f), Px(20), new Color(1, 1, 1, 0.08f), 1, Px(22)));
-        body.AddChild(preview);
-        var previewColumn = new VBoxContainer();
-        previewColumn.AddThemeConstantOverride("separation", Px(14));
-        preview.AddChild(previewColumn);
-        var previewArt = MusicSleeve("MusicPreviewCover", Px(250), Px(230), Px(76), Px(10));
-        previewColumn.AddChild(previewArt.Root);
-        var previewKind = new Label { Name = "MusicPreviewKind", Uppercase = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true };
-        previewKind.AddThemeFontSizeOverride("font_size", Px(12));
-        previewKind.AddThemeColorOverride("font_color", style.Accent.Lightened(0.15f));
-        previewColumn.AddChild(previewKind);
-        var previewTitle = new Label { Name = "MusicPreviewTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-        previewTitle.AddThemeFontSizeOverride("font_size", Px(24));
-        previewTitle.AddThemeColorOverride("font_color", style.Text);
-        previewColumn.AddChild(previewTitle);
-        var previewFacts = new Label { Name = "MusicPreviewFacts", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        previewFacts.AddThemeFontSizeOverride("font_size", Px(14));
-        previewFacts.AddThemeColorOverride("font_color", dim);
-        previewColumn.AddChild(previewFacts);
-        var previewActions = new HBoxContainer();
-        previewActions.AddThemeConstantOverride("separation", Px(8));
-        previewColumn.AddChild(previewActions);
-        var previewPlay = PillButton("MusicPreviewPlay", "play", T("Reproducir", "Play"), primary: true);
-        var previewShuffle = PillButton("MusicPreviewShuffle", "shuffle", "");
-        previewShuffle.TooltipText = previewShuffle.AccessibilityName = T("Aleatorio", "Shuffle");
-        var previewFavorite = PillButton("MusicPreviewFavorite", "heart", "");
-        var previewOpen = PillButton("MusicPreviewOpen", "", T("Abrir ficha", "Open"));
-        foreach (var button in new[] { previewPlay, previewShuffle, previewFavorite, previewOpen })
-            previewActions.AddChild(button);
-        var previewSongsTitle = new Label { Text = T("CANCIONES", "SONGS") };
-        previewSongsTitle.AddThemeFontSizeOverride("font_size", Px(12));
-        previewSongsTitle.AddThemeColorOverride("font_color", dim);
-        previewColumn.AddChild(previewSongsTitle);
-        var previewSongs = new VBoxContainer { Name = "MusicPreviewSongs" };
-        previewSongs.AddThemeConstantOverride("separation", Px(2));
-        previewColumn.AddChild(previewSongs);
+        // ---- Nothing yet: the two ways to bring music ----
+        var emptyPage = ui.Column(0, "MusicEmptyPage");
+        emptyPage.SizeFlagsVertical = SizeFlags.ExpandFill;
+        emptyPage.Alignment = BoxContainer.AlignmentMode.Center;
+        page.AddChild(emptyPage);
+        var emptyMark = ui.Badged("music", 150);
+        emptyMark.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        emptyPage.AddChild(emptyMark);
+        emptyPage.AddChild(ui.Gap(26));
+        emptyPage.AddChild(ui.Label(T("Aún no tienes música", "You have no music yet"), 34, 700, line: 46, align: HorizontalAlignment.Center));
+        emptyPage.AddChild(ui.Gap(10));
+        emptyPage.AddChild(ui.Label(T("Añade una carpeta de tu equipo o busca en YouTube.", "Add a folder from your computer or search YouTube."), 20, 400, ui.Soft, 28,
+            align: HorizontalAlignment.Center, name: "MusicEmpty"));
+        emptyPage.AddChild(ui.Gap(28));
+        var emptyActions = ui.Row(16);
+        emptyActions.Alignment = BoxContainer.AlignmentMode.Center;
+        emptyPage.AddChild(emptyActions);
+        var emptyFolder = ui.Button("MusicEmptyFolder", T("Elegir una carpeta", "Choose a folder"), "folder", PrismButton.Main);
+        var emptyYouTube = ui.Button("MusicEmptyYouTube", T("Buscar en YouTube", "Search YouTube"), "globe");
+        emptyActions.AddChild(emptyFolder);
+        emptyActions.AddChild(emptyYouTube);
 
-        // ---- The open entry: the sleeve on the left, its data, actions and tabs on the right ----
-        var detail = new Control { Name = "MusicDetail", SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
-        page.AddChild(detail);
-        var detailRow = new HBoxContainer();
-        detailRow.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        detailRow.AddThemeConstantOverride("separation", Px(24));
-        detail.AddChild(detailRow);
-        var artColumn = new VBoxContainer { CustomMinimumSize = new Vector2(Px(500), 0), Alignment = BoxContainer.AlignmentMode.Center };
-        artColumn.AddThemeConstantOverride("separation", Px(22));
-        detailRow.AddChild(artColumn);
-        var sleeve = MusicSleeve("MusicCover", Px(360), Px(320), Px(150), Px(20));
-        var sleeveCentre = new CenterContainer();
-        sleeveCentre.AddChild(sleeve.Root);
-        artColumn.AddChild(sleeveCentre);
-        var inspect = PillButton("MusicInspect", "disc", T("Inspeccionar vinilo", "Inspect record"));
-        inspect.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
-        artColumn.AddChild(inspect);
-        var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        info.AddThemeConstantOverride("separation", Px(6));
-        detailRow.AddChild(info);
-        var breadcrumb = new Label { Name = "MusicBreadcrumb" };
-        breadcrumb.AddThemeFontSizeOverride("font_size", Px(14));
-        breadcrumb.AddThemeColorOverride("font_color", dim);
-        info.AddChild(breadcrumb);
-        info.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(8)) });
-        var kindLabel = new Label { Name = "MusicKind", Uppercase = true };
-        kindLabel.AddThemeColorOverride("font_color", style.Accent.Lightened(0.15f));
-        kindLabel.AddThemeFontSizeOverride("font_size", Px(13));
+        // ---- The open entry: the sleeve on its pennant, its data, actions and tabs on the right ----
+        var detail = ui.Pin(board, new Control { Name = "MusicDetail", Visible = false, MouseFilter = MouseFilterEnum.Ignore }, 0, 0, 0, 0);
+        ui.At(detail, new PrismFacets(ui, 560, 884).Face(ui.PanelMid, 0, 0, 560, 0, 560, 720, 280, 880, 0, 720).Face(ui.PanelTop, 0, 0, 560, 0, 280, 156)
+            .Edge(ui.EdgeLow, 3, 0, 720, 280, 880, 560, 720), 0, 0, 560, 884);
+        var sleeve = MusicSleeve("MusicCover", ui.Pi(370), ui.Pi(330), ui.Pi(118), ui.Pi(20));
+        ui.At(detail, sleeve.Root, 56, 132);
+        var sleeveActions = ui.Column(12);
+        ui.At(detail, sleeveActions, 56, 528, 370);
+        var inspect = WideButton(ui, "MusicInspect", T("Inspeccionar vinilo", "Inspect record"), "inspect");
+        var goToGame = WideButton(ui, "MusicGoToGame", T("Ir al juego", "Go to the game"), "controller");
+        sleeveActions.AddChild(inspect);
+        sleeveActions.AddChild(goToGame);
+        var info = ui.Column(0);
+        ui.Pin(detail, info, 616, 44, 72, 124);
+        var kindLabel = ui.Label("", 20, 700, ui.Soft, 28, cut: true, name: "MusicKind");
         info.AddChild(kindLabel);
-        var title = new Label { Name = "MusicTitle", AutowrapMode = TextServer.AutowrapMode.WordSmart, MaxLinesVisible = 2, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
-        title.AddThemeFontSizeOverride("font_size", Px(44));
-        title.AddThemeColorOverride("font_color", style.Text);
+        var title = ui.Label("", 42, 700, line: 56, cut: true, name: "MusicTitle");
         info.AddChild(title);
-        var facts = new Label { Name = "MusicFacts", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        facts.AddThemeColorOverride("font_color", style.Text.Darkened(0.2f));
-        facts.AddThemeFontSizeOverride("font_size", Px(16));
-        info.AddChild(facts);
-        var offline = new Label { Name = "MusicOffline", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        offline.AddThemeColorOverride("font_color", dim);
-        offline.AddThemeFontSizeOverride("font_size", Px(14));
-        info.AddChild(offline);
-        info.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(14)) });
-        var actions = new HBoxContainer { Name = "MusicActions" };
-        actions.AddThemeConstantOverride("separation", Px(10));
+        var factLine = ui.Row(6);
+        info.AddChild(factLine);
+        var facts = ui.Label("", 19, 400, ui.Soft, 27, name: "MusicFacts");
+        var offline = ui.Label("", 19, 400, ui.Soft, 27, cut: true, name: "MusicOffline");
+        factLine.AddChild(facts);
+        factLine.AddChild(offline);
+        info.AddChild(ui.Gap(20));
+        var actions = ui.Row(12, "MusicActions");
         info.AddChild(actions);
-        info.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(18)) });
-        var detailTabs = new HBoxContainer { Name = "MusicDetailTabs" };
-        detailTabs.AddThemeConstantOverride("separation", Px(28));
+        info.AddChild(ui.Gap(20));
+        var detailTabs = ui.Row(10, "MusicDetailTabs");
         info.AddChild(detailTabs);
-        info.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.1f), CustomMinimumSize = new Vector2(0, 1) });
-        var detailGroup = new ButtonGroup();
-        var songsTab = UnderlineTab("MusicTabSongs", T("Canciones", "Songs"));
-        var infoTab = UnderlineTab("MusicTabInfo", T("Información", "Details"));
-        var artTab = UnderlineTab("MusicTabArt", T("Arte", "Art"));
-        var versionsTab = UnderlineTab("MusicTabVersions", T("Versiones", "Versions"));
+        info.AddChild(ui.Gap(20));
+        Button DetailTab(string name, string text)
+        {
+            var chip = ui.Chip(name, text, false, 50, 18, 18);
+            chip.ToggleMode = true;
+            detailTabs.AddChild(chip);
+            return chip;
+        }
+        var songsTab = DetailTab("MusicTabSongs", T("Canciones", "Songs"));
+        var infoTab = DetailTab("MusicTabInfo", T("Información", "Details"));
+        var artTab = DetailTab("MusicTabArt", T("Arte", "Art"));
+        var versionsTab = DetailTab("MusicTabVersions", T("Versiones", "Versions"));
 
+        // Number, title, artist (when the songs do not share one), favourite, where it plays from and length.
         var tracks = new Tree
         {
-            Name = "MusicTracks", Columns = 6, HideRoot = true, ColumnTitlesVisible = true, SelectMode = Tree.SelectModeEnum.Row, HideFolding = true,
+            Name = "MusicTracks", Columns = 6, HideRoot = true, ColumnTitlesVisible = false, SelectMode = Tree.SelectModeEnum.Row, HideFolding = true,
             SizeFlagsVertical = SizeFlags.ExpandFill, ScrollHorizontalEnabled = false, AccessibilityName = T("Canciones", "Songs")
         };
-        foreach (var (column, caption, width, ratio) in new[]
+        foreach (var (column, width, ratio) in new[] { (0, 52, 0), (1, 0, 3), (2, 0, 2), (3, 40, 0), (4, 40, 0), (5, 96, 0) })
         {
-            (0, "#", 52, 0), (1, T("Título", "Title"), 0, 3), (2, T("Artista", "Artist"), 0, 2), (3, T("Duración", "Length"), 96, 0), (4, "", 44, 0), (5, "", 44, 0)
-        })
-        {
-            tracks.SetColumnTitle(column, caption.ToUpperInvariant());
-            tracks.SetColumnTitleAlignment(column, HorizontalAlignment.Left);
             tracks.SetColumnExpand(column, ratio > 0);
             if (ratio > 0)
                 tracks.SetColumnExpandRatio(column, ratio);
             else
-                tracks.SetColumnCustomMinimumWidth(column, Px(width));
+                tracks.SetColumnCustomMinimumWidth(column, (int)(ui.Px(width) * ui.TextScale));
             tracks.SetColumnClipContent(column, true);
         }
-        foreach (string box in new[] { "panel", "focus", "cursor", "cursor_unfocused", "title_button_normal", "title_button_pressed", "title_button_hover", "button_pressed", "custom_button", "custom_button_hover", "custom_button_pressed" })
-            tracks.AddThemeStyleboxOverride(box, new StyleBoxEmpty { ContentMarginLeft = Px(4), ContentMarginTop = Px(6), ContentMarginBottom = Px(6) });
-        tracks.AddThemeStyleboxOverride("selected", MusicBox(new Color(1, 1, 1, 0.08f), Px(10)));
-        tracks.AddThemeStyleboxOverride("selected_focus", MusicBox(new Color(1, 1, 1, 0.12f), Px(10), new Color(1, 1, 1, 0.9f), 2));
-        tracks.AddThemeColorOverride("font_color", style.Text);
-        tracks.AddThemeColorOverride("font_selected_color", style.Text);
-        tracks.AddThemeColorOverride("title_button_color", dim);
+        foreach (string box in new[] { "panel", "focus", "cursor", "cursor_unfocused", "button_pressed", "button_hover", "hovered", "hovered_dimmed", "hovered_selected", "hovered_selected_focus" })
+            tracks.AddThemeStyleboxOverride(box, new StyleBoxEmpty());
+        tracks.AddThemeStyleboxOverride("hovered", ui.Box(new Color(1, 1, 1, 0.04f), 12));
+        tracks.AddThemeStyleboxOverride("selected", ui.Box(ui.Picked, 12));
+        tracks.AddThemeStyleboxOverride("selected_focus", ui.Box(ui.Picked, 12, 3, ui.FocusRing));
+        tracks.AddThemeStyleboxOverride("hovered_selected", ui.Box(ui.Picked, 12));
+        tracks.AddThemeStyleboxOverride("hovered_selected_focus", ui.Box(ui.Picked, 12, 3, ui.FocusRing));
+        foreach (string color in new[] { "font_color", "font_selected_color", "font_hovered_color", "font_hovered_selected_color" })
+            tracks.AddThemeColorOverride(color, ui.Text);
         tracks.AddThemeColorOverride("guide_color", Colors.Transparent);
-        tracks.AddThemeConstantOverride("draw_guides", 0);
-        tracks.AddThemeConstantOverride("draw_relationship_lines", 0);
-        tracks.AddThemeConstantOverride("v_separation", Px(14));
-        tracks.AddThemeConstantOverride("h_separation", Px(12));
-        tracks.AddThemeConstantOverride("item_margin", 0);
-        tracks.AddThemeConstantOverride("inner_item_margin_left", Px(12));
-        tracks.AddThemeConstantOverride("button_margin", 0);
-        tracks.AddThemeFontSizeOverride("font_size", Px(16));
-        tracks.AddThemeFontSizeOverride("title_button_font_size", Px(12));
+        foreach (var (constant, value) in new[] { ("draw_guides", 0), ("draw_relationship_lines", 0), ("v_separation", ui.Pi(25)), ("h_separation", ui.Pi(8)), ("item_margin", 0),
+            ("inner_item_margin_left", ui.Pi(8)), ("inner_item_margin_right", ui.Pi(8)), ("button_margin", 0) })
+            tracks.AddThemeConstantOverride(constant, value);
+        ui.Style(tracks, 19);
+        ui.StyleBar(tracks.FindChildren("*", "VScrollBar", owned: false).OfType<ScrollBar>().FirstOrDefault() ?? new VScrollBar());
         info.AddChild(tracks);
 
-        var infoPage = new ScrollContainer { Name = "MusicInfo", SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false, FollowFocus = true,
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        info.AddChild(infoPage);
-        var infoColumn = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        infoColumn.AddThemeConstantOverride("separation", Px(16));
-        infoPage.AddChild(infoColumn);
-        infoColumn.AddChild(new Control { CustomMinimumSize = new Vector2(0, Px(4)) });
-        var infoGrid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        infoGrid.AddThemeConstantOverride("h_separation", Px(28));
-        infoGrid.AddThemeConstantOverride("v_separation", Px(14));
+        var infoPage = ui.Scroll("MusicInfo", bar: false);
+        infoPage.Visible = false;
+        var infoRoom = ScrollRoom(ui, infoPage);
+        info.AddChild(infoRoom);
+        var infoColumn = ui.Column(20);
+        var infoInset = ui.Inset(infoColumn, 6, 0, 6, 8);
+        SetWide(infoInset);
+        infoPage.AddChild(infoInset);
+        var infoGrid = PrismGrid(ui, "MusicInfoFields", 2, 18);
         infoColumn.AddChild(infoGrid);
+        LineEdit InfoField(string name, string caption)
+        {
+            var field = ui.Input(name, "", T("Sin rellenar", "Empty"));
+            var box = ui.Field(caption, field);
+            SetWide(box);
+            infoGrid.AddChild(box);
+            return field;
+        }
         var infoTitle = InfoField("MusicInfoTitle", T("Título", "Title"));
         var infoArtist = InfoField("MusicInfoArtist", T("Artista", "Artist"));
         var infoYear = InfoField("MusicInfoYear", T("Año", "Year"));
         var infoGenre = InfoField("MusicInfoGenre", T("Género", "Genre"));
-        var infoGame = InfoField("MusicInfoGame", T("Juego (bandas sonoras)", "Game (soundtracks)"));
+        var infoGame = InfoField("MusicInfoGame", T("Juego", "Game"));
         var infoPlatform = InfoField("MusicInfoPlatform", T("Consola", "Console"));
-        var kindBox = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        kindBox.AddThemeConstantOverride("separation", Px(6));
-        kindBox.AddChild(FieldCaption(T("Clasificación", "Classification")));
-        var infoKind = new OptionButton { Name = "MusicInfoKind", FitToLongestItem = false };
+        var infoKind = new PrismChoice(ui, "MusicInfoKind", T("Clasificación", "Classification"));
         foreach (var kind in Enum.GetValues<MusicKind>())
-            infoKind.AddItem(MusicKindName(kind), (int)kind);
-        infoKind.AddThemeStyleboxOverride("normal", MusicBox(new Color(1, 1, 1, 0.06f), Px(12), new Color(1, 1, 1, 0.12f), 1, Px(10), Px(14)));
-        infoKind.AddThemeStyleboxOverride("focus", MusicFocus(Px(12)));
-        kindBox.AddChild(infoKind);
-        infoGrid.AddChild(kindBox);
-        var infoRow = new HBoxContainer();
-        infoRow.AddThemeConstantOverride("separation", Px(14));
+            infoKind.AddItem(MusicKindName(kind));
+        infoColumn.AddChild(infoKind);
+        var infoRow = ui.Row(18);
         infoColumn.AddChild(infoRow);
-        var infoSave = PillButton("MusicInfoSave", "check", T("Guardar cambios", "Save changes"), primary: true);
+        var infoSave = ui.Button("MusicInfoSave", T("Guardar cambios", "Save changes"), "check", PrismButton.Main, 58);
         infoRow.AddChild(infoSave);
-        var infoStatus = new Label { Name = "MusicInfoStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            VerticalAlignment = VerticalAlignment.Center };
-        infoStatus.AddThemeColorOverride("font_color", dim);
+        var infoStatus = ui.Label("", 18, 400, ui.Soft, 26, wrap: true, name: "MusicInfoStatus");
         infoRow.AddChild(infoStatus);
 
-        var artPage = new HBoxContainer { Name = "MusicArtPage", Visible = false, SizeFlagsVertical = SizeFlags.ExpandFill };
-        artPage.AddThemeConstantOverride("separation", Px(24));
+        var artPage = ui.Row(20, "MusicArtPage");
+        artPage.Visible = false;
         info.AddChild(artPage);
-        var versions = new VBoxContainer { Name = "MusicVersions", Visible = false, SizeFlagsVertical = SizeFlags.ExpandFill };
-        versions.AddThemeConstantOverride("separation", Px(10));
+        var versions = ui.Column(12, "MusicVersions");
+        versions.Visible = false;
         info.AddChild(versions);
 
-        // «Más…»: the rest of the actions, in a floating list under its button.
-        var more = new PanelContainer { Name = "MusicMorePanel", Visible = false, ZIndex = 5 };
-        more.AddThemeStyleboxOverride("panel", MusicBox(new Color("#1f1f25"), Px(16), new Color(1, 1, 1, 0.12f), 1, Px(8)));
-        detail.AddChild(more);
-        var moreColumn = new VBoxContainer();
-        moreColumn.AddThemeConstantOverride("separation", Px(2));
+        // ---- The foot: back, and what plays ----
+        var back = ui.Back_("MusicBack", T("Volver", "Back"));
+        ui.Pin(board, back, 72, null, null, 34);
+        var bar = BuildLibraryBar(ui, tight ? 600 : 708);
+        ui.Pin(board, bar, 334, null, null, 26);
+        // What a download or a song that cannot play has to say, over the foot.
+        var statusBox = ui.Panel(ui.CardOn, 14, 2, ui.Edge, 20, 10);
+        statusBox.CustomMinimumSize = ui.V(760, 0);
+        statusBox.Visible = false;
+        ui.Pin(board, statusBox, 334, null, null, 112);
+        var status = ui.Label("", 18, 400, ui.Text, 26, wrap: true, name: "MusicStatus");
+        statusBox.AddChild(status);
+        var statusClock = new Godot.Timer { WaitTime = 0.2, Autostart = true };
+        statusClock.Timeout += () => statusBox.Visible = status.Text.Length > 0;
+        board.AddChild(statusClock);
+
+        // «Más»: the rest of the actions, over the page under its button.
+        var moreShade = ui.Pin(board, new ColorRect { Name = "MusicMoreShade", Color = new Color(13 / 255f, 9 / 255f, 26 / 255f, 0.55f), Visible = false }, 0, 0, 0, 0);
+        var more = ui.Panel(ui.Window, 22, 2, ui.Stroke, 12, 12);
+        more.Name = "MusicMorePanel";
+        more.Visible = false;
+        more.MouseFilter = MouseFilterEnum.Stop;
+        more.CustomMinimumSize = ui.V(430, 0);
+        board.AddChild(more);
+        var moreColumn = ui.Column(2);
         more.AddChild(moreColumn);
-
-        var status = new Label { Name = "MusicStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        status.AddThemeColorOverride("font_color", dim);
-        page.AddChild(status);
-
-        // ---- The bar: what plays, and the library's own actions ----
-        var bar = BuildMusicBar(browser, profile, library: true);
-        var barRow = (HBoxContainer)bar.FindChild("MusicBarRow", owned: false)!;
-        barRow.AddChild(new ColorRect { Color = new Color(1, 1, 1, 0.1f), CustomMinimumSize = new Vector2(1, Px(36)), SizeFlagsVertical = SizeFlags.ShrinkCenter });
-        var import = PillButton("MusicImport", "import", T("Importar música", "Import music"));
-        var newPlaylist = PillButton("MusicNewPlaylist", "plus", T("Nueva playlist", "New playlist"));
-        var back = PillButton("MusicBack", "back", T("Volver", "Back"));
-        foreach (var button in new[] { import, newPlaylist, back })
-        {
-            button.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            barRow.AddChild(button);
-        }
 
         // ---- State ----
         var entries = new List<MusicEntry>();
-        var cards = new List<Button>();
+        var cards = new List<PrismCard>();
         MusicEntry? open = null, previewed = null;
         int previewedIndex = -1;
+        bool nothing = false;
         IReadOnlyList<MusicTrack> shown = [];
         var favoriteAlbums = _database.Music.FavoriteAlbums(profileId);
         var favoriteTracks = _database.Music.FavoriteTracks(profileId);
         IReadOnlyDictionary<long, int> streaming = new Dictionary<long, int>();
         var musicContext = new InterfaceContext(profile, LauncherInterface.Grid, browser, () => null, () => false, null, () => () => reopenAll());
 
-        Button play = null!, shuffle = null!, favorite = null!, moreButton = null!, goToGame = null!;
-        Button enqueue = null!, toPlaylist = null!, rename = null!, edit = null!, playlistImage = null!, vinylColor = null!, download = null!,
+        Button play = null!, shuffle = null!, favorite = null!, moreButton = null!;
+        Button enqueue = null!, toPlaylist = null!, vinylColor = null!, download = null!,
             favoriteSong = null!, editTrack = null!, downloadTrack = null!, removeDownload = null!, moveUp = null!, moveDown = null!, removeSong = null!, remove = null!;
         Label songHeading = null!;
         Control songLine = null!, removeLine = null!;
         Button Action(string name, string icon, string text, Action pressed, bool primary = false)
         {
-            var button = PillButton(name, icon, text, primary);
+            var button = ui.Button(name, text, icon, primary ? PrismButton.Main : PrismButton.Plain);
             button.Pressed += pressed;
             actions.AddChild(button);
             return button;
         }
-        Button MoreItem(string name, string text, Action pressed, bool danger = false)
+        Button MoreItem(string name, string icon, string text, Action pressed, bool danger = false)
         {
-            var button = new Button { Name = name, Text = text, Alignment = HorizontalAlignment.Left, CustomMinimumSize = new Vector2(Px(300), 0) };
-            foreach (string state in new[] { "normal", "disabled" })
-                button.AddThemeStyleboxOverride(state, new StyleBoxEmpty { ContentMarginLeft = Px(14), ContentMarginRight = Px(14), ContentMarginTop = Px(9), ContentMarginBottom = Px(9) });
-            button.AddThemeStyleboxOverride("hover", MusicBox(new Color(1, 1, 1, 0.08f), Px(10), padding: Px(9), left: Px(14)));
-            button.AddThemeStyleboxOverride("pressed", MusicBox(new Color(1, 1, 1, 0.14f), Px(10), padding: Px(9), left: Px(14)));
-            button.AddThemeStyleboxOverride("focus", MusicBox(new Color(1, 1, 1, 0.12f), Px(10), new Color(1, 1, 1, 0.9f), 2, Px(9), Px(14)));
-            button.AddThemeColorOverride("font_color", danger ? new Color("#ff8a8a") : style.Text);
-            button.AddThemeColorOverride("font_hover_color", danger ? new Color("#ffa3a3") : style.Text);
-            button.AddThemeColorOverride("font_focus_color", danger ? new Color("#ffa3a3") : style.Text);
+            var button = ui.Button(name, text, icon, PrismButton.Ghost, 52, 19, 24, padLeft: 18, padRight: 18, radius: 12);
+            button.Alignment = HorizontalAlignment.Left;
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.AddThemeConstantOverride("h_separation", ui.Pi(16));
+            var ink = danger ? ui.DangerInk : ui.Text;
+            foreach (string state in new[] { "font_color", "font_hover_color", "icon_normal_color", "icon_hover_color" })
+                button.AddThemeColorOverride(state, ink);
+            // The line under the selection fills with lavender, instead of a ring.
+            button.AddThemeStyleboxOverride("focus", ui.Box(ui.Main, 12, 0, null, 18, 0));
+            foreach (string state in new[] { "font_focus_color", "icon_focus_color" })
+                button.AddThemeColorOverride(state, ui.Ink);
+            button.ShowBehindParent = false;
             button.Pressed += () =>
             {
                 CloseMore(focusButton: false);
@@ -462,68 +427,46 @@ public partial class ProfilesScreen
         }
         Control MoreLine()
         {
-            var line = new ColorRect { Color = new Color(1, 1, 1, 0.1f), CustomMinimumSize = new Vector2(0, 1) };
+            var line = ui.Inset(new ColorRect { Color = ui.EdgeLow, CustomMinimumSize = new Vector2(0, Math.Max(1, ui.Px(2))) }, 18, 8, 18, 8);
             moreColumn.AddChild(line);
             return line;
         }
 
-        play = Action("MusicPlay", "play", T("Reproducir", "Play"), () => PlayShown(Math.Max(0, SelectedTrack()), shuffle: false), primary: true);
+        play = Action("MusicPlay", "prism-run", T("Reproducir", "Play"), () => PlayShown(Math.Max(0, SelectedTrack()), shuffle: false), primary: true);
         shuffle = Action("MusicPlayShuffled", "shuffle", T("Aleatorio", "Shuffle"), () => PlayShown(0, shuffle: true));
-        favorite = Action("MusicFavorite", "heart", "", ToggleFavorite);
-        moreButton = Action("MusicMore", "options", T("Más…", "More…"), () =>
+        favorite = Action("MusicFavorite", "heart-line", "", ToggleFavorite);
+        moreButton = Action("MusicMore", "options", T("Más", "More"), () =>
         {
             if (more.Visible)
                 CloseMore();
             else
                 OpenMore();
         });
-        goToGame = Action("MusicGoToGame", "controller", T("Ir al juego", "Go to the game"), GoToGame);
+        goToGame.Pressed += GoToGame;
 
-        enqueue = MoreItem("MusicEnqueue", T("Añadir a la cola", "Add to queue"), () =>
+        enqueue = MoreItem("MusicEnqueue", "queue", T("Añadir a la cola", "Add to queue"), () =>
         {
             _music.Enqueue(shown.Select(item => item.Id).ToList());
             status.Text = T($"{shown.Count} canción(es) añadida(s) a la cola.", $"{shown.Count} song(s) added to the queue.");
         });
-        toPlaylist = MoreItem("MusicAddToPlaylist", T("Añadir a una playlist…", "Add to a playlist…"), () =>
+        toPlaylist = MoreItem("MusicAddToPlaylist", "plus", T("Añadir a una playlist", "Add to a playlist"), () =>
             ShowAddToPlaylist(profileId, moreButton, shown.Select(item => item.Id).ToList(), () => Reopen()));
-        rename = MoreItem("MusicRename", T("Renombrar…", "Rename…"), () =>
-        {
-            if (open?.Playlist is { } playlist)
-                ShowPlaylistName(profileId, moreButton, playlist, id => { RefreshGrid(); OpenKey($"playlist:{id}"); });
-            else if (open?.Album is { } album)
-                ShowAlbumRename(moreButton, album, () => Reopen());
-        });
-        edit = MoreItem("MusicEdit", T("Editar álbum…", "Edit album…"), () =>
-        {
-            if (open?.Album is { } album)
-                ShowMusicAlbumEditor(profile, moreButton, album, () => ShowMusic(profile, returnTo, tab, album.Id));
-        });
-        playlistImage = MoreItem("MusicPlaylistImage", T("Imagen de la playlist…", "Playlist image…"), () =>
-        {
-            if (open?.Playlist is { } playlist)
-                ShowPlaylistImage(profileId, moreButton, playlist, () => { RefreshGrid(); OpenKey($"playlist:{playlist.Id}"); });
-        });
-        vinylColor = MoreItem("MusicVinylColor", T("Cambiar color de vinilo…", "Change record colour…"), () =>
+        vinylColor = MoreItem("MusicVinylColor", "palette", T("Color del vinilo", "Record colour"), () =>
         {
             if (open?.Album is { } album)
                 ShowVinylColor(album, moreButton, () => Reopen());
         });
-        download = MoreItem("MusicDownload", T("Descargar para escuchar sin conexión", "Download to listen offline"), () =>
+        download = MoreItem("MusicDownload", "download", T("Descargar para oír sin conexión", "Download to listen offline"), () =>
         {
             if (open?.Album is { } album)
                 DownloadYouTube(album, null, status, () => Reopen());
         });
         songLine = MoreLine();
-        songHeading = new Label { Name = "MusicMoreSong", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true,
-            CustomMinimumSize = new Vector2(Px(300), 0) };
-        songHeading.AddThemeFontSizeOverride("font_size", Px(12));
-        songHeading.AddThemeColorOverride("font_color", dim);
-        var songHeadingMargin = new MarginContainer();
-        songHeadingMargin.AddThemeConstantOverride("margin_left", Px(14));
-        songHeadingMargin.AddThemeConstantOverride("margin_top", Px(4));
-        songHeadingMargin.AddChild(songHeading);
-        moreColumn.AddChild(songHeadingMargin);
-        favoriteSong = MoreItem("MusicFavoriteSong", "", () =>
+        songHeading = ui.Label("", 16, 700, ui.Soft, 22, wrap: true, name: "MusicMoreSong");
+        songHeading.MaxLinesVisible = 2;
+        songHeading.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        moreColumn.AddChild(ui.Inset(songHeading, 18, 0, 18, 6));
+        favoriteSong = MoreItem("MusicFavoriteSong", "heart", T("Canción favorita", "Favourite song"), () =>
         {
             if (SelectedSong() is { } song)
             {
@@ -532,7 +475,7 @@ public partial class ProfilesScreen
                 Reopen(index);
             }
         });
-        editTrack = MoreItem("MusicEditTrack", T("Editar canción…", "Edit song…"), () =>
+        editTrack = MoreItem("MusicEditTrack", "edit", T("Editar canción", "Edit song"), () =>
         {
             if (SelectedSong() is { } song)
             {
@@ -540,7 +483,7 @@ public partial class ProfilesScreen
                 ShowMusicTrackEditor(moreButton, song, () => Reopen(index));
             }
         });
-        downloadTrack = MoreItem("MusicDownloadTrack", T("Descargar canción", "Download song"), () =>
+        downloadTrack = MoreItem("MusicDownloadTrack", "download", T("Descargar canción", "Download song"), () =>
         {
             if (SelectedSong() is { } song && _database.Music.Album(song.AlbumId) is { } album)
             {
@@ -548,7 +491,7 @@ public partial class ProfilesScreen
                 DownloadYouTube(album, song, status, () => Reopen(index));
             }
         });
-        removeDownload = MoreItem("MusicRemoveDownload", T("Quitar descarga", "Remove download"), () =>
+        removeDownload = MoreItem("MusicRemoveDownload", "trash", T("Quitar descarga", "Remove download"), () =>
         {
             if (SelectedSong() is not { } track)
                 return;
@@ -570,9 +513,9 @@ public partial class ProfilesScreen
                     Reopen(index);
                 });
         });
-        moveUp = MoreItem("MusicMoveUp", T("Subir en la playlist", "Move up"), () => MoveSong(-1));
-        moveDown = MoreItem("MusicMoveDown", T("Bajar en la playlist", "Move down"), () => MoveSong(1));
-        removeSong = MoreItem("MusicRemoveSong", T("Quitar de la playlist", "Remove from the playlist"), () =>
+        moveUp = MoreItem("MusicMoveUp", "up", T("Subir en la playlist", "Move up"), () => MoveSong(-1));
+        moveDown = MoreItem("MusicMoveDown", "down", T("Bajar en la playlist", "Move down"), () => MoveSong(1));
+        removeSong = MoreItem("MusicRemoveSong", "prism-close", T("Quitar de la playlist", "Remove from the playlist"), () =>
         {
             if (open?.Playlist is { } playlist && SelectedTrack() is int index and >= 0)
             {
@@ -581,7 +524,7 @@ public partial class ProfilesScreen
             }
         });
         removeLine = MoreLine();
-        remove = MoreItem("MusicDelete", "", () =>
+        remove = MoreItem("MusicDelete", "trash", T("Quitar", "Remove"), () =>
         {
             if (open?.Playlist is { } playlist)
                 ConfirmMusic(moreButton, "MusicDeleteConfirm", T($"¿Eliminar la playlist «{playlist.Name}»?", $"Delete the playlist \"{playlist.Name}\"?"), () =>
@@ -613,8 +556,6 @@ public partial class ProfilesScreen
             var section = key;
             button.Pressed += () => ShowSection(section);
         }
-        gridView.SetPressedNoSignal(!_musicListView);
-        listView.SetPressedNoSignal(_musicListView);
         gridView.Pressed += () => SetView(list: false);
         listView.Pressed += () => SetView(list: true);
         sort.Pressed += () =>
@@ -626,16 +567,28 @@ public partial class ProfilesScreen
         onlyFavorites.Toggled += on =>
         {
             _musicOnlyFavorites = on;
+            ui.MarkChip(onlyFavorites, on);
             RefreshGrid();
         };
         onlyOffline.Toggled += on =>
         {
             _musicOnlyOffline = on;
+            ui.MarkChip(onlyOffline, on);
             RefreshGrid();
         };
         settings.Pressed += () => ShowMusicPreferences(profileId, settings);
-        back.Pressed += () => returnTo();
-        import.Pressed += () => ShowMusicImport(profile, import, () => ShowMusic(profile, returnTo, tab), (section, album) => ShowMusic(profile, returnTo, section, album));
+        // «Volver» does what Back does: out of the open entry first, then out of the library.
+        back.Pressed += () => _back?.Invoke();
+        void Import(Control opener, MusicImportFrom from) => ShowMusicImport(profile, opener, () => ShowMusic(profile, returnTo, tab),
+            (section, album) => ShowMusic(profile, returnTo, section, album), from);
+        import.Pressed += () => Import(import, MusicImportFrom.Folder);
+        emptyFolder.Pressed += () => Import(emptyFolder, MusicImportFrom.Folder);
+        emptyYouTube.Pressed += () => Import(emptyYouTube, MusicImportFrom.Music);
+        moreShade.GuiInput += input =>
+        {
+            if (input is InputEventMouseButton { Pressed: true })
+                CloseMore();
+        };
         newPlaylist.Pressed += () => ShowPlaylistName(profileId, newPlaylist, null, id =>
         {
             if (tab != MusicTab.Playlists && tab != MusicTab.All)
@@ -712,7 +665,7 @@ public partial class ProfilesScreen
                 else
                     OpenMore();
             }
-            else if (filters.GetChildren().OfType<Control>().Any(control => control.HasFocus()) || header.GetChildren().OfType<Control>().Any(control => control.HasFocus()))
+            else if (filters.GetChildren().OfType<Control>().Any(control => control.HasFocus()) || header.GetChildren().OfType<Control>().Any(control => control.HasFocus()) || nothing)
                 FocusMain();
             else
                 tabs[tab].GrabFocus();
@@ -720,6 +673,7 @@ public partial class ProfilesScreen
         _interfaceShortcut = false;
 
         SetView(_musicListView, refresh: false);
+        PrismChoice.MoreText = T("Más…", "More…");
         ShowSection(tab, focus: false);
         if (selectedAlbum != 0 && entries.FirstOrDefault(entry => entry.Album?.Id == selectedAlbum
             || entry.Versions?.Any(version => version.Id == selectedAlbum) == true) is { } wanted)
@@ -730,94 +684,20 @@ public partial class ProfilesScreen
             FocusMain();
         return;
 
-        Button PillButton(string name, string icon, string text, bool primary = false)
+        // What is on show: the library (or its two ways to begin) or the open entry.
+        void Arrange()
         {
-            var button = new Button { Name = name, Text = text, Icon = icon.Length > 0 ? UniversalIcons.Get(icon, Px(18)) : null, ExpandIcon = false };
-            button.AddThemeConstantOverride("h_separation", Px(8));
-            int side = text.Length == 0 ? Px(13) : Px(18);
-            var fill = primary ? style.Accent : new Color(1, 1, 1, 0.07f);
-            var border = primary ? style.Accent : new Color(1, 1, 1, 0.1f);
-            button.AddThemeStyleboxOverride("normal", MusicBox(fill, Px(999), border, 1, Px(9), side));
-            button.AddThemeStyleboxOverride("hover", MusicBox(primary ? style.Accent.Lightened(0.1f) : new Color(1, 1, 1, 0.13f), Px(999), border, 1, Px(9), side));
-            button.AddThemeStyleboxOverride("pressed", MusicBox(primary ? style.Accent.Darkened(0.1f) : new Color(1, 1, 1, 0.18f), Px(999), border, 1, Px(9), side));
-            button.AddThemeStyleboxOverride("disabled", MusicBox(new Color(1, 1, 1, 0.03f), Px(999), new Color(1, 1, 1, 0.05f), 1, Px(9), side));
-            button.AddThemeStyleboxOverride("focus", MusicFocus(Px(999)));
-            var ink = primary ? new Color(0.08f, 0.02f, 0.04f) : style.Text;
-            foreach (string state in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color" })
-                button.AddThemeColorOverride(state, ink);
-            button.AddThemeColorOverride("font_disabled_color", style.TextDim.Darkened(0.3f));
-            return button;
+            page.Visible = open is null;
+            detail.Visible = open is not null;
+            emptyPage.Visible = nothing;
+            filters.Visible = gridPage.Visible = !nothing;
+            preview.Visible = !nothing && !_musicListView && previewed is not null;
+            listHeaderInset.Visible = _musicListView && entries.Count > 0;
+            bar.Visible = !nothing || _music.Active;
         }
 
-        // A toggle in a pill: the sections, the filters and the view. Pressed, it turns white with dark text.
-        Button Segment(string name, string icon, string text, ButtonGroup? group, bool pill = false)
-        {
-            var button = new Button { Name = name, Text = text, ToggleMode = true, ButtonGroup = group, Icon = icon.Length > 0 ? UniversalIcons.Get(icon, Px(18)) : null,
-                ExpandIcon = false, TooltipText = text, ActionMode = BaseButton.ActionModeEnum.Press };
-            button.AddThemeConstantOverride("h_separation", Px(8));
-            var idle = pill ? MusicBox(new Color(1, 1, 1, 0.07f), Px(999), new Color(1, 1, 1, 0.1f), 1, Px(9), Px(16))
-                : MusicBox(Colors.Transparent, Px(999), padding: Px(7), left: Px(16));
-            var on = pill ? MusicBox(style.Text, Px(999), style.Text, 1, Px(9), Px(16)) : MusicBox(style.Text, Px(999), padding: Px(7), left: Px(16));
-            button.AddThemeStyleboxOverride("normal", idle);
-            button.AddThemeStyleboxOverride("hover", pill ? MusicBox(new Color(1, 1, 1, 0.13f), Px(999), new Color(1, 1, 1, 0.1f), 1, Px(9), Px(16))
-                : MusicBox(new Color(1, 1, 1, 0.08f), Px(999), padding: Px(7), left: Px(16)));
-            button.AddThemeStyleboxOverride("pressed", on);
-            button.AddThemeStyleboxOverride("hover_pressed", on);
-            button.AddThemeStyleboxOverride("focus", MusicFocus(Px(999)));
-            var ink = new Color(0.05f, 0.05f, 0.06f);
-            foreach (string state in new[] { "font_pressed_color", "font_hover_pressed_color", "icon_pressed_color", "icon_hover_pressed_color" })
-                button.AddThemeColorOverride(state, ink);
-            foreach (string state in new[] { "font_color", "font_hover_color", "font_focus_color", "icon_normal_color", "icon_hover_color", "icon_focus_color" })
-                button.AddThemeColorOverride(state, style.Text);
-            return button;
-        }
-
-        // A tab of the open entry: its name, underlined in the accent colour when chosen.
-        Button UnderlineTab(string name, string text)
-        {
-            var button = new Button { Name = name, Text = text, ToggleMode = true, ButtonGroup = detailGroup, ActionMode = BaseButton.ActionModeEnum.Press };
-            var idle = new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = Colors.Transparent, BorderWidthBottom = 3, ContentMarginBottom = Px(10), ContentMarginLeft = Px(2), ContentMarginRight = Px(2) };
-            var on = (StyleBoxFlat)idle.Duplicate();
-            on.BorderColor = style.Accent;
-            var focus = MusicFocus(Px(8));
-            button.AddThemeStyleboxOverride("normal", idle);
-            button.AddThemeStyleboxOverride("hover", idle);
-            button.AddThemeStyleboxOverride("pressed", on);
-            button.AddThemeStyleboxOverride("hover_pressed", on);
-            button.AddThemeStyleboxOverride("focus", focus);
-            button.AddThemeFontSizeOverride("font_size", Px(17));
-            button.AddThemeColorOverride("font_color", dim);
-            button.AddThemeColorOverride("font_hover_color", style.Text);
-            button.AddThemeColorOverride("font_pressed_color", style.Text);
-            button.AddThemeColorOverride("font_hover_pressed_color", style.Text);
-            button.AddThemeColorOverride("font_focus_color", style.Text);
-            detailTabs.AddChild(button);
-            return button;
-        }
-
-        Label FieldCaption(string text)
-        {
-            var caption = new Label { Text = text.ToUpperInvariant() };
-            caption.AddThemeFontSizeOverride("font_size", Px(12));
-            caption.AddThemeColorOverride("font_color", dim);
-            return caption;
-        }
-
-        LineEdit InfoField(string name, string caption)
-        {
-            var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            box.AddThemeConstantOverride("separation", Px(6));
-            box.AddChild(FieldCaption(caption));
-            var field = new LineEdit { Name = name, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            field.AddThemeStyleboxOverride("normal", MusicBox(new Color(1, 1, 1, 0.06f), Px(12), new Color(1, 1, 1, 0.12f), 1, Px(10), Px(14)));
-            field.AddThemeStyleboxOverride("focus", MusicFocus(Px(12)));
-            box.AddChild(field);
-            infoGrid.AddChild(box);
-            return field;
-        }
-
-        // The library is gone through by rows: the header, the filters, the cards (with the selected entry beside
-        // them) and the bar. An open entry has its actions, its tabs and their page, with the sleeve on the left.
+        // The library is gone through by rows: the header, the stage, the filters, the entries and the foot. An open
+        // entry has its actions, its tabs and their page, with the sleeve's buttons on the left.
         void WireMusicFocus() => Callable.From(() =>
         {
             if (!IsInstanceValid(browser) || !browser.IsInsideTree())
@@ -843,61 +723,71 @@ public partial class ProfilesScreen
             }
             static List<Control> Usable(Node parent) => parent.GetChildren().OfType<Control>()
                 .Where(control => control.Visible && control.FocusMode != FocusModeEnum.None && control is not BaseButton { Disabled: true }).ToList();
-            var bottom = bar.FindChildren("*", "Control", owned: false).OfType<Control>()
-                .Where(control => control.Visible && control.FocusMode == FocusModeEnum.All && control is BaseButton or HSlider).ToList();
+            var bottom = Usable(back.GetParent()).Where(control => control == back)
+                .Concat(bar.Visible ? bar.FindChildren("*", "Button", owned: false).OfType<Control>() : []).ToList();
             Row(bottom);
-            // The bar is the last row: down stays put instead of jumping sideways.
+            // The foot is the last row: down stays put instead of jumping sideways.
             foreach (var control in bottom)
                 Link(control, Godot.Side.Bottom, control);
-            var heads = Usable(header).Concat(Usable(viewRow)).ToList();
-            Row(heads);
-            var filterRow = Usable(filters);
-            Row(filterRow);
-            var sectionTab = tabs[tab];
-            var previewRow = Usable(previewActions);
-            Row(previewRow);
             if (open is null)
             {
-                Control firstContent = cards.Count > 0 ? cards[0] : previewRow.FirstOrDefault() ?? (Control)sectionTab;
+                var heads = Usable(header);
+                Row(heads);
+                var filterRow = Usable(filters);
+                Row(filterRow);
+                var previewRow = preview.Visible ? Usable(previewActions) : [];
+                Row(previewRow);
+                var begin = Usable(emptyActions);
+                Row(begin);
                 foreach (var control in heads)
-                {
                     Link(control, Godot.Side.Top, control);
+                if (nothing)
+                {
+                    foreach (var control in heads)
+                        Link(control, Godot.Side.Bottom, begin[0]);
+                    foreach (var control in begin)
+                    {
+                        Link(control, Godot.Side.Top, heads[0]);
+                        Link(control, Godot.Side.Bottom, back);
+                    }
+                    foreach (var control in bottom)
+                        Link(control, Godot.Side.Top, begin[0]);
+                    return;
+                }
+                var sectionTab = tabs[tab];
+                Control current = previewedIndex >= 0 && previewedIndex < cards.Count ? cards[previewedIndex] : cards.FirstOrDefault() ?? (Control)sectionTab;
+                foreach (var control in heads)
+                    Link(control, Godot.Side.Bottom, previewRow.FirstOrDefault() ?? sectionTab);
+                foreach (var control in previewRow)
+                {
+                    Link(control, Godot.Side.Top, heads[0]);
                     Link(control, Godot.Side.Bottom, sectionTab);
                 }
                 foreach (var control in filterRow)
                 {
-                    Link(control, Godot.Side.Top, gridView);
-                    Link(control, Godot.Side.Bottom, firstContent);
+                    Link(control, Godot.Side.Top, previewRow.FirstOrDefault() ?? heads[0]);
+                    Link(control, Godot.Side.Bottom, cards.Count > 0 ? current : back);
                 }
                 int columns = Math.Max(1, grid.Columns);
-                Control beside = previewRow.FirstOrDefault() ?? (Control)sectionTab;
                 for (int index = 0; index < cards.Count; index++)
                 {
                     var card = cards[index];
                     Link(card, Godot.Side.Left, index % columns == 0 ? card : cards[index - 1]);
-                    Link(card, Godot.Side.Right, index % columns == columns - 1 || index == cards.Count - 1 ? beside : cards[index + 1]);
-                    if (index < columns)
-                        Link(card, Godot.Side.Top, sectionTab);
-                    if (index + columns >= cards.Count && bottom.Count > 0)
-                        Link(card, Godot.Side.Bottom, bottom[0]);
+                    Link(card, Godot.Side.Right, index % columns == columns - 1 || index == cards.Count - 1 ? card : cards[index + 1]);
+                    Link(card, Godot.Side.Top, index < columns ? sectionTab : cards[index - columns]);
+                    // A shorter last row is reached at its end.
+                    bool last = index / columns == (cards.Count - 1) / columns;
+                    Link(card, Godot.Side.Bottom, last ? back : cards[Math.Min(index + columns, cards.Count - 1)]);
                 }
-                Control back = previewedIndex >= 0 && previewedIndex < cards.Count ? cards[previewedIndex] : cards.FirstOrDefault() ?? (Control)sectionTab;
-                foreach (var control in previewRow)
-                {
-                    Link(control, Godot.Side.Top, filterRow[^1]);
-                    if (bottom.Count > 0)
-                        Link(control, Godot.Side.Bottom, bottom[^1]);
-                }
-                if (previewRow.Count > 0)
-                    Link(previewRow[0], Godot.Side.Left, back);
                 foreach (var control in bottom)
-                    Link(control, Godot.Side.Top, back);
+                    Link(control, Godot.Side.Top, current);
                 return;
             }
             var actionRow = Usable(actions);
             Row(actionRow);
             var tabRow = Usable(detailTabs);
             Row(tabRow);
+            var side = Usable(sleeveActions);
             var currentTab = tabRow.FirstOrDefault(control => control is Button { ButtonPressed: true }) ?? tabRow.FirstOrDefault() ?? (Control)play;
             Control pageFirst = currentTab;
             if (tracks.Visible)
@@ -914,36 +804,40 @@ public partial class ProfilesScreen
                 Link(control, Godot.Side.Bottom, currentTab);
             }
             if (actionRow.Count > 0)
+                Link(actionRow[0], Godot.Side.Left, side.FirstOrDefault() ?? actionRow[0]);
+            for (int index = 0; index < side.Count; index++)
             {
-                Link(actionRow[0], Godot.Side.Left, inspect.Visible ? inspect : actionRow[0]);
-                inspect.FocusNeighborRight = inspect.GetPathTo(actionRow[0]);
+                Link(side[index], Godot.Side.Left, side[index]);
+                Link(side[index], Godot.Side.Right, actionRow.FirstOrDefault() ?? currentTab);
+                Link(side[index], Godot.Side.Top, side[Math.Max(0, index - 1)]);
+                Link(side[index], Godot.Side.Bottom, index + 1 < side.Count ? side[index + 1] : back);
             }
-            Link(inspect, Godot.Side.Left, inspect);
-            Link(inspect, Godot.Side.Top, inspect);
             foreach (var control in tabRow)
             {
                 Link(control, Godot.Side.Top, actionRow.FirstOrDefault() ?? control);
                 Link(control, Godot.Side.Bottom, pageFirst);
             }
             Link(tracks, Godot.Side.Top, currentTab);
-            Link(tracks, Godot.Side.Left, inspect.Visible ? inspect : tracks);
+            Link(tracks, Godot.Side.Left, side.FirstOrDefault() ?? tracks);
             Link(tracks, Godot.Side.Right, tracks);
-            if (bottom.Count > 0)
-            {
-                Link(tracks, Godot.Side.Bottom, bottom[0]);
-                foreach (var control in bottom)
-                    Link(control, Godot.Side.Top, tracks.Visible ? tracks : pageFirst);
-            }
+            Link(tracks, Godot.Side.Bottom, bottom[0]);
+            Control pageLast = infoPage.Visible ? infoSave : pageFirst;
+            foreach (var control in bottom)
+                Link(control, Godot.Side.Top, pageLast);
+            Link(infoSave, Godot.Side.Bottom, back);
             var versionButtons = versions.GetChildren().OfType<Button>().ToList();
             for (int index = 0; index < versionButtons.Count; index++)
             {
                 Link(versionButtons[index], Godot.Side.Top, index == 0 ? currentTab : versionButtons[index - 1]);
-                Link(versionButtons[index], Godot.Side.Bottom, index == versionButtons.Count - 1 ? (bottom.FirstOrDefault() ?? versionButtons[index]) : versionButtons[index + 1]);
+                Link(versionButtons[index], Godot.Side.Bottom, index == versionButtons.Count - 1 ? back : versionButtons[index + 1]);
             }
             var artButtons = artPage.FindChildren("*", "Button", owned: false).OfType<Button>().ToList();
             Row([.. artButtons]);
             foreach (var button in artButtons)
+            {
                 Link(button, Godot.Side.Top, currentTab);
+                Link(button, Godot.Side.Bottom, back);
+            }
             var moreRows = moreColumn.GetChildren().OfType<Button>().Where(button => button.Visible).ToList();
             for (int index = 0; index < moreRows.Count; index++)
             {
@@ -958,6 +852,8 @@ public partial class ProfilesScreen
         {
             if (open is not null)
                 play.GrabFocus();
+            else if (nothing)
+                emptyFolder.GrabFocus();
             else if (cards.Count > 0)
                 cards[Math.Clamp(previewedIndex, 0, cards.Count - 1)].GrabFocus();
             else
@@ -967,11 +863,10 @@ public partial class ProfilesScreen
         void SetView(bool list, bool refresh = true)
         {
             _musicListView = list;
-            gridView.SetPressedNoSignal(!list);
-            listView.SetPressedNoSignal(list);
-            listHeader.Visible = list;
+            ui.MarkChip(gridView, !list);
+            ui.MarkChip(listView, list);
             grid.Columns = list ? 1 : GridColumns();
-            grid.AddThemeConstantOverride("v_separation", list ? Px(4) : Px(24));
+            grid.AddThemeConstantOverride("v_separation", ui.Pi(list ? 10 : 16));
             if (!refresh)
                 return;
             RefreshGrid();
@@ -982,11 +877,12 @@ public partial class ProfilesScreen
         {
             tab = section;
             foreach (var (key, button) in tabs)
+            {
                 button.SetPressedNoSignal(key == section);
+                ui.MarkChip(button, key == section);
+            }
             open = null;
             CloseMore(focusButton: false);
-            detail.Visible = false;
-            header.Visible = filters.Visible = body.Visible = true;
             status.Text = "";
             previewedIndex = 0;
             RefreshGrid();
@@ -1004,7 +900,7 @@ public partial class ProfilesScreen
             MusicEntry AlbumEntry(MusicAlbum album) => new(MusicEntryKind.Album, $"album:{album.Id}", album.Title,
                 album.Artist.Length > 0 ? album.Artist : MusicKindName(album.Kind), album);
             MusicEntry PlaylistEntry(MusicPlaylist playlist) => new(MusicEntryKind.Playlist, $"playlist:{playlist.Id}", playlist.Name,
-                T($"{playlist.TrackCount} canción(es)", $"{playlist.TrackCount} song(s)"), Playlist: playlist);
+                SongCount(playlist.TrackCount), Playlist: playlist);
             // The soundtracks of one game share a card where the first of them stands.
             IEnumerable<MusicEntry> SoundtrackEntries(IEnumerable<MusicAlbum> albums)
             {
@@ -1042,14 +938,14 @@ public partial class ProfilesScreen
             {
                 // The automatic playlists come first and are always there, like the user's own.
                 playlistEntries.Add(new MusicEntry(MusicEntryKind.FavoriteSongs, "favorites", T("Canciones favoritas", "Favourite songs"),
-                    T($"Automática · {favoriteTracks.Count} canción(es)", $"Automatic · {favoriteTracks.Count} song(s)")));
+                    T("Automática", "Automatic") + " · " + SongCount(favoriteTracks.Count)));
                 int downloaded = _database.Music.DownloadedTracks().Count;
                 playlistEntries.Add(new MusicEntry(MusicEntryKind.Downloaded, "downloaded", T("Descargadas", "Downloaded"),
-                    T($"Automática · {downloaded} canción(es)", $"Automatic · {downloaded} song(s)")));
+                    T("Automática", "Automatic") + " · " + SongCount(downloaded)));
             }
             else if (_musicOnlyFavorites && !_musicOnlyOffline && text.Length == 0 && favoriteTracks.Count > 0)
                 playlistEntries.Add(new MusicEntry(MusicEntryKind.FavoriteSongs, "favorites", T("Canciones favoritas", "Favourite songs"),
-                    T($"Automática · {favoriteTracks.Count} canción(es)", $"Automatic · {favoriteTracks.Count} song(s)")));
+                    T("Automática", "Automatic") + " · " + SongCount(favoriteTracks.Count)));
             if (!_musicOnlyOffline && !_musicOnlyFavorites)
                 playlistEntries.AddRange(_database.Music.Playlists(profileId)
                     .Where(playlist => text.Length == 0 || playlist.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase)).Select(PlaylistEntry));
@@ -1081,13 +977,13 @@ public partial class ProfilesScreen
                     entries.AddRange(playlistEntries.Where(entry => entry.Kind == MusicEntryKind.Playlist));
                     break;
             }
-            tabs[MusicTab.All].Text = $"{T("Todo", "All")}   {albumEntries.Count + soundtrackEntries.Count + playlistEntries.Count(entry => entry.Kind == MusicEntryKind.Playlist)}";
-            tabs[MusicTab.Albums].Text = $"{T("Álbumes", "Albums")}   {albumEntries.Count}";
-            tabs[MusicTab.Soundtracks].Text = $"{T("Bandas sonoras", "Soundtracks")}   {soundtrackEntries.Count}";
-            tabs[MusicTab.Playlists].Text = $"{T("Playlists", "Playlists")}   {playlistEntries.Count}";
+            tabs[MusicTab.All].Text = $"{T("Todo", "All")} · {albumEntries.Count + soundtrackEntries.Count + playlistEntries.Count(entry => entry.Kind == MusicEntryKind.Playlist)}";
+            tabs[MusicTab.Albums].Text = $"{T("Álbumes", "Albums")} · {albumEntries.Count}";
+            tabs[MusicTab.Soundtracks].Text = $"{T("Bandas sonoras", "Soundtracks")} · {soundtrackEntries.Count}";
+            tabs[MusicTab.Playlists].Text = $"{T("Playlists", "Playlists")} · {playlistEntries.Count}";
             sort.Text = _musicSort switch
             {
-                0 => T("Añadidos recientemente", "Recently added"),
+                0 => T("Recientes", "Recent"),
                 1 => T("Título", "Title"),
                 2 => T("Artista", "Artist"),
                 _ => T("Año", "Year")
@@ -1096,17 +992,11 @@ public partial class ProfilesScreen
             var everything = text.Length == 0 && !_musicOnlyFavorites && !_musicOnlyOffline ? all : _database.Music.Albums();
             long totalTracks = everything.Sum(album => (long)album.TrackCount), totalTime = everything.Sum(album => album.DurationMs);
             int playlistCount = _database.Music.Playlists(profileId).Count;
-            summary.Text = string.Join(" · ", new[]
-            {
-                T($"{everything.Count} álbum(es)", $"{everything.Count} album(s)"), T($"{playlistCount} playlist(s)", $"{playlistCount} playlist(s)"),
-                T($"{totalTracks} canción(es)", $"{totalTracks} song(s)"), totalTime > 0 ? LongMusicTime(totalTime) : ""
-            }.Where(part => part.Length > 0));
+            nothing = everything.Count == 0 && playlistCount == 0;
+            summary.Text = totalTracks == 0 ? T("Sin canciones", "No songs")
+                : string.Join(" · ", new[] { SongCount((int)totalTracks), totalTime > 0 ? LongMusicTime(totalTime) : "" }.Where(part => part.Length > 0));
 
-            foreach (var child in grid.GetChildren())
-            {
-                grid.RemoveChild(child);
-                child.QueueFree();
-            }
+            Empty(grid);
             cards.Clear();
             if (!_musicListView)
             {
@@ -1117,82 +1007,71 @@ public partial class ProfilesScreen
             {
                 var entry = entries[index];
                 int at = index;
-                var card = _musicListView ? MusicEntryRow(entry, index, style, streaming, favoriteAlbums) : MusicEntryCard(entry, index, shownSide, style, streaming, favoriteAlbums);
+                var card = _musicListView ? MusicEntryRow(ui, entry, index, streaming, favoriteAlbums) : MusicEntryCard(ui, entry, index, shownSide, streaming, favoriteAlbums);
                 card.Pressed += () => OpenEntry(entry);
                 card.FocusEntered += () => ShowPreview(entry, at);
                 card.MouseEntered += () => ShowPreview(entry, at);
                 grid.AddChild(card);
                 cards.Add(card);
             }
-            empty.Text = entries.Count > 0 ? "" : text.Length > 0 || _musicOnlyFavorites || _musicOnlyOffline
+            emptySection.Text = entries.Count > 0 ? "" : text.Length > 0 || _musicOnlyFavorites || _musicOnlyOffline
                 ? T("Nada coincide con la búsqueda o los filtros.", "Nothing matches the search or the filters.")
-                : tab == MusicTab.Playlists ? T("Crea una con «Nueva playlist».", "Create one with \"New playlist\".")
-                : T("Aún no hay música aquí. Usa «Importar música».", "No music here yet. Use \"Import music\".");
-            empty.Visible = empty.Text.Length > 0;
+                : T("Aún no hay música aquí. Añádela con «Importar».", "No music here yet. Add it with \"Import\".");
+            emptySection.Visible = emptySection.Text.Length > 0;
             if (entries.Count > 0)
                 ShowPreview(entries[Math.Clamp(previewedIndex, 0, entries.Count - 1)], Math.Clamp(previewedIndex, 0, entries.Count - 1));
             else
                 ShowPreview(null, -1);
+            Arrange();
             WireMusicFocus();
         }
 
-        // The entry beside the cards: its sleeve, data, the first songs and a way to play it without opening it.
+        // The stage shows the entry under the selection: its sleeve, data, first songs and a way to play it without opening it.
         void ShowPreview(MusicEntry? entry, int index)
         {
             previewed = entry;
             previewedIndex = index;
-            preview.Visible = entry is not null;
-            if (entry is null)
+            for (int at = 0; at < cards.Count; at++)
+                MarkMusicEntry(ui, cards[at], at == index, _musicListView);
+            preview.Visible = !nothing && !_musicListView && entry is not null;
+            if (entry is null || _musicListView)
                 return;
             var art = MusicEntryArt(entry);
             previewArt.Cover.Texture = art;
-            var palette = MusicPalette(entry.Key, art);
-            previewArt.SetLabel(ToColor(palette.Accent, 1));
-            glowGradient.Colors = [ToColor(palette.Accent, 0.22f), ToColor(palette.Accent, 0)];
+            previewArt.SetLabel(ToColor(MusicPalette(entry.Key, art).Accent, 1));
+            previewArt.SetRecord(MusicRecordArt(entry));
             var songs = EntryTracks(entry);
             previewKind.Text = EntryKind(entry);
-            previewTitle.Text = entry.Title;
-            previewFacts.Text = entry.Album is { } album
-                ? string.Join(" · ", new[] { album.Artist, album.Year, T($"{album.TrackCount} canción(es)", $"{album.TrackCount} song(s)"), MusicTime(album.DurationMs) }.Where(value => value.Length > 0))
-                : string.Join(" · ", new[] { T($"{songs.Count} canción(es)", $"{songs.Count} song(s)"), songs.Count > 0 ? MusicTime(songs.Sum(song => song.DurationMs)) : "" }.Where(value => value.Length > 0));
+            previewTitle.Text = previewTitle.TooltipText = entry.Title;
+            previewFacts.Text = previewFacts.TooltipText = entry.Album is { } album
+                ? string.Join(" · ", new[] { album.Artist, album.Year, SongCount(album.TrackCount), MusicTime(album.DurationMs) }.Where(value => value.Length > 0))
+                : string.Join(" · ", new[] { SongCount(songs.Count), songs.Count > 0 ? MusicTime(songs.Sum(song => song.DurationMs)) : "" }.Where(value => value.Length > 0));
             previewPlay.Disabled = previewShuffle.Disabled = songs.Count == 0;
             previewFavorite.Visible = entry.Album is not null;
             if (entry.Album is { } liked)
+                ShowHeart(previewFavorite, favoriteAlbums.Contains(liked.Id));
+            Empty(previewSongs);
+            int playing = songs.ToList().FindIndex(song => song.Id == _music.Track?.Id);
+            for (int at = 0; at < Math.Min(6, songs.Count); at++)
             {
-                bool on = favoriteAlbums.Contains(liked.Id);
-                previewFavorite.Modulate = on ? style.Accent.Lightened(0.2f) : Colors.White;
-                previewFavorite.TooltipText = previewFavorite.AccessibilityName = on ? T("Quitar de favoritos", "Unfavourite") : T("Favorito", "Favourite");
-            }
-            foreach (var child in previewSongs.GetChildren())
-            {
-                previewSongs.RemoveChild(child);
-                child.QueueFree();
-            }
-            for (int at = 0; at < Math.Min(4, songs.Count); at++)
-            {
-                var line = new HBoxContainer();
-                line.AddThemeConstantOverride("separation", Px(12));
-                var number = new Label { Text = (at + 1).ToString(), CustomMinimumSize = new Vector2(Px(20), 0) };
-                number.AddThemeColorOverride("font_color", dim);
+                bool on = at == (playing is >= 0 and < 6 ? playing : 0);
+                var place = ui.Panel(on ? ui.Picked : Colors.Transparent, 12, 0, null, 14, 0);
+                place.CustomMinimumSize = ui.V(0, 50);
+                previewSongs.AddChild(place);
+                var line = ui.Row(16);
+                place.AddChild(line);
+                var number = ui.Label((at + 1).ToString(), 18, 700, ui.Bar, 25, align: HorizontalAlignment.Right);
+                number.CustomMinimumSize = ui.V(22, 0);
                 line.AddChild(number);
-                var name = new Label { Text = songs[at].Title, SizeFlagsHorizontal = SizeFlags.ExpandFill, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true };
-                name.AddThemeColorOverride("font_color", style.Text);
-                line.AddChild(name);
-                var length = new Label { Text = MusicTime(songs[at].DurationMs) };
-                length.AddThemeColorOverride("font_color", dim);
-                line.AddChild(length);
-                foreach (var label in new[] { number, name, length })
-                    label.AddThemeFontSizeOverride("font_size", Px(14));
-                previewSongs.AddChild(line);
+                line.AddChild(ui.Label(songs[at].Title, 18, on ? 700 : 400, null, 25, cut: true));
+                line.AddChild(ui.Label(MusicTime(songs[at].DurationMs), 18, on ? 700 : 400, ui.Soft, 25));
             }
-            if (songs.Count > 4)
-            {
-                var rest = new Label { Text = T($"y {songs.Count - 4} más", $"and {songs.Count - 4} more") };
-                rest.AddThemeFontSizeOverride("font_size", Px(13));
-                rest.AddThemeColorOverride("font_color", dim);
-                previewSongs.AddChild(rest);
-            }
-            previewSongsTitle.Visible = songs.Count > 0;
+        }
+
+        void ShowHeart(Button button, bool on)
+        {
+            button.Icon = UniversalIcons.Get(on ? "heart" : "heart-line", ui.Pi(24));
+            button.TooltipText = button.AccessibilityName = on ? T("Quitar de favoritos", "Unfavourite") : T("Favorito", "Favourite");
         }
 
         string EntryKind(MusicEntry entry) => entry.Kind switch
@@ -1222,10 +1101,10 @@ public partial class ProfilesScreen
             status.Text = _music.Error is null ? "" : T("No se pudo reproducir el archivo; se pasa al siguiente.", "The file could not be played; moving to the next one.");
         }
 
-        void OpenKey(string key)
+        void OpenKey(string key, int page = 0)
         {
             if (entries.FirstOrDefault(entry => entry.Key == key) is { } entry)
-                OpenEntry(entry);
+                OpenEntry(entry, page: page);
         }
 
         void OpenEntry(MusicEntry entry, int track = 0, int page = 0)
@@ -1239,21 +1118,18 @@ public partial class ProfilesScreen
                 entry = entry with { Playlist = current, Title = current.Name };
             CloseMore(focusButton: false);
             open = entry;
-            header.Visible = filters.Visible = body.Visible = false;
-            detail.Visible = true;
+            Arrange();
             status.Text = "";
-            title.Text = entry.Title;
+            title.Text = title.TooltipText = entry.Title;
             var art = MusicEntryArt(entry);
             sleeve.Cover.Texture = art;
             sleeve.SetLabel(ToColor(MusicPalette(entry.Key, art).Accent, 1));
-            glowGradient.Colors = [ToColor(MusicPalette(entry.Key, art).Accent, 0.22f), ToColor(MusicPalette(entry.Key, art).Accent, 0)];
+            sleeve.SetRecord(MusicRecordArt(entry));
             kindLabel.Text = EntryKind(entry);
             shown = EntryTracks(entry);
-            string section = entry.Album is { } placed ? MusicSectionName(placed.Section) : T("Playlists", "Playlists");
-            breadcrumb.Text = $"{T("Biblioteca de música", "Music library")}  ›  {section}";
             facts.Text = entry.Album is { } album
-                ? string.Join(" · ", new[] { album.Artist, album.Year, album.Genre, T($"{album.TrackCount} canción(es)", $"{album.TrackCount} song(s)"), MusicTime(album.DurationMs) }.Where(value => value.Length > 0))
-                : string.Join(" · ", new[] { T($"{shown.Count} canción(es)", $"{shown.Count} song(s)"), shown.Count > 0 ? MusicTime(shown.Sum(item => item.DurationMs)) : "",
+                ? string.Join(" · ", new[] { album.Artist, album.Year, album.Genre, SongCount(album.TrackCount), MusicTime(album.DurationMs) }.Where(value => value.Length > 0))
+                : string.Join(" · ", new[] { SongCount(shown.Count), shown.Count > 0 ? MusicTime(shown.Sum(item => item.DurationMs)) : "",
                     entry.Kind switch
                     {
                         MusicEntryKind.Playlist => T("Cada canción cuenta en su sección original.", "Each song counts in its original section."),
@@ -1263,9 +1139,9 @@ public partial class ProfilesScreen
                     } }.Where(value => value.Length > 0));
             int online = shown.Count(item => !MusicStore.IsOffline(item));
             offline.Text = shown.Count == 0 ? "" : online == 0
-                ? T("✓ Disponible sin conexión", "✓ Available offline")
-                : online == shown.Count ? T("☁ Se reproduce en línea", "☁ Plays online")
-                : T($"☁ {shown.Count - online} de {shown.Count} canciones disponibles sin conexión", $"☁ {shown.Count - online} of {shown.Count} songs available offline");
+                ? T("· Disponible sin conexión", "· Available offline")
+                : online == shown.Count ? T("· Se reproduce en línea", "· Plays online")
+                : T($"· {shown.Count - online} de {shown.Count} canciones disponibles sin conexión", $"· {shown.Count - online} of {shown.Count} songs available offline");
             inspect.Visible = entry.Album is not null;
             goToGame.Visible = entry.Album is { } soundtrack && GameOf(soundtrack) is not null;
             infoTab.Visible = entry.Kind is MusicEntryKind.Album or MusicEntryKind.Playlist;
@@ -1285,9 +1161,12 @@ public partial class ProfilesScreen
         {
             var buttons = new[] { songsTab, infoTab, artTab, versionsTab };
             for (int at = 0; at < buttons.Length; at++)
+            {
                 buttons[at].SetPressedNoSignal(at == index);
+                ui.MarkChip(buttons[at], at == index);
+            }
             tracks.Visible = index == 0;
-            infoPage.Visible = index == 1;
+            infoPage.Visible = infoRoom.Visible = index == 1;
             artPage.Visible = index == 2;
             versions.Visible = index == 3;
             infoStatus.Text = "";
@@ -1301,8 +1180,8 @@ public partial class ProfilesScreen
             bool album = entry.Album is not null;
             foreach (var field in new[] { infoArtist, infoYear, infoGenre, infoGame, infoPlatform })
                 field.GetParent<Control>().Visible = album;
-            kindBox.Visible = album;
-            infoTitle.GetParent().GetChild<Label>(0).Text = (album ? T("Título", "Title") : T("Nombre", "Name")).ToUpperInvariant();
+            infoKind.Visible = album;
+            infoTitle.GetParent().GetChild<Label>(0).Text = album ? T("Título", "Title") : T("Nombre", "Name");
             if (entry.Album is { } item)
             {
                 infoTitle.Text = item.Title;
@@ -1311,7 +1190,7 @@ public partial class ProfilesScreen
                 infoGenre.Text = item.Genre;
                 infoGame.Text = item.GameTitle ?? "";
                 infoPlatform.Text = item.GamePlatform ?? "";
-                infoKind.Select(infoKind.GetItemIndex((int)item.Kind));
+                infoKind.Select((int)item.Kind);
             }
             else if (entry.Playlist is { } playlist)
                 infoTitle.Text = playlist.Name;
@@ -1323,7 +1202,7 @@ public partial class ProfilesScreen
             {
                 if (open?.Album is { } album)
                 {
-                    _database.Music.UpdateAlbum(album.Id, infoTitle.Text, infoArtist.Text, infoYear.Text, infoGenre.Text, (MusicKind)infoKind.GetSelectedId());
+                    _database.Music.UpdateAlbum(album.Id, infoTitle.Text, infoArtist.Text, infoYear.Text, infoGenre.Text, (MusicKind)infoKind.Selected);
                     _database.Music.SetGame(album.Id, infoGame.Text, infoPlatform.Text);
                     PlayingAlbumChanged(album.Id);
                 }
@@ -1349,96 +1228,87 @@ public partial class ProfilesScreen
 
         void FillArt(MusicEntry entry)
         {
-            foreach (var child in artPage.GetChildren())
-            {
-                artPage.RemoveChild(child);
-                child.QueueFree();
-            }
+            Empty(artPage);
             void Tile(string name, string caption, Texture2D? texture, string note, bool round, Action change)
             {
-                var tile = new VBoxContainer { Name = name };
-                tile.AddThemeConstantOverride("separation", Px(8));
+                var tile = ui.Panel(ui.Card, 18, 2, ui.EdgeLow, 18, 18);
+                tile.Name = name;
+                SetWide(tile);
+                artPage.AddChild(tile);
+                var column = ui.Column(4);
+                tile.AddChild(column);
+                var place = ui.Panel(ui.PanelMid, 14);
+                place.CustomMinimumSize = ui.V(0, 270);
+                column.AddChild(place);
+                var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+                place.AddChild(center);
                 if (round)
                 {
-                    var disc = MusicSleeve(name + "Disc", Px(200), Px(200), 0, 0, discOnly: true);
+                    var disc = MusicSleeve(name + "Disc", ui.Pi(246), ui.Pi(246), 0, 0, discOnly: true);
                     disc.SetLabel(texture is null ? ToColor(MusicPalette(entry.Key, MusicEntryArt(entry)).Accent, 1) : Colors.Transparent);
                     if (texture is not null)
                         disc.Cover.Texture = texture;
-                    tile.AddChild(disc.Root);
+                    center.AddChild(disc.Root);
                 }
+                else if (texture is not null)
+                    center.AddChild(new PrismPicture(ui, texture, 246, 246, 10));
                 else
-                {
-                    // An empty picture still shows its place, with a soft frame and an image icon.
-                    var frame = new PanelContainer { CustomMinimumSize = new Vector2(Px(200), Px(200)), SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-                    frame.AddThemeStyleboxOverride("panel", texture is null ? MusicBox(new Color(1, 1, 1, 0.05f), Px(12), new Color(1, 1, 1, 0.1f), 1) : new StyleBoxEmpty());
-                    frame.AddChild(texture is null
-                        ? new TextureRect { Texture = UniversalIcons.Get("image", Px(40)), StretchMode = TextureRect.StretchModeEnum.KeepCentered, Modulate = new Color(1, 1, 1, 0.3f) }
-                        : new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Texture = texture,
-                            Material = RoundedCorners(0.05f) });
-                    tile.AddChild(frame);
-                }
-                var label = new Label { Text = caption };
-                label.AddThemeFontSizeOverride("font_size", Px(16));
-                label.AddThemeColorOverride("font_color", style.Text);
-                tile.AddChild(label);
-                var hint = new Label { Text = note };
-                hint.AddThemeFontSizeOverride("font_size", Px(13));
-                hint.AddThemeColorOverride("font_color", dim);
-                tile.AddChild(hint);
-                var button = PillButton(name + "Change", "image", T("Cambiar…", "Change…"));
+                    center.AddChild(ui.Icon("image", 72, ui.Bar));
+                column.AddChild(ui.Gap(8));
+                column.AddChild(ui.Label(caption, 20, 700, line: 28));
+                column.AddChild(ui.Label(note, 17, 400, ui.Dim, 24, cut: true));
+                column.AddChild(ui.Gap(8));
+                var button = ui.Button(name + "Change", T("Cambiar", "Change"), "image", height: 50, size: 19);
                 button.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
                 button.Pressed += change;
-                tile.AddChild(button);
-                artPage.AddChild(tile);
+                column.AddChild(button);
             }
             Texture2D? Load(string? path) => path is null ? null : LoadGridMedia(path, reduceMotion: true)?.Frames[0];
+            string chosen = T("Elegida por ti", "Chosen by you"), none = T("Sin imagen", "No image");
             if (entry.Album is { } album)
             {
-                void Images(Button? from) => ShowAlbumResources(musicContext, album, from ?? moreButton);
-                Tile("MusicArtCover", T("Portada", "Front cover"), Load(album.Cover), album.Cover is null ? T("Sin imagen", "No image") : "", false, () => Images(GetViewport().GuiGetFocusOwner() as Button));
-                Tile("MusicArtBack", T("Contraportada", "Back cover"), Load(album.Back), album.Back is null ? T("Sin imagen", "No image") : "", false, () => Images(GetViewport().GuiGetFocusOwner() as Button));
-                Tile("MusicArtVinyl", T("Vinilo", "Record"), Load(album.Vinyl), album.Vinyl is null ? T("Etiqueta generada con la portada", "Label made from the cover") : "", true,
-                    () => Images(GetViewport().GuiGetFocusOwner() as Button));
+                void Images() => ShowAlbumResources(musicContext, album, GetViewport().GuiGetFocusOwner() as Button ?? moreButton);
+                Tile("MusicArtCover", T("Portada", "Front cover"), Load(album.Cover), album.Cover is null ? none : chosen, false, Images);
+                Tile("MusicArtBack", T("Contraportada", "Back cover"), Load(album.Back), album.Back is null ? none : chosen, false, Images);
+                Tile("MusicArtVinyl", T("Vinilo", "Record"), Load(album.Vinyl), album.Vinyl is null ? T("Etiqueta creada con la portada", "Label made from the cover") : chosen, true, Images);
             }
             else if (entry.Playlist is { } playlist)
-                Tile("MusicArtPlaylist", T("Imagen", "Image"), MusicEntryArt(entry), playlist.Image is null ? T("Generada con sus portadas", "Made from its covers") : "", false,
-                    () => ShowPlaylistImage(profileId, moreButton, playlist, () => { RefreshGrid(); OpenKey($"playlist:{playlist.Id}"); }));
+            {
+                Tile("MusicArtPlaylist", T("Imagen", "Image"), MusicEntryArt(entry), playlist.Image is null ? T("Creada con sus portadas", "Made from its covers") : chosen, false,
+                    () => ShowPlaylistImage(profileId, moreButton, playlist, () => { RefreshGrid(); OpenKey($"playlist:{playlist.Id}", 2); }));
+                artPage.AddChild(PrismUi.Spring());
+                artPage.AddChild(PrismUi.Spring());
+            }
         }
 
         void FillVersions(MusicEntry entry)
         {
-            foreach (var child in versions.GetChildren())
-            {
-                versions.RemoveChild(child);
-                child.QueueFree();
-            }
-            var list = entry.Versions;
-            if (list is not { Count: > 1 })
+            Empty(versions);
+            if (entry.Versions is not { Count: > 1 } list)
                 return;
+            versions.AddChild(ui.Label(T("La misma banda sonora en otras consolas o ediciones.", "The same soundtrack on other consoles or releases."), 19, 400, ui.Soft, 27));
             for (int index = 0; index < list.Count; index++)
             {
                 var version = list[index];
                 bool current = version.Id == entry.Album?.Id;
-                string caption = string.Join(" · ", new[] { version.GamePlatform ?? "", version.Year, T($"{version.TrackCount} canción(es)", $"{version.TrackCount} song(s)") }
-                    .Where(part => part.Length > 0));
-                var button = new Button { Name = $"MusicVersion{index}", Text = caption, Alignment = HorizontalAlignment.Left, TooltipText = version.Title,
-                    Icon = UniversalIcons.Get(current ? "check" : "disc", Px(18)), ExpandIcon = false, CustomMinimumSize = new Vector2(Px(520), 0),
-                    SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-                button.AddThemeConstantOverride("h_separation", Px(12));
-                button.AddThemeStyleboxOverride("normal", MusicBox(current ? new Color(1, 1, 1, 0.1f) : new Color(1, 1, 1, 0.04f), Px(14), padding: Px(14), left: Px(18)));
-                button.AddThemeStyleboxOverride("hover", MusicBox(new Color(1, 1, 1, 0.12f), Px(14), padding: Px(14), left: Px(18)));
-                button.AddThemeStyleboxOverride("pressed", MusicBox(new Color(1, 1, 1, 0.16f), Px(14), padding: Px(14), left: Px(18)));
-                button.AddThemeStyleboxOverride("focus", MusicFocus(Px(14)));
-                button.AddThemeColorOverride("font_color", style.Text);
-                button.AddThemeColorOverride("icon_normal_color", current ? style.Accent : dim);
-                button.Pressed += () =>
+                string name = version.GamePlatform is { Length: > 0 } platform ? platform : version.Title;
+                string about = string.Join(" · ", new[] { version.Year, SongCount(version.TrackCount) }.Where(part => part.Length > 0));
+                var row = new PrismCard($"MusicVersion{index}", ui.Ph(102)) { AccessibilityName = $"{name} · {about}", TooltipText = version.Title };
+                row.Pad(ui, 18, 12, 18, 12);
+                ui.Paint(row, current ? ui.Picked : ui.Card, current ? ui.Main : ui.EdgeLow, ui.Text, 16);
+                var line = ui.Row(16);
+                row.Content.AddChild(line);
+                line.AddChild(new PrismPicture(ui, MusicEntryArt(entry with { Album = version }), 74, 74, 10) { SizeFlagsVertical = SizeFlags.ShrinkCenter });
+                line.AddChild(ui.Two(name, about));
+                if (current)
+                    line.AddChild(ui.Label(T("La que ves", "The one on show"), 17, 700, ui.Soft, 24));
+                row.Pressed += () =>
                 {
-                    string name = button.Name;
+                    string own = row.Name;
                     OpenEntry(entry with { Album = version, Title = version.Title }, page: 3);
-                    if (versions.GetChildren().OfType<Button>().FirstOrDefault(other => other.Name == name) is { } again)
-                        again.GrabFocus();
+                    versions.GetChildren().OfType<Button>().FirstOrDefault(other => other.Name == own)?.GrabFocus();
                 };
-                versions.AddChild(button);
+                versions.AddChild(row);
             }
         }
 
@@ -1450,35 +1320,47 @@ public partial class ProfilesScreen
             bool mixed = open?.Kind != MusicEntryKind.Album;
             var albums = mixed ? shown.Select(item => item.AlbumId).Distinct().ToDictionary(id => id, id => _database.Music.Album(id)) : [];
             string albumArtist = open?.Album?.Artist ?? "";
-            var check = UniversalIcons.Get("check", Px(18));
-            var cloud = UniversalIcons.Get("cloud", Px(18));
-            var heart = UniversalIcons.Get("heart", Px(18));
+            // The artist has a column when the songs do not all share the one said above.
+            bool artists = mixed || shown.Any(item => item.Artist.Length > 0 && item.Artist != albumArtist);
+            tracks.SetColumnExpand(2, artists);
+            tracks.SetColumnCustomMinimumWidth(2, artists ? ui.Pi(160) : 1);
+            var check = UniversalIcons.Get("offline", ui.Pi(20));
+            var cloud = UniversalIcons.Get("cloud", ui.Pi(20));
+            var bold = PrismUi.Face(700);
             for (int index = 0; index < shown.Count; index++)
             {
                 var item = shown[index];
                 var row = tracks.CreateItem(root);
                 row.SetMetadata(0, index);
                 bool playing = _music.Track?.Id == item.Id;
-                string number = playing ? "▶" : !mixed && item.Number > 0 ? (showDisc ? $"{item.Disc}-{item.Number:00}" : item.Number.ToString()) : (index + 1).ToString();
-                row.SetText(0, number);
-                row.SetCustomColor(0, playing ? style.Accent.Lightened(0.2f) : dim);
+                row.SetText(0, playing ? "▶" : !mixed && item.Number > 0 ? (showDisc ? $"{item.Disc}-{item.Number:00}" : item.Number.ToString()) : (index + 1).ToString());
+                row.SetTextAlignment(0, HorizontalAlignment.Right);
+                row.SetCustomFont(0, bold);
+                row.SetCustomColor(0, playing ? ui.Main : ui.Bar);
                 string from = mixed && albums.GetValueOrDefault(item.AlbumId) is { } album ? album.Title : "";
                 row.SetText(1, item.Title);
                 row.SetTooltipText(1, item.Title);
                 if (playing)
-                    row.SetCustomColor(1, style.Accent.Lightened(0.3f));
+                {
+                    row.SetCustomFont(1, bold);
+                    row.SetCustomColor(1, ui.Main);
+                }
                 string artist = item.Artist.Length > 0 ? item.Artist : albumArtist;
-                row.SetText(2, mixed && from.Length > 0 ? (artist.Length > 0 ? $"{artist} · {from}" : from) : artist);
-                row.SetCustomColor(2, dim);
-                row.SetText(3, MusicTime(item.DurationMs));
-                row.SetCustomColor(3, dim);
+                if (artists)
+                {
+                    row.SetText(2, mixed && from.Length > 0 ? (artist.Length > 0 ? $"{artist} · {from}" : from) : artist);
+                    row.SetCustomColor(2, ui.Dim);
+                }
                 bool liked = favoriteTracks.Contains(item.Id);
-                row.AddButton(4, heart, 0, false, liked ? T("Quitar de favoritos", "Unfavourite") : T("Canción favorita", "Favourite song"));
-                row.SetButtonColor(4, 0, liked ? style.Accent.Lightened(0.2f) : new Color(1, 1, 1, 0.22f));
+                row.AddButton(3, UniversalIcons.Get(liked ? "heart" : "heart-line", ui.Pi(20)), 0, false, liked ? T("Quitar de favoritos", "Unfavourite") : T("Canción favorita", "Favourite song"));
+                row.SetButtonColor(3, 0, liked ? ui.Text : ui.Text with { A = 0.25f });
                 bool local = MusicStore.IsOffline(item);
-                row.SetIcon(5, local ? check : cloud);
-                row.SetIconModulate(5, local ? dim : style.Accent);
-                row.SetTooltipText(5, local ? T("Disponible sin conexión", "Available offline") : T("En línea (YouTube)", "Online (YouTube)"));
+                row.SetIcon(4, local ? check : cloud);
+                row.SetIconModulate(4, ui.Bar);
+                row.SetTooltipText(4, local ? T("Disponible sin conexión", "Available offline") : T("En línea (YouTube)", "Online (YouTube)"));
+                row.SetText(5, MusicTime(item.DurationMs));
+                row.SetTextAlignment(5, HorizontalAlignment.Right);
+                row.SetCustomColor(5, ui.Soft);
             }
             if (root.GetChildCount() > 0)
             {
@@ -1519,8 +1401,6 @@ public partial class ProfilesScreen
             string? key = open?.Key;
             open = null;
             CloseMore(focusButton: false);
-            detail.Visible = false;
-            header.Visible = filters.Visible = body.Visible = true;
             status.Text = "";
             RefreshGrid();
             int index = entries.FindIndex(entry => entry.Key == key);
@@ -1538,12 +1418,12 @@ public partial class ProfilesScreen
             if (open is null)
                 return;
             UpdateActions();
-            more.Visible = true;
+            more.Visible = moreShade.Visible = true;
             more.ResetSize();
-            var at = moreButton.GlobalPosition - detail.GlobalPosition + new Vector2(0, moreButton.Size.Y + Px(8));
-            at.Y = Math.Min(at.Y, Math.Max(0, detail.Size.Y - more.Size.Y));
-            at.X = Math.Min(at.X, Math.Max(0, detail.Size.X - more.Size.X));
-            more.Position = at;
+            // Positions are of the board, whatever the stage's scale is.
+            var under = board.GetGlobalTransform().AffineInverse() * moreButton.GetGlobalTransform().Origin + new Vector2(0, moreButton.Size.Y + ui.Px(26));
+            var size = more.GetCombinedMinimumSize();
+            more.Position = new Vector2(Math.Min(under.X, Math.Max(0, board.Size.X - size.X - ui.Px(20))), Math.Min(under.Y, Math.Max(0, board.Size.Y - size.Y - ui.Px(20))));
             WireMusicFocus();
             moreColumn.GetChildren().OfType<Button>().FirstOrDefault(button => button.Visible)?.GrabFocus();
         }
@@ -1552,7 +1432,7 @@ public partial class ProfilesScreen
         {
             if (!IsInstanceValid(more) || !more.Visible)
                 return;
-            more.Visible = false;
+            more.Visible = moreShade.Visible = false;
             if (focusButton)
                 moreButton.GrabFocus();
         }
@@ -1566,25 +1446,19 @@ public partial class ProfilesScreen
             play.Disabled = shuffle.Disabled = !songs;
             favorite.Visible = album;
             if (open?.Album is { } liked)
-            {
-                bool on = favoriteAlbums.Contains(liked.Id);
-                favorite.Modulate = on ? style.Accent.Lightened(0.2f) : Colors.White;
-                favorite.TooltipText = favorite.AccessibilityName = on ? T("Quitar álbum de favoritos", "Unfavourite album") : T("Álbum favorito", "Favourite album");
-            }
+                ShowHeart(favorite, favoriteAlbums.Contains(liked.Id));
             enqueue.Visible = toPlaylist.Visible = songs;
-            rename.Visible = album || playlist;
-            edit.Visible = vinylColor.Visible = album;
-            playlistImage.Visible = playlist;
+            vinylColor.Visible = album;
             download.Visible = album && shown.Any(item => YouTubeLinks.IsStream(item.Path));
             songLine.Visible = songHeading.GetParent<Control>()!.Visible = song is not null;
-            songHeading.Text = song is null ? "" : T($"CANCIÓN: {song.Title}", $"SONG: {song.Title}").ToUpperInvariant();
+            songHeading.Text = song is null ? "" : song.Title;
             favoriteSong.Visible = editTrack.Visible = song is not null;
             favoriteSong.Text = song is not null && favoriteTracks.Contains(song.Id) ? T("Quitar canción de favoritos", "Unfavourite song") : T("Canción favorita", "Favourite song");
             downloadTrack.Visible = song is not null && YouTubeLinks.IsStream(song.Path);
             removeDownload.Visible = song is not null && !YouTubeLinks.IsStream(song.Path) && _database.Music.TrackSource(song.Id) is not null;
             moveUp.Visible = moveDown.Visible = removeSong.Visible = playlist && song is not null;
             removeLine.Visible = remove.Visible = album || playlist;
-            remove.Text = playlist ? T("Eliminar playlist…", "Delete playlist…") : T("Quitar de la biblioteca…", "Remove from library…");
+            remove.Text = playlist ? T("Eliminar playlist", "Delete playlist") : T("Quitar de la biblioteca", "Remove from library");
             moreButton.Disabled = !moreColumn.GetChildren().OfType<Button>().Any(button => button.Visible);
             WireMusicFocus();
         }
@@ -1672,6 +1546,26 @@ public partial class ProfilesScreen
             Disc.QueueRedraw();
         }
         public Color LabelColor => _label;
+        /// <summary>The colour of the record itself: black unless the album has its own.</summary>
+        public Color Record { get; set; } = new("#0d0d0f");
+
+        /// <summary>The picture of the album's own record on the one that peeks out; nothing leaves the drawn one.</summary>
+        public void SetRecord(Texture2D? texture)
+        {
+            var picture = Disc.GetNodeOrNull<TextureRect>("Picture");
+            if (picture is null && texture is not null)
+            {
+                picture = new TextureRect { Name = "Picture", MouseFilter = Control.MouseFilterEnum.Ignore, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Material = RoundedCorners(0.5f) };
+                Disc.AddChild(picture);
+                picture.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+            }
+            if (picture is not null)
+            {
+                picture.Texture = texture;
+                picture.Visible = texture is not null;
+            }
+        }
     }
 
     private MusicSleeveParts MusicSleeve(string name, int cover, int disc, int discX, int discY, bool discOnly = false)
@@ -1697,7 +1591,7 @@ public partial class ProfilesScreen
         {
             float radius = Math.Min(discControl.Size.X, discControl.Size.Y) / 2;
             var centre = discControl.Size / 2;
-            discControl.DrawCircle(centre, radius, new Color("#0d0d0f"));
+            discControl.DrawCircle(centre, radius, parts.Record);
             // A faint rim, so the black record still stands out from the dark page.
             discControl.DrawArc(centre, radius - 1, 0, Mathf.Tau, 96, new Color(1, 1, 1, 0.16f), 1.5f, true);
             for (float groove = radius * 0.4f; groove < radius * 0.97f; groove += Math.Max(2f, radius / 38f))
@@ -1787,141 +1681,164 @@ public partial class ProfilesScreen
         return box;
     }
 
-    /// <summary>
-    /// A card of the library: the square sleeve with soft corners and its record behind it, which slides out a little
-    /// while the card is selected; the name and the artist underneath, and its offline and favourite marks.
-    /// </summary>
-    private Button MusicEntryCard(MusicEntry entry, int index, int side, LauncherStyle style, IReadOnlyDictionary<long, int> streaming, IReadOnlySet<long> favorites)
+    /// <summary>The picture of an album's own record, shown on the one that comes out of the sleeve.</summary>
+    private Texture2D? MusicRecordArt(MusicEntry entry) =>
+        entry.Album?.Vinyl is { } media ? LoadGridMedia(media, reduceMotion: true)?.Frames[0] : null;
+
+    /// <summary>The entry on the stage keeps its lavender frame; the others only have the ring of the selection.</summary>
+    private static void MarkMusicEntry(PrismUi ui, PrismCard card, bool on, bool row)
     {
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        var card = new Button { Name = $"MusicCard{index}", CustomMinimumSize = new Vector2(side, side + font * 3.6f), FocusMode = FocusModeEnum.All,
-            AccessibilityName = $"{entry.Title} · {entry.Subtitle}", TooltipText = entry.Title };
-        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
-            card.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
-        var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        column.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        column.AddThemeConstantOverride("separation", 6);
-        card.AddChild(column);
-        var art = MusicEntryArt(entry);
-        int disc = (int)(side * 0.9f), rest = (int)(side * 0.05f);
-        var sleeve = MusicSleeve("MusicCardCover", side, disc, rest, rest);
-        sleeve.Cover.Texture = art;
-        sleeve.SetLabel(ToColor(MusicPalette(entry.Key, art).Accent, 1));
-        column.AddChild(sleeve.Root);
-        // The selection: a white ring around the sleeve, and the record slides out to the right.
-        var ring = new Panel { Name = "MusicCardRing", MouseFilter = Control.MouseFilterEnum.Ignore, Visible = false, Size = new Vector2(side, side) };
-        var ringBox = MusicBox(Colors.Transparent, Math.Max(6, side / 28), new Color(1, 1, 1, 0.95f), 3);
-        ringBox.DrawCenter = false;
-        ringBox.ExpandMarginLeft = ringBox.ExpandMarginRight = ringBox.ExpandMarginTop = ringBox.ExpandMarginBottom = 4;
-        ring.AddThemeStyleboxOverride("panel", ringBox);
-        sleeve.Root.AddChild(ring);
-        Tween? slide = null;
-        void Slide(bool selected)
-        {
-            ring.Visible = selected;
-            // Over its neighbour while selected, so the record that slides out is not hidden under the next card.
-            card.ZIndex = selected ? 1 : 0;
-            float target = selected ? side * 0.3f : rest;
-            slide?.Kill();
-            if (_display.ReduceMotion || !card.IsInsideTree())
-            {
-                sleeve.Disc.Position = new Vector2(target, rest);
-                return;
-            }
-            slide = card.CreateTween();
-            slide.TweenProperty(sleeve.Disc, "position:x", target, 0.22).SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
-        }
-        card.FocusEntered += () => Slide(true);
-        card.FocusExited += () => Slide(false);
-        var name = new Label { Name = "MusicCardTitle", Text = entry.Title, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            MouseFilter = Control.MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(side, 0) };
-        name.AddThemeColorOverride("font_color", style.Text);
-        column.AddChild(name);
-        var line = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        column.AddChild(line);
-        var subtitle = new Label { Name = "MusicCardArtist", Text = entry.Subtitle, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-            MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ClipText = true };
-        subtitle.AddThemeColorOverride("font_color", style.TextDim);
-        subtitle.AddThemeFontSizeOverride("font_size", Math.Max(12, font - 2));
-        line.AddChild(subtitle);
-        AddMusicMarks(line, entry, style, streaming, favorites, font);
+        if (card.HasMeta("music_on") && card.GetMeta("music_on").AsBool() == on)
+            return;
+        card.SetMeta("music_on", on);
+        ui.Paint(card, on ? ui.Picked : row ? ui.Card : Colors.Transparent, on ? ui.Main : row ? ui.EdgeLow : Colors.Transparent, ui.Text, row ? 14 : 18);
+    }
+
+    /// <summary>A card of the library: the square cover, the name, the artist and its offline and favourite marks.</summary>
+    private PrismCard MusicEntryCard(PrismUi ui, MusicEntry entry, int index, float side, IReadOnlyDictionary<long, int> streaming, IReadOnlySet<long> favorites)
+    {
+        var card = new PrismCard($"MusicCard{index}") { AccessibilityName = $"{entry.Title} · {entry.Subtitle}", TooltipText = entry.Title };
+        card.Pad(ui, 10, 10, 10, 10);
+        var column = ui.Column(0);
+        card.Content.AddChild(column);
+        column.AddChild(new PrismPicture(ui, MusicEntryArt(entry), side - 20, side - 20, 12) { Name = "MusicCardCover" });
+        column.AddChild(ui.Gap(8));
+        var texts = ui.Column(0);
+        column.AddChild(ui.Inset(texts, 4, 0, 4, 0));
+        texts.AddChild(ui.Label(entry.Title, 18, 700, line: 25, cut: true, name: "MusicCardTitle"));
+        var line = ui.Row(8);
+        texts.AddChild(line);
+        line.AddChild(ui.Label(entry.Subtitle, 16, 400, ui.Dim, 23, cut: true, name: "MusicCardArtist"));
+        AddMusicMarks(ui, line, entry, streaming, favorites);
+        MarkMusicEntry(ui, card, false, row: false);
         return card;
     }
 
     /// <summary>A row of the list view: a small cover, title and artist, type, year, songs, length and the marks.</summary>
-    private Button MusicEntryRow(MusicEntry entry, int index, LauncherStyle style, IReadOnlyDictionary<long, int> streaming, IReadOnlySet<long> favorites)
+    private PrismCard MusicEntryRow(PrismUi ui, MusicEntry entry, int index, IReadOnlyDictionary<long, int> streaming, IReadOnlySet<long> favorites)
     {
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
-        var row = new Button { Name = $"MusicCard{index}", CustomMinimumSize = new Vector2(0, Px(70)), FocusMode = FocusModeEnum.All,
-            AccessibilityName = $"{entry.Title} · {entry.Subtitle}", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        foreach (string state in new[] { "normal", "disabled" })
-            row.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
-        row.AddThemeStyleboxOverride("hover", MusicBox(new Color(1, 1, 1, 0.05f), Px(12)));
-        row.AddThemeStyleboxOverride("pressed", MusicBox(new Color(1, 1, 1, 0.1f), Px(12)));
-        row.AddThemeStyleboxOverride("hover_pressed", MusicBox(new Color(1, 1, 1, 0.1f), Px(12)));
-        row.AddThemeStyleboxOverride("focus", MusicBox(new Color(1, 1, 1, 0.08f), Px(12), new Color(1, 1, 1, 0.92f), 2));
-        var margin = new MarginContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        margin.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        foreach (var (edge, value) in new[] { ("left", 14), ("right", 14), ("top", 7), ("bottom", 7) })
-            margin.AddThemeConstantOverride($"margin_{edge}", Px(value));
-        row.AddChild(margin);
-        var line = new HBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
-        line.AddThemeConstantOverride("separation", Px(14));
-        margin.AddChild(line);
-        line.AddChild(new TextureRect { Name = "MusicCardCover", Texture = MusicEntryArt(entry), CustomMinimumSize = new Vector2(Px(56), Px(56)),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-            Material = RoundedCorners(0.08f), MouseFilter = Control.MouseFilterEnum.Ignore });
-        var names = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Alignment = BoxContainer.AlignmentMode.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-        names.AddThemeConstantOverride("separation", 0);
-        line.AddChild(names);
-        var title = new Label { Name = "MusicCardTitle", Text = entry.Title, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true, MouseFilter = Control.MouseFilterEnum.Ignore };
-        title.AddThemeColorOverride("font_color", style.Text);
-        names.AddChild(title);
-        var artist = new Label { Name = "MusicCardArtist", Text = entry.Album?.Artist is { Length: > 0 } who ? who : entry.Subtitle,
-            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true, MouseFilter = Control.MouseFilterEnum.Ignore };
-        artist.AddThemeColorOverride("font_color", style.TextDim);
-        artist.AddThemeFontSizeOverride("font_size", Math.Max(12, font - 2));
-        names.AddChild(artist);
+        var row = new PrismCard($"MusicCard{index}", ui.Ph(74)) { AccessibilityName = $"{entry.Title} · {entry.Subtitle}", TooltipText = entry.Title,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.Pad(ui, 16, 8, 16, 8);
+        var line = ui.Row(14);
+        row.Content.AddChild(line);
+        line.AddChild(new PrismPicture(ui, MusicEntryArt(entry), 54, 54, 8) { Name = "MusicCardCover", SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        line.AddChild(ui.Two(entry.Title, entry.Album?.Artist is { Length: > 0 } who ? who : entry.Subtitle, 19, "MusicCardTitle", "MusicCardArtist"));
         string kind = entry.Album is { } album ? MusicKindName(album.Kind) + (album.GamePlatform is { Length: > 0 } platform ? " · " + platform : "")
             : entry.Kind == MusicEntryKind.Playlist ? T("Playlist", "Playlist") : entry.Kind == MusicEntryKind.Songs ? T("Búsqueda", "Search") : T("Playlist automática", "Automatic playlist");
-        var songs = entry.Album is { } counted ? counted.TrackCount : entry.Playlist?.TrackCount ?? -1;
+        int songs = entry.Album?.TrackCount ?? entry.Playlist?.TrackCount ?? -1;
         foreach (var (text, width) in new[]
         {
-            (kind, 200), (entry.Album?.Year ?? "", 64), (songs >= 0 ? songs.ToString() : "", 96), (entry.Album is { } timed ? MusicTime(timed.DurationMs) : "", 90)
+            (kind, 394), (entry.Album?.Year ?? "", 74), (songs >= 0 ? songs.ToString() : "", 104), (entry.Album is { } timed ? MusicTime(timed.DurationMs) : "", 96)
         })
         {
-            var label = new Label { Text = text, CustomMinimumSize = new Vector2(Px(width), 0), TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true,
-                VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
-            label.AddThemeColorOverride("font_color", style.Text.Darkened(0.2f));
-            label.AddThemeFontSizeOverride("font_size", Math.Max(12, font - 2));
+            var label = ui.Label(text, 17, 400, ui.Soft, 24, cut: true);
+            label.CustomMinimumSize = new Vector2(ui.Px(width), label.CustomMinimumSize.Y);
+            label.SizeFlagsHorizontal = SizeFlags.Fill;
             line.AddChild(label);
         }
-        var marks = new HBoxContainer { CustomMinimumSize = new Vector2(Px(28), 0), MouseFilter = Control.MouseFilterEnum.Ignore };
+        var marks = ui.Row(8);
+        marks.CustomMinimumSize = ui.V(56, 0);
+        marks.Alignment = BoxContainer.AlignmentMode.End;
         line.AddChild(marks);
-        AddMusicMarks(marks, entry, style, streaming, favorites, font);
+        AddMusicMarks(ui, marks, entry, streaming, favorites);
+        MarkMusicEntry(ui, row, false, row: true);
         return row;
     }
 
-    // Offline mark of an album: a check when every song is on the computer, a cloud when some still stream; a heart for a favourite.
-    private void AddMusicMarks(HBoxContainer line, MusicEntry entry, LauncherStyle style, IReadOnlyDictionary<long, int> streaming, IReadOnlySet<long> favorites, int font)
+    // The marks of an album: a heart for a favourite, and an arrow when every song is on the computer or a cloud when some still stream.
+    private void AddMusicMarks(PrismUi ui, HBoxContainer line, MusicEntry entry, IReadOnlyDictionary<long, int> streaming, IReadOnlySet<long> favorites)
     {
         if (entry.Album is not { } album)
             return;
-        int online = streaming.GetValueOrDefault(album.Id);
-        line.AddChild(new TextureRect
-        {
-            Name = online == 0 ? "MusicCardOffline" : "MusicCardOnline", Texture = UniversalIcons.Get(online == 0 ? "check" : "cloud", font),
-            StretchMode = TextureRect.StretchModeEnum.KeepCentered, MouseFilter = Control.MouseFilterEnum.Stop,
-            Modulate = online == 0 ? style.TextDim : style.Accent,
-            TooltipText = online == 0 ? T("Disponible sin conexión", "Available offline")
-                : online >= album.TrackCount ? T("Se reproduce en línea", "Plays online") : T($"{online} canción(es) en línea", $"{online} song(s) online")
-        });
         if (favorites.Contains(album.Id))
-            line.AddChild(new TextureRect { Texture = UniversalIcons.Get("heart", font), StretchMode = TextureRect.StretchModeEnum.KeepCentered,
-                Modulate = style.Accent, MouseFilter = Control.MouseFilterEnum.Ignore });
+            line.AddChild(ui.Icon("heart", 20));
+        int online = streaming.GetValueOrDefault(album.Id);
+        var mark = ui.Icon(online == 0 ? "offline" : "cloud", 20, ui.Bar);
+        mark.Name = online == 0 ? "MusicCardOffline" : "MusicCardOnline";
+        mark.MouseFilter = MouseFilterEnum.Pass;
+        mark.TooltipText = online == 0 ? T("Disponible sin conexión", "Available offline")
+            : online >= album.TrackCount ? T("Se reproduce en línea", "Plays online") : T($"{online} canción(es) en línea", $"{online} song(s) online");
+        line.AddChild(mark);
     }
+
+    /// <summary>
+    /// The player at the foot of the library: the cover, the song, its progress and Previous, Play and Next. Shuffle,
+    /// repeat, the volume and the queue are in the quick menu and the players of the interfaces.
+    /// </summary>
+    private Control BuildLibraryBar(PrismUi ui, float width)
+    {
+        var bar = ui.Panel(ui.Contrast ? ui.Card : new Color("#221C3A"), 18, ui.Contrast ? 2 : 0, ui.Edge, 10, 10);
+        bar.Name = "MusicBar";
+        bar.CustomMinimumSize = ui.V(width, 76);
+        var row = ui.Row(14, "MusicBarRow");
+        bar.AddChild(row);
+        var art = new PrismPicture(ui, null, 56, 56, 10) { Name = "MusicBarCover", SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        row.AddChild(art);
+        var texts = ui.Column(6);
+        texts.Alignment = BoxContainer.AlignmentMode.Center;
+        SetWide(texts);
+        row.AddChild(texts);
+        var caption = ui.Row(12);
+        texts.AddChild(caption);
+        var now = ui.Label("", 18, 700, line: 24, cut: true, name: "MusicNowPlaying");
+        caption.AddChild(now);
+        var time = ui.Label("", 17, 400, ui.Soft, 24, name: "MusicTime");
+        caption.AddChild(time);
+        var progress = new PrismSlider(ui, "MusicProgress", T("Posición", "Position"), 0, 6) { FocusMode = FocusModeEnum.None };
+        (progress.MaxValue, progress.Step) = (1, 0.001);
+        progress.CustomMinimumSize = ui.V(120, 8);
+        texts.AddChild(progress);
+        Button Transport(string name, string icon, string tooltip, Action pressed, bool main = false)
+        {
+            var button = ui.Button(name, "", icon, main ? PrismButton.Main : PrismButton.Ghost, main ? 50 : 48, iconSize: 26, radius: main ? 25 : 12);
+            button.CustomMinimumSize = ui.V(main ? 50 : 48, main ? 50 : 48);
+            button.TooltipText = button.AccessibilityName = tooltip;
+            button.Pressed += pressed;
+            row.AddChild(button);
+            return button;
+        }
+        Transport("MusicPrevious", "previous", T("Anterior", "Previous"), _music.Previous);
+        var toggle = Transport("MusicToggle", "play", T("Reproducir", "Play"), _music.Toggle, main: true);
+        Transport("MusicNext", "next", T("Siguiente", "Next"), _music.Next);
+        row.AddChild(ui.Gap(0, 2));
+        bool updating = false;
+        long shownAlbum = -1;
+        progress.ValueChanged += value =>
+        {
+            if (!updating && _music.LengthMs > 0)
+                _music.Seek((long)(value * _music.LengthMs));
+        };
+        void Update()
+        {
+            if (!IsInstanceValid(bar))
+                return;
+            updating = true;
+            now.Text = _music.Track is { } track ? (_music.Loading ? T("Cargando… ", "Loading… ") : "") + track.Title : T("Sin reproducción", "Nothing playing");
+            now.TooltipText = _music.Track is { } song ? string.Join(" · ", new[] { song.Title, song.Artist, _music.Album?.Title ?? "" }.Where(value => value.Length > 0)) : "";
+            long album = _music.Album?.Id ?? 0;
+            if (album != shownAlbum)
+            {
+                shownAlbum = album;
+                art.Show(_music.Album is { } playing && (playing.Cover ?? playing.Cd) is { } media ? LoadGridMedia(media, reduceMotion: true)?.Frames[0] : null);
+            }
+            toggle.Icon = UniversalIcons.Get(_music.Playing ? "pause" : "play", ui.Pi(26));
+            toggle.TooltipText = toggle.AccessibilityName = _music.Playing ? T("Pausa", "Pause") : T("Reproducir", "Play");
+            long length = _music.LengthMs;
+            if (!Input.IsMouseButtonPressed(MouseButton.Left))
+                progress.Value = length > 0 ? Math.Clamp(_music.PositionMs / (double)length, 0, 1) : 0;
+            time.Text = _music.Active ? T($"{MusicTime(_music.PositionMs)} de {MusicTime(length)}", $"{MusicTime(_music.PositionMs)} of {MusicTime(length)}") : "";
+            updating = false;
+        }
+        _music.Changed += Update;
+        bar.TreeExiting += () => _music.Changed -= Update;
+        var clock = new Godot.Timer { WaitTime = 0.25, Autostart = true };
+        clock.Timeout += Update;
+        bar.AddChild(clock);
+        Update();
+        return bar;
+    }
+
     /// <summary>The square art of an entry: an album's cover, a playlist's own image, or a generated mosaic or tile.</summary>
     private Texture2D MusicEntryArt(MusicEntry entry)
     {
@@ -2012,22 +1929,17 @@ public partial class ProfilesScreen
     /// <summary>A playlist's own image, or back to the generated one.</summary>
     private void ShowPlaylistImage(long profileId, Control opener, MusicPlaylist playlist, Action saved)
     {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicPlaylistImageDialog", T("Imagen de la playlist", "Playlist image"), opener);
-        apply.Text = T("Guardar", "Save");
-        body.AddChild(new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Elige una imagen tuya, o vuelve a la generada con las portadas de sus canciones.", "Choose an image of your own, or go back to the one generated from its songs' covers.") });
-        var row = new HBoxContainer();
-        var path = new LineEdit { Name = "MusicPlaylistImagePath", SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = T("Imagen (PNG, JPEG, WebP…)", "Image (PNG, JPEG, WebP…)") };
-        row.AddChild(path);
-        var browse = new Button { Name = "MusicPlaylistImageBrowse", Text = T("Explorar…", "Browse…") };
+        var (window, ui, column, close) = CreateMusicBox("MusicPlaylistImageDialog", T("Imagen de la playlist", "Playlist image"), opener, 860);
+        var line = ui.Row(12);
+        var path = ui.Input("MusicPlaylistImagePath", placeholder: "PNG, JPEG, WebP…");
+        line.AddChild(path);
+        var browse = ui.Button("MusicPlaylistImageBrowse", T("Explorar", "Browse"), "folder", height: 56);
         browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
-        row.AddChild(browse);
-        body.AddChild(row);
-        var generated = new CheckBox { Name = "MusicPlaylistImageGenerated", Text = T("Usar la imagen generada", "Use the generated image"), ButtonPressed = playlist.Image is null };
-        body.AddChild(generated);
-        var status = new Label { Name = "MusicPlaylistImageStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        path.TextChanged += text => generated.ButtonPressed = text.Trim().Length == 0 && generated.ButtonPressed;
+        line.AddChild(browse);
+        column.AddChild(ui.Field(T("Imagen", "Image"), line));
+        var generated = new PrismToggle(ui, "MusicPlaylistImageGenerated", T("Usar la imagen generada", "Use the generated image"), T("Se crea con las portadas de sus canciones.", "It is made from its songs' covers."), playlist.Image is null);
+        column.AddChild(generated);
+        var (status, apply) = MusicFoot(ui, column, "MusicPlaylistImageStatus", T("Guardar", "Save"), "check");
         apply.Pressed += () =>
         {
             try
@@ -2036,7 +1948,7 @@ public partial class ProfilesScreen
                     _database.Music.SetPlaylistImage(profileId, playlist.Id, path.Text.Trim());
                 else if (generated.ButtonPressed)
                     _database.Music.SetPlaylistImage(profileId, playlist.Id, null);
-                dialog.Hide();
+                window.Dialog.Hide();
                 saved();
             }
             catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
@@ -2045,8 +1957,8 @@ public partial class ProfilesScreen
                 status.Text = T("Revisa la imagen: PNG, JPEG, WebP, BMP o GIF de hasta 20 MB.", "Check the image: PNG, JPEG, WebP, BMP or GIF up to 20 MB.");
             }
         };
-        SetPreferencesFocus(apply, cancel, browse, generated);
-        OpenPreferencesDialog(dialog, new Vector2I(560, 340), path);
+        SetFocusRows(null, [close], [path, browse], [generated], [apply]);
+        OpenFullScreenWindow(window.Dialog, path);
     }
 
     /// <summary>
@@ -2057,133 +1969,98 @@ public partial class ProfilesScreen
     /// The height the controller hints take at the bottom of the window (they float over every interface): the
     /// library's bar leaves this strip free under its controls, so the hints never cover the volume or the time.
     /// </summary>
-    private static int HintStrip(int font) => (int)Math.Round(font * 2.4f) + 14;
 
-    private Control BuildMusicBar(Container parent, LauncherProfile profile, bool library = false)
+    /// <summary>The player of the quick menu: the song with its progress, every control, the volume and the queue.</summary>
+    private Control BuildMusicBar(PrismUi ui, Container parent)
     {
-        int font = Math.Max(16, Theme?.DefaultFontSize ?? 16);
-        float unit = font / 16f;
-        int Px(float value) => (int)Math.Round(value * unit);
-        var bar = new PanelContainer { Name = "MusicBar" };
-        bar.AddThemeStyleboxOverride("panel", library
-            ? new StyleBoxFlat { BgColor = new Color("#121215"), BorderColor = new Color(1, 1, 1, 0.07f), BorderWidthTop = 1,
-                ContentMarginLeft = Px(40), ContentMarginRight = Px(40), ContentMarginTop = Px(14), ContentMarginBottom = Px(10) + HintStrip(font) }
-            : new StyleBoxEmpty());
+        var bar = ui.Column(18, "MusicBar");
         parent.AddChild(bar);
-        var rows = new VBoxContainer();
-        bar.AddChild(rows);
-        // The library's bar is simple (2026-12-18): the song, its progress and Previous, Play and Next, then the
-        // library's own buttons; shuffle, repeat, the volume and the queue are in the quick menu and the full players.
-        var first = new HBoxContainer { Name = "MusicBarRow" };
-        first.AddThemeConstantOverride("separation", Px(14));
-        rows.AddChild(first);
-        var row = library ? first : new HBoxContainer();
-        if (!library)
-            rows.AddChild(row);
-        var art = new TextureRect { Name = "MusicBarCover", CustomMinimumSize = new Vector2(Px(52), Px(52)), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, Material = RoundedCorners(0.1f), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        first.AddChild(art);
-        var texts = new VBoxContainer { CustomMinimumSize = new Vector2(Px(library ? 340 : 300), 0), SizeFlagsHorizontal = library ? SizeFlags.Fill : SizeFlags.ExpandFill,
-            Alignment = BoxContainer.AlignmentMode.Center };
-        texts.AddThemeConstantOverride("separation", library ? Px(4) : 0);
-        first.AddChild(texts);
-        var now = new Label { Name = "MusicNowPlaying", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true };
+        var song = ui.Row(22);
+        bar.AddChild(song);
+        var art = new PrismPicture(ui, null, 112, 112, 14, ui.PanelMid) { Name = "MusicBarCover" };
+        song.AddChild(art);
+        var texts = ui.Column(4);
+        texts.Alignment = BoxContainer.AlignmentMode.Center;
+        SetWide(texts);
+        song.AddChild(texts);
+        var now = ui.Label("", 26, 700, line: 36, cut: true, name: "MusicNowPlaying");
         texts.AddChild(now);
-        var artist = new Label { Name = "MusicNowArtist", TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, ClipText = true, Modulate = new Color(1, 1, 1, 0.62f) };
-        if (!library)
-            texts.AddChild(artist);
-        Button Transport(string name, string icon, string tooltip, Action pressed)
+        var artist = ui.Label("", 19, 400, ui.Soft, 27, cut: true, name: "MusicNowArtist");
+        texts.AddChild(artist);
+        var timeline = ui.Row(16);
+        bar.AddChild(timeline);
+        var position = ui.Label("", 17, 400, ui.Soft, 24, name: "MusicPosition");
+        timeline.AddChild(position);
+        var progress = new PrismSlider(ui, "MusicProgress", T("Posición", "Position"), 0, 8);
+        (progress.MaxValue, progress.Step) = (1, 0.001);
+        timeline.AddChild(progress);
+        var time = ui.Label("", 17, 400, ui.Soft, 24, name: "MusicTime");
+        timeline.AddChild(time);
+        var row = ui.Row(12, "MusicBarRow");
+        bar.AddChild(row);
+        Button Transport(string name, string icon, string tooltip, Action pressed, bool main = false)
         {
-            var button = new Button { Name = name, Icon = UniversalIcons.Get(icon, Px(22)), TooltipText = tooltip, AccessibilityName = tooltip, ExpandIcon = false,
-                SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            var button = ui.Button(name, "", icon, main ? PrismButton.Main : PrismButton.Plain, 60, iconSize: 28);
+            button.TooltipText = button.AccessibilityName = tooltip;
             button.Pressed += pressed;
             row.AddChild(button);
             return button;
         }
-        // In the library the progress sits under the song's name, with the time on both sides.
-        var timeline = library ? new HBoxContainer() : row;
-        if (library)
-        {
-            timeline.AddThemeConstantOverride("separation", Px(10));
-            texts.AddChild(timeline);
-        }
+        void Lit(Button button, bool on) => ui.Paint(button, on ? ui.Picked : ui.Card, on ? ui.Stroke : ui.Edge, on ? ui.Text : ui.Soft, 14, 2, 0, 0);
         Transport("MusicPrevious", "previous", T("Anterior", "Previous"), _music.Previous);
-        var toggle = Transport("MusicToggle", "play", T("Reproducir", "Play"), _music.Toggle);
+        var toggle = Transport("MusicToggle", "play", T("Reproducir", "Play"), _music.Toggle, main: true);
         Transport("MusicNext", "next", T("Siguiente", "Next"), _music.Next);
-        Button? shuffle = library ? null : Transport("MusicShuffle", "shuffle", T("Aleatorio", "Shuffle"), () => _music.SetShuffle(!_music.Queue.Shuffle));
-        Button? repeat = library ? null : Transport("MusicRepeat", "repeat", T("Repetir", "Repeat"), () => _music.SetRepeat((MusicRepeat)(((int)_music.Queue.Repeat + 1) % 3)));
-        var position = new Label { Name = "MusicPosition", Modulate = new Color(1, 1, 1, 0.62f), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        timeline.AddChild(position);
-        var progress = new HSlider { Name = "MusicProgress", SizeFlagsHorizontal = SizeFlags.ExpandFill, MinValue = 0, MaxValue = 1, Step = 0.001,
-            SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = T("Posición", "Position"), CustomMinimumSize = new Vector2(Px(120), 0) };
-        timeline.AddChild(progress);
-        MusicSlider(progress, Px(4));
-        var time = new Label { Name = "MusicTime", Modulate = new Color(1, 1, 1, 0.62f), SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        timeline.AddChild(time);
-        if (library)
-        {
-            foreach (var label in new[] { position, time })
-                label.AddThemeFontSizeOverride("font_size", Math.Max(12, font - 3));
-            progress.FocusMode = FocusModeEnum.None;
-        }
-        HSlider? volume = null;
-        if (!library)
-        {
-            row.AddChild(new TextureRect { Texture = UniversalIcons.Get("audio", Px(20)), StretchMode = TextureRect.StretchModeEnum.KeepCentered, Modulate = new Color(1, 1, 1, 0.62f) });
-            volume = new HSlider { Name = "MusicVolume", MinValue = 0, MaxValue = 100, Step = 5, CustomMinimumSize = new Vector2(Px(100), 0),
-                SizeFlagsVertical = SizeFlags.ShrinkCenter, AccessibilityName = T("Volumen", "Volume"), Value = _music.Volume };
-            row.AddChild(volume);
-            MusicSlider(volume, Px(4));
-            Transport("MusicQueueButton", "queue", T("Cola", "Queue"), () => ShowMusicQueue(row));
-        }
-        var accent = LauncherStyles.For(StyleScope.Music, _display.HighContrast).Accent;
-        if (!library)
-            SteppedSlider(progress, row, accent);
-        if (volume is not null)
-            SteppedSlider(volume, row, accent);
+        row.AddChild(ui.Gap(0, 8));
+        var shuffle = Transport("MusicShuffle", "shuffle", T("Aleatorio", "Shuffle"), () => _music.SetShuffle(!_music.Queue.Shuffle));
+        var repeat = Transport("MusicRepeat", "repeat", T("Repetir", "Repeat"), () => _music.SetRepeat((MusicRepeat)(((int)_music.Queue.Repeat + 1) % 3)));
+        row.AddChild(PrismUi.Spring());
+        row.AddChild(ui.Icon("audio", 26, ui.Soft));
+        var volume = new PrismSlider(ui, "MusicVolume", T("Volumen", "Volume"), _music.Volume, 8) { SizeFlagsHorizontal = SizeFlags.Fill };
+        volume.Step = 5;
+        row.AddChild(volume);
+        row.AddChild(ui.Gap(0, 8));
+        Transport("MusicQueueButton", "queue", T("Cola", "Queue"), () => ShowMusicQueue(row));
+        SteppedSlider(progress, row, ui.Main);
+        SteppedSlider(volume, row, ui.Main);
         bool updating = false;
         long shownAlbum = -1;
+        (bool Shuffle, MusicRepeat Repeat)? lit = null;
         progress.ValueChanged += value =>
         {
             if (!updating && _music.LengthMs > 0)
                 _music.Seek((long)(value * _music.LengthMs));
         };
-        if (volume is not null)
-            volume.ValueChanged += value =>
-            {
-                if (!updating)
-                    _music.SetVolume((int)value);
-            };
+        volume.ValueChanged += value =>
+        {
+            if (!updating)
+                _music.SetVolume((int)value);
+        };
         void Update()
         {
             if (!IsInstanceValid(bar))
                 return;
             updating = true;
-            now.Text = _music.Track is { } track
-                ? (_music.Loading ? T("Cargando… ", "Loading… ") : "") + track.Title
-                : T("Sin reproducción", "Nothing playing");
-            artist.Text = _music.Track is { } song
-                ? string.Join(" · ", new[] { song.Artist, _music.Album?.Title ?? "" }.Where(value => value.Length > 0))
+            now.Text = _music.Track is { } track ? (_music.Loading ? T("Cargando… ", "Loading… ") : "") + track.Title : T("Sin reproducción", "Nothing playing");
+            artist.Text = _music.Track is { } playingSong
+                ? string.Join(" · ", new[] { playingSong.Artist, _music.Album?.Title ?? "" }.Where(value => value.Length > 0))
                 : T("Elige un álbum o una playlist.", "Choose an album or a playlist.");
             long album = _music.Album?.Id ?? 0;
             if (album != shownAlbum)
             {
                 shownAlbum = album;
-                art.Texture = _music.Album is { } playing && (playing.Cover ?? playing.Cd) is { } media ? LoadGridMedia(media, reduceMotion: true)?.Frames[0] : null;
+                art.Show(_music.Album is { } playing && (playing.Cover ?? playing.Cd) is { } media ? LoadGridMedia(media, reduceMotion: true)?.Frames[0] : null);
             }
-            art.Visible = art.Texture is not null || library;
-            toggle.Icon = UniversalIcons.Get(_music.Playing ? "pause" : "play", Px(22));
+            toggle.Icon = UniversalIcons.Get(_music.Playing ? "pause" : "play", ui.Pi(28));
             toggle.TooltipText = toggle.AccessibilityName = _music.Playing ? T("Pausa", "Pause") : T("Reproducir", "Play");
-            if (shuffle is not null)
+            var state = (_music.Queue.Shuffle, _music.Queue.Repeat);
+            if (state != lit)
             {
-                shuffle.Modulate = _music.Queue.Shuffle ? accent : new Color(1, 1, 1, 0.7f);
-                shuffle.TooltipText = shuffle.AccessibilityName = _music.Queue.Shuffle ? T("Aleatorio: sí", "Shuffle: on") : T("Aleatorio: no", "Shuffle: off");
-            }
-            if (repeat is not null)
-            {
-                repeat.Icon = UniversalIcons.Get(_music.Queue.Repeat == MusicRepeat.One ? "repeat-one" : "repeat", Px(22));
-                repeat.Modulate = _music.Queue.Repeat == MusicRepeat.Off ? new Color(1, 1, 1, 0.7f) : accent;
-                repeat.TooltipText = repeat.AccessibilityName = _music.Queue.Repeat switch
+                lit = state;
+                Lit(shuffle, state.Shuffle);
+                shuffle.TooltipText = shuffle.AccessibilityName = state.Shuffle ? T("Aleatorio: sí", "Shuffle: on") : T("Aleatorio: no", "Shuffle: off");
+                Lit(repeat, state.Repeat != MusicRepeat.Off);
+                repeat.Icon = UniversalIcons.Get(state.Repeat == MusicRepeat.One ? "repeat-one" : "repeat", ui.Pi(28));
+                repeat.TooltipText = repeat.AccessibilityName = state.Repeat switch
                 {
                     MusicRepeat.Off => T("Repetir: no", "Repeat: off"),
                     MusicRepeat.All => T("Repetir: todo", "Repeat: all"),
@@ -2195,8 +2072,7 @@ public partial class ProfilesScreen
                 progress.Value = length > 0 ? Math.Clamp(_music.PositionMs / (double)length, 0, 1) : 0;
             position.Text = _music.Active ? MusicTime(_music.PositionMs) : "";
             time.Text = _music.Active ? MusicTime(length) : "";
-            if (volume is not null)
-                volume.Value = _music.Volume;
+            volume.Value = _music.Volume;
             updating = false;
         }
         _music.Changed += Update;
@@ -2205,7 +2081,6 @@ public partial class ProfilesScreen
         clock.Timeout += Update;
         bar.AddChild(clock);
         Update();
-        _ = profile;
         return bar;
     }
 

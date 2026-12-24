@@ -19,86 +19,118 @@ public partial class ProfilesScreen
         long profileId = profile.Id;
         var stored = _database.Music.GetPreferences(profileId);
         string? before = stored.VinylColors.GetValueOrDefault(album.Id);
-        var window = CreateMusicWindow("VinylColor", T("Cambiar color de vinilo", "Change record colour"), opener);
+        // A record of this album already turning on screen is the sample: the window stands at the side and lets it be
+        // seen. Without one, the window shows its own.
+        bool beside = GetTree().Root.FindChildren("VinylRecord", "Node3D", true, false).OfType<Node3D>().Any(record => record.GetMeta("album", 0L).AsInt64() == album.Id);
+        string heading = T("Color del vinilo", "Record colour");
+        UniversalWindow window;
+        PrismUi ui;
+        VBoxContainer column;
+        Button cancel;
+        if (beside)
+        {
+            (window, ui, var board) = CreatePrismWindow("VinylColor", heading, opener, back: Colors.Transparent);
+            var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+            ui.Pin(board, center, 24, 0, null, 0);
+            var box = ui.Panel(ui.Window, 26, 2, ui.Stroke, 28, 26);
+            box.Name = "Box";
+            box.MouseFilter = MouseFilterEnum.Stop;
+            box.CustomMinimumSize = ui.V(520, 0);
+            center.AddChild(box);
+            column = ui.Column(18, "BoxColumn");
+            box.AddChild(column);
+            RetireActions(window);
+            cancel = BoxHeading(ui, column, heading, window.Dialog);
+        }
+        else
+            (window, ui, column, cancel) = CreateMusicBox("VinylColor", heading, opener, 1100);
         var dialog = window.Dialog;
-        dialog.SetMeta(WindowSideMeta, true);
-        var body = window.Body;
-        var apply = window.Apply;
-        var cancel = window.Cancel;
         string? chosen = before;
         bool applied = false;
 
-        var sample = new ColorRect { Name = "VinylColorSample", CustomMinimumSize = new Vector2(44, 44), MouseFilter = Control.MouseFilterEnum.Ignore };
-        var hex = new LineEdit
+        var parts = ui.Row(36);
+        column.AddChild(parts);
+        MusicSleeveParts? sample = null;
+        var left = ui.Column(18);
+        if (!beside)
         {
-            Name = "VinylColorHex", PlaceholderText = "#1A1A1A", MaxLength = 7, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            AccessibilityName = T("Color en hexadecimal", "Hexadecimal colour")
-        };
-        var top = new HBoxContainer();
-        top.AddThemeConstantOverride("separation", 12);
-        top.AddChild(sample);
-        top.AddChild(hex);
-        body.AddChild(new Label { Text = T("Color HEX", "HEX colour") });
-        body.AddChild(top);
-        var status = new Label { Name = "VinylColorStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        status.AddThemeFontSizeOverride("font_size", Math.Max(12, (Theme?.DefaultFontSize ?? 16) - 3));
-        body.AddChild(status);
-        // User's instruction (2026-12-14): a picker for any colour, besides HEX and the cover's colours.
+            parts.AddChild(left);
+            var place = ui.Panel(ui.PanelMid with { A = 0.6f }, 18);
+            place.CustomMinimumSize = ui.V(380, 340);
+            left.AddChild(place);
+            var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+            place.AddChild(center);
+            sample = MusicSleeve("VinylColorSample", ui.Pi(300), ui.Pi(300), 0, 0, discOnly: true);
+            // The cover is the label at the centre of the coloured record.
+            sample.Cover.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
+            sample.Cover.Position = ui.V(99, 99);
+            sample.Cover.Size = ui.V(102, 102);
+            sample.Cover.Texture = LoadGridMedia(album.Cover, reduceMotion: true)?.Frames[0];
+            center.AddChild(sample.Root);
+        }
+        var body = ui.Column(18);
+        SetWide(body);
+        parts.AddChild(body);
         var picker = new ColorPicker
         {
             Name = "VinylColorPicker", EditAlpha = false, PresetsVisible = false, CanAddSwatches = false, ColorModesVisible = false,
             HexVisible = false, SamplerVisible = false, SlidersVisible = false, PickerShape = ColorPicker.PickerShapeType.HsvRectangle,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill
         };
-        body.AddChild(new Label { Text = T("Cualquier color", "Any colour") });
-        body.AddChild(picker);
+        // User's instruction (2026-12-14): a picker for any colour, besides HEX and the cover's colours.
+        var any = ui.Field(T("Cualquier color", "Any colour"), picker);
+        (beside ? body : left).AddChild(any);
 
+        var hex = ui.Input("VinylColorHex", placeholder: "#1A1A1A");
+        hex.MaxLength = 7;
+        hex.AccessibilityName = T("Color en hexadecimal", "Hexadecimal colour");
+        Action<string?> choose = _ => { };
+        var rows = new List<IEnumerable<Control?>> { new Control?[] { cancel } };
+        var swatchButtons = new List<(Button Button, string Color)>();
         var swatches = VinylSwatches(album);
-        body.AddChild(new Label
+        HFlowContainer Swatches(string name, string caption, IReadOnlyList<string> colors)
         {
-            Text = swatches.FromCover ? T("Colores de la portada", "Colours of the cover") : T("Colores clásicos (el álbum no tiene portada)", "Classic colours (the album has no cover)")
-        });
-        var grid = new GridContainer { Name = "VinylColorSwatches", Columns = 6 };
-        grid.AddThemeConstantOverride("h_separation", 8);
-        grid.AddThemeConstantOverride("v_separation", 8);
-        body.AddChild(grid);
-        var route = new List<Control> { hex };
-        foreach (string swatch in swatches.Colors)
-        {
-            var button = new Button
+            var flow = new HFlowContainer { Name = name, MouseFilter = MouseFilterEnum.Ignore };
+            flow.AddThemeConstantOverride("h_separation", ui.Pi(14));
+            flow.AddThemeConstantOverride("v_separation", ui.Pi(12));
+            body.AddChild(ui.Field(caption, flow, 12));
+            foreach (string swatch in colors)
             {
-                Name = $"VinylColorSwatch{grid.GetChildCount()}", CustomMinimumSize = new Vector2(52, 52), TooltipText = "#" + swatch.ToUpperInvariant(),
-                AccessibilityName = T("Color ", "Colour ") + "#" + swatch.ToUpperInvariant()
-            };
-            var color = new Color("#" + swatch);
-            foreach (var (state, border) in new[] { ("normal", 0), ("hover", 2), ("pressed", 3), ("focus", 3) })
-            {
-                var style = new StyleBoxFlat { BgColor = color, BorderColor = _display.HighContrast ? Colors.Yellow : new Color("e8c27a") };
-                style.SetCornerRadiusAll(8);
-                style.SetBorderWidthAll(border);
-                if (state == "normal")
+                var button = new Button
                 {
-                    style.BorderColor = new Color(1, 1, 1, 0.25f);
-                    style.SetBorderWidthAll(1);
-                }
-                button.AddThemeStyleboxOverride(state, style);
+                    Name = $"VinylColorSwatch{swatchButtons.Count}", CustomMinimumSize = ui.V(64, 64), TooltipText = "#" + swatch.ToUpperInvariant(),
+                    AccessibilityName = T("Color ", "Colour ") + "#" + swatch.ToUpperInvariant(), MouseDefaultCursorShape = CursorShape.PointingHand
+                };
+                button.Pressed += () => hex.Text = "#" + swatch.ToUpperInvariant();
+                button.Pressed += () => choose(swatch);
+                flow.AddChild(button);
+                swatchButtons.Add((button, swatch));
             }
-            button.Pressed += () => hex.Text = "#" + swatch.ToUpperInvariant();
-            button.Pressed += () => Choose(swatch);
-            grid.AddChild(button);
-            route.Add(button);
+            rows.Add(flow.GetChildren().OfType<Control>().ToArray());
+            return flow;
         }
-        var original = new Button { Name = "VinylColorOriginal", Text = T("Color original", "Original colour") };
+        if (swatches.FromCover)
+            Swatches("VinylColorSwatches", T("De la portada", "From the cover"), [.. swatches.Colors.Take(beside ? 10 : 12)]);
+        Swatches("VinylColorClassics", T("Clásicos", "Classics"), ClassicVinylColors);
+        body.AddChild(ui.Field(T("Color HEX", "HEX colour"), hex));
+        rows.Add([hex]);
+        var status = ui.Label("", 17, 400, ui.Soft, 25, wrap: true, name: "VinylColorStatus");
+        body.AddChild(status);
+        var foot = ui.Row(14);
+        body.AddChild(foot);
+        var original = ui.Button("VinylColorOriginal", T("Color original", "Original colour"), "rotate-left");
         original.Pressed += () =>
         {
             hex.Text = "";
-            Choose(null);
+            choose(null);
         };
-        body.AddChild(original);
-        route.Add(original);
-        route.Add(cancel);
-        route.Add(apply);
+        foot.AddChild(original);
+        foot.AddChild(PrismUi.Spring());
+        var apply = ui.Button("Apply", T("Guardar", "Save"), "check", PrismButton.Main);
+        foot.AddChild(apply);
+        rows.Add([original, apply]);
 
+        choose = value => Choose(value);
         picker.ColorChanged += color =>
         {
             string value = color.ToHtml(false).ToLowerInvariant();
@@ -111,7 +143,13 @@ public partial class ProfilesScreen
             chosen = value;
             if (!fromPicker)
                 picker.Color = value is null ? OwnPressing(album.Id) : new Color("#" + value);
-            sample.Color = value is null ? new Color(0, 0, 0, 0) : new Color("#" + value);
+            if (sample is not null)
+            {
+                sample.Record = value is null ? OwnPressing(album.Id) : new Color("#" + value);
+                sample.Disc.QueueRedraw();
+            }
+            foreach (var (button, color) in swatchButtons)
+                PaintSwatch(ui, button, new Color("#" + color), color == value);
             status.Text = value is null ? T("Color propio del álbum", "The album's own colour") : "#" + value.ToUpperInvariant();
             PaintAlbumRecords(album.Id, value is null ? null : new Color("#" + value));
         }
@@ -156,8 +194,15 @@ public partial class ProfilesScreen
             if (!applied)
                 PaintAlbumRecords(album.Id, before is null ? null : new Color("#" + before));
         };
-        SetFocusCycle(route);
-        OpenPreferencesDialog(dialog, new Vector2I(460, 900), grid.GetChildCount() > 0 ? (Control)grid.GetChild(0) : hex);
+        SetFocusRows(null, [.. rows]);
+        OpenFullScreenWindow(dialog, swatchButtons[0].Button);
+    }
+
+    private static void PaintSwatch(PrismUi ui, Button button, Color color, bool on)
+    {
+        foreach (string state in new[] { "normal", "hover", "pressed" })
+            button.AddThemeStyleboxOverride(state, ui.Box(color, 32, on ? 4 : 2, on ? ui.Main : ui.Edge));
+        button.AddThemeStyleboxOverride("focus", ui.Ring(32));
     }
 
     /// <summary>The colour an album's record has without a chosen one, read from a record on screen.</summary>

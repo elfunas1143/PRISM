@@ -39,17 +39,21 @@ public partial class ProfilesScreen
 
     private void ShowMusicQueue(Control opener)
     {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicQueue", T("Cola de reproducción", "Play queue"), opener);
-        apply.Text = T("Reproducir", "Play");
-        cancel.Text = T("Cerrar", "Close");
-        var items = new ItemList { AccessibilityName = T("Cola de reproducción", "Play queue"), Name = "MusicQueueList", CustomMinimumSize = new Vector2(0, 240), SizeFlagsVertical = SizeFlags.ExpandFill };
-        body.AddChild(items);
-        var row = new HBoxContainer();
-        var remove = new Button { Name = "MusicQueueRemove", Text = T("Quitar de la cola", "Remove from queue") };
-        var clear = new Button { Name = "MusicQueueClear", Text = T("Vaciar cola", "Clear queue") };
-        row.AddChild(remove);
-        row.AddChild(clear);
-        body.AddChild(row);
+        var (window, ui, column, close) = CreateMusicBox("MusicQueue", T("Cola de reproducción", "Play queue"), opener, 900, 720);
+        var dialog = window.Dialog;
+        var items = new ItemList { AccessibilityName = T("Cola de reproducción", "Play queue"), Name = "MusicQueueList", SizeFlagsVertical = SizeFlags.ExpandFill };
+        items.AddThemeFontSizeOverride("font_size", ui.Fs(20));
+        items.AddThemeConstantOverride("v_separation", ui.Pi(16));
+        column.AddChild(items);
+        var foot = ui.Row(14);
+        column.AddChild(foot);
+        var remove = ui.Button("MusicQueueRemove", T("Quitar de la cola", "Remove from queue"), "prism-close");
+        var clear = ui.Button("MusicQueueClear", T("Vaciar cola", "Clear queue"), "trash");
+        foot.AddChild(remove);
+        foot.AddChild(clear);
+        foot.AddChild(PrismUi.Spring());
+        var apply = ui.Button("Apply", T("Reproducir", "Play"), "prism-run", PrismButton.Main);
+        foot.AddChild(apply);
         void Fill()
         {
             items.Clear();
@@ -99,29 +103,31 @@ public partial class ProfilesScreen
             _music.Queue.Clear();
             Fill();
         };
-        SetPreferencesFocus(apply, cancel, remove, clear);
-        items.FocusNeighborBottom = items.GetPathTo(remove);
-        remove.FocusNeighborTop = clear.FocusNeighborTop = remove.GetPathTo(items);
-        OpenPreferencesDialog(dialog, new Vector2I(620, 520), items);
+        SetFocusRows(null, [close], [items], [remove, clear, apply]);
+        OpenFullScreenWindow(dialog, items);
     }
 
     /// <summary>The quick menu opened from anywhere with F5 or the music button of the controller.</summary>
     private void ShowMusicQuickMenu(LauncherProfile profile)
     {
         var opener = GetViewport().GuiGetFocusOwner();
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicQuickMenu", T("Música", "Music"), opener);
-        apply.Text = T("Abrir Música", "Open Music");
-        cancel.Text = T("Cerrar", "Close");
-        BuildMusicBar(body, profile);
-        var buttons = FindChildren("*", "Button", owned: false).OfType<Button>().Where(button => body.IsAncestorOf(button)).ToArray();
+        var (window, ui, column, close) = CreateMusicBox("MusicQuickMenu", T("Música", "Music"), opener, 1080);
+        var dialog = window.Dialog;
+        BuildMusicBar(ui, column);
+        var buttons = column.FindChildren("*", "Button", owned: false).OfType<Button>().Where(button => button != close && button.Visible).ToArray();
+        var foot = ui.Row(14);
+        column.AddChild(foot);
+        foot.AddChild(PrismUi.Spring());
+        var apply = ui.Button("Apply", T("Abrir Música", "Open Music"), "music", PrismButton.Main);
+        foot.AddChild(apply);
         var returnScreen = CurrentScreen(profile);
         apply.Pressed += () =>
         {
             dialog.Hide();
             ShowMusic(profile, returnScreen);
         };
-        SetPreferencesFocus(apply, cancel, buttons);
-        OpenPreferencesDialog(dialog, new Vector2I(760, 300), buttons.Single(button => button.Name == "MusicToggle"));
+        SetFocusRows(null, [close], buttons, [apply]);
+        OpenFullScreenWindow(dialog, buttons.Single(button => button.Name == "MusicToggle"));
     }
 
     /// <summary>Where Back returns from the music section: the interface or menu shown now.</summary>
@@ -133,189 +139,70 @@ public partial class ProfilesScreen
         _ => () => ReturnToLauncher(profile)
     };
 
-    /// <summary>
-    /// Imports music from a folder or from YouTube. <paramref name="showTab"/> opens a section of the library with an
-    /// album selected, where the YouTube searches go once something is imported.
-    /// </summary>
-    private void ShowMusicImport(LauncherProfile profile, Control opener, Action done, Action<MusicTab, long> showTab)
-    {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicImportDialog", T("Importar música", "Import music"), opener);
-        apply.Text = T("Buscar", "Search");
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Elige una carpeta. Los archivos se quedan donde están; después confirmarás si cada álbum es una banda sonora o un álbum.",
-                "Choose a folder. The files stay where they are; next you confirm whether each album is a soundtrack or an album.")
-        });
-        var row = new HBoxContainer();
-        var folder = new LineEdit { Name = "MusicImportFolder", SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = T("Carpeta de música", "Music folder") };
-        row.AddChild(folder);
-        var browse = new Button { Name = "MusicImportBrowse", Text = T("Explorar…", "Browse…") };
-        browse.Pressed += () => SelectPath(folder, GameSource.Rom, folder: true);
-        row.AddChild(browse);
-        body.AddChild(row);
-        var subfolders = new CheckBox { Name = "MusicImportSubfolders", Text = T("Incluir subcarpetas", "Include subfolders"), ButtonPressed = true };
-        body.AddChild(subfolders);
-        var youtube = new Button { Name = "MusicImportYouTube", Text = T("Desde YouTube…", "From YouTube…") };
-        youtube.Pressed += () =>
-        {
-            dialog.Hide();
-            ShowYouTubeImport(profile, opener, done, showTab, () => ShowMusicImport(profile, opener, done, showTab));
-        };
-        body.AddChild(youtube);
-        var status = new Label { Name = "MusicImportStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        apply.Pressed += async () =>
-        {
-            string path = folder.Text.Trim();
-            apply.Disabled = true;
-            status.Text = T("Buscando música…", "Looking for music…");
-            try
-            {
-                bool deep = subfolders.ButtonPressed;
-                var proposals = await Task.Run(() => _database.Music.Scan(path, deep, new VlcAudioProbe()));
-                if (!IsInstanceValid(dialog))
-                    return;
-                if (proposals.Count == 0)
-                {
-                    status.Text = T("No se encontró música nueva en esa carpeta.", "No new music was found in that folder.");
-                    apply.Disabled = false;
-                    return;
-                }
-                dialog.Hide();
-                ShowMusicClassification(opener, proposals, done);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            {
-                GD.Print($"Music folder rejected: {error.GetType().Name}");
-                status.Text = T("No se pudo abrir esa carpeta.", "That folder could not be opened.");
-                apply.Disabled = false;
-            }
-        };
-        SetPreferencesFocus(apply, cancel, browse, subfolders, youtube);
-        OpenPreferencesDialog(dialog, new Vector2I(620, 380), folder);
-    }
-
-    /// <summary>Every album needs a confirmed kind before it is stored; each starts on the suggestion.</summary>
-    /// <summary>With a <paramref name="section"/>, only that section's kinds are offered (a music search goes to Albums).</summary>
-    private void ShowMusicClassification(Control opener, IReadOnlyList<MusicAlbumProposal> proposals, Action done, Action<IReadOnlyList<long>>? imported = null,
-        MusicSection? section = null)
-    {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicClassify", T("Clasificar antes de importar", "Classify before importing"), opener);
-        apply.Text = T("Importar", "Import");
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Revisa la clasificación propuesta. Las bandas sonoras y los álbumes se muestran y cuentan por separado; puedes cambiarla después.",
-                "Check the proposed classification. Soundtracks and albums are shown and counted apart; you can change it later.")
-        });
-        var fields = new List<BaseButton>();
-        var choices = new List<(CheckBox Include, OptionButton Kind)>();
-        var kinds = section is { } only ? MusicKinds.In(only).ToArray() : Enum.GetValues<MusicKind>();
-        for (int index = 0; index < proposals.Count; index++)
-        {
-            var proposal = proposals[index];
-            var include = new CheckBox
-            {
-                Name = $"MusicClassifyInclude{index}", ButtonPressed = true, AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = $"{proposal.Title}{(proposal.Artist.Length > 0 ? " — " + proposal.Artist : "")} · " +
-                    T($"{proposal.Tracks.Count} canción(es)", $"{proposal.Tracks.Count} song(s)")
-            };
-            body.AddChild(include);
-            var kind = new OptionButton { Name = $"MusicClassifyKind{index}", AccessibilityName = T("Clasificación", "Classification") };
-            foreach (var value in kinds)
-                kind.AddItem(MusicKindName(value) + (value == proposal.Suggested ? T(" (sugerencia)", " (suggested)") : ""));
-            kind.Select(Math.Max(0, Array.IndexOf(kinds, proposal.Suggested)));
-            body.AddChild(kind);
-            fields.Add(include);
-            fields.Add(kind);
-            choices.Add((include, kind));
-        }
-        var status = new Label { Name = "MusicClassifyStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        apply.Pressed += () =>
-        {
-            var stored = new List<long>();
-            for (int index = 0; index < proposals.Count; index++)
-            {
-                if (!choices[index].Include.ButtonPressed)
-                    continue;
-                try
-                {
-                    stored.Add(_database.Music.Import(proposals[index], kinds[choices[index].Kind.Selected]));
-                }
-                catch (Exception error) when (error is ArgumentException or Microsoft.Data.Sqlite.SqliteException or IOException)
-                {
-                    GD.Print($"Music album skipped: {error.GetType().Name}");
-                }
-            }
-            dialog.Hide();
-            imported?.Invoke(stored);
-            done();
-            GD.Print($"Music import: {stored.Count} album(s)");
-        };
-        SetPreferencesFocus(apply, cancel, [.. fields]);
-        OpenPreferencesDialog(dialog, new Vector2I(700, 640), fields.Count > 0 ? fields[0] : apply);
-    }
-
+    /// <summary>The data and pictures of an album, from the cabinet of the Shelf and the XMB; the library has them in its page.</summary>
     private void ShowMusicAlbumEditor(LauncherProfile profile, Control opener, MusicAlbum album, Action saved)
     {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicAlbumEditor", T("Editar álbum", "Edit album"), opener);
-        apply.Text = T("Guardar", "Save");
-        var fields = new List<Control>();
-        LineEdit Field(string name, string caption, string value)
+        var (window, ui, column, close) = CreateMusicBox("MusicAlbumEditor", T("Editar álbum", "Edit album"), opener, 1240, 860);
+        var scroll = ui.Scroll("MusicAlbumScroll");
+        column.AddChild(ScrollRoom(ui, scroll));
+        var body = ui.Column(18);
+        var inset = ui.Inset(body, 6, 4, 14, 4);
+        SetWide(inset);
+        scroll.AddChild(inset);
+        var rows = new List<Control?[]> { new Control?[] { close } };
+        LineEdit[] Pair(params (string Name, string Caption, string Value)[] fields)
         {
-            body.AddChild(new Label { Text = caption });
-            var row = new HBoxContainer();
-            var edit = new LineEdit { Name = name, Text = value, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            row.AddChild(edit);
-            body.AddChild(row);
-            fields.Add(edit);
-            return edit;
+            var line = ui.Row(18);
+            body.AddChild(line);
+            var edits = fields.Select(field =>
+            {
+                var edit = ui.Input(field.Name, field.Value);
+                var holder = ui.Field(field.Caption, edit);
+                SetWide(holder);
+                line.AddChild(holder);
+                return edit;
+            }).ToArray();
+            rows.Add([.. edits]);
+            return edits;
         }
-        var titleField = Field("MusicAlbumTitle", T("Título", "Title"), album.Title);
-        var artistField = Field("MusicAlbumArtist", T("Artista", "Artist"), album.Artist);
-        var yearField = Field("MusicAlbumYear", T("Año", "Year"), album.Year);
-        var genreField = Field("MusicAlbumGenre", T("Género", "Genre"), album.Genre);
+        var names = Pair(("MusicAlbumTitle", T("Título", "Title"), album.Title), ("MusicAlbumArtist", T("Artista", "Artist"), album.Artist));
+        var facts = Pair(("MusicAlbumYear", T("Año", "Year"), album.Year), ("MusicAlbumGenre", T("Género", "Genre"), album.Genre));
         // The game and console of a soundtrack: soundtracks with the same game share a card, one version per console.
-        var gameField = Field("MusicAlbumGame", T("Juego (bandas sonoras)", "Game (soundtracks)"), album.GameTitle ?? "");
-        var platformField = Field("MusicAlbumPlatform", T("Consola", "Console"), album.GamePlatform ?? "");
-        var kind = ShelfChoice(body, "MusicAlbumKind", T("Clasificación", "Classification"), (int)album.Kind, [.. Enum.GetValues<MusicKind>().Select(MusicKindName)]);
-        fields.Add(kind);
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("Cambiar entre banda sonora y álbum mueve también sus estadísticas.", "Switching between soundtrack and album also moves its statistics.")
-        });
-        var arts = new List<(MusicArt Art, LineEdit Path, CheckBox Clear)>();
+        var game = Pair(("MusicAlbumGame", T("Juego", "Game"), album.GameTitle ?? ""), ("MusicAlbumPlatform", T("Consola", "Console"), album.GamePlatform ?? ""));
+        var kind = new PrismChoice(ui, "MusicAlbumKind", T("Clasificación", "Classification"));
+        foreach (var value in Enum.GetValues<MusicKind>())
+            kind.AddItem(MusicKindShort(value));
+        kind.Select((int)album.Kind);
+        body.AddChild(kind);
+        rows.Add([.. kind.First?.GetParent().GetChildren().OfType<Control>() ?? []]);
+        var arts = new List<(MusicArt Art, LineEdit Path, PrismToggle Clear)>();
         foreach (var (art, caption, current) in new[]
         {
-            (MusicArt.Cover, T("Portada", "Front cover"), album.Cover), (MusicArt.Back, T("Reverso", "Back cover"), album.Back),
-            (MusicArt.Vinyl, T("Arte del vinilo", "Record label art"), album.Vinyl), (MusicArt.Cd, T("Arte del CD", "CD art"), album.Cd)
+            (MusicArt.Cover, T("Portada", "Front cover"), album.Cover), (MusicArt.Back, T("Contraportada", "Back cover"), album.Back),
+            (MusicArt.Vinyl, T("Vinilo", "Record"), album.Vinyl), (MusicArt.Cd, "CD", album.Cd)
         })
         {
-            body.AddChild(new Label { Text = caption + (current is null ? T(" · sin imagen", " · no image") : T(" · con imagen", " · has image")) });
-            var row = new HBoxContainer();
-            var path = new LineEdit { Name = $"MusicArt{art}", SizeFlagsHorizontal = SizeFlags.ExpandFill, PlaceholderText = T("Imagen nueva (opcional)", "New image (optional)") };
-            row.AddChild(path);
-            var browse = new Button { Name = $"MusicArt{art}Browse", Text = T("Explorar…", "Browse…") };
+            var line = ui.Row(12);
+            var path = ui.Input($"MusicArt{art}", placeholder: current is null ? T("Sin imagen", "No image") : T("Tiene imagen: elige otra para cambiarla", "It has an image: choose another to change it"));
+            line.AddChild(path);
+            var browse = ui.Button($"MusicArt{art}Browse", T("Explorar", "Browse"), "folder", height: 56);
             browse.Pressed += () => SelectPath(path, GameSource.Rom, folder: false, "*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif", T("Imágenes", "Images"));
-            row.AddChild(browse);
-            body.AddChild(row);
-            var clear = new CheckBox { Name = $"MusicArt{art}Clear", Text = T("Quitar imagen", "Remove image"), Disabled = current is null };
-            body.AddChild(clear);
-            fields.Add(browse);
-            fields.Add(clear);
+            line.AddChild(browse);
+            var clear = new PrismToggle(ui, $"MusicArt{art}Clear", T("Quitar", "Remove"), null, false, height: 56, size: 18) { Disabled = current is null, Visible = current is not null };
+            clear.CustomMinimumSize = ui.V(210, 56);
+            line.AddChild(clear);
+            body.AddChild(ui.Field(caption, line));
+            rows.Add([path, browse, clear.Visible ? clear : null]);
             arts.Add((art, path, clear));
         }
-        var status = new Label { Name = "MusicAlbumStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
+        var (status, apply) = MusicFoot(ui, column, "MusicAlbumStatus", T("Guardar", "Save"), "check");
+        rows.Add([apply]);
         apply.Pressed += () =>
         {
             try
             {
-                _database.Music.UpdateAlbum(album.Id, titleField.Text, artistField.Text, yearField.Text, genreField.Text, (MusicKind)kind.Selected);
-                _database.Music.SetGame(album.Id, gameField.Text, platformField.Text);
+                _database.Music.UpdateAlbum(album.Id, names[0].Text, names[1].Text, facts[0].Text, facts[1].Text, (MusicKind)kind.Selected);
+                _database.Music.SetGame(album.Id, game[0].Text, game[1].Text);
                 foreach (var (art, path, clear) in arts)
                 {
                     if (path.Text.Trim().Length > 0)
@@ -324,44 +211,54 @@ public partial class ProfilesScreen
                         _database.Music.SetArt(album.Id, art, null);
                 }
                 PlayingAlbumChanged(album.Id);
-                dialog.Hide();
+                window.Dialog.Hide();
                 saved();
             }
             catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 GD.Print($"Music album edit rejected: {error.GetType().Name}");
-                status.Text = error is ArgumentException && titleField.Text.Trim().Length == 0
+                status.Text = error is ArgumentException && names[0].Text.Trim().Length == 0
                     ? T("El álbum necesita un título.", "The album needs a title.")
                     : T("Revisa las imágenes: PNG, JPEG, WebP, BMP o GIF de hasta 20 MB.", "Check the images: PNG, JPEG, WebP, BMP or GIF up to 20 MB.");
             }
         };
-        SetPreferencesFocus(apply, cancel, [.. fields]);
-        OpenPreferencesDialog(dialog, new Vector2I(640, 760), titleField);
+        SetFocusRows(null, [.. rows]);
+        OpenFullScreenWindow(window.Dialog, names[0]);
         _ = profile;
     }
 
     private void ShowMusicTrackEditor(Control opener, MusicTrack track, Action saved)
     {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicTrackEditor", T("Editar canción", "Edit song"), opener);
-        apply.Text = T("Guardar", "Save");
-        body.AddChild(new Label { Text = T("Título", "Title") });
-        var title = new LineEdit { Name = "MusicTrackTitle", Text = track.Title };
-        body.AddChild(title);
-        body.AddChild(new Label { Text = T("Artista", "Artist") });
-        var artist = new LineEdit { Name = "MusicTrackArtist", Text = track.Artist };
-        body.AddChild(artist);
-        var disc = new SpinBox { Name = "MusicTrackDisc", MinValue = 1, MaxValue = 99, Value = track.Disc, Prefix = T("Disco", "Disc") };
-        body.AddChild(disc);
-        var number = new SpinBox { Name = "MusicTrackNumber", MinValue = 0, MaxValue = 9999, Value = track.Number, Prefix = T("Pista", "Track") };
-        body.AddChild(number);
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
+        var (window, ui, column, close) = CreateMusicBox("MusicTrackEditor", T("Editar canción", "Edit song"), opener, 820);
+        var title = ui.Input("MusicTrackTitle", track.Title);
+        column.AddChild(ui.Field(T("Título", "Title"), title));
+        var artist = ui.Input("MusicTrackArtist", track.Artist);
+        column.AddChild(ui.Field(T("Artista", "Artist"), artist));
+        var pair = ui.Row(18);
+        column.AddChild(pair);
+        LineEdit Number(string name, string caption, int value)
+        {
+            var input = ui.Input(name, value.ToString());
+            input.MaxLength = 4;
+            var field = ui.Field(caption, input);
+            SetWide(field);
+            pair.AddChild(field);
+            return input;
+        }
+        var disc = Number("MusicTrackDisc", T("Disco", "Disc"), track.Disc);
+        var number = Number("MusicTrackNumber", T("Pista", "Track"), track.Number);
+        var (status, apply) = MusicFoot(ui, column, "MusicTrackStatus", T("Guardar", "Save"), "check");
         apply.Pressed += () =>
         {
+            if (!int.TryParse(disc.Text.Trim(), out int onDisc) || onDisc is < 1 or > 99 || !int.TryParse(number.Text.Trim(), out int at) || at is < 0 or > 9999)
+            {
+                status.Text = T("Escribe el disco y la pista con números.", "Type the disc and the track as numbers.");
+                return;
+            }
             try
             {
-                _database.Music.UpdateTrack(track.Id, title.Text, artist.Text, (int)disc.Value, (int)number.Value);
-                dialog.Hide();
+                _database.Music.UpdateTrack(track.Id, title.Text, artist.Text, onDisc, at);
+                window.Dialog.Hide();
                 saved();
             }
             catch (ArgumentException)
@@ -369,22 +266,55 @@ public partial class ProfilesScreen
                 status.Text = T("La canción necesita un título.", "The song needs a title.");
             }
         };
-        SetPreferencesFocus(apply, cancel, title, artist);
-        OpenPreferencesDialog(dialog, new Vector2I(520, 480), title);
+        SetFocusRows(null, [close], [title], [artist], [disc, number], [apply]);
+        OpenFullScreenWindow(window.Dialog, title);
     }
 
+    /// <summary>A new playlist: its name and, if wanted, a picture of its own instead of the one made from its covers.</summary>
     private void ShowPlaylistName(long profileId, Control opener, MusicPlaylist? existing, Action<long> saved)
     {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicPlaylistName",
-            existing is null ? T("Nueva lista", "New playlist") : T("Renombrar lista", "Rename playlist"), opener);
-        apply.Text = T("Guardar", "Save");
-        var row = new HBoxContainer();
-        var name = new LineEdit { Name = "MusicPlaylistNameField", Text = existing?.Name ?? "", MaxLength = MusicStore.NameLimit, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        row.AddChild(name);
-        body.AddChild(row);
-        var status = new Label { Name = "MusicPlaylistStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        apply.Pressed += () =>
+        var (window, ui, column, close) = CreateMusicBox("MusicPlaylistName", existing is null ? T("Nueva playlist", "New playlist") : T("Renombrar playlist", "Rename playlist"), opener, 860);
+        var body = ui.Row(28);
+        column.AddChild(body);
+        var left = ui.Column(14);
+        left.CustomMinimumSize = ui.V(240, 0);
+        left.Visible = existing is null;
+        body.AddChild(left);
+        var place = ui.Panel(ui.PanelMid, 16);
+        place.CustomMinimumSize = ui.V(240, 236);
+        left.AddChild(place);
+        var center = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        place.AddChild(center);
+        var mark = ui.Icon("music", 84, ui.Main);
+        center.AddChild(mark);
+        var picture = new PrismPicture(ui, null, 240, 236, 16) { Visible = false };
+        center.AddChild(picture);
+        var choose = ui.Button("MusicPlaylistNameImage", T("Elegir imagen", "Choose image"), "image", height: 52, size: 19);
+        left.AddChild(choose);
+        string? image = null;
+        var right = ui.Column(14);
+        SetWide(right);
+        body.AddChild(right);
+        var name = ui.Input("MusicPlaylistNameField", existing?.Name ?? "", T("Escribe un nombre", "Type a name"));
+        name.MaxLength = MusicStore.NameLimit;
+        right.AddChild(ui.Field(T("Nombre", "Name"), name));
+        var note = ui.Label(T("Sin imagen propia, se crea con las portadas de sus canciones.", "Without a picture of its own, it is made from its songs' covers."), 18, 400, ui.Soft, 27, wrap: true);
+        note.Visible = existing is null;
+        right.AddChild(note);
+        var (status, apply) = MusicFoot(ui, column, "MusicPlaylistStatus", existing is null ? T("Crear", "Create") : T("Guardar", "Save"), "check");
+        choose.Pressed += () => ShowFileBrowser("PathBrowser", T("Elegir una imagen", "Choose a picture"), choose, FileBrowserMode.OpenFile,
+            [.. FileBrowsing.FromFilter("*.png,*.jpg,*.jpeg,*.webp,*.bmp,*.gif")], System.Environment.GetFolderPath(System.Environment.SpecialFolder.MyPictures), null, path =>
+            {
+                byte[]? bytes = null;
+                try { bytes = File.ReadAllBytes(path); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { GD.Print($"Playlist image not read: {error.GetType().Name}"); }
+                image = path;
+                var texture = VideoThumbnail(bytes, 480);
+                picture.Show(texture);
+                picture.Visible = texture is not null;
+                mark.Visible = texture is null;
+            });
+        void Save()
         {
             try
             {
@@ -393,54 +323,37 @@ public partial class ProfilesScreen
                     id = _database.Music.CreatePlaylist(profileId, name.Text);
                 else
                     _database.Music.RenamePlaylist(profileId, existing.Id, name.Text);
-                dialog.Hide();
+                if (image is not null)
+                {
+                    try { _database.Music.SetPlaylistImage(profileId, id, image); }
+                    catch (Exception error) when (error is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException)
+                    {
+                        // The playlist exists already: it keeps the picture made from its covers.
+                        GD.Print($"Playlist image rejected: {error.GetType().Name}");
+                    }
+                }
+                window.Dialog.Hide();
                 saved(id);
             }
             catch (InvalidPlaylistNameException error)
             {
                 status.Text = PlaylistNameError(error.Message);
             }
-        };
-        SetPreferencesFocus(apply, cancel, name);
-        OpenPreferencesDialog(dialog, new Vector2I(480, 260), name);
+        }
+        apply.Pressed += Save;
+        name.TextSubmitted += _ => Save();
+        SetFocusRows(null, [close], existing is null ? [choose, name] : [name], [apply]);
+        OpenFullScreenWindow(window.Dialog, name);
     }
 
     private string PlaylistNameError(string reason) => reason switch
     {
-        "duplicate" => T("Ya existe una lista con ese nombre.", "A playlist with that name already exists."),
-        "limit" => T("Has alcanzado el límite de listas.", "You have reached the playlist limit."),
-        _ => T("Escribe un nombre para la lista.", "Enter a name for the playlist.")
+        "duplicate" => T("Ya existe una playlist con ese nombre.", "A playlist with that name already exists."),
+        "limit" => T("Has alcanzado el límite de playlists.", "You have reached the playlist limit."),
+        _ => T("Escribe un nombre para la playlist.", "Enter a name for the playlist.")
     };
 
-    /// <summary>Renames an album (2026-12-18): one field with its title, from «Más…» in its page.</summary>
-    private void ShowAlbumRename(Control opener, MusicAlbum album, Action saved)
-    {
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicAlbumRename", T("Renombrar álbum", "Rename album"), opener);
-        apply.Text = T("Guardar", "Save");
-        body.AddChild(new Label { Text = T("Título", "Title") });
-        var name = new LineEdit { Name = "MusicAlbumRenameTitle", Text = album.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill, SelectAllOnFocus = true };
-        body.AddChild(name);
-        var status = new Label { Name = "MusicAlbumRenameStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        void Save()
-        {
-            if (name.Text.Trim().Length == 0)
-            {
-                status.Text = T("Escribe un título.", "Enter a title.");
-                return;
-            }
-            var current = _database.Music.Album(album.Id) ?? album;
-            _database.Music.UpdateAlbum(album.Id, name.Text, current.Artist, current.Year, current.Genre, current.Kind);
-            PlayingAlbumChanged(album.Id);
-            dialog.Hide();
-            saved();
-        }
-        apply.Pressed += Save;
-        name.TextSubmitted += _ => Save();
-        SetPreferencesFocus(apply, cancel, name);
-        OpenPreferencesDialog(dialog, new Vector2I(520, 260), name);
-    }
-
+    /// <summary>The playlists of the profile, to choose one, or a new one by its name.</summary>
     private void ShowAddToPlaylist(long profileId, Control opener, IReadOnlyList<long> tracks, Action added)
     {
         var playlists = _database.Music.Playlists(profileId);
@@ -453,35 +366,65 @@ public partial class ProfilesScreen
             });
             return;
         }
-        var (dialog, body, apply, cancel) = CreateMusicDialog("MusicAddToPlaylistDialog", T("Añadir a una lista", "Add to a playlist"), opener);
-        apply.Text = T("Añadir", "Add");
-        body.AddChild(new Label { Text = T($"{tracks.Count} canción(es)", $"{tracks.Count} song(s)") });
-        var choice = new OptionButton { Name = "MusicPlaylistChoice", AccessibilityName = T("Lista", "Playlist") };
+        var (window, ui, column, close) = CreateMusicBox("MusicAddToPlaylistDialog", T("Añadir a una playlist", "Add to a playlist"), opener, 820, 640);
+        column.AddChild(ui.Label(SongCount(tracks.Count), 20, 400, ui.Soft, 28));
+        var scroll = ui.Scroll("MusicPlaylistScroll");
+        column.AddChild(ScrollRoom(ui, scroll));
+        var list = ui.Column(10, "MusicPlaylistChoice");
+        var inset = ui.Inset(list, 6, 4, 14, 4);
+        SetWide(inset);
+        scroll.AddChild(inset);
+        int chosen = 0;
+        var rows = new List<PrismLine>();
         foreach (var playlist in playlists)
-            choice.AddItem(playlist.Name);
-        choice.Select(0);
-        body.AddChild(choice);
-        apply.Pressed += () =>
         {
-            _database.Music.AddToPlaylist(playlists[choice.Selected].Id, tracks);
-            dialog.Hide();
-            added();
+            int index = rows.Count;
+            var row = new PrismLine(ui, $"MusicPlaylist{index}", null, playlist.Name, SongCount(playlist.TrackCount), 88);
+            var art = new PrismPicture(ui, MusicEntryArt(new MusicEntry(MusicEntryKind.Playlist, $"playlist:{playlist.Id}", playlist.Name, "", Playlist: playlist)), 64, 64, 10) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            row.Line.AddChild(art);
+            row.Line.MoveChild(art, 0);
+            row.Mark(index == 0);
+            row.Pressed += () =>
+            {
+                chosen = index;
+                for (int at = 0; at < rows.Count; at++)
+                    rows[at].Mark(at == index);
+            };
+            list.AddChild(row);
+            rows.Add(row);
+        }
+        var name = ui.Input("MusicPlaylistNewName", placeholder: T("Nombre de la playlist", "Playlist name"));
+        name.MaxLength = MusicStore.NameLimit;
+        column.AddChild(ui.Field(T("O crea una nueva", "Or create a new one"), name));
+        // A name typed is the new playlist; without it, the one lit.
+        name.TextChanged += text =>
+        {
+            for (int at = 0; at < rows.Count; at++)
+                rows[at].Mark(at == chosen && text.Trim().Length == 0);
         };
-        SetPreferencesFocus(apply, cancel, choice);
-        OpenPreferencesDialog(dialog, new Vector2I(460, 260), choice);
+        var (status, apply) = MusicFoot(ui, column, "MusicPlaylistStatus", T("Añadir", "Add"), "check");
+        void Add()
+        {
+            try
+            {
+                long id = name.Text.Trim().Length > 0 ? _database.Music.CreatePlaylist(profileId, name.Text) : playlists[chosen].Id;
+                _database.Music.AddToPlaylist(id, tracks);
+                window.Dialog.Hide();
+                added();
+            }
+            catch (InvalidPlaylistNameException error)
+            {
+                status.Text = PlaylistNameError(error.Message);
+            }
+        }
+        apply.Pressed += Add;
+        name.TextSubmitted += _ => Add();
+        SetFocusRows(null, [[close], .. rows.Select(row => new Control?[] { row }), [name], [apply]]);
+        OpenFullScreenWindow(window.Dialog, rows[0]);
     }
 
-    private void ConfirmMusic(Control opener, string name, string question, Action confirmed)
-    {
-        var (dialog, body, apply, cancel) = CreateMusicDialog(name, T("Confirmar", "Confirm"), opener);
-        apply.Text = T("Sí", "Yes");
-        body.AddChild(new Label { Text = question, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        apply.Pressed += () =>
-        {
-            dialog.Hide();
-            confirmed();
-        };
-        SetPreferencesFocus(apply, cancel);
-        OpenPreferencesDialog(dialog, new Vector2I(460, 240), cancel);
-    }
+    /// <summary>A question of the music and video windows, in the band of the confirmations.</summary>
+    private void ConfirmMusic(Control opener, string name, string question, Action confirmed) =>
+        ShowConfirm(name, T("¿Continuar?", "Continue?"), question, T("Sí", "Yes"), confirmed, opener, destructive: name.Contains("Remove") || name.Contains("Delete") || name.Contains("Unlink"));
+
 }

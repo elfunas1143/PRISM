@@ -33,6 +33,9 @@ public partial class ProfilesScreen
 
     /// <summary>The control hints of the open inspection, which replace the generic ones while it is in front.</summary>
     private Func<List<ControlHint>>? _inspectionHints;
+    private PrismUi? _inspectionPrism;
+    /// <summary>How far over the middle of the window the object stands, over half its height, and the angle that keeps its size.</summary>
+    private const float InspectionRise = 150 / 1050f, InspectionFov = 34.7f;
 
     /// <summary>
     /// What the shared inspection shows: a game's case or an album's record (instrucción del usuario, 2026-12-18: the
@@ -46,10 +49,13 @@ public partial class ProfilesScreen
     /// <param name="InsideTakesOut">The fourth view is the medium itself (the record), taken out to look at it.</param>
     /// <param name="Neighbour">The previous (−1) or next (+1) item of the collection the inspection was opened from, or null.</param>
     private sealed record InspectionSubject(string Name, string Title, string AccessibleName, Func<Node3D, PhysicalModel> Build,
-        Func<PhysicalModel, string> Subtitle, string FormatHeading, Func<PhysicalModel, string> FormatText, string InfoHeading, Func<string> InfoText,
-        Func<string> TakeOutText, string PlayText, Func<Control, Label, Action, bool> Play, bool PlayNeedsMedium, string ExtraName, string ExtraText,
+        Func<PhysicalModel, string> Subtitle, Func<PhysicalModel, IReadOnlyList<InspectionGroup>> Groups,
+        Func<string> TakeOutText, Func<string> PutBackText, string PlayText, Func<Control, Label, Action, bool> Play, bool PlayNeedsMedium, string ExtraName, string ExtraText, string ExtraIcon,
         Action<Button, Action> Extra, GameEntry? Game = null, bool Open = false, float SpineYaw = 90, bool InsideTakesOut = false,
         Func<int, InspectionSubject?>? Neighbour = null);
+
+    /// <summary>A group of the information panel: its rows and, under them, a text of its own.</summary>
+    private sealed record InspectionGroup(string Name, string Heading, IReadOnlyList<(string Label, string Value)> Rows, string Note = "");
 
     /// <summary>
     /// The neighbour of the item at <paramref name="index"/> in a collection, going round at the ends; null when the
@@ -71,12 +77,18 @@ public partial class ProfilesScreen
         var subject = new InspectionSubject("GameInspection", game.Title, T($"Inspección 3D de {game.Title}", $"3D inspection of {game.Title}"),
             turntable => BuildPhysicalModel(turntable, "InspectionModel", profile, game, assignment, details, manual: HasManual(game)),
             _ => $"{game.Platform} · {assignment.Format.Name(_language)}",
-            T("Objeto físico", "Physical object"), FormatSummary, T("Ficha del juego", "Game record"), InspectionText,
+            Groups,
             () => assignment.Format.Media switch
             {
                 PhysicalMedia.Disc => T("Sacar disco", "Take out disc"),
                 PhysicalMedia.Umd => T("Sacar UMD", "Take out UMD"),
                 _ => T("Sacar cartucho", "Take out cartridge")
+            },
+            () => assignment.Format.Media switch
+            {
+                PhysicalMedia.Disc => T("Guardar disco", "Put the disc back"),
+                PhysicalMedia.Umd => T("Guardar UMD", "Put the UMD back"),
+                _ => T("Guardar cartucho", "Put the cartridge back")
             },
             T("Jugar", "Play"), (surface, status, refresh) =>
             {
@@ -87,51 +99,35 @@ public partial class ProfilesScreen
                 });
                 return false;
             }, PlayNeedsMedium: true,
-            "InspectionFormatButton", T("Formato físico", "Physical format"), ChooseFormat, Game: game,
+            "InspectionFormatButton", T("Formato físico", "Physical format"), "inspect", ChooseFormat, Game: game,
             Neighbour: InspectionNeighbours(siblings, siblings?.ToList().FindIndex(item => item.Id == game.Id) ?? -1,
                 item => GameInspection(profile, item, refreshStats, siblings)));
         return subject;
 
-        string InspectionText()
+        IReadOnlyList<InspectionGroup> Groups(PhysicalModel built)
         {
-            var lines = new List<string>();
             // The player's own sessions come first (instrucción del usuario, 2026-12-18).
             var stats = _database.Sessions.Get(profile.Id, game.Id);
-            if (stats.Launches == 0)
-                lines.Add(InspectionLine(profile, T("Tus partidas", "Your sessions"), T("Aún no lo has jugado.", "Not played yet.")));
-            else
+            var played = stats.Launches == 0 ? new InspectionGroup("InspectionSessions", T("Tus partidas", "Your sessions"), [], T("Aún no lo has jugado.", "Not played yet."))
+                : new InspectionGroup("InspectionSessions", T("Tus partidas", "Your sessions"),
+                [
+                    (T("Tiempo jugado", "Time played"), FormatPlayTime(stats.Observed)),
+                    (T("Partidas", "Sessions"), stats.Launches.ToString(System.Globalization.CultureInfo.CurrentCulture)),
+                    (T("Última", "Last"), FormatDate(stats.LastLaunched!.Value))
+                ]);
+            var record = new[]
             {
-                lines.Add(InspectionLine(profile, T("Tiempo jugado", "Time played"), FormatPlayTime(stats.Observed)));
-                lines.Add(InspectionLine(profile, T("Última partida", "Last session"), FormatDate(stats.LastLaunched!.Value)));
-                lines.Add(InspectionLine(profile, T("Partidas", "Sessions"), stats.Launches.ToString(System.Globalization.CultureInfo.CurrentCulture)));
-            }
-            foreach (var (label, value) in new[]
-            {
-                (T("Año", "Year"), details.ReleaseYear), (T("Desarrollador", "Developer"), details.Developer),
-                (T("Editor", "Publisher"), details.Publisher), (T("Género", "Genre"), details.Genre),
-                (T("Jugadores", "Players"), details.Players), (T("Región", "Region"), details.Region),
-                (T("Descripción", "Description"), details.Description)
-            })
-            {
-                if (value.Length > 0)
-                    lines.Add(InspectionLine(profile, label, value));
-            }
-            return lines.Count == 1 ? lines[0] + "\n\n" + T("Sin metadatos guardados. El reverso queda vacío hasta que los confirmes en la ficha.",
-                "No saved metadata. The back stays empty until you confirm it in the details.") : string.Join("\n\n", lines);
-        }
-
-        string FormatSummary(PhysicalModel built)
-        {
+                (T("Año", "Year"), details.ReleaseYear), (T("Género", "Genre"), details.Genre), (T("Desarrollador", "Developer"), details.Developer),
+                (T("Editor", "Publisher"), details.Publisher), (T("Jugadores", "Players"), details.Players), (T("Región", "Region"), details.Region)
+            }.Where(row => row.Item2.Length > 0).ToList();
             var format = assignment.Format;
-            string origin = assignment.Manual ? T("elegido por ti", "chosen by you") : T("propuesta automática", "automatic proposal");
-            string mediaText = format.Media switch
+            string media = format.Media switch
             {
-                PhysicalMedia.Disc => T($" · {assignment.MediaCount} disco(s)", $" · {assignment.MediaCount} disc(s)"),
-                PhysicalMedia.Cartridge => T(" · cartucho", " · cartridge"),
-                PhysicalMedia.Umd => " · UMD",
+                PhysicalMedia.Disc => assignment.MediaCount == 1 ? T(", 1 disco", ", 1 disc") : T($", {assignment.MediaCount} discos", $", {assignment.MediaCount} discs"),
+                PhysicalMedia.Cartridge => T(", cartucho", ", cartridge"),
+                PhysicalMedia.Umd => ", UMD",
                 _ => ""
             };
-            string size = $"{format.Width:0.#} × {format.Height:0.#} × {format.Depth:0.#} mm";
             string classification = format.DimensionSource switch
             {
                 DimensionSource.Custom => T("medidas personalizadas", "custom dimensions"),
@@ -139,52 +135,63 @@ public partial class ProfilesScreen
                 DimensionSource.Design => T("plantilla virtual", "virtual template"),
                 _ => T("medidas aproximadas", "approximate dimensions")
             };
-            string reference = format.Source(_language);
-            string source = built.File is null ? T("Modelo procedural", "Procedural model") : T($"Modelo 3D: {Path.GetFileName(built.File)}", $"3D model: {Path.GetFileName(built.File)}");
-            return $"{format.Name(_language)} ({origin}){mediaText}\n{size} · {classification}\n{T("Fuente", "Source")}: {reference}\n{source}";
+            return
+            [
+                played,
+                new("InspectionInfo", T("Ficha", "Record"), record, details.Description.Length > 0 ? details.Description : record.Count > 0 ? ""
+                    : T("Sin metadatos guardados. El reverso queda vacío hasta que los confirmes en la ficha.",
+                        "No saved metadata. The back stays empty until you confirm it in the details.")),
+                new("InspectionFormat", T("Objeto físico", "Physical object"),
+                [
+                    (T("Formato", "Format"), format.Name(_language) + media),
+                    (T("Medidas", "Size"), $"{format.Width:0.#} × {format.Height:0.#} × {format.Depth:0.#} mm, {classification}"),
+                    (T("Origen", "Origin"), assignment.Manual ? T("Elegido por ti", "Chosen by you") : T("Propuesta automática", "Automatic proposal")),
+                    (T("Modelo", "Model"), built.File is null ? T("Modelo procedural", "Procedural model") : Path.GetFileName(built.File)),
+                    (T("Fuente", "Source"), format.Source(_language))
+                ])
+            ];
         }
 
         void ChooseFormat(Button formatButton, Action rebuild)
         {
-            var (dialog, body, apply, cancel) = CreatePreferencesDialog("InspectionFormatDialog", T("Formato físico", "Physical format"), formatButton);
-            body.AddChild(new Label
-            {
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                Text = T("La propuesta automática usa la plataforma, el número de discos y el origen del juego. Puedes corregirla aquí.",
-                    "The automatic proposal uses the platform, the number of discs and where the game comes from. You can correct it here.")
-            });
-            var choice = new OptionButton { Name = "InspectionFormatChoice", AccessibilityName = T("Formato", "Format") };
-            choice.AddItem(T($"Automático: {assignment.Proposed.Name(_language)}", $"Automatic: {assignment.Proposed.Name(_language)}"));
+            var (window, ui, column, close) = CreateMusicBox("InspectionFormatDialog", T("Formato físico", "Physical format"), formatButton, 980);
+            var choice = new PrismChoice(ui, "InspectionFormatChoice", T("Formato", "Format"), 7);
+            string proposed = assignment.Proposed.Name(_language);
+            choice.AddItem(T($"Automático: {char.ToLower(proposed[0], System.Globalization.CultureInfo.CurrentCulture)}{proposed[1..]}", $"Automatic: {proposed}"));
             foreach (var format in PhysicalFormats.All)
                 choice.AddItem(format.Name(_language));
             choice.Select(assignment.Manual ? PhysicalFormats.All.ToList().FindIndex(format => format.Key == assignment.Format.Key) + 1 : 0);
-            body.AddChild(choice);
-            var custom = new CheckBox { Name = "CustomDimensions", Text = T("Usar medidas personalizadas", "Use custom dimensions"),
-                ButtonPressed = assignment.Format.DimensionSource == DimensionSource.Custom };
-            body.AddChild(custom);
-            var fields = new VBoxContainer { Visible = custom.ButtonPressed };
-            body.AddChild(fields);
-            var fieldRoute = new List<Control>();
+            column.AddChild(choice);
+            var custom = new PrismToggle(ui, "CustomDimensions", T("Usar medidas propias", "Use your own dimensions"), T("En milímetros.", "In millimetres."),
+                assignment.Format.DimensionSource == DimensionSource.Custom);
+            column.AddChild(custom);
+            var fields = ui.Row(18, "InspectionDimensions");
+            column.AddChild(fields);
             LineEdit Dimension(string name, string caption, float initial)
             {
-                var row = new HBoxContainer();
-                fields.AddChild(row);
-                row.AddChild(new Label { Text = caption + " (mm)" });
-                var field = new LineEdit { Name = name, Text = initial.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture),
-                    AccessibilityName = caption, MaxLength = 12, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-                row.AddChild(field);
-                fieldRoute.Add(field);
+                var field = ui.Input(name, initial.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                field.AccessibilityName = caption + " (mm)";
+                field.MaxLength = 12;
+                var block = ui.Field(caption, field);
+                SetWide(block);
+                fields.AddChild(block);
                 return field;
             }
             var width = Dimension("PhysicalWidth", T("Ancho", "Width"), assignment.Format.Width);
             var height = Dimension("PhysicalHeight", T("Alto", "Height"), assignment.Format.Height);
             var depth = Dimension("PhysicalDepth", T("Grosor", "Depth"), assignment.Format.Depth);
-            var error = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-            fields.AddChild(error);
+            LineEdit[] sizes = [width, height, depth];
+            var (error, apply) = MusicFoot(ui, column, "InspectionFormatError", T("Guardar", "Save"), "check");
             void UpdateRoute()
             {
-                fields.Visible = custom.ButtonPressed;
-                SetFocusCycle([choice, custom, .. (custom.ButtonPressed ? fieldRoute : []), apply, cancel]);
+                // Without sizes of its own they stay in view, dimmed.
+                fields.Modulate = new Color(1, 1, 1, custom.ButtonPressed ? 1 : 0.45f);
+                foreach (var field in sizes)
+                {
+                    field.Editable = custom.ButtonPressed;
+                    field.FocusMode = custom.ButtonPressed ? FocusModeEnum.All : FocusModeEnum.None;
+                }
+                SetFocusRows(null, [close], choice.First?.GetParent().GetChildren().OfType<Control>() ?? [], [custom], custom.ButtonPressed ? sizes : [], [apply]);
             }
             PhysicalFormat Selected() => choice.Selected <= 0 ? assignment.Proposed : PhysicalFormats.All[choice.Selected - 1];
             choice.ItemSelected += _ =>
@@ -208,18 +215,13 @@ public partial class ProfilesScreen
                     return;
                 }
                 assignment = _database.PhysicalFormats.Assign(game);
-                dialog.Hide();
+                window.Dialog.Hide();
                 rebuild();
             };
             UpdateRoute();
-            OpenPreferencesDialog(dialog, new Vector2I(680, 520), choice);
+            OpenFullScreenWindow(window.Dialog, choice.First ?? custom);
         }
     }
-
-    /// <summary>A line of the information panel: its label over its value, or on one line in high contrast.</summary>
-    private static string InspectionLine(LauncherProfile profile, string label, string value) => profile.Settings.Display.HighContrast
-        ? $"[b]{label}[/b]  {value.Replace("[", "[lb]")}"
-        : $"[color=#8f9bab]{label}[/color]\n{value.Replace("[", "[lb]")}";
 
     /// <param name="enter">−1 or +1 when it comes from the previous or next item: the new object slides in from that side.</param>
     private void ShowInspection(LauncherProfile profile, InspectionSubject subject, Control? opener, Action? closed = null, int enter = 0)
@@ -241,11 +243,31 @@ public partial class ProfilesScreen
         _inspection = overlay;
         AddChild(overlay);
         RefreshFormSize();
+        // Estudio (canvas approved 2026-12-24): the object over a violet glow, with its controls around it.
+        var ui = NewPrism();
+        _inspectionPrism = ui;
         var stage = new Control { Name = "InspectionStage", MouseFilter = MouseFilterEnum.Ignore };
         overlay.AddChild(stage);
         var backdrop = new UniversalBackdrop();
         stage.AddChild(backdrop);
-        backdrop.FadeTo(true, enter != 0 ? 0 : UniversalMotion.Scaled(UniversalMotion.WindowOpen, reduceMotion), contrast);
+        double opening = enter != 0 ? 0 : UniversalMotion.Scaled(UniversalMotion.WindowOpen, reduceMotion);
+        backdrop.FadeTo(true, opening, contrast);
+        var veil = new ColorRect { Name = "InspectionVeil", Color = contrast ? new Color(0, 0, 0, 0.92f) : new Color(19 / 255f, 14 / 255f, 36 / 255f, 0.9f), MouseFilter = MouseFilterEnum.Ignore };
+        veil.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        stage.AddChild(veil);
+        if (opening > 0)
+            veil.CreateTween().TweenProperty(veil, "modulate:a", 1f, opening).From(0f);
+        var glow = new TextureRect
+        {
+            Name = "InspectionGlow", ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore,
+            Visible = !contrast,
+            Texture = new GradientTexture2D
+            {
+                Gradient = new Gradient { Offsets = [0, 1], Colors = [new Color(142 / 255f, 107 / 255f, 230 / 255f, 0.5f), new Color(142 / 255f, 107 / 255f, 230 / 255f, 0)] },
+                Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1, 0.5f), Width = 256, Height = 64
+            }
+        };
+        stage.AddChild(glow);
 
         var surface = new SubViewportContainer
         {
@@ -269,16 +291,16 @@ public partial class ProfilesScreen
         // Zooming with the wheel moves towards the cursor: the camera shifts sideways by pan as it comes closer.
         var pan = Vector2.Zero;
         Vector3 Orbit(float z) => new(pan.X, z * lift + pan.Y, z);
-        var camera = new Camera3D { Name = "InspectionCamera", Fov = 30, Current = true, RotationDegrees = new Vector3(-CameraTilt, 0, 0) };
+        var camera = new Camera3D { Name = "InspectionCamera", Fov = InspectionFov, Current = true, RotationDegrees = new Vector3(-CameraTilt, 0, 0) };
         scene.AddChild(camera);
         // A fixed studio light: a soft key with shadows, a fill from the other side and a rim from behind.
         scene.AddChild(new DirectionalLight3D
         {
-            Name = "KeyLight", RotationDegrees = new Vector3(-42, -32, 0), LightEnergy = 1.15f, ShadowEnabled = true, ShadowBlur = 2.5f,
+            Name = "KeyLight", LightCullMask = 1, RotationDegrees = new Vector3(-42, -32, 0), LightEnergy = 1.15f, ShadowEnabled = true, ShadowBlur = 2.5f,
             LightAngularDistance = 2.5f
         });
-        scene.AddChild(new DirectionalLight3D { Name = "FillLight", RotationDegrees = new Vector3(-12, 140, 0), LightEnergy = 0.38f, LightColor = new Color("dfe8ff") });
-        scene.AddChild(new DirectionalLight3D { Name = "RimLight", RotationDegrees = new Vector3(-28, 195, 0), LightEnergy = 0.55f, LightColor = new Color("fff3e2") });
+        scene.AddChild(new DirectionalLight3D { Name = "FillLight", LightCullMask = 1, RotationDegrees = new Vector3(-12, 140, 0), LightEnergy = 0.38f, LightColor = new Color("dfe8ff") });
+        scene.AddChild(new DirectionalLight3D { Name = "RimLight", LightCullMask = 1, RotationDegrees = new Vector3(-28, 195, 0), LightEnergy = 0.55f, LightColor = new Color("fff3e2") });
         var environment = new WorldEnvironment();
         using (var settings = new Godot.Environment
         {
@@ -299,113 +321,70 @@ public partial class ProfilesScreen
         var held = new Node3D { Name = "InspectionHeld" };
         scene.AddChild(held);
 
+        var page = new PrismStage(ui, Colors.Transparent) { MouseFilter = MouseFilterEnum.Ignore };
+        page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        stage.AddChild(page);
+        var board = page.Board;
+        board.MouseFilter = MouseFilterEnum.Ignore;
+
         // The title stays in view; the rest of the information lives in a panel that folds away.
-        var titleCard = new VBoxContainer { Name = "InspectionTitle", MouseFilter = MouseFilterEnum.Ignore };
-        titleCard.SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
-        titleCard.Position = new Vector2(36, 28);
-        stage.AddChild(titleCard);
-        var heading = new Label { Text = subject.Title, MouseFilter = MouseFilterEnum.Ignore };
-        heading.AddThemeFontSizeOverride("font_size", HeadingSize);
-        var subtitle = new Label { Name = "InspectionSubtitle", MouseFilter = MouseFilterEnum.Ignore };
-        subtitle.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("b4bcc8"));
-        foreach (var label in new[] { heading, subtitle })
-        {
-            label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.6f));
-            label.AddThemeConstantOverride("shadow_offset_y", 1);
-            titleCard.AddChild(label);
-        }
+        var titleCard = ui.Column(name: "InspectionTitle");
+        ui.At(board, titleCard, 56, 36, 1100);
+        titleCard.AddChild(ui.Label(subject.Title, 36, 700, line: 46, cut: true));
+        var subtitle = ui.Label("", 19, 400, ui.Soft, 26, cut: true, name: "InspectionSubtitle");
+        titleCard.AddChild(subtitle);
         var status = AddLaunchStatus(titleCard);
+        status.AddThemeFontSizeOverride("font_size", ui.Fs(18));
 
-        var panel = new PanelContainer
-        {
-            Name = "InspectionPanel", AnchorLeft = 0.70f, AnchorRight = 1, AnchorTop = 0, AnchorBottom = 1,
-            OffsetLeft = 0, OffsetRight = -28, OffsetTop = 28, OffsetBottom = -150
-        };
-        using (var panelStyle = new StyleBoxFlat
-        {
-            BgColor = contrast ? Colors.Black : new Color(0.06f, 0.07f, 0.09f, 0.78f),
-            BorderColor = contrast ? Colors.White : new Color(1, 1, 1, 0.08f),
-            ContentMarginLeft = 22, ContentMarginRight = 22, ContentMarginTop = 18, ContentMarginBottom = 18
-        })
-        {
-            panelStyle.SetBorderWidthAll(1);
-            panelStyle.SetCornerRadiusAll(16);
-            panel.AddThemeStyleboxOverride("panel", panelStyle);
-        }
-        stage.AddChild(panel);
-        // Information scrolls; the actions stay visible at the bottom at any text size.
-        var scroll = new ScrollContainer
-        {
-            Name = "InspectionDetails", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FocusMode = FocusModeEnum.None
-        };
-        panel.AddChild(scroll);
-        var side = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        side.AddThemeConstantOverride("separation", 12);
-        scroll.AddChild(side);
-        // Two sections, each under a small heading: the physical object, then the game's record.
-        Label Heading(string name, string text)
-        {
-            var heading = new Label { Name = name, Text = text.ToUpperInvariant() };
-            heading.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("8f9bab"));
-            heading.AddThemeFontSizeOverride("font_size", 13);
-            side.AddChild(heading);
-            return heading;
-        }
-        Heading("InspectionFormatHeading", subject.FormatHeading);
-        var formatLabel = new Label { Name = "InspectionFormat", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        formatLabel.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("dfe5ee"));
-        formatLabel.AddThemeConstantOverride("line_spacing", 4);
-        side.AddChild(formatLabel);
-        using (var rule = new StyleBoxLine { Color = contrast ? Colors.White : new Color(1, 1, 1, 0.1f), Thickness = 1 })
-        {
-            var separator = new HSeparator();
-            separator.AddThemeStyleboxOverride("separator", rule);
-            separator.AddThemeConstantOverride("separation", 14);
-            side.AddChild(separator);
-        }
-        Heading("InspectionInfoHeading", subject.InfoHeading);
-        var info = new RichTextLabel
-        {
-            Name = "InspectionInfo", FitContent = true, ScrollActive = false, SelectionEnabled = false, FocusMode = FocusModeEnum.None,
-            BbcodeEnabled = true
-        };
-        info.AddThemeColorOverride("default_color", contrast ? Colors.White : new Color("d4dbe5"));
-        info.AddThemeConstantOverride("line_separation", 6);
-        side.AddChild(info);
+        var infoButton = ui.Button("InspectionInfoToggle", T("Información", "Information"), "info", height: 56);
+        ui.Pin(board, infoButton, null, 40, 56, null);
+        var panel = ui.Panel(ui.Window, 24, 2, ui.Stroke, 28, 26);
+        panel.Name = "InspectionPanel";
+        panel.MouseFilter = MouseFilterEnum.Stop;
+        panel.CustomMinimumSize = ui.V(500, 0);
+        ui.Pin(board, panel, null, 116, 56, null);
+        // The information scrolls when it is longer than its room; the actions always stay in view.
+        var facts = ui.Column(12);
+        panel.AddChild(FitScroll(ui, ui.Scroll("InspectionDetails"), facts, 670));
 
-        var bar = new HFlowContainer { Name = "InspectionActions", Alignment = FlowContainer.AlignmentMode.Center };
-        bar.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
-        bar.OffsetLeft = 36;
-        bar.OffsetRight = -36;
-        bar.OffsetBottom = -64;
-        bar.GrowVertical = GrowDirection.Begin;
-        bar.AddThemeConstantOverride("h_separation", 10);
-        bar.AddThemeConstantOverride("v_separation", 10);
-        stage.AddChild(bar);
-        // The actions are rounded chips on frosted glass, like the rest of the redesigned interface: a quiet normal state,
-        // a lighter hover and an outlined focus that reads from the sofa.
-        var chipStyles = new Dictionary<string, StyleBoxFlat>();
-        foreach (var (state, fill, border, width) in new (string, Color, Color, int)[]
+        // Through the collection without closing (instrucción del usuario, 2026-12-18): each side names what it leads to.
+        PrismCard Side(string name, string caption, string icon, int delta)
         {
-            ("normal", new Color(0.1f, 0.11f, 0.14f, 0.72f), new Color(1, 1, 1, 0.1f), 1),
-            ("hover", new Color(0.18f, 0.2f, 0.25f, 0.85f), new Color(1, 1, 1, 0.2f), 1),
-            ("pressed", new Color(0.24f, 0.27f, 0.33f, 0.92f), new Color(1, 1, 1, 0.28f), 1),
-            ("focus", new Color(0, 0, 0, 0), new Color(0.92f, 0.95f, 1f, 0.95f), 2),
-            ("disabled", new Color(0.08f, 0.09f, 0.11f, 0.5f), new Color(1, 1, 1, 0.05f), 1)
-        })
-        {
-            var chip = new StyleBoxFlat
-            {
-                BgColor = contrast ? (state == "focus" ? new Color(0, 0, 0, 0) : Colors.Black) : fill,
-                BorderColor = contrast ? Colors.White : border, ContentMarginLeft = 20, ContentMarginRight = 20, ContentMarginTop = 10, ContentMarginBottom = 10,
-                AntiAliasing = true
-            };
-            chip.SetBorderWidthAll(contrast && state == "focus" ? 3 : width);
-            chip.SetCornerRadiusAll(22);
-            if (state == "focus")
-                chip.ExpandMarginLeft = chip.ExpandMarginRight = chip.ExpandMarginTop = chip.ExpandMarginBottom = 3;
-            chipStyles[state] = chip;
+            var card = new PrismCard(name, ui.Px(142)) { AccessibilityName = caption, Visible = subject.Neighbour is not null, CustomMinimumSize = ui.V(118, 142) };
+            ui.Paint(card, Colors.Transparent, null, ui.Text);
+            var column = ui.Column(10);
+            card.Content.AddChild(column);
+            var mark = ui.Badged(icon, 76, contrast ? null : new Color("4A3789"));
+            mark.IconSize = 32;
+            column.AddChild(mark);
+            var label = ui.Label(subject.Neighbour?.Invoke(delta)?.Title ?? "", 17, 400, ui.Soft, 23, wrap: true, align: HorizontalAlignment.Center, name: "Neighbour");
+            label.MaxLinesVisible = 3;
+            label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            column.AddChild(label);
+            card.Pressed += () => Step(delta);
+            board.AddChild(card);
+            return card;
         }
+        var previousButton = Side("InspectionPrevious", T("Anterior", "Previous"), "back", -1);
+        var nextButton = Side("InspectionNext", T("Siguiente", "Next"), "chevron", 1);
+
+        var foot = ui.Column(18, "InspectionFoot");
+        foot.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        foot.OffsetBottom = -ui.Px(84);
+        foot.GrowVertical = GrowDirection.Begin;
+        board.AddChild(foot);
+        var viewRow = ui.Row(8, "InspectionViews");
+        viewRow.Alignment = BoxContainer.AlignmentMode.Center;
+        foot.AddChild(viewRow);
+        var barPanel = ui.Panel(ui.Window, 24, 2, ui.Edge, 12, 12);
+        barPanel.Name = "InspectionActions";
+        barPanel.MouseFilter = MouseFilterEnum.Stop;
+        barPanel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        foot.AddChild(barPanel);
+        var bar = ui.Row(12);
+        barPanel.AddChild(bar);
+        var closeButton = ui.Button("InspectionClose", T("Volver", "Back"), "prism-back", height: 56);
+        ui.Pin(board, closeButton, 56, null, null, 24);
 
         Node3D model = null!;
         Node3D? hinge = null, manualNode = null;
@@ -445,38 +424,45 @@ public partial class ProfilesScreen
         // The turn a mouse drag leaves when it is released, in degrees per second, which slows down little by little.
         var inertia = Vector2.Zero;
         ulong lastDrag = 0;
-        Button viewButton = null!, openButton = null!, formatButton = null!, mediaButton = null!, playButton = null!, infoButton = null!, manualButton = null!;
-        Button Action(string name, string text, System.Action pressed)
+        // The action of the moment goes first, in lavender; the others beside it.
+        Button openButton = null!, mediaButton = null!, playButton = null!, putBackButton = null!, manualButton = null!, formatButton = null!;
+        Button[] viewChips = [];
+        Button? primary = null;
+        Button Action(string name, string text, string icon, System.Action pressed)
         {
-            var button = new Button { Name = name, Text = text };
-            foreach (var (state, chip) in chipStyles)
-                button.AddThemeStyleboxOverride(state, chip);
-            button.AddThemeColorOverride("font_color", contrast ? Colors.White : new Color("e6ebf2"));
-            button.AddThemeColorOverride("font_hover_color", Colors.White);
-            button.AddThemeColorOverride("font_focus_color", Colors.White);
-            button.AddThemeColorOverride("font_pressed_color", Colors.White);
-            button.AddThemeColorOverride("font_disabled_color", contrast ? new Color(1, 1, 1, 0.6f) : new Color(0.8f, 0.84f, 0.9f, 0.38f));
+            var button = ui.Button(name, text.Length > 0 ? text : " ", icon, height: 62);
             button.Pressed += pressed;
             bar.AddChild(button);
             return button;
         }
-        openButton = Action("InspectionOpen", "", () => Advance(fromButton: true));
-        mediaButton = Action("InspectionMedia", "", NextMedium);
-        playButton = Action("InspectionPlay", subject.PlayText, Play);
-        manualButton = Action("InspectionManual", T("Leer manual", "Read manual"), () => ShowManual(profile.Id, game!, manualButton));
-        manualButton.Visible = game is not null && HasManual(game);
-        viewButton = Action("InspectionViewPreset", "", () => SetView((InspectionView)(((int)view + 1) % 4)));
-        infoButton = Action("InspectionInfoToggle", "", () => ShowInfo(!panel.Visible));
-        formatButton = Action(subject.ExtraName, subject.ExtraText, () => subject.Extra(formatButton, () =>
+        openButton = Action("InspectionOpen", "", "layers", () => Advance(fromButton: true));
+        mediaButton = Action("InspectionMedia", "", "disc", NextMedium);
+        playButton = Action("InspectionPlay", subject.PlayText, "play", Play);
+        putBackButton = Action("InspectionPutBack", "", "back", () => Extract(-1));
+
+        manualButton = Action("InspectionManual", T("Leer manual", "Read manual"), "document", () => ShowManual(profile.Id, game!, manualButton));
+        formatButton = Action(subject.ExtraName, subject.ExtraText, subject.ExtraIcon, () => subject.Extra(formatButton, () =>
         {
             Build();
             SetView(InspectionView.Front);
         }));
-        // Through the collection without closing (instrucción del usuario, 2026-12-18).
-        var previousButton = Action("InspectionPrevious", T("Anterior", "Previous"), () => Step(-1));
-        var nextButton = Action("InspectionNext", T("Siguiente", "Next"), () => Step(1));
-        previousButton.Visible = nextButton.Visible = subject.Neighbour is not null;
-        var closeButton = Action("InspectionClose", T("Volver", "Back"), Close);
+        infoButton.Pressed += () => ShowInfo(!panel.Visible);
+        closeButton.Pressed += Close;
+        viewChips = Enum.GetValues<InspectionView>().Select(target =>
+        {
+            string name = ViewName(target);
+            var chip = ui.Chip($"InspectionViewPreset{(int)target}", char.ToUpper(name[0], System.Globalization.CultureInfo.CurrentCulture) + name[1..], false, size: 18, pad: 20);
+            chip.Pressed += () =>
+            {
+                // The inside is seen with the case open.
+                if (target == InspectionView.Inside && hinge is not null && !open)
+                    SetOpen(true);
+                SetView(target);
+            };
+            viewRow.AddChild(chip);
+            return chip;
+        }).ToArray();
+        page.Resized += Arrange;
 
         Build();
         ShowInfo(_inspectionInfoShown);
@@ -500,7 +486,7 @@ public partial class ProfilesScreen
         _inspect = null;
         _interfaceShortcut = false;
         _inspectionHints = Hints;
-        Button FirstAction() => bar.GetChildren().OfType<Button>().FirstOrDefault(button => button.Visible && !button.Disabled) ?? closeButton;
+        Button FirstAction() => primary is { Visible: true, Disabled: false } ? primary : closeButton;
         _viewOptions = _ =>
         {
             if (surface.HasFocus())
@@ -563,7 +549,7 @@ public partial class ProfilesScreen
             // Turning the object on its own axis never takes it through the floor.
             float floor = -new Vector2(size.Y, size.Z).Length() / 2 - 0.03f;
             float extent = Math.Max(size.X, size.Y) * 3.4f;
-            var fade = new Gradient { Offsets = [0, 0.55f, 1], Colors = [new Color(1, 1, 1, 0.9f), new Color(1, 1, 1, 0.45f), new Color(1, 1, 1, 0)] };
+            var fade = new Gradient { Offsets = [0, 0.55f, 1], Colors = [new Color(1, 1, 1, 0.5f), new Color(1, 1, 1, 0.25f), new Color(1, 1, 1, 0)] };
             var fadeTexture = new GradientTexture2D
             {
                 Gradient = fade, Fill = GradientTexture2D.FillEnum.Radial, FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(0.5f, 0), Width = 256, Height = 256
@@ -574,7 +560,7 @@ public partial class ProfilesScreen
                     Name = "InspectionFloor", Mesh = plane, Position = new Vector3(0, floor, 0), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = StandLayer,
                     MaterialOverride = new StandardMaterial3D
                     {
-                        AlbedoColor = contrast ? new Color(0.12f, 0.12f, 0.12f) : new Color("12151b"), AlbedoTexture = fadeTexture,
+                        AlbedoColor = contrast ? new Color(0.12f, 0.12f, 0.12f) : new Color("1b1533"), AlbedoTexture = fadeTexture,
                         Transparency = BaseMaterial3D.TransparencyEnum.Alpha, Roughness = 0.14f, MetallicSpecular = 0.7f
                     }
                 });
@@ -609,17 +595,50 @@ public partial class ProfilesScreen
         {
             _inspectionInfoShown = shown;
             panel.Visible = shown;
-            // With the panel open the object is centred in the space left of it.
-            surface.AnchorRight = shown ? panel.AnchorLeft : 1;
-            surface.OffsetRight = 0;
-            infoButton.Text = shown ? T("Ocultar información", "Hide information") : T("Mostrar información", "Show information");
+            infoButton.Text = shown ? T("Ocultar información", "Hide information") : T("Información", "Information");
+            Arrange();
+        }
+
+        // With the panel open the object, its glow and the next one stand in the space left of it.
+        void Arrange()
+        {
+            float unit = PrismUi.ScaleFor(stage.Size), shift = panel.Visible ? 380 * unit : 0;
+            surface.OffsetRight = -shift;
+            glow.AnchorLeft = glow.AnchorRight = 0.5f;
+            glow.AnchorTop = glow.AnchorBottom = 1;
+            (glow.OffsetLeft, glow.OffsetRight, glow.OffsetTop, glow.OffsetBottom) = (-400 * unit - shift / 2, 400 * unit - shift / 2, -270 * unit, -150 * unit);
+            (previousButton.OffsetLeft, previousButton.OffsetTop) = (ui.Px(40), ui.Px(410));
+            nextButton.AnchorLeft = nextButton.AnchorRight = 1;
+            nextButton.OffsetRight = -ui.Px(panel.Visible ? 580 : 40);
+            (nextButton.OffsetLeft, nextButton.OffsetTop) = (nextButton.OffsetRight - ui.Px(118), ui.Px(410));
         }
 
         void RefreshTexts()
         {
             subtitle.Text = subject.Subtitle(built);
-            formatLabel.Text = subject.FormatText(built);
-            info.Text = subject.InfoText();
+            Empty(facts);
+            foreach (var group in subject.Groups(built))
+            {
+                if (facts.GetChildCount() > 0)
+                    facts.AddChild(new ColorRect { Color = contrast ? ui.Text : new Color("3B3060"), CustomMinimumSize = new Vector2(0, Math.Max(1, ui.Px(2))), MouseFilter = MouseFilterEnum.Ignore });
+                var rows = ui.Column(12, group.Name);
+                facts.AddChild(rows);
+                rows.AddChild(ui.Caption(group.Heading));
+                foreach (var (label, value) in group.Rows)
+                {
+                    var row = ui.Row(16);
+                    var name = ui.Label(label, 19, 400, ui.Dim, 27);
+                    name.CustomMinimumSize = ui.V(150, 0);
+                    name.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+                    row.AddChild(name);
+                    var text = ui.Label(value, 19, 500, line: 27, wrap: true);
+                    SetWide(text);
+                    row.AddChild(text);
+                    rows.AddChild(row);
+                }
+                if (group.Note.Length > 0)
+                    rows.AddChild(ui.Label(group.Note, 18, 400, ui.Soft, 26, wrap: true));
+            }
         }
 
         bool HoldsManual() => manualNode is not null && extracted == media.Count;
@@ -634,19 +653,54 @@ public partial class ProfilesScreen
 
         void RefreshActions()
         {
-            viewButton.Text = T($"Vista: {ViewName(view)}", $"View: {ViewName(view)}");
-            bool hasMedia = media.Count > 0;
-            openButton.Visible = hinge is not null;
+            bool hasMedia = media.Count > 0, hold = extracted >= 0;
+            // The record view is the record itself, out of its sleeve.
+            if (subject.InsideTakesOut)
+                view = hold ? InspectionView.Inside : view == InspectionView.Inside ? InspectionView.Front : view;
+            MarkView();
+            var focused = GetViewport().GuiGetFocusOwner();
+            bool follow = focused is not null && focused == primary;
+            string putBack = HoldsManual() ? T("Guardar manual", "Put the manual back") : subject.PutBackText();
+            openButton.Visible = hinge is not null && !hold;
             openButton.Text = open ? T("Cerrar caja", "Close case") : T("Abrir caja", "Open case");
-            mediaButton.Visible = (hasMedia || manualNode is not null) && open;
+            openButton.Icon = UniversalIcons.Get(open ? "back" : "layers", ui.Pi(24));
             int next = NextItem();
-            mediaButton.Text = next < 0 ? T("Guardar", "Put back")
-                : next == media.Count ? T("Sacar manual", "Take out manual")
-                : extracted >= 0 ? T($"Siguiente disco ({next + 1} de {media.Count})", $"Next disc ({next + 1} of {media.Count})")
+            bool manualNext = next >= 0 && next == media.Count;
+            mediaButton.Visible = (hasMedia || manualNode is not null) && open;
+            mediaButton.Text = next < 0 ? putBack
+                : manualNext ? T("Sacar manual", "Take out manual")
+                : hold ? T($"Siguiente disco ({next + 1} de {media.Count})", $"Next disc ({next + 1} of {media.Count})")
                 : subject.TakeOutText();
+            mediaButton.Icon = UniversalIcons.Get(next < 0 ? "back" : manualNext ? "document" : "disc", ui.Pi(24));
+            putBackButton.Visible = hold && next >= 0;
+            putBackButton.Text = putBack;
+            manualButton.Visible = game is not null && HasManual(game) && !(hold && manualNext);
+            formatButton.Visible = !hold || subject.InsideTakesOut;
             // Physical media launch from the disc or cartridge taken out of the case; digital templates launch directly.
             playButton.Disabled = subject.PlayNeedsMedium && hasMedia && (extracted < 0 || extracted >= media.Count);
+            playButton.Visible = !playButton.Disabled;
+            primary = hinge is not null && !open ? openButton
+                : HoldsManual() && manualButton.Visible ? manualButton
+                : !hold && next >= 0 && mediaButton.Visible ? mediaButton
+                : playButton.Visible ? playButton
+                : bar.GetChildren().OfType<Button>().FirstOrDefault(button => button.Visible);
+            Button[] order = [openButton, playButton, putBackButton, mediaButton, manualButton, formatButton];
+            int place = 0;
+            foreach (var button in order.OrderBy(button => button == primary ? 0 : 1))
+            {
+                bar.MoveChild(button, place++);
+                ui.Dress(button, button == primary ? PrismButton.Main : PrismButton.Plain, button == primary ? 21 : 20);
+            }
+            // The focus follows the action of the moment, and never stays on one that is gone.
+            if (follow || focused is Button lost && lost.GetParent() == bar && !lost.Visible)
+                primary?.GrabFocus();
             ConnectBar();
+        }
+
+        void MarkView()
+        {
+            for (int index = 0; index < viewChips.Length; index++)
+                ui.MarkChip(viewChips[index], index == (int)view);
         }
 
         // The order in which Confirm or the media button takes things out: each medium, then the manual, then back in.
@@ -660,19 +714,34 @@ public partial class ProfilesScreen
 
         void ConnectBar()
         {
-            var buttons = bar.GetChildren().OfType<Button>().Where(button => button.Visible).ToArray();
-            for (int index = 0; index < buttons.Length; index++)
+            // The object in the middle, the ways around it at the sides, the views and the actions under it.
+            var actions = bar.GetChildren().OfType<Button>().Where(button => button.Visible).ToArray();
+            void Side(Control from, Control? left = null, Control? right = null, Control? up = null, Control? down = null)
             {
-                var button = buttons[index];
-                button.FocusNeighborLeft = button.GetPathTo(buttons[Math.Max(0, index - 1)]);
-                button.FocusNeighborRight = button.GetPathTo(buttons[Math.Min(buttons.Length - 1, index + 1)]);
-                button.FocusPrevious = button.GetPathTo(index == 0 ? surface : buttons[index - 1]);
-                button.FocusNext = button.GetPathTo(index == buttons.Length - 1 ? surface : buttons[index + 1]);
-                button.FocusNeighborTop = button.GetPathTo(surface);
-                button.FocusNeighborBottom = button.GetPathTo(button);
+                from.FocusNeighborLeft = from.GetPathTo(left ?? from);
+                from.FocusNeighborRight = from.GetPathTo(right ?? from);
+                from.FocusNeighborTop = from.GetPathTo(up ?? from);
+                from.FocusNeighborBottom = from.GetPathTo(down ?? from);
             }
-            surface.FocusNext = surface.GetPathTo(buttons[0]);
-            surface.FocusPrevious = surface.GetPathTo(buttons[^1]);
+            Control? before = subject.Neighbour is null ? null : previousButton, after = subject.Neighbour is null ? null : nextButton;
+            Control front = actions.Length > 0 ? actions[0] : closeButton;
+            Side(infoButton, left: after, down: surface);
+            if (before is not null && after is not null)
+            {
+                Side(before, right: after, up: infoButton, down: viewChips[0]);
+                Side(after, left: before, up: infoButton, down: viewChips[^1]);
+            }
+            for (int index = 0; index < viewChips.Length; index++)
+                Side(viewChips[index], index > 0 ? viewChips[index - 1] : before, index < viewChips.Length - 1 ? viewChips[index + 1] : after, surface, front);
+            for (int index = 0; index < actions.Length; index++)
+                Side(actions[index], index > 0 ? actions[index - 1] : closeButton, index < actions.Length - 1 ? actions[index + 1] : null, viewChips[(int)view], closeButton);
+            Side(closeButton, right: front, up: front);
+            Control[] around = [surface, .. (before is null || after is null ? Array.Empty<Control>() : [before, after]), infoButton, .. viewChips, .. actions, closeButton];
+            for (int index = 0; index < around.Length; index++)
+            {
+                around[index].FocusNext = around[index].GetPathTo(around[(index + 1) % around.Length]);
+                around[index].FocusPrevious = around[index].GetPathTo(around[(index + around.Length - 1) % around.Length]);
+            }
             // The directions turn the object; nothing leads behind the inspection.
             surface.FocusNeighborTop = surface.FocusNeighborBottom = surface.FocusNeighborLeft = surface.FocusNeighborRight = surface.GetPathTo(surface);
         }
@@ -729,6 +798,8 @@ public partial class ProfilesScreen
             {
                 if (input.IsActionPressed("ui_down", false, true))
                     FirstAction().GrabFocus();
+                else if (input.IsActionPressed("ui_up", false, true))
+                    infoButton.GrabFocus();
                 surface.AcceptEvent();
                 return;
             }
@@ -805,6 +876,8 @@ public partial class ProfilesScreen
         // The right stick rotates continuously, as the controls proposal asks.
         void Stick()
         {
+            // The object stands over the controls: the picture is moved up without turning the camera.
+            camera.VOffset = -camera.Position.Z * Mathf.Tan(Mathf.DegToRad(camera.Fov / 2)) * InspectionRise;
             float delta = (float)GetProcessDeltaTime();
             if (inertia != Vector2.Zero && !Input.IsMouseButtonPressed(MouseButton.Left))
             {
@@ -858,7 +931,7 @@ public partial class ProfilesScreen
             // The point under the cursor stays under it; the shift fades out as the view goes back to its distance.
             if (at is { } point && surface.Size.Y > 0)
             {
-                var offset = (point - surface.Size / 2) / (surface.Size.Y / 2);
+                var offset = (point - surface.Size * new Vector2(0.5f, (1 - InspectionRise) / 2)) / (surface.Size.Y / 2);
                 pan += new Vector2(offset.X, -offset.Y) * (before - after) * tan;
             }
             pan = pan.LimitLength(range * tan * Math.Max(0, 1 - zoom) * 1.2f);
@@ -881,7 +954,7 @@ public partial class ProfilesScreen
         void SetView(InspectionView target)
         {
             view = target;
-            viewButton.Text = T($"Vista: {ViewName(target)}", $"View: {ViewName(target)}");
+            MarkView();
             pan = Vector2.Zero;
             inertia = Vector2.Zero;
             // The record view takes the record out to look at it; the other views of a record put it back in its sleeve.
@@ -941,6 +1014,7 @@ public partial class ProfilesScreen
             if (!value && extracted >= 0)
                 delay = Extract(-1);
             open = value;
+            view = value ? InspectionView.Inside : view == InspectionView.Inside ? InspectionView.Front : view;
             // A long box opens first: the flap lifts, the case inside rises out, the box slides away to the left and
             // the case comes to the centre, where it opens as any other.
             if (outer is { } box && value)

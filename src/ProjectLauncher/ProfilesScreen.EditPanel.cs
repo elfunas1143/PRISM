@@ -55,6 +55,44 @@ public partial class ProfilesScreen
         return window;
     }
 
+    /// <summary>The look of the windows opened over an interface; none in high contrast, which keeps the universal one.</summary>
+    private EditSkin? SkinOver(ProjectLauncher.Core.LauncherInterface? type) => _display.HighContrast ? null : type switch
+    {
+        ProjectLauncher.Core.LauncherInterface.Grid => EditSkin.Grid,
+        ProjectLauncher.Core.LauncherInterface.Shelf => EditSkin.Shelf,
+        ProjectLauncher.Core.LauncherInterface.Xmb => EditSkin.Xmb,
+        _ => null
+    };
+
+    /// <summary>
+    /// The options and the search over the Shelf and the XMB (instrucción del usuario, 2026-12-24), in their own look as
+    /// the side menu: rows as book spines with an amber lamp, or plain lines with the white light of the console.
+    /// </summary>
+    private UniversalWindow CreateOwnWindow(EditSkin? skin, string name, string title, Control? opener)
+    {
+        if (skin is not (EditSkin.Shelf or EditSkin.Xmb))
+            return CreateUniversalWindow(name, title, opener);
+        var window = CreateEditWindow(skin.Value, name, title, opener);
+        window.Dialog.Theme = EditKit.MenuTheme(skin.Value, Theme);
+        window.Body.AddThemeConstantOverride("separation", skin == EditSkin.Shelf ? 6 : 0);
+        // The bookcase stays in view at the left of its options.
+        if (skin == EditSkin.Shelf)
+            window.Dialog.SetMeta(WindowSideRightMeta, true);
+        return window;
+    }
+
+    /// <summary>The heading of a group of rows, in the look of the interface.</summary>
+    private Control OwnHeading(EditSkin? skin, string name, string text)
+    {
+        int unit = Math.Max(16, Theme?.DefaultFontSize ?? 16);
+        int Px(float value) => (int)Math.Round(value * unit / 16f);
+        var label = new Label { Name = name, Text = skin == EditSkin.Shelf ? text.ToUpper(System.Globalization.CultureInfo.CurrentCulture) : text, ThemeTypeVariation = "UniversalCaption" };
+        if (skin is not (EditSkin.Shelf or EditSkin.Xmb))
+            return label;
+        label.AddThemeFontSizeOverride("font_size", Px(skin == EditSkin.Shelf ? 13 : 15));
+        return EditKit.MenuHeading(skin.Value, label, Px(34), Px);
+    }
+
     private EditPanel ShowEditPanel(EditPanelSpec spec, Control? opener, string? start = null)
     {
         var panel = new EditPanel(this, spec);

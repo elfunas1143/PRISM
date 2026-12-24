@@ -18,41 +18,76 @@ public partial class ProfilesScreen
         return $"{GameStatusLabel(details.Status)} · {rating}{favorite}";
     }
 
+    /// <summary>My rating, status and favourite of a game (look «Portada» of the canvas approved 2026-12-24).</summary>
     private void ShowPersonalGameDetails(LauncherProfile profile, GameEntry game, Button opener, Action<PersonalGameDetails> onSave)
     {
         var current = _library.GetPersonalDetails(profile.Id, game.Id);
-        var (dialog, body, save, cancel) = CreateGameDialog("PersonalGameDetails", T("Mis datos del juego", "My game details"), opener);
-        save.Text = T("Guardar", "Save");
-        body.AddChild(new Label { Text = T($"Perfil · {profile.Name}", $"Profile · {profile.Name}"),
-            AutowrapMode = TextServer.AutowrapMode.WordSmart });
+        var (window, ui, column) = CreatePrismBox("PersonalGameDetails", T("Mis datos", "My details"), opener, 820, 640, heading: false);
+        RetireActions(window);
+        var close = BoxHeading(ui, column, T("Mis datos", "My details"), window.Dialog);
+        int? rating = current.Rating;
+        var status = current.Status;
 
-        var favorite = new CheckButton { Name = "PersonalFavorite", Text = T("Favorito", "Favorite"), ButtonPressed = current.Favorite };
-        body.AddChild(favorite);
-        body.AddChild(new Label { Text = T("Estado", "Status") });
-        var status = new OptionButton { Name = "PersonalStatus", AccessibilityName = T("Estado", "Status") };
+        var rate = ui.Column(8);
+        column.AddChild(rate);
+        rate.AddChild(ui.Caption(T("Mi valoración", "My rating")));
+        var starRow = ui.Row(10, "PersonalRating");
+        rate.AddChild(starRow);
+        var stars = new List<PrismCard>();
+        var glyphs = new List<TextureRect>();
+        for (int star = 1; star <= 5; star++)
+        {
+            int own = star;
+            var card = new PrismCard("PersonalRating" + star, ui.Ph(56)) { CustomMinimumSize = new Vector2(ui.Px(56), ui.Ph(56)), AccessibilityName = T($"{star} de 5", $"{star} of 5") };
+            card.Pad(ui, 0, 0, 0, 0);
+            ui.Paint(card, Colors.Transparent, null, ui.Text, 12, 0, 0, 0);
+            var glyph = ui.Icon("star", 40);
+            card.Content.AddChild(glyph);
+            card.Pressed += () => Rate(own);
+            starRow.AddChild(card);
+            stars.Add(card);
+            glyphs.Add(glyph);
+        }
+        starRow.AddChild(ui.Gap(0, 14));
+        var unrated = ui.Button("PersonalRating0", T("Sin valorar", "Unrated"), "prism-close", height: 56);
+        unrated.Pressed += () => Rate(null);
+        starRow.AddChild(unrated);
+
+        var (statusGroup, statusFlow) = ChipGroup(ui, T("Estado", "Status"), "PersonalStatus");
+        column.AddChild(statusGroup);
+        var chips = new List<Button>();
         foreach (GameStatus value in Enum.GetValues<GameStatus>())
-            status.AddItem(GameStatusLabel(value), (int)value);
-        status.Select(status.GetItemIndex((int)current.Status));
-        body.AddChild(status);
-        body.AddChild(new Label { Text = T("Valoración personal", "Personal rating") });
-        var rating = new OptionButton { Name = "PersonalRating", AccessibilityName = T("Valoración personal", "Personal rating") };
-        rating.AddItem(T("Sin valorar", "Unrated"));
-        for (int value = 1; value <= 5; value++)
-            rating.AddItem($"{value} / 5");
-        rating.Select(current.Rating ?? 0);
-        body.AddChild(rating);
-        var notice = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(notice);
-
+        {
+            var chip = ui.Chip("PersonalStatus" + value, GameStatusLabel(value), value == status);
+            chip.Pressed += () =>
+            {
+                status = value;
+                foreach (var each in chips)
+                    ui.MarkChip(each, each == chip);
+            };
+            statusFlow.AddChild(chip);
+            chips.Add(chip);
+        }
+        var favorite = new PrismToggle(ui, "PersonalFavorite", T("Favorito", "Favourite"), T("Aparece en la vista de favoritos de la biblioteca.", "It shows in the library's favourites."), current.Favorite, 72, 20);
+        column.AddChild(favorite);
+        var notice = ui.Label("", 18, 500, ui.Error, 26, wrap: true, name: "PersonalStatusNotice");
+        column.AddChild(notice);
+        column.AddChild(PrismUi.Spring(vertical: true));
+        var foot = ui.Row(14);
+        column.AddChild(foot);
+        foot.AddChild(PrismUi.Spring());
+        var save = ui.Button("Apply", T("Guardar", "Save"), "check", PrismButton.Main);
+        foot.AddChild(save);
+        Rate(rating);
+        SetFocusRows(null, [close], [.. stars, unrated], chips, [favorite], [save]);
         save.Pressed += () =>
         {
-            var updated = new PersonalGameDetails(favorite.ButtonPressed, rating.Selected == 0 ? null : rating.Selected,
-                (GameStatus)status.GetSelectedId());
+            var updated = new PersonalGameDetails(favorite.ButtonPressed, rating, status);
             try
             {
                 _library.SavePersonalDetails(profile.Id, game.Id, updated);
                 onSave(updated);
-                dialog.Hide();
+                window.Dialog.Hide();
             }
             catch (Exception error)
             {
@@ -60,7 +95,17 @@ public partial class ProfilesScreen
                 notice.Text = T("No se pudieron guardar tus datos del juego.", "Could not save your personal game details.");
             }
         };
-        SetPreferencesFocus(save, cancel, favorite, status, rating);
-        OpenPreferencesDialog(dialog, new Vector2I(540, 375), favorite);
+        OpenFullScreenWindow(window.Dialog, stars[Math.Max(0, (rating ?? 1) - 1)]);
+
+        void Rate(int? value)
+        {
+            rating = value;
+            for (int star = 1; star <= 5; star++)
+            {
+                bool on = star <= (value ?? 0);
+                glyphs[star - 1].Texture = UniversalIcons.Get(on ? "star-filled" : "star", ui.Pi(40));
+                glyphs[star - 1].Modulate = on ? ui.Main : ui.EdgeStrong;
+            }
+        }
     }
 }

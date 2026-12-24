@@ -161,7 +161,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ## 5. Details, inspection and manual
 
-- **Details:** information (with lookup in Wikidata or in your own library), your personal data (favourite, rating, status), resources, soundtracks, videos, emulator and play history.
+- **Details:** the game's box on the left and five tabs: **General** (description, your data and sessions), **Data** (with lookup in Wikidata or in your own library), **Resources** (thumbnails, including what is missing), **Emulator** (pick a profile or set one up) and **Videos, music and manual**.
 - **3D inspection:**
   - rotate the box with the D-pad or the right stick (the left stick does not turn it: down goes to the buttons and up comes back to the box); with the mouse, drag it and let go so it keeps turning a little;
   - zoom with the triggers or the wheel (the wheel zooms towards the cursor); a double click goes back to the first view;
@@ -196,8 +196,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 ## 6. Music
 
-- **Opening it:** the universal menu (**Music**) or, outside the interfaces, the quick menu (R3 / F5) opens the **Music** library, with a dark look of its own. On the left are the sections Albums, Soundtracks, Playlists, Favourites, Search and Statistics.
-- **Albums:** each album is a square cover with its name and artist. Confirm opens it with a large cover and its songs; B / Esc goes back to the covers.
+- **Opening it:** the universal menu (**Music**) or, outside the interfaces, the quick menu (R3 / F5) opens the **Music** library. At the top are the sections All, Albums, Soundtracks and Playlists, the search, the order and the filters.
+- **Albums:** the selected one fills the top, with the record out of its sleeve and its songs; every cover is below. Confirm opens it with a large cover and its songs; B / Esc returns to the covers.
 - **Playing:** the bar at the bottom shows the song, the controls, the progress and the volume. The full-screen button opens the large player, in the colours of the cover. The music keeps playing when you go back to the games, and each new song is announced for a few seconds at the top right.
 - **Playlists:** «Favourite songs» and «Downloaded» are created and kept up to date by themselves. Your playlists can have an image of their own; otherwise a mosaic of their covers is made.
 - **Offline:** ✓ means a song is on your computer and the cloud that it plays online. **Remove download** deletes the downloaded file, and the song plays online again.
@@ -255,6 +255,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Sound, music and video:** the volume of each category (interface sounds, ambient music, music, game music and trailers), each interface's ambient music and the sound set (designed, soft or custom). For the custom one, put files named `move`, `confirm`, `back`, `error`, `open` or `launch` (.wav, .ogg or .mp3) in the sounds folder, or in its `grid`, `shelf` or `xmb` subfolders for one interface. The ambient music goes quiet while other music, a trailer or a game plays. Interface sounds are switched on in **Controls**.
 - **Notifications:** small cards at the top right for 5 seconds (a new song, a finished download, a controller connected…). They make no sound, are not kept and do not appear while you play.
   - **Everything else** opens its usual window or screen; closing it takes you back to the same option of Settings.
+- **Search (View / Ctrl+F):** games, music and applications, with filters (LB / RB or Q / E), your latest searches and the games you played lately. It takes the look of the interface you are in.
 - **Game options (Y / O):** show the game (image, platform, store, state) and its actions: play, inspect, details, images and 3D model, trailers, soundtrack, favourites, organise, game settings and remove from library. **Remove from library** asks first and does not uninstall the game or touch its files.
 - **Console mode** (in the settings, or with the console-mode shortcut):
   - opens the launcher full screen and hides the taskbar;
@@ -311,7 +312,7 @@ The full license texts are in the `licenses` folder next to the executable.
 - **Image editor** (*Game resources › Edit image*): crop, rotate, scale, and adjust brightness, contrast and saturation. **Restore original** brings back the image as it was before editing.
 - **Split cover:** turns a full wrap-around cover into front cover, spine and back cover, with both cuts adjustable. The full cover is kept.
 - **Resources from links:** *Game resources › Add HTTPS link* queues a direct link; the queue is in *Universal menu › Downloads*.
-- **Wikimedia Commons:** *Game resources › Find images on Commons* searches CC0 PNG, JPEG and WebP images by title, or an exact `File:` name. You review the license before adding.
+- **Wikimedia Commons:** its images appear in the resource manager with those of the other providers; choose Commons in *Search in* to see only them.
 - **Steam art:** *Game resources › Find local Steam art* copies images from Steam's cache. *Universal menu › User and settings › Artwork › Artwork region* sets the preferred region, with an exception per game.
 - **Metadata sources:** pick Local library or Wikidata, their order, and when to search. Use *Review metadata in bulk* and *Edit metadata in bulk* in the Game library.
 - **Personal data:** favourite, rating from 1 to 5, and status. The library filters by them.

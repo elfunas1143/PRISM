@@ -3179,31 +3179,89 @@ public partial class ProfilesScreen
         _ => 0
     };
 
-    private void ShowAddToCollection(long profileId, Control opener, GameEntry game, UserCollection[] manual, Action added)
+    /// <summary>
+    /// The collections of the profile, ticked where the game is (look «Portada» of the canvas): several at once, and a
+    /// new one from here. A collection that takes the game by its filter shows it and cannot be unticked.
+    /// </summary>
+    private void ShowAddToCollection(long profileId, Control opener, GameEntry game, UserCollection[] offered, Action added)
     {
-        var (dialog, body, apply, cancel) = CreateGameDialog("ShelfAddToCollection", T("Añadir a una colección", "Add to a collection"), opener);
-        apply.Text = T("Añadir", "Add");
-        body.AddChild(new Label { Text = game.Title, AutowrapMode = TextServer.AutowrapMode.WordSmart });
-        var choice = new OptionButton { Name = "ShelfCollectionChoice", AccessibilityName = T("Colección", "Collection") };
-        foreach (var collection in manual)
-            choice.AddItem(collection.Name);
-        choice.Select(0);
-        body.AddChild(choice);
-        var status = new Label { Name = "ShelfCollectionStatus", AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        body.AddChild(status);
-        apply.Pressed += () =>
+        var (window, ui, column) = CreatePrismBox("ShelfAddToCollection", T("Añadir a una colección", "Add to a collection"), opener, 760, 620, heading: false);
+        RetireActions(window);
+        var close = BoxHeading(ui, column, T("Añadir a una colección", "Add to a collection"), window.Dialog);
+        var all = _library.ListAll(profileId);
+        // The ones the screen offers go first: it leaves out the one on show.
+        var collections = _database.UserCollections.List(profileId).OrderBy(item => offered.Length > 0 && offered.All(other => other.Id != item.Id)).ToArray();
+        var before = new HashSet<long>();
+        var chosen = new HashSet<long>();
+        var rows = new List<PrismLine>();
+        if (collections.Length == 0)
+            column.AddChild(ui.Label(T("Todavía no tienes colecciones.", "You have no collections yet."), 20, 400, ui.Soft, 30, wrap: true));
+        else
         {
-            // A collection never holds the same game twice, whether by its filter or by hand.
-            if (!_database.UserCollections.Add(profileId, manual[choice.Selected].Id, game.Id))
+            var scroll = ui.Scroll("ShelfCollectionScroll");
+            column.AddChild(ScrollRoom(ui, scroll));
+            var list = ui.Column(10, "ShelfCollectionChoice");
+            var inset = ui.Inset(list, 6, 6, 14, 6);
+            SetWide(inset);
+            scroll.AddChild(inset);
+            foreach (var collection in collections)
             {
-                status.Text = T("Ese juego ya está en la colección.", "That game is already in the collection.");
-                return;
+                var games = _database.UserCollections.Games(profileId, collection, all);
+                bool byHand = _database.UserCollections.AddedGames(collection.Id).Contains(game.Id);
+                bool byFilter = !byHand && games.Any(item => item.Id == game.Id);
+                if (byHand)
+                {
+                    before.Add(collection.Id);
+                    chosen.Add(collection.Id);
+                }
+                string count = games.Count == 1 ? T("1 juego", "1 game") : T($"{games.Count} juegos", $"{games.Count} games");
+                var row = new PrismLine(ui, "ShelfCollection" + collection.Id, null, collection.Name, byFilter ? count + T(" · Ya entra por su filtro", " · Already in by its filter") : count, 78);
+                var tick = new PrismTick(ui, byHand || byFilter);
+                row.Line.AddChild(tick);
+                row.Line.MoveChild(tick, 0);
+                row.Mark(byHand);
+                row.Pressed += () =>
+                {
+                    if (byFilter)
+                        return;
+                    if (!chosen.Remove(collection.Id))
+                        chosen.Add(collection.Id);
+                    tick.On = chosen.Contains(collection.Id);
+                    row.Mark(tick.On);
+                };
+                list.AddChild(row);
+                rows.Add(row);
             }
-            dialog.Hide();
+        }
+        if (rows.Count == 0)
+            column.AddChild(PrismUi.Spring(vertical: true));
+        var foot = ui.Row(14);
+        column.AddChild(foot);
+        var create = ui.Button("ShelfCollectionNew", T("Colección nueva", "New collection"), "plus");
+        create.Pressed += () => ShowCollectionEditor(profileId, create, null, id =>
+        {
+            _database.UserCollections.Add(profileId, id, game.Id);
+            window.Dialog.Hide();
             added();
+        });
+        foot.AddChild(create);
+        foot.AddChild(PrismUi.Spring());
+        var save = ui.Button("Apply", T("Guardar", "Save"), "check", PrismButton.Main);
+        save.Visible = rows.Count > 0;
+        foot.AddChild(save);
+        save.Pressed += () =>
+        {
+            foreach (long id in chosen.Except(before))
+                _database.UserCollections.Add(profileId, id, game.Id);
+            foreach (long id in before.Except(chosen))
+                _database.UserCollections.Remove(id, game.Id);
+            bool changed = !chosen.SetEquals(before);
+            window.Dialog.Hide();
+            if (changed)
+                added();
         };
-        SetPreferencesFocus(apply, cancel, choice);
-        OpenPreferencesDialog(dialog, new Vector2I(460, 260), choice);
+        SetFocusRows(null, [[close], .. rows.Select(row => new Control?[] { row }), [create, save]]);
+        OpenFullScreenWindow(window.Dialog, rows.Count > 0 ? rows[0] : create);
     }
 
     private void ShowCollectionEditor(long profileId, Control opener, UserCollection? existing, Action<long> saved)
@@ -3213,6 +3271,8 @@ public partial class ProfilesScreen
         string title = existing is null ? T("Nueva colección", "New collection") : T("Editar colección", "Edit collection");
         var (dialog, body, apply, cancel) = grid
             ? CreateGridWindow("ShelfCollectionEditor", title, opener) is var gridWindow ? (gridWindow.Dialog, gridWindow.Body, gridWindow.Apply, gridWindow.Cancel) : default
+            : SkinOver(FrontInterface()?.Type) is { } own and not EditSkin.Grid && CreateEditWindow(own, "ShelfCollectionEditor", title, opener) is var ownWindow
+                ? (ownWindow.Dialog, ownWindow.Body, ownWindow.Apply, ownWindow.Cancel)
             : CreateGameDialog("ShelfCollectionEditor", title, opener);
         apply.Text = T("Guardar", "Save");
         if (grid)

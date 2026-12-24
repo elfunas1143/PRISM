@@ -412,7 +412,7 @@ public partial class ProfilesScreen
             + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_interface)}#{_windowLayer.Active?.GetInstanceId()}"
             + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_back)}#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_viewOptions)}"
             + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_inspect)}"
-            + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_prism)}";
+            + $"#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_prism)}#{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_inspection)}";
         if (signature == _hintSignature)
             return;
         _hintSignature = signature;

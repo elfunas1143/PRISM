@@ -699,6 +699,12 @@ public sealed partial class PrismFacets : Control
         foreach (var (points, color) in _faces)
         {
             Vector2[] placed = [.. points.Select(point => point * stretch)];
+            // While the window finds its size a face can be too thin to be drawn.
+            float area = 0;
+            for (int index = 0; index < placed.Length; index++)
+                area += placed[index].Cross(placed[(index + 1) % placed.Length]);
+            if (Math.Abs(area) < 2)
+                continue;
             DrawColoredPolygon(placed, color);
             // A hair of the same colour keeps the slanted sides smooth.
             for (int index = 0; index < placed.Length; index++)
@@ -1422,5 +1428,126 @@ public sealed partial class PrismSlider : HSlider
         var none = ImageTexture.CreateFromImage(Image.CreateEmpty(1, 1, false, Image.Format.Rgba8));
         foreach (string icon in new[] { "grabber", "grabber_highlight", "grabber_disabled" })
             AddThemeIconOverride(icon, none);
+    }
+}
+
+/// <summary>
+/// A choice shown as chips under its caption, with the interface of a list: what has many options shows the first ones
+/// (and the one chosen) until «Más» opens the rest.
+/// </summary>
+public sealed partial class PrismChoice : VBoxContainer
+{
+    private readonly PrismUi _ui;
+    private readonly HFlowContainer _flow;
+    private readonly List<(string Text, Variant Data)> _items = [];
+    private readonly int _short;
+    private bool _open, _pending;
+
+    public event Action<long>? ItemSelected;
+    public int Selected { get; private set; } = -1;
+    public int ItemCount => _items.Count;
+    /// <summary>The words of the chip that opens the rest.</summary>
+    public static string MoreText { get; set; } = "Más…";
+
+    public PrismChoice(PrismUi ui, string name, string caption, int @short = 0)
+    {
+        (_ui, _short, Name, AccessibilityName) = (ui, @short, name, caption);
+        MouseFilter = MouseFilterEnum.Ignore;
+        AddThemeConstantOverride("separation", ui.Pi(10));
+        AddChild(ui.Label(caption, 20, 700, ui.Soft, 28));
+        _flow = new HFlowContainer { Name = "Chips", MouseFilter = MouseFilterEnum.Ignore };
+        _flow.AddThemeConstantOverride("h_separation", ui.Pi(8));
+        _flow.AddThemeConstantOverride("v_separation", ui.Pi(8));
+        AddChild(_flow);
+    }
+
+    public void AddItem(string text)
+    {
+        _items.Add((text, default));
+        if (Selected < 0)
+            Selected = 0;
+        Rebuild();
+    }
+
+    public void Clear()
+    {
+        _items.Clear();
+        Selected = -1;
+        Rebuild();
+    }
+
+    public string GetItemText(int index) => _items[index].Text;
+    public void SetItemMetadata(int index, Variant data) => _items[index] = _items[index] with { Data = data };
+    public Variant GetItemMetadata(int index) => _items[index].Data;
+
+    public void Select(int index)
+    {
+        Selected = index;
+        Rebuild();
+    }
+
+    /// <summary>The control that takes the focus: the chip chosen.</summary>
+    public Control? First
+    {
+        get
+        {
+            if (_pending)
+                Fill();
+            return _flow.GetNodeOrNull<Control>($"{Name}{Selected}") ?? _flow.GetChildren().OfType<Control>().FirstOrDefault();
+        }
+    }
+
+    // Many changes in a row draw once.
+    private void Rebuild()
+    {
+        if (_pending)
+            return;
+        _pending = true;
+        Callable.From(() =>
+        {
+            if (_pending && IsInstanceValid(this))
+                Fill();
+        }).CallDeferred();
+    }
+
+    private void Fill()
+    {
+        _pending = false;
+        var owner = IsInsideTree() ? GetViewport().GuiGetFocusOwner() : null;
+        string? focused = owner?.GetParent() == _flow ? owner.Name : null;
+        foreach (var child in _flow.GetChildren())
+        {
+            _flow.RemoveChild(child);
+            child.QueueFree();
+        }
+        bool cut = !_open && _short > 0 && _items.Count > _short + 1;
+        for (int index = 0; index < _items.Count; index++)
+        {
+            if (cut && index >= _short && index != Selected)
+                continue;
+            int at = index;
+            var chip = _ui.Chip($"{Name}{index}", _items[index].Text, index == Selected);
+            chip.Pressed += () =>
+            {
+                Selected = at;
+                foreach (var other in _flow.GetChildren().OfType<Button>())
+                    _ui.MarkChip(other, other == chip);
+                ItemSelected?.Invoke(at);
+            };
+            _flow.AddChild(chip);
+        }
+        if (cut)
+        {
+            var more = _ui.Chip($"{Name}More", MoreText, false);
+            more.Pressed += () =>
+            {
+                _open = true;
+                Fill();
+                _flow.GetNodeOrNull<Control>($"{Name}{_short}")?.GrabFocus();
+            };
+            _flow.AddChild(more);
+        }
+        if (focused is not null)
+            _flow.GetNodeOrNull<Control>(focused)?.GrabFocus();
     }
 }

@@ -93,6 +93,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Apariencia y contenido: las opciones están a la vista, con una muestra que cambia al momento, sin abrir ventanas.
 - Todo listo: resume tus elecciones y cada una lleva a su paso para cambiarla.
 - Ajustes: las categorías quedan siempre a la izquierda y cada opción enseña cómo se cambia: flechas, interruptor o barra.
+- También lo llevan la ficha del juego, el administrador de imágenes, la biblioteca de música, Estadísticas, la inspección 3D, las páginas que se abren desde Ajustes, el explorador de archivos, el teclado en pantalla y los avisos.
+- En el Librero y la XMB, el buscador, las opciones del juego y las ventanas de colecciones tienen el aspecto de su interfaz: madera y latón en uno, la banda oscura de la consola en la otra. En el Librero, las opciones se abren a la derecha y dejan el estante a la vista.
+- El buscador del Librero y la XMB tiene ahora los mismos filtros, búsquedas recientes y juegos jugados hace poco que el de la Cuadrícula.
 - Descargas: se filtran por estado (en curso, pendientes, con error y completadas) y cada una lleva sus propios botones.
 
 ### Vídeos de un juego
@@ -114,14 +117,14 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Añadir juego reúne en una ventana las ROM, los programas, los accesos, Steam y Epic. De Steam y Epic puedes elegir qué juegos añadir.
 - Al añadir una ROM o una carpeta de ROM eliges también el emulador: uno de tus perfiles o uno nuevo que configuras ahí mismo.
 - Metadatos en lote enseña las portadas y resume el cambio antes de confirmarlo.
-- Nueva ficha del juego: el arte del juego de fondo, la caja 3D, cuatro cifras (tiempo jugado, última partida, partidas y estado), Jugar, Favorito, Mis datos y «Más…» con editar título, historial, colecciones, imágenes, abrir la carpeta, ocultar y quitar.
-- En la ficha, la pestaña General muestra la descripción, los datos, tu valoración y las últimas partidas; Bandas sonoras abre cada álbum en la biblioteca de música.
+- Nueva ficha del juego: la caja 3D en grande a la izquierda y, a la derecha, las pestañas General, Datos, Recursos, Emulador y Vídeos, música y manual.
+- En la ficha, los recursos se ven en miniaturas, también los que faltan; el manual se abre desde ahí y el emulador se elige o se configura sin salir.
 - Las imágenes de la biblioteca y de la ficha se ven también si PRISM empieza en el Librero o la XMB; los títulos largos ya no se montan sobre la portada de al lado.
 - Las ventanas y páginas de la biblioteca y de la ficha tienen el mismo estilo. Editar el título, Recursos del juego, Añadir recurso local y Añadir enlace HTTPS ya no tienen el aspecto antiguo.
 
 ### Música
-- Nueva biblioteca de música: pestañas Todo, Álbumes, Bandas sonoras y Playlists con su recuento, buscador, ordenar, filtros de Favoritos y Sin conexión, y vista en cuadrícula o en lista. Ya no hay barra lateral.
-- Al seleccionar un álbum, el vinilo asoma de la funda y un panel a la derecha muestra sus datos y primeras canciones para reproducirlo sin entrar.
+- Nueva biblioteca de música: el álbum seleccionado ocupa la parte de arriba, con el vinilo saliendo de la funda y sus canciones; debajo, las portadas a todo el ancho, con pestañas, buscador, orden, filtros y vista de lista.
+- Importar música reúne en una ventana la carpeta, YouTube y pegar un enlace. En YouTube puedes marcar varios resultados a la vez.
 - La ficha del álbum tiene Reproducir, Aleatorio, Favorito y «Más…», y pestañas Canciones, Información, Arte y Versiones. Las bandas sonoras de tus juegos tienen «Ir al juego».
 - Los álbumes se pueden renombrar desde «Más…» o en la pestaña Información.
 - El reproductor de la biblioteca es más sencillo: canción, progreso, Anterior, Pausar y Siguiente. Las estadísticas de música están en la pantalla de Estadísticas.
@@ -137,8 +140,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ### Inspección 3D
 - La inspección de vinilos vuelve a verse a pantalla completa y funciona igual que la de los juegos: fondo difuminado, luz de estudio, panel de información y los mismos botones. Al sacar el disco, va al centro y la funda sale por un lado.
-- El botón de vistas dice en qué vista estás y se cambia con el botón de inspeccionar (X en el mando, V en el teclado).
-- LB / RB (Q / E) y los nuevos botones «Anterior» y «Siguiente» pasan al juego o al álbum de al lado sin cerrar la inspección.
+- Nueva presentación: el título y las vistas a mano, el panel de información por grupos y la acción principal la primera. «Guardar disco» lo devuelve a la caja.
+- Las vistas se eligen también con el botón de inspeccionar (X en el mando, V en el teclado).
+- LB / RB (Q / E) y las flechas de los lados, con el nombre del siguiente, pasan al juego o al álbum de al lado sin cerrar la inspección.
 - Con el ratón, el objeto sigue girando un poco al soltarlo, la rueda acerca hacia el cursor y un doble clic vuelve a la portada.
 - El panel de un juego muestra tu tiempo jugado, tu última partida y cuántas partidas llevas.
 - En el mueble de vinilos del Librero, «Poner en la tornamesa» pone el disco a sonar.
@@ -150,7 +154,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ### Administrador de imágenes
 - Pestañas agrupadas en Caja, Soportes, Pantalla y Más. LB / RB (Q / E) cambian de pestaña y LT / RT (A / D) de grupo; a los lados se ven esos botones y la posición, por ejemplo «2 / 14». En los álbumes, LB / RB (Q / E) recorren sus tres pestañas.
-- Un selector muestra solo las categorías de la Cuadrícula, el Librero o la XMB; la tuya dice «(En uso)». La Cuadrícula y la XMB incluyen las partes de la caja 3D mientras tengas activadas sus cajas 3D.
+- Un selector, encima de «Conjuntos», muestra solo las categorías de la Cuadrícula, el Librero o la XMB; la tuya dice «(En uso)». La Cuadrícula y la XMB incluyen las partes de la caja 3D mientras tengas activadas sus cajas 3D.
 - Ya no hay pestaña de capturas de pantalla.
 - Cada pestaña dice con un punto si ya tiene imagen, y abajo se ven los botones disponibles.
 - Al moverte por los resultados, la imagen seleccionada aparece junto a la que está en uso, con su tamaño y proveedor.

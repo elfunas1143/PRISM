@@ -398,7 +398,7 @@ public partial class ProfilesScreen
         var header = ui.Row(16);
         column.AddChild(header);
         header.AddChild(ui.Label(title, 34, 700, line: 44, cut: true, name: "BoxTitle"));
-        var close = ui.Button("SoundtrackClose", T("Cerrar", "Close"), "prism-back", height: 56);
+        var close = ui.Button("SoundtrackClose", T("Cerrar", "Close"), "prism-close", height: 56);
         close.Pressed += window.Dialog.Hide;
         header.AddChild(close);
         return (window, ui, column, close);
@@ -592,27 +592,55 @@ public partial class ProfilesScreen
     /// Searches YouTube Music albums and YouTube playlists, official or not, shows the songs of the selected one and
     /// imports the marked ones once confirmed. Closing it runs <paramref name="returnTo"/>.
     /// </summary>
-    private void ShowSoundtrackSearch(LauncherProfile active, SoundtrackTarget target, Action returnTo, Action<IReadOnlyList<long>> finished)
+    private void ShowSoundtrackSearch(LauncherProfile active, SoundtrackTarget target, Action returnTo, Action<IReadOnlyList<long>> finished, Action<MusicImportFrom>? importTabs = null)
     {
         var game = target.Game;
         bool musicSearch = target.Music;
         var searcher = Soundtracks;
         StopSoundtrackPreview();
         string platformCaption = target.Platform.Trim().Length > 0 ? " · " + target.Platform.Trim() : "";
-        var (window, ui, column, close) = CreateSoundtrackBox("SoundtrackSearch", musicSearch ? T("Buscar música en YouTube", "Find music on YouTube")
+        var (window, ui, column, close) = CreateSoundtrackBox("SoundtrackSearch", musicSearch ? T("Importar música", "Import music")
             : T("Buscar banda sonora", "Find soundtrack") + (game is null ? $" · {target.Title}{platformCaption}" : ""), GetViewport().GuiGetFocusOwner());
         CancellationTokenSource? running = null;
         Action after = returnTo;
+        LineEdit query = null!;
         window.Dialog.PopupHide += () =>
         {
             running?.Cancel();
             StopSoundtrackPreview();
         };
 
+        // As a part of the import window, the other ways to import stay at its left.
+        List<Button> tabs = [];
+        Button install = null!, deno = null!;
+        var status = ui.Label("", 17, 400, ui.Soft, 24, wrap: true, name: "SoundtrackStatus");
+        var tool = ui.Column(0, "MusicImportTool");
+        if (importTabs is not null)
+        {
+            ((Control)window.Dialog.FindChild("Box", true, false)).CustomMinimumSize = ui.V(1500, 860);
+            var parted = ui.Row(28);
+            parted.SizeFlagsVertical = SizeFlags.ExpandFill;
+            column.AddChild(parted);
+            tabs = MusicImportTabs(ui, parted, MusicImportFrom.Music, next =>
+            {
+                if (next == MusicImportFrom.Music)
+                {
+                    query.GrabFocus();
+                    return;
+                }
+                after = () => importTabs(next);
+                window.Dialog.Hide();
+            });
+            column = ui.Column(18);
+            SetWide(column);
+            parted.AddChild(column);
+            (install, deno) = AddYouTubeTool(window.Dialog, tool, status, _ => { }, ui);
+        }
+
         // ---- What to look for ----
         var line = ui.Row(12);
         column.AddChild(line);
-        var query = ui.Input("SoundtrackQuery", musicSearch ? "" : target.Queries.FirstOrDefault() ?? target.Title, musicSearch ? T("Canción, álbum o artista", "Song, album or artist") : "");
+        query = ui.Input("SoundtrackQuery", musicSearch ? "" : target.Queries.FirstOrDefault() ?? target.Title, musicSearch ? T("Canción, álbum o artista", "Song, album or artist") : "");
         var field = ui.Field(T("Qué buscar", "What to look for"), query);
         SetWide(field);
         line.AddChild(field);
@@ -700,9 +728,10 @@ public partial class ProfilesScreen
         SetWide(songInset);
         songScroll.AddChild(songInset);
 
+        if (importTabs is not null)
+            column.AddChild(tool);
         var foot = ui.Row(12);
         column.AddChild(foot);
-        var status = ui.Label("", 17, 400, ui.Soft, 24, wrap: true, name: "SoundtrackStatus");
         status.MaxLinesVisible = 2;
         status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         SetWide(status);
@@ -807,15 +836,34 @@ public partial class ProfilesScreen
             foreach (var control in second.Count > 0 ? second : [query, find])
                 Go(control, Godot.Side.Bottom, low);
             Go(close, Godot.Side.Top, close);
+            if (tabs.Count > 0)
+            {
+                LinkFocus(tabs.Cast<Control>().ToList(), vertical: true);
+                foreach (var tab in tabs)
+                    Go(tab, Godot.Side.Right, query);
+                Go(tabs[0], Godot.Side.Top, close);
+                Go(query, Godot.Side.Left, tabs[1]);
+                Go(close, Godot.Side.Left, tabs[1]);
+                if (install.Visible)
+                {
+                    LinkFocus([install, deno], vertical: false);
+                    foreach (var button in new[] { install, deno })
+                    {
+                        Go(button, Godot.Side.Top, low);
+                        Go(button, Godot.Side.Bottom, import);
+                    }
+                    Go(install, Godot.Side.Left, tabs[1]);
+                }
+            }
             foreach (var card in cards)
             {
-                Go(card, Godot.Side.Left, card);
+                Go(card, Godot.Side.Left, tabs.Count > 0 ? tabs[1] : card);
                 Go(card, Godot.Side.Right, tracks.Count > 0 ? tracks[0] : preview);
             }
             if (cards.Count > 0)
             {
                 Go(cards[0], Godot.Side.Top, high);
-                Go(cards[^1], Godot.Side.Bottom, import);
+                Go(cards[^1], Godot.Side.Bottom, tabs.Count > 0 && install.Visible ? install : import);
             }
             foreach (var track in tracks)
             {
@@ -877,7 +925,7 @@ public partial class ProfilesScreen
             }
             if (!YouTube.Backend.Available && SoundtrackSearchOverride is null)
             {
-                Say(T("Hace falta yt-dlp: instálalo en Música › Importar… › Desde YouTube…", "yt-dlp is needed: install it in Music › Import… › From YouTube…"));
+                Say(T("Hace falta yt-dlp: instálalo en Música › Importar música", "yt-dlp is needed: install it in Music › Import music"));
                 return;
             }
             var token = Begin();

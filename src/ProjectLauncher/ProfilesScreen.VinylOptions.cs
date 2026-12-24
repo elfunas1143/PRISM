@@ -10,7 +10,7 @@ public partial class ProfilesScreen
 {
     private void ShowVinylOptions(InterfaceContext context, MusicAlbum album, Control? opener, Action play, Action refresh)
     {
-        var window = CreateMusicWindow("VinylOptions", album.Title, opener);
+        var window = CreateOwnWindow(SkinOver(context.Type), "VinylOptions", album.Title, opener);
         var dialog = window.Dialog;
         window.Apply.Hide();
         window.Cancel.Text = T("Cerrar", "Close");
@@ -37,7 +37,7 @@ public partial class ProfilesScreen
             current ? _music.Toggle : play);
         Item("VinylOptionsInspect", "inspect", T("Inspeccionar vinilo", "Inspect record"), () => ShowVinylInspection(profile, album, context.Surface),
             T("Funda, disco y etiqueta en 3D", "Sleeve, record and label in 3D"));
-        Item("VinylOptionsColor", "palette", T("Cambiar color de vinilo", "Change record colour"), () => ShowVinylColor(album, context.Surface),
+        Item("VinylOptionsColor", "palette", T("Color del vinilo", "Record colour"), () => ShowVinylColor(album, context.Surface),
             T("Color HEX o colores de la portada, visto al momento", "HEX colour or the colours of the cover, seen at once"));
         // The images come back to the cabinet as it is, not to the games: the cabinet is rebuilt with them.
         var here = context with { ReturnToSelection = () => refresh };

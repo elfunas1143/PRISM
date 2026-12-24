@@ -15,58 +15,71 @@ public partial class ProfilesScreen
             return;
         }
 
-        var (dialog, body, save, cancel) = CreatePreferencesDialog("CoverSplit", T("Dividir carátula", "Split cover"), opener);
+        // Look «Taller» of the canvas (2026-12-24): the whole cover with its two cuts drawn over it.
+        var (window, ui, column) = CreatePrismBox("CoverSplit", T("Dividir carátula", "Split cover"), opener, 1100, 0, heading: false);
+        RetireActions(window);
+        var dialog = window.Dialog;
+        var cancel = BoxHeading(ui, column, T("Dividir carátula", "Split cover"), dialog);
         dialog.PopupHide += image.Dispose;
-        save.Text = replaceExisting ? T("Reemplazar piezas", "Replace parts") : T("Guardar piezas", "Save parts");
-        if (replaceExisting)
-            body.AddChild(new Label { Text = T("Al guardar, se reemplazarán las piezas que ya están asociadas al juego.",
-                "Saving replaces the parts already linked to this game."), AutowrapMode = TextServer.AutowrapMode.WordSmart });
-
         int width = image.GetWidth();
         int height = image.GetHeight();
-        var row = new HBoxContainer();
-        body.AddChild(row);
-        var previews = new AtlasTexture[3];
-        var names = new Label[3];
-        using (var texture = ImageTexture.CreateFromImage(image))
-        {
-            for (int index = 0; index < previews.Length; index++)
-            {
-                var panel = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-                row.AddChild(panel);
-                names[index] = new Label { HorizontalAlignment = HorizontalAlignment.Center };
-                panel.AddChild(names[index]);
-                var region = new AtlasTexture { Atlas = texture, FilterClip = true };
-                previews[index] = region;
-                panel.AddChild(new TextureRect
-                {
-                    Texture = region, CustomMinimumSize = new Vector2(0, 108), MouseFilter = MouseFilterEnum.Ignore,
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered
-                });
-            }
-        }
-        dialog.PopupHide += () =>
-        {
-            foreach (var preview in previews)
-                preview.Dispose();
-        };
+        float shownScale = Math.Min(ui.Px(1020) / width, ui.Px(520) / height);
+        var shown = new Vector2(width, height) * shownScale;
+        var place = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore };
+        column.AddChild(place);
+        var parts = ui.Column(10);
+        place.AddChild(parts);
+        var picture = new TextureRect { Name = "CoverSplitPicture", Texture = ImageTexture.CreateFromImage(image), CustomMinimumSize = shown,
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, MouseFilter = MouseFilterEnum.Ignore };
+        parts.AddChild(picture);
+        ColorRect[] lines = [new() { Color = ui.Main, MouseFilter = MouseFilterEnum.Ignore }, new() { Color = ui.Main, MouseFilter = MouseFilterEnum.Ignore }];
+        foreach (var cut in lines)
+            picture.AddChild(cut);
+        var partNames = ui.Label("", 17, 400, ui.Dim, 24, align: HorizontalAlignment.Center, name: "CoverSplitParts");
+        parts.AddChild(partNames);
 
-        Label leftText = new();
-        Label rightText = new();
         int spineWidth = Math.Clamp(Mathf.RoundToInt(width * 0.08f), 1, width - 2);
         int initialLeft = (width - spineWidth) / 2;
-        HSlider left = new() { Name = "CoverLeftCut", MinValue = 1, MaxValue = width - 2, Step = 1, Value = initialLeft,
-            AccessibilityName = T("Corte izquierdo", "Left cut"), FocusMode = FocusModeEnum.All };
-        HSlider right = new() { Name = "CoverRightCut", MinValue = 2, MaxValue = width - 1, Step = 1, Value = initialLeft + spineWidth,
-            AccessibilityName = T("Corte derecho", "Right cut"), FocusMode = FocusModeEnum.All };
-        var reverse = new CheckButton { Name = "CoverFrontOnLeft", Text = T("Portada a la izquierda", "Front cover on the left") };
-        var status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        foreach (var control in new Control[] { leftText, left, rightText, right, reverse, status })
-            body.AddChild(control);
+        var cutGrid = PrismGrid(ui, "CoverCuts", 2, 24);
+        column.AddChild(cutGrid);
+        (PrismSlider Slider, Label Value) Cut(string name, string caption, int minimum, int maximum, int value)
+        {
+            var field = ui.Column();
+            SetWide(field);
+            cutGrid.AddChild(field);
+            var texts = ui.Row();
+            field.AddChild(texts);
+            var label = ui.Label(caption, 17, 400, ui.Soft, 24);
+            SetWide(label);
+            texts.AddChild(label);
+            var number = ui.Label("", 17, 700, line: 24);
+            texts.AddChild(number);
+            var slider = new PrismSlider(ui, name, caption, 0, 10) { CustomMinimumSize = ui.V(200, 28), FocusMode = FocusModeEnum.All };
+            (slider.MaxValue, slider.MinValue, slider.Step, slider.Value) = (maximum, minimum, 1, value);
+            field.AddChild(slider);
+            return (slider, number);
+        }
+        var (left, leftText) = Cut("CoverLeftCut", T("Corte izquierdo", "Left cut"), 1, width - 2, initialLeft);
+        var (right, rightText) = Cut("CoverRightCut", T("Corte derecho", "Right cut"), 2, width - 1, initialLeft + spineWidth);
+        if (replaceExisting)
+            column.AddChild(ui.Label(T("Al guardar, se reemplazarán las piezas que ya están asociadas al juego.",
+                "Saving replaces the parts already linked to this game."), 18, 400, ui.Soft, 26, wrap: true));
+        var status = ui.Label("", 18, 500, ui.Error, 25, wrap: true);
+        status.Visible = false;
+        column.AddChild(status);
+        var foot = ui.Row(24);
+        column.AddChild(foot);
+        var reverse = new PrismToggle(ui, "CoverFrontOnLeft", T("Portada a la izquierda", "Front cover on the left"), T("Actívalo si la carátula está al revés.", "Turn it on if the cover is the other way round."), false);
+        SetWide(reverse);
+        foot.AddChild(reverse);
+        var save = ui.Button("Apply", replaceExisting ? T("Reemplazar las tres piezas", "Replace the three parts") : T("Guardar las tres piezas", "Save the three parts"), "check", PrismButton.Main, 58);
+        foot.AddChild(save);
         Control[] route = [left, right, reverse, save, cancel];
         SetFocusCycle(route);
-        save.FocusNeighborLeft = save.FocusNeighborRight = save.GetPathTo(cancel);
-        cancel.FocusNeighborLeft = cancel.FocusNeighborRight = cancel.GetPathTo(save);
+        reverse.FocusNeighborRight = reverse.GetPathTo(save);
+        save.FocusNeighborLeft = save.GetPathTo(reverse);
+        save.FocusNeighborRight = new NodePath(".");
+        cancel.FocusNeighborLeft = cancel.FocusNeighborRight = new NodePath(".");
 
         bool refreshing = false;
         left.ValueChanged += _ => Refresh();
@@ -74,7 +87,7 @@ public partial class ProfilesScreen
         reverse.Toggled += _ => Refresh();
         save.Pressed += Save;
         Refresh();
-        OpenPreferencesDialog(dialog, new Vector2I(780, 480), left);
+        OpenFullScreenWindow(dialog, left);
 
         Rect2I Region(int index)
         {
@@ -95,13 +108,12 @@ public partial class ProfilesScreen
             refreshing = true;
             left.MaxValue = right.Value - 1;
             right.MinValue = left.Value + 1;
-            for (int index = 0; index < previews.Length; index++)
-                previews[index].Region = Region(index);
-            names[0].Text = ResourceName(reverse.ButtonPressed ? ResourceKind.FrontCover : ResourceKind.BackCover);
-            names[1].Text = ResourceName(ResourceKind.Spine);
-            names[2].Text = ResourceName(reverse.ButtonPressed ? ResourceKind.BackCover : ResourceKind.FrontCover);
-            leftText.Text = T($"Corte izquierdo · {left.Value:0} px", $"Left cut · {left.Value:0} px");
-            rightText.Text = T($"Corte derecho · {right.Value:0} px", $"Right cut · {right.Value:0} px");
+            (lines[0].Position, lines[0].Size) = (new Vector2((float)left.Value * shownScale - ui.Px(1.5f), 0), new Vector2(ui.Px(3), shown.Y));
+            (lines[1].Position, lines[1].Size) = (new Vector2((float)right.Value * shownScale - ui.Px(1.5f), 0), new Vector2(ui.Px(3), shown.Y));
+            partNames.Text = string.Join("  ·  ", ResourceName(reverse.ButtonPressed ? ResourceKind.FrontCover : ResourceKind.BackCover), ResourceName(ResourceKind.Spine),
+                ResourceName(reverse.ButtonPressed ? ResourceKind.BackCover : ResourceKind.FrontCover));
+            leftText.Text = $"{left.Value:0} px";
+            rightText.Text = $"{right.Value:0} px";
             refreshing = false;
         }
 
@@ -130,6 +142,7 @@ public partial class ProfilesScreen
                 GD.PushWarning($"Could not split cover ({error.GetType().Name}).");
                 if (!IsInstanceValid(dialog) || !dialog.Visible)
                     return;
+                status.Visible = true;
                 status.Text = T("No se pudieron guardar las piezas. Comprueba el espacio y el tamaño de la imagen.",
                     "Could not save the parts. Check free space and the image size.");
                 save.Disabled = cancel.Disabled = reverse.Disabled = false;

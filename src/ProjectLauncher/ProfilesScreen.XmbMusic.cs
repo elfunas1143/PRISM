@@ -146,31 +146,29 @@ public partial class ProfilesScreen
     private void ShowMusicPreferences(long profileId, Control opener, Action? saved = null)
     {
         var current = _database.Music.GetPreferences(profileId);
-        var (dialog, body, apply, cancel) = CreatePreferencesDialog("MusicPreferences", T("Preferencias de música", "Music preferences"), opener);
-        var visualizer = ShelfChoice(body, "MusicVisualizerChoice", T("Visualizador de la XMB", "XMB visualizer"), (int)current.Visualizer,
-            [.. Enum.GetValues<MusicVisualizer>().Select(VisualizerName)]);
-        var auto = new CheckBox { Name = "MusicAutoVisualizer", Text = T("Cambiar de visualizador en cada canción", "Change the visualizer at every song"),
-            ButtonPressed = current.AutoVisualizer };
-        body.AddChild(auto);
-        var pause = new CheckBox { Name = "MusicPauseForGames", Text = T("Pausar la música al jugar y reanudarla al volver", "Pause the music while playing and resume it on return"),
-            ButtonPressed = current.PauseForGames };
-        body.AddChild(pause);
-        body.AddChild(new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            Text = T("En la XMB, LB y RB (o Q y E) también cambian el visualizador mientras suena la música.",
-                "In the XMB, LB and RB (or Q and E) also change the visualizer while music plays.")
-        });
+        var (window, ui, column, close) = CreateMusicBox("MusicPreferences", T("Preferencias de música", "Music preferences"), opener, 1000);
+        var pause = new PrismToggle(ui, "MusicPauseForGames", T("Pausar la música al jugar", "Pause the music while playing"), T("Se reanuda al volver del juego.", "It resumes on return from the game."), current.PauseForGames);
+        column.AddChild(pause);
+        var visualizer = new PrismChoice(ui, "MusicVisualizerChoice", T("Visualizador de la XMB", "XMB visualizer"));
+        foreach (var value in Enum.GetValues<MusicVisualizer>())
+            visualizer.AddItem(VisualizerName(value));
+        visualizer.Select((int)current.Visualizer);
+        column.AddChild(visualizer);
+        var auto = new PrismToggle(ui, "MusicAutoVisualizer", T("Cambiar de visualizador en cada canción", "Change the visualizer at every song"),
+            T("En la XMB también se cambia con LB y RB, o Q y E.", "In the XMB it also changes with LB and RB, or Q and E."), current.AutoVisualizer);
+        column.AddChild(auto);
+        var (_, apply) = MusicFoot(ui, column, "MusicPreferencesStatus", T("Guardar", "Save"), "check");
         apply.Pressed += () =>
         {
             _database.Music.SavePreferences(profileId, _database.Music.GetPreferences(profileId) with
             {
                 Visualizer = (MusicVisualizer)visualizer.Selected, AutoVisualizer = auto.ButtonPressed, PauseForGames = pause.ButtonPressed
             });
-            dialog.Hide();
+            window.Dialog.Hide();
             saved?.Invoke();
         };
-        SetPreferencesFocus(apply, cancel, visualizer, auto, pause);
-        OpenPreferencesDialog(dialog, new Vector2I(560, 400), visualizer);
+        SetFocusRows(null, [close], [pause], visualizer.First?.GetParent().GetChildren().OfType<Control>() ?? [], [auto], [apply]);
+        OpenFullScreenWindow(window.Dialog, pause);
     }
+
 }
