@@ -1217,7 +1217,35 @@ public partial class ProfilesScreen
             Require(All() == recents, "and E goes on again");
             await Tap(JoyButton.LeftShoulder);
             Require(All() == all && _database.Collections.GetGridPreferences(profile.Id).CollectionId is null, "LB returns to all the games");
+            // The inspection over the Grid keeps the same buttons for its games: the collection stays as it was.
+            GridTiles().GrabFocus();
+            await Tap(LauncherInput.Button(ShortcutAction.Inspect));
+            await CheckInspectionSteps("Grid");
+            Require(All() == all, "changing the game in the inspection does not change the Grid's collection");
+            await Tap((JoyButton)_controls.Back);
+            Require(_inspection is null && GridTiles().HasFocus() && All() == all, "Back returns from the inspection to the same Grid");
+            await Tap(JoyButton.RightShoulder);
+            Require(All() == recents, "with the inspection closed the shoulders go through the lists again");
+            await Tap(JoyButton.LeftShoulder);
             _database.UserCollections.Delete(profile.Id, windows);
+        }
+
+        // The shoulders and Q / E go to the next and previous item of the open inspection, which stays open.
+        async Task CheckInspectionSteps(string place)
+        {
+            string Shown() => _inspection is null ? "" : FindChildrenIn<Label>(_inspection).First(label => label.GetParent().Name == "InspectionTitle").Text;
+            string first = Shown();
+            Require(first.Length > 0 && FindChildrenIn<Button>(_inspection!).Single(button => button.Name == "InspectionNext").Visible,
+                $"{place}: the inspection opens with its neighbours");
+            await Tap(JoyButton.RightShoulder);
+            string next = Shown();
+            Require(next.Length > 0 && next != first, $"{place}: RB shows the next game without closing the inspection ({first}, {next})");
+            await Tap(JoyButton.LeftShoulder);
+            Require(Shown() == first, $"{place}: LB comes back to the first game");
+            await PressKey(Key.E);
+            Require(Shown() == next, $"{place}: E shows the next game too");
+            await PressKey(Key.Q);
+            Require(Shown() == first, $"{place}: and Q comes back");
         }
 
         // 2026-12-15: «Editar interfaz» of the Grid, a panel by categories (LB/RB) over the Grid, saved with Guardar.
@@ -5628,6 +5656,7 @@ public partial class ProfilesScreen
                 && (LaunchStatusText().Contains("navegador") || LaunchStatusText().Contains("browser")), "Shelf confirmation plays the selected game directly");
             FindChildrenIn<Button>(info).Single(button => button.Name == "ShelfInspect").EmitSignal(BaseButton.SignalName.Pressed);
             Require(GetChildren().OfType<PanelContainer>().Any(panel => panel.Name == "GameInspection"), "the Inspect box button opens the inspection");
+            await CheckInspectionSteps("Shelf");
             await Tap((JoyButton)_controls.Back);
             Require(!GetChildren().OfType<PanelContainer>().Any(panel => panel.Name == "GameInspection" && panel.IsInsideTree()) && title.Text == selected,
                 "Back returns from the inspection to the same box");
@@ -7021,6 +7050,12 @@ public partial class ProfilesScreen
             }));
             ShowLibrary(_store.GetActiveProfile()!);
             await Frame();
+            // The library screen opens the same inspection, with the games around the selected one.
+            LibraryRows()[0].GrabFocus();
+            await Tap(LauncherInput.Button(ShortcutAction.Inspect));
+            await CheckInspectionSteps("Library");
+            await Tap((JoyButton)_controls.Back);
+            Require(_inspection is null && LibraryRows()[0].HasFocus(), "Back returns from the inspection to the same game of the library");
             await FocusAndConfirm("Añadir juego", "Add game");
             await FocusAndConfirm("Epic Games instalado", "Installed Epic Games");
             FindChildrenIn<LineEdit>(SmokeScreen).Single().Text = manifests;

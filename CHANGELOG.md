@@ -157,7 +157,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Se quitan los dos cuadros de la pared del Librero. En su lugar, Decorar tiene «Cuadro en la pared», para colgar una imagen o un GIF enmarcado.
 - **XMB:** sin acceso directo al tráiler sobre un juego, con el vinilo de la canción actual bien dibujado y el menú lateral entero en pantalla.
 - Las colecciones que solo filtran por plataforma ya no se repiten en el Librero ni en la XMB. En la Cuadrícula siguen apareciendo.
-- **Inspección:** la cruceta recorre las opciones y las palancas giran la caja en cualquier momento. LB y RB vuelven a cambiar de juego, y la ventana de formato físico se recorre bien.
+- **Inspección:** la cruceta recorre las opciones y las palancas giran la caja en cualquier momento. LB y RB vuelven a cambiar de juego en las tres interfaces y también en la pantalla Biblioteca, y la ventana de formato físico se recorre bien.
 - **Ficha:** «Usar esta ficha» y «Descartar todas» están siempre a la vista, y al elegir una sugerencia la selección va directa al botón.
 - **Recursos del juego:** se recorre mejor con mando, cada manual dice su idioma cuando se conoce y su nombre completo, y terminar de escribir con RT ya no cambia de pestaña.
 - En Recursos › Música, las opciones caben en la ventana, un aviso confirma la canción aplicada y la lista de la izquierda la marca como puesta.

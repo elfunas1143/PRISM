@@ -613,7 +613,7 @@ public partial class ProfilesScreen
         var relay = new ScreenInput { Name = "LibraryInput" };
         relay.Handler = input =>
         {
-            if (_windowLayer.Count > 0 || !IsInstanceValid(browser) || !browser.IsVisibleInTree() || GetViewport().GuiGetFocusOwner() is LineEdit)
+            if (_inspection is not null || _windowLayer.Count > 0 || !IsInstanceValid(browser) || !browser.IsVisibleInTree() || GetViewport().GuiGetFocusOwner() is LineEdit)
                 return;
             if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } trigger)
             {
@@ -647,7 +647,7 @@ public partial class ProfilesScreen
         _inspect = () =>
         {
             if (selected >= 0 && selected < games.Count && selected < cards.Count)
-                ShowInspection(active, games[selected], cards[selected]);
+                ShowInspection(active, games[selected], cards[selected], siblings: games);
         };
 
         // ---- First view ----
