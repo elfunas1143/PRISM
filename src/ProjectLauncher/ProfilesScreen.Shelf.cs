@@ -41,6 +41,7 @@ public partial class ProfilesScreen
     private void ShowShelf(LauncherProfile active, string? initialShelf = null, long initialGame = 0, bool trailers = false)
     {
         active = FreshProfile(active);
+        PrepareTutorial(active, LauncherInterface.Shelf);
         var browser = BeginInterface(active, "ShelfBrowser", LauncherInterface.Shelf);
         Control surface = BuildShelf(browser, active, active.Settings.Display, preview: false, initialShelf, initialGame, trailers);
         var exit = _back;
@@ -736,6 +737,7 @@ public partial class ProfilesScreen
                 OpenDetails, ReturnToSelection)
             {
                 Play = Play,
+                SelectionRect = SelectionOnScreen,
                 Videos = OpenVideos,
                 InterfaceActions = ShelfActions,
                 EditInterface = opener => EditInterface(opener),
@@ -1112,9 +1114,8 @@ public partial class ProfilesScreen
             float aspect = Math.Clamp(surface.Size.X / Math.Max(1f, surface.Size.Y), 0.5f, 4f);
             // R11: close to the television, leaving room on its right for the player's panel.
             float size = (watching || atTelevision) && television is not null ? Math.Max(television.Body.Y * 1.45f, television.Body.X * 1.8f / aspect) : ShelfZoomSizes[(int)(aimZoom ?? preferences.Zoom)];
-            // R18 (P-R16-02): the empty room frames the whole piece of furniture with its message, not a close-up of a board.
-            if (rows.Count == 0 && !watching && !atTelevision && !inRecords && mode != ShelfMode.Decorate)
-                size = Math.Max(size, Math.Max(Top() * 1.5f, (Walls().Right - Walls().Left) * 0.8f / aspect));
+            // An empty bookcase takes the same zooms as a full one (2026-12-24): it used to stay far away, and going to the
+            // television or the records and back changed the framing and the light.
             Vector2 focus = Focus();
             // The decoration editor stands at the left: what it edits shows in the right part of the view.
             if (draft is not null)
@@ -1122,6 +1123,7 @@ public partial class ProfilesScreen
             var view = Frame(focus, size, aspect, (watching || atTelevision) && television is not null ? 0 : inRecords ? 2 : 1,
                 inRecords && records.Row == ShelfRecords.Turntable, floorView && !inRecords && !atTelevision && !watching);
             var (goal, x, y) = (view.Goal, view.X, view.Y);
+            lighting.Reach(view.Distance);
             float distance = view.Distance, halfHeight = size / 2, halfWidth = halfHeight * aspect;
             cameraMove?.Kill();
             cameraMove = null;
@@ -1261,6 +1263,22 @@ public partial class ProfilesScreen
         Vector3 FloatPosition(ShelfSlot slot, int line) =>
             new(Units(slot.Center), Rest(line) + Units(layout.RowHeight) / 2 + 0.15f, Depth() / 2 + ShelfFloat);
 
+        // The selected game as it shows on screen: the box floating in front of its shelf, or its spine until it comes out.
+        (Rect2, float)? SelectionOnScreen()
+        {
+            if (inRecords || atTelevision || atTop || atBase || Selected() is not { } slot || !camera.IsInsideTree())
+                return null;
+            bool box = floatingShown && IsInstanceValid(floating);
+            var half = box ? floatingSize / 2 : new Vector3(Units(slot.Thickness), Units(slot.Height), Units(slot.Depth)) / 2;
+            var turn = new Transform3D(box ? floating.Basis.Orthonormalized() : Basis.Identity, box ? FloatPosition(slot, row) : SpinePosition(slot, row));
+            var rect = new Rect2(Project(turn * half), Vector2.Zero);
+            for (int corner = 0; corner < 8; corner++)
+                rect = rect.Expand(Project(turn * new Vector3((corner & 1) == 0 ? half.X : -half.X, (corner & 2) == 0 ? half.Y : -half.Y,
+                    (corner & 4) == 0 ? half.Z : -half.Z)));
+            var window = surface.GetGlobalTransformWithCanvas();
+            return (new Rect2(window * rect.Position, rect.Size * window.Scale).Grow(6), 8);
+        }
+
         void ClearFloating()
         {
             floatingMove?.Kill();
@@ -1344,7 +1362,7 @@ public partial class ProfilesScreen
                 return new Vector2(Width() / 2, ShelfBaseHeight / 2 + 0.6f);
             }
             if (rows.Count == 0)
-                return new Vector2((Walls().Left + Walls().Right) / 2, Top() / 2);
+                return new Vector2(Width() / 2, Top() / 2);
             if (atTop)
             {
                 // The top of the bookcase, with the piece in view in the middle and the top shelf below it.
@@ -1919,7 +1937,6 @@ public partial class ProfilesScreen
                     new(HintKey(ShortcutAction.Inspect), T("Inspeccionar vinilo", "Inspect record"), null),
                     new(HintKey(ShortcutAction.ViewOptions), T("Opciones del vinilo", "Record options"), null),
                     new("↑", T("Tornamesa", "Turntable"), null),
-                    new("←", T("Juegos", "Games"), null)
                 };
             list.Add(new(ZoneKeys(), T("Tele · librero · vinilos", "TV · bookcase · records"), null));
             Chips(list);
@@ -2327,13 +2344,9 @@ public partial class ProfilesScreen
 
         void Horizontal(int step)
         {
-            // From the television, right returns to the bookcase (not while its trailers are open).
+            // The television, the bookcase and the records are reached only with the shoulders or Q and E (2026-12-24).
             if (atTelevision)
-            {
-                if (step > 0 && !trailersOpen)
-                    SetZone(1);
                 return;
-            }
             if (inRecords)
             {
                 // On the turntable Right goes from the songs to the controls, and Left from the first control back.
@@ -2343,12 +2356,10 @@ public partial class ProfilesScreen
                     Render();
                     return;
                 }
-                if (!records.Horizontal(step))
-                    inRecords = rows.Count == 0;
+                records.Horizontal(step);
                 Render();
                 return;
             }
-            bool canEnter = !preview && mode == ShelfMode.Browse && step > 0;
             if (atTop)
             {
                 // Along the top of the bookcase; on the stand, from one case to the next first.
@@ -2374,7 +2385,7 @@ public partial class ProfilesScreen
             }
             if (atBase)
             {
-                // Along the base, from one decoration to the next by their place; past the last one, the cabinet.
+                // Along the base, from one decoration to the next by their place.
                 var order = BaseOrder();
                 int at = order.IndexOf(baseCursor);
                 int next = at + step;
@@ -2384,26 +2395,16 @@ public partial class ProfilesScreen
                     BuildDecorations();
                     Render();
                 }
-                else if (canEnter && (order.Count == 0 || next >= order.Count))
-                    EnterRecords();
                 return;
             }
             if (rows.Count == 0 || layout.Lines[row].Slots.Count == 0)
-            {
-                if (canEnter)
-                    EnterRecords();
                 return;
-            }
             if (mode == ShelfMode.MoveShelf)
                 return;
             int count = layout.Lines[row].Slots.Count;
             int target = Math.Clamp(column + step, 0, count - 1);
             if (target == column)
-            {
-                if (canEnter)
-                    EnterRecords();
                 return;
-            }
             if (mode == ShelfMode.Edit && liftedFrom >= 0)
             {
                 long moving = layout.Lines[row].Slots[column].Game.Id;
@@ -3551,14 +3552,20 @@ public partial class ProfilesScreen
         /// <summary>From 0 at night to 1 at full day.</summary>
         public float Daylight { get; private set; }
 
+        private const float ShadowReach = 45;
+
+        /// <summary>The shadows reach past what the camera sees at any distance; without them the room looks brighter.</summary>
+        public void Reach(float distance) =>
+            _lamp.DirectionalShadowMaxDistance = _sun.DirectionalShadowMaxDistance = Math.Max(ShadowReach, distance + 20);
+
         public ShelfLighting(Node3D scene)
         {
             // The orthographic camera stands 40 units from the shelf: two shadow splits up to 60 units cover the room with
             // half the shadow passes of the default four splits over 100 units (measured with 5000 games, F12-06).
             _lamp = new DirectionalLight3D { Name = "ShelfLamp", RotationDegrees = new Vector3(-34, -20, 0),
-                DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 45 };
+                DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = ShadowReach };
             _sun = new DirectionalLight3D { Name = "ShelfSun", RotationDegrees = new Vector3(-28, 52, 0),
-                DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = 45 };
+                DirectionalShadowMode = DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = ShadowReach };
             _ceiling = new OmniLight3D { Name = "ShelfCeilingLight", OmniRange = 60, OmniAttenuation = 0.6f };
             // R5: daylight comes through a window outside the view, as the pattern of its panes on the room.
             _window = new SpotLight3D { Name = "ShelfWindowLight", SpotAngle = 32, SpotRange = 70, ShadowEnabled = false, LightProjector = ShelfWindowLight() };

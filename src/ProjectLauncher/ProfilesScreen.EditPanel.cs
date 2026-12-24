@@ -262,8 +262,7 @@ public partial class ProfilesScreen
             Spec.Entered?.Invoke(Category);
         }
 
-        private Control? FirstFocus() => Body.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>()
-            .FirstOrDefault(button => button.IsVisibleInTree() && button.FocusMode != Control.FocusModeEnum.None);
+        private Control? FirstFocus() => FirstOption(Body);
 
         /// <summary>
         /// Applies a change to the interface underneath, which may rebuild itself: the panel (or the window opened from

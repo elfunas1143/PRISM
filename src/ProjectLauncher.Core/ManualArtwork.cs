@@ -69,14 +69,16 @@ internal sealed class InternetArchiveManualProvider : IArtworkProvider
             int score = GameTitleMatch.Score(query.Title, Clean(name));
             if (platform.Any(word => $" {folded} ".Contains($" {word} ", StringComparison.Ordinal)))
                 score += 25;
-            return (Id: id, Name: name, Score: score);
+            string[] declared = !item.TryGetProperty("language", out var language) ? []
+                : language.ValueKind == JsonValueKind.Array ? [.. language.EnumerateArray().Select(part => part.ToString())] : [language.ToString()];
+            return (Id: id, Name: name, Score: score, Languages: ManualLanguage.Of(name + " " + id, declared));
         }).Where(item => item.Id.Length > 0 && item.Score >= 35).OrderByDescending(item => item.Score).ToArray();
         // The PDF of each item, read from its file list; items without one are left out.
         var found = await Task.WhenAll(items.Select(async item =>
         {
             try
             {
-                return (item.Score, Candidate: await Read(item.Id, item.Name).ConfigureAwait(false));
+                return (item.Score, Candidate: await Read(item.Id, item.Name, item.Languages).ConfigureAwait(false));
             }
             catch (Exception error) when (error is HttpRequestException or JsonException or TaskCanceledException && !cancellation.IsCancellationRequested)
             {
@@ -90,7 +92,7 @@ internal sealed class InternetArchiveManualProvider : IArtworkProvider
             string title = string.Join(" AND ", words.Select(word => char.IsDigit(word[0]) && int.TryParse(word, out int number) && number is > 1 and < 16
                 ? $"({word} OR {Roman(number)})" : word));
             string search = $"title:({title}) AND mediatype:texts AND (collection:consolemanuals OR collection:manuals OR collection:gamemanuals OR subject:manual)";
-            string url = $"{Api}/advancedsearch.php?q={Uri.EscapeDataString(search)}&fl[]=identifier&fl[]=title" +
+            string url = $"{Api}/advancedsearch.php?q={Uri.EscapeDataString(search)}&fl[]=identifier&fl[]=title&fl[]=language" +
                 $"&rows={PageSize}&page={(query.Page + 1).ToString(CultureInfo.InvariantCulture)}&output=json";
             using var document = await ArtworkProviders.GetJsonAsync(client, url, cancellation, gate: Gate).ConfigureAwait(false);
             if (!document.RootElement.TryGetProperty("response", out var response) || !response.TryGetProperty("docs", out var list)
@@ -99,7 +101,7 @@ internal sealed class InternetArchiveManualProvider : IArtworkProvider
             return [.. list.EnumerateArray().Select(item => item.Clone())];
         }
 
-        async Task<ArtworkCandidate?> Read(string id, string name)
+        async Task<ArtworkCandidate?> Read(string id, string name, IReadOnlyList<string> languages)
         {
             using var files = await ArtworkProviders.GetJsonAsync(client, $"{Api}/metadata/{Uri.EscapeDataString(id)}/files", cancellation, gate: Gate)
                 .ConfigureAwait(false);
@@ -119,6 +121,7 @@ internal sealed class InternetArchiveManualProvider : IArtworkProvider
                 "Internet Archive: derechos de sus titulares · rights of their owners", new Uri($"{Api}/details/{escaped}"))
             {
                 Document = true,
+                Languages = languages,
                 Variant = ArtworkVariant.Scan,
                 Edition = (pdf.Size / (1024.0 * 1024)).ToString("0.0", CultureInfo.InvariantCulture) + " MB"
             };

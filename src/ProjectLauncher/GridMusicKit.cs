@@ -46,6 +46,14 @@ public sealed record GridMusicColours(Color Panel, Color Card, Color Line, Color
         return new(panel, card, line, ink, soft, accent, on, halo, Colors.Transparent);
     }
 
+    /// <summary>The panel over the Shelf: walnut glass bound in brass, amber where the selection is.</summary>
+    public static GridMusicColours Shelf => new(new Color(0.125f, 0.08f, 0.052f, 0.98f), new Color("3b2a1f"), new Color("5a4433"), EditKit.ShelfCream, EditKit.ShelfDim,
+        EditKit.ShelfAmber, EditKit.ShelfWalnut, new Color(EditKit.ShelfAmber, 0.16f), EditKit.ShelfBrass);
+
+    /// <summary>The panel over the XMB: the console's dark band, plain white.</summary>
+    public static GridMusicColours Xmb => new(new Color(0.01f, 0.02f, 0.05f, 0.94f), new Color("1b2130"), new Color("3a4254"), Colors.White, new Color("b9c0cf"),
+        Colors.White, new Color("0b1120"), new Color(1, 1, 1, 0.14f), new Color(1, 1, 1, 0.22f));
+
     /// <summary>The contrast between two colours, from 1 to 21 (WCAG).</summary>
     public static float Contrast(Color one, Color other)
     {
@@ -105,6 +113,14 @@ public sealed partial class GridMusicBar : Control
         if (_value > 0)
             DrawStyleBox(GridKit.Box(Fill, Thickness / 2 + 1, 0, null, 0), new Rect2(area.Position, Math.Max(Thickness, Size.X * _value), Thickness));
     }
+}
+
+/// <summary>Runs something on every frame while the control it belongs to is on screen.</summary>
+public sealed partial class MusicFrame : Node
+{
+    public Action? Frame { get; set; }
+
+    public override void _Process(double delta) => Frame?.Invoke();
 }
 
 /// <summary>The record that shows behind the cover.</summary>

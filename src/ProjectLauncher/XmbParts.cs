@@ -65,6 +65,11 @@ public static class XmbParts
         uniform float ring = 0.0;
         uniform float label = 0.30;
         uniform float plain = 0.0;
+        // The colour of the fragment already carries the picture: an album without a cover, whose picture is the note, cut the record to its shape.
+        varying float fade;
+        void vertex() {
+            fade = COLOR.a;
+        }
         void fragment() {
             vec2 p = UV * 2.0 - 1.0;
             float r = length(p);
@@ -82,7 +87,7 @@ public static class XmbParts
                 c = vec3(0.06);
             float soft = fwidth(r) * 1.5;
             c = mix(c, vec3(0.75), ring * smoothstep(0.95 - soft, 0.95, r));
-            COLOR = vec4(c, (1.0 - smoothstep(1.0 - soft, 1.0, r)) * COLOR.a);
+            COLOR = vec4(c, (1.0 - smoothstep(1.0 - soft, 1.0, r)) * fade);
         }
         """;
 

@@ -198,6 +198,13 @@ public sealed partial class UniversalBackdrop : ColorRect
         uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
         uniform float amount : hint_range(0.0, 1.0) = 0.0;
         uniform float dim : hint_range(0.0, 1.0) = 0.45;
+        // The selected item, left sharp and lit (2026-12-24): its centre, half its size and its corners, in pixels.
+        uniform vec4 keep = vec4(0.0);
+        uniform float keep_radius = 0.0;
+        varying vec2 at;
+        void vertex() {
+            at = VERTEX;
+        }
         void fragment() {
             // A moderate blur and dimming: the interface stays recognisable behind the windows.
             float lod = amount * 2.2;
@@ -208,7 +215,13 @@ public sealed partial class UniversalBackdrop : ColorRect
             color += textureLod(screen_texture, SCREEN_UV + vec2(step.x, -step.y), lod).rgb * 0.16;
             color += textureLod(screen_texture, SCREEN_UV + vec2(-step.x, -step.y), lod).rgb * 0.16;
             vec3 tint = vec3(0.02, 0.03, 0.06);
-            COLOR = vec4(mix(color, tint, dim * amount), 1.0);
+            color = mix(color, tint, dim * amount);
+            if (keep.z > 0.0) {
+                vec2 q = abs(at - keep.xy) - keep.zw + keep_radius;
+                float away = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - keep_radius;
+                color = mix(textureLod(screen_texture, SCREEN_UV, 0.0).rgb, color, smoothstep(-0.75, 0.75, away));
+            }
+            COLOR = vec4(color, 1.0);
         }
         """;
 
@@ -236,6 +249,18 @@ public sealed partial class UniversalBackdrop : ColorRect
                 Clicked?.Invoke();
             }
         };
+    }
+
+    /// <summary>The part of the screen left sharp and lit (the selected game behind its options), or none.</summary>
+    public Rect2? Keep { get; private set; }
+
+    public void KeepSharp(Rect2? rect, float radius)
+    {
+        Keep = rect;
+        var half = (rect?.Size ?? Vector2.Zero) / 2;
+        var centre = rect?.GetCenter() ?? Vector2.Zero;
+        _material.SetShaderParameter("keep", new Vector4(centre.X, centre.Y, half.X, half.Y));
+        _material.SetShaderParameter("keep_radius", Math.Min(radius, Math.Min(half.X, half.Y)));
     }
 
     /// <summary>Fades the dimming and blur in or out; an interrupted fade continues from where it is.</summary>

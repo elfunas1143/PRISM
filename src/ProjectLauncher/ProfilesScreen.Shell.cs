@@ -22,6 +22,9 @@ public partial class ProfilesScreen
         /// <summary>Plays (or installs) the selected game the way the interface does it.</summary>
         public Action? Play { get; init; }
 
+        /// <summary>Where the selected game is on screen and how round its corners are, to keep it sharp behind its options.</summary>
+        public Func<(Rect2 Rect, float Radius)?>? SelectionRect { get; init; }
+
         /// <summary>The interface's own way to watch the selected game's videos (the Shelf television, the Grid player).</summary>
         public Action<Control>? Videos { get; init; }
 
@@ -250,15 +253,15 @@ public partial class ProfilesScreen
         var symbols = CurrentSymbols();
         var (key, tint) = place switch
         {
-            'A' => (controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter", XmbParts.Green),
-            'B' => (controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc", XmbParts.Red),
-            'X' => (HintKey(ShortcutAction.Inspect), XmbParts.Blue),
-            'Y' => (HintKey(ShortcutAction.ViewOptions), XmbParts.Yellow),
+            'A' => (controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter", Colors.White),
+            'B' => (controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc", Colors.White),
+            'X' => (HintKey(ShortcutAction.Inspect), Colors.White),
+            'Y' => (HintKey(ShortcutAction.ViewOptions), Colors.White),
             'L' => (controller ? LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols) : "Q", Colors.White),
             'R' => (controller ? LauncherInput.ButtonName(JoyButton.RightShoulder, symbols) : "E", Colors.White),
             _ => (controller ? "≡" : HintKey(ShortcutAction.Universal), Colors.White)
         };
-        return new ControlHint(key, text, run) { Tint = tint };
+        return new ControlHint(key, text, run) { Tint = place is 'A' or 'B' or 'X' or 'Y' ? ButtonTint(key) : tint };
     }
 
     /// <summary>A key in an outlined circle of its button's colour and its word, in the XMB's letter.</summary>
@@ -434,8 +437,9 @@ public partial class ProfilesScreen
                 hints.Add(new(HintKey(ShortcutAction.ViewOptions), T("Opciones", "Options"), () => options(context.Surface)));
             if (context.Type == LauncherInterface.Grid && _gridJump is { } jump && context.Surface.HasFocus())
                 hints.Add(new(GridJumpKey(), _gridJumpLabel, jump));
-            if (context.Type == LauncherInterface.Grid && _gridShoulders is { } shoulders && _lastInput == InputKind.Controller)
-                hints.Add(new($"{LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols())} {LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols())}",
+            if (context.Type == LauncherInterface.Grid && _gridShoulders is { } shoulders)
+                hints.Add(new(_lastInput == InputKind.Controller
+                        ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols())} {LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols())}" : "Q E",
                     _gridShouldersLabel, () => shoulders(1)));
             if (_music.Active)
                 hints.Add(new(HintKey(ShortcutAction.Music), T("Música", "Music"), () => OpenMusicControls(context.Profile)));
@@ -508,33 +512,82 @@ public partial class ProfilesScreen
             row.AddChild(HintItem(hint, style, size));
     }
 
-    /// <summary>A discreet key and a word, in the given style; a click runs the action, for the mouse.</summary>
-    private static HBoxContainer HintItem(ControlHint hint, LauncherStyle style, int size)
+    /// <summary>
+    /// The colour of a button by its label in the symbols in use: green, red, blue and yellow on Xbox; the shapes'
+    /// colours on PlayStation; the coloured buttons of the first consoles on Nintendo. Everything else, and every key of
+    /// the keyboard, is white (instrucción del usuario, 2026-12-24).
+    /// </summary>
+    private Color ButtonTint(string key)
+    {
+        if (_lastInput != InputKind.Controller)
+            return Colors.White;
+        var symbols = CurrentSymbols();
+        foreach (var button in Enum.GetValues<FaceButton>())
+            if (LauncherInput.ButtonLabel(symbols, button) == key)
+                return ButtonTint(symbols, button);
+        return Colors.White;
+    }
+
+    private static Color ButtonTint(ControllerSymbols symbols, FaceButton button) => (symbols, button) switch
+    {
+        (ControllerSymbols.PlayStation, FaceButton.Bottom) => new Color("8fb4ff"),
+        (ControllerSymbols.PlayStation, FaceButton.Right) => new Color("ff7b7b"),
+        (ControllerSymbols.PlayStation, FaceButton.Left) => new Color("f7a3dc"),
+        (ControllerSymbols.PlayStation, _) => new Color("62d9b0"),
+        // Nintendo: B yellow, A red, Y green, X blue.
+        (ControllerSymbols.Nintendo, FaceButton.Bottom) => XmbParts.Yellow,
+        (ControllerSymbols.Nintendo, FaceButton.Right) => XmbParts.Red,
+        (ControllerSymbols.Nintendo, FaceButton.Left) => XmbParts.Green,
+        (ControllerSymbols.Nintendo, _) => XmbParts.Blue,
+        (_, FaceButton.Bottom) => XmbParts.Green,
+        (_, FaceButton.Right) => XmbParts.Red,
+        (_, FaceButton.Left) => XmbParts.Blue,
+        _ => XmbParts.Yellow
+    };
+
+    /// <summary>The key's outlined circle, or a pill for the longer names, in its button's colour, with its label inside.</summary>
+    private static void PaintHintKey(Label key, Color tint, float side, float unit, bool highContrast, float shade)
+    {
+        key.HorizontalAlignment = HorizontalAlignment.Center;
+        key.VerticalAlignment = VerticalAlignment.Center;
+        key.CustomMinimumSize = new Vector2(side, side);
+        key.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        key.AddThemeColorOverride("font_color", tint);
+        var ring = XmbParts.Box(new Color(0, 0, 0, highContrast ? 1 : shade), side / 2, key.Text.Length > 1 ? 7 * unit : 0);
+        (ring.ShadowColor, ring.ShadowSize) = (new Color(0, 0, 0, 0.22f), Math.Max(2, (int)Math.Round(3 * unit)));
+        ring.BorderColor = tint;
+        ring.SetBorderWidthAll(Math.Max(1, (int)Math.Round(1.6f * unit)));
+        key.AddThemeStyleboxOverride("normal", ring);
+    }
+
+    /// <summary>
+    /// A key in a circle of its button's colour and a word, as the XMB draws them, in the given style (2026-12-24: the same
+    /// in the three interfaces); a click runs the action, for the mouse.
+    /// </summary>
+    private HBoxContainer HintItem(ControlHint hint, LauncherStyle style, int size)
     {
         var item = new HBoxContainer { MouseFilter = hint.Run is null ? MouseFilterEnum.Ignore : MouseFilterEnum.Stop,
             MouseDefaultCursorShape = hint.Run is null ? CursorShape.Arrow : CursorShape.PointingHand, TooltipText = hint.Text };
         item.AddThemeConstantOverride("separation", 6);
-        var key = new Label { Text = hint.Key, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
-        var chip = new StyleBoxFlat { BgColor = style.HintBackground, BorderColor = style.HintKey };
-        chip.SetBorderWidthAll(1);
-        chip.SetCornerRadiusAll(Math.Max(4, style.CornerRadius / 2));
-        chip.ContentMarginLeft = chip.ContentMarginRight = 7;
-        chip.ContentMarginTop = chip.ContentMarginBottom = 1;
-        key.AddThemeStyleboxOverride("normal", chip);
-        key.AddThemeColorOverride("font_color", style.HintKey);
+        int font = style.HintFontSize(size);
+        float unit = font / 13f;
+        // Two keys of one hint (LB RB) are two buttons.
+        foreach (string name in hint.Key.Split(' ', StringSplitOptions.RemoveEmptyEntries) is { Length: 2 } pair && pair.All(part => part.Length <= 2) ? pair : [hint.Key])
+        {
+            var key = new Label { Text = name, MouseFilter = MouseFilterEnum.Ignore };
+            key.AddThemeFontSizeOverride("font_size", Math.Max(8, (int)Math.Round(font * 0.82f)));
+            PaintHintKey(key, _display.HighContrast ? Colors.White : hint.Tint ?? ButtonTint(name), font * 1.55f, unit, _display.HighContrast, 0.62f);
+            item.AddChild(key);
+        }
         var text = new Label { Text = hint.Text, MouseFilter = MouseFilterEnum.Ignore, VerticalAlignment = VerticalAlignment.Center };
         text.AddThemeColorOverride("font_color", style.Text);
-        foreach (var label in new[] { key, text })
+        text.AddThemeFontSizeOverride("font_size", font);
+        if (style.HintShadow)
         {
-            label.AddThemeFontSizeOverride("font_size", style.HintFontSize(size));
-            if (style.HintShadow)
-            {
-                label.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
-                label.AddThemeConstantOverride("shadow_offset_x", 1);
-                label.AddThemeConstantOverride("shadow_offset_y", 1);
-            }
+            text.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
+            text.AddThemeConstantOverride("shadow_offset_x", 1);
+            text.AddThemeConstantOverride("shadow_offset_y", 1);
         }
-        item.AddChild(key);
         item.AddChild(text);
         if (hint.Run is { } run)
             item.GuiInput += input =>

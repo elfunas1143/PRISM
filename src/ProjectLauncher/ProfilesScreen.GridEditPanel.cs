@@ -222,8 +222,8 @@ public partial class ProfilesScreen
             window.Scroll.ScrollVertical = 0;
         }
 
-        Control? FirstFocus() => body.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>()
-            .FirstOrDefault(button => button.IsVisibleInTree() && button.FocusMode != Control.FocusModeEnum.None);
+        // The first option of the category, also while the panel is still closed (2026-12-24: it used to start on Guardar).
+        Control? FirstFocus() => FirstOption(body);
 
         static bool Same(GridPreferences first, GridPreferences second) =>
             first.Navigation == second.Navigation && first.TileSize == second.TileSize && first.Appearance == second.Appearance;
@@ -595,9 +595,6 @@ public partial class ProfilesScreen
                     rows.Add(chips.Take(4));
                     rows.Add(chips.Skip(4));
                     var more = Card("GridEditTextCard");
-                    rows.Add([Toggle(more, "GridEditTabsShown", T("Pestañas Recientes, Favoritos…", "Recent, Favourites… tabs"),
-                        T("Solo en la distribución A.", "Only in layout A."), a.Shows(GridChrome.Tabs),
-                        on => Appearance(look => look with { Hidden = on ? look.Hidden & ~GridChrome.Tabs : look.Hidden | GridChrome.Tabs }))]);
                     rows.Add([Toggle(more, "GridEditHintsShown", T("Ayuda de botones abajo", "Button help at the foot"),
                         T("Las ventanas siempre muestran la suya.", "Windows always show theirs."), a.Shows(GridChrome.Hints),
                         on => Appearance(look => look with { Hidden = on ? look.Hidden & ~GridChrome.Hints : look.Hidden | GridChrome.Hints }))]);

@@ -28,6 +28,8 @@ public partial class ProfilesScreen
         public Control Highlight = null!;
         public PanelContainer Card = null!;
         public Label Counter = null!, Heading = null!, Body = null!, Key = null!;
+        public Button Skip = null!, Next = null!;
+        public bool OnSkip;
         public TutorialStep Step => Steps[Index];
     }
 
@@ -128,11 +130,12 @@ public partial class ProfilesScreen
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", Px(10));
         column.AddChild(buttons);
-        // For the mouse, which has none of these buttons: the controller and the keyboard never take this focus.
-        var skip = new Button { Name = "TutorialSkip", Text = T("Omitir tutorial", "Skip tutorial"), FocusMode = Control.FocusModeEnum.None };
+        // They never take the focus from the interface: once it has been moved through, left and right choose between them
+        // and Confirm presses the chosen one (2026-12-24); the mouse presses either.
+        var skip = run.Skip = new Button { Name = "TutorialSkip", Text = T("Omitir tutorial", "Skip tutorial"), FocusMode = Control.FocusModeEnum.None };
         skip.Pressed += () => EndTutorial(completed: true);
         buttons.AddChild(skip);
-        var next = new Button { Name = "TutorialNext", Text = T("Siguiente", "Next"), FocusMode = Control.FocusModeEnum.None };
+        var next = run.Next = new Button { Name = "TutorialNext", Text = T("Siguiente", "Next"), FocusMode = Control.FocusModeEnum.None };
         next.Pressed += () =>
         {
             if (_tutorial == run)
@@ -170,6 +173,12 @@ public partial class ProfilesScreen
             EndTutorial(completed: true);
             return true;
         }
+        if (run.Step.Kind != TutorialStepKind.Navigate && (input.IsActionPressed("ui_left") || input.IsActionPressed("ui_right")))
+        {
+            run.OnSkip = input.IsActionPressed("ui_left");
+            MarkTutorialButtons(run);
+            return true;
+        }
         switch (run.Step.Kind)
         {
             case TutorialStepKind.Navigate:
@@ -196,8 +205,28 @@ public partial class ProfilesScreen
                 }
                 break;
         }
-        // Confirming would start a game in the middle of the tutorial.
-        return input.IsActionPressed("ui_accept");
+        // Confirming would start a game in the middle of the tutorial: it presses the chosen button instead.
+        if (!input.IsActionPressed("ui_accept"))
+            return false;
+        if (run.OnSkip)
+            EndTutorial(completed: true);
+        else
+            AdvanceTutorial(run, waitForClose: false);
+        return true;
+    }
+
+    private void MarkTutorialButtons(TutorialRun run)
+    {
+        foreach (var (button, chosen) in new[] { (run.Skip, run.OnSkip), (run.Next, !run.OnSkip) })
+        {
+            button.RemoveThemeStyleboxOverride("normal");
+            if (!chosen || run.Device == InputKind.Mouse)
+                continue;
+            var face = button.GetThemeStylebox("normal") is StyleBoxFlat flat ? (StyleBoxFlat)flat.Duplicate() : new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.12f) };
+            face.BorderColor = new Color(1, 0.86f, 0.35f);
+            face.SetBorderWidthAll(3);
+            button.AddThemeStyleboxOverride("normal", face);
+        }
     }
 
     private void AdvanceTutorial(TutorialRun run, bool waitForClose)
@@ -209,6 +238,7 @@ public partial class ProfilesScreen
         }
         run.Index++;
         run.Moves = 0;
+        run.OnSkip = false;
         run.Waiting = waitForClose;
         run.WaitingSince = Time.GetTicksMsec();
         RefreshTutorial(run);
@@ -223,6 +253,13 @@ public partial class ProfilesScreen
             _store.CompleteTutorial(run.Profile.Id, run.Type);
         if (IsInstanceValid(run.Overlay))
             run.Overlay.QueueFree();
+        // The sample games leave with it, and the interface shows the library as it is.
+        if (completed && RemoveTutorialSamples(run.Profile.Id))
+            Callable.From(() =>
+            {
+                if (_interface?.Type == run.Type && _interfaceBrowser is not null && _windowLayer.Count == 0 && _menu is null)
+                    ShowInterfaceAt(run.Profile, run.Type, 0);
+            }).CallDeferred();
     }
 
     /// <summary>Every frame: hidden while a window, the menu or the inspection is in front or another view is shown.</summary>
@@ -230,7 +267,8 @@ public partial class ProfilesScreen
     {
         if (_tutorial is not { } run || !IsInstanceValid(run.Overlay))
             return;
-        bool covered = _windowLayer.Count > 0 || _menu is not null || _inspection is not null || FrontInterface()?.Type != run.Type;
+        // The music panel and the Grid's videos cover the interface too, though they are not windows: their buttons are theirs.
+        bool covered = _windowLayer.Count > 0 || _gridMusicClose is not null || HasNode("GridCinemaLayer") || _menu is not null || _inspection is not null || FrontInterface()?.Type != run.Type;
         if (run.Waiting && !covered && Time.GetTicksMsec() - run.WaitingSince > 250)
             run.Waiting = false;
         run.Overlay.Visible = !covered && !run.Waiting;
@@ -254,6 +292,8 @@ public partial class ProfilesScreen
         run.Counter.Text = T($"Tutorial de {InterfaceName(run.Type)} · paso {run.Index + 1} de {run.Steps.Length} · {back}: omitir",
             $"{InterfaceName(run.Type)} tutorial · step {run.Index + 1} of {run.Steps.Length} · {back}: skip");
         run.Heading.Text = step.Title;
+        run.Next.Text = step.Kind == TutorialStepKind.Finish ? T("Terminar", "Finish") : T("Siguiente", "Next");
+        MarkTutorialButtons(run);
         string where = run.Type switch
         {
             LauncherInterface.Shelf => T("los estantes y sus cajas", "the shelves and their boxes"),

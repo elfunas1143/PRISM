@@ -44,7 +44,7 @@ public partial class ProfilesScreen
     /// <summary>The way back from the music to the games, with its cross-fade (kept so it is not wrapped twice).</summary>
     private Action? _musicReturn;
 
-    private void ShowMusic(LauncherProfile profile, Action returnTo, MusicTab tab = MusicTab.All, long selectedAlbum = 0)
+    private void ShowMusic(LauncherProfile profile, Action returnTo, MusicTab tab = MusicTab.All, long selectedAlbum = 0, GameEntry? fromGame = null)
     {
         // R16: from the games to the music, and back, with a cross-fade (not between the music's own sections).
         if (_interfaceBrowser?.Name != "MusicBrowser" && returnTo != _musicReturn)
@@ -274,7 +274,7 @@ public partial class ProfilesScreen
         var tracks = new Tree
         {
             Name = "MusicTracks", Columns = 6, HideRoot = true, ColumnTitlesVisible = false, SelectMode = Tree.SelectModeEnum.Row, HideFolding = true,
-            SizeFlagsVertical = SizeFlags.ExpandFill, ScrollHorizontalEnabled = false, AccessibilityName = T("Canciones", "Songs")
+            SizeFlagsVertical = SizeFlags.ExpandFill, ScrollHorizontalEnabled = false, AllowSearch = false, AccessibilityName = T("Canciones", "Songs")
         };
         foreach (var (column, width, ratio) in new[] { (0, 52, 0), (1, 0, 3), (2, 0, 2), (3, 40, 0), (4, 40, 0), (5, 96, 0) })
         {
@@ -357,7 +357,20 @@ public partial class ProfilesScreen
         var status = ui.Label("", 18, 400, ui.Text, 26, wrap: true, name: "MusicStatus");
         statusBox.AddChild(status);
         var statusClock = new Godot.Timer { WaitTime = 0.2, Autostart = true };
-        statusClock.Timeout += () => statusBox.Visible = status.Text.Length > 0;
+        // The message leaves by itself once there has been time to read it; one still in progress («…») stays.
+        string statusShown = "";
+        double statusLeft = 0;
+        statusClock.Timeout += () =>
+        {
+            if (status.Text != statusShown)
+            {
+                statusShown = status.Text;
+                statusLeft = 4 + statusShown.Length * 0.03;
+            }
+            else if (statusShown.Length > 0 && !statusShown.EndsWith('…') && (statusLeft -= statusClock.WaitTime) <= 0)
+                status.Text = statusShown = "";
+            statusBox.Visible = status.Text.Length > 0;
+        };
         board.AddChild(statusClock);
 
         // «Más»: the rest of the actions, over the page under its button.
@@ -386,8 +399,11 @@ public partial class ProfilesScreen
         Button play = null!, shuffle = null!, favorite = null!, moreButton = null!;
         Button enqueue = null!, toPlaylist = null!, vinylColor = null!, download = null!,
             favoriteSong = null!, editTrack = null!, downloadTrack = null!, removeDownload = null!, moveUp = null!, moveDown = null!, removeSong = null!, remove = null!;
+        Button enqueueSong = null!, songToPlaylist = null!, stripText = null!, gameSoundtracks = null!;
         Label songHeading = null!;
-        Control songLine = null!, removeLine = null!;
+        Control removeLine = null!;
+        // The same panel serves the album («Más») and one song (Options over it, or the right button of the mouse).
+        bool ofSong = false;
         Button Action(string name, string icon, string text, Action pressed, bool primary = false)
         {
             var button = ui.Button(name, text, icon, primary ? PrismButton.Main : PrismButton.Plain);
@@ -411,7 +427,7 @@ public partial class ProfilesScreen
             button.ShowBehindParent = false;
             button.Pressed += () =>
             {
-                CloseMore(focusButton: false);
+                CloseMore(focusButton: ofSong);
                 pressed();
             };
             button.FocusExited += () => Callable.From(() =>
@@ -419,7 +435,7 @@ public partial class ProfilesScreen
                 if (!IsInstanceValid(more) || !more.Visible)
                     return;
                 var owner = GetViewport().GuiGetFocusOwner();
-                if (owner is null || !more.IsAncestorOf(owner) && owner != moreButton)
+                if (owner is null || !more.IsAncestorOf(owner) && owner != moreButton && owner != tracks)
                     CloseMore(focusButton: false);
             }).CallDeferred();
             moreColumn.AddChild(button);
@@ -447,7 +463,8 @@ public partial class ProfilesScreen
         enqueue = MoreItem("MusicEnqueue", "queue", T("Añadir a la cola", "Add to queue"), () =>
         {
             _music.Enqueue(shown.Select(item => item.Id).ToList());
-            status.Text = T($"{shown.Count} canción(es) añadida(s) a la cola.", $"{shown.Count} song(s) added to the queue.");
+            status.Text = shown.Count == 1 ? T("1 canción añadida a la cola.", "1 song added to the queue.")
+                : T($"{shown.Count} canciones añadidas a la cola.", $"{shown.Count} songs added to the queue.");
         });
         toPlaylist = MoreItem("MusicAddToPlaylist", "plus", T("Añadir a una playlist", "Add to a playlist"), () =>
             ShowAddToPlaylist(profileId, moreButton, shown.Select(item => item.Id).ToList(), () => Reopen()));
@@ -461,11 +478,43 @@ public partial class ProfilesScreen
             if (open?.Album is { } album)
                 DownloadYouTube(album, null, status, () => Reopen());
         });
-        songLine = MoreLine();
+        stripText = MoreItem("MusicStripText", "text", T("Quitar un texto de los títulos", "Remove a text from the titles"), () =>
+        {
+            if (open?.Album is { } album)
+                ShowMusicStripText(moreButton, album, removed =>
+                {
+                    Reopen(Math.Max(0, SelectedTrack()));
+                    status.Text = removed == 1 ? T("1 título cambiado.", "1 title changed.") : T($"{removed} títulos cambiados.", $"{removed} titles changed.");
+                });
+        });
+        gameSoundtracks = MoreItem("MusicGameSoundtracks", "disc", T("Bandas sonoras del juego", "The game's soundtracks"), () =>
+        {
+            if (open?.Album is { } album && GameOf(album) is { } game)
+            {
+                var leave = tab;
+                ShowGameSoundtracks(profile, game, () => ShowMusic(profile, returnTo, leave, album.Id, fromGame), album.Id);
+            }
+        });
         songHeading = ui.Label("", 16, 700, ui.Soft, 22, wrap: true, name: "MusicMoreSong");
         songHeading.MaxLinesVisible = 2;
         songHeading.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         moreColumn.AddChild(ui.Inset(songHeading, 18, 0, 18, 6));
+        enqueueSong = MoreItem("MusicEnqueueSong", "queue", T("Añadir a la cola", "Add to queue"), () =>
+        {
+            if (SelectedSong() is { } song)
+            {
+                _music.Enqueue([song.Id]);
+                status.Text = T($"«{song.Title}» añadida a la cola.", $"\"{song.Title}\" added to the queue.");
+            }
+        });
+        songToPlaylist = MoreItem("MusicSongToPlaylist", "plus", T("Añadir a una playlist", "Add to a playlist"), () =>
+        {
+            if (SelectedSong() is { } song)
+            {
+                int index = SelectedTrack();
+                ShowAddToPlaylist(profileId, tracks, [song.Id], () => Reopen(index));
+            }
+        });
         favoriteSong = MoreItem("MusicFavoriteSong", "heart", T("Canción favorita", "Favourite song"), () =>
         {
             if (SelectedSong() is { } song)
@@ -480,7 +529,7 @@ public partial class ProfilesScreen
             if (SelectedSong() is { } song)
             {
                 int index = SelectedTrack();
-                ShowMusicTrackEditor(moreButton, song, () => Reopen(index));
+                ShowMusicTrackEditor(tracks, song, () => Reopen(index));
             }
         });
         downloadTrack = MoreItem("MusicDownloadTrack", "download", T("Descargar canción", "Download song"), () =>
@@ -496,7 +545,7 @@ public partial class ProfilesScreen
             if (SelectedSong() is not { } track)
                 return;
             int index = SelectedTrack();
-            ConfirmMusic(moreButton, "MusicRemoveDownloadConfirm",
+            ConfirmMusic(tracks, "MusicRemoveDownloadConfirm",
                 T($"¿Quitar la descarga de «{track.Title}»? Volverá a sonar en línea desde YouTube.", $"Remove the download of \"{track.Title}\"? It will stream from YouTube again."), () =>
                 {
                     if (_music.Track?.Id == track.Id)
@@ -635,6 +684,48 @@ public partial class ProfilesScreen
         infoSave.Pressed += SaveInfo;
         tracks.ItemActivated += () => PlayShown(Math.Max(0, SelectedTrack()), shuffle: false);
         tracks.ItemSelected += UpdateActions;
+        tracks.AllowRmbSelect = true;
+        // Godot's list keeps Y (its own «select») for itself: over a song it opens the options of that song.
+        tracks.GuiInput += input =>
+        {
+            if (!input.IsActionPressed("launcher_view_options"))
+                return;
+            tracks.AcceptEvent();
+            _viewOptions?.Invoke(tracks);
+        };
+        tracks.ItemMouseSelected += (at, button) =>
+        {
+            if (button == (long)MouseButton.Right)
+                Callable.From(() => OpenMore(song: true)).CallDeferred();
+        };
+        // The bars that move beside the song that sounds; they follow the list as it scrolls.
+        var bars = new GridEqualizer { Name = "MusicPlayingBars", Unit = ui.Px(1), Tint = ui.Main, Still = profile.Settings.Display.ReduceMotion, Visible = false };
+        tracks.AddChild(bars);
+        long marked = -1;
+        var barsClock = new MusicFrame();
+        tracks.AddChild(barsClock);
+        barsClock.Frame = () =>
+        {
+            long now = _music.Track?.Id ?? 0;
+            if (now != marked)
+            {
+                marked = now;
+                MarkPlaying();
+            }
+            var item = tracks.Visible && now != 0 ? tracks.GetRoot()?.GetChildren().FirstOrDefault(row => row.GetMetadata(0).AsInt32() is int at && at < shown.Count && shown[at].Id == now) : null;
+            var area = item is null ? default : tracks.GetItemAreaRect(item, 0);
+            // Only while its row is in sight.
+            if (item is not null && tracks.GetItemAtPosition(area.GetCenter()) != item)
+            {
+                area.Position -= tracks.GetScroll();
+                if (tracks.GetItemAtPosition(area.GetCenter()) != item)
+                    item = null;
+            }
+            bars.Visible = item is not null;
+            bars.Playing = _music.Playing;
+            if (item is not null)
+                bars.Position = area.Position + new Vector2(area.Size.X - bars.Size.X - ui.Px(6), (area.Size.Y - bars.Size.Y) / 2);
+        };
         tracks.ButtonClicked += (item, column, id, mouse) =>
         {
             int index = item.GetMetadata(0).AsInt32();
@@ -650,6 +741,9 @@ public partial class ProfilesScreen
         {
             if (more.Visible)
                 CloseMore();
+            // Opened from a game, its album goes back to the game.
+            else if (open is not null && fromGame is not null && open.Album?.Id == selectedAlbum)
+                returnTo();
             else if (open is not null)
                 CloseEntry();
             else
@@ -663,7 +757,7 @@ public partial class ProfilesScreen
                 if (more.Visible)
                     CloseMore();
                 else
-                    OpenMore();
+                    OpenMore(song: tracks.HasFocus() && SelectedSong() is not null);
             }
             else if (filters.GetChildren().OfType<Control>().Any(control => control.HasFocus()) || header.GetChildren().OfType<Control>().Any(control => control.HasFocus()) || nothing)
                 FocusMain();
@@ -1333,7 +1427,8 @@ public partial class ProfilesScreen
                 var row = tracks.CreateItem(root);
                 row.SetMetadata(0, index);
                 bool playing = _music.Track?.Id == item.Id;
-                row.SetText(0, playing ? "▶" : !mixed && item.Number > 0 ? (showDisc ? $"{item.Disc}-{item.Number:00}" : item.Number.ToString()) : (index + 1).ToString());
+                row.SetMetadata(1, !mixed && item.Number > 0 ? (showDisc ? $"{item.Disc}-{item.Number:00}" : item.Number.ToString()) : (index + 1).ToString());
+                row.SetText(0, playing ? "" : row.GetMetadata(1).AsString());
                 row.SetTextAlignment(0, HorizontalAlignment.Right);
                 row.SetCustomFont(0, bold);
                 row.SetCustomColor(0, playing ? ui.Main : ui.Bar);
@@ -1367,6 +1462,27 @@ public partial class ProfilesScreen
                 var chosen = root.GetChild(Math.Clamp(track, 0, root.GetChildCount() - 1));
                 chosen.Select(0);
                 tracks.ScrollToItem(chosen);
+            }
+        }
+
+        // Another song sounds: only its marks change, not the list nor what is selected.
+        void MarkPlaying()
+        {
+            foreach (var row in tracks.GetRoot()?.GetChildren() ?? [])
+            {
+                int index = row.GetMetadata(0).AsInt32();
+                bool playing = index < shown.Count && shown[index].Id == _music.Track?.Id;
+                row.SetText(0, playing ? "" : row.GetMetadata(1).AsString());
+                if (playing)
+                {
+                    row.SetCustomFont(1, PrismUi.Face(700));
+                    row.SetCustomColor(1, ui.Main);
+                }
+                else
+                {
+                    row.SetCustomFont(1, null);
+                    row.ClearCustomColor(1);
+                }
             }
         }
 
@@ -1413,16 +1529,25 @@ public partial class ProfilesScreen
                 FocusMain();
         }
 
-        void OpenMore()
+        void OpenMore(bool song = false)
         {
-            if (open is null)
+            if (open is null || song && SelectedSong() is null)
                 return;
+            ofSong = song;
             UpdateActions();
             more.Visible = moreShade.Visible = true;
             more.ResetSize();
             // Positions are of the board, whatever the stage's scale is.
             var under = board.GetGlobalTransform().AffineInverse() * moreButton.GetGlobalTransform().Origin + new Vector2(0, moreButton.Size.Y + ui.Px(26));
             var size = more.GetCombinedMinimumSize();
+            // Those of a song, beside it, over the end of its line.
+            if (song && tracks.GetSelected() is { } row)
+            {
+                var area = tracks.GetItemAreaRect(row);
+                if (tracks.GetItemAtPosition(area.GetCenter()) != row)
+                    area.Position -= tracks.GetScroll();
+                under = board.GetGlobalTransform().AffineInverse() * (tracks.GetGlobalTransform() * new Vector2(tracks.Size.X, area.End.Y)) - new Vector2(size.X + ui.Px(120), 0);
+            }
             more.Position = new Vector2(Math.Min(under.X, Math.Max(0, board.Size.X - size.X - ui.Px(20))), Math.Min(under.Y, Math.Max(0, board.Size.Y - size.Y - ui.Px(20))));
             WireMusicFocus();
             moreColumn.GetChildren().OfType<Button>().FirstOrDefault(button => button.Visible)?.GrabFocus();
@@ -1434,7 +1559,7 @@ public partial class ProfilesScreen
                 return;
             more.Visible = moreShade.Visible = false;
             if (focusButton)
-                moreButton.GrabFocus();
+                (ofSong ? tracks : (Control)moreButton).GrabFocus();
         }
 
         void UpdateActions()
@@ -1447,19 +1572,22 @@ public partial class ProfilesScreen
             favorite.Visible = album;
             if (open?.Album is { } liked)
                 ShowHeart(favorite, favoriteAlbums.Contains(liked.Id));
-            enqueue.Visible = toPlaylist.Visible = songs;
-            vinylColor.Visible = album;
-            download.Visible = album && shown.Any(item => YouTubeLinks.IsStream(item.Path));
-            songLine.Visible = songHeading.GetParent<Control>()!.Visible = song is not null;
+            bool whole = !ofSong, one = ofSong && song is not null;
+            enqueue.Visible = toPlaylist.Visible = whole && songs;
+            vinylColor.Visible = whole && album;
+            download.Visible = whole && album && shown.Any(item => YouTubeLinks.IsStream(item.Path));
+            stripText.Visible = whole && album && songs;
+            gameSoundtracks.Visible = whole && open?.Album is { } own && GameOf(own) is not null;
+            songHeading.GetParent<Control>()!.Visible = one;
             songHeading.Text = song is null ? "" : song.Title;
-            favoriteSong.Visible = editTrack.Visible = song is not null;
+            enqueueSong.Visible = songToPlaylist.Visible = favoriteSong.Visible = editTrack.Visible = one;
             favoriteSong.Text = song is not null && favoriteTracks.Contains(song.Id) ? T("Quitar canción de favoritos", "Unfavourite song") : T("Canción favorita", "Favourite song");
-            downloadTrack.Visible = song is not null && YouTubeLinks.IsStream(song.Path);
-            removeDownload.Visible = song is not null && !YouTubeLinks.IsStream(song.Path) && _database.Music.TrackSource(song.Id) is not null;
-            moveUp.Visible = moveDown.Visible = removeSong.Visible = playlist && song is not null;
-            removeLine.Visible = remove.Visible = album || playlist;
+            downloadTrack.Visible = one && YouTubeLinks.IsStream(song!.Path);
+            removeDownload.Visible = one && !YouTubeLinks.IsStream(song!.Path) && _database.Music.TrackSource(song.Id) is not null;
+            moveUp.Visible = moveDown.Visible = removeSong.Visible = playlist && one;
+            removeLine.Visible = remove.Visible = whole && (album || playlist);
             remove.Text = playlist ? T("Eliminar playlist", "Delete playlist") : T("Quitar de la biblioteca", "Remove from library");
-            moreButton.Disabled = !moreColumn.GetChildren().OfType<Button>().Any(button => button.Visible);
+            moreButton.Disabled = !(songs || album || playlist);
             WireMusicFocus();
         }
 

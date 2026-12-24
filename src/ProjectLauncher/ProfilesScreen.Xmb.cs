@@ -24,6 +24,7 @@ public partial class ProfilesScreen
     private void ShowXmb(LauncherProfile active, string? category = null, long selected = 0)
     {
         active = FreshProfile(active);
+        PrepareTutorial(active, LauncherInterface.Xmb);
         var browser = BeginInterface(active, "XmbBrowser", LauncherInterface.Xmb);
         Control surface = BuildXmb(browser, active, active.Settings.Display, preview: false, category, selected);
         // Rebuilt under a window that previews on it (Editar interfaz), the window keeps the focus; it returns to the
@@ -453,17 +454,6 @@ public partial class ProfilesScreen
                 idle = 0;
             if (sideMenu is not null || categories.Count == 0)
                 return;
-            if ((input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } joy
-                ? (joy.ButtonIndex == JoyButton.RightShoulder ? 1 : -1)
-                : input is InputEventKey { Pressed: true, Keycode: Key.Q or Key.E } key ? (key.Keycode == Key.E ? 1 : -1) : 0) is int change and not 0)
-            {
-                if (change > 0 && !InMusic() && !InVideos())
-                    ToggleTrailer();
-                else
-                    return;
-                surface.AcceptEvent();
-                return;
-            }
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
                 MoveCategory(-1);
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
@@ -749,26 +739,6 @@ public partial class ProfilesScreen
                 EndPreview();
         }
 
-        // RB on a game: its first trailer behind the menu, or back to its picture.
-        void ToggleTrailer()
-        {
-            if (preview || games.Count == 0)
-                return;
-            if (previewing)
-                EndPreview();
-            else if (_database.Videos.List(games[current].Id).FirstOrDefault() is { } trailer)
-            {
-                sounds?.Play(XmbSoundCue.Confirm);
-                if (!presenting)
-                {
-                    timer.Stop();
-                    Present();
-                }
-                // The game's own music gives way to nothing: the trailer has no sound.
-                StartPreview(trailer);
-            }
-        }
-
         Texture2D? VideoPicture(GameVideo video, GameEntry game) => (Texture2D?)VideoThumbnail(video.Thumbnail) ?? XmbPresentationBackground(game);
 
         // The line and the pills of the selected trailer: while it plays behind, how to see it large.
@@ -933,7 +903,7 @@ public partial class ProfilesScreen
                 return [options, menu];
             return [XmbHint('A', games[current].Availability == GameAvailability.NotInstalled ? T("Instalar", "Install") : T("Jugar", "Play"), OpenGame), options,
                 XmbHint('X', T("Inspeccionar", "Inspect"), Inspect),
-                presenting && !reduceMotion && hasTrailer ? XmbHint('R', T("Tráiler", "Trailer"), ToggleTrailer) : menu];
+                menu];
         }
 
         void SetVisualizer(MusicVisualizer chosen, bool save)
@@ -1113,7 +1083,7 @@ public partial class ProfilesScreen
             if (soundtracks > 0)
                 texts.Add(T($"Bandas sonoras: {soundtracks}", $"Soundtracks: {soundtracks}"));
             if (hasTrailer)
-                texts.Add(presenting && !reduceMotion ? T($"▶ Tráiler en el fondo · {XmbHint('R', "").Key}", $"▶ Trailer behind · {XmbHint('R', "").Key}") : T("▶ Tráiler", "▶ Trailer"));
+                texts.Add(T("▶ Tráiler", "▶ Trailer"));
             Pills(texts);
         }
 
@@ -1342,6 +1312,11 @@ public partial class ProfilesScreen
                 itemIcons[slot].Visible = !(selected && fan.Visible && near > 0.5f);
                 if (playing)
                 {
+                    // A record is round: a square in the middle of the picture's place, never its wide box.
+                    float round = Math.Min(zoomed.X, zoomed.Y);
+                    itemIcons[slot].Position += (zoomed - new Vector2(round, round)) / 2;
+                    itemIcons[slot].Size = new Vector2(round, round);
+                    itemIcons[slot].StretchMode = TextureRect.StretchModeEnum.Scale;
                     discMaterial.SetShaderParameter("ring", 0.4f);
                     discMaterial.SetShaderParameter("label", Mathf.Lerp(0.14f, 0.3f, near));
                     discMaterial.SetShaderParameter("plain", 1 - near);

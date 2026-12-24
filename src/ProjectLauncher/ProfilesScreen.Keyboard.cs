@@ -184,6 +184,7 @@ public partial class ProfilesScreen
                 if (window.Dialog.HasMeta(meta))
                     return;
                 window.Dialog.SetMeta(meta, true);
+                _spentTriggers.Add(motion.Axis);
                 window.Dialog.SetInputAsHandled();
                 if (motion.Axis == JoyAxis.TriggerLeft)
                     ToggleShift();

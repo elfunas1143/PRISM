@@ -114,7 +114,7 @@ public partial class ProfilesScreen
         var tabByKey = new Dictionary<string, Button>();
         var rowsByKey = new Dictionary<string, Func<IEnumerable<IEnumerable<Control?>>>>();
         string shown = "";
-        Action requestLookup = () => { };
+        Action requestLookup = () => { }, showDecide = () => { };
         VBoxContainer Page(string key, string title)
         {
             var page = ui.Column(18, "DetailsPage" + key);
@@ -151,6 +151,7 @@ public partial class ProfilesScreen
             }
             if (changed)
                 scroll.ScrollVertical = 0;
+            showDecide();
             Link();
         }
         void Link()
@@ -333,8 +334,11 @@ public partial class ProfilesScreen
         searchColumn.AddChild(matches);
         var candidates = new List<PrismLine>();
         int candidate = 0;
-        var decide = ui.Row(12);
-        searchColumn.AddChild(decide);
+        // At the foot of the page, always in sight however long the list is.
+        var decide = ui.Row(12, "MetadataDecide");
+        decide.Alignment = BoxContainer.AlignmentMode.End;
+        decide.Visible = false;
+        main.AddChild(decide);
         var apply = ui.Button("MetadataApply", T("Usar esta ficha", "Use these details"), "check", PrismButton.Main, 56);
         decide.AddChild(apply);
         var dismiss = ui.Button("MetadataDismiss", T("Descartar todas", "Dismiss all"), "trash", height: 56);
@@ -447,6 +451,16 @@ public partial class ProfilesScreen
         // ---- The search for details ----
         MetadataReview? review = null;
         requestLookup = RequestLookup;
+        showDecide = () => decide.Visible = shown == "Metadata" && review is { State: MetadataState.Ready };
+        // Choosing one goes straight to «Usar esta ficha»; Back returns to the list to choose another.
+        var leaveDetails = _back;
+        _back = () =>
+        {
+            if ((apply.HasFocus() || dismiss.HasFocus()) && candidate < candidates.Count)
+                candidates[candidate].GrabFocus();
+            else
+                leaveDetails?.Invoke();
+        };
         lookup.Pressed += RequestLookup;
         title.TextSubmitted += _ => RequestLookup();
         apply.Pressed += () =>
@@ -553,7 +567,8 @@ public partial class ProfilesScreen
                 lookup.GrabFocus();
             Empty(matches);
             candidates.Clear();
-            decide.Visible = brings.Visible = matches.Visible = ready;
+            brings.Visible = matches.Visible = ready;
+            showDecide();
             if (ready)
             {
                 foreach (var found in review!.Candidates)
@@ -562,7 +577,11 @@ public partial class ProfilesScreen
                     string source = found.SourceId.StartsWith("wikidata", StringComparison.OrdinalIgnoreCase) ? "Wikidata" : T("Tu biblioteca", "Your library");
                     var line = new PrismLine(ui, "MetadataMatch" + own, null, found.Label,
                         string.Join(" · ", new[] { Year(found.Details), found.Details.Developer, source }.Where(part => part.Length > 0)), 78);
-                    line.Pressed += () => Pick(own);
+                    line.Pressed += () =>
+                    {
+                        Pick(own);
+                        apply.GrabFocus();
+                    };
                     matches.AddChild(line);
                     candidates.Add(line);
                 }

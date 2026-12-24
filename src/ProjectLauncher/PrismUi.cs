@@ -1459,6 +1459,7 @@ public sealed partial class PrismChoice : VBoxContainer
         _flow.AddThemeConstantOverride("h_separation", ui.Pi(8));
         _flow.AddThemeConstantOverride("v_separation", ui.Pi(8));
         AddChild(_flow);
+        _flow.SortChildren += () => Callable.From(Wire).CallDeferred();
     }
 
     public void AddItem(string text)
@@ -1549,5 +1550,49 @@ public sealed partial class PrismChoice : VBoxContainer
         }
         if (focused is not null)
             _flow.GetNodeOrNull<Control>(focused)?.GrabFocus();
+        Wire();
+    }
+
+    private Control[] _above = [], _below = [];
+
+    /// <summary>What is above and below: the chips take the directions line by line, as they are drawn, between both.</summary>
+    public void Between(Control? above, Control? below) => Between(above is null ? [] : [above], below is null ? [] : [below]);
+
+    public void Between(Control[] above, Control[] below)
+    {
+        (_above, _below) = (above, below);
+        if (_pending)
+            Fill();
+        Wire();
+        Callable.From(Wire).CallDeferred();
+    }
+
+    /// <summary>The chips by the lines they are drawn in: left and right along one, up and down to the nearest of the next.</summary>
+    private void Wire()
+    {
+        if (!IsInstanceValid(this) || !IsInsideTree() || _above.Length + _below.Length == 0)
+            return;
+        var lines = _flow.GetChildren().OfType<Control>().GroupBy(chip => Mathf.RoundToInt(chip.Position.Y)).OrderBy(line => line.Key)
+            .Select(line => line.OrderBy(chip => chip.Position.X).ToArray()).ToArray();
+        if (lines.Length == 0)
+            return;
+        static float Middle(Control control) => control.GlobalPosition.X + control.Size.X / 2;
+        static Control Nearest(Control[] line, Control to) => line.MinBy(chip => Math.Abs(Middle(chip) - Middle(to)))!;
+        for (int at = 0; at < lines.Length; at++)
+            for (int index = 0; index < lines[at].Length; index++)
+            {
+                var chip = lines[at][index];
+                var up = at > 0 ? lines[at - 1] : _above;
+                var down = at < lines.Length - 1 ? lines[at + 1] : _below;
+                chip.FocusNeighborLeft = chip.GetPathTo(lines[at][Math.Max(0, index - 1)]);
+                chip.FocusNeighborRight = chip.GetPathTo(lines[at][Math.Min(lines[at].Length - 1, index + 1)]);
+                chip.FocusNeighborTop = chip.GetPathTo(up.Length > 0 ? Nearest(up, chip) : chip);
+                chip.FocusNeighborBottom = chip.GetPathTo(down.Length > 0 ? Nearest(down, chip) : chip);
+            }
+        var chosen = _flow.GetNodeOrNull<Control>($"{Name}{Selected}") ?? lines[0][0];
+        foreach (var control in _above.Where(IsInstanceValid))
+            control.FocusNeighborBottom = control.GetPathTo(chosen);
+        foreach (var control in _below.Where(IsInstanceValid))
+            control.FocusNeighborTop = control.GetPathTo(Nearest(lines[^1], control));
     }
 }

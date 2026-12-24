@@ -11,7 +11,7 @@ public partial class ProfilesScreen
 {
     /// <summary>Builds the YouTube part of the music tab into <paramref name="into"/>.</summary>
     /// <param name="apply">Stores a change, asking first when it replaces the game's current music.</param>
-    private void BuildThemeMusicPanel(Popup dialog, VBoxContainer into, Label status, GameEntry game, Action<Action> apply)
+    private void BuildThemeMusicPanel(Popup dialog, VBoxContainer into, Label status, GameEntry game, Action<Action> apply, Action forgotten)
     {
         var panel = new VBoxContainer { Name = "ThemeMusicPanel", SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         panel.AddThemeConstantOverride("separation", 10);
@@ -43,8 +43,10 @@ public partial class ProfilesScreen
             AccessibilityName = T("Canciones", "Songs"), Visible = false };
         panel.AddChild(tracks);
 
-        var actions = new HBoxContainer { Name = "ThemeMusicActions" };
-        actions.AddThemeConstantOverride("separation", 8);
+        // They wrap: with a song in use there is one more, and in one row they made the window wider than the screen.
+        var actions = new HFlowContainer { Name = "ThemeMusicActions" };
+        actions.AddThemeConstantOverride("h_separation", 8);
+        actions.AddThemeConstantOverride("v_separation", 8);
         panel.AddChild(actions);
         var listen = new Button { Name = "ThemeMusicListen", Text = T("Escuchar", "Listen") };
         var stop = new Button { Name = "ThemeMusicStop", Text = T("Detener", "Stop") };
@@ -350,6 +352,7 @@ public partial class ProfilesScreen
         forget.Pressed += () =>
         {
             _database.Themes.Clear(game.Id);
+            forgotten();
             status.Text = T("La canción de YouTube ya no se usa.", "The YouTube song is no longer used.");
             Refresh();
         };

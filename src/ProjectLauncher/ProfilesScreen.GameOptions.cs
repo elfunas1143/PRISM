@@ -22,6 +22,7 @@ public partial class ProfilesScreen
         window.Apply.Hide();
         window.Cancel.Text = T("Cerrar", "Close");
         window.Actions.Hide();
+        KeepSelection(dialog, context);
         BuildGameHeader(window, game, context.Profile, skin);
         var profile = context.Profile;
         var rows = new List<UniversalRow>();
@@ -233,7 +234,7 @@ public partial class ProfilesScreen
         Item("GameSettingsTitle", "text", T("Editar título", "Edit title"), null, _ =>
         {
             CloseAllWindows();
-            ShowTitleEditor(game, context.ReturnToSelection());
+            ShowTitleEditor(game, BackToGameSettings(context, game));
         });
         Item("GameSettingsMetadata", "document", T("Editar metadatos", "Edit metadata"), T("Género, fecha, desarrollador…", "Genre, date, developer…"),
             row => ShowMetadataEditor(game, row, () => { }));
@@ -323,6 +324,21 @@ public partial class ProfilesScreen
     }
 
     /// <summary>Closes every universal window (the innermost first), back to the interface.</summary>
+    /// <summary>After changing the title: the interface again with the game selected and its options open.</summary>
+    private Action BackToGameSettings(InterfaceContext context, GameEntry game)
+    {
+        var restore = context.ReturnToSelection();
+        return () =>
+        {
+            restore();
+            Callable.From(() =>
+            {
+                if (_interface is { } now && _windowLayer.Count == 0 && now.SelectedGame() is { } shown && shown.Id == game.Id)
+                    ShowGameOptions(now, shown, now.Surface);
+            }).CallDeferred();
+        };
+    }
+
     private void CloseAllWindows()
     {
         for (int guard = 0; guard < 16 && _windowLayer.Active is { } window; guard++)

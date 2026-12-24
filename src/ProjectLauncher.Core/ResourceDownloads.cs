@@ -109,6 +109,16 @@ public sealed class ResourceDownloads
             return _completed.Where(entry => entry.Profile == profile).Select(entry => entry.Item).Reverse().ToArray();
     }
 
+    internal void AddCompleted(long profile, CompletedResourceDownload item)
+    {
+        lock (_completed)
+        {
+            _completed.Add((profile, item));
+            if (_completed.Count > CompletedLimit)
+                _completed.RemoveAt(0);
+        }
+    }
+
     /// <summary>R14: forgets the finished downloads of this profile (only the list: the resources stay).</summary>
     public void ClearCompleted(long profile)
     {
@@ -161,12 +171,7 @@ public sealed class ResourceDownloads
             if (Finish(job, part))
             {
                 File.Delete(part);
-                lock (_completed)
-                {
-                    _completed.Add((job.Profile, new CompletedResourceDownload(job.Id, job.Game, job.Title, job.Kind, job.Name, bytes, clock.GetUtcNow())));
-                    if (_completed.Count > CompletedLimit)
-                        _completed.RemoveAt(0);
-                }
+                AddCompleted(job.Profile, new CompletedResourceDownload(job.Id, job.Game, job.Title, job.Kind, job.Name, bytes, clock.GetUtcNow()));
             }
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)

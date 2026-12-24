@@ -67,6 +67,8 @@ public partial class ProfilesScreen
         MetadataPreferences metadata = previous is null ? originalMetadata with { Mode = MetadataMode.Automatic } : originalMetadata;
         bool withMetadata = !newProfile;
         int page = 0, section = 0;
+        // A choice opened from the summary goes straight back to it (user's instruction, 2026-12-24).
+        bool revising = false;
         Action? leave = back ?? (previous is null ? null : () => ReturnToLauncher(previous));
 
         var (ui, board) = BeginPrism("SetupWizard", leave);
@@ -110,12 +112,15 @@ public partial class ProfilesScreen
         {
             var button = ui.Back_("WizardPrevious", T("Atrás", "Previous"));
             button.Pressed += () => ShowPage(page - 1);
+            // From the summary there is one way on: the summary itself.
+            button.Visible = !revising;
             return button;
         }
         Button NextButton()
         {
-            var button = ui.Button("WizardNext", T("Siguiente", "Next"), "prism-next", PrismButton.Main, 60, 22, 22, iconRight: true, padLeft: 32, padRight: 22);
-            button.Pressed += () => ShowPage(page + 1);
+            var button = ui.Button("WizardNext", revising ? T("Volver al resumen", "Back to summary") : T("Siguiente", "Next"), revising ? "prism-tick" : "prism-next", PrismButton.Main, 60, 22, 22,
+                iconRight: true, padLeft: 32, padRight: 22);
+            button.Pressed += () => ShowPage(revising ? 3 : page + 1);
             return button;
         }
 
@@ -276,6 +281,7 @@ public partial class ProfilesScreen
                     QuitWithFade();
             };
             var next = NextButton();
+            exit.Visible = !revising;
             column.AddChild(Footer(exit, next));
             focusProfile = target =>
             {
@@ -284,6 +290,9 @@ public partial class ProfilesScreen
                 (target ?? (name.Editable ? name : language.Options[language.Selected])).GrabFocus();
             };
         }
+
+        // LB / RB and Q / E: the next interface, or the next option of the panel at the left.
+        Action<int>? step = null;
 
         // ---- 2. Interfaces ----
         Action focusInterfaces = () => { };
@@ -450,6 +459,7 @@ public partial class ProfilesScreen
             SetFocusRows(next, [use], [begin], [preview], cards.Select(card => card.Card), [before, next]);
             PaintInterfaces();
             focusInterfaces = () => cards.First(card => card.Type == focusedInterface).Card.GrabFocus();
+            step = by => cards[Math.Clamp(cards.FindIndex(card => card.Type == focusedInterface) + by, 0, cards.Count - 1)].Card.GrabFocus();
         }
 
         // ---- 3. Appearance and content ----
@@ -472,12 +482,12 @@ public partial class ProfilesScreen
             left.AddChild(tabs);
             string SourcesText() => metadata.Sources.HasFlag(MetadataSources.LocalLibrary) && metadata.Sources.HasFlag(MetadataSources.Wikidata)
                 ? T("Biblioteca local y Wikidata", "Local library and Wikidata") : metadata.Sources.HasFlag(MetadataSources.LocalLibrary) ? T("Biblioteca local", "Local library") : "Wikidata";
-            int Allowed() => ResourceKinds.Count(kind => ResourceStore.Uses(enabledInterfaces, kind) && resourceSettings.Includes(kind));
+            int Allowed() => WizardKinds.Count(kind => ResourceStore.Uses(enabledInterfaces, kind) && resourceSettings.Includes(kind));
             string[] About() =>
             [
                 T($"Texto al {display.TextPercent} %", $"Text at {display.TextPercent}%") + $" · {FpsText(display.Fps)}\n" + (display.HighContrast ? T("Alto contraste", "High contrast") : T("Contraste normal", "Normal contrast"))
                     + (display.ReduceMotion ? T(", sin animaciones", ", no animations") : T(", con animaciones", ", with animations")),
-                ModeName(resourceSettings.Mode) + "\n" + T($"{Allowed()} de {ResourceKinds.Length} tipos de recurso", $"{Allowed()} of {ResourceKinds.Length} kinds"),
+                ModeName(resourceSettings.Mode) + "\n" + T($"{Allowed()} de {WizardKinds.Length} tipos de recurso", $"{Allowed()} of {WizardKinds.Length} kinds"),
                 ModeLabel(metadata.Mode) + "\n" + SourcesText()
             ];
             var tab = new List<PrismCard>
@@ -513,6 +523,8 @@ public partial class ProfilesScreen
             var next = NextButton();
             column.AddChild(Footer(before, next));
             var rows = new List<IEnumerable<Control?>>();
+            // The kinds of resource are a grid with cards that cannot be chosen: they have their own ways.
+            Action? wireKinds = null;
             void Open(int index)
             {
                 section = index;
@@ -522,6 +534,7 @@ public partial class ProfilesScreen
                     old.QueueFree();
                 }
                 rows.Clear();
+                wireKinds = null;
                 heading.Text = index switch { 0 => T("Apariencia", "Appearance"), 1 => T("Recursos y descargas", "Resources and downloads"), _ => T("Metadatos", "Metadata") };
                 Control body = index switch { 0 => AppearanceSection(), 1 => ResourcesSection(), _ => MetadataSection() };
                 var inset = ui.Inset(body, 6, 6, 6, 6);
@@ -534,11 +547,12 @@ public partial class ProfilesScreen
             void Wire()
             {
                 SetFocusRows(next, [.. rows, [before, next]]);
+                wireKinds?.Invoke();
                 foreach (var each in tab)
                 {
                     int own = tab.IndexOf(each);
                     each.FocusNeighborTop = each.GetPathTo(tab[Math.Max(0, own - 1)]);
-                    each.FocusNeighborBottom = each.GetPathTo(own == tab.Count - 1 ? before : tab[own + 1]);
+                    each.FocusNeighborBottom = each.GetPathTo(own < tab.Count - 1 ? tab[own + 1] : before.Visible ? before : next);
                     each.FocusNeighborLeft = each.GetPathTo(each);
                     each.FocusNeighborRight = each.GetPathTo(rows.SelectMany(row => row).First(control => control is { FocusMode: FocusModeEnum.All })!);
                 }
@@ -546,6 +560,8 @@ public partial class ProfilesScreen
                     if (row.FirstOrDefault() is { } first)
                         first.FocusNeighborLeft = first.GetPathTo(tab[section]);
                 before.FocusNeighborLeft = before.GetPathTo(tab[section]);
+                if (!before.Visible)
+                    next.FocusNeighborLeft = next.GetPathTo(tab[section]);
             }
             for (int index = 0; index < tab.Count; index++)
             {
@@ -648,7 +664,7 @@ public partial class ProfilesScreen
                 var note_ = ui.Note("storage", T("Calculando espacio local…", "Calculating local storage…"), "LocalStorageEstimate");
                 int estimate = 0;
                 var types = new List<(ResourceKind Kind, PrismCard Card, PrismHex Hex, Label Title, Label Note)>();
-                foreach (var kind in ResourceKinds)
+                foreach (var kind in WizardKinds)
                 {
                     var card = new PrismCard($"Resource{kind}", ui.Px(82)) { AccessibilityName = ResourceName(kind) };
                     SetWide(card);
@@ -678,7 +694,7 @@ public partial class ProfilesScreen
                 {
                     for (int index = 0; index < cards.Length; index++)
                         ui.MarkCard(cards[index], (int)resourceSettings.Mode == index);
-                    count.Text = T($"{Allowed()} de {ResourceKinds.Length}", $"{Allowed()} of {ResourceKinds.Length}");
+                    count.Text = T($"{Allowed()} de {WizardKinds.Length}", $"{Allowed()} of {WizardKinds.Length}");
                     foreach (var (kind, card, hex, title, note) in types)
                     {
                         bool used = ResourceStore.Uses(enabledInterfaces, kind), on = used && resourceSettings.Includes(kind);
@@ -722,6 +738,36 @@ public partial class ProfilesScreen
                 Paint();
                 rows.Add(cards);
                 rows.AddRange(types.Select(type => (Control)type.Card).Chunk(4).Select(row => row.Where(card => card.FocusMode == FocusModeEnum.All)).Where(row => row.Any()));
+                wireKinds = () =>
+                {
+                    bool Free(int at) => at >= 0 && at < types.Count && types[at].Card.FocusMode == FocusModeEnum.All;
+                    // Straight up or down when that card can be chosen; otherwise the nearest one of that line, then the next line.
+                    int? Line(int from, int by)
+                    {
+                        for (int line = from / 4 + by; line >= 0 && line * 4 < types.Count; line += by)
+                            if (Enumerable.Range(line * 4, 4).Where(Free).OrderBy(at => Math.Abs(at % 4 - from % 4)).Select(at => (int?)at).FirstOrDefault() is { } found)
+                                return found;
+                        return null;
+                    }
+                    for (int at = 0; at < types.Count; at++)
+                    {
+                        if (!Free(at))
+                            continue;
+                        var card = types[at].Card;
+                        int line = at / 4 * 4;
+                        int before_ = Enumerable.Range(line, at - line).Where(Free).DefaultIfEmpty(-1).Last(), after = Enumerable.Range(at + 1, line + 3 - at).Where(Free).DefaultIfEmpty(-1).First();
+                        card.FocusNeighborLeft = card.GetPathTo(before_ < 0 ? tab[section] : types[before_].Card);
+                        card.FocusNeighborRight = card.GetPathTo(after < 0 ? card : types[after].Card);
+                        card.FocusNeighborTop = card.GetPathTo(Line(at, -1) is { } above ? types[above].Card : cards[at % 4 / 2]);
+                        card.FocusNeighborBottom = card.GetPathTo(Line(at, 1) is { } below ? types[below].Card : at % 4 < 2 && before.Visible ? before : next);
+                    }
+                    for (int each = 0; each < cards.Length; each++)
+                        if (Line(each * 2 - 4, 1) is { } first)
+                            cards[each].FocusNeighborBottom = cards[each].GetPathTo(types[first].Card);
+                    foreach (var (button, column) in new[] { (before, 0), (next, 3) })
+                        if (Line(((types.Count + 3) / 4) * 4 + column, -1) is { } last)
+                            button.FocusNeighborTop = button.GetPathTo(types[last].Card);
+                };
                 return body;
             }
 
@@ -784,6 +830,13 @@ public partial class ProfilesScreen
             }
             Open(section);
             focusContent = () => tab[section].GrabFocus();
+            step = by =>
+            {
+                int to = Math.Clamp(section + by, 0, tab.Count - 1);
+                if (to != section)
+                    Open(to);
+                tab[to].GrabFocus();
+            };
         }
 
         // ---- 4. Summary ----
@@ -809,6 +862,11 @@ public partial class ProfilesScreen
             SetWide(inset);
             scroll.AddChild(inset);
             var facts = new List<Control>();
+            void Revise(int index)
+            {
+                revising = true;
+                ShowPage(index);
+            }
             PrismCard Fact(string name, string icon, string caption, string value, Action change)
             {
                 var card = new PrismCard(name, ui.Px(84)) { AccessibilityName = T("Cambiar ", "Change ") + caption };
@@ -831,9 +889,9 @@ public partial class ProfilesScreen
             void ToSection(int index)
             {
                 section = index;
-                ShowPage(2);
+                Revise(2);
             }
-            summary.AddChild(Fact("WizardFactLanguage", "globe", T("Idioma", "Language"), _language == LauncherLanguage.Spanish ? "Español" : "English", () => ShowPage(0)));
+            summary.AddChild(Fact("WizardFactLanguage", "globe", T("Idioma", "Language"), _language == LauncherLanguage.Spanish ? "Español" : "English", () => Revise(0)));
             var active = Interfaces.Where(type => enabledInterfaces.HasFlag(type)).ToList();
             var chosen = new PrismCard("WizardFactInterfaces") { AccessibilityName = T("Cambiar interfaces", "Change interfaces") };
             ui.Paint(chosen, ui.Card, ui.EdgeLow, ui.Text, 16);
@@ -873,14 +931,14 @@ public partial class ProfilesScreen
                 rest.AddChild(box);
                 rest.AddChild(ui.Label(T("Otras interfaces", "Other interfaces"), 20, 700, line: 28));
             }
-            chosen.Pressed += () => ShowPage(1);
+            chosen.Pressed += () => Revise(1);
             facts.Add(chosen);
             summary.AddChild(chosen);
             summary.AddChild(Fact("WizardFactAppearance", "palette", T("Apariencia", "Appearance"), T($"Texto al {display.TextPercent} %", $"Text at {display.TextPercent}%") + $" · {FpsText(display.Fps)} · "
                 + (display.HighContrast ? T("Alto contraste", "High contrast") : T("Contraste normal", "Normal contrast")) + (display.ReduceMotion ? T(" · Menos movimiento", " · Reduced motion") : ""), () => ToSection(0)));
-            int kinds = ResourceKinds.Count(kind => ResourceStore.Uses(enabledInterfaces, kind) && resourceSettings.Includes(kind));
+            int kinds = WizardKinds.Count(kind => ResourceStore.Uses(enabledInterfaces, kind) && resourceSettings.Includes(kind));
             summary.AddChild(Fact("WizardFactResources", "image", T("Recursos y descargas", "Resources and downloads"),
-                $"{ModeName(resourceSettings.Mode)} · " + T($"{kinds} de {ResourceKinds.Length} tipos", $"{kinds} of {ResourceKinds.Length} kinds"), () => ToSection(1)));
+                $"{ModeName(resourceSettings.Mode)} · " + T($"{kinds} de {WizardKinds.Length} tipos", $"{kinds} of {WizardKinds.Length} kinds"), () => ToSection(1)));
             if (withMetadata)
                 summary.AddChild(Fact("WizardFactMetadata", "document", T("Metadatos", "Metadata"), ModeLabel(metadata.Mode), () => ToSection(2)));
             var before = PreviousButton();
@@ -891,6 +949,28 @@ public partial class ProfilesScreen
         }
 
         _wizardShowPage = index => ShowPage(index, focus: false);
+        screen.AddChild(new ScreenInput
+        {
+            Name = "WizardInput",
+            Handler = input =>
+            {
+                if (step is not { } move || _windowLayer.Count > 0 || !screen.IsVisibleInTree() || GetViewport().GuiGetFocusOwner() is LineEdit || PairStep(input) is not (var by and not 0))
+                    return;
+                GetViewport().SetInputAsHandled();
+                move(by);
+            }
+        });
+        _screenHints = () =>
+        {
+            bool controller = _lastInput == InputKind.Controller;
+            var symbols = CurrentSymbols();
+            var hints = new List<ControlHint> { new(controller ? LauncherInput.ButtonLabel(symbols, _controls.Confirm) : "Enter", T("Confirmar", "Confirm"), null) };
+            if (step is { } move)
+                hints.Add(new(PairKeys("Q", "E"), page == 1 ? T("Cambiar de interfaz", "Change interface") : T("Cambiar de apartado", "Change section"), () => move(1)));
+            if (_back is { } goBack)
+                hints.Add(new(controller ? LauncherInput.ButtonLabel(symbols, _controls.Back) : "Esc", revising ? T("Volver al resumen", "Back to summary") : T("Volver", "Back"), goBack));
+            return hints;
+        };
 
         void ShowPage(int index, bool focus = true)
         {
@@ -899,7 +979,9 @@ public partial class ProfilesScreen
             status.Text = "";
             screen.SetMeta("step", index + 1);
             // Back goes to the previous step; on the first one it leaves (when there is somewhere to go back to).
-            _back = index > 0 ? () => ShowPage(page - 1) : leave;
+            revising &= index < 3;
+            step = null;
+            _back = revising ? () => ShowPage(3) : index > 0 ? () => ShowPage(page - 1) : leave;
             switch (index)
             {
                 case 0: BuildProfile(); break;

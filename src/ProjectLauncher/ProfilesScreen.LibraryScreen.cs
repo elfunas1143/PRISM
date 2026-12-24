@@ -617,6 +617,8 @@ public partial class ProfilesScreen
                 return;
             if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } trigger)
             {
+                if (SpentTrigger(trigger))
+                    return;
                 bool left = trigger.Axis == JoyAxis.TriggerLeft;
                 if (trigger.AxisValue > 0.6f && !(left ? leftTrigger : rightTrigger))
                 {

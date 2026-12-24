@@ -191,7 +191,8 @@ public partial class ProfilesScreen
                     field.Editable = custom.ButtonPressed;
                     field.FocusMode = custom.ButtonPressed ? FocusModeEnum.All : FocusModeEnum.None;
                 }
-                SetFocusRows(null, [close], choice.First?.GetParent().GetChildren().OfType<Control>() ?? [], [custom], custom.ButtonPressed ? sizes : [], [apply]);
+                SetFocusRows(null, [close], [choice.First], [custom], custom.ButtonPressed ? sizes : [], [apply]);
+                choice.Between(close, custom);
             }
             PhysicalFormat Selected() => choice.Selected <= 0 ? assignment.Proposed : PhysicalFormats.All[choice.Selected - 1];
             choice.ItemSelected += _ =>
@@ -495,9 +496,18 @@ public partial class ProfilesScreen
                 surface.GrabFocus();
         };
         surface.GuiInput += OnInput;
+        Control? lastOption = null;
+        var leftStick = Vector2I.Zero;
+        Func<InputEvent, bool> direct = Direct;
+        _inspectionInput = direct;
         var tree = GetTree();
         tree.ProcessFrame += Stick;
-        overlay.TreeExiting += () => tree.ProcessFrame -= Stick;
+        overlay.TreeExiting += () =>
+        {
+            tree.ProcessFrame -= Stick;
+            if (_inspectionInput == direct)
+                _inspectionInput = null;
+        };
         ConnectBar();
         surface.GrabFocus();
 
@@ -723,19 +733,21 @@ public partial class ProfilesScreen
                 from.FocusNeighborTop = from.GetPathTo(up ?? from);
                 from.FocusNeighborBottom = from.GetPathTo(down ?? from);
             }
+            // The directions go only among the views, the actions and the information (instrucción del usuario, 2026-12-24);
+            // the ways to the neighbours and Close are for the mouse and Tab: the shoulders and Back do the same.
             Control? before = subject.Neighbour is null ? null : previousButton, after = subject.Neighbour is null ? null : nextButton;
             Control front = actions.Length > 0 ? actions[0] : closeButton;
-            Side(infoButton, left: after, down: surface);
+            Side(infoButton, left: viewChips[^1], down: viewChips[^1]);
+            Side(closeButton, right: front, up: front);
             if (before is not null && after is not null)
             {
-                Side(before, right: after, up: infoButton, down: viewChips[0]);
-                Side(after, left: before, up: infoButton, down: viewChips[^1]);
+                Side(before, right: viewChips[0], down: viewChips[0]);
+                Side(after, left: viewChips[^1], down: viewChips[^1]);
             }
             for (int index = 0; index < viewChips.Length; index++)
-                Side(viewChips[index], index > 0 ? viewChips[index - 1] : before, index < viewChips.Length - 1 ? viewChips[index + 1] : after, surface, front);
+                Side(viewChips[index], index > 0 ? viewChips[index - 1] : null, index < viewChips.Length - 1 ? viewChips[index + 1] : infoButton, surface, front);
             for (int index = 0; index < actions.Length; index++)
-                Side(actions[index], index > 0 ? actions[index - 1] : closeButton, index < actions.Length - 1 ? actions[index + 1] : null, viewChips[(int)view], closeButton);
-            Side(closeButton, right: front, up: front);
+                Side(actions[index], index > 0 ? actions[index - 1] : null, index < actions.Length - 1 ? actions[index + 1] : null, viewChips[(int)view]);
             Control[] around = [surface, .. (before is null || after is null ? Array.Empty<Control>() : [before, after]), infoButton, .. viewChips, .. actions, closeButton];
             for (int index = 0; index < around.Length; index++)
             {
@@ -761,7 +773,7 @@ public partial class ProfilesScreen
             var hints = new List<ControlHint>();
             if (surface.HasFocus())
             {
-                hints.Add(new(controller ? T("Stick der.", "R stick") : T("Flechas", "Arrows"),
+                hints.Add(new(controller ? T("Palancas", "Sticks") : T("Flechas", "Arrows"),
                     extracted >= 0 ? T("Girar objeto", "Turn item") : T("Girar", "Turn"), null));
                 hints.Add(new(controller ? Shoulders(symbols, trigger: true) : "+ / −", T("Acercar", "Zoom"), null));
                 hints.Add(new(controller ? LauncherInput.ButtonName(LauncherInput.Button(ShortcutAction.Inspect), symbols) : "V",
@@ -772,11 +784,104 @@ public partial class ProfilesScreen
                     hints.Add(new(confirm, confirmText, () => Advance(fromButton: false)));
             }
             else
+            {
+                if (controller)
+                    hints.Add(new(T("Palancas", "Sticks"), T("Girar", "Turn"), null));
                 hints.Add(new(confirm, T("Seleccionar", "Select"), null));
+            }
             hints.Add(new(back, backText, StepBack));
             hints.Add(new(HintKey(ShortcutAction.ViewOptions), surface.HasFocus() ? T("Acciones", "Actions") : T("Objeto", "Object"),
                 () => _viewOptions?.Invoke(GetViewport().GuiGetFocusOwner())));
             return hints;
+        }
+
+        // Whatever has the focus (instrucción del usuario, 2026-12-24): the sticks always turn the object, the left one by
+        // steps, and the D-pad goes only among the views, the actions and the information. The shoulders go through the
+        // collection, the triggers zoom and the inspect button (V on the keyboard) goes through the views.
+        bool Direct(InputEvent input)
+        {
+            if (_inspection != overlay || _windowLayer.Count > 0 || _menu is not null)
+                return false;
+            if (input is InputEventJoypadMotion { Axis: JoyAxis.LeftX or JoyAxis.LeftY or JoyAxis.RightX or JoyAxis.RightY } stick)
+            {
+                inertia = Vector2.Zero;
+                if (Math.Abs(stick.AxisValue) > 0.5f)
+                    HoldObject();
+                if (stick.Axis is JoyAxis.LeftX or JoyAxis.LeftY)
+                {
+                    bool across = stick.Axis == JoyAxis.LeftX;
+                    int now = Math.Abs(stick.AxisValue) > 0.5f ? Math.Sign(stick.AxisValue) : 0;
+                    if (now != 0 && now != (across ? leftStick.X : leftStick.Y))
+                        Turn(across ? now * 15 : 0, across ? 0 : now * 15);
+                    leftStick = across ? new Vector2I(now, leftStick.Y) : new Vector2I(leftStick.X, now);
+                }
+                return true;
+            }
+            var direction = input.IsActionPressed("ui_left", true) ? Vector2I.Left : input.IsActionPressed("ui_right", true) ? Vector2I.Right
+                : input.IsActionPressed("ui_up", true) ? Vector2I.Up : input.IsActionPressed("ui_down", true) ? Vector2I.Down : Vector2I.Zero;
+            if (direction != Vector2I.Zero && (input is InputEventJoypadButton || LauncherInput.IsRepeat(input)))
+            {
+                inertia = Vector2.Zero;
+                if (input is not InputEventJoypadButton && _directionFromStick)
+                    Turn(direction.X * 15, direction.Y * 15);
+                else
+                    MoveOption(direction);
+                return true;
+            }
+            switch (input)
+            {
+                case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.E }:
+                    Step(1);
+                    return true;
+                case InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q }:
+                    Step(-1);
+                    return true;
+                case InputEventKey { Pressed: true, Echo: false, Keycode: Key.V }:
+                    SetView((InspectionView)(((int)view + 1) % 4));
+                    return true;
+                case InputEventKey { Pressed: true, Echo: false, Keycode: Key.I }:
+                    ShowInfo(!panel.Visible);
+                    return true;
+                case InputEventJoypadMotion { Axis: JoyAxis.TriggerRight, AxisValue: > 0.5f } or InputEventKey { Pressed: true, Keycode: Key.Equal or Key.KpAdd or Key.Pageup }:
+                    Zoom(0.88f);
+                    return true;
+                case InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft, AxisValue: > 0.5f } or InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract or Key.Pagedown }:
+                    Zoom(1 / 0.88f);
+                    return true;
+                case InputEventJoypadButton { Pressed: true } when input.IsActionPressed(LauncherInput.ActionName(ShortcutAction.Inspect), false, true):
+                    SetView((InspectionView)(((int)view + 1) % 4));
+                    return true;
+            }
+            return false;
+        }
+
+        Control[][] Options() => [[infoButton], viewChips, [.. bar.GetChildren().OfType<Button>().Where(button => button.Visible)]];
+
+        // Back to the object, remembering the option to return to with the D-pad.
+        void HoldObject()
+        {
+            if (surface.HasFocus())
+                return;
+            if (GetViewport().GuiGetFocusOwner() is { } owner && Options().Any(row => row.Contains(owner)))
+                lastOption = owner;
+            surface.GrabFocus();
+        }
+
+        void MoveOption(Vector2I direction)
+        {
+            var rows = Options().Where(row => row.Length > 0).ToArray();
+            var owner = GetViewport().GuiGetFocusOwner();
+            int at = Array.FindIndex(rows, row => row.Contains(owner));
+            if (at < 0)
+            {
+                (lastOption is not null && IsInstanceValid(lastOption) && lastOption.IsVisibleInTree() ? lastOption : viewChips[(int)view]).GrabFocus();
+                return;
+            }
+            int place = Array.IndexOf(rows[at], owner);
+            if (direction.X != 0)
+                rows[at][Math.Clamp(place + direction.X, 0, rows[at].Length - 1)].GrabFocus();
+            else if (at + direction.Y >= 0 && at + direction.Y < rows.Length)
+                (rows[at + direction.Y] == viewChips ? viewChips[(int)view] : rows[at + direction.Y][0]).GrabFocus();
         }
 
         void OnInput(InputEvent input)
@@ -785,24 +890,6 @@ public partial class ProfilesScreen
             // The controller never carries the spin of a mouse drag.
             if (input is InputEventJoypadButton or InputEventJoypadMotion)
                 inertia = Vector2.Zero;
-            // The repeats of a held left stick do not turn it either.
-            if (_directionFromStick && LauncherInput.IsRepeat(input))
-            {
-                surface.AcceptEvent();
-                return;
-            }
-            // The left stick does not turn the object: down goes to the actions under it (instrucción del usuario,
-            // 2026-12-18). The D-pad, the arrows and the right stick turn it.
-            if (input is InputEventJoypadMotion && (input.IsActionPressed("ui_left", true, true) || input.IsActionPressed("ui_right", true, true)
-                || input.IsActionPressed("ui_up", true, true) || input.IsActionPressed("ui_down", true, true)))
-            {
-                if (input.IsActionPressed("ui_down", false, true))
-                    FirstAction().GrabFocus();
-                else if (input.IsActionPressed("ui_up", false, true))
-                    infoButton.GrabFocus();
-                surface.AcceptEvent();
-                return;
-            }
             if (input.IsActionPressed("ui_left", allowEcho: true, exactMatch: true))
                 Turn(-15, 0);
             else if (input.IsActionPressed("ui_right", allowEcho: true, exactMatch: true))
@@ -813,20 +900,6 @@ public partial class ProfilesScreen
                 Turn(0, 15);
             else if (input.IsActionPressed("ui_accept", exactMatch: true))
                 Advance(fromButton: false);
-            // The shoulders go through the collection; the inspect button (V on the keyboard) goes through the views.
-            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.E })
-                Step(1);
-            else if (input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q })
-                Step(-1);
-            else if (input is InputEventJoypadButton { Pressed: true } && input.IsActionPressed(LauncherInput.ActionName(ShortcutAction.Inspect), false, true)
-                     || input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.V })
-                SetView((InspectionView)(((int)view + 1) % 4));
-            else if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerRight, AxisValue: > 0.5f }
-                     or InputEventKey { Pressed: true, Keycode: Key.Equal or Key.KpAdd or Key.Pageup })
-                Zoom(0.88f);
-            else if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft, AxisValue: > 0.5f }
-                     or InputEventKey { Pressed: true, Keycode: Key.Minus or Key.KpSubtract or Key.Pagedown })
-                Zoom(1 / 0.88f);
             else if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
                 Zoom(wheel.ButtonIndex == MouseButton.WheelUp ? 0.88f : 1 / 0.88f, wheel.Position);
             // A double click goes back to the first view; a click stops the turn a drag left.
@@ -840,8 +913,6 @@ public partial class ProfilesScreen
                 inertia = Vector2.Zero;
                 handled = false;
             }
-            else if (input is InputEventKey { Pressed: true, Echo: false, Keycode: Key.I })
-                ShowInfo(!panel.Visible);
             else if (input is InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } drag)
             {
                 Turn(drag.Relative.X * 0.4f, drag.Relative.Y * 0.4f);
@@ -886,7 +957,7 @@ public partial class ProfilesScreen
                 if (inertia.Length() < 4)
                     inertia = Vector2.Zero;
             }
-            if (!surface.HasFocus() || ControllerHeldBack)
+            if (_inspection != overlay || _windowLayer.Count > 0 || _menu is not null || ControllerHeldBack)
                 return;
             foreach (int device in Input.GetConnectedJoypads())
             {

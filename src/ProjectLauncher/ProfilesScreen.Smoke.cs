@@ -223,7 +223,14 @@ public partial class ProfilesScreen
                 "metadata suggestions appear in the game details");
             Require(_database.Metadata.GetDetails(imported.Id).ReleaseYear == "", "a suggestion does not edit the game");
             Require(_database.Metadata.GetDetails(imported.Id).ExternalRatings == "", "external ratings wait for approval");
-            await FocusAndConfirm("Usar esta ficha", "Use these details");
+            // 2026-12-24: the decision stays at the foot of the metadata tab, and choosing the suggestion leads to it.
+            detailsTabs[1].GrabFocus();
+            await Frame();
+            Reveal(FindChildrenIn<PrismLine>(SmokeScreen).Single(line => line.Name.ToString().StartsWith("MetadataMatch"))).GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(FindChildrenIn<Button>(SmokeScreen).Single(button => button.HasFocus()) is { Text: "Usar esta ficha" or "Use these details" } use
+                && use.IsVisibleInTree(), $"choosing the suggestion goes to «Usar esta ficha», in view (focus on {GetViewport().GuiGetFocusOwner()?.Name} {GetViewport().GuiGetFocusOwner()?.GetGlobalRect()} of {GetViewportRect().Size})");
+            await Tap((JoyButton)_controls.Confirm);
             Require(_database.Metadata.GetDetails(imported.Id) is { ReleaseYear: "2007", ExternalRatings: "90/100" },
                 "controller approves the selected metadata and its external rating");
             await FocusAndConfirm("Editar campos", "Edit fields");
@@ -1061,8 +1068,7 @@ public partial class ProfilesScreen
             Require(tiles.ContainsFocus && tiles.Page == 0, "the Grid opens on its first page with the selection on the tiles");
             // 2026-12-20: the only buttons are the redesign's shortcuts; no top bar or page buttons.
             string[] chrome = ["GridMusicButton", "GridVideosButton", "GridSearchButton", "GridCollectionButton", "GridEditButton", "GridMenuButton",
-                "GridProfileButton", "GridHomeButton",
-                "GridTab0", "GridTab1", "GridTab2", "GridTab3"];
+                "GridProfileButton", "GridHomeButton"];
             Require(FindChildrenIn<Button>(_interfaceBrowser!).Where(button => button.IsVisibleInTree()).All(button => chrome.Contains(button.Name.ToString())),
                 "the Grid has no desktop buttons beyond its shortcuts: no top bar and no page buttons");
             tiles.FocusSlot(0);
@@ -1197,6 +1203,19 @@ public partial class ProfilesScreen
             await Close();
             Require(_database.Collections.GetGridPreferences(profile.Id).CollectionId is null && GridTiles().TileCount == total,
                 "All games restores the full library from the controller");
+            // 2026-12-24: recents, favourites, pending and the collections are chosen with the shoulders, and Q and E do the same.
+            string All() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "GridCollection").Text;
+            GridTiles().GrabFocus();
+            string all = All();
+            await Tap(JoyButton.RightShoulder);
+            string recents = All();
+            Require(recents != all, $"RB goes from all the games to the next list ({all})");
+            await PressKey(Key.Q);
+            Require(All() == all, "Q comes back to all the games");
+            await PressKey(Key.E);
+            Require(All() == recents, "and E goes on again");
+            await Tap(JoyButton.LeftShoulder);
+            Require(All() == all && _database.Collections.GetGridPreferences(profile.Id).CollectionId is null, "LB returns to all the games");
             _database.UserCollections.Delete(profile.Id, windows);
         }
 
@@ -2624,7 +2643,9 @@ public partial class ProfilesScreen
             _database.Resources.Import(windows.Id, ResourceKind.Music, wav);
             long favorites = _database.UserCollections.Create(profile.Id, "Favoritas XMB", null);
             _database.UserCollections.Add(profile.Id, favorites, windows.Id);
-            _database.UserCollections.Create(profile.Id, "Solo Windows", new GameFilter { Platforms = ["Windows"] });
+            // 2026-12-24: one that filters only by platform repeats a category the XMB already has, so it does not appear.
+            _database.UserCollections.Create(profile.Id, "Repetida Windows", new GameFilter { Platforms = ["Windows"] });
+            _database.UserCollections.Create(profile.Id, "Solo Windows", new GameFilter { Platforms = ["Windows"], Sources = [windows.Source] });
 
             Label Title() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbSelectedTitle");
             Label Category() => FindChildrenIn<Label>(_interfaceBrowser!).Single(label => label.Name == "XmbCategoryName");
@@ -3376,6 +3397,15 @@ public partial class ProfilesScreen
                 Require(Find<Control>("MusicMorePanel").Visible && Find<Button>(name).Visible, $"«Más…» offers {name}");
                 await Press(name);
             }
+            // 2026-12-24: Options over a song opens the options of that song, which are no longer in «Más».
+            async Task OfSong(string name)
+            {
+                Find<Tree>("MusicTracks").GrabFocus();
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                Require(Find<Control>("MusicMorePanel").Visible && Find<Button>(name).Visible && !Find<Button>("MusicVinylColor").Visible, $"the options of a song offer {name} (panel {Find<Control>("MusicMorePanel").Visible}, focus {GetViewport().GuiGetFocusOwner()?.Name}, "
+                    + $"windows {_windowLayer.Count}, shown {string.Join(",", FindChildrenIn<Button>(Find<Control>("MusicMorePanel")).Where(button => button.Visible).Select(button => button.Name))})");
+                await Press(name);
+            }
             int Songs() => Find<Tree>("MusicTracks").GetRoot()?.GetChildCount() ?? 0;
             // The library's tabs are hidden while an album is open: Back leaves «Más…» and the album first.
             async Task Tab(string name)
@@ -3493,10 +3523,11 @@ public partial class ProfilesScreen
             await Apply(picker);
             Require(_database.Music.Playlists(profile.Id).Single().Image is not null && Find<Label>("MusicTitle").Text == "Viaje",
                 "a playlist keeps an image of its own");
+            await Press("MusicTabSongs");
             var songTree = Find<Tree>("MusicTracks");
             songTree.SetSelected(songTree.GetRoot().GetChild(3), 1);
             await Frame();
-            await More("MusicMoveUp");
+            await OfSong("MusicMoveUp");
             Require(_database.Music.PlaylistTracks(playlist.Id)[2].Title == "Opening", "a song moves up in the playlist");
             // 2026-12-18: favourites is a filter of the library, and the playlists are kept apart from it.
             await Tap((JoyButton)_controls.Back);
@@ -3607,7 +3638,7 @@ public partial class ProfilesScreen
                 && Find<Tree>("MusicTracks").GetRoot().GetChild(0).GetText(1).Contains("Fetched"), "the downloaded playlist lists the downloaded song by itself");
             Find<Tree>("MusicTracks").GrabFocus();
             Find<Tree>("MusicTracks").SetSelected(Find<Tree>("MusicTracks").GetRoot().GetChild(0), 1);
-            await Press("MusicMore");
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             Require(Find<Button>("MusicRemoveDownload").Visible, "a downloaded song offers to remove its download");
             await Tap((JoyButton)_controls.Back);
             await Tab("MusicAlbums");
@@ -3643,15 +3674,16 @@ public partial class ProfilesScreen
             var heardTrack = _music.Track;
             var selection = GetViewport().GuiGetFocusOwner();
             await Tap(LauncherInput.Button(ShortcutAction.Music));
-            var overInterface = Dialog("MusicQuickMenu");
-            Require(FindChildrenIn<Button>(overInterface).Single(button => button.Name == "MusicToggle").HasFocus(), "the music shortcut opens the quick menu over an interface");
+            Require(FindChild("GridMusicToggle", true, false) is Button { } over && over.HasFocus() && _windowLayer.Count == 0, "the music shortcut opens the music panel over an interface");
             await Tap((JoyButton)_controls.Confirm);
-            Require(!_music.Playing && _music == player, "the quick menu pauses the same player");
+            Require(!_music.Playing && _music == player, "the panel pauses the same player");
             await Tap((JoyButton)_controls.Confirm);
             Require(_music.Playing && _music.Track == heardTrack, "and resumes it at the same song");
             await Tap((JoyButton)_controls.Back);
             await Frame();
             Require(GetViewport().GuiGetFocusOwner() == selection && _menu is null, "Back returns to the interface's selection");
+            // The short song of the test does not end in the middle of these checks.
+            _music.SetRepeat(MusicRepeat.All);
             foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
             {
                 ShowInterface(profile, type);
@@ -3664,9 +3696,7 @@ public partial class ProfilesScreen
                 foreach (var tutorial in AllPopups().Where(panel => panel.Visible))
                     tutorial.Hide();
                 await Frame();
-                if (type != LauncherInterface.Grid)
-                    continue;
-                // 2026-12-23: over the Grid the music shortcut opens its own panel, with the music library one button away.
+                // 2026-12-23: over the Grid (and since 2026-12-24 over the three interfaces) the music shortcut opens its own panel, with the music library one button away.
                 Control? Part(string name) => FindChild(name, true, false) as Control;
                 var chosen = GetViewport().GuiGetFocusOwner();
                 async Task OpenPanel()
@@ -3678,7 +3708,7 @@ public partial class ProfilesScreen
                 await OpenPanel();
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
-                Require(!_music.Playing && Part("GridMusicToggle")!.HasFocus(), "the panel pauses and keeps its button selected");
+                Require(!_music.Playing && Part("GridMusicToggle")!.HasFocus(), $"the panel pauses and keeps its button selected (playing {_music.Playing}, loading {_music.Loading}, focus {GetViewport().GuiGetFocusOwner()?.Name}, track {_music.Track?.Title})");
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
                 Require(_music.Playing, "and resumes");
@@ -3691,7 +3721,11 @@ public partial class ProfilesScreen
                 await OpenPanel();
                 for (int at = 1; at < 3; at++)
                 {
-                    ((Button)Part($"GridMusicTab{at}")!).EmitSignal(BaseButton.SignalName.Pressed);
+                    // LB and RB, or Q and E, go along the tabs.
+                    if (at == 1)
+                        await Tap(JoyButton.RightShoulder);
+                    else
+                        await PressKey(Key.E);
                     await Frame();
                     Require(Part("GridMusicLibrary") is not null && Part("GridMusicBody")!.GetChildCount() > 0, $"tab {at} of the panel has content and the library button");
                 }
@@ -3705,8 +3739,9 @@ public partial class ProfilesScreen
                 _back!();
                 await Frame();
                 await Frame();
-                Require(_interface?.Type == LauncherInterface.Grid && _music.Playing, "Back from the library returns to the Grid");
+                Require(_interface?.Type == type && _music.Playing, $"Back from the library returns to {type} (at {_interface?.Type}, playing {_music.Playing}, active {_music.Active}, {_music.PositionMs}/{_music.LengthMs} ms)");
             }
+            _music.SetRepeat(MusicRepeat.Off);
             _music.Stop();
         }
 
@@ -3946,13 +3981,19 @@ public partial class ProfilesScreen
                 await Press("MusicMore");
                 await Press(name);
             }
+            async Task OfSong(string name)
+            {
+                tracks.GrabFocus();
+                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+                await Press(name);
+            }
             void SelectSong(int index)
             {
                 tracks.GrabFocus();
                 tracks.SetSelected(tracks.GetRoot().GetChild(index), 1);
             }
             SelectSong(0);
-            Require(tracks.GetRoot().GetChild(0).GetTooltipText(4).Contains("YouTube") && Find<Button>("MusicDownload").Visible && Find<Button>("MusicDownloadTrack").Visible,
+            Require(tracks.GetRoot().GetChild(0).GetTooltipText(4).Contains("YouTube") && Find<Button>("MusicDownload").Visible,
                 "streamed songs are marked and can be downloaded by album or by song");
 
             // Hidden playback: no player is shown; the song plays through the launcher and feeds the visualizers.
@@ -3962,13 +4003,13 @@ public partial class ProfilesScreen
                 "a streamed song is located and plays without a visible player");
 
             SelectSong(1);
-            await More("MusicDownloadTrack");
+            await OfSong("MusicDownloadTrack");
             var second = _database.Music.Tracks(album.Id)[1];
             await Until(() => !YouTubeLinks.IsStream(_database.Music.Track(second.Id)!.Path));
             string saved = _database.Music.Track(second.Id)!.Path;
             Require(File.Exists(saved) && saved.StartsWith(Path.Combine(_dataDirectory, "music-downloads")), "a song is downloaded and then plays from its file");
             await Until(() => !Find<Button>("MusicDownloadTrack").Visible);
-            Require(!Find<Button>("MusicDownloadTrack").Visible, "a downloaded song no longer offers its download");
+            Require(!Find<Button>("MusicDownloadTrack").Visible && _database.Music.TrackSource(second.Id) is not null, "a downloaded song no longer offers its download");
             await More("MusicDownload");
             await Until(() => _database.Music.Tracks(album.Id).All(track => !YouTubeLinks.IsStream(track.Path)));
             await Until(() => !Find<Button>("MusicDownload").Visible);
@@ -3979,7 +4020,7 @@ public partial class ProfilesScreen
             Require(_database.Music.DownloadedTracks().Count(track => track.AlbumId == album.Id) == 2, "both downloaded songs are in the automatic playlist");
             string first = _database.Music.Tracks(album.Id)[0].Path;
             SelectSong(0);
-            await More("MusicRemoveDownload");
+            await OfSong("MusicRemoveDownload");
             await Apply(Dialog("MusicRemoveDownloadConfirm"));
             Require(YouTubeLinks.IsStream(_database.Music.Tracks(album.Id)[0].Path) && !File.Exists(first)
                 && _database.Music.DownloadedTracks().Count(track => track.AlbumId == album.Id) == 1,
@@ -5120,10 +5161,23 @@ public partial class ProfilesScreen
             await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
             InWindow<Button>(Dialog("GameOptions"), "GameOptionsVideos").GrabFocus();
             await Tap((JoyButton)_controls.Confirm);
-            await PickVideo();
-            await Until(() => _video.FramesShown >= 2);
+            // 2026-12-24: the options open the Grid's own videos, not the window of the other interfaces.
+            async Task Cinema(string how)
+            {
+                await Frame();
+                await Frame();
+                Require(FindChild("GridCinema", true, false) is not null, how);
+                ((Button)FindChild("GridCinemaWatch", true, false)).GrabFocus();
+                await Tap((JoyButton)_controls.Confirm);
+                await Until(() => _video.FramesShown >= 2);
+            }
+            await Cinema("the options of a game open the Grid's videos");
             Require(Player() is not null && _interfaceBrowser is not null && _interfaceBrowser.IsInsideTree(), "the Grid plays a game's video over the interface");
             await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(Player() is null && FindChild("GridCinema", true, false) is not null, "closing the video returns to the videos");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
             await Frame();
             Require(Player() is null && _interfaceBrowser is not null && FindChildrenIn<GridSurface>(_interfaceBrowser).Single().ContainsFocus,
                 "closing the video returns to the selected game in the Grid");
@@ -5146,17 +5200,12 @@ public partial class ProfilesScreen
                 && caseView.GetGlobalRect().End.Y <= rowRect.Position.Y,
                 "the selected game's physical model fits between the clock and the metadata row");
             _interface!.Videos!(GridTiles());
-            await PickVideo();
-            await Until(() => _video.FramesShown >= 2);
-            var hero = FindChildrenIn<Control>(_interfaceBrowser!).First(control => control.Name == "GridPresentation").GetGlobalRect();
-            var embedded = InPlayer<PanelContainer>("VideoFrame").GetGlobalRect();
-            // The frame takes the presentation's place and width; at the 640 px test window its controls make it a little taller.
-            Require(embedded.Position.DistanceTo(hero.Position) < 2 && Math.Abs(embedded.Size.X - hero.Size.X) < 2 && embedded.Size.Y < hero.Size.Y * 1.25f
-                && !InPlayer<ColorRect>("VideoBackdrop").Visible,
-                $"the trailer plays in place of the presentation on top (frame {embedded}, presentation {hero})");
+            await Cinema("the presentation opens the same videos");
             await Tap((JoyButton)_controls.Back);
             await Frame();
-            Require(Player() is null, "and Back closes it");
+            await Tap((JoyButton)_controls.Back);
+            await Frame();
+            Require(Player() is null && FindChild("GridCinema", true, false) is null, "and Back closes them");
 
             // 2026-12-23: a single confirmation on a game plays it, also with the presentation.
             var direct = _library.ListAll(profile.Id).Single(entry => entry.Title == "Test game 00");
@@ -5598,18 +5647,21 @@ public partial class ProfilesScreen
             // Without reduced motion the camera glides to the next framing instead of jumping.
             var shelfCamera = FindChildrenIn<Camera3D>(browser).Single(node => node.Name == "ShelfCamera");
             await Frame();
-            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.RightShoulder);
             Require(shelfCamera.Position.DistanceTo(CameraGoal(shelfCamera)) > 0.001f || Title().Text == T("Estante vacío", "Empty shelf"),
                 "without reduced motion the camera is still on its way right after a move");
             await Until(() => shelfCamera.Position.DistanceTo(CameraGoal(shelfCamera)) < 0.001f, "the camera arrives at its new framing");
-            // Right from the end of a shelf enters the record cabinet, on the soundtracks compartment.
-            for (int step = 0; step < 80 && InfoButton("ShelfInspect").Text != T("Inspeccionar vinilo", "Inspect record"); step++)
+            await Tap(JoyButton.LeftShoulder);
+            // 2026-12-24: right stays on the shelf; only the shoulders (or Q and E) go between the television, the shelf and the records.
+            for (int step = 0; step < 80; step++)
                 await Tap(JoyButton.DpadRight);
+            Require(InfoButton("ShelfInspect").Text != T("Inspeccionar vinilo", "Inspect record"), "right never leaves the bookcase");
+            await Tap(JoyButton.RightShoulder);
             var quest = _database.Music.Albums(MusicSection.Soundtracks).Single();
             var lights = _database.Music.Albums(MusicSection.Albums).Single();
             Require(Title().Text == quest.Title && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{quest.Id}")
                 && FindChildrenIn<MeshInstance3D>(browser).Any(node => node.Name == $"ShelfSleeve{lights.Id}"),
-                "right from the end of a shelf reaches the soundtracks compartment of the record cabinet");
+                "the right shoulder reaches the soundtracks compartment of the record cabinet");
             // 2026-12-12: the panel's buttons are for keyboard and mouse only.
             var panelButtons = FindChildrenIn<MarginContainer>(info).Single(holder => holder.Name == "ShelfActions");
             Require(!panelButtons.Visible, "with a controller the panel shows no buttons");
@@ -6013,8 +6065,8 @@ public partial class ProfilesScreen
             Require(!FindChildrenIn<Node3D>(browser).Any(node => node.Name == "ShelfRetiringRecord" && !node.IsQueuedForDeletion()), "the previous record is gone");
             _music.Toggle();
             await Tap((JoyButton)_controls.Back);
-            await Tap(JoyButton.DpadLeft);
-            Require(InfoButton("ShelfInspect").Text == T("Inspeccionar caja", "Inspect box"), "left from the first sleeve returns to the games");
+            await Tap(JoyButton.LeftShoulder);
+            Require(InfoButton("ShelfInspect").Text == T("Inspeccionar caja", "Inspect box"), "the left shoulder from the sleeves returns to the games");
 
             // The cabinet look is customisable.
             var look = await OpenEditPanel("Records");
@@ -6671,6 +6723,22 @@ public partial class ProfilesScreen
             await CloseReturned("Decoration", "placing a poster returns to the panel");
             _database.Shelves.DeleteDecoration(profile.Id, poster.Id);
 
+            // 2026-12-24: «Cuadro en la pared» is one more decoration: framed and on the wall without choosing either.
+            await EditAction("Decoration", "ShelfEditAddDecoration");
+            add = Dialog("ShelfDecorationEditor");
+            FindChildrenIn<Button>(add).Single(button => button.Name == "ShelfDecorationKindWallPicture").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            await Frame();
+            _shelfDecorationFile?.Invoke(gif);
+            await Frame();
+            await Apply(add);
+            var picture = _database.Shelves.Decorations(profile.Id).Single();
+            Require(picture is { Kind: GridWidgetKind.Image, Place: ShelfDecorationPlace.Wall, Finish: ShelfDecorationFinish.Framed }
+                && Node($"ShelfDecoration{picture.Id}").Position.Y > 9, "a picture hangs framed on the wall");
+            await Tap((JoyButton)_controls.Back);
+            await CloseReturned("Decoration", "placing a picture returns to the panel");
+            _database.Shelves.DeleteDecoration(profile.Id, picture.Id);
+
             // 2026-12-17: the last game stands on top of the bookcase as its real case, and the time played as a counter,
             // a scoreboard, a screen, a framed newspaper on the wall or a brass plaque on the base.
             await EditAction("Decoration", "ShelfEditAddDecoration");
@@ -7178,19 +7246,15 @@ public partial class ProfilesScreen
                 GD.Print("Controller smoke: inspection neighbours OK (XMB games).");
             }
             var turntable = Part("InspectionTurntable");
-            // 2026-12-18: the left stick does not turn the model; down goes to the actions under it, up comes back.
-            await MoveStick(JoyAxis.LeftX, 1);
-            Require(Mathf.IsZeroApprox(turntable.RotationDegrees.Y) && FindChildrenIn<SubViewportContainer>(Overlay()).Single().HasFocus(),
-                "the left stick leaves the model where it is");
-            await MoveStick(JoyAxis.LeftY, 1);
-            Require(GetViewport().GuiGetFocusOwner() is Button { Name: var first } && first == "InspectionOpen", "the left stick goes down to the actions");
-            await MoveStick(JoyAxis.LeftY, -1);
-            Require(GetViewport().GuiGetFocusOwner() is Button { Name: var preset } && preset == "InspectionViewPreset0", "over the actions are the views of the object");
-            await MoveStick(JoyAxis.LeftY, -1);
-            Require(FindChildrenIn<SubViewportContainer>(Overlay()).Single().HasFocus() && Mathf.IsZeroApprox(turntable.RotationDegrees.Y),
-                "the left stick goes back up to the model without turning it");
+            // 2026-12-24: the D-pad goes along the options and the sticks turn the object, whatever has the focus.
             await Tap(JoyButton.DpadRight);
-            Require(Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 15), "the D-pad rotates the model freely");
+            Require(GetViewport().GuiGetFocusOwner() is Button && Mathf.IsZeroApprox(turntable.RotationDegrees.Y), "the D-pad goes to the options without turning the model");
+            await Tap(JoyButton.DpadDown);
+            Require(GetViewport().GuiGetFocusOwner() is Button { Name: var chosen } && chosen.ToString().StartsWith("Inspection", StringComparison.Ordinal), "and moves along them");
+            await MoveStick(JoyAxis.LeftX, 1);
+            await MoveStick(JoyAxis.LeftX, 0);
+            Require(Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 15), $"the left stick turns the model by steps from any option ({turntable.RotationDegrees.Y})");
+            FindChildrenIn<SubViewportContainer>(Overlay()).Single().GrabFocus();
             await Tap(inspect);
             await Until(() => Mathf.IsEqualApprox(turntable.RotationDegrees.Y, 180) && Viewing(1),
                 "the inspect button moves to the next view, named on its button");
@@ -7478,9 +7542,10 @@ public partial class ProfilesScreen
             await Frame();
             var turntableNow = Part("InspectionTurntable").RotationDegrees;
             var manualTurn = Part("Manual").Quaternion;
-            await Tap(JoyButton.DpadRight);
+            await MoveStick(JoyAxis.LeftX, 1);
+            await MoveStick(JoyAxis.LeftX, 0);
             Require(Part("InspectionTurntable").RotationDegrees == turntableNow && !Part("Manual").Quaternion.IsEqualApprox(manualTurn),
-                "with the manual out, the D-pad turns the manual and not the case");
+                "with the manual out, the left stick turns the manual and not the case");
             RefreshInputHints();
             Require(HintText.Contains(T("Leer", "Read")) && HintText.Contains(T("Guardar", "Put back")), $"the hints follow the manual in hand ({HintText})");
             await Tap((JoyButton)_controls.Confirm);

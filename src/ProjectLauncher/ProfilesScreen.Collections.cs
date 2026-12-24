@@ -9,6 +9,85 @@ public partial class ProfilesScreen
             CollectionId = collectionId, Collection = GameFilter.All
         });
 
+    private string GridTabName(int tab) => tab switch
+    {
+        0 => T("Recientes", "Recent"),
+        1 => T("Favoritos", "Favourites"),
+        2 => T("Pendientes", "Backlog"),
+        _ => T("Todos los juegos", "All games")
+    };
+
+    /// <summary>What the Grid can show, in the order LB and RB go through: everything, its three parts and the collections.</summary>
+    private List<(int Tab, long? Collection, string Name)> GridViews(long profileId) =>
+        [(3, null, GridTabName(3)), (0, null, GridTabName(0)), (1, null, GridTabName(1)), (2, null, GridTabName(2)),
+            .. _database.UserCollections.List(profileId).Select(item => (3, (long?)item.Id, item.Name))];
+
+    private (int Tab, long? Collection) CurrentGridView(long profileId) =>
+        _database.Collections.GetGridPreferences(profileId).CollectionId is { } id ? (3, id) : (_gridTab, null);
+
+    private void SetGridView(long profileId, int tab, long? collectionId)
+    {
+        _gridTab = tab;
+        SetGridCollection(profileId, collectionId);
+    }
+
+    private int GridViewCount(long profileId, int tab, long? collectionId, IReadOnlyList<GameEntry> library) =>
+        collectionId is { } id ? _database.UserCollections.Get(profileId, id) is { } collection ? _database.UserCollections.Games(profileId, collection, library).Count : 0
+            : tab switch
+            {
+                0 => _database.Collections.LastLaunches(profileId) is var launches ? library.Count(game => launches.ContainsKey(game.Id)) : 0,
+                1 => library.Count(game => game.Personal.Favorite),
+                2 => library.Count(game => game.Personal.Status == GameStatus.Pending),
+                _ => library.Count
+            };
+
+    /// <summary>
+    /// The first layout's collections (2026-12-24): a list that opens down from their button, with everything, the
+    /// recent, the favourites, the backlog and the user's collections. «Gestionar colecciones» opens the window.
+    /// </summary>
+    private void ShowGridCollectionList(LauncherProfile profile, Control opener, Action applied)
+    {
+        var window = CreateGridWindow("GridCollectionList", T("Colecciones", "Collections"), opener, live: true);
+        var dialog = window.Dialog;
+        window.Header.Visible = false;
+        window.Actions.Hide();
+        window.Apply.Hide();
+        var transform = opener.GetGlobalTransformWithCanvas();
+        dialog.SetMeta(WindowBelowMeta, new Rect2(transform.Origin, opener.Size * transform.Scale));
+        window.Body.AddThemeConstantOverride("separation", 6);
+        var library = _database.Library.ListAll(profile.Id);
+        var current = CurrentGridView(profile.Id);
+        var rows = new List<IEnumerable<Control?>>();
+        Control? chosen = null;
+        foreach (var (tab, collection, name) in GridViews(profile.Id))
+        {
+            bool on = current.Tab == tab && current.Collection == collection;
+            int count = GridViewCount(profile.Id, tab, collection, library);
+            var row = new GridChoiceRow(collection is { } id ? $"GridCollection{id}" : $"GridView{tab}", name,
+                count == 1 ? T("1 juego", "1 game") : T($"{count} juegos", $"{count} games"), on, GridFont(800), GridFont());
+            row.Pressed += () =>
+            {
+                SetGridView(profile.Id, tab, collection);
+                dialog.Hide();
+                applied();
+            };
+            window.Body.AddChild(row);
+            rows.Add([row]);
+            if (on)
+                chosen = row;
+        }
+        var manage = new Button { Name = "GridCollectionManage", Text = T("Gestionar colecciones…", "Manage collections…") };
+        manage.Pressed += () =>
+        {
+            dialog.Hide();
+            ShowGridCollection(profile, opener, applied);
+        };
+        window.Body.AddChild(manage);
+        rows.Add([manage]);
+        SetFocusRows(null, [.. rows]);
+        OpenPreferencesDialog(dialog, new Vector2I(440, 760), chosen ?? manage);
+    }
+
     /// <summary>
     /// The Grid's collection (2026-12-15): all games or one of the named collections shared with the Shelf and the XMB.
     /// A collection can combine a filter with games added by hand, never twice the same game.
@@ -29,7 +108,10 @@ public partial class ProfilesScreen
         var chooseCard = Card("GridCollectionChooseCard");
         chooseCard.AddChild(GridOptionHeading(T("Mostrar en la Cuadrícula", "Show on the Grid"),
             T("Las colecciones se comparten con el Librero y la XMB.", "Collections are shared with the Shelf and the XMB.")));
-        var choices = new List<Control> { Choice("GridCollectionAll", T("Todos los juegos", "All games"), library.Count, current is null, null) };
+        int tab = current is null ? _gridTab : -1;
+        var choices = new List<Control> { Choice("GridCollectionAll", GridTabName(3), library.Count, tab == 3, null) };
+        for (int part = 0; part < 3; part++)
+            choices.Add(Choice($"GridView{part}", GridTabName(part), GridViewCount(profile.Id, part, null, library), tab == part, null, part));
         foreach (var collection in named)
             choices.Add(Choice($"GridCollection{collection.Id}", collection.Name, _database.UserCollections.Games(profile.Id, collection, library).Count,
                 current?.Id == collection.Id, collection));
@@ -71,9 +153,9 @@ public partial class ProfilesScreen
         SetFocusRows(cancel, [.. rows]);
         OpenPreferencesDialog(dialog, new Vector2I(620, 760), choices.FirstOrDefault(choice => choice is GridChoiceRow { Chosen: true }) ?? choices[0]);
 
-        void Choose(long? collectionId)
+        void Choose(long? collectionId, int part = 3)
         {
-            SetGridCollection(profile.Id, collectionId);
+            SetGridView(profile.Id, part, collectionId);
             dialog.Hide();
             applied();
         }
@@ -87,11 +169,11 @@ public partial class ProfilesScreen
             Callable.From(() => ShowGridCollection(profile, opener, applied)).CallDeferred();
         }
 
-        Control Choice(string name, string title, int count, bool chosen, UserCollection? collection)
+        Control Choice(string name, string title, int count, bool chosen, UserCollection? collection, int part = 3)
         {
             var row = new GridChoiceRow(name, title, T($"{count} juegos", $"{count} games") + (collection?.Filter is not null ? T(" · con filtro", " · with a filter") : ""),
                 chosen, GridFont(800), GridFont());
-            row.Pressed += () => Choose(collection?.Id);
+            row.Pressed += () => Choose(collection?.Id, part);
             chooseCard.AddChild(row);
             return row;
         }

@@ -13,19 +13,24 @@ public partial class ProfilesScreen
     /// <summary>Closes the panel; null while it is not open.</summary>
     private Action? _gridMusicClose;
 
-    /// <summary>The music shortcut: the Grid's own panel over the Grid, the quick menu everywhere else.</summary>
+    /// <summary>The music shortcut: the panel over any of the three interfaces, in its own look; the quick menu everywhere else.</summary>
     private void OpenMusicControls(LauncherProfile profile)
     {
-        if (FrontInterface() is { Type: LauncherInterface.Grid } grid && !_gridEditing)
-            ShowGridMusicPlayer(profile, GetViewport().GuiGetFocusOwner() ?? grid.Surface);
+        if (FrontInterface() is { } front && !_gridEditing && (front.Type != LauncherInterface.Shelf || _shelfEditState?.Invoke() is null))
+            ShowGridMusicPlayer(profile, GetViewport().GuiGetFocusOwner() ?? front.Surface, front.Type);
         else
             ShowMusicQuickMenu(profile);
     }
 
-    private void ShowGridMusicPlayer(LauncherProfile profile, Control opener)
+    private void ShowGridMusicPlayer(LauncherProfile profile, Control opener, LauncherInterface over = LauncherInterface.Grid)
     {
         _gridMusicClose?.Invoke();
-        var colours = GridMusicColours.From(_gridMusicLook.Look, _gridMusicLook.Dark, _gridMusicLook.HighContrast);
+        bool shelf = over == LauncherInterface.Shelf, xmb = over == LauncherInterface.Xmb;
+        var colours = !shelf && !xmb ? GridMusicColours.From(_gridMusicLook.Look, _gridMusicLook.Dark, _gridMusicLook.HighContrast)
+            : _display.HighContrast ? GridMusicColours.From(GridAppearance.Default, true, true) : shelf ? GridMusicColours.Shelf : GridMusicColours.Xmb;
+        // The corners of each interface: round in the Grid, of furniture in the Shelf, almost square in the XMB.
+        float corners = shelf ? 0.45f : xmb ? 0.18f : 1;
+        Font Face(int weight) => shelf ? weight >= 800 ? EditKit.ShelfSerif : PrismUi.Face(weight) : xmb ? weight >= 700 ? XmbKit.Medium : XmbKit.Regular : GridFont(weight);
         var art = GridServices().Art;
         var previousBack = _back;
         var previousOptions = _viewOptions;
@@ -56,18 +61,18 @@ public partial class ProfilesScreen
         int Px(float value) => (int)Mathf.Round(value * u);
         Label Text(string text, float size, int weight, Color ink)
         {
-            var label = GridBarLabel(text, GridFont(weight), size, u, ink);
+            var label = GridBarLabel(text, Face(weight), size, u, ink);
             label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             label.ClipText = true;
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             return label;
         }
-        Label Fixed(string text, float size, int weight, Color ink) => GridBarLabel(text, GridFont(weight), size, u, ink);
+        Label Fixed(string text, float size, int weight, Color ink) => GridBarLabel(text, Face(weight), size, u, ink);
         GridBarButton Make(string name, string tip, float extent, float radius, Color fill, bool wide, float left = 0, float right = 0, float gap = 14)
         {
             var button = new GridBarButton
             {
-                Name = name, AccessibilityName = tip, Unit = u, Extent = extent, Radius = radius, Fill = fill, Ink = colours.Ink, SelectedFill = colours.Accent,
+                Name = name, AccessibilityName = tip, Unit = u, Extent = extent, Radius = radius >= extent / 2 ? radius : radius * corners, Fill = fill, Ink = colours.Ink, SelectedFill = colours.Accent,
                 SelectedInk = colours.OnAccent, Wide = wide, PadLeft = left, PadRight = right, Gap = gap, RingOuter = colours.Accent, RingInner = colours.Panel, Halo = colours.Halo
             };
             if (wide)
@@ -95,7 +100,7 @@ public partial class ProfilesScreen
         {
             var pair = GridBarLines(first, second, align);
             // The classic type has shorter lines of its own.
-            if (_gridTypography == GridTypography.Classic)
+            if (!shelf && !xmb && _gridTypography == GridTypography.Classic)
                 pair.AddThemeConstantOverride("separation", Px(1));
             return pair;
         }
@@ -103,14 +108,14 @@ public partial class ProfilesScreen
         {
             var size = Vector2.One * Px(side);
             var plate = new Panel { CustomMinimumSize = size, MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
-            plate.AddThemeStyleboxOverride("panel", GridKit.Box(colours.Card, Px(radius), 0, null, 0));
+            plate.AddThemeStyleboxOverride("panel", GridKit.Box(colours.Card, Px(radius * corners), 0, null, 0));
             var sign = GridBarIcon(icon, side * 0.52f, u, colours.Ink);
             sign.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             plate.AddChild(sign);
             if (media is null)
                 return plate;
             var picture = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
-                MouseFilter = MouseFilterEnum.Ignore, Size = size, Material = GridTile.MaskFor(size, radius * u) };
+                MouseFilter = MouseFilterEnum.Ignore, Size = size, Material = GridTile.MaskFor(size, radius * corners * u) };
             plate.AddChild(picture);
             int limit = side > 160 ? 768 : 320;
             art.Request($"music-{limit}:{media}", () => LoadGridMediaImage(media, limit), texture =>
@@ -171,7 +176,7 @@ public partial class ProfilesScreen
                 child.QueueFree();
             }
             tabButtons.Clear();
-            var box = GridKit.Box(colours.Panel, Px(32), colours.Border.A > 0 ? Px(2) : 0, colours.Border, 0);
+            var box = GridKit.Box(colours.Panel, xmb ? 0 : Px(32 * corners), colours.Border.A > 0 ? Px(2) : 0, colours.Border, 0);
             box.ContentMarginLeft = box.ContentMarginRight = Px(18);
             box.ContentMarginTop = Px(24);
             box.ContentMarginBottom = Px(22);
@@ -183,7 +188,7 @@ public partial class ProfilesScreen
             panel.AddChild(column);
 
             var strip = new PanelContainer { Name = "GridMusicTabs", MouseFilter = MouseFilterEnum.Ignore };
-            var plate = GridKit.Box(colours.Card, Px(20), 0, null, 0);
+            var plate = GridKit.Box(colours.Card, Px(20 * corners), 0, null, 0);
             plate.ContentMarginLeft = plate.ContentMarginRight = plate.ContentMarginTop = plate.ContentMarginBottom = Px(5);
             strip.AddThemeStyleboxOverride("panel", plate);
             var tabs = Spaced(new HBoxContainer(), Px(4));
@@ -256,7 +261,7 @@ public partial class ProfilesScreen
             bool controller = _lastInput == InputKind.Controller;
             var symbols = CurrentSymbols();
             string confirm = controller ? LauncherInput.ButtonName((JoyButton)_controls.Confirm, symbols) : "Enter", back = controller ? LauncherInput.ButtonName((JoyButton)_controls.Back, symbols) : "Esc";
-            string songs = controller ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols)} {LauncherInput.ButtonName(JoyButton.RightShoulder, symbols)}" : T("RePág AvPág", "PgUp PgDn");
+            string songs = controller ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, symbols)} {LauncherInput.ButtonName(JoyButton.RightShoulder, symbols)}" : "Q E";
             string sound = !controller ? "− +" : symbols switch { ControllerSymbols.PlayStation => "L2 R2", ControllerSymbols.Nintendo => "ZL ZR", _ => "LT RT" };
             string act = GetViewport().GuiGetFocusOwner()?.Name.ToString() switch
             {
@@ -266,8 +271,7 @@ public partial class ProfilesScreen
                 _ => T("Elegir", "Choose")
             };
             List<(string Key, string Text)> items = [(confirm, act)];
-            if (_music.Active)
-                items.Add((songs, T("Canción", "Song")));
+            items.Add((songs, T("Pestañas", "Tabs")));
             items.Add((sound, T("Volumen", "Volume")));
             items.Add((back, T("Cerrar", "Close")));
             for (int index = 0; index < items.Count; index++)
@@ -315,7 +319,7 @@ public partial class ProfilesScreen
             shown = Signature();
             var all = tabButtons.Cast<Control>().Concat(lines.SelectMany(line => line)).Append(library).ToArray();
             var target = focus is null ? null : all.FirstOrDefault(item => item.Name == focus);
-            target ??= focus is null && GetViewport().GuiGetFocusOwner() is { } held && tabButtons.Contains(held) ? held
+            target ??= focus is null && GetViewport().GuiGetFocusOwner() is { } held && tabButtons.Contains(held) ? tabButtons[tab]
                 : all.FirstOrDefault(item => item.Name == "GridMusicToggle") ?? lines.FirstOrDefault()?[0] ?? library;
             target.GrabFocus();
             Hints();
@@ -594,8 +598,10 @@ public partial class ProfilesScreen
                 Frame();
             }
             float width = Mathf.Min(560 * u, size.X - 48 * u);
-            panel.Position = new Vector2(size.X - width - 24 * u, 24 * u);
-            panel.Size = new Vector2(width, size.Y - 48 * u);
+            // The XMB's options are a band from top to bottom; the others float.
+            float around = xmb ? 0 : 24 * u;
+            panel.Position = new Vector2(size.X - width - around, around);
+            panel.Size = new Vector2(width, size.Y - around * 2);
         }
 
         void FocusMoved(Control control)
@@ -629,6 +635,14 @@ public partial class ProfilesScreen
             RefreshInputHints();
         }
 
+        root.Tab = step =>
+        {
+            int next = Math.Clamp(tab + step, 0, names.Length - 1);
+            if (next == tab)
+                return;
+            tab = next;
+            Build();
+        };
         root.Song = step =>
         {
             if (step < 0)

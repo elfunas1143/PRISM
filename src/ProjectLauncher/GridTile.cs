@@ -265,7 +265,7 @@ public partial class GridTile : Control
     public static bool Names { get; set; }
 
     private float FrameWidth => Kind == GridTileKind.Gap || Frameless && Kind != GridTileKind.Widget ? 0 : Mathf.Clamp(Mathf.Min(Size.X, Size.Y) * 0.028f, 2, 7);
-    private float Radius
+    public float Radius
     {
         get
         {

@@ -172,7 +172,14 @@ public partial class ProfilesScreen
         rows.AddThemeConstantOverride("separation", skin switch { EditSkin.Grid or EditSkin.Shelf => MenuPx(6), EditSkin.Xmb => 0, _ => 2 });
         scroll.AddChild(rows);
         indicator.Scope = scroll;
-        frame.AddChild(listArea);
+        // Room at both sides for the outline of the selection, which the list would cut (2026-12-24).
+        int slack = MenuPx(8);
+        var room = new MarginContainer { Name = "UniversalMenuRoom", SizeFlagsVertical = SizeFlags.ExpandFill };
+        room.AddThemeConstantOverride("margin_left", -slack);
+        room.AddThemeConstantOverride("margin_right", -slack);
+        (scroll.OffsetLeft, scroll.OffsetRight) = (slack, -slack);
+        room.AddChild(listArea);
+        frame.AddChild(room);
         frame.AddChild(new HSeparator());
         var footer = new HBoxContainer { Name = "UniversalMenuFooter" };
         footer.AddThemeConstantOverride("separation", MenuPx(8));
@@ -469,6 +476,22 @@ public partial class ProfilesScreen
         else
             menu.Dialog.GrabFocus();
         BuildMenuHints(menu);
+        // The XMB's page fits whole (2026-12-24): what is missing comes from the second lines, from the last row up.
+        if (home && menu.Skin == EditSkin.Xmb)
+            Callable.From(() =>
+            {
+                if (_menu != menu || !IsInstanceValid(menu.Scroll) || menu.Closing)
+                    return;
+                foreach (var row in Enumerable.Reverse(built).Where(IsInstanceValid))
+                {
+                    if (menu.Rows.GetCombinedMinimumSize().Y <= menu.Scroll.Size.Y)
+                        break;
+                    row.TooltipText = row.Description ?? "";
+                    row.Description = null;
+                    row.FitNow();
+                }
+                menu.Scroll.ScrollVertical = 0;
+            }).CallDeferred();
 
         double seconds = animate ? UniversalMotion.Scaled(UniversalMotion.PageChange, _display.ReduceMotion) : 0;
         menu.PageMotion?.Kill();

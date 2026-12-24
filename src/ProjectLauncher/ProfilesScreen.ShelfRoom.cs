@@ -142,29 +142,6 @@ public partial class ProfilesScreen
                 RotationDegrees = new Vector3(random.RandfRange(-25, 25), angle * 57f, random.RandfRange(-30, 30))
             });
         }
-        // Two framed prints: one over the television, one over the music cabinet, when the ceiling leaves room.
-        float printY = Math.Min(frame.Ceiling - 4.5f, 17.5f);
-        if (printY > 13.5f)
-        {
-            ShelfPrint(room, "ShelfPrintLeft", new Vector3(-7.5f, printY, frame.Back + 0.12f), new Vector2(6f, 4.2f), 0, contrast);
-            ShelfPrint(room, "ShelfPrintRight", new Vector3(frame.Width + 5f, printY, frame.Back + 0.12f), new Vector2(4.2f, 5.4f), 1, contrast);
-        }
-    }
-
-    private static void ShelfPrint(Node3D room, string name, Vector3 position, Vector2 size, int variant, bool contrast)
-    {
-        var holder = new Node3D { Name = name, Position = position };
-        room.AddChild(holder);
-        var frameMaterial = PhysicalMaterial(contrast ? Colors.White : new Color("1d1610"), contrast, 0.45f);
-        ShelfBox(holder, $"{name}Frame", new Vector3(size.X + 0.5f, size.Y + 0.5f, 0.12f), Vector3.Zero, frameMaterial);
-        var mat = PhysicalMaterial(contrast ? Colors.Black : new Color("f1ece2"), contrast, 0.9f);
-        ShelfBox(holder, $"{name}Mat", new Vector3(size.X, size.Y, 0.02f), new Vector3(0, 0, 0.065f), mat);
-        using var quad = new QuadMesh { Size = size * 0.78f };
-        holder.AddChild(new MeshInstance3D
-        {
-            Name = $"{name}Art", Mesh = quad, Position = new Vector3(0, 0, 0.08f),
-            MaterialOverride = new StandardMaterial3D { AlbedoTexture = ShelfArtTexture(variant), Roughness = 0.8f }
-        });
     }
 
     /// <summary>
@@ -277,58 +254,6 @@ public partial class ProfilesScreen
         image.GenerateMipmaps();
         var texture = ImageTexture.CreateFromImage(image);
         ShelfPatterns[pattern] = texture;
-        return texture;
-    }
-
-    private static readonly Dictionary<int, ImageTexture> ShelfArt = [];
-
-    /// <summary>Generated retro prints (a sunset over hills, a geometric composition), so no third-party art is needed.</summary>
-    private static ImageTexture ShelfArtTexture(int variant)
-    {
-        if (ShelfArt.TryGetValue(variant, out var cached) && IsInstanceValid(cached))
-            return cached;
-        const int width = 192, height = 192;
-        using var image = Image.CreateEmpty(width, height, true, Image.Format.Rgb8);
-        Color[] palette = variant == 0
-            ? [new("2b1f4d"), new("e2665a"), new("f6b26b"), new("ffe39a"), new("1b2a3a")]
-            : [new("0f3b45"), new("2f8f83"), new("e0c36a"), new("e86f3d"), new("f2ead8")];
-        for (int y = 0; y < height; y++)
-        {
-            for (int x = 0; x < width; x++)
-            {
-                float u = x / (float)width, v = y / (float)height;
-                Color color;
-                if (variant == 0)
-                {
-                    // Sky gradient, a striped sun and two hill silhouettes.
-                    color = palette[0].Lerp(palette[1], Math.Clamp(v * 1.4f, 0, 1));
-                    float dx = u - 0.5f, dy = v - 0.55f;
-                    if (dx * dx + dy * dy < 0.07f && !(v > 0.45f && (int)(v * 40) % 3 == 0))
-                        color = palette[3].Lerp(palette[2], Math.Clamp((v - 0.3f) * 3, 0, 1));
-                    if (v > 0.68f + 0.07f * Mathf.Sin(u * 7f))
-                        color = palette[4].Lerp(palette[0], 0.25f);
-                    if (v > 0.8f + 0.05f * Mathf.Sin(u * 11f + 1))
-                        color = palette[4];
-                }
-                else
-                {
-                    // Bauhaus-like blocks, a quarter circle and a bar.
-                    color = palette[4];
-                    if (u < 0.5f && v < 0.55f)
-                        color = palette[0];
-                    if ((u - 0.5f) * (u - 0.5f) + (v - 0.55f) * (v - 0.55f) < 0.09f && u >= 0.5f && v < 0.55f)
-                        color = palette[3];
-                    if (v > 0.62f && v < 0.72f)
-                        color = palette[2];
-                    if (u > 0.15f && u < 0.4f && v > 0.75f)
-                        color = palette[1];
-                }
-                image.SetPixel(x, y, color);
-            }
-        }
-        image.GenerateMipmaps();
-        var texture = ImageTexture.CreateFromImage(image);
-        ShelfArt[variant] = texture;
         return texture;
     }
 

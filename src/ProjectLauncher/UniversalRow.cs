@@ -145,6 +145,9 @@ public sealed partial class UniversalRow : Button
     /// A Button measures only its own text, and its engine code does not ask <c>_GetMinimumSize</c>; the row's content
     /// is a child, so its height is passed on as the custom minimum, or the rows of a list collapse into one line.
     /// </summary>
+    /// <summary>Takes the height of its content now, without waiting for the next layout.</summary>
+    public void FitNow() => FitContent();
+
     private void FitContent()
     {
         var needed = _margin.GetCombinedMinimumSize();

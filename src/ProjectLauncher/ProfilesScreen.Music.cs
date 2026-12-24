@@ -270,6 +270,59 @@ public partial class ProfilesScreen
         OpenFullScreenWindow(window.Dialog, title);
     }
 
+    /// <summary>Takes a text out of the titles of an album's songs («OST», the album's name…), showing first how they are left.</summary>
+    private void ShowMusicStripText(Control opener, MusicAlbum album, Action<int> saved)
+    {
+        var (window, ui, column, close) = CreateMusicBox("MusicStripTextDialog", T("Quitar un texto de los títulos", "Remove a text from the titles"), opener, 900, 640);
+        column.AddChild(ui.Label(T($"Se quita de todas las canciones de «{album.Title}» que lo tengan. Los archivos no cambian.",
+            $"It is removed from every song of \"{album.Title}\" that has it. The files do not change."), 18, 400, ui.Soft, 26, wrap: true));
+        var text = ui.Input("MusicStripInput", "");
+        text.MaxLength = 120;
+        column.AddChild(ui.Field(T("Palabra o texto", "Word or text"), text));
+        var scroll = ui.Scroll("MusicStripPreview");
+        scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(scroll);
+        var list = ui.Column(8);
+        SetWide(list);
+        scroll.AddChild(list);
+        var (status, apply) = MusicFoot(ui, column, "MusicStripStatus", T("Quitar", "Remove"), "check");
+        status.AddThemeColorOverride("font_color", ui.Soft);
+        var songs = _database.Music.Tracks(album.Id);
+        (long Id, string Title)[] changes = [];
+        void Preview()
+        {
+            EmptyBox(list);
+            changes = [.. songs.Select(song => (song.Id, Before: song.Title, Title: MusicStore.WithoutText(song.Title, text.Text))).Where(song => song.Title != song.Before)
+                .Select(song => (song.Id, song.Title))];
+            foreach (var (id, title) in changes)
+            {
+                var pair = ui.Two(title, songs.First(song => song.Id == id).Title, 19);
+                pair.Name = "MusicStripLine";
+                list.AddChild(pair);
+            }
+            apply.Disabled = changes.Length == 0;
+            status.Text = text.Text.Trim().Length == 0 ? T("Escribe lo que quieras quitar.", "Type what you want to remove.")
+                : changes.Length == 0 ? T("Ninguna canción lo tiene.", "No song has it.")
+                : changes.Length == 1 ? T("Cambia 1 canción.", "1 song changes.") : T($"Cambian {changes.Length} canciones.", $"{changes.Length} songs change.");
+        }
+        text.TextChanged += _ => Preview();
+        text.TextSubmitted += _ =>
+        {
+            if (!apply.Disabled)
+                apply.GrabFocus();
+        };
+        apply.Pressed += () =>
+        {
+            int count = changes.Length;
+            _database.Music.RenameTracks(changes);
+            window.Dialog.Hide();
+            saved(count);
+        };
+        Preview();
+        SetFocusRows(null, [close], [text], [apply]);
+        OpenFullScreenWindow(window.Dialog, text);
+    }
+
     /// <summary>A new playlist: its name and, if wanted, a picture of its own instead of the one made from its covers.</summary>
     private void ShowPlaylistName(long profileId, Control opener, MusicPlaylist? existing, Action<long> saved)
     {

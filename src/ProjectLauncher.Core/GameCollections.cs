@@ -30,6 +30,9 @@ public sealed record GameFilter
     public bool IsEmpty => Platforms.Length + Genres.Length + Franchises.Length + Tags.Length + Sources.Length + Statuses.Length == 0
         && !PlayableOnly && !FavoritesOnly && !RecentOnly;
 
+    /// <summary>Only platforms chosen: the Shelf and the XMB already show the games by platform.</summary>
+    public bool PlatformsOnly => Platforms.Length > 0 && (this with { Platforms = [] }).IsEmpty;
+
     public bool Equivalent(GameFilter other) => ToJson() == other.ToJson();
 
     public string ToJson() => JsonSerializer.Serialize(Normalize());

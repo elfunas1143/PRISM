@@ -311,7 +311,8 @@ public sealed class ShelfStore
         var rows = library.GroupBy(game => PlatformKey(Shown(game)))
             .Select(group => new ShelfRow(group.Key, Shown(group.First()).Trim(), null, group.ToArray()))
             .OrderBy(row => row.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Concat(_database.UserCollections.List(profileId)
+            // 2026-12-24: a collection with only a platform filter would repeat that platform's own shelf.
+            .Concat(_database.UserCollections.List(profileId).Where(collection => collection.Filter is not { PlatformsOnly: true })
                 .Select(collection => new ShelfRow(CollectionKey(collection.Id), collection.Name, collection,
                     _database.UserCollections.Games(profileId, collection, library))))
             .ToList();

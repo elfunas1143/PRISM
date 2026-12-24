@@ -21,6 +21,7 @@ public partial class ProfilesScreen
         window.Header.Visible = false;
         if (context.Surface is GridSurface surface && surface.SelectedScreenRect() is { } beside)
             dialog.SetMeta(WindowBesideMeta, beside);
+        KeepSelection(dialog, context);
         var body = window.Body;
         body.AddThemeConstantOverride("separation", 8);
         int unit = Math.Max(16, Theme?.DefaultFontSize ?? 16);
@@ -51,6 +52,8 @@ public partial class ProfilesScreen
                 child.QueueFree();
             }
             var rows = new List<IEnumerable<Control?>>();
+            // On Ajustes it is not a popup for Godot, whose own Back closed the window before it could return to the options.
+            dialog.PopupWindow = !settingsPage;
             if (settingsPage)
                 BuildSettings(rows);
             else
@@ -139,10 +142,8 @@ public partial class ProfilesScreen
             quickButtons.Add(Quick(quick, "GameOptionsVideos", "video", new Color("ef5d7a"), T("Tráilers", "Trailers"), () =>
             {
                 dialog.Hide();
-                if (context.Videos is { } videos)
-                    videos(context.Surface);
-                else
-                    ShowGameVideos(profile, game, context.ReturnToSelection());
+                // The same videos window as everywhere (2026-12-24): the Grid's older player opened here.
+                (context.Videos ?? (_ => ShowGameVideos(profile, game, context.ReturnToSelection())))(context.Surface);
             }));
             body.AddChild(quick);
             rows.Add(quickButtons);
@@ -233,7 +234,7 @@ public partial class ProfilesScreen
                 Card(data, "GameSettingsTitleEdit", "text", new Color("4f7cf0"), T("Editar título", "Edit title"), null, from =>
                 {
                     CloseAllWindows();
-                    ShowTitleEditor(game, context.ReturnToSelection());
+                    ShowTitleEditor(game, BackToGameSettings(context, game));
                 }),
                 Card(data, "GameSettingsMetadata", "document", new Color("4f7cf0"), T("Editar metadatos", "Edit metadata"), T("Género, fecha, desarrollador…", "Genre, date, developer…"),
                     from => ShowMetadataEditor(game, from, () => { })),

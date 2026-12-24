@@ -378,11 +378,12 @@ public sealed class LibraryStore
     }
 
     /// <summary>Imports many games in one transaction (scans and the performance benchmark).</summary>
-    public ImportResult ImportMany(IEnumerable<GameImport> imports)
+    /// <param name="searchDetails">False for the samples of the tutorial, whose details are never searched.</param>
+    public ImportResult ImportMany(IEnumerable<GameImport> imports, bool searchDetails = true)
     {
         using var connection = _database.Open();
         using var transaction = connection.BeginTransaction();
-        var automatic = MetadataStore.ReadMode(connection, transaction) == MetadataMode.Automatic
+        var automatic = searchDetails && MetadataStore.ReadMode(connection, transaction) == MetadataMode.Automatic
             ? ProfileStore.GetActiveProfile(connection, transaction) : null;
         using var command = new SqliteCommand("""
             INSERT INTO games (source, location, location_key, title, title_key, platform, platform_key, edition, edition_key)

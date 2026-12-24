@@ -457,6 +457,45 @@ public sealed class MusicStore
         Execute("UPDATE music_tracks SET title=$title, artist=$artist, disc=$disc, number=$number WHERE id=$id;",
             ("$id", id), ("$title", Required(title, 300)), ("$artist", Clip(artist.Trim())), ("$disc", Math.Clamp(disc, 1, 99)), ("$number", Math.Clamp(number, 0, 9999)));
 
+    /// <summary>
+    /// A title without a text: as whole words, whatever its capitals, and without the separators and empty brackets it
+    /// leaves behind. A title that would be left with nothing stays as it was.
+    /// </summary>
+    public static string WithoutText(string title, string text)
+    {
+        text = text.Trim();
+        if (text.Length == 0)
+            return title;
+        string pattern = (char.IsLetterOrDigit(text[0]) ? @"(?<![\p{L}\p{N}])" : "") + System.Text.RegularExpressions.Regex.Escape(text)
+            + (char.IsLetterOrDigit(text[^1]) ? @"(?![\p{L}\p{N}])" : "");
+        const System.Text.RegularExpressions.RegexOptions any = System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(title, pattern, any))
+            return title;
+        string left = System.Text.RegularExpressions.Regex.Replace(title, pattern, " ", any);
+        left = System.Text.RegularExpressions.Regex.Replace(left, @"\(\s*\)|\[\s*\]|\{\s*\}", " ");
+        left = System.Text.RegularExpressions.Regex.Replace(left, @"\s+", " ");
+        left = System.Text.RegularExpressions.Regex.Replace(left, @"([-–—|:·~,])(\s*[-–—|:·~,])+", "$1");
+        left = System.Text.RegularExpressions.Regex.Replace(left, @"([(\[{])\s+|\s+([)\]}])", "$1$2").Trim(' ', '-', '–', '—', '|', ':', '·', '~', ',', '_');
+        return left.Length == 0 ? title : left;
+    }
+
+    /// <summary>Writes the new titles of several songs, all or none.</summary>
+    public void RenameTracks(IEnumerable<(long Id, string Title)> titles)
+    {
+        using var connection = _database.Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var (id, title) in titles)
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = "UPDATE music_tracks SET title=$title WHERE id=$id;";
+            command.Parameters.AddWithValue("$title", Required(title, 300));
+            command.Parameters.AddWithValue("$id", id);
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
     /// <summary>The measured length, learnt when a song plays if its file did not declare one.</summary>
     // ---- Sources and games -------------------------------------------------------------------------------------
 

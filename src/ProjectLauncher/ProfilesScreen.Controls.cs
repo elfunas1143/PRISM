@@ -143,6 +143,9 @@ public partial class ProfilesScreen
         return LabelBefore(control) ?? (control.GetParent() is HBoxContainer row ? LabelBefore(row) : null);
     }
 
+    /// <summary>The inspection's own controls, seen before the focus: true for the events it takes.</summary>
+    private Func<InputEvent, bool>? _inspectionInput;
+
     public override void _Input(InputEvent input)
     {
         if (ControllerHeldBack && input is InputEventJoypadButton or InputEventJoypadMotion)
@@ -157,6 +160,11 @@ public partial class ProfilesScreen
             return;
         }
         CaptureShortcut(input);
+        if (_shortcutCapture is null && _inspectionInput?.Invoke(input) == true)
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (_shortcutCapture is null && GridHoldInput(input))
         {
             GetViewport().SetInputAsHandled();
@@ -274,6 +282,35 @@ public partial class ProfilesScreen
         GetViewport().PushInput(repeat);
     }
 
+    /// <summary>The windows where holding LB or RB goes on through their groups, as a held direction does.</summary>
+    private readonly HashSet<ulong> _shoulderRepeat = [];
+    private JoyButton _heldShoulder = JoyButton.Invalid;
+    private double _shoulderFor, _nextShoulder;
+
+    private void RepeatShoulders(Window window)
+    {
+        ulong id = window.GetInstanceId();
+        _shoulderRepeat.Add(id);
+        window.TreeExiting += () => _shoulderRepeat.Remove(id);
+    }
+
+    private void RepeatHeldShoulder(double delta)
+    {
+        var held = JoyButton.Invalid;
+        if (_shoulderRepeat.Count > 0 && !ControllerHeldBack && _windowLayer.Active is { } window && _shoulderRepeat.Contains(window.GetInstanceId()))
+            foreach (int device in Input.GetConnectedJoypads())
+                held = Input.IsJoyButtonPressed(device, JoyButton.LeftShoulder) ? JoyButton.LeftShoulder
+                    : Input.IsJoyButtonPressed(device, JoyButton.RightShoulder) ? JoyButton.RightShoulder : held;
+        if (held != _heldShoulder)
+            (_heldShoulder, _shoulderFor, _nextShoulder) = (held, 0, HeldRepeatDelay);
+        if (held == JoyButton.Invalid || (_shoulderFor += delta) < _nextShoulder)
+            return;
+        _nextShoulder = _shoulderFor + 0.11;
+        var repeat = new InputEventJoypadButton { ButtonIndex = held, Pressed = true };
+        repeat.SetMeta(LauncherInput.RepeatMeta, true);
+        GetViewport().PushInput(repeat);
+    }
+
     private static bool HeldOnKeyboard(StringName action) => InputMap.ActionGetEvents(action).OfType<InputEventKey>()
         .Any(key => key.Keycode != Key.None ? Input.IsKeyPressed(key.Keycode) : Input.IsPhysicalKeyPressed(key.PhysicalKeycode));
 
@@ -298,6 +335,7 @@ public partial class ProfilesScreen
     public override void _Process(double delta)
     {
         RepeatHeldDirection(delta);
+        RepeatHeldShoulder(delta);
         GridHoldTick(delta);
         PollHints(delta);
         SyncBackdrop();
@@ -309,8 +347,25 @@ public partial class ProfilesScreen
             SetInputKind(InputKind.Mouse);
     }
 
+    /// <summary>
+    /// The triggers used by a window that has closed (the on-screen keyboard) and are still held: they do nothing in the
+    /// window under it until they are released (2026-12-24: RT ended the writing and also changed group).
+    /// </summary>
+    private readonly HashSet<JoyAxis> _spentTriggers = [];
+
+    private bool SpentTrigger(InputEventJoypadMotion trigger)
+    {
+        if (!_spentTriggers.Contains(trigger.Axis))
+            return false;
+        if (trigger.AxisValue < 0.3f)
+            _spentTriggers.Remove(trigger.Axis);
+        return true;
+    }
+
     private void TrackInput(InputEvent input)
     {
+        if (input is InputEventJoypadMotion { AxisValue: < 0.3f, Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } released)
+            _spentTriggers.Remove(released.Axis);
         if (input is InputEventKey { Pressed: true } or InputEventJoypadButton { Pressed: true } or InputEventMouseButton { Pressed: true }
             or InputEventMouseMotion or InputEventJoypadMotion { AxisValue: > 0.5f or < -0.5f })
             _lastInputMs = Time.GetTicksMsec();

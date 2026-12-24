@@ -159,6 +159,16 @@ public partial class GridSurface : Control
         return new Rect2(transform * rect.Position, rect.Size * transform.Scale);
     }
 
+    /// <summary>The selected tile as it shows, grown by its selection, and how round it is.</summary>
+    public (Rect2 Rect, float Radius)? SelectedShape()
+    {
+        if (SelectedScreenRect() is not { } cell || _item < 0 || !_active.TryGetValue(_item, out var tile))
+            return null;
+        var transform = tile.GetGlobalTransformWithCanvas();
+        // The outline of the selection stands just outside the tile.
+        return (new Rect2(transform * Vector2.Zero, tile.Size * transform.Scale).Grow(5), tile.Radius * transform.Scale.X + 5);
+    }
+
     public int? SelectedSlot => _item >= 0 ? _plan.Slots[_item] : _cell >= 0 ? _cell : null;
     public bool ContainsFocus => HasFocus();
     public IEnumerable<GridTile> VisibleTiles => _active.Values;

@@ -42,12 +42,12 @@ public partial class ProfilesScreen
     private string GridJumpKey() => _lastInput != InputKind.Controller || _gridJumpButton == GridJumpButton.None ? "F6"
         : _gridJumpButton == GridJumpButton.R3 ? "R3" : "L3";
 
-    /// <summary>The tab of distribution A (Recientes, Favoritos, Pendientes, Todos) and its change with LB and RB.</summary>
+    /// <summary>What shows without a collection: 0 Recientes, 1 Favoritos, 2 Pendientes, 3 Todos; LB, RB, Q and E change it.</summary>
     private int _gridTab = 3;
     private Action<int>? _gridShoulders;
     private string _gridShouldersLabel = "";
 
-    /// <summary>LB and RB over the Grid: the tabs in A, while no window is open.</summary>
+    /// <summary>LB and RB, or Q and E, over the Grid: the next collection, while no window is open.</summary>
     private sealed partial class GridShoulderKeys : Control
     {
         public Func<bool>? Enabled { get; set; }
@@ -55,9 +55,9 @@ public partial class ProfilesScreen
 
         public override void _Input(InputEvent input)
         {
-            if (input is not InputEventJoypadButton { Pressed: true } button || !IsVisibleInTree() || Enabled?.Invoke() == false)
+            int step = PairStep(input, letters: true);
+            if (step == 0 || !IsVisibleInTree() || Enabled?.Invoke() == false)
                 return;
-            int step = button.ButtonIndex switch { JoyButton.LeftShoulder => -1, JoyButton.RightShoulder => 1, _ => 0 };
             if (step == 0 || Step is null)
                 return;
             GetViewport().SetInputAsHandled();

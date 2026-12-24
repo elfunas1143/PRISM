@@ -15,6 +15,8 @@ public partial class ProfilesScreen
     /// <summary>A window that stands at the left side instead of the centre, so the scene behind it stays in view.</summary>
     private const string WindowSideMeta = "universal_side";
     private const string WindowSideRightMeta = "universal_side_right";
+    /// <summary>A list that opens down from a button: where the button is.</summary>
+    private const string WindowBelowMeta = "universal_below";
     private const string WindowTopRightMeta = "universal_top_right";
     /// <summary>A band along the whole right edge, as the PS3 options menu (the XMB's «Editar interfaz»).</summary>
     private const string WindowBandMeta = "universal_band";
@@ -250,6 +252,15 @@ public partial class ProfilesScreen
         }
     }
 
+    /// <summary>The first control inside <paramref name="body"/> that takes the focus, whether or not its window is open yet.</summary>
+    private static Control? FirstOption(Control body)
+    {
+        foreach (var child in body.GetChildren().OfType<Control>().Where(child => child.Visible))
+            if ((child is not ScrollContainer && child.FocusMode == FocusModeEnum.All ? child : FirstOption(child)) is { } found)
+                return found;
+        return null;
+    }
+
     private static Vector2I PreferencesOrigin(Window dialog, Vector2I space, Vector2I size = default)
     {
         if (dialog.HasMeta(WindowBandMeta))
@@ -266,6 +277,11 @@ public partial class ProfilesScreen
                 x = item.Position.X - size.X - 18;
             float y = item.GetCenter().Y - size.Y / 2f;
             return new Vector2I(Mathf.Clamp((int)x, 12, Math.Max(12, space.X - 12)), Mathf.Clamp((int)y, 12, Math.Max(12, space.Y - 12)));
+        }
+        if (dialog.HasMeta(WindowBelowMeta))
+        {
+            var button = dialog.GetMeta(WindowBelowMeta).AsRect2();
+            return new Vector2I(Mathf.Clamp((int)button.Position.X, 0, Math.Max(0, space.X)), Mathf.Clamp((int)button.End.Y + 10, 0, Math.Max(0, space.Y)));
         }
         if (dialog.HasMeta(WindowTopRightMeta))
             return new Vector2I(Math.Max(0, space.X - 24), Mathf.Clamp(space.Y, 0, 24));
@@ -495,6 +511,17 @@ public partial class ProfilesScreen
     private CanvasLayer? _hintLayer;
     private bool _backdropShown;
 
+    /// <summary>On a window: the part of the interface left sharp behind it, and its corners.</summary>
+    private const string WindowKeepMeta = "window_keep", WindowKeepRadiusMeta = "window_keep_radius";
+
+    private static void KeepSelection(Window dialog, InterfaceContext context)
+    {
+        if (context.SelectionRect?.Invoke() is not { } kept)
+            return;
+        dialog.SetMeta(WindowKeepMeta, kept.Rect);
+        dialog.SetMeta(WindowKeepRadiusMeta, kept.Radius);
+    }
+
     /// <summary>
     /// Windows that preview their changes on the interface keep it visible: only a light dimming, no blur, while they
     /// are the active window. The «Editar interfaz» panels and their colour window are marked live by themselves.
@@ -531,6 +558,13 @@ public partial class ProfilesScreen
         bool shown = BackdropWanted(active);
         double seconds = UniversalMotion.Scaled(shown ? menu ? UniversalMotion.MenuOpen : UniversalMotion.WindowOpen
             : UniversalMotion.WindowClose, _display.ReduceMotion);
+        // The game whose options are open stays sharp, also under the windows opened from them.
+        if (shown)
+        {
+            var kept = _windowLayer.Windows.LastOrDefault(window => window.Visible && window.HasMeta(WindowKeepMeta));
+            _backdrop.KeepSharp(kept is null || active != kept ? null : kept.GetMeta(WindowKeepMeta).AsRect2(),
+                kept?.GetMeta(WindowKeepRadiusMeta).AsSingle() ?? 0);
+        }
         if (shown != _backdropShown)
         {
             _backdropShown = shown;

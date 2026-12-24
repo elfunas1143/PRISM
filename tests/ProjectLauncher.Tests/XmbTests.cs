@@ -171,7 +171,9 @@ public sealed class XmbTests : IDisposable
         long favorites = database.UserCollections.Create(profile, "Favoritos", null);
         database.UserCollections.Add(profile, favorites, games["Gamma"]);
         database.UserCollections.Add(profile, favorites, games["Alpha"]);
-        database.UserCollections.Create(profile, "Windows y más", new GameFilter { Platforms = ["Windows"] });
+        database.UserCollections.Create(profile, "Windows y más", new GameFilter { Platforms = ["Windows"], Sources = [GameSource.Windows] });
+        // The platform already has its own category: a collection that is only that would repeat it.
+        database.UserCollections.Create(profile, "Solo Windows", new GameFilter { Platforms = ["Windows"] });
         var rows = database.Shelves.Rows(profile);
         database.Shelves.MoveRow(profile, rows, 3, 0);
         database.Shelves.MoveGame(profile, database.Shelves.Rows(profile), ShelfStore.PlatformKey("PlayStation"), 0, 2);

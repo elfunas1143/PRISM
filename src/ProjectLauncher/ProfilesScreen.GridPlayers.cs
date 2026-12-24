@@ -11,12 +11,26 @@ public partial class ProfilesScreen
     private sealed partial class GridShoulders : Control
     {
         public Action<int>? Song { get; set; }
+        /// <summary>With tabs, LB, RB, Q and E go along them and the song keeps only Page Up and Page Down.</summary>
+        public Action<int>? Tab { get; set; }
         public Action<int>? Volume { get; set; }
 
         public override void _Input(InputEvent input)
         {
             if (!IsVisibleInTree() || !input.IsPressed() || input.IsEcho())
                 return;
+            int tab = Tab is null ? 0 : input switch
+            {
+                InputEventJoypadButton { ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Keycode: Key.Q } => -1,
+                InputEventJoypadButton { ButtonIndex: JoyButton.RightShoulder } or InputEventKey { Keycode: Key.E } => 1,
+                _ => 0
+            };
+            if (tab != 0)
+            {
+                Tab!(tab);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
             int song = input switch
             {
                 InputEventJoypadButton { ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Keycode: Key.Pageup } => -1,

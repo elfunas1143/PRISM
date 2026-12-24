@@ -62,6 +62,8 @@ public sealed record ArtworkCandidate(string Provider, string Title, Uri Thumbna
     public int Match { get; init; }
     /// <summary>Album art: a front cover offered on the back cover tab, for the user to pick by hand; never automatic.</summary>
     public bool OfferedFront { get; init; }
+    /// <summary>A manual's languages as two-letter codes, or empty when nothing says them.</summary>
+    public IReadOnlyList<string> Languages { get; init; } = [];
 
     /// <summary>Width over height, from the size or the shape the provider gave, or 0 when unknown.</summary>
     public float Aspect => Width > 0 && Height > 0 ? Width / (float)Height : Shape;

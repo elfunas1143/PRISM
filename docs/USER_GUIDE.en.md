@@ -51,7 +51,7 @@ Each profile has its own settings, play time, favourites and music. Switching pr
 | Universal menu | Menu (Start); also the Xbox / PS / Home button | Tab |
 | Settings (alternative) | Paddle 1 | F1 |
 | Universal menu at Switch interface (alternative) | Paddle 2 | F2 |
-| Music quick menu (in the Grid, its music panel) | R3 | F5 |
+| Music panel | R3 | F5 |
 | Go to the main button where several things are marked (Add, Import…) | Menu (Start) | Ctrl+Enter |
 
 - **Hints:** the bottom-right corner of each interface shows the available controls, with the symbols of your controller (Xbox, PlayStation, Nintendo or generic) and your assignments. You can click them.
@@ -99,7 +99,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - **Random game:** press Confirm on the widget and it flicks through your games' artwork until it stops on one at random, with confetti. Confirm again to play it. Move to another tile and come back to pick again.
   - An application shortcut shows its original icon filling the tile, with a badge at the top right that sets it apart from games.
   - In **Time played**, preview a style and choose a size of 1 × 1, 2 × 1 or 2 × 2. Show the whole library or search for one game, including games that are not installed. Each widget remembers its period and time format. Press Confirm on the placed widget to open Statistics.
-- **Trailers:** from Game options › Trailers. With the presentation on top they play inside it; on the full grid, in a window.
+- **Videos:** the Videos button, or Game options › Trailers, opens those of the game and of your library.
+- **Collections:** the collections button offers All, Recent, Favourites, Pending and your own. LB / RB (Q / E) go from one to the next.
 - **Indicators:** favourite, progress and "not installed" (a dimmed icon with a download arrow).
 
 ### Shelf
@@ -142,7 +143,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - up and down browse its items.
 - **Presentation:** after a few seconds on a game, its 3D presentation appears, with its music if it has any.
 - **Options (Triangle / Y; O on the keyboard):** opens a band on the right that starts on **Play**. **Game options…** and **Game settings…** open in the same band, and values unfold under their line. Back returns to the previous level and, from the first one, closes the band.
-- **The game's trailer:** RB (E) shows it in the background without sound; press it again to remove it. X (I) inspects the case in 3D.
+- **Inspect:** X (I) shows the case in 3D.
 - **Edit interface** (universal menu or the last entry of the options menu): a translucent band on the right, as the PS3 menu, with the waves in view. Switch categories with **Q** and **E** or **LB** and **RB** and use ◀ ▶ for values. Every change shows at once; **Save** keeps it and **Discard** undoes it.
   - **Theme:** "Colour of the month" (default, as on PS3), "Classic blue", "Dark" or "Custom", with the wave and background colours.
   - **Background:** brightness and your own image.
@@ -164,7 +165,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 
 - **Details:** the game's box on the left and five tabs: **General** (description, your data and sessions), **Data** (with lookup in Wikidata or in your own library), **Resources** (thumbnails, including what is missing), **Emulator** (pick a profile or set one up) and **Videos, music and manual**.
 - **3D inspection:**
-  - rotate the box with the D-pad or the right stick (the left stick does not turn it: down goes to the buttons and up comes back to the box); with the mouse, drag it and let go so it keeps turning a little;
+  - rotate the box with the sticks (the left one by steps, the right one freely) and go along the views and buttons with the D-pad; with the mouse, drag it and let go so it keeps turning a little;
   - zoom with the triggers or the wheel (the wheel zooms towards the cursor); a double click goes back to the first view;
   - Inspect (X / V) goes through the views: front, back, spine and inside (on a record, the record); the button says which one you are on;
   - the shoulders (LB / RB; Q / E on the keyboard) go to the previous or next game or album without closing the inspection;
@@ -200,6 +201,8 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
 - **Opening it:** the universal menu (**Music**) or, outside the interfaces, the quick menu (R3 / F5) opens the **Music** library. At the top are the sections All, Albums, Soundtracks and Playlists, the search, the order and the filters.
 - **Albums:** the selected one fills the top, with the record out of its sleeve and its songs; every cover is below. Confirm opens it with a large cover and its songs; B / Esc returns to the covers.
 - **Playing:** the bar at the bottom shows the song, the controls, the progress and the volume. The full-screen button opens the large player, in the colours of the cover. The music keeps playing when you go back to the games, and each new song is announced for a few seconds at the top right.
+- **Options of a song:** Y / O (or right click) on it: add to the queue or to a playlist, favourite, edit or download.
+- **Remove a text from the titles:** in the album's "More…", type for instance "OST" and it goes from every title that has it. You see the result before applying it.
 - **Playlists:** «Favourite songs» and «Downloaded» are created and kept up to date by themselves. Your playlists can have an image of their own; otherwise a mosaic of their covers is made.
 - **Offline:** ✓ means a song is on your computer and the cloud that it plays online. **Remove download** deletes the downloaded file, and the song plays online again.
 - **Importing:**
@@ -245,8 +248,7 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
     9. User and settings: opens **Settings** full screen (see below).
     10. Show desktop.
     11. Exit and power (always confirmed).
-- **Music quick menu:** on the controller, R3 (F5 on the keyboard) opens it over the Shelf and the XMB, with the song, its progress and the controls. B / Esc returns to the selected game.
-- **Grid music panel:** in the Grid, R3 / F5 opens a panel on the right, in the colours of your theme. **Now playing** shows the song, the controls, the volume and what comes next; **Queue**, the following songs; **Your music**, your playlists and recent albums. LB and RB change the song, LT and RT the volume, and Y / O opens the full **Music library**. B / Esc, or R3 / F5 again, closes it and the music goes on.
+- **Music panel:** R3 (F5 on the keyboard) opens it on the right in the three interfaces, with the look of each one. **Now playing** shows the song, the controls, the volume and what comes next; **Queue**, the following songs; **Your music**, your playlists and recent albums. LB / RB (Q / E) change tab, LT / RT the volume and Y / O opens the music library. B / Esc returns to the selected game.
 - **Settings** (User and settings, or F1):
   - **Layout:** a full screen with the categories on the left and, on the right, the options of the chosen one, each with its current value and a description.
   - **Categories:** Users and profiles (including the language), Interfaces (startup interface, enabled interfaces and the interface's options), Display and accessibility, Sound, music and video, Controls, Emulators, Library and metadata, Artwork, Storage and downloads, Windows and power, and System (backup, run setup again, about).

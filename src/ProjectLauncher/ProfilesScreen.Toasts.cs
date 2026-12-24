@@ -17,10 +17,17 @@ public partial class ProfilesScreen
     {
         if (!_notifications.Post(new LauncherNotification(name, icon, title, text), DateTimeOffset.Now))
             return null;
+        // A window is drawn over everything in the screen: with one open, its cards are its own.
+        Node over = _windowLayer.Active is { Visible: true } window ? window : this;
+        if (_toastLayer is not null && IsInstanceValid(_toastLayer) && _toastLayer.GetParent() != over)
+        {
+            _toastLayer.QueueFree();
+            _toastLayer = null;
+        }
         if (_toastLayer is null || !IsInstanceValid(_toastLayer))
         {
             _toastLayer = new CanvasLayer { Name = "ToastLayer", Layer = 90 };
-            AddChild(_toastLayer);
+            over.AddChild(_toastLayer);
         }
         foreach (var old in _toastLayer.GetChildren().OfType<Control>().Where(child => child.Name == name))
         {

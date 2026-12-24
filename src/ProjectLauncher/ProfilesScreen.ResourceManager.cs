@@ -386,6 +386,9 @@ public partial class ProfilesScreen
         ManagerTabState GameState(ResourceTab tab)
         {
             storedNow ??= _database.Resources.List(game.Id);
+            // A song that plays from YouTube is the game's music as much as a file.
+            if (tab.Kind == ResourceKind.Music && _database.Themes.Get(game.Id) is not null)
+                return ManagerTabState.Present;
             bool Has(int slot) => storedNow.Any(item => item.Kind == tab.Kind && item.Slot == slot && item.Present);
             return Has(tab.Slot) || tab.Kind == ResourceKind.Disc && tab.Slot > 0 && Has(0) ? ManagerTabState.Present : ManagerTabState.Missing;
         }
@@ -578,6 +581,8 @@ public partial class ProfilesScreen
                 return;
             if (input is InputEventJoypadMotion { Axis: JoyAxis.TriggerLeft or JoyAxis.TriggerRight } trigger)
             {
+                if (SpentTrigger(trigger))
+                    return;
                 bool left = trigger.Axis == JoyAxis.TriggerLeft;
                 bool held = left ? leftTrigger : rightTrigger;
                 if (trigger.AxisValue > 0.6f && !held)
@@ -645,7 +650,8 @@ public partial class ProfilesScreen
 
         ManagerTarget GameTarget(ResourceTab tab)
         {
-            bool HasOwn() => _database.Resources.List(game.Id).Any(item => item.Kind == tab.Kind && item.Slot == tab.Slot);
+            bool HasFile() => _database.Resources.List(game.Id).Any(item => item.Kind == tab.Kind && item.Slot == tab.Slot);
+            bool HasOwn() => HasFile() || tab.Kind == ResourceKind.Music && _database.Themes.Get(game.Id) is not null;
             string? note = tab.Kind == ResourceKind.Disc && tab.Slot > 0 && !HasOwn()
                 ? T("Sin etiqueta propia: usa la del disco 1.", "No label of its own: it uses disc 1's.") : null;
             // A full cover kept from before and the parts exclude each other: a front, spine or back removes it.
@@ -678,8 +684,15 @@ public partial class ProfilesScreen
                     foreach (var rival in Displaced())
                         _database.Resources.Remove(game.Id, rival, 0);
                 },
-                () => _database.Resources.Remove(game.Id, tab.Kind, tab.Slot),
-                () => _database.Resources.Origin(game.Id, tab.Kind, tab.Slot), note,
+                () =>
+                {
+                    if (HasFile())
+                        _database.Resources.Remove(game.Id, tab.Kind, tab.Slot);
+                    if (tab.Kind == ResourceKind.Music)
+                        _database.Themes.Clear(game.Id);
+                },
+                () => tab.Kind == ResourceKind.Music && _database.Themes.Get(game.Id) is { } theme ? new ResourceOrigin("YouTube", "", theme.Title)
+                    : _database.Resources.Origin(game.Id, tab.Kind, tab.Slot), note,
                 tab.Kind is ResourceKind.FrontCover or ResourceKind.BackCover or ResourceKind.Spine or ResourceKind.FullCover)
             {
                 Displaced = rivals.Length == 0 ? null : (Func<IReadOnlyList<ResourceKind>>)Displaced,
@@ -1554,7 +1567,20 @@ public partial class ProfilesScreen
                 // Cards only added after the others: the focus and the scroll stay where the user left them.
                 if (!extend)
                     (restoreFocus ?? (focusResults || focusedImage is not null ? first ?? search : null))?.GrabFocus();
+                LinkPage();
             }
+
+            // The page by its lines: the actions, the search, the providers and the versions. Up from the first line stays in
+            // the page (instrucción del usuario, 2026-12-24); left goes to the part in the panel.
+            void LinkPage() => Callable.From(() =>
+            {
+                if (!IsInstanceValid(results) || !results.IsInsideTree())
+                    return;
+                LinkLines(current >= 0 && current < tabButtons.Count ? tabButtons[current] : null, actions.GetChildren().OfType<Control>(), filters.GetChildren().OfType<Control>(),
+                    providerChips.GetChildren().OfType<Control>(), results.GetChildren().OfType<Control>());
+            }).CallDeferred();
+            providerChips.SortChildren += LinkPage;
+            results.SortChildren += LinkPage;
 
             string RegionText(ArtworkCandidate item) => item.Provider == "launchbox" ? RegionName(item.Region) : albumArt ? CountryName(item.Region) : "";
             string Picked(PrismChoice chip) => chip.Visible && chip.Selected > 0 ? chip.GetItemText(chip.Selected) : "";
@@ -1755,7 +1781,8 @@ public partial class ProfilesScreen
                 autoAlbum.Pressed += () => RunAutomatic(automaticAlbum, album: true);
 
             // The first of its row: left goes back to the panel, as from the versions.
-            fromFile.FocusEntered += () => fromFile.FocusNeighborLeft = current >= 0 && current < tabButtons.Count ? fromFile.GetPathTo(tabButtons[current]) : new NodePath(".");
+            if (!versions)
+                fromFile.FocusEntered += () => fromFile.FocusNeighborLeft = current >= 0 && current < tabButtons.Count ? fromFile.GetPathTo(tabButtons[current]) : new NodePath(".");
             fromFile.Pressed += () =>
             {
                 if (_resourceFileOverride is { } pick)
@@ -1813,7 +1840,30 @@ public partial class ProfilesScreen
             };
 
             if (music && album is null)
-                BuildThemeMusicPanel(dialog, right, note, game, store => Apply(store));
+                BuildThemeMusicPanel(dialog, right, note, game, store => Apply(() =>
+                {
+                    store();
+                    ShowToast("ResourceMusicToast", null, T("Canción aplicada correctamente", "Song applied"), T($"Sonará al situarte sobre «{game.Title}».",
+                        $"It will play when you are on \"{game.Title}\"."), "check");
+                }), () =>
+                {
+                    changed = true;
+                    RefreshCurrent();
+                    RefreshTabIcon();
+                });
+            if (music && album is null && right.GetNodeOrNull<Control>("ThemeMusicPanel") is { } musicPanel)
+            {
+                // The panel by its lines too, as its buttons come and go.
+                void LinkMusic(Control _)
+                {
+                    if (IsInstanceValid(musicPanel) && musicPanel.IsInsideTree())
+                        LinkLines(current >= 0 && current < tabButtons.Count ? tabButtons[current] : null, actions.GetChildren().OfType<Control>(),
+                            musicPanel.FindChildren("*", "Control", true, false).OfType<Control>());
+                }
+                Viewport.GuiFocusChangedEventHandler link = LinkMusic;
+                dialog.GuiFocusChanged += link;
+                musicPanel.TreeExiting += () => dialog.GuiFocusChanged -= link;
+            }
             if (recordSearch)
             {
                 note.Text = "";
@@ -2409,7 +2459,17 @@ public partial class ProfilesScreen
         }
         var texts = ui.Column();
         body.AddChild(texts);
-        texts.AddChild(ui.Label(CandidateLabel(candidate), 17, 700, line: 24, cut: true));
+        // A manual: its whole name in two lines and the language it is in (instrucción del usuario, 2026-12-24).
+        var heading = ui.Label(candidate.Document ? candidate.Title : CandidateLabel(candidate), 17, 700, line: 24, wrap: candidate.Document, cut: !candidate.Document);
+        texts.AddChild(heading);
+        if (candidate.Document)
+        {
+            heading.MaxLinesVisible = 2;
+            heading.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            heading.CustomMinimumSize = ui.V(0, 48);
+            texts.AddChild(ui.Label(candidate.Languages.Count == 0 ? T("Idioma sin indicar", "Language not stated")
+                : string.Join(", ", candidate.Languages.Take(4).Select(LanguageWord)) + (candidate.Languages.Count > 4 ? "…" : ""), 16, 700, ui.Soft, 23, cut: true, name: "ResourceResultLanguage"));
+        }
         // Album art: the album and artist as the provider names them, and its edition.
         string album = string.Join(" — ", new[] { candidate.Album, candidate.Artist, candidate.Edition }.Where(part => part.Length > 0));
         if (album.Length > 0)
@@ -2427,6 +2487,13 @@ public partial class ProfilesScreen
         SetQuality(quality, candidate, default);
         return (button, frame.Picture, quality);
     }
+
+    private string LanguageWord(string code) => code switch
+    {
+        "es" => T("Español", "Spanish"), "en" => T("Inglés", "English"), "fr" => T("Francés", "French"), "de" => T("Alemán", "German"), "it" => T("Italiano", "Italian"),
+        "pt" => T("Portugués", "Portuguese"), "ja" => T("Japonés", "Japanese"), "nl" => T("Neerlandés", "Dutch"), "ru" => T("Ruso", "Russian"), "pl" => T("Polaco", "Polish"),
+        "sv" => T("Sueco", "Swedish"), "ko" => T("Coreano", "Korean"), "zh" => T("Chino", "Chinese"), _ => code.ToUpperInvariant()
+    };
 
     /// <summary>The real size of a version, once known (instrucción del usuario, 2026-12-18: «Baja resolución» on almost every card said nothing).</summary>
     private void SetQuality(Control holder, ArtworkCandidate candidate, Vector2I measured)

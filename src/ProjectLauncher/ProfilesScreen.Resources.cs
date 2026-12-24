@@ -8,6 +8,8 @@ public partial class ProfilesScreen
     // digital booklet prints the front cover, and the front and back tabs cut their side out of the full covers found.
     // Stored ones are still counted, shown and, for a full cover, split.
     private static readonly ResourceKind[] ResourceKinds = [.. Enum.GetValues<ResourceKind>().Where(kind => kind is not (ResourceKind.Booklet or ResourceKind.FullCover or ResourceKind.Interior))];
+    /// <summary>The kinds the launcher looks for by itself: it no longer downloads screenshots.</summary>
+    private static readonly ResourceKind[] WizardKinds = [.. ResourceKinds.Where(kind => kind != ResourceKind.Screenshot)];
 
     /// <summary>The resources of a game: the tab «Recursos» of its details since 2026-12-24 (before, a page of its own).</summary>
     private void ShowResources(LauncherProfile active, GameEntry game, Action returnToLibrary, ResourceKind? select = null) =>
@@ -58,7 +60,7 @@ public partial class ProfilesScreen
         content.AddChild(new Label { Text = T("Tipos para las interfaces elegidas", "Types for selected interfaces") });
         var grid = new GridContainer { Columns = 2 };
         content.AddChild(grid);
-        CheckBox[] types = ResourceKinds.Select(kind => new CheckBox
+        CheckBox[] types = WizardKinds.Select(kind => new CheckBox
         {
             Text = ResourceName(kind),
             ButtonPressed = initial.Includes(kind),
@@ -86,11 +88,12 @@ public partial class ProfilesScreen
 
         ResourcePreferences Read()
         {
-            int mask = 0;
-            for (int index = 0; index < ResourceKinds.Length; index++)
+            // What is not listed stays as it was.
+            int mask = initial.Kinds & ~WizardKinds.Sum(ResourcePreferences.Bit);
+            for (int index = 0; index < WizardKinds.Length; index++)
             {
                 if (types[index].ButtonPressed)
-                    mask |= ResourcePreferences.Bit(ResourceKinds[index]);
+                    mask |= ResourcePreferences.Bit(WizardKinds[index]);
             }
             return new ResourcePreferences(mask, (ResourceDownloadMode)mode.Selected);
         }

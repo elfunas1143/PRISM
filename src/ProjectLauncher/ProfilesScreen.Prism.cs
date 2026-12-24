@@ -184,12 +184,12 @@ public partial class ProfilesScreen
         ? $"{LauncherInput.ButtonName(JoyButton.LeftShoulder, CurrentSymbols())}|{LauncherInput.ButtonName(JoyButton.RightShoulder, CurrentSymbols())}" : $"{first}|{second}";
 
     /// <summary>−1, 1 or 0: whether an input goes to the previous or the next group of a violet screen.</summary>
-    private static int PairStep(InputEvent input, bool letters = true) => input switch
+    private static int PairStep(InputEvent input, bool letters = true, bool held = false) => input switch
     {
         InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder } or InputEventKey { Pressed: true, Keycode: Key.Pageup } => -1,
         InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.RightShoulder } or InputEventKey { Pressed: true, Keycode: Key.Pagedown } => 1,
-        InputEventKey { Pressed: true, Echo: false, Keycode: Key.Q } when letters => -1,
-        InputEventKey { Pressed: true, Echo: false, Keycode: Key.E } when letters => 1,
+        InputEventKey { Pressed: true, Keycode: Key.Q } key when letters && (held || !key.Echo) => -1,
+        InputEventKey { Pressed: true, Keycode: Key.E } key when letters && (held || !key.Echo) => 1,
         _ => 0
     };
 
@@ -224,6 +224,38 @@ public partial class ProfilesScreen
             else
                 (controls[index].FocusNeighborLeft, controls[index].FocusNeighborRight) = (previous, next);
         }
+    }
+
+    /// <summary>
+    /// The directions by the lines the controls are drawn in, block after block: left and right along a line, up and down to
+    /// the nearest of the next one; past the left end, <paramref name="aside"/>. Nothing leads out of the last lines.
+    /// </summary>
+    private static void LinkLines(Control? aside, params IEnumerable<Control>[] blocks)
+    {
+        var lines = new List<Control[]>();
+        foreach (var block in blocks)
+        {
+            var shown = block.Where(control => IsInstanceValid(control) && control.IsVisibleInTree() && control.FocusMode == FocusModeEnum.All
+                && control is not BaseButton { Disabled: true }).OrderBy(control => control.GlobalPosition.Y).ToList();
+            while (shown.Count > 0)
+            {
+                float limit = shown[0].GlobalPosition.Y + shown[0].Size.Y * 0.5f;
+                var line = shown.TakeWhile(control => control.GlobalPosition.Y < limit).ToList();
+                shown.RemoveRange(0, line.Count);
+                lines.Add([.. line.OrderBy(control => control.GlobalPosition.X)]);
+            }
+        }
+        static float Middle(Control control) => control.GlobalPosition.X + control.Size.X / 2;
+        static Control Nearest(Control[] line, Control to) => line.MinBy(control => Math.Abs(Middle(control) - Middle(to)))!;
+        for (int at = 0; at < lines.Count; at++)
+            for (int index = 0; index < lines[at].Length; index++)
+            {
+                var control = lines[at][index];
+                control.FocusNeighborLeft = control.GetPathTo(index > 0 ? lines[at][index - 1] : aside ?? control);
+                control.FocusNeighborRight = control.GetPathTo(lines[at][Math.Min(lines[at].Length - 1, index + 1)]);
+                control.FocusNeighborTop = control.GetPathTo(at > 0 ? Nearest(lines[at - 1], control) : control);
+                control.FocusNeighborBottom = control.GetPathTo(at < lines.Count - 1 ? Nearest(lines[at + 1], control) : control);
+            }
     }
 
     /// <summary>The keys as small outlined boxes and their word, as on the canvas. A bar in the key separates two keys.</summary>

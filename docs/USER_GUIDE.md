@@ -51,7 +51,7 @@ Cada perfil tiene su configuración, su tiempo de juego, sus favoritos y su mús
 | Menú universal | Menú (Start); también el botón Xbox / PS / Home | Tab |
 | Ajustes (alternativo) | Paleta 1 | F1 |
 | Menú universal en Cambiar de interfaz (alternativo) | Paleta 2 | F2 |
-| Menú rápido de música (en la Cuadrícula, su panel de música) | R3 | F5 |
+| Panel de música | R3 | F5 |
 | Ir al botón principal, donde se marcan varias cosas (Añadir, Importar…) | Menú (Start) | Ctrl+Enter |
 
 - **Indicaciones:** en la esquina inferior derecha de cada interfaz se muestran los controles disponibles, con los símbolos de tu mando (Xbox, PlayStation, Nintendo o genérico) y tus asignaciones. Puedes pulsarlas con el ratón.
@@ -99,7 +99,8 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Juego aleatorio:** pulsa Confirmar sobre el widget para que pase rápidamente por los fondos de tus juegos y se detenga en uno al azar, con confeti. Confirma otra vez para jugarlo. Si te mueves a otra casilla y vuelves, Confirmar elige de nuevo.
   - El acceso a una aplicación muestra su icono original ocupando la casilla, con una marca arriba a la derecha que lo distingue de los juegos.
   - En **Tiempo jugado**, elige un estilo con vista previa y un tamaño de 1 × 1, 2 × 1 o 2 × 2. Puedes ver la biblioteca completa o elegir un juego por nombre aunque no esté instalado. El periodo y el formato se guardan para cada widget. Pulsa Confirmar sobre el widget colocado para abrir Estadísticas.
-- **Tráileres:** desde Opciones del juego › Tráilers. Con la presentación arriba se reproducen dentro de ella; con la cuadrícula completa, en una ventana.
+- **Vídeos:** el botón Vídeos, o Opciones del juego › Tráilers, abre los del juego y los de tu biblioteca.
+- **Colecciones:** en el botón de colecciones eliges Todos, Recientes, Favoritos, Pendientes o una de las tuyas. LB / RB (Q / E) pasan de una a otra.
 - **Indicadores:** favorito, progreso y «no instalado» (icono atenuado con una flecha de descarga).
 
 ### Librero
@@ -123,7 +124,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - **Televisor:** modelo, relación de aspecto, mueble y efectos; el panel pasa a la derecha para que se vea el televisor;
   - **Decorar:** decorar la base, añadir stickers y widgets a la base del librero, o quitarlos. El editor de decoraciones se abre a la izquierda y muestra la decoración en la base mientras la cambias: una imagen o un GIF de un archivo, o el logotipo, la carátula o el icono de un juego; el lugar (base del librero o pared), el acabado (sticker troquelado, lámina enmarcada o sin borde) y el tamaño (pequeño, mediano o grande). Los pósteres de la pared solo pueden ir donde se ven enteros desde el televisor, el librero, los vinilos o la tornamesa con el zoom más lejano, sin quedar detrás de los muebles. Los relojes tienen modelo: despertador, reloj de cartas, pantalla (con cualquier estilo digital de la Cuadrícula) o reloj de mesa (con cualquier esfera analógica), que van encima del librero, o reloj de pared, que va en la pared. También eliges el formato de hora, los segundos y la fecha. «Último juego» puede ser una placa de latón en la base o un expositor encima del librero con la caja real del último juego (o de los tres últimos). «Tiempo jugado» puede ser una placa de latón, un contador mecánico, un marcador LED, una pantalla con cualquier estilo de la Cuadrícula o un periódico enmarcado en la pared, con el periodo, el formato y uno o todos los juegos. Desde el estante superior, pulsa arriba para ir a lo que hay encima del librero: Confirmar juega el último juego o abre las estadísticas, e Inspeccionar abre la caja. Ninguna decoración se sale de su sitio: si no cabe, se coloca en el hueco más cercano o se hace más pequeña. Al soltarla, la decoración se pega a la base. Los GIF solo se animan mientras se ven.
 - **Placas:** cada estante de plataforma muestra su logotipo original, incluido con el programa. Las colecciones muestran solo su nombre.
-- **Mueble de vinilos y tornamesa:** al final de los estantes está el mueble de vinilos, con las bandas sonoras arriba y los álbumes abajo.
+- **Mueble de vinilos y tornamesa:** al final de los estantes está el mueble de vinilos, con las bandas sonoras arriba y los álbumes abajo. Se llega con LB / RB (Q / E), que pasan por el televisor, los juegos y los vinilos.
   - El vinilo elegido sale de su compartimento y flota delante del mueble.
   - **Confirmar** lo reproduce: la vista sube a la tornamesa, el disco se coloca en el plato y la canción se oye cuando baja la aguja. Al lado aparece la lista de canciones. Abajo vuelve al mueble. Confirmar sobre el álbum que ya suena no lo empieza de nuevo: solo sube a la tornamesa.
   - Bajo la tarjeta del álbum están la línea de tiempo, **Aleatorio**, Anterior, Reproducir/Pausar, Siguiente, **Repetir el álbum**, **Repetir la canción** y el volumen. Con teclado o mando, **derecha** desde las canciones va a esos controles: izquierda y derecha los recorren, Confirmar pulsa, arriba y abajo cambian el volumen y Atrás vuelve a las canciones.
@@ -142,7 +143,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
   - arriba y abajo recorren sus elementos.
 - **Presentación:** tras unos segundos en un juego aparece su presentación 3D, con su música si la tiene.
 - **Opciones (Triángulo / Y; O en el teclado):** abre una banda a la derecha que empieza por **Jugar**. **Opciones del juego…** y **Ajustes del videojuego…** se abren en la misma banda, y los valores se despliegan bajo su línea. Atrás vuelve al nivel anterior y, desde el primero, cierra la banda.
-- **Tráiler del juego:** RB (E) lo muestra de fondo, sin sonido; al pulsarlo otra vez se quita. X (I) inspecciona la caja en 3D.
+- **Inspeccionar:** X (I) muestra la caja en 3D.
 - **Editar interfaz** (menú universal o última entrada del menú de opciones): una banda translúcida a la derecha, como el menú de PS3, con las ondas a la vista. Cambia de categoría con **Q** y **E** o con **LB** y **RB** y usa ◀ ▶ para los valores. Cada cambio se ve al momento; **Guardar** lo conserva y **Descartar** lo deshace.
   - **Tema:** «Color del mes» (predeterminado, como en PS3), «Clásico azul», «Oscuro» o «Personalizado», con el color de las ondas y del fondo.
   - **Fondo:** brillo y una imagen propia.
@@ -164,7 +165,7 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 
 - **Ficha:** la caja del juego a la izquierda y cinco pestañas: **General** (descripción, tus datos y partidas), **Datos** (con búsqueda en Wikidata o en tu propia biblioteca), **Recursos** (miniaturas, también de lo que falta), **Emulador** (elegir un perfil o configurar uno) y **Vídeos, música y manual**.
 - **Inspección 3D:**
-  - gira la caja con la cruceta o el stick derecho (la palanca izquierda no la gira: abajo baja a los botones y arriba vuelve a la caja); con el ratón, arrástrala y suéltala para que siga girando un poco;
+  - gira la caja con las palancas (la izquierda, por pasos; la derecha, libremente) y recorre las vistas y los botones con la cruceta; con el ratón, arrástrala y suéltala para que siga girando un poco;
   - acerca con los gatillos o la rueda (la rueda acerca hacia donde está el cursor); doble clic vuelve a la vista inicial;
   - Inspeccionar (X / V) pasa por las vistas: portada, reverso, lomo e interior (en un vinilo, el disco); también se eligen en los botones de vista;
   - los hombros (LB / RB; Q / E en el teclado) pasan al juego o álbum anterior o siguiente sin cerrar la inspección;
@@ -200,6 +201,8 @@ En las tres interfaces, **Confirmar** inicia el juego seleccionado, **Opciones d
 - **Abrir:** el menú universal (**Música**) o, fuera de las interfaces, el menú rápido (R3 / F5) abre la biblioteca **Música**. Arriba están las secciones Todo, Álbumes, Bandas sonoras y Playlists, el buscador, el orden y los filtros.
 - **Álbumes:** el seleccionado ocupa la parte de arriba, con el vinilo fuera de la funda y sus canciones; debajo están todas las portadas. Al confirmar se abre con la portada grande y sus canciones; B / Esc vuelve a las portadas.
 - **Reproducir:** la barra de abajo muestra la canción, los controles, el progreso y el volumen. El botón de pantalla completa abre el reproductor grande, con los colores de la portada. La música sigue sonando al volver a los juegos, y cada canción nueva se anuncia unos segundos arriba a la derecha.
+- **Opciones de una canción:** Y / O (o el botón derecho) sobre ella: añadir a la cola o a una lista, favorita, editar o descargar.
+- **Quitar un texto de los títulos:** en «Más…» del álbum, escribe por ejemplo «OST» y se borra de todos los títulos que lo tengan. Antes de aplicarlo ves cómo quedan.
 - **Playlists:** «Canciones favoritas» y «Descargadas» se crean y se actualizan solas. Tus playlists pueden llevar una imagen propia; si no, se genera un mosaico con sus portadas.
 - **Sin conexión:** ✓ indica que una canción está en tu equipo y la nube que se escucha en línea. **Quitar descarga** borra el archivo descargado y la canción vuelve a escucharse en línea.
 - **Importar:**
@@ -245,8 +248,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
     10. Mostrar escritorio.
     11. Salir y energía (siempre con confirmación).
-- **Menú rápido de música:** con el mando, R3 (con el teclado, F5) lo abre sobre el Librero y la XMB, con la canción, su progreso y los controles. B / Esc vuelve al juego seleccionado.
-- **Panel de música de la Cuadrícula:** en la Cuadrícula, R3 / F5 abre un panel a la derecha, con los colores de tu tema. **Sonando** muestra la canción, los controles, el volumen y lo que viene; **Cola**, las canciones siguientes; **Tu música**, tus listas y álbumes recientes. LB y RB cambian de canción, LT y RT el volumen, e Y / O abre la **Biblioteca de música** completa. B / Esc, o R3 / F5 otra vez, lo cierra y la música sigue.
+- **Panel de música:** R3 (F5 en el teclado) lo abre a la derecha en las tres interfaces, con el aspecto de cada una. **Sonando** muestra la canción, los controles, el volumen y lo que viene; **Cola**, las canciones siguientes; **Tu música**, tus listas y álbumes recientes. LB / RB (Q / E) cambian de pestaña, LT / RT el volumen e Y / O abre la biblioteca de música. B / Esc vuelve al juego seleccionado.
 - **Ajustes** (Usuario y configuración, o F1):
   - **Forma:** una pantalla completa con las categorías a la izquierda y, a la derecha, las opciones de la elegida, cada una con su valor actual y una descripción.
   - **Categorías:** Usuarios y perfiles (incluido el idioma), Interfaces (interfaz de inicio, interfaces activas y opciones de la interfaz), Pantalla y accesibilidad, Sonido, música y vídeo, Controles, Emuladores, Biblioteca y metadatos, Recursos gráficos, Almacenamiento y descargas, Windows y energía, y Sistema (respaldo, repetir asistente, acerca de).

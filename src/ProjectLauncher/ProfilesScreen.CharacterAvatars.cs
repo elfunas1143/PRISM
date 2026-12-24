@@ -242,16 +242,17 @@ public partial class ProfilesScreen
         }
         dialog.WindowInput += input =>
         {
-            int step = categories.Count == 0 ? 0 : PairStep(input, letters: false);
+            int step = categories.Count == 0 ? 0 : PairStep(input, held: true);
             if (step == 0)
                 return;
             dialog.SetInputAsHandled();
             if (category + step >= 0 && category + step < categories.Count)
                 Open(category + step, 0, focus: true);
         };
+        RepeatShoulders(dialog);
         PrismWindowHints(dialog, hintRow, (confirm, leave) =>
         {
-            string[] pair = PairKeys(T("Re Pág", "Pg Up"), T("Av Pág", "Pg Dn")).Split('|');
+            string[] pair = PairKeys("Q", "E").Split('|');
             return [new(confirm, T("Elegir", "Choose"), null), new("←↑↓→", T("Personaje", "Character"), null),
                 new(pair[0], T("Categoría anterior", "Previous category"), () => Open(category - 1, 0, focus: true)),
                 new(pair[1], T("Siguiente", "Next"), () => Open(category + 1, 0, focus: true)), new(leave, T("Volver", "Back"), dialog.Hide)];

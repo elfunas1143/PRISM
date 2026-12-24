@@ -26,6 +26,7 @@ public partial class ProfilesScreen
     private void ShowGrid(LauncherProfile active, int page = -1, long selected = 0, long folder = 0, long selectedFolder = 0, int slot = -1)
     {
         active = FreshProfile(active);
+        PrepareTutorial(active, LauncherInterface.Grid);
         var browser = BeginInterface(active, "GridBrowser", LauncherInterface.Grid);
         var firstFocus = BuildGrid(browser, active, preview: false, page, selected, folder: folder, selectedFolder: selectedFolder, slot: slot);
         var exit = _back;
@@ -55,6 +56,13 @@ public partial class ProfilesScreen
                 SetGridCollection(active.Id, null);
                 _gridSounds?.Play(GridSounds.Cue.Back);
                 ShowGrid(active, selected: surface?.SelectedSlot is int slot ? surface.GameAt(slot) ?? 0 : 0);
+                return;
+            }
+            if (_gridTab != 3)
+            {
+                _gridTab = 3;
+                _gridSounds?.Play(GridSounds.Cue.Back);
+                ShowGrid(active, selected: surface?.SelectedSlot is int shown ? surface.GameAt(shown) ?? 0 : 0);
                 return;
             }
             exit?.Invoke();
@@ -101,10 +109,9 @@ public partial class ProfilesScreen
             : collection is not null ? _database.UserCollections.Games(profile.Id, collection)
             : _database.Collections.List(profile.Id, GameFilter.All);
         bool filtered = collection is not null && openFolder is null;
-        // A: the tabs Recientes, Favoritos and Pendientes show part of the library in their own order; Todos keeps the
-        // free layout (2026-12-20).
-        int tab = !preview && profile is not null && openFolder is null && collection is null && appearance.Distribution == GridDistribution.Presentation
-            && appearance.Shows(GridChrome.Tabs) ? _gridTab : 3;
+        // Recientes, Favoritos and Pendientes show part of the library in their own order; Todos keeps the free layout.
+        // They are chosen with the collections, in the four layouts (2026-12-24).
+        int tab = !preview && profile is not null && openFolder is null && collection is null ? _gridTab : 3;
         if (tab == 0)
         {
             var launches = _database.Collections.LastLaunches(profile!.Id);
@@ -273,7 +280,7 @@ public partial class ProfilesScreen
 
         int libraryCount = matching.Count;
         string scopeName = openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name
-            : collection?.Name ?? (_gridTab < 3 && layout == GridDistribution.Presentation ? T("Todos los juegos", "All games") : T("Todos los juegos", "All games"));
+            : collection?.Name ?? GridTabName(tab);
         var avatar = profile is null ? null : ProfileAvatarTexture(profile.Id, 128);
         string countText = libraryCount == 1 ? T("1 juego", "1 game") : T($"{libraryCount} juegos", $"{libraryCount} games");
         string profileTip = T("Perfil y menú", "Profile and menu"), collectionTip = T("Cambiar de colección", "Change collection");
@@ -446,7 +453,6 @@ public partial class ProfilesScreen
         PanelContainer? whiteStrip = null;
         Label? stripName = null, stripCaption = null, sectionTitle = null;
         TextureRect? stripIcon = null;
-        HBoxContainer? tabsRow = null;
         var statusStrip = new ColorRect { Name = "GridStatusStrip", Color = new Color("232838"), Visible = handheld && !preview, MouseFilter = MouseFilterEnum.Ignore };
         switch (layout)
         {
@@ -659,30 +665,6 @@ public partial class ProfilesScreen
                 editButton.QueueFree();
                 shortcuts.AddRange([profileButton, collectionButton, musicButton, videosButton, searchButton]);
                 shortcutHolder = right;
-                // The tabs: Recientes, Favoritos, Pendientes and Todos; LB and RB change them.
-                if (!preview && openFolder is null && collection is null)
-                {
-                    tabsRow = new HBoxContainer { Name = "GridTabs", MouseFilter = MouseFilterEnum.Ignore };
-                    tabsRow.AddThemeConstantOverride("separation", (int)(22 * chromeUnit));
-                    string[] tabNames = [T("Recientes", "Recent"), T("Favoritos", "Favourites"), T("Pendientes", "Backlog"), T("Todos", "All")];
-                    for (int index = 0; index < tabNames.Length; index++)
-                    {
-                        int at = index;
-                        bool on = index == _gridTab;
-                        var tabButton = new Button { Name = $"GridTab{index}", Text = tabNames[index], FocusMode = FocusModeEnum.None, Flat = true };
-                        var line = new StyleBoxFlat { BgColor = new Color(0, 0, 0, 0), BorderColor = on ? GridPalette.Usual.Accent : new Color(0, 0, 0, 0), BorderWidthBottom = (int)Mathf.Max(2, 3 * chromeUnit),
-                            ContentMarginBottom = 4 * chromeUnit, ContentMarginTop = 2 };
-                        foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed" })
-                            tabButton.AddThemeStyleboxOverride(state, line);
-                        foreach (string colour in new[] { "font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color" })
-                            tabButton.AddThemeColorOverride(colour, on ? ink : inkSoft);
-                        tabButton.AddThemeFontOverride("font", GridFont(on ? 800 : 600));
-                        tabButton.AddThemeFontSizeOverride("font_size", (int)Mathf.Max(13, 20 * chromeUnit));
-                        tabButton.Pressed += () => _gridShoulders?.Invoke(at - _gridTab);
-                        tabsRow.AddChild(tabButton);
-                    }
-                    root.AddChild(tabsRow);
-                }
                 break;
             }
         }
@@ -721,18 +703,20 @@ public partial class ProfilesScreen
         _music.Changed += MusicLook;
         root.TreeExiting += () => _music.Changed -= MusicLook;
 
-        // LB and RB: the tabs in A.
+        // LB and RB (Q and E): all the games, the recent, the favourites, the backlog and each collection, in the four
+        // layouts (2026-12-24). The collection button says which one shows.
         _gridShoulders = null;
         _gridShouldersLabel = "";
-        if (!preview && profile is not null && layout == GridDistribution.Presentation && tabsRow is not null)
+        if (!preview && profile is not null && openFolder is null)
         {
-            _gridShouldersLabel = T("Pestañas", "Tabs");
+            _gridShouldersLabel = T("Colección", "Collection");
             _gridShoulders = step =>
             {
-                int next = Math.Clamp(_gridTab + step, 0, 3);
-                if (next == _gridTab)
-                    return;
-                _gridTab = next;
+                var views = GridViews(profile.Id);
+                var now = CurrentGridView(profile.Id);
+                int at = Math.Max(0, views.FindIndex(view => view.Tab == now.Tab && view.Collection == now.Collection));
+                var next = views[(at + step + views.Count) % views.Count];
+                SetGridView(profile.Id, next.Tab, next.Collection);
                 sounds.Play(GridSounds.Cue.Page);
                 ShowGrid(profile);
             };
@@ -757,7 +741,7 @@ public partial class ProfilesScreen
         {
             // No overrun trimming: it would let the pill shrink to nothing. Long names are shortened instead.
             Name = "GridCollection", MouseFilter = MouseFilterEnum.Ignore,
-            Text = Shorten(openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name : T("Colección: ", "Collection: ") + (collection?.Name ?? ""), 64)
+            Text = Shorten(openFolder is not null ? T("Carpeta: ", "Folder: ") + openFolder.Name : T("Colección: ", "Collection: ") + (collection?.Name ?? (tabbed ? GridTabName(tab) : "")), 64)
         };
         scope.AddThemeFontOverride("font", GridFont(600));
         scope.AddThemeColorOverride("font_color", ink);
@@ -784,7 +768,12 @@ public partial class ProfilesScreen
             Text = openFolder is not null ? T("La carpeta no tiene juegos. Atrás vuelve a la cuadrícula.", "The folder has no games. Back returns to the grid.")
                 : filtered ? T("La colección no tiene juegos. Cámbiala o añade juegos desde el menú universal → Editar interfaz → Carpetas y colecciones.",
                 "The collection has no games. Change it or add games from the universal menu → Edit interface → Folders and collections.")
-                : tabbed ? T("No hay juegos en esta pestaña. LB y RB cambian de pestaña.", "No games in this tab. LB and RB change tabs.")
+                : tabbed ? tab switch
+                {
+                    0 => T("Todavía no has jugado a ningún juego.", "You have not played any game yet."),
+                    1 => T("No tienes juegos favoritos.", "You have no favourite games."),
+                    _ => T("No tienes juegos pendientes.", "Your backlog is empty.")
+                }
                 : T("Importa juegos desde el menú universal → Biblioteca.", "Import games from the universal menu → Library.")
         };
         empty.AddThemeFontOverride("font", font);
@@ -962,22 +951,14 @@ public partial class ProfilesScreen
                 }
                 else
                 {
-                    // A: the picture bleeds behind everything; data at the lower left, the tabs at its foot.
+                    // A: the picture bleeds behind everything; data at the lower left.
                     hero.Position = Vector2.Zero;
                     hero.Size = new Vector2(size.X, height + 40 * unit);
                     hero.Material = null;
                     top = height - 8 * unit;
-                    float tabsHeight = 0;
-                    if (tabsRow is not null)
-                    {
-                        tabsRow.Size = Vector2.Zero;
-                        tabsRow.Size = tabsRow.GetCombinedMinimumSize();
-                        tabsHeight = tabsRow.Size.Y + 6 * unit;
-                        tabsRow.Position = new Vector2(margin, top - tabsHeight + 4 * unit);
-                    }
                     metadataRow.Size = Vector2.Zero;
                     metadataRow.Size = metadataRow.GetCombinedMinimumSize();
-                    metadataRow.Position = new Vector2(margin, top - tabsHeight - metadataRow.Size.Y - 12 * unit);
+                    metadataRow.Position = new Vector2(margin, top - metadataRow.Size.Y - 12 * unit);
                     float width = Mathf.Min(size.X * 0.46f, 980 * unit);
                     float headingHeight = Mathf.Min(Mathf.Clamp(height * 0.36f, 40, 300 * unit), Mathf.Max(1, metadataRow.Position.Y - 28 * unit));
                     details.Size = new Vector2(width, headingHeight);
@@ -1016,7 +997,8 @@ public partial class ProfilesScreen
                 if (panelLayout)
                     top = 20 * unit;
             }
-            if (handheld && chrome && hasItems)
+            // Also with an empty library: they used to stay in the corner, under the status strip (2026-12-24).
+            if (handheld && chrome)
             {
                 shortcutHolder.Size = Vector2.Zero;
                 shortcutHolder.Size = new Vector2(size.X, shortcutHolder.GetCombinedMinimumSize().Y);
@@ -1462,15 +1444,16 @@ public partial class ProfilesScreen
         {
             _inspect = Inspect;
             Func<Control, InterfaceActionSet> gridActions = opener => GridActions(opener);
-            // The trailer plays inside the presentation when it is shown, otherwise in a window (2026-12-15).
+            // The trailers of a game open in the Grid's videos screen, as from its button (2026-12-24); a game without
+            // any goes to where they are added.
             void GridVideos(Control opener)
             {
                 if (!byId.TryGetValue(SelectedGame(), out var watched))
                     return;
-                bool inside = presentationShown && hero.Visible;
-                ShowVideoPicker(profile!, watched, opener, video => PlayVideo(profile!, video, inside ? VideoSurface.Embedded : VideoSurface.Window, opener,
-                        region: inside ? () => hero.GetGlobalRect() : null),
-                    () => ShowGrid(profile!, -1, watched.Id));
+                if (_database.Videos.List(watched.Id).Count == 0)
+                    ShowGameVideos(profile!, watched, () => ShowGrid(profile!, -1, watched.Id));
+                else
+                    ShowGridCinema(profile!, watched, opener, () => ShowGrid(profile!, -1, watched.Id), LaunchFromGrid);
             }
             void BackToLibrary(Control from, InputEvent input, bool down)
             {
@@ -1496,6 +1479,7 @@ public partial class ProfilesScreen
                         case "GridMusicButton": ShowGridMusicPlayer(profile!, self); break;
                         case "GridVideosButton": ShowGridCinema(profile!, byId.GetValueOrDefault(SelectedGame()), self, () => ShowGrid(profile!, -1, SelectedGame()), LaunchFromGrid); break;
                         case "GridSearchButton": ShowGlobalSearch(profile!, self, LauncherInterface.Grid); break;
+                        case "GridCollectionButton" when layout == GridDistribution.Presentation: ShowGridCollectionList(profile!, self, () => ShowGrid(profile!)); break;
                         case "GridCollectionButton": ShowGridCollection(profile!, self, () => ShowGrid(profile!)); break;
                         case "GridEditButton": EditInterface(self); break;
                         case "GridHomeButton": surface.GrabFocus(); break;
@@ -1577,6 +1561,7 @@ public partial class ProfilesScreen
                     if (byId.TryGetValue(SelectedGame(), out var game))
                         LaunchFromGrid(game);
                 },
+                SelectionRect = surface.SelectedShape,
                 Videos = GridVideos,
                 InterfaceActions = gridActions,
                 EditInterface = EditInterface

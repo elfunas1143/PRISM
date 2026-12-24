@@ -360,6 +360,13 @@ public partial class ProfilesScreen
                 CloseAllWindows();
                 _database.Videos.Add(watched.Id, "Anuncio de televisión", VideoKind.Advertisement, YouTubeLinks.TrackPath("galeria0002"), "", 30_000, cinema(new Color("#7a5ad0")));
                 _database.Videos.Add(watched.Id, "Entrevista con el equipo", VideoKind.Interview, YouTubeLinks.TrackPath("galeria0003"), "", 372_000, null);
+                ShowGridCinema(profile, watched, _gridSurface!, () => { }, _ => { });
+                await shot("cine", 1.2);
+                _back?.Invoke();
+                await wait(0.5);
+                ShowGraphicsQuick(profile, null);
+                await shot("rendimiento", 0.8);
+                CloseAllWindows();
                 ShowVideoPicker(profile, watched, null!, _ => { }, () => { });
                 await shot("ver", 1);
                 press("VideoManage");
@@ -380,7 +387,7 @@ public partial class ProfilesScreen
                 break;
             case "bandas":
                 var played = game("Hollow Knight");
-                ShowGameSoundtracks(profile, played, () => { });
+                ShowGameSoundtracks(profile, played, () => { }, 0);
                 await shot("vacia", 1);
                 MusicAlbumProposal record(string title, string artist, string[] songs) => new("", title, artist, "", "", MusicKind.Game,
                     [.. songs.Select((song, index) => new MusicTrackProposal($"https://www.youtube.com/watch?v=galeria{title.Length % 10}{index:000}", song, artist, 1, index + 1, 72_000 + index * 67_000 % 150_000))], null, null, null, null);
@@ -390,7 +397,7 @@ public partial class ProfilesScreen
                     _database.Music.LinkGame(played.Id, id);
                 for (int index = 1; index <= 6; index++)
                     _database.Music.Import(record($"Álbum de ejemplo {index}", "Artista", themes[..(3 + index)]), MusicKind.Album);
-                ShowGameSoundtracks(profile, played, () => { });
+                ShowGameSoundtracks(profile, played, () => { }, 0);
                 await shot("album", 1);
                 press("SoundtrackLinkExisting");
                 await wait(0.5);
@@ -499,6 +506,65 @@ public partial class ProfilesScreen
                 ShowSoundtrackGamePicker(profile, true, () => { }, _ => { });
                 await shot("juego", 1.5);
                 break;
+            case "musicapanel":
+            {
+                // The music as the user asked on 2026-12-24: the album with its moving bars, the options of a song, the text
+                // taken out of the titles and the panel over the three interfaces.
+                string folder = Directory.CreateDirectory(Path.Combine(_dataDirectory, "Musica")).FullName;
+                foreach (string song in new[] { "uno", "dos", "tres" })
+                    File.WriteAllBytes(Path.Combine(folder, song + ".wav"), [.. "RIFF"u8, .. BitConverter.GetBytes(36 + 960000), .. "WAVEfmt "u8, .. BitConverter.GetBytes(16), 1, 0, 1, 0,
+                        .. BitConverter.GetBytes(16000), .. BitConverter.GetBytes(32000), 2, 0, 16, 0, .. "data"u8, .. BitConverter.GetBytes(960000), .. new byte[960000]]);
+                long album = _database.Music.Import(new MusicAlbumProposal(folder, "Banda sonora de prueba", "Grupo de prueba", "2003", "Electrónica", MusicKind.Game,
+                    [.. new[] { "uno", "dos", "tres" }.Select((song, at) => new MusicTrackProposal(Path.Combine(folder, song + ".wav"), $"Tema {song} (OST)", "", 1, at + 1, 30000)),
+                        .. Enumerable.Range(4, 16).Select(at => new MusicTrackProposal(Path.Combine(folder, "uno.wav"), $"Tema número {at}", "", 1, at, 30000))], null, null, null, null), MusicKind.Game);
+                var scored = _database.Library.ListAll(profile.Id)[1];
+                _database.Music.LinkGame(scored.Id, album);
+                ShowGrid(profile);
+                await wait(1);
+                ShowGameSoundtracks(profile, scored, () => ShowGrid(profile));
+                await wait(0.5);
+                press("MusicPlay");
+                await wait(0.8);
+                var list = (Tree)FindChild("MusicTracks", true, false);
+                list.GrabFocus();
+                await shot("album-sonando", 0.6);
+                _viewOptions?.Invoke(list);
+                await shot("opciones-cancion", 0.5);
+                _back?.Invoke();
+                press("MusicMore");
+                await shot("mas", 0.5);
+                press("MusicEnqueue");
+                await shot("aviso-cola", 0.6);
+                await shot("aviso-cola-se-va", 7);
+                ShowMusicStripText(find("MusicPlay"), _database.Music.Album(album)!, _ => { });
+                await wait(0.4);
+                var typed = (LineEdit)front().FindChild("MusicStripInput", true, false);
+                typed.Text = "ost";
+                typed.EmitSignal(LineEdit.SignalName.TextChanged, "ost");
+                await shot("quitar-texto", 0.6);
+                CloseAllWindows();
+                foreach (var (name, open) in new (string, Action)[] { ("cuadricula", () => ShowGrid(profile)), ("librero", () => ShowShelf(profile)), ("xmb", () => ShowXmb(profile)) })
+                {
+                    open();
+                    await wait(3);
+                    OpenMusicControls(profile);
+                    await shot($"panel-{name}", 1);
+                    ((Button)GetTree().Root.FindChild("GridMusicTab1", true, false)).EmitSignal(BaseButton.SignalName.Pressed);
+                    await shot($"panel-{name}-cola", 0.6);
+                    _gridMusicClose?.Invoke();
+                    if (name == "xmb")
+                    {
+                        ShowToast("ResourceMusicToast", null, "Canción aplicada correctamente", "Prueba", "check");
+                        await shot("xmb", 1);
+                        ShowXmb(profile, XmbMusicKey);
+                        await shot("xmb-sonando", 3);
+                        ShowXmb(profile, XmbMusicKey, XmbNowPlayingItem);
+                        await shot("xmb-sonando-elegida", 3);
+                    }
+                }
+                _music.Stop();
+                break;
+            }
             case "estadisticas":
                 ShowStatistics(profile);
                 await shot("vacia", 1);
@@ -603,6 +669,90 @@ public partial class ProfilesScreen
                     CloseAllWindows();
                 }
                 break;
+            case "arreglos":
+            {
+                // What the user asked on 2026-12-24: the Grid's collections, the sharp game behind its options, the hints,
+                // the side menu of each interface and the framed picture of the Shelf.
+                var entries = _database.Library.ListAll(profile.Id);
+                _database.UserCollections.Create(profile.Id, "Imprescindibles", new GameFilter { FavoritesOnly = true });
+                _database.UserCollections.Create(profile.Id, "Todo lo de PlayStation 2", new GameFilter { Platforms = ["PlayStation 2"] });
+                void Layout(GridDistribution layout, bool dark = false)
+                {
+                    var now = _database.Collections.GetGridPreferences(profile.Id);
+                    _database.Collections.SaveGridPreferences(profile.Id, now with { Appearance = GridAppearance.Default with { Distribution = layout } });
+                }
+                foreach (var layout in Enum.GetValues<GridDistribution>())
+                {
+                    Layout(layout);
+                    ShowGrid(profile, -1, entries[2].Id);
+                    await shot($"cuadricula-{layout}", 2);
+                }
+                Layout(GridDistribution.Presentation);
+                ShowGrid(profile, -1, entries[2].Id);
+                await wait(1.5);
+                press("GridCollectionButton");
+                await shot("cuadricula-lista", 1);
+                CloseAllWindows();
+                ShowGameOptions(FrontInterface()!, entries[2], FrontInterface()!.Surface);
+                await shot("cuadricula-opciones", 1);
+                CloseAllWindows();
+                _gridCustomize!(FrontInterface()!.Surface);
+                await shot("cuadricula-editar", 1);
+                CloseAllWindows();
+                foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
+                {
+                    ShowInterfaceAt(profile, type, entries[2].Id);
+                    await shot($"{type}", 5);
+                    if (type == LauncherInterface.Shelf)
+                    {
+                        ShowGameOptions(FrontInterface()!, entries[2], FrontInterface()!.Surface);
+                        await shot("Shelf-opciones", 1);
+                        CloseAllWindows();
+                    }
+                    ShowUniversalMenu(profile, FrontInterface()!.Surface);
+                    await wait(0.8);
+                    _menu!.Options[Math.Max(0, _menu.Options.Count - 3)].GrabFocus();
+                    await shot($"{type}-menu", 0.8);
+                    CloseUniversalMenu(instant: true);
+                }
+                var hung = game("Hollow Knight");
+                string poster = Path.Combine(_dataDirectory, "cuadro.png");
+                using (var picture = DecodePresentationImage(_database.Resources.ReadPresentationImage(hung.Id, ResourceKind.Background)!)!)
+                    picture.SavePng(poster);
+                _database.Shelves.AddStoredDecoration(profile.Id, GridWidgetKind.Image, _database.GridMedia.Import(poster), 400, 0.7f, ShelfDecorationFinish.Framed, 1.5f,
+                    ShelfDecorationPlace.Wall);
+                ShowInterfaceAt(profile, LauncherInterface.Shelf, entries[2].Id);
+                await shot("Shelf-cuadro", 5);
+                foreach (var (key, name) in new[] { (Key.Q, "tele"), (Key.E, ""), (Key.E, "vinilos") })
+                {
+                    Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = true });
+                    Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = false });
+                    await wait(2.5);
+                    if (name.Length > 0)
+                        await shot($"Shelf-cuadro-{name}", 0.2);
+                }
+                // The empty library: the handheld's buttons in their place, and the bookcase close and lit as always.
+                foreach (var entry in entries)
+                    _library.Remove(entry.Id, false);
+                Layout(GridDistribution.Handheld);
+                ShowGrid(profile);
+                await shot("vacia-portatil", 1.5);
+                ShowInterfaceAt(profile, LauncherInterface.Shelf, 0);
+                await shot("vacia-librero", 5);
+                // A new user with no games: the tutorial with its samples in each interface, and the library after it.
+                long fresh = _database.Profiles.CreateAndActivate("Nuevo", profile.Settings);
+                var newcomer = _store.GetActiveProfile()!;
+                foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
+                {
+                    ShowInterfaceAt(newcomer, type, 0);
+                    await shot($"tutorial-{type}", 5);
+                }
+                EndTutorial(completed: true);
+                await shot("tutorial-despues", 2);
+                if (_library.ListAll(fresh).Count > 0)
+                    throw new InvalidOperationException("The samples of the tutorial stayed in the library.");
+                break;
+            }
             case "manual":
                 var read = game("Hollow Knight");
                 string pages = Path.Combine(_dataDirectory, "manual-galeria.cbz");
@@ -735,6 +885,15 @@ public partial class ProfilesScreen
         press(FindChildrenIn<Button>(_windowLayer.Active!).First(button => button.Text == T("Música", "Music") && button.Name.ToString().StartsWith("ResourceTab")).Name);
         await shot("musica", 1);
         CloseAllWindows();
+        // With a song in use, and the tools of YouTube at hand: everything fits and the list marks it.
+        YouTubeBackendOverride = new SmokeYouTube("", []);
+        _database.Themes.Set(target.Id, "galeria0009", "Down by the River (versión con un título bastante largo para la ventana)", "YouTube", "Banda sonora original");
+        ShowResourceManager(_interface!, profile, target, null);
+        await ToSignal(GetTree().CreateTimer(1), SceneTreeTimer.SignalName.Timeout);
+        press(FindChildrenIn<Button>(_windowLayer.Active!).First(button => button.Text == T("Música", "Music") && button.Name.ToString().StartsWith("ResourceTab")).Name);
+        await shot("musica-en-uso", 1.2);
+        CloseAllWindows();
+        YouTubeBackendOverride = null;
         ShowArtworkRegion(null, new Button());
         await shot("region", 0.8);
         CloseAllWindows();

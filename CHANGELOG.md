@@ -7,7 +7,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 ### Cuadrícula: cuatro distribuciones
 
 - La Cuadrícula tiene ahora cuatro distribuciones para elegir en Personalizar Cuadrícula: A · Escaparate, B · Barra flotante, C · Panel lateral y D · Consola portátil.
-- Escaparate muestra tu perfil y la colección arriba a la izquierda, la música, los vídeos y el buscador junto al reloj, los datos del juego bajo su logotipo y las pestañas Recientes, Favoritos, Pendientes y Todos, que se cambian con LB y RB.
+- Escaparate muestra tu perfil y la colección arriba a la izquierda, la música, los vídeos y el buscador junto al reloj y los datos del juego bajo su logotipo.
 - Barra flotante deja toda la pantalla a los juegos, con una barra abajo para el perfil, la colección, la búsqueda, la música, los vídeos y la edición; el nombre del juego aparece bajo el icono seleccionado.
 - Panel lateral pone un carril oscuro a la izquierda con Inicio, Colecciones, Buscar, Música, Vídeos y Editar, y el juego seleccionado en una tarjeta grande.
 - Consola portátil reúne en una sola pantalla una franja de estado, el arte del juego, una franja blanca con sus datos, botones redondos de colores e iconos con marco gris. El tamaño de los iconos se cambia en Personalizar Cuadrícula.
@@ -15,9 +15,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Mientras suena música, las barras muestran la carátula, el título y unas barras de sonido en movimiento.
 - Con mando, L3 (F6 en el teclado) salta de la biblioteca a los botones de Barra flotante, Panel lateral y Consola portátil, y L3 o B vuelven al mismo juego. En Escaparate se llega con arriba.
 - Pulsar A sobre un juego lo abre directamente en todas las distribuciones. Ya no hay botones de Jugar, Tráiler ni opciones sobre el arte del juego; los tráileres y las opciones se abren desde Opciones (Y, u O en el teclado).
-- Se ha quitado el mini reproductor de las tres interfaces. En el Librero y la XMB, R3 (F5 en el teclado) abre un menú con los controles; en la Cuadrícula, su panel de música.
+- Se ha quitado el mini reproductor de las tres interfaces. R3 (F5 en el teclado) abre el panel de música.
 - En el Librero, la tarjeta del juego ya no tiene los botones Jugar y Vídeos: el juego se abre con A, con Enter o con un clic cuando está seleccionado.
-- Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Tu música, que se abre con R3 (F5 en el teclado). Toma los colores y la letra del tema de la Cuadrícula, muestra el volumen y las próximas canciones, y tiene siempre a mano la biblioteca de música (también con Y). LB y RB cambian de canción y LT y RT, el volumen.
+- Nuevo reproductor de música de la Cuadrícula: un panel a la derecha con Sonando, Cola y Tu música, que se abre con R3 (F5 en el teclado). Toma los colores y la letra del tema de la Cuadrícula, muestra el volumen y las próximas canciones, y tiene siempre a mano la biblioteca de música (también con Y). LT y RT cambian el volumen.
 - En la cola de la Cuadrícula, elegir una canción pone justo esa, también con el modo aleatorio.
 - Nueva pantalla de tráileres: los tráileres del juego a la derecha con el botón Jugar y los de tu biblioteca abajo. Nunca empiezan solos.
 
@@ -69,7 +69,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Música: las carpetas muestran las carátulas de sus discos, los álbumes sacan su vinilo y cada canción dice su duración. Mientras suena algo, la primera entrada es la canción actual.
 - Reproductor de música a pantalla completa con la carátula, la línea de tiempo y los controles. X abre la cola, donde puedes saltar a una canción o quitarla, e Y muestra los ocho visualizadores con una vista previa de cada uno. Tras unos segundos sin tocar nada queda solo el visualizador.
 - Los ocho visualizadores están redibujados y, si eliges el cambio automático, pasan al siguiente en cada canción.
-- Vídeos: el tráiler elegido se ve de fondo sin sonido a los tres segundos, y A lo abre a pantalla completa. Con movimiento reducido no empieza solo. En un juego, RB muestra su tráiler de fondo.
+- Vídeos: el tráiler elegido se ve de fondo sin sonido a los tres segundos, y A lo abre a pantalla completa. Con movimiento reducido no empieza solo.
 - Nuevo reproductor de tráileres de la XMB: línea de tiempo, saltos de diez segundos y un panel con subtítulos, volumen, tamaño, repetir e ir al juego. Al terminar propone el siguiente.
 - Ya no existe la opción «XMB: abrir a pantalla completa» de las preferencias de vídeo: los tráileres de la XMB se abren siempre así.
 
@@ -140,6 +140,31 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 - En «Añadir vídeos», arriba y abajo pasan por todas las filas de tipos, izquierda y derecha vuelven a la opción y al resultado donde estabas, y el botón Añadir ya no recibe la selección mientras está apagado.
 - Donde se marcan varias cosas (vídeos, juegos de Steam y Epic, música, bandas sonoras, metadatos en lote y colecciones), el botón Menú del mando, o Ctrl+Enter, lleva a Añadir, Importar o el botón que corresponda sin pulsarlo. Atrás vuelve a lo que estabas eligiendo.
+
+### Correcciones tras la prueba general
+
+- **Primer uso:** en Avatares de personajes, LB y RB (Q y E) cambian de categoría y avanzan rápido al mantenerlos, igual que la cruceta. Los mismos botones recorren las interfaces y los apartados de Apariencia y contenido.
+- Al cambiar algo desde «Todo listo», un botón te devuelve directamente al final. «Qué se descarga» se recorre bien con mando y ya no ofrece capturas de pantalla.
+- **Tutorial:** si no tienes juegos, aparecen unos de ejemplo que se van al terminar u omitirlo, y ya puedes moverte con el mando entre Omitir y Siguiente.
+- **Descarga anticipada:** si la eliges, PRISM busca solo las imágenes que faltan de tus juegos, también al importarlos. Nunca cambia una imagen que ya tengas.
+- **Ayuda de botones:** las tres interfaces usan el estilo de la XMB, con los colores de tu mando (Xbox, PlayStation o Nintendo) y en blanco con teclado.
+- **Cuadrícula:** Recientes, Favoritos, Pendientes y Todos se eligen ahora en el botón de colecciones, junto a las tuyas. En Escaparate es una lista desplegable; en las otras tres distribuciones, una ventana. LB y RB (Q y E) pasan de una a otra en las cuatro.
+- En la Cuadrícula, los tráileres de un juego se abren en su pantalla de vídeos, Personalizar Cuadrícula empieza en la primera opción y Consola portátil muestra sus botones aunque no tengas juegos.
+- El juego elegido se ve nítido detrás de sus opciones, también en el Librero, y Atrás desde Ajustes del videojuego vuelve a las opciones.
+- **Librero:** entre el televisor, los juegos y los vinilos se pasa solo con LB y RB (Q y E). Sin juegos, la vista se acerca igual y la luz no cambia al moverte.
+- Se quitan los dos cuadros de la pared del Librero. En su lugar, Decorar tiene «Cuadro en la pared», para colgar una imagen o un GIF enmarcado.
+- **XMB:** sin acceso directo al tráiler sobre un juego, con el vinilo de la canción actual bien dibujado y el menú lateral entero en pantalla.
+- Las colecciones que solo filtran por plataforma ya no se repiten en el Librero ni en la XMB. En la Cuadrícula siguen apareciendo.
+- **Inspección:** la cruceta recorre las opciones y las palancas giran la caja en cualquier momento. LB y RB vuelven a cambiar de juego, y la ventana de formato físico se recorre bien.
+- **Ficha:** «Usar esta ficha» y «Descartar todas» están siempre a la vista, y al elegir una sugerencia la selección va directa al botón.
+- **Recursos del juego:** se recorre mejor con mando, cada manual dice su idioma cuando se conoce y su nombre completo, y terminar de escribir con RT ya no cambia de pestaña.
+- En Recursos › Música, las opciones caben en la ventana, un aviso confirma la canción aplicada y la lista de la izquierda la marca como puesta.
+- **Música:** la banda sonora de un juego se abre directamente en su álbum de la biblioteca. Unas barras en movimiento señalan la canción que suena.
+- Opciones (Y, u O en el teclado) sobre una canción muestra las opciones de esa canción; «Más…» se queda con las del álbum.
+- «Quitar un texto de los títulos», en «Más…», borra lo que escribas de todas las canciones del álbum, con vista previa.
+- El aviso de canciones añadidas a la cola desaparece solo.
+- El panel de música de la Cuadrícula se abre también en el Librero y la XMB, con el aspecto de cada una. LB y RB (Q y E) cambian de pestaña.
+- La ventana y la barra de tareas muestran el icono del prisma morado.
 
 ## 1.1.0 — 2026-12-18
 

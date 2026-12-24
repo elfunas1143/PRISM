@@ -34,6 +34,7 @@ public partial class ProfilesScreen
             {
                 await Task.WhenAll(
                     Process(() => _database.Downloads.RunBatchAsync(DownloadClient, cancellation: cancellation, commonsClient: CommonsClient)),
+                    Process(() => _database.ArtworkPrefetch.RunNextAsync(DownloadClient, IsTutorialSample, cancellation: cancellation)),
                     Process(() => _database.Metadata.RunNextAsync(GameMetadataProvider, cancellation: cancellation)),
                     Process(() => Task.Run(() => _database.Steam.RefreshIfEnabled(), cancellation), TimeSpan.FromMinutes(5)),
                     Process(() => Task.Run(() => _database.Epic.RefreshIfEnabled(), cancellation), TimeSpan.FromMinutes(5)),
@@ -285,6 +286,10 @@ public partial class ProfilesScreen
             summary.Text = every.Count == 0 ? T("Nada en curso", "Nothing in progress")
                 : T($"{Count(DownloadState.Active)} en curso · {Count(DownloadState.Pending)} pendientes · {Count(DownloadState.Failed)} con error",
                     $"{Count(DownloadState.Active)} in progress · {Count(DownloadState.Pending)} pending · {Count(DownloadState.Failed)} failed");
+            // «Descarga anticipada» at work: how much it has left.
+            if (_database.ArtworkPrefetch.Pending is > 0 and var pending)
+                summary.Text += "\n" + (pending == 1 ? T("Buscando 1 imagen por adelantado", "Finding 1 image in advance")
+                    : T($"Buscando {pending} imágenes por adelantado", $"Finding {pending} images in advance"));
             for (int index = 0; index < filters.Length; index++)
                 tabs[index].Count.Text = (filters[index] is { } state ? Count(state) : every.Count).ToString();
             clear.Visible = Count(DownloadState.Completed) > 0;

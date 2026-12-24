@@ -108,7 +108,17 @@ public partial class ProfilesScreen
         }
     }
 
-    private void ShowGameSoundtracks(LauncherProfile active, GameEntry game, Action returnTo) => ShowGameSoundtracks(active, game, returnTo, 0);
+    /// <summary>
+    /// A game's soundtrack: its album in the music library. The window to look for one opens only when the game has none;
+    /// with one, it is in the album's «Más».
+    /// </summary>
+    private void ShowGameSoundtracks(LauncherProfile active, GameEntry game, Action returnTo)
+    {
+        if (_database.Music.GameAlbums(game.Id) is { Count: > 0 } albums)
+            ShowMusic(active, returnTo, MusicTab.Soundtracks, albums[0].Id, game);
+        else
+            ShowGameSoundtracks(active, game, returnTo, 0);
+    }
 
     private void ShowGameSoundtracks(LauncherProfile active, GameEntry game, Action returnTo, long select, string message = "")
     {

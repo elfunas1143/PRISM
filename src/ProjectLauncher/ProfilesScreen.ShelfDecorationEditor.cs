@@ -27,6 +27,8 @@ public partial class ProfilesScreen
     private static readonly ShelfDecorationFinish[] ShelfFinishes = [ShelfDecorationFinish.Sticker, ShelfDecorationFinish.Framed, ShelfDecorationFinish.Plain];
     private static readonly ResourceKind[] ShelfDecorationArt = [ResourceKind.Logo, ResourceKind.FrontCover, ResourceKind.Icon];
 
+    private const int WallPicture = -2;
+
     private void ShowShelfDecorationEditor(LauncherProfile profile, ShelfDecoration? existing, Control opener, ShelfDecorationHooks hooks)
     {
         var window = CreateEditWindow(EditSkin.Shelf, "ShelfDecorationEditor",
@@ -42,6 +44,8 @@ public partial class ProfilesScreen
         int packageIndex = existing?.Media is { } held && held.StartsWith(PackageStore.MediaPrefix, StringComparison.Ordinal)
             ? placeable.ToList().FindIndex(item => item.Media == held) : -1;
         var finish = existing is { Kind: GridWidgetKind.Image } ? existing.Finish : ShelfDecorationFinish.Sticker;
+        // 2026-12-24: a picture framed on the wall, chosen as one more decoration, with its place and its frame decided.
+        bool wallPicture = false;
         float scale = existing?.Scale ?? 1;
         // 2026-12-17: on the base or, as a poster, on the wall where the room's views show it whole; a clock goes where its
         // model makes sense (on top of the bookcase, or on the wall).
@@ -174,13 +178,15 @@ public partial class ProfilesScreen
                 kindCard.AddChild(grid);
                 var buttons = new List<Control>();
                 var options = kinds.Select(value => (Kind: value, Package: -1, Text: value == GridWidgetKind.Image ? T("Imagen o GIF", "Image or GIF") : WidgetName(value, shelf: true)))
+                    .Append((Kind: GridWidgetKind.Image, Package: WallPicture, Text: T("Cuadro en la pared", "Framed picture on the wall")))
                     .Concat(placeable.Select((resource, index) => (Kind: GridWidgetKind.Image, Package: index, Text: resource.Text)));
                 foreach (var option in options)
                 {
-                    bool on = option.Kind == kind && option.Package == packageIndex;
+                    bool on = option.Kind == kind && option.Package == (wallPicture ? WallPicture : packageIndex);
                     var button = new Button
                     {
-                        Name = option.Package >= 0 ? $"ShelfDecorationPackage{option.Package}" : $"ShelfDecorationKind{option.Kind}", Text = option.Text,
+                        Name = option.Package >= 0 ? $"ShelfDecorationPackage{option.Package}"
+                            : option.Package == WallPicture ? "ShelfDecorationKindWallPicture" : $"ShelfDecorationKind{option.Kind}", Text = option.Text,
                         SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 52), ClipText = true,
                         TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, AccessibilityName = option.Text
                     };
@@ -188,10 +194,16 @@ public partial class ProfilesScreen
                     var picked = option;
                     button.Pressed += () =>
                     {
-                        if (picked.Kind == kind && picked.Package == packageIndex)
+                        if (picked.Kind == kind && picked.Package == (wallPicture ? WallPicture : packageIndex))
                             return;
                         kind = picked.Kind;
-                        packageIndex = picked.Package;
+                        bool framed = picked.Package == WallPicture;
+                        if (framed)
+                            (place, finish) = (ShelfDecorationPlace.Wall, ShelfDecorationFinish.Framed);
+                        else if (wallPicture)
+                            (place, finish) = (ShelfDecorationPlace.Base, ShelfDecorationFinish.Sticker);
+                        wallPicture = framed;
+                        packageIndex = Math.Max(-1, picked.Package);
                         status.Text = "";
                         Build(button.Name);
                     };
@@ -270,7 +282,7 @@ public partial class ProfilesScreen
                 WidgetOptions(rows);
 
             // Where an image goes: the bookcase's base or the wall.
-            if (kind == GridWidgetKind.Image)
+            if (kind == GridWidgetKind.Image && !wallPicture)
             rows.Add([Stepper(Card("ShelfDecorationPlaceCard"), "ShelfDecorationPlace", T("Lugar", "Place"),
                 place == ShelfDecorationPlace.Wall ? T("Solo donde la pared se ve entera desde el televisor, el librero, los vinilos o la tornamesa.",
                     "Only where the wall shows whole from the television, the bookcase, the records or the turntable.") : null,
@@ -282,7 +294,7 @@ public partial class ProfilesScreen
                 })]);
 
             // The finish of an image, and the size of any decoration.
-            if (kind == GridWidgetKind.Image)
+            if (kind == GridWidgetKind.Image && !wallPicture)
                 rows.Add([Stepper(Card("ShelfDecorationFinishCard"), "ShelfDecorationFinish", T("Acabado", "Finish"), FinishDescription(finish),
                     [T("Sticker troquelado", "Die-cut sticker"), T("Lámina enmarcada", "Framed print"), T("Sin borde", "No border")],
                     Array.IndexOf(ShelfFinishes, finish), index =>

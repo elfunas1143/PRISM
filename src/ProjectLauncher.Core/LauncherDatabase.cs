@@ -924,6 +924,7 @@ public sealed class LauncherDatabase
         Resources = new ResourceStore(this);
         Presentation = new PresentationCache(this);
         Downloads = new ResourceDownloads(this);
+        ArtworkPrefetch = new ArtworkPrefetch(this);
         Metadata = new MetadataStore(this);
         Steam = new SteamLibrary(this);
         Epic = new EpicLibrary(this);
@@ -956,6 +957,8 @@ public sealed class LauncherDatabase
     public ResourceStore Resources { get; }
     public PresentationCache Presentation { get; }
     public ResourceDownloads Downloads { get; }
+    /// <summary>«Descarga anticipada»: looks by itself for the images the games lack.</summary>
+    public ArtworkPrefetch ArtworkPrefetch { get; }
     public MetadataStore Metadata { get; }
     public SteamLibrary Steam { get; }
     public EpicLibrary Epic { get; }
