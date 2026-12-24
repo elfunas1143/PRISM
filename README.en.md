@@ -6,46 +6,90 @@
 <p align="center"><b>One collection. Many worlds.</b><br>
 English · <a href="README.md">Español</a></p>
 
-PRISM is a game and media launcher for Windows 10 and 11, designed to be used with a controller from the couch as well as with a keyboard and mouse. It brings the games from your stores, emulators and applications together in a single library and shows it in three full-screen interfaces.
+PRISM brings all your games together in one place: the ones from Steam and Epic, the ones you installed yourself and the ones from your emulators. It is made for Windows 10 and 11, and works comfortably from the couch with a controller or at your desk with a keyboard and mouse.
 
 ## Download
 
-Download the latest version from **[Releases](../../releases/latest)**:
+Go to **[the latest version](../../releases/latest)** and pick one of these:
 
-## Features
+- **Installer** (`PRISM-Setup`): the easiest option.
+- **Portable** (`portable.zip`): unzip it into a folder and open `PRISM.exe`.
 
-### Several interfaces, one library
+PRISM does not include games or emulators. The [user guide](docs/USER_GUIDE.en.md) explains how to use it, and the [changelog](CHANGELOG.md) (in Spanish) lists what is new.
 
-**Grid**: large tiles, a showcase of the selected game, and customizable widgets, clocks and backgrounds.
-![Grid](docs/screenshots/grid.png)
+## Three ways to see your collection
 
-**3D Shelf**: your physical collection in a room, with cases, discs and cartridges on shelves, a TV, a turntable and decorations.
-![3D Shelf](docs/screenshots/shelf.png)
+Pick your favourite and switch whenever you like. Your games are the same in all three.
 
-**XMB**: the PlayStation 3 menu, with its waves, categories and sounds.
-![XMB](docs/screenshots/xmb.png)
+### Grid
+Your games as large icons, with the artwork of the one you have selected.
 
-### Library
-- Import games from Steam and Epic, your own games and applications, and emulators with their ROMs.
-- Collections, folders, favorites, metadata and play statistics.
-- Artwork manager: covers, logos, backgrounds and labels from several providers.
+![Grid](docs/screenshots/en/grid.jpg)
 
-### 3D cases, discs and manuals
-Inspect each game's case from every side, open it and read its PDF manual.
-![3D case](docs/screenshots/case.png)
+It has four layouts, and you can change the colours, background, icons and text.
 
-### Music and video
-- Local and YouTube music library, soundtracks per game, playlists, player and visualizers.
-- Vinyl records you can play on the Shelf's turntable.
-- Trailers on the Shelf's TV, in the Grid and in the XMB.
-![Turntable](docs/screenshots/turntable.png)
+![The four layouts of the Grid](docs/screenshots/en/grid-layouts.jpg)
 
-### Profiles and avatars
-A profile selector at startup, each profile with its own settings. Includes 500 character avatars organized by franchise.
-![Avatars](docs/screenshots/avatars.png)
+You can also add widgets: clocks, your last game, your play time, music, pictures and more.
 
-### Universal menu
-Search, on-screen keyboard, downloads, storage, backups, setup wizard and tutorials. Windows integration: console mode (hides the taskbar), audio, monitors and power.
+![Widgets on the Grid](docs/screenshots/en/widgets.jpg)
+
+### Shelf
+Your collection in a 3D room, with your games on shelves, a TV for trailers and a turntable for your records. Decorate it however you like.
+
+![Shelf](docs/screenshots/en/shelf.jpg)
+
+### XMB
+A menu inspired by the PlayStation 3, with its categories and waves.
+
+![XMB](docs/screenshots/en/xmb.jpg)
+
+## Your games
+
+### Everything in one library
+Search, filter and sort your games, mark your favourites and create your own collections.
+
+![Game library](docs/screenshots/en/library.jpg)
+
+### A page for every game
+See how much you have played, give it a rating and keep its pictures, videos, music and manual at hand. PRISM can find the covers and details for you.
+
+![Page of a game](docs/screenshots/en/game.jpg)
+
+### 3D cases
+Turn each game's case around, open it and take out the disc or cartridge.
+
+![Inspecting a 3D case](docs/screenshots/en/case.jpg)
+
+## Music and videos
+
+Listen to your music and your games' soundtracks without leaving PRISM. Use your own files or add music from YouTube.
+
+![Music library](docs/screenshots/en/music.jpg)
+
+Keep trailers, interviews and other videos of each game to watch whenever you want.
+
+![Videos of a game](docs/screenshots/en/videos.jpg)
+
+## Your statistics
+
+Find out what you play the most and how long you have played each month.
+
+![Statistics](docs/screenshots/en/statistics.jpg)
+
+## For the whole household
+
+Everyone can have their own profile, with their avatar, settings and play time. There are 500 character avatars to choose from.
+
+![Profile selection](docs/screenshots/en/profiles.jpg)
+
+## And more
+
+- The on-screen help shows the buttons of your controller: Xbox, PlayStation or Nintendo.
+- A tutorial teaches you how to use each interface.
+- Change the volume, the monitor or the performance from the side menu.
+- Available in Spanish and English.
 
 ## Licenses
-Third-party components: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the `licenses/` folder. The platform logos, character artwork and other trademarks shown belong to their respective owners.
+
+Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the `licenses/` folder. The games, logos, characters and other trademarks shown in the screenshots belong to their respective owners. The profiles, play times and music in the screenshots are examples.

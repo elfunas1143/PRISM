@@ -17,7 +17,7 @@ public partial class ProfilesScreen
                 TextPercent = int.TryParse(System.Environment.GetEnvironmentVariable("PRISM_GALLERY_TEXT"), out int text) ? text : 100,
                 HighContrast = System.Environment.GetEnvironmentVariable("PRISM_GALLERY_CONTRAST") == "1"
             };
-            var settings = new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Grid | LauncherInterface.Shelf | LauncherInterface.Xmb, LauncherInterface.Grid) with { Display = display };
+            var settings = new ProfileSettings(System.Environment.GetEnvironmentVariable("PRISM_GALLERY_LANGUAGE") == "en" ? LauncherLanguage.English : LauncherLanguage.Spanish, LauncherInterface.Grid | LauncherInterface.Shelf | LauncherInterface.Xmb, LauncherInterface.Grid) with { Display = display };
             var window = GetWindow();
             window.Mode = Window.ModeEnum.Windowed;
             window.Borderless = true;
@@ -52,7 +52,8 @@ public partial class ProfilesScreen
                 await Shot("indice", 1.6);
                 CloseAllWindows();
             }
-            foreach (var (name, avatar) in new[] { ("Alex", ""), ("Dani", "controller"), ("Funas", "music"), ("Invitado", "") })
+            string owner = group == "readme" ? "Vega" : "Funas";
+            foreach (var (name, avatar) in new[] { ("Alex", ""), ("Dani", "controller"), (owner, "music"), (group == "readme" ? "Sam" : "Invitado", "") })
             {
                 long id = _database.Profiles.CreateAndActivate(name, settings);
                 if (avatar.Length > 0)
@@ -60,9 +61,9 @@ public partial class ProfilesScreen
                 foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
                     _store.CompleteTutorial(id, type);
             }
-            _database.Profiles.Activate(_store.ListProfiles().Single(each => each.Name == "Funas").Id);
+            _database.Profiles.Activate(_store.ListProfiles().Single(each => each.Name == owner).Id);
             var profile = _store.GetActiveProfile()!;
-            _language = LauncherLanguage.Spanish;
+            _language = profile.Settings.Language;
             ApplyAppearance(profile.Settings.Display);
 
             // Games with the public art of each one.
@@ -71,7 +72,7 @@ public partial class ProfilesScreen
             foreach (string folder in Directory.GetDirectories(art).Where(each => File.Exists(Path.Combine(each, "title.txt"))))
             {
                 string title = File.ReadAllText(Path.Combine(folder, "title.txt")).Trim();
-                bool rom = games.Count % 3 == 1;
+                bool rom = group != "readme" && games.Count % 3 == 1;
                 string file = Path.Combine(files, $"{games.Count:00}{(rom ? ".iso" : ".exe")}");
                 File.WriteAllBytes(file, [1]);
                 games.Add((file, title, folder, rom));
@@ -86,7 +87,10 @@ public partial class ProfilesScreen
                 _database.Resources.Import(entry.Id, ResourceKind.FrontCover, Path.Combine(game.Art, "capsule.jpg"));
                 _database.Resources.Import(entry.Id, ResourceKind.Background, Path.Combine(game.Art, "hero.jpg"));
             }
-            await RunPrismGroup(group, profile, Game, Shot, Wait, Press, Find, Front);
+            if (group == "readme")
+                await RunReadmeGallery(art, profile, Game, Shot, Wait, Press);
+            else
+                await RunPrismGroup(group, profile, Game, Shot, Wait, Press, Find, Front);
             GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
             GetTree().Quit();
         }

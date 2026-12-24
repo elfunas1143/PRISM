@@ -6,46 +6,90 @@
 <p align="center"><b>Una colección. Muchos mundos.</b><br>
 <a href="README.en.md">English</a> · Español</p>
 
-PRISM es un launcher de videojuegos y multimedia para Windows 10 y 11, pensado para usarse con mando desde el sofá y también con teclado y ratón. Reúne en una sola biblioteca los juegos de tus tiendas, emuladores y aplicaciones, y la muestra en tres interfaces a pantalla completa.
+PRISM reúne todos tus juegos en un solo lugar: los de Steam y Epic, los que tienes instalados por tu cuenta y los de tus emuladores. Está hecho para Windows 10 y 11, y se usa cómodamente desde el sofá con un mando o en el escritorio con teclado y ratón.
 
 ## Descarga
 
-Descarga la última versión en **[Releases](../../releases/latest)**:
+Entra en **[la última versión](../../releases/latest)** y elige una de estas dos opciones:
 
-## Funciones
+- **Instalador** (`PRISM-Setup`): la opción más sencilla.
+- **Portable** (`portable.zip`): descomprímelo en una carpeta y abre `PRISM.exe`.
 
-### Varias interfaces, una biblioteca
+PRISM no incluye juegos ni emuladores. Puedes ver las novedades en el [registro de cambios](CHANGELOG.md) y aprender a usarlo en la [guía de usuario](docs/USER_GUIDE.md).
 
-**Cuadrícula**: mosaicos grandes, presentación del juego elegido, widgets, relojes y fondos personalizables.
-![Cuadrícula](docs/screenshots/grid.png)
+## Tres formas de ver tu colección
 
-**Librero 3D**: tu colección física en una habitación, con cajas, discos y cartuchos en estanterías, televisor, tornamesa y decoraciones.
-![Librero 3D](docs/screenshots/shelf.png)
+Elige la que más te guste y cambia cuando quieras. Tus juegos son los mismos en las tres.
 
-**XMB**: el menú de PlayStation 3, con sus ondas, categorías y sonidos.
-![XMB](docs/screenshots/xmb.png)
+### Cuadrícula
+Tus juegos en iconos grandes, con la imagen del que tienes seleccionado.
 
-### Biblioteca
-- Importa juegos de Steam y Epic, juegos y aplicaciones propios, y emuladores con sus ROM.
-- Colecciones, carpetas, favoritos, metadatos y estadísticas de juego.
-- Administrador de recursos gráficos: portadas, logotipos, fondos y etiquetas de varios proveedores.
+![Cuadrícula](docs/screenshots/grid.jpg)
 
-### Cajas, discos y manuales en 3D
-Inspecciona la caja de cada juego por todos sus lados, ábrela y lee su manual en PDF.
-![Caja en 3D](docs/screenshots/case.png)
+Tiene cuatro distribuciones, y puedes cambiar los colores, el fondo, los iconos y los textos.
 
-### Música y vídeo
-- Biblioteca de música local y de YouTube, bandas sonoras por juego, listas de reproducción, reproductor y visualizadores.
-- Vinilos que se ponen en la tornamesa del Librero.
-- Tráilers en el televisor del Librero, en la Cuadrícula y en la XMB.
-![Tornamesa](docs/screenshots/turntable.png)
+![Las cuatro distribuciones de la Cuadrícula](docs/screenshots/grid-layouts.jpg)
 
-### Perfiles y avatares
-Un selector de perfiles al iniciar, cada uno con sus propios ajustes. Incluye 500 avatares de personajes organizados por saga.
-![Avatares](docs/screenshots/avatars.png)
+También puedes añadir widgets: relojes, el último juego, tu tiempo jugado, música, imágenes y más.
 
-### Menú universal
-Buscador, teclado en pantalla, descargas, almacenamiento, respaldos, asistente inicial y tutoriales. Integración con Windows: modo consola (oculta la barra de tareas), audio, monitores y energía.
+![Widgets en la Cuadrícula](docs/screenshots/widgets.jpg)
+
+### Librero
+Tu colección en una habitación en 3D, con los juegos en estantes, un televisor para ver tráileres y una tornamesa para tus vinilos. Puedes decorarla a tu gusto.
+
+![Librero](docs/screenshots/shelf.jpg)
+
+### XMB
+Un menú inspirado en el de PlayStation 3, con sus categorías y sus ondas.
+
+![XMB](docs/screenshots/xmb.jpg)
+
+## Tus juegos
+
+### Todo en una biblioteca
+Busca, filtra y ordena tus juegos, marca tus favoritos y crea tus propias colecciones.
+
+![Biblioteca de juegos](docs/screenshots/library.jpg)
+
+### Una ficha para cada juego
+Mira cuánto has jugado, ponle tu valoración y ten a mano sus imágenes, vídeos, música y manual. PRISM puede buscar las portadas y los datos por ti.
+
+![Ficha de un juego](docs/screenshots/game.jpg)
+
+### Cajas en 3D
+Gira la caja de cada juego, ábrela y saca el disco o el cartucho.
+
+![Inspección de una caja en 3D](docs/screenshots/case.jpg)
+
+## Música y vídeos
+
+Escucha tu música y las bandas sonoras de tus juegos sin salir de PRISM. Puedes usar tus propios archivos o añadir música desde YouTube.
+
+![Biblioteca de música](docs/screenshots/music.jpg)
+
+Guarda tráileres, entrevistas y otros vídeos de cada juego para verlos cuando quieras.
+
+![Vídeos de un juego](docs/screenshots/videos.jpg)
+
+## Tus estadísticas
+
+Descubre a qué juegas más y cuánto tiempo has jugado cada mes.
+
+![Estadísticas](docs/screenshots/statistics.jpg)
+
+## Para toda la casa
+
+Cada persona puede tener su propio perfil, con su avatar, sus ajustes y su tiempo jugado. Hay 500 avatares de personajes para elegir.
+
+![Selección de perfil](docs/screenshots/profiles.jpg)
+
+## Y además
+
+- La ayuda en pantalla muestra los botones de tu mando: Xbox, PlayStation o Nintendo.
+- Un tutorial te enseña a usar cada interfaz.
+- Puedes cambiar el volumen, el monitor o el rendimiento desde el menú lateral.
+- Disponible en español y en inglés.
 
 ## Licencias
-Componentes de terceros: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y la carpeta `licenses/`. Los logotipos de plataformas, las ilustraciones de personajes y otras marcas que se muestran pertenecen a sus respectivos propietarios.
+
+Los componentes de terceros están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) y en la carpeta `licenses/`. Los juegos, logotipos, personajes y otras marcas que aparecen en las capturas pertenecen a sus respectivos propietarios. Los perfiles, las horas de juego y la música de las capturas son ejemplos.

@@ -22,7 +22,7 @@ Estado vivo para retomar el trabajo. **Se reescribe, no se acumula:** sustituye 
   - Opciones del juego: «Organizar videojuego» ya no existe; `GameOrganizeActions` se muestra dentro de Ajustes del videojuego (`GameSettingsOrganize{i}`). Sobre la Cuadrícula, `ProfilesScreen.GridGameOptions.cs` dibuja un globo junto al juego (`WindowBesideMeta` en `PreferenceDialogs.cs`) con Ajustes en el mismo globo (Back vuelve con `_windowBack`).
   - Menú lateral: `UniversalMenu.GridLook` y `GridKit.MenuTheme`; el panel flota, los iconos de `UniversalRow` se tiñen con la constante de tema `tinted_icons` (`GridKit.IconTint`) y los grupos posteriores al primero van en dos columnas (`UniversalMenuColumns*`). El Librero y la XMB tienen el suyo desde el 2026-12-23.
   - Modo edición: `ShowGridCardMenu` (`GridWindows.cs`) sustituye a la lista para el aspecto Cuadrícula; `ShowConfirm` tiene variante Cuadrícula; `AddWidgetSteps` pone los pasos Tipo/Estilo/Contenido; la carpeta usa un selector segmentado y la colección dos tarjetas con el número de juegos que coinciden.
-- **Estado** Versión 1.1.0 publicada; todo el rediseño de la Cuadrícula va en «Sin publicar».
+- **Estado** Versión 1.2.0 (2026-12-24): registro de cambios sencillo aprobado por el usuario, README nuevo con capturas propias. «Sin publicar» vacía.
 - **Cambios sin terminar** Ninguno tras el commit local.
 - **Sin verificar / límites conocidos**
   - Diferencias con el lienzo: la búsqueda de música en YouTube no separa Todo/Álbumes/Canciones/Artistas (solo devuelve álbumes y listas); la inspección muestra más formatos y dos datos más.
