@@ -2071,6 +2071,15 @@ public partial class ProfilesScreen
                 replaces.Text = SetPieces(set);
             }
 
+            // Up from the button goes to the editions, wherever they have ended up, and never to the list of parts.
+            void LinkSets() => Callable.From(() =>
+            {
+                if (IsInstanceValid(grid) && grid.IsInsideTree())
+                    LinkLines(current >= 0 && current < tabButtons.Count ? tabButtons[current] : null, cards, [useSet]);
+            }).CallDeferred();
+            grid.SortChildren += LinkSets;
+            foot.SortChildren += LinkSets;
+
             var assignment = _database.PhysicalFormats.Assign(game);
             int discs = PhysicalFormats.DiscCount(details);
             var query = QueryFor("box");
@@ -2135,7 +2144,6 @@ public partial class ProfilesScreen
                 {
                     Pick(0, sets[0]);
                     foot.Visible = true;
-                    useSet.FocusNeighborLeft = useSet.GetPathTo(tabButtons[current]);
                 }
                 LinkTabs();
             }
