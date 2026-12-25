@@ -141,8 +141,9 @@ class Studio:
             if os.path.exists(title) and open(title, encoding="utf-8-sig").read().strip() not in ("Dead Cells", "Valheim"):
                 self.covers.append(cv2.imread(os.path.join(folder, "capsule.jpg")))
         self.games = len(self.covers)
-        self.covers += [self.album(n, *colours) for n, colours in enumerate((("1b2a5c", "f4c95d"), ("7a2e3b", "f0e2c8"), ("14532d", "d9f26b"), ("40307a", "ff8fb1"),
-                                                                            ("b45309", "fbe3a2"), ("134e5e", "7fe0e8"), ("3b0764", "ffd36e"), ("1e3a8a", "c8d2e0")))]
+        # Random Access Memories, Celeste, Discovery, Silent Hill 2, Homework, Outer Wilds, TRON: Legacy y Hades
+        self.covers += [cv2.imread(os.path.join(opts.albums, str(n), "cover.jpg")) for n in
+                        (617154241, 1544899658, 697194953, 164069102, 696884422, 1467259296, 1440617583, 1531339044)]
         rng = np.random.default_rng(11)
         # Portadas repartidas en una rejilla con azar, a distintas distancias
         places = [(c, r) for c in range(7) for r in range(4)]
@@ -150,16 +151,6 @@ class Studio:
         self.spread = [((c + 0.5 + rng.uniform(-0.25, 0.25)) / 7 * 2.3 - 1.15, (r + 0.5 + rng.uniform(-0.25, 0.25)) / 4 * 2.2 - 1.1, rng.uniform(0.75, 1.7), rng.uniform(-14, 14)) for c, r in places][: self.games]
         # Los discos entran con «Toda tu música», por delante de los juegos
         self.spread += [(x, y, z, rng.uniform(-12, 12)) for x, y, z in ((-0.80, -0.55, 1.5), (-0.28, 0.72, 1.45), (0.30, -0.72, 1.4), (0.80, 0.50, 1.6), (-0.72, 0.66, 1.25), (0.74, -0.42, 1.2), (-0.26, -0.74, 1.25), (0.30, 0.70, 1.3))]
-
-    @staticmethod
-    def album(index, back, front):
-        """La misma portada inventada que dibuja ImportReadmeRecords."""
-        dark, light = (np.array([int(c[i : i + 2], 16) for i in (4, 2, 0)], np.float32) for c in (back, front))
-        y, x = np.mgrid[0:480, 0:480].astype(np.float32)
-        wave = 300 + index * 9 + 26 * np.sin(x / (38 + index * 6)) + 12 * np.sin(x / 17 + index)
-        sun = (x - 170 - index * 18) ** 2 + (y - 190) ** 2 < 9500
-        mix = np.where(y > wave, 1 - np.clip((y - wave) / 190, 0, 0.85), np.where(sun, 1, y / 1500))[..., None]
-        return (dark + (light - dark) * mix).astype(np.uint8)
 
     def layer(self, key, make):
         if key not in self.layers:
@@ -337,7 +328,7 @@ class Studio:
         e = t - 0.6
         if e > 0:
             glow = np.roll(self.layer("light", self.light), -110, axis=0)
-            beat = sum(math.exp(-(t - at) * 3) * (1 - math.exp(-(t - at) * 25)) for at in (1.4, 1.9) if t > at)
+            beat = sum(math.exp(-(t - at) * 3) * (1 - math.exp(-(t - at) * 25)) for at in (1.36, 1.98) if t > at)
             frame = np.clip(frame + glow * (0.10 + 0.40 * math.exp(-e * 2.2) + 0.35 * beat), 0, 255).astype(np.uint8)
             k = lerp(1.28, 1.0, out(e / 0.9)) * 0.92 + 0.008 * e
             h, w = self.emblem.shape[:2]
@@ -350,7 +341,7 @@ class Studio:
                 over(frame, letter, x - letter.shape[1] / 2, 670, smooth((e - 0.15) / 0.4))
                 x += 205 * lerp(0.72, 1, spread)
             # Destellos en el emblema: dos grandes con cada «kira» y otros más pequeños con los ecos
-            for at, sx, sy, size in ((1.4, 150, -150, 150), (1.9, -165, -40, 125), (2.5, 105, 130, 80), (3.0, -95, -175, 64), (3.6, 200, 25, 48), (4.2, -190, 120, 36)):
+            for at, sx, sy, size in ((1.36, 150, -150, 150), (1.98, -165, -40, 125), (2.5, 105, 130, 80), (3.0, -95, -175, 64), (3.6, 200, 25, 48), (4.2, -190, 120, 36)):
                 p = (t - at) / 0.75
                 if 0 < p < 1:
                     self.spark(frame, W / 2 + sx, 430 + sy, size * math.sin(math.pi * p ** 0.6), p * 0.5)
@@ -505,10 +496,10 @@ def sound(opts):
         return score + ";[score]anull[mix]"
     cut = "atrim={}:{},asetpts=PTS-STARTPTS,".format(*opts.voice_cut.split(",")) if opts.voice_cut else ""
     ms = int(VOICE * 1000)
-    # Sin graves ni agudos y con muchas reflexiones cortas suena lejos; las repeticiones de medio segundo son el eco
+    # Sin graves ni agudos y con muchas reflexiones cortas suena lejos; las repeticiones, al ritmo de «kira kira», son el eco
     return (score + f";[2:a]{cut}aresample=48000,aformat=channel_layouts=mono,loudnorm=I=-20:TP=-3,aresample=48000,afade=t=in:d=0.03,apad=pad_dur=4,"
             "highpass=f=320,lowpass=f=3000,aecho=0.8:0.7:23|41|67|97|131:0.42|0.36|0.30|0.24|0.18,"
-            "aecho=0.75:0.8:500|1000|1500|2000:0.5|0.32|0.2|0.12,asplit[l][r];[r]adelay=17,lowpass=f=2400[r2];"
+            "aecho=0.75:0.8:640|1280|1920|2560:0.5|0.32|0.2|0.12,asplit[l][r];[r]adelay=17,lowpass=f=2400[r2];"
             f"[l][r2]join=inputs=2:channel_layout=stereo,volume=1.4,adelay={ms}|{ms},apad=whole_dur={TOTAL}[voice];"
             f"[score][voice]amix=inputs=2:normalize=0,alimiter=limit=0.87:level=0,afade=t=out:st={TOTAL - 1}:d=1[mix]")
 
@@ -524,7 +515,7 @@ def finish(opts, *video):
 
 def main():
     p = argparse.ArgumentParser()
-    for name in ("takes", "music", "art", "output"):
+    for name in ("takes", "music", "art", "albums", "output"):
         p.add_argument("--" + name)
     p.add_argument("--language", default="es", choices=TEXT)
     p.add_argument("--tv", default="5.2", help="segundo de la toma del televisor en que ya se ve el vídeo y, tras una coma, la velocidad")

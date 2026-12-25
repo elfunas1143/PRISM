@@ -3,7 +3,7 @@ using ProjectLauncher.Core;
 
 /// <summary>
 /// The walks through the program that scripts/Trailer.ps1 records with Godot's movie writer (PhysicalGallery's test mode,
-/// set prisma-trailer-&lt;part&gt;): the invented profile and music of the README, never the user's library. Every take
+/// set prisma-trailer-&lt;part&gt;): the invented profile of the README with real records, never the user's library. Every take
 /// prints TRAILER_MARK with its first frame, and tools/trailer/compose.py cuts the recording there.
 /// </summary>
 public partial class ProfilesScreen
@@ -54,7 +54,7 @@ public partial class ProfilesScreen
         string? song = System.Environment.GetEnvironmentVariable("PRISM_TRAILER_MUSIC");
         if (part is "shelf" or "xmb" or "music")
         {
-            ImportReadmeRecords(song);
+            ImportTrailerAlbums(System.Environment.GetEnvironmentVariable("PRISM_TRAILER_ALBUMS")!, song!);
             _music.SetRepeat(MusicRepeat.All);
         }
         if (System.Environment.GetEnvironmentVariable("PRISM_TRAILER_VIDEO") is { Length: > 0 } film)
@@ -233,8 +233,8 @@ public partial class ProfilesScreen
                 break;
             case "music":
                 Look(GridAppearance.Default);
-                var albums = _database.Music.Albums();
-                _music.Play([.. _database.Music.Tracks(albums[0].Id).Select(track => track.Id)]);
+                var playing = _database.Music.Albums().First(album => album.Title == "Random Access Memories");
+                _music.Play([.. _database.Music.Tracks(playing.Id).Select(track => track.Id)]);
                 await Wait(1.5);
                 ShowMusic(profile, () => ShowGrid(profile));
                 await Wait(2);
@@ -255,6 +255,37 @@ public partial class ProfilesScreen
         Mark("end");
         _music.Stop();
         await Wait(0.3);
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool LinkTrailerSong(string link, string file, IntPtr reserved);
+
+    /// <summary>
+    /// The records tools/trailer/albums.py collected, with their real cover, songs and lengths. What sounds is the trailer's
+    /// own music: every song is a link to that one file, never the record's recording.
+    /// </summary>
+    private void ImportTrailerAlbums(string folder, string recording)
+    {
+        string audio = Directory.CreateDirectory(Path.Combine(_dataDirectory, "Musica")).FullName;
+        string source = Path.Combine(audio, "source" + Path.GetExtension(recording));
+        File.Copy(recording, source);
+        foreach (string each in Directory.GetDirectories(folder).Order(StringComparer.Ordinal))
+        {
+            string[] facts = File.ReadAllLines(Path.Combine(each, "facts.txt"));
+            var kind = Enum.Parse<MusicKind>(facts[4]);
+            var songs = facts.Skip(6).Select((line, at) =>
+            {
+                string file = Path.Combine(audio, $"{Path.GetFileName(each)}-{at + 1}{Path.GetExtension(recording)}");
+                if (!LinkTrailerSong(file, source, IntPtr.Zero))
+                    File.Copy(source, file);
+                string[] parts = line.Split('\t', 2);
+                return new MusicTrackProposal(file, parts[1], "", 1, at + 1, long.Parse(parts[0]));
+            });
+            bool game = facts[5].Length > 0;
+            _database.Music.Import(new MusicAlbumProposal(audio, facts[0], facts[1], facts[2], facts[3], kind, [.. songs], Path.Combine(each, "cover.jpg"), null, null, null,
+                GameTitle: game ? facts[5] : null, GamePlatform: game ? facts[5] == "Silent Hill 2" ? "PlayStation 2" : "Windows" : null), kind);
+        }
     }
 
     private void ImportTrailerConsoleGames(LauncherProfile profile, string folder)

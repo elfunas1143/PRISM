@@ -155,17 +155,10 @@ public partial class ProfilesScreen
         await shot("perfiles", 2);
     }
 
-    /// <summary>Invented records, with drawn covers. With <paramref name="recording"/>, every song is a copy of it and can be played.</summary>
-    private void ImportReadmeRecords(string? recording = null)
+    /// <summary>Invented records, with drawn covers.</summary>
+    private void ImportReadmeRecords()
     {
         string audio = Directory.CreateDirectory(Path.Combine(_dataDirectory, "Musica")).FullName;
-        string SongFile(int album, int at)
-        {
-            string file = Path.Combine(audio, $"{album}-{at}{(recording is null ? ".flac" : Path.GetExtension(recording))}");
-            if (recording is not null)
-                File.Copy(recording, file);
-            return file;
-        }
         var records = new[]
         {
             ("Marea nocturna", "Night Tide", "Faro Norte", "1b2a5c", "f4c95d", 9), ("Ciudad de cristal", "Glass City", "Los Satélites", "7a2e3b", "f0e2c8", 11),
@@ -192,8 +185,8 @@ public partial class ProfilesScreen
                 drawn.SavePng(cover);
             }
             _database.Music.Import(new MusicAlbumProposal(audio, T(name, english), band, (2016 + index).ToString(), T("Electrónica", "Electronic"), MusicKind.Album,
-                [.. Enumerable.Range(1, count).Select(at => new MusicTrackProposal(SongFile(index, at), T(songs[at - 1].Item1, songs[at - 1].Item2), "", 1, at, 150000 + (at * 37 + index * 13) % 110 * 1000))],
-                cover, null, null, null), recording is not null && index % 3 == 1 ? MusicKind.Movie : MusicKind.Album);
+                [.. Enumerable.Range(1, count).Select(at => new MusicTrackProposal(Path.Combine(audio, $"{index}-{at}.flac"), T(songs[at - 1].Item1, songs[at - 1].Item2), "", 1, at, 150000 + (at * 37 + index * 13) % 110 * 1000))],
+                cover, null, null, null), MusicKind.Album);
         }
     }
 }

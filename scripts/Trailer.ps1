@@ -28,6 +28,7 @@ $Parts = @($Parts -split ',' | Where-Object { $_ -and $_ -ne 'none' })
 $work = Join-Path $BuildRoot 'trailer'
 $takes = Join-Path $work "takes-$Language"
 $art = Join-Path $BuildRoot 'grid-gallery-art'
+$albums = Join-Path $work 'albums'
 New-Item -ItemType Directory -Force $takes | Out-Null
 foreach ($tool in 'ffmpeg', 'python') { if (!(Get-Command $tool -ErrorAction SilentlyContinue)) { throw "Falta $tool." } }
 if (!(Test-Path -LiteralPath (Join-Path $art '367520/capsule.jpg'))) { throw "Falta el arte de prueba en $art. Ejecuta antes scripts/GridGallery.ps1, que lo descarga." }
@@ -36,6 +37,8 @@ $score = Join-Path $work 'music.wav'
 if ($Music) { Invoke-Checked 'ffmpeg' @('-hide_banner', '-loglevel', 'error', '-y', '-i', (Resolve-Path $Music).Path, '-ar', '48000', '-ac', '2', $score) }
 elseif (!(Test-Path -LiteralPath $score)) { Invoke-Checked 'python' @((Join-Path $ProjectRoot 'tools/trailer/music.py'), $score) }
 
+# Bandas sonoras y discos reales: portada, canciones y duración, del catálogo público de iTunes.
+if (!(Test-Path -LiteralPath $albums)) { Invoke-Checked 'python' @((Join-Path $ProjectRoot 'tools/trailer/albums.py'), $albums) }
 if ($Parts.Count) {
     if (!$NoBuild) { Invoke-Checked $Dotnet @('build', (Join-Path $LauncherRoot 'ProjectLauncher.csproj'), '--no-restore', '-v', 'q') }
     # La música que suena dentro del programa (en silencio: la grabación no usa los altavoces) y el vídeo del televisor.
@@ -48,12 +51,13 @@ if ($Parts.Count) {
             $inputs += '-i', (Join-Path $art "$id/hero.jpg")
             $chain += "[${n}]scale=3840:-2,zoompan=z='$(1.15 + 0.35 * $n)+0.0012*on':x='(iw-iw/zoom)*($(0.15 + 0.3 * $n)+on/600)':y='(ih-ih/zoom)/2':d=100:s=1280x720:fps=30,setsar=1[v$n]"; $n++
         }
-        Invoke-Checked 'ffmpeg' (@('-hide_banner', '-loglevel', 'error', '-y') + $inputs + @('-filter_complex', (($chain -join ';') + ';[v0][v1][v2]concat=n=3[v]'), '-map', '[v]', '-pix_fmt', 'yuv420p', $film))
+        Invoke-Checked 'ffmpeg' (@('-hide_banner', '-loglevel', 'error', '-y') + $inputs + @('-filter_complex', (($chain -join ';') + ';[v0][v1][v2]concat=n=3,loop=3:300[v]'), '-map', '[v]', '-pix_fmt', 'yuv420p', $film))
     }
     # Los juegos de consola salen de la biblioteca del usuario, que solo se lee: tienen contraportada, lomo y disco.
     $consoles = Join-Path $work 'console-art'
     if (!(Test-Path -LiteralPath $consoles)) { Invoke-Checked 'python' @((Join-Path $ProjectRoot 'tools/trailer/console_art.py'), (Join-Path $ProjectRoot 'user-data'), $consoles) }
     $env:PRISM_TRAILER_CONSOLE = $consoles
+    $env:PRISM_TRAILER_ALBUMS = $albums
     $env:PRISM_GALLERY_LANGUAGE = $Language
     $env:PRISM_GALLERY_SIZE = '1920x1080'
     $env:PRISM_TRAILER_MUSIC = $song
@@ -88,7 +92,7 @@ if ($Parts.Count) {
 }
 if ($RecordOnly) { return }
 $video = Join-Path $work "PRISM-trailer-$Language.mp4"
-$compose = @((Join-Path $ProjectRoot 'tools/trailer/compose.py'), '--takes', $takes, '--music', $score, '--art', $art, '--language', $Language, '--tv', $Tv, '--output', $video)
+$compose = @((Join-Path $ProjectRoot 'tools/trailer/compose.py'), '--takes', $takes, '--music', $score, '--art', $art, '--albums', $albums, '--language', $Language, '--tv', $Tv, '--output', $video)
 if ($Voice) { $compose += '--voice', (Resolve-Path $Voice).Path }
 if ($VoiceCut) { $compose += '--voice-cut', $VoiceCut }
 if ($SoundOnly) { $compose += '--sound-only' }
