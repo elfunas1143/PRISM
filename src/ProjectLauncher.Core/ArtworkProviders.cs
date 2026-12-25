@@ -854,20 +854,16 @@ public static class ResourceCatalog
     };
 
     /// <summary>
-    /// Whether an interface draws this resource on its own screen, for the manager's «Interfaz» filter: the Grid its
-    /// icons, logos, cards, backgrounds and covers; the Shelf the physical box, its media and manual; the XMB its icons,
-    /// cards, logos, backgrounds and music. The Grid and the XMB also draw the 3D box, when <paramref name="cases"/> says
-    /// they do (instrucción del usuario, 2026-12-18): then the box's parts and its disc are theirs too.
+    /// Whether the manager's «Interfaz» filter offers this resource for an interface (instrucción del usuario, 2026-12-24):
+    /// all four the parts of the box and its disc; the Grid also its icons, logos and backgrounds; the Shelf the manual;
+    /// the XMB its cards, logos, backgrounds and music; the panel only its icons.
     /// </summary>
-    public static bool ShownIn(LauncherInterface type, ResourceKind kind, bool cases = false) => type switch
+    public static bool ShownIn(LauncherInterface type, ResourceKind kind) => type switch
     {
-        LauncherInterface.Grid => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.FrontCover
-            || cases && IsCasePart(kind),
+        LauncherInterface.Grid => IsCasePart(kind) || kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Background,
         LauncherInterface.Shelf => IsCasePart(kind) || kind is ResourceKind.Manual,
-        LauncherInterface.Xmb => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music
-            || cases && IsCasePart(kind),
-        // The panel cuts its pictures into circles and plays the soundtracks in its own disc player.
-        LauncherInterface.Panel => kind is ResourceKind.Icon or ResourceKind.Card or ResourceKind.Background or ResourceKind.FrontCover or ResourceKind.Music,
+        LauncherInterface.Xmb => IsCasePart(kind) || kind is ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music,
+        LauncherInterface.Panel => IsCasePart(kind) || kind is ResourceKind.Icon,
         _ => true
     };
 

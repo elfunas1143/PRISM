@@ -2984,12 +2984,11 @@ public partial class ProfilesScreen
                 Require(Pressed(manager).Text == T("Disco 1", "Disc 1"), "D moves to the next group");
                 await PressKey(Key.A);
                 Require(Pressed(manager).Text == T("Conjuntos", "Sets"), "A goes back to the previous group");
-                // The interface filter: the one in use says so. The Grid and the XMB keep the 3D box's parts while their
-                // 3D cases are on, and lose them when they are off.
+                // The interface filter: the one in use says so. All four keep the box's parts and
+                // its disc, whether or not they draw the 3D case, and drop what they never show.
                 var shownIn = InWindow<OptionButton>(manager, "ResourceInterfaceFilter");
                 Require(shownIn.ItemCount == Interfaces.Length + 1 && shownIn.GetItemText(1) == T("Cuadrícula (en uso)", "Grid (in use)") && shownIn.GetItemText(2) == T("Librero", "Shelf"),
                     $"the interface filter marks the one in use ({shownIn.GetItemText(1)})");
-                var gridBefore = _database.Collections.GetGridPreferences(profile.Id);
                 async Task<string[]> TabsFor(int choice)
                 {
                     shownIn.Select(choice);
@@ -2997,28 +2996,20 @@ public partial class ProfilesScreen
                     await Frame();
                     return [.. Tabs(manager).Select(button => button.Text)];
                 }
-                _database.Collections.SaveGridPreferences(profile.Id, gridBefore with { Appearance = gridBefore.Appearance with { ShowCases = true, Distribution = GridDistribution.Presentation } });
-                string[] gridTabs = await TabsFor(1);
-                Require(gridTabs.Contains(T("Portada", "Front cover")) && gridTabs.Contains(T("Icono", "Icon")) && gridTabs.Contains(T("Lomo", "Spine"))
-                    && gridTabs.Contains(T("Conjuntos", "Sets")) && gridTabs.Contains(T("Disco 1", "Disc 1")) && !gridTabs.Contains(T("Manual", "Manual"))
-                    && !gridTabs.Contains(T("Captura de pantalla", "Screenshot")),
-                    $"the Grid with 3D cases keeps the box's parts ({string.Join(", ", gridTabs)})");
-                _database.Collections.SaveGridPreferences(profile.Id, gridBefore with { Appearance = gridBefore.Appearance with { ShowCases = false } });
-                gridTabs = await TabsFor(1);
-                Require(gridTabs.Contains(T("Portada", "Front cover")) && gridTabs.Contains(T("Icono", "Icon")) && !gridTabs.Contains(T("Lomo", "Spine"))
-                    && !gridTabs.Contains(T("Conjuntos", "Sets")) && !gridTabs.Contains(T("Disco 1", "Disc 1")),
-                    $"the Grid without 3D cases leaves the box with its front only ({string.Join(", ", gridTabs)})");
-                _database.Collections.SaveGridPreferences(profile.Id, gridBefore);
-                var xmbBefore = _database.Xmb.GetException(profile.Id, game.Id);
-                _database.Xmb.SetException(profile.Id, game.Id, XmbRepresentation.Physical);
-                string[] xmbTabs = await TabsFor(3);
-                Require(xmbTabs.Contains(T("Lomo", "Spine")) && xmbTabs.Contains(T("Música", "Music")) && !xmbTabs.Contains(T("Manual", "Manual")),
-                    $"the XMB with the physical case keeps the box's parts ({string.Join(", ", xmbTabs)})");
-                _database.Xmb.SetException(profile.Id, game.Id, XmbRepresentation.None);
-                xmbTabs = await TabsFor(3);
-                Require(!xmbTabs.Contains(T("Lomo", "Spine")) && !xmbTabs.Contains(T("Portada", "Front cover")) && xmbTabs.Contains(T("Música", "Music")),
-                    $"the XMB without the case leaves the box out ({string.Join(", ", xmbTabs)})");
-                _database.Xmb.SetException(profile.Id, game.Id, xmbBefore);
+                foreach (var (type, own) in new (LauncherInterface, string[])[]
+                {
+                    (LauncherInterface.Grid, [T("Icono", "Icon"), T("Logotipo", "Logo"), T("Fondo", "Background")]),
+                    (LauncherInterface.Shelf, ["Manual"]),
+                    (LauncherInterface.Xmb, [T("Logotipo", "Logo"), T("Tarjeta", "Card"), T("Fondo", "Background"), T("Música", "Music")]),
+                    (LauncherInterface.Panel, [T("Icono", "Icon")])
+                })
+                {
+                    string[] offered = await TabsFor(1 + Array.IndexOf(Interfaces, type));
+                    string[] box = [T("Conjuntos", "Sets"), T("Portada", "Front cover"), T("Contraportada", "Back cover"), T("Lomo", "Spine"), T("Disco 1", "Disc 1")];
+                    string[] screens = [T("Icono", "Icon"), T("Logotipo", "Logo"), T("Tarjeta", "Card"), T("Fondo", "Background"), T("Música", "Music"), "Manual"];
+                    Require(box.All(offered.Contains) && screens.All(name => offered.Contains(name) == own.Contains(name)),
+                        $"{type} offers the box, its disc and only what it shows ({string.Join(", ", offered)})");
+                }
                 shownIn.Select(0);
                 shownIn.EmitSignal(OptionButton.SignalName.ItemSelected, 0L);
                 await Frame();

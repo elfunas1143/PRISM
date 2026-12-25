@@ -543,14 +543,15 @@ public partial class PanelSounds : Node
 
     /// <summary>
     /// The sounds that break in now and then, as in the original: steam, far voices, radio talk with its static and the
-    /// control room, each group with its own wait in seconds and up to how many more, at random.
+    /// control room, each group with its own wait in seconds and up to how many more, at random. The waits are about 1.6 times
+    /// the original ones (instrucción del usuario, 2026-12-24).
     /// </summary>
     private static readonly (float Wait, float More, float Volume, string[] Files)[] Occasional =
     [
-        (60, 20, 0.8f, [.. Enumerable.Range(1, 7).Select(index => $"AMB_EC_Steam{index}")]),
-        (120, 30, 0.8f, [.. Enumerable.Range(1, 12).Select(index => $"AMB_EC_Voices{index}")]),
-        (45, 15, 0.85f, [.. Enumerable.Range(1, 9).Select(index => $"comm voice {index}"), .. Enumerable.Range(1, 4).Select(index => $"comm static {index}")]),
-        (300, 60, 0.85f, ["AMB_EC_Pinger1", "Control Room Loop", "Control Room Loop ver2"])
+        (100, 35, 0.8f, [.. Enumerable.Range(1, 7).Select(index => $"AMB_EC_Steam{index}")]),
+        (200, 50, 0.8f, [.. Enumerable.Range(1, 12).Select(index => $"AMB_EC_Voices{index}")]),
+        (75, 25, 0.85f, [.. Enumerable.Range(1, 9).Select(index => $"comm voice {index}"), .. Enumerable.Range(1, 4).Select(index => $"comm static {index}")]),
+        (480, 100, 0.85f, ["AMB_EC_Pinger1", "Control Room Loop", "Control Room Loop ver2"])
     ];
 
     /// <summary>Every original the panel knows how to use, for the check of an installation.</summary>

@@ -14,6 +14,9 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Se maneja entera con mando, teclado o ratón.
 - En Ajustes › Personalizar puedes cambiar el color, el emblema del orbe (la equis o el prisma de PRISM en verde), el movimiento del fondo y los sonidos.
 
+### Recursos
+- Al ver solo las partes de una interfaz, las cuatro muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
+
 ## 1.2.0 — 2026-12-24
 
 **PRISM estrena diseño en casi todas sus pantallas, y es más fácil de usar con mando.**

@@ -354,23 +354,14 @@ public partial class ProfilesScreen
             var assignment = _database.PhysicalFormats.Assign(game);
             tabs = ResourceCatalog.Tabs(assignment);
             var shown = interfaceChoices[Math.Max(0, interfaceFilter.Selected)];
-            // The Grid and the XMB draw the 3D box unless this profile turned it off there (instrucción del usuario,
-            // 2026-12-18): the Grid's «Cajas 3D» of its presentation, the XMB's «Caja o formato físico» for this game.
-            bool cases = shown switch
-            {
-                LauncherInterface.Grid => _database.Collections.GetGridPreferences(profile.Id).Appearance is { ShowCases: true, Distribution: not GridDistribution.Full },
-                LauncherInterface.Xmb => _database.Xmb.Effective(profile.Id, game.Id) == XmbRepresentation.Physical,
-                _ => false
-            };
-            // Sets fill the box: they belong to whichever interface draws it.
-            if (tabs.Any(tab => tab.Kind == ResourceKind.FrontCover) && assignment.Format.Key != PhysicalFormats.CodeCardKey
-                && (shown is LauncherInterface.All or LauncherInterface.Shelf || cases))
+            // Sets fill the box, which every interface offers.
+            if (tabs.Any(tab => tab.Kind == ResourceKind.FrontCover) && assignment.Format.Key != PhysicalFormats.CodeCardKey)
                 AddTab("ResourceTabSets", T("Conjuntos", "Sets"), "sets", () => ShowSetsTab(), null, ResourceGroup.Box, null);
             foreach (var part in Enum.GetValues<ResourceGroup>())
                 for (int index = 0; index < tabs.Count; index++)
                 {
                     var tab = tabs[index];
-                    if (ResourceCatalog.Group(tab.Kind) != part || !ResourceCatalog.ShownIn(shown, tab.Kind, cases))
+                    if (ResourceCatalog.Group(tab.Kind) != part || !ResourceCatalog.ShownIn(shown, tab.Kind))
                         continue;
                     var art = tab.Kind == ResourceKind.Music ? null : LoadPresentationArt(game.Id, tab.Kind, tab.Slot);
                     AddTab($"ResourceTab{index}", tab.Name(_language), art is null ? ResourceGlyph(tab.Kind) : art, () => ShowResourceTab(GameTarget(tab)), tab.Kind, part, () => GameState(tab));
