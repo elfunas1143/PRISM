@@ -490,16 +490,16 @@ def chunk(job):
 
 
 def sound(opts):
-    """Filtros de audio: la música a volumen de emisión y, si la hay, la voz del remate, lejana y con eco."""
+    """Filtros de audio: la música a volumen de emisión y, si la hay, la voz del remate, lejana."""
     score = f"[1:a]loudnorm=I=-14:TP=-1.2:LRA=9,aresample=48000,apad=whole_dur={TOTAL}[score]"
     if not opts.voice:
         return score + ";[score]anull[mix]"
     cut = "atrim={}:{},asetpts=PTS-STARTPTS,".format(*opts.voice_cut.split(",")) if opts.voice_cut else ""
     ms = int(VOICE * 1000)
-    # Sin graves ni agudos y con muchas reflexiones cortas suena lejos; las repeticiones, al ritmo de «kira kira», son el eco
-    return (score + f";[2:a]{cut}aresample=48000,aformat=channel_layouts=mono,loudnorm=I=-20:TP=-3,aresample=48000,afade=t=in:d=0.03,apad=pad_dur=4,"
+    # Sin graves ni agudos y con reflexiones muy cortas suena lejos, sin repetirse; la última vocal se desvanece
+    return (score + f";[2:a]{cut}aresample=48000,aformat=channel_layouts=mono,loudnorm=I=-20:TP=-3,aresample=48000,afade=t=in:d=0.03,afade=t=out:st=0.95:d=1.33:curve=hsin,apad=pad_dur=4,"
             "highpass=f=320,lowpass=f=3000,aecho=0.8:0.7:23|41|67|97|131:0.42|0.36|0.30|0.24|0.18,"
-            "aecho=0.75:0.8:640|1280|1920|2560:0.5|0.32|0.2|0.12,asplit[l][r];[r]adelay=17,lowpass=f=2400[r2];"
+            "asplit[l][r];[r]adelay=17,lowpass=f=2400[r2];"
             f"[l][r2]join=inputs=2:channel_layout=stereo,volume=1.4,adelay={ms}|{ms},apad=whole_dur={TOTAL}[voice];"
             f"[score][voice]amix=inputs=2:normalize=0,alimiter=limit=0.87:level=0,afade=t=out:st={TOTAL - 1}:d=1[mix]")
 
@@ -520,7 +520,7 @@ def main():
     p.add_argument("--language", default="es", choices=TEXT)
     p.add_argument("--tv", default="5.2", help="segundo de la toma del televisor en que ya se ve el vídeo y, tras una coma, la velocidad")
     p.add_argument("--deck", type=float, default=2.5, help="segundo de la toma de la tornamesa en que empieza")
-    p.add_argument("--voice", default="", help="voz del remate final; se le añade el eco")
+    p.add_argument("--voice", default="", help="voz del remate final; se oye lejana y se desvanece")
     p.add_argument("--voice-cut", default="", help="trozo de esa voz, en segundos: 12.4,13.8")
     p.add_argument("--sound-only", action="store_true", help="cambia solo el sonido de un vídeo ya montado")
     p.add_argument("--still", default="", help="solo estos segundos, como imágenes")

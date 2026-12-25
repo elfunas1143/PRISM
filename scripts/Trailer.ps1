@@ -5,7 +5,7 @@
 # desechables build/physical-gallery-*; nunca user-data.
 #   -Parts:       graba solo esas partes (grid, shelf, xmb, library, music); 'none' monta con lo ya grabado.
 #   -Music:       pista propia de 82 s a 120 pulsos por minuto; si se omite, la de tools/trailer/music.py.
-#   -Voice:       voz lejana con eco para el logo final; -VoiceCut '12.4,13.8' usa solo ese trozo, en segundos.
+#   -Voice:       voz lejana que se desvanece en el logo final; -VoiceCut '12.4,13.8' usa solo ese trozo, en segundos.
 #   -Tv:          momento de la toma del televisor en que corre su vídeo y velocidad ('3.3,0.5'); cambia con cada grabación.
 #   -SoundOnly:   cambia solo el sonido del vídeo ya montado (segundos en vez de minutos).
 #   -RecordOnly:  graba sin montar.
