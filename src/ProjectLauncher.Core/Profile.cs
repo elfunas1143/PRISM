@@ -64,6 +64,8 @@ public sealed record ProfileSettings(LauncherLanguage Language, LauncherInterfac
 {
     public DisplayPreferences Display { get; init; } = DisplayPreferences.Default;
     public ResourcePreferences Resources { get; init; } = ResourcePreferences.Default;
+    /// <summary>The start of each console is seen on arriving at its interface.</summary>
+    public bool Intros { get; init; } = true;
     public static LauncherLanguage DetectLanguage(CultureInfo culture) =>
         culture.TwoLetterISOLanguageName == "es" ? LauncherLanguage.Spanish : LauncherLanguage.English;
 

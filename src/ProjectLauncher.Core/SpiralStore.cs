@@ -23,7 +23,6 @@ public sealed record SpiralPreferences
     public SpiralCardColour Card { get; init; }
     public bool Clock24 { get; init; } = true;
     public bool Sounds { get; init; } = true;
-    public bool Boot { get; init; } = true;
 
     public SpiralCardMode Mode { get; init; }
     /// <summary>The game of the card; 0 is the last one played.</summary>

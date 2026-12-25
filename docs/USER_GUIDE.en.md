@@ -164,6 +164,10 @@ In all six interfaces, **Confirm** starts the selected game, **Game options** (Y
 - **Trailers:** the last button, or pressing the video, fills the screen with it. Back returns to the window.
 - **Settings:** the colour and the background, the chosen icon, the card, the clock and the sounds. **Save** keeps the changes and Back undoes them.
 
+### Start animations
+
+Entering the XMB, Panel X, Channels, Spiral, Spectrum, Towers, Cube, Plaza, Ship or Bubbles shows the start-up of its console, with the name PRISM. Any button skips it. To turn them all off: **Settings › Interfaces › Console start animations**. They are not shown with "Reduce motion", and they are silent while your music plays.
+
 ### Spectrum, Towers, Cube, Plaza, Ship and Bubbles
 
 - **In all of them:** LB / RB (Q / E) change the group or the page, Y / O opens the options of the game and L3 / F6 opens their own special screen.

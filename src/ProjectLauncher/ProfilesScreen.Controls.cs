@@ -148,6 +148,11 @@ public partial class ProfilesScreen
 
     public override void _Input(InputEvent input)
     {
+        if (IntroInput(input))
+        {
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (ControllerHeldBack && input is InputEventJoypadButton or InputEventJoypadMotion)
         {
             GetViewport().SetInputAsHandled();
@@ -334,8 +339,11 @@ public partial class ProfilesScreen
 
     public override void _Process(double delta)
     {
-        RepeatHeldDirection(delta);
-        RepeatHeldShoulder(delta);
+        if (_intro is not { } intro || !IsInstanceValid(intro) || !intro.Covering)
+        {
+            RepeatHeldDirection(delta);
+            RepeatHeldShoulder(delta);
+        }
         GridHoldTick(delta);
         PollHints(delta);
         SyncBackdrop();

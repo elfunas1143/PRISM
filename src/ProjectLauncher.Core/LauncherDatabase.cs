@@ -959,7 +959,9 @@ public sealed class LauncherDatabase
             interface INTEGER NOT NULL,
             PRIMARY KEY(profile_id, interface)
         );
-        """
+        """,
+        // 2026-12-25: the start animations of the consoles, on for everyone until they are switched off.
+        "ALTER TABLE profiles ADD COLUMN intros INTEGER NOT NULL DEFAULT 1 CHECK(intros IN (0, 1));"
     ];
 
     private readonly string _connectionString;

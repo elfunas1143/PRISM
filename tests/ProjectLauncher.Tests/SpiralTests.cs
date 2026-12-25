@@ -28,7 +28,7 @@ public sealed class SpiralTests : IDisposable
         var look = new SpiralPreferences
         {
             Colour = SpiralColour.Night, Backdrop = SpiralBackdrop.Spiral, Motion = false, Swing = false, Corner = SpiralCorner.Left, Card = SpiralCardColour.Red,
-            Clock24 = false, Sounds = false, Boot = false, Mode = SpiralCardMode.Minigame, Game = 7, Record = 31
+            Clock24 = false, Sounds = false, Mode = SpiralCardMode.Minigame, Game = 7, Record = 31
         };
         database.Spiral.SavePreferences(profile, look);
         Assert.Equal(look, database.Spiral.GetPreferences(profile));
@@ -55,7 +55,8 @@ public sealed class SpiralTests : IDisposable
                 ALTER TABLE profiles DROP COLUMN interface_lead;
                 DROP TABLE console_preferences;
                 DROP TABLE console_tutorials;
-                """ + $"PRAGMA user_version={LauncherDatabase.SchemaVersion - 2};";
+                ALTER TABLE profiles DROP COLUMN intros;
+                """ + $"PRAGMA user_version={LauncherDatabase.SchemaVersion - 3};";
             older.ExecuteNonQuery();
         }
         var profiles = new LauncherDatabase(Database).Profiles.ListProfiles();

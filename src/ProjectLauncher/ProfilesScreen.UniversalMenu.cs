@@ -869,6 +869,7 @@ public partial class ProfilesScreen
             _music.LoadPreferences();
             _menuReturn = null;
             _lastInterfaceReturn = null;
+            _introDue = true;
             ShowStartupInterface(_store.GetActiveProfile()!);
         }
         catch (Exception error) when (error is InvalidOperationException or KeyNotFoundException or Microsoft.Data.Sqlite.SqliteException)

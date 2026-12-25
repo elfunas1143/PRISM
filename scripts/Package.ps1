@@ -42,7 +42,7 @@ try {
     $personal = Join-Path $BuildRoot 'personal-xmb'
     if (Test-Path -LiteralPath $personal -PathType Container) {
         $target = New-Item -ItemType Directory -Path (Join-Path $export 'personal-xmb')
-        foreach ($effect in 'cursor.ogg', 'confirm.ogg', 'back.ogg') {
+        foreach ($effect in 'cursor.ogg', 'confirm.ogg', 'back.ogg', 'boot.wav') {
             Copy-Item -LiteralPath (Join-Path $personal $effect) -Destination $target.FullName
         }
     }

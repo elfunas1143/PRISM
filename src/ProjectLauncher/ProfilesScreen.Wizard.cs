@@ -1046,7 +1046,7 @@ public partial class ProfilesScreen
                 status.Text = T("Escribe un nombre para el perfil.", "Enter a profile name.");
                 return;
             }
-            var updated = new ProfileSettings(_language, enabledInterfaces, startupChoice) { Display = display, Resources = resourceSettings };
+            var updated = new ProfileSettings(_language, enabledInterfaces, startupChoice) { Display = display, Resources = resourceSettings, Intros = editing?.Settings.Intros ?? true };
             if (editing is not null && ResourceKinds.Any(kind => settings.Resources.Allows(settings.Interfaces, kind)
                 && !updated.Resources.Allows(updated.Interfaces, kind)))
                 ConfirmDisabledResources(Persist, save);

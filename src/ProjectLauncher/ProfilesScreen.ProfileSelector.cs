@@ -63,6 +63,7 @@ public partial class ProfilesScreen
                     ActivateProfile(profile.Id);
                     return;
                 }
+                _introDue = true;
                 ShowStartupInterface(_store.GetActiveProfile() ?? profile);
             };
             if (profile.Id == active.Id)

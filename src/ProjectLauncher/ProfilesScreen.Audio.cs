@@ -74,7 +74,7 @@ public partial class ProfilesScreen
         var front = FrontInterface();
         var plan = AudioPriority.Resolve(new AudioState(game, _video.Playing, _music.Playing, _sound.Ambient, front is not null));
         // The panel and the Wii menu bring their own, the originals' (PanelSounds, WiiSounds).
-        _ambient.Target(plan.Ambient && front!.Type is not (LauncherInterface.Panel or LauncherInterface.Wii or LauncherInterface.Spiral) && !front.Type.IsConsole() ? front!.Type : null, _display.ReduceMotion);
+        _ambient.Target(plan.Ambient && !IntroSounding && front!.Type is not (LauncherInterface.Panel or LauncherInterface.Wii or LauncherInterface.Spiral) && !front.Type.IsConsole() ? front!.Type : null, _display.ReduceMotion);
         _music.CategoryGainDb = _music.Album?.Kind == MusicKind.Game ? AudioPriority.Decibels(_sound.GameMusicVolume) : 0;
     }
 

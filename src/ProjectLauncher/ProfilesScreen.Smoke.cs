@@ -542,6 +542,7 @@ public partial class ProfilesScreen
             if (Part("XmbMusic")) await CheckXmbMusic();
             if (Part("PanelPlayer")) await CheckPanelPlayer();
             if (Part("SpiralPlayer")) await CheckSpiralPlayer();
+            if (Part("Intros")) await CheckIntros();
             foreach (var type in LauncherInterfaces.Consoles)
                 if (Part(type + "Player")) await CheckConsolePlayer(type);
             if (Part("StrayBackdrop")) await CheckStrayBackdrop();
@@ -3927,6 +3928,92 @@ public partial class ProfilesScreen
         }
 
         // Their players; the records come from the music checks and the video is made here.
+        // The start of each console (2026-12-25): on arriving, not on coming back, and never when it is switched off.
+        async Task CheckIntros()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var settings = profile.Settings;
+            var back = (JoyButton)_controls.Back;
+            LauncherInterface[] consoles = [LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii, LauncherInterface.Spiral, .. LauncherInterfaces.Consoles];
+            void Save(bool intros, bool still)
+            {
+                _store.UpdateSettings(profile.Id, settings with { Interfaces = LauncherInterface.All, Intros = intros, Display = new DisplayPreferences(100, false, still, 60) });
+                profile = _store.GetActiveProfile()!;
+                _display = profile.Settings.Display;
+            }
+            void Open(LauncherInterface type)
+            {
+                switch (type)
+                {
+                    case LauncherInterface.Xmb: ShowXmb(profile); break;
+                    case LauncherInterface.Panel: ShowPanel(profile); break;
+                    case LauncherInterface.Wii: ShowWii(profile); break;
+                    case LauncherInterface.Spiral: ShowSpiral(profile); break;
+                    default: ShowConsole(profile, type); break;
+                }
+            }
+            // With the tail of its sound, longer than the usual wait.
+            async Task Over(string message)
+            {
+                for (int wait = 0; wait < 280 && Seen() is not null; wait++)
+                    await ToSignal(GetTree().CreateTimer(0.05), SceneTreeTimer.SignalName.Timeout);
+                Require(Seen() is null, message);
+            }
+            IntroLayer? Seen() => _intro is { } intro && IsInstanceValid(intro) && !intro.IsQueuedForDeletion() ? intro : null;
+
+            foreach (var type in consoles)
+                _store.CompleteTutorial(profile.Id, type);
+            _music.Stop();
+            Save(true, false);
+            _introsAllowed = true;
+            try
+            {
+                foreach (var type in consoles)
+                {
+                    ShowGrid(profile);
+                    await Frame();
+                    Require(Seen() is null, "the Grid has no start animation");
+                    Open(type);
+                    Require(Seen() is { Covering: true }, $"{type} starts with its animation");
+                    await Until(() => Seen() is { Time: > 0.3f }, $"the start of {type} moves");
+                    if (type != LauncherInterface.Bubbles && File.Exists(Path.Combine(IntroFolder(type), "boot.wav")))
+                        Require(Seen()!.Sounding, $"the start of {type} sounds");
+                    var front = FrontInterface();
+                    await Tap(back);
+                    // That of Canales goes on to its own end first.
+                    await Until(() => Seen() is not { Covering: true }, $"a button leaves the start of {type}");
+                    Require(FrontInterface() == front && front?.Type == type, $"the button that leaves the start of {type} does nothing in it");
+                    await Over($"the start of {type} goes away");
+                    Open(type);
+                    Require(Seen() is null, $"{type} does not start again on coming back to it");
+                }
+                ShowGrid(profile);
+                await Frame();
+                ShowConsole(profile, LauncherInterface.Cube);
+                await Over("a start left alone ends by itself");
+                foreach (var (intros, still, why) in new[] { (false, false, "switched off"), (true, true, "with Reduce motion") })
+                {
+                    Save(intros, still);
+                    foreach (var type in consoles)
+                    {
+                        ShowGrid(profile);
+                        await Frame();
+                        Open(type);
+                        Require(Seen() is null, $"{type} has no start {why}");
+                    }
+                }
+            }
+            finally
+            {
+                _introsAllowed = false;
+                EndIntro();
+                _store.UpdateSettings(profile.Id, settings);
+                _display = settings.Display;
+                ShowXmb(_store.GetActiveProfile()!);
+                await Frame();
+            }
+        }
+
         async Task CheckConsolePlayer(LauncherInterface type)
         {
             var profile = _store.GetActiveProfile()!;
@@ -9515,11 +9602,16 @@ public partial class ProfilesScreen
                     await Tap((JoyButton)_controls.Back);
                 await Until(() => SettingsShown && GetViewport().GuiGetFocusOwner()?.Name == "StartupEnabled", "the interfaces return to their option in Settings");
             }
+            // 2026-12-25: the start of the consoles is turned on and off here, and going through the interfaces keeps it.
+            SettingsRows("options").Single(row => row.Name == "SettingsIntros").GrabFocus();
+            await Tap((JoyButton)_controls.Confirm);
+            Require(!_store.GetActiveProfile()!.Settings.Intros, "the start animations are switched off in Settings");
             await TurnInterface(save: false);
             Require(_store.GetActiveProfile()!.Settings.Interfaces == hadInterfaces.Interfaces, "Back leaves the interfaces as they were");
             await TurnInterface(save: true);
             Require(_store.GetActiveProfile()!.Settings.Interfaces == (hadInterfaces.Interfaces ^ turned), "Confirm on an interface turns it on or off, and Save keeps it");
-            SaveProfileSettings(profile.Id, settings => settings with { Interfaces = hadInterfaces.Interfaces, StartupInterface = hadInterfaces.StartupInterface });
+            Require(!_store.GetActiveProfile()!.Settings.Intros, "saving the interfaces leaves the start animations switched off");
+            SaveProfileSettings(profile.Id, settings => settings with { Intros = true, Interfaces = hadInterfaces.Interfaces, StartupInterface = hadInterfaces.StartupInterface });
             RefreshSettingsOptions(_settingsView!);
 
             // 2026-12-18: the image providers are a full screen with the layout of Settings; Back returns to their option.

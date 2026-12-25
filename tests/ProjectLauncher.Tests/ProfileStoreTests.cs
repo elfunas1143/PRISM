@@ -33,6 +33,11 @@ public sealed class ProfileStoreTests : IDisposable
         reopened.UpdateSettings(first, spanish with { StartupInterface = LauncherInterface.Xmb });
         Assert.Equal(LauncherInterface.Xmb, new ProfileStore(Database).GetActiveProfile()?.Settings.StartupInterface);
         Assert.Equal(english, reopened.ListProfiles().Single(profile => profile.Id == second).Settings);
+        // The start of the consoles is on until it is switched off, for that profile only.
+        Assert.True(reopened.GetActiveProfile()!.Settings.Intros);
+        reopened.UpdateSettings(first, spanish with { Intros = false });
+        Assert.False(new ProfileStore(Database).GetActiveProfile()!.Settings.Intros);
+        Assert.True(reopened.ListProfiles().Single(profile => profile.Id == second).Settings.Intros);
         Assert.Throws<KeyNotFoundException>(() => reopened.Activate(0));
         Assert.Equal(first, reopened.GetActiveProfile()?.Id);
     }
@@ -152,7 +157,7 @@ public sealed class ProfileStoreTests : IDisposable
             connection.Open();
             using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 4);
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 5);
                 transaction.Commit();
             }
             using var insert = connection.CreateCommand();

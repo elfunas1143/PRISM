@@ -557,8 +557,7 @@ public partial class ProfilesScreen
             (T("Tarjeta de la esquina", "Corner card"), new[] { T("Derecha", "Right"), T("Izquierda", "Left"), T("Oculta", "Hidden") }[(int)Look.Corner], step => Look with { Corner = Next(Look.Corner, step) }),
             (T("Color de la tarjeta", "Card colour"), new[] { T("Blanca", "White"), T("Azul", "Blue"), T("Verde", "Green"), T("Roja", "Red"), T("Amarilla", "Yellow") }[(int)Look.Card], step => Look with { Card = Next(Look.Card, step) }),
             (T("Reloj", "Clock"), Look.Clock24 ? T("24 horas", "24 hours") : T("12 horas", "12 hours"), _ => Look with { Clock24 = !Look.Clock24 }),
-            (T("Sonidos", "Sounds"), Yes(Look.Sounds), _ => Look with { Sounds = !Look.Sounds }),
-            (T("Sonido de arranque", "Start sound"), Yes(Look.Boot), _ => Look with { Boot = !Look.Boot })
+            (T("Sonidos", "Sounds"), Yes(Look.Sounds), _ => Look with { Sounds = !Look.Sounds })
         ];
 
         public override bool Move(int x, int y)

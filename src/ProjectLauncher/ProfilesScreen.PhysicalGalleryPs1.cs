@@ -530,7 +530,9 @@ public partial class ProfilesScreen
                     // ---- 2026-12-24: the panel in the manner of the first Xbox, screen by screen, to compare with its canvas ----
                     if (set.StartsWith("console-", StringComparison.Ordinal))
                     {
-                        if (set.StartsWith("console-players-", StringComparison.Ordinal))
+                        if (set.StartsWith("console-intro-", StringComparison.Ordinal))
+                            await IntroPictures(profile, set["console-intro-".Length..], output);
+                        else if (set.StartsWith("console-players-", StringComparison.Ordinal))
                             await PlayerPictures(profile, set, Shot, Wait);
                         else
                             await ConsolePictures(profile, ids, folder, generated, set, Shot, Wait);

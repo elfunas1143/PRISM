@@ -17,8 +17,6 @@ public partial class ProfilesScreen
     {
         active = FreshProfile(active);
         bool tutorial = _tutorialRequest == LauncherInterface.Spiral || !_store.HasCompletedTutorial(active.Id, LauncherInterface.Spiral);
-        // The start of the console is heard on arriving, not on coming back from a window.
-        bool arriving = place is null && _lastInterfaceType != LauncherInterface.Spiral;
         PrepareTutorial(active, LauncherInterface.Spiral);
         var browser = BeginInterface(active, "SpiralBrowser", LauncherInterface.Spiral);
         // The tutorial points at a game: it starts in the library.
@@ -27,8 +25,6 @@ public partial class ProfilesScreen
             surface.GrabFocus();
         else
             _windowLayer.Retarget(surface);
-        if (arriving && _spiral!.Look.Boot)
-            _spiral.Sounds?.Boot();
         ScheduleInterfaceTutorial(active, LauncherInterface.Spiral, browser, surface, "SpiralTutorial", InterfaceTutorialText(LauncherInterface.Spiral));
     }
 
@@ -120,7 +116,7 @@ public partial class ProfilesScreen
             _dark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             if (!preview)
             {
-                Sounds = new SpiralSounds { Quiet = () => Screen._music.Playing || Screen._video.Active || Screen._gameRunning || Screen._awaitingReturn };
+                Sounds = new SpiralSounds();
                 root.AddChild(Sounds);
                 _status = Screen.AddLaunchStatus(root);
                 _status.Modulate = Colors.Transparent;

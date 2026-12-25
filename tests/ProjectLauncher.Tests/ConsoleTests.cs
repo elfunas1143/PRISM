@@ -25,7 +25,7 @@ public sealed class ConsoleTests : IDisposable
                 Assert.Equal(other == type, database.Profiles.HasCompletedTutorial(profile, other));
 
             Assert.Equal(ConsolePreferences.Default, database.Consoles.GetPreferences(profile, type));
-            var look = new ConsolePreferences { Tone = 3, Scene = 2, Detail = 1, Motion = false, Clock24 = false, Ambient = false, Sounds = false, Boot = false };
+            var look = new ConsolePreferences { Tone = 3, Scene = 2, Detail = 1, Motion = false, Clock24 = false, Ambient = false, Sounds = false };
             database.Consoles.SavePreferences(profile, type, look);
             foreach (var other in LauncherInterfaces.Consoles)
                 Assert.Equal(other == type ? look : ConsolePreferences.Default, database.Consoles.GetPreferences(profile, other));
@@ -46,8 +46,8 @@ public sealed class ConsoleTests : IDisposable
         using (var connection = database.Open())
         using (var older = connection.CreateCommand())
         {
-            older.CommandText = "UPDATE profiles SET interface_all=63 WHERE name='Todas';ALTER TABLE profiles DROP COLUMN interface_every;ALTER TABLE profiles DROP COLUMN interface_lead;DROP TABLE console_preferences;DROP TABLE console_tutorials;"
-                + $"PRAGMA user_version={LauncherDatabase.SchemaVersion - 1};";
+            older.CommandText = "UPDATE profiles SET interface_all=63 WHERE name='Todas';ALTER TABLE profiles DROP COLUMN interface_every;ALTER TABLE profiles DROP COLUMN interface_lead;DROP TABLE console_preferences;DROP TABLE console_tutorials;ALTER TABLE profiles DROP COLUMN intros;"
+                + $"PRAGMA user_version={LauncherDatabase.SchemaVersion - 2};";
             older.ExecuteNonQuery();
         }
         var profiles = new LauncherDatabase(Database).Profiles.ListProfiles();

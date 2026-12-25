@@ -18,7 +18,6 @@ public sealed record ConsolePreferences
     /// <summary>The music of the console's menu, in those that have it.</summary>
     public bool Ambient { get; init; } = true;
     public bool Sounds { get; init; } = true;
-    public bool Boot { get; init; } = true;
 
     public static ConsolePreferences Default { get; } = new();
 

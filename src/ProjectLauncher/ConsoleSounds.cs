@@ -10,11 +10,11 @@ public partial class ConsoleSounds(LauncherInterface type) : Node
 {
     private const float OriginalDb = -8, OwnDb = -15, MusicDb = -9;
     private const int Rate = 32000;
-    public const string BootSound = "boot", Tune = "music";
+    public const string Tune = "music";
     private static readonly Dictionary<string, AudioStream?> Originals = [];
     private static readonly Dictionary<(LauncherInterface, WiiCue), AudioStreamWav> Own = [];
     private readonly AudioStreamPlayer[] _players = [new(), new(), new(), new(), new()];
-    private readonly AudioStreamPlayer _boot = new() { Name = "ConsoleBoot" }, _music = new() { Name = "ConsoleMusic", Bus = AmbientMusic.Bus, VolumeDb = -80 };
+    private readonly AudioStreamPlayer _music = new() { Name = "ConsoleMusic", Bus = AmbientMusic.Bus, VolumeDb = -80 };
     private static readonly Dictionary<LauncherInterface, float> Places = [];
     private int _next;
     private ulong _lastHover;
@@ -61,32 +61,18 @@ public partial class ConsoleSounds(LauncherInterface type) : Node
     /// <summary>The user's music, a video or a game: the music of the console gives way to them.</summary>
     public Func<bool> Quiet { get; set; } = () => false;
     public WiiCue? LastCue { get; private set; }
-    internal bool Booting => _boot.Playing;
     internal bool Sounding => _music.Playing;
 
     public override void _Ready()
     {
         foreach (var player in _players)
             AddChild(player);
-        AddChild(_boot);
         AddChild(_music);
-    }
-
-    public void Boot()
-    {
-        if (!Enabled || Quiet() || Load(type, BootSound) is not { } stream)
-            return;
-        SoundPacks.Prepare(_boot, OriginalDb);
-        _boot.Stream = stream;
-        _boot.Play();
     }
 
     public override void _Process(double delta)
     {
-        bool quiet = Quiet();
-        if (_boot.Playing && quiet)
-            _boot.Stop();
-        bool wanted = Music && !quiet && !_boot.Playing && Load(type, Tune) is not null;
+        bool wanted = Music && !Quiet() && Load(type, Tune) is not null;
         if (!wanted && !_music.Playing)
             return;
         if (wanted && !_music.Playing)

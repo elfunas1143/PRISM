@@ -94,6 +94,7 @@ public partial class ProfilesScreen
     private void RegisterInterface(InterfaceContext context)
     {
         _interface = context;
+        ArriveAt(context);
         _lastInterfaceType = context.Type;
         // An interface with a panel of its own (the Shelf and the XMB, 2026-12-16) opens it; the Grid sets its own menu.
         _interfaceOptions = context.EditInterface ?? (opener => ShowUniversalMenu(context.Profile, opener ?? context.Surface, "options"));

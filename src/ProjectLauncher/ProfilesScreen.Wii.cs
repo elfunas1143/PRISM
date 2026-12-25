@@ -113,7 +113,7 @@ public partial class ProfilesScreen
             root.AddChild(_themeFile);
             if (!preview)
             {
-                Sounds = new WiiSounds { Quiet = () => Screen._music.Playing || Screen._video.Active || Screen._gameRunning || Screen._awaitingReturn || !Screen.GetWindow().HasFocus() };
+                Sounds = new WiiSounds { Quiet = () => Screen.IntroSounding || Screen._music.Playing || Screen._video.Active || Screen._gameRunning || Screen._awaitingReturn || !Screen.GetWindow().HasFocus() };
                 root.AddChild(Sounds);
                 Pointer = new WiiPointer { Name = "WiiPointer", Still = Still, Holding = () => Canvas.Dragging, Pixels = () => Canvas.Pixels, Wanted = () => Canvas.IsVisibleInTree() && !display.HighContrast };
                 root.AddChild(Pointer);

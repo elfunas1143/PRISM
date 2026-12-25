@@ -33,6 +33,10 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Los tráileres se pueden ver a pantalla completa.
 - Puedes cambiar el color, el dibujo y el movimiento del fondo, la tarjeta, el reloj y los sonidos.
 
+### Animaciones de inicio
+- Al entrar en la XMB o en cualquier interfaz de consola se ve el arranque de esa consola, recreado con su sonido y con el nombre PRISM.
+- Cualquier botón la salta. Se desactivan en Ajustes › Interfaces, y tampoco salen con «Reducir movimiento».
+
 ### Seis interfaces de consola
 - **Espectro**, inspirada en la PlayStation: bandas de colores, tarjetas de memoria para tus juegos y un visor con cinco efectos que se mueven con la música. Tiene menú azul y menú gris.
 - **Torres**, inspirada en la PlayStation 2: las luces que giran, los juegos flotando en la niebla y una ciudad donde cada juego es una torre, más alta cuantas más horas has jugado.

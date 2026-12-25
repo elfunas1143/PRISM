@@ -203,9 +203,18 @@ Donde contradigan a otros apartados, mandan estas.
 - En la esquina, el minijuego se juega solo; en grande, lo juega el usuario y se guarda su récord.
 - **Música (instrucción del usuario):** la portada del disco, cuadrada, y no un CD.
 - **Tráileres (instrucción del usuario):** botón de pantalla completa; también se entra pulsando el vídeo. Ahí los controles se esconden solos y no se ve la tarjeta. Atrás sale de pantalla completa.
-- **Ajustes solo personaliza la interfaz (instrucción del usuario):** color, dibujo y movimiento del fondo, icono, lugar y color de la tarjeta, reloj, sonidos y arranque. Se ve al momento; Guardar conserva y Atrás descarta. Editar interfaz abre esta pantalla.
-- **Sonidos originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario).** El arranque suena al llegar a la interfaz, no al volver de una ventana, y cede ante la música, los vídeos y los juegos. El menú de la consola no tiene música.
+- **Ajustes solo personaliza la interfaz (instrucción del usuario):** color, dibujo y movimiento del fondo, icono, lugar y color de la tarjeta, reloj y sonidos. Se ve al momento; Guardar conserva y Atrás descarta. Editar interfaz abre esta pantalla.
+- **Sonidos originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario).** El sonido de arranque solo suena con la animación de inicio (ver «Animaciones de inicio de las consolas»). El menú de la consola no tiene música.
 - Las ventanas y el buscador usan las formas claras de la Cuadrícula con los colores de la Wii. En las páginas con botones hasta el borde (editar canal) no se muestra la barra de ayuda.
+
+## Animaciones de inicio de las consolas (instrucción del usuario, 2026-12-25)
+
+- Al entrar en la XMB, Panel X, Canales, Espiral, Espectro, Torres, Cubo, Plaza, Nave o Burbujas se ve el arranque de su consola, recreado lo más igual posible y con su sonido original. La Cuadrícula y el Librero no son consolas: no tienen.
+- **Los textos con el nombre de la consola dicen PRISM.** Se quitan las líneas pequeñas del fabricante (Microsoft, Nintendo).
+- **Se desactivan en Ajustes › Interfaces.** El ajuste es de cada perfil y vale para todas. «Reducir movimiento» también las quita.
+- Salen al llegar desde otra interfaz o al elegir perfil, no al volver de una ventana. Cualquier botón las salta sin hacer nada más; el aviso de Canales pasa primero a su propio final y, si nadie pulsa, sigue solo.
+- Son mudas si suena la música del usuario o un vídeo, o si esa interfaz tiene los sonidos apagados. La de Burbujas es muda porque la consola también lo es.
+- Todo lo dibuja el programa: sin vídeos ni imágenes de las consolas.
 
 ## Interfaces de consola (instrucción del usuario, 2026-12-25)
 

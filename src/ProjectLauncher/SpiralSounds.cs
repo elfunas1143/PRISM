@@ -9,7 +9,6 @@ public partial class SpiralSounds : Node
 {
     private const float OriginalDb = -8, OwnDb = -15;
     private const int Rate = 32000;
-    public const string BootSound = "boot";
     private static readonly Dictionary<string, AudioStream?> Originals = [];
     private static readonly Dictionary<WiiCue, AudioStreamWav> Own = [];
 
@@ -24,7 +23,7 @@ public partial class SpiralSounds : Node
         WiiCue.Alert => "alert", WiiCue.Error => "error", _ => "confirm"
     };
 
-    internal static IEnumerable<string> Known => Enum.GetValues<WiiCue>().Select(Original).Append(BootSound).Distinct();
+    internal static IEnumerable<string> Known => Enum.GetValues<WiiCue>().Select(Original).Distinct();
 
     internal static AudioStream? Load(string name)
     {
@@ -45,37 +44,17 @@ public partial class SpiralSounds : Node
     }
 
     private readonly AudioStreamPlayer[] _players = [new(), new(), new(), new(), new()];
-    private readonly AudioStreamPlayer _boot = new() { Name = "SpiralBoot" };
     private int _next;
     private ulong _lastHover;
 
     public bool Enabled { get; set; } = true;
-    /// <summary>The user's music, a video or a game: the start of the console gives way to them.</summary>
-    public Func<bool> Quiet { get; set; } = () => false;
     public WiiCue? LastCue { get; private set; }
-    internal bool Booting => _boot.Playing;
 
     public SpiralSounds()
     {
         Name = "SpiralSounds";
         foreach (var player in _players)
             AddChild(player);
-        AddChild(_boot);
-    }
-
-    public void Boot()
-    {
-        if (!Enabled || Quiet() || Load(BootSound) is not { } stream)
-            return;
-        SoundPacks.Prepare(_boot, OriginalDb);
-        _boot.Stream = stream;
-        _boot.Play();
-    }
-
-    public override void _Process(double delta)
-    {
-        if (_boot.Playing && Quiet())
-            _boot.Stop();
     }
 
     public void Play(WiiCue cue)

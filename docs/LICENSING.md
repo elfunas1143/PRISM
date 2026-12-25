@@ -100,12 +100,14 @@ Licencias consultadas en la API de Commons el 2026-12-09.
   - Espectro (`personal-spectrum`): archive.org `scph-1001-00000`. Los efectos del menú se han preparado a partir de las tres muestras de la consola.
   - Torres (`personal-towers`): archive.org `scph-10000-00010`. Qué efecto suena en cada acción se decidió analizando los archivos, sin escucharlos en la consola.
   - Cubo (`personal-cube`): GitHub `VortexisTV/GameCube-SFX` y `VortexisTV/GameCube-Menu-Music`.
-  - Plaza (`personal-plaza`): archive.org `wiiumusic` y `console-boot-sounds`. Solo arranque, inicio y música.
+  - Plaza (`personal-plaza`): archive.org `wiiumusic` y `console-boot-sounds`. Solo arranque, inicio de juego y música.
   - Nave (`personal-ship`): archive.org `Boot_Sounds_Compilation`. Solo arranque.
   - Burbujas (`personal-bubbles`): archive.org `ps-vita-system-audio-soundtrack`. Solo la música del menú.
+- Animaciones de inicio (2026-12-25): cada `boot.wav` suena con la suya. Los de `personal-xmb` y `personal-wii` salen de archive.org `console-boot-sounds`, y el de `personal-panel`, de archive.org `Boot_Sounds_Compilation`. En los de Panel X, Canales y Torres se ajustaron los silencios.
+- Las animaciones son dibujos propios hechos a semejanza de los originales, con el texto PRISM. **Antes de distribuir, retirar o rehacer `IntroScenes*.cs` y `IntroKit.cs` (`IntroLetters`):** los símbolos de la P y la S, de la equis, del cubo y de la espiral se parecen a marcas de Sony, Microsoft, Nintendo y Sega.
 - Donde falta un efecto original suenan tonos propios de PRISM (`ConsoleSounds`).
 - Son de Sony, Nintendo y Sega: ninguna de esas páginas acredita permiso. Quedan fuera de Git, en `build/personal-*`; `Package.ps1` copia las carpetas junto al ejecutable. El launcher no los descarga.
-- Antes de distribuir, excluir las seis carpetas y reevaluar el parecido de los menús. Los dibujos son propios, sin logotipos de las consolas.
+- Antes de distribuir, excluir las seis carpetas y reevaluar el parecido de los menús. Los dibujos de los menús son propios, sin logotipos de las consolas; las animaciones de inicio sí se parecen a ellos.
 
 ## 3. Tipografía
 

@@ -30,8 +30,6 @@ public partial class ProfilesScreen
     {
         active = FreshProfile(active);
         bool tutorial = _tutorialRequest == type || !_store.HasCompletedTutorial(active.Id, type);
-        // The start of the console is heard on arriving, not on coming back from a window.
-        bool arriving = place is null && _lastInterfaceType != type;
         PrepareTutorial(active, type);
         var browser = BeginInterface(active, "ConsoleBrowser", type);
         // The tutorial points at a game: it starts in the library.
@@ -40,8 +38,6 @@ public partial class ProfilesScreen
             surface.GrabFocus();
         else
             _windowLayer.Retarget(surface);
-        if (arriving && _consoleDeck!.Look.Boot)
-            _consoleDeck.Sounds?.Boot();
         ScheduleInterfaceTutorial(active, type, browser, surface, $"{type}Tutorial", InterfaceTutorialText(type));
     }
 
@@ -395,7 +391,7 @@ public partial class ProfilesScreen
             _dark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             if (!preview)
             {
-                Sounds = new ConsoleSounds(type) { Name = "ConsoleSounds", Quiet = () => Screen._music.Playing || Screen._video.Active || Screen._gameRunning || Screen._awaitingReturn };
+                Sounds = new ConsoleSounds(type) { Name = "ConsoleSounds", Quiet = () => Screen.IntroSounding || Screen._music.Playing || Screen._video.Active || Screen._gameRunning || Screen._awaitingReturn };
                 root.AddChild(Sounds);
                 _status = Screen.AddLaunchStatus(root);
                 _status.Modulate = Colors.Transparent;
@@ -1308,8 +1304,6 @@ public partial class ProfilesScreen
             if (ConsoleSounds.HasMusic(Deck.Type))
                 rows.Add((T("Música del menú", "Menu music"), Yes(Look.Ambient), _ => Look with { Ambient = !Look.Ambient }));
             rows.Add((T("Sonidos", "Sounds"), Yes(Look.Sounds), _ => Look with { Sounds = !Look.Sounds }));
-            if (Deck.Type != LauncherInterface.Bubbles)
-                rows.Add((T("Sonido de arranque", "Start sound"), Yes(Look.Boot), _ => Look with { Boot = !Look.Boot }));
             return rows;
         }
 

@@ -368,6 +368,7 @@ public sealed class ShelfTests : IDisposable
                 ALTER TABLE profiles DROP COLUMN interface_lead;
                 DROP TABLE console_preferences;
                 DROP TABLE console_tutorials;
+                ALTER TABLE profiles DROP COLUMN intros;
                 ALTER TABLE profiles DROP COLUMN interface_set;
                 ALTER TABLE profiles DROP COLUMN interface_startup;
                 ALTER TABLE profiles DROP COLUMN panel_tutorial;
@@ -376,7 +377,7 @@ public sealed class ShelfTests : IDisposable
                 DROP TABLE vinyl_search_settings;
                 DROP TABLE vinyl_search_usage;
                 ALTER TABLE grid_widgets DROP COLUMN look;
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 12};
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 13};
                 """, connection);
             command.ExecuteNonQuery();
         }

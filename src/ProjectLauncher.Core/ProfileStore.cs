@@ -20,7 +20,7 @@ public sealed class ProfileStore
     {
         using var command = Command(connection, """
             SELECT p.id, p.name, p.language, coalesce(p.interface_every, p.interface_all, p.interface_set, p.interfaces), coalesce(p.interface_lead, p.interface_first, p.interface_startup, p.startup), p.text_percent, p.high_contrast, p.reduce_motion, p.fps,
-                p.resource_kinds, p.resource_download_mode
+                p.resource_kinds, p.resource_download_mode, p.intros
             FROM profiles p JOIN app_state s ON s.active_profile = p.id
             WHERE s.id = 1;
             """, transaction);
@@ -38,7 +38,7 @@ public sealed class ProfileStore
     {
         using var command = Command(connection, """
             SELECT id, name, language, coalesce(interface_every, interface_all, interface_set, interfaces), coalesce(interface_lead, interface_first, interface_startup, startup), text_percent, high_contrast, reduce_motion, fps,
-                resource_kinds, resource_download_mode
+                resource_kinds, resource_download_mode, intros
             FROM profiles ORDER BY id;
             """, transaction);
         using var reader = command.ExecuteReader();
@@ -60,8 +60,8 @@ public sealed class ProfileStore
         using var transaction = connection.BeginTransaction();
         using var insert = Command(connection, """
             INSERT INTO profiles(name, language, interfaces, startup, interface_set, interface_startup, interface_all, interface_first, interface_every, interface_lead, text_percent, high_contrast, reduce_motion, fps,
-                resource_kinds, resource_download_mode)
-            VALUES($name, $language, $interfaces, $startup, $interfaceSet, $interfaceStartup, $interfaceAll, $interfaceFirst, $interfaceEvery, $interfaceLead, $textPercent, $contrast, $motion, $fps, $kinds, $mode)
+                resource_kinds, resource_download_mode, intros)
+            VALUES($name, $language, $interfaces, $startup, $interfaceSet, $interfaceStartup, $interfaceAll, $interfaceFirst, $interfaceEvery, $interfaceLead, $textPercent, $contrast, $motion, $fps, $kinds, $mode, $intros)
             RETURNING id;
             """, transaction);
         insert.Parameters.AddWithValue("$name", name);
@@ -159,7 +159,7 @@ public sealed class ProfileStore
             UPDATE profiles SET language=$language, interfaces=$interfaces, startup=$startup,
                 interface_set=$interfaceSet, interface_startup=$interfaceStartup, interface_all=$interfaceAll, interface_first=$interfaceFirst, interface_every=$interfaceEvery, interface_lead=$interfaceLead, text_percent=$textPercent,
                 high_contrast=$contrast, reduce_motion=$motion, fps=$fps,
-                resource_kinds=$kinds, resource_download_mode=$mode WHERE id=$id;
+                resource_kinds=$kinds, resource_download_mode=$mode, intros=$intros WHERE id=$id;
             """, transaction);
         command.Parameters.AddWithValue("$id", id);
         BindSettings(command, settings);
@@ -236,6 +236,7 @@ public sealed class ProfileStore
         command.Parameters.AddWithValue("$fps", settings.Display.Fps);
         command.Parameters.AddWithValue("$kinds", settings.Resources.Kinds);
         command.Parameters.AddWithValue("$mode", (int)settings.Resources.Mode);
+        command.Parameters.AddWithValue("$intros", settings.Intros);
     }
 
     private static LauncherProfile ReadProfile(SqliteDataReader reader) => new(
@@ -245,6 +246,7 @@ public sealed class ProfileStore
             (LauncherInterface)reader.GetInt32(4))
         {
             Display = new DisplayPreferences(reader.GetInt32(5), reader.GetBoolean(6), reader.GetBoolean(7), reader.GetInt32(8)),
-            Resources = new ResourcePreferences(reader.GetInt32(9), (ResourceDownloadMode)reader.GetInt32(10))
+            Resources = new ResourcePreferences(reader.GetInt32(9), (ResourceDownloadMode)reader.GetInt32(10)),
+            Intros = reader.GetBoolean(11)
         });
 }

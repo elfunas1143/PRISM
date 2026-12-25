@@ -104,7 +104,7 @@ public partial class ProfilesScreen
             if (!preview)
             {
                 Sounds = new PanelSounds();
-                Sounds.Quiet = () => Screen._music.Playing || Screen._video.Active || Screen._gameRunning || Screen._awaitingReturn
+                Sounds.Quiet = () => Screen.IntroSounding || Screen._music.Playing || Screen._video.Active || Screen._gameRunning || Screen._awaitingReturn
                     || !Screen.GetWindow().HasFocus();
                 root.AddChild(Sounds);
                 // The launch message is drawn by the panel; the label only carries it.

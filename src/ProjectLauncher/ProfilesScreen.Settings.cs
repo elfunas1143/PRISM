@@ -583,7 +583,14 @@ public partial class ProfilesScreen
                             }),
                         new("StartupEnabled", "check", T("Activar o desactivar interfaces", "Enable or disable interfaces"),
                             (enabled.Count == 1 ? T("1 activa", "1 active") : T($"{enabled.Count} activas", $"{enabled.Count} active")), T("Elige cuáles quieres usar", "Choose which ones to use"), SettingsStep.Screen,
-                            _ => ShowEditor(editing: Profile(), previous: Profile(), onlyInterfaces: true))
+                            _ => ShowEditor(editing: Profile(), previous: Profile(), onlyInterfaces: true)),
+                        new("SettingsIntros", "video", T("Animación de inicio de las consolas", "Console start animations"), OnOff(profile.Settings.Intros),
+                            profile.Settings.Display.ReduceMotion ? T("No salen con «Reducir movimiento»", "Not shown with \"Reduce motion\"") : T("Al entrar en cada interfaz de consola", "On entering each console interface"), SettingsStep.Inline, _ =>
+                            {
+                                var view = View();
+                                SaveProfileSettings(id, settings => settings with { Intros = !settings.Intros });
+                                SettingsChanged(view, "SettingsIntros");
+                            }) { On = profile.Settings.Intros }
                     };
                     // R15: each interface's interactive tutorial, again, over the interface itself.
                     foreach (var tutorial in enabled)

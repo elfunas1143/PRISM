@@ -164,6 +164,10 @@ En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones
 - **Tráileres:** el último botón, o pulsar el vídeo, lo pone a pantalla completa. Atrás vuelve a la ventana.
 - **Ajustes:** cambian el color y el fondo, el icono elegido, la tarjeta, el reloj y los sonidos. **Guardar** conserva los cambios y Atrás los deshace.
 
+### Animaciones de inicio
+
+Al entrar en la XMB, Panel X, Canales, Espiral, Espectro, Torres, Cubo, Plaza, Nave o Burbujas se ve el arranque de su consola, con el nombre PRISM. Cualquier botón la salta. Para quitarlas todas: **Ajustes › Interfaces › Animación de inicio de las consolas**. Con «Reducir movimiento» tampoco salen, y son mudas mientras suena tu música.
+
 ### Espectro, Torres, Cubo, Plaza, Nave y Burbujas
 
 - **En todas:** LB / RB (Q / E) cambian de grupo o de página, Y / O abre las opciones del juego y L3 / F6 abre su pantalla propia.
