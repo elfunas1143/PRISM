@@ -27,6 +27,11 @@ public partial class ProfilesScreen
             spiral.OpenPlayer();
             return;
         }
+        if (FrontInterface()?.Type.IsConsole() == true && _consoleDeck is { } console)
+        {
+            console.OpenPlayer();
+            return;
+        }
         if (FrontInterface()?.Type == LauncherInterface.Wii && _wii is { } wii)
         {
             wii.OpenPlayer();

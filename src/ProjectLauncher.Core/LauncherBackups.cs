@@ -109,6 +109,8 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM panel_preferences;
             DELETE FROM wii_preferences;
             DELETE FROM spiral_preferences;
+            DELETE FROM console_preferences;
+            DELETE FROM console_tutorials;
             DELETE FROM wii_channels;
             DELETE FROM wii_notes;
             DELETE FROM shelf_decorations;

@@ -505,7 +505,7 @@ public partial class ProfilesScreen
             gridWindow.Size = new Vector2I(1280, 720);
             await Until(() => GetViewportRect().Size == new Vector2(1280, 720), "the Grid checks run in a 1280 × 720 window");
             // A run by parts that skips an interface's own part finds its tutorial done, as the complete run would.
-            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii, LauncherInterface.Spiral })
+            foreach (var type in (LauncherInterface[])[LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel, LauncherInterface.Wii, LauncherInterface.Spiral, .. LauncherInterfaces.Consoles])
                 if (!Part(type.ToString()))
                     _store.CompleteTutorial(profile.Id, type);
             if (Part("GridPagination")) await CheckGridPagination();
@@ -536,10 +536,14 @@ public partial class ProfilesScreen
             if (Part("Panel")) await CheckPanel();
             if (Part("Wii")) await CheckWii();
             if (Part("Spiral")) await CheckSpiral();
+            foreach (var type in LauncherInterfaces.Consoles)
+                if (Part(type.ToString())) await CheckConsole(type);
             if (Part("Music")) await CheckMusic();
             if (Part("XmbMusic")) await CheckXmbMusic();
             if (Part("PanelPlayer")) await CheckPanelPlayer();
             if (Part("SpiralPlayer")) await CheckSpiralPlayer();
+            foreach (var type in LauncherInterfaces.Consoles)
+                if (Part(type + "Player")) await CheckConsolePlayer(type);
             if (Part("StrayBackdrop")) await CheckStrayBackdrop();
             if (Part("YouTubeMusic")) await CheckYouTubeMusic();
             // The Shelf checks measure the digital booklet of the PC game, no longer the PC default (2026-12-18).
@@ -2999,15 +3003,16 @@ public partial class ProfilesScreen
                     await Frame();
                     return [.. Tabs(manager).Select(button => button.Text)];
                 }
-                foreach (var (type, own) in new (LauncherInterface, string[])[]
-                {
+                foreach (var (type, own) in ((LauncherInterface, string[])[])
+                [
                     (LauncherInterface.Grid, [T("Icono", "Icon"), T("Logotipo", "Logo"), T("Fondo", "Background")]),
                     (LauncherInterface.Shelf, ["Manual"]),
                     (LauncherInterface.Xmb, [T("Logotipo", "Logo"), T("Tarjeta", "Card"), T("Fondo", "Background"), T("Música", "Music")]),
                     (LauncherInterface.Panel, [T("Icono", "Icon")]),
                     (LauncherInterface.Spiral, [T("Icono", "Icon")]),
+                    .. LauncherInterfaces.Consoles.Select(type => (type, new[] { T("Icono", "Icon"), T("Fondo", "Background") })),
                     (LauncherInterface.Wii, [T("Icono", "Icon"), T("Logotipo", "Logo"), T("Fondo", "Background"), T("Música", "Music")])
-                })
+                ])
                 {
                     string[] offered = await TabsFor(1 + Array.IndexOf(Interfaces, type));
                     string[] box = [T("Conjuntos", "Sets"), T("Portada", "Front cover"), T("Contraportada", "Back cover"), T("Lomo", "Spine"), T("Disco 1", "Disc 1")];
@@ -3654,6 +3659,226 @@ public partial class ProfilesScreen
             _store.UpdateSettings(profile.Id, settings);
             profile = _store.GetActiveProfile()!;
             // The checks that follow start at the XMB.
+            ShowXmb(profile);
+            await Frame();
+        }
+
+        // 2026-12-25: the interfaces after a console, each walked with the controller.
+        async Task OnConsole(string page, string message)
+        {
+            await Until(() => _consoleDeck?.PageName == page && _consoleDeck.Settled && _consoleDeck.Canvas.Keys.Any(), $"{message} ({_consoleDeck?.PageName})");
+            await Frame();
+            await Frame();
+        }
+        async Task PickConsole(string key)
+        {
+            await Until(() => _consoleDeck!.Canvas.Keys.Contains(key), $"{key} is on {_consoleDeck?.PageName}");
+            _consoleDeck!.Canvas.Choose(key);
+            await Frame();
+        }
+
+        async Task CheckConsole(LauncherInterface type)
+        {
+            var profile = _store.GetActiveProfile()!;
+            var settings = profile.Settings;
+            _store.UpdateSettings(profile.Id, settings with { Interfaces = LauncherInterface.All, Display = new DisplayPreferences(100, false, false, 60) });
+            profile = _store.GetActiveProfile()!;
+            var before = _database.Consoles.GetPreferences(profile.Id, type);
+            var game = _library.ListByPlatform("Windows").Single();
+            var (confirm, back, stick) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back, _gridJumpButton == GridJumpButton.R3 ? JoyButton.RightStick : JoyButton.LeftStick);
+            ShowConsole(profile, type);
+            await FinishTutorial(profile, type, keyboardFirst: false);
+            string folder = ConsoleSounds.PersonalFolder(type);
+            if (Directory.Exists(folder))
+                Require(Directory.GetFiles(folder).All(file => ConsoleSounds.Load(type, Path.GetFileNameWithoutExtension(file)) is not null), $"Godot reads every original sound of {type}");
+
+            ShowConsole(profile, type);
+            string main = _consoleDeck!.PageName;
+            await OnConsole(main, $"{type} opens at its menu");
+            Require(FrontInterface()?.Type == type && _style.Scope == LauncherStyles.ScopeOf(type), $"{type} is the interface in front, with its style");
+            (string Key, string Page)[] doors = type switch
+            {
+                LauncherInterface.Spectrum => [("games", nameof(SpectrumGames)), ("music", nameof(SpectrumMusic)), ("films", nameof(SpectrumFilms)), ("viewer", nameof(SpectrumViewer)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Towers => [("games", nameof(TowersGames)), ("music", nameof(TowersMusic)), ("films", nameof(TowersFilms)), ("city", nameof(TowersCity)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Cube => [("games", nameof(CubeGames)), ("calendar", nameof(CubeCalendar)), ("music", nameof(CubeMusic)), ("films", nameof(CubeFilms)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Plaza => [("quick", nameof(PlazaQuick)), ("music", nameof(PlazaMusic)), ("films", nameof(PlazaFilms)), ("square", nameof(PlazaSquare)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Ship => [("journey", nameof(ShipJourney)), ("music", nameof(ShipMusic)), ("films", nameof(ShipFilms)), ("memory", nameof(ShipMemory)), ("settings", nameof(ConsoleSettings))],
+                _ => [("g0", nameof(BubblesMusic)), ("g1", nameof(BubblesFilms)), ("g2", nameof(ConsoleSettings)), ("lock", nameof(BubblesLock))]
+            };
+            string games = _consoleDeck.Page is ConsoleGames ? main : _consoleDeck.Skin.Games().GetType().Name;
+            // Everything on a page is within reach of the controller, starting where the page starts.
+            async Task Reach(string page)
+            {
+                var canvas = _consoleDeck!.Canvas;
+                string start = canvas.Selected;
+                string[] all = [.. canvas.Stops];
+                Require(all.Contains(start), $"{page} starts at something that is there ({start})");
+                var known = new HashSet<string> { start };
+                var next = new Queue<string>(known);
+                while (next.Count > 0 && known.Count < 120)
+                {
+                    string from = next.Dequeue();
+                    foreach (var (x, y) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    {
+                        // The walk has moved the list on: back to where this one is seen.
+                        if (!canvas.Stops.Contains(from) && _consoleDeck.Page.Lists.FirstOrDefault(list => list.Of(from) is not null) is { } moved)
+                        {
+                            moved.Take(moved.Of(from)!.Value);
+                            canvas.Choose(from);
+                            await Frame();
+                            await Frame();
+                        }
+                        if (!canvas.Stops.Contains(from))
+                            break;
+                        canvas.Choose(from);
+                        await Frame();
+                        _consoleDeck.Page.Move(x, y);
+                        await Frame();
+                        if (known.Add(canvas.Selected))
+                            next.Enqueue(canvas.Selected);
+                    }
+                }
+                string[] lost = [.. all.Where(key => !known.Contains(key))];
+                Require(lost.Length == 0, $"the controller reaches everything in {page} ({string.Join(", ", lost)})");
+            }
+            await Reach(main);
+            foreach (var (key, page) in doors)
+            {
+                ShowConsole(profile, type);
+                await OnConsole(main, "the menu is back");
+                await PickConsole(key);
+                await Tap(confirm);
+                await OnConsole(page, $"{key} opens its window");
+                await Tap(back);
+                await OnConsole(main, "Back returns to the menu");
+                Require(_consoleDeck!.Canvas.Selected == key && _consoleDeck.Sounds!.LastCue == WiiCue.Back, $"Back sounds and returns to the same option ({_consoleDeck.Canvas.Selected}, {_consoleDeck.Sounds!.LastCue})");
+                await Tap(confirm);
+                await OnConsole(page, $"{key} opens again");
+                await Reach(page);
+            }
+            ShowConsole(profile, type);
+            await OnConsole(main, "the menu is back");
+            await Tap(stick);
+            await Until(() => _consoleDeck!.PageName != main && _consoleDeck.Settled, "the stick button opens the special window");
+            await Frame();
+            await Tap(back);
+            await OnConsole(main, "Back leaves the special window");
+
+            // The library, with a game chosen.
+            ShowConsole(profile, type, ConsoleGamesAt(type, game.Id));
+            await OnConsole(games, "the library opens");
+            Require(_consoleDeck!.Page.Game?.Id == game.Id, "it opens at the game asked for");
+            await Reach(games);
+            ShowConsole(profile, type, ConsoleGamesAt(type, game.Id));
+            await OnConsole(games, "the library opens again");
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            await OnConsole(nameof(ConsoleSheet), "the options button opens those of the game");
+            bool liked = _library.GetPersonalDetails(profile.Id, game.Id).Favorite;
+            await PickConsole("favourite");
+            await Tap(confirm);
+            Require(_library.GetPersonalDetails(profile.Id, game.Id).Favorite != liked, "a game is marked as favourite");
+            await PickConsole("favourite");
+            await Tap(confirm);
+            await Tap(back);
+            await OnConsole(games, "Back returns to the library");
+            await Tap(LauncherInput.Button(ShortcutAction.Universal));
+            await Until(() => UniversalMenuOpen, "the side menu opens");
+            Require(_menu!.Skin == EditSkin.Console, $"the side menu has the look of {type}");
+            await Tap(back);
+            await Until(() => _windowLayer.Count == 0, "Back closes the side menu");
+
+            // Settings: seen at once, thrown away with Back and kept with Save.
+            var kept = _database.Consoles.GetPreferences(profile.Id, type);
+            ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => new ConsoleSettings(deck)]));
+            await OnConsole(nameof(ConsoleSettings), "the settings open");
+            await PickConsole("row0");
+            await Tap(JoyButton.DpadRight);
+            Require(_consoleDeck!.Look.Tone == kept.Tone + 1 && _database.Consoles.GetPreferences(profile.Id, type) == kept, "a colour is seen before keeping it");
+            await Tap(back);
+            await OnConsole(main, "Back leaves the settings");
+            Require(_consoleDeck.Look == kept, "Back throws the changes away");
+            ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => new ConsoleSettings(deck)]));
+            await OnConsole(nameof(ConsoleSettings), "the settings open again");
+            await PickConsole("row0");
+            await Tap(JoyButton.DpadRight);
+            await PickConsole("save");
+            await Tap(confirm);
+            await OnConsole(main, "Save closes the settings");
+            Require(_database.Consoles.GetPreferences(profile.Id, type).Tone == kept.Tone + 1, "Save keeps the colour");
+
+            ShowConsole(profile, type, ConsoleGamesAt(type, game.Id));
+            await OnConsole(games, "the library opens to play");
+            await Tap(confirm);
+            if (type == LauncherInterface.Bubbles)
+            {
+                await OnConsole(nameof(BubblesGame), "a bubble opens the window of its game");
+                await Reach(nameof(BubblesGame));
+                await PickConsole("start");
+                await Tap(confirm);
+            }
+            Require(_consoleDeck!.Sounds!.LastCue == WiiCue.Start, $"confirming on a game launches it ({_consoleDeck.Sounds.LastCue})");
+            await Until(() => FrontInterface()?.Type == type && !_gameRunning && !_awaitingReturn, $"{type} comes back after the launch");
+            _database.Consoles.SavePreferences(profile.Id, type, before);
+            _store.UpdateSettings(profile.Id, settings);
+            ShowXmb(_store.GetActiveProfile()!);
+            await Frame();
+        }
+
+        // Their players; the records come from the music checks and the video is made here.
+        async Task CheckConsolePlayer(LauncherInterface type)
+        {
+            var profile = _store.GetActiveProfile()!;
+            _store.CompleteTutorial(profile.Id, type);
+            var (confirm, back) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back);
+            _music.Stop();
+            _music.Queue.Clear();
+            var full = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
+            ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => deck.Skin.Music("album" + full.Id)]));
+            string player = _consoleDeck!.PageName;
+            await OnConsole(player, $"the player of {type} opens");
+            await PickConsole("song0");
+            await Tap(confirm);
+            Require(_music.Track?.Id == _database.Music.Tracks(full.Id)[0].Id, "a song plays from the list");
+            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
+            await OnConsole(nameof(ConsoleSheet), "a song has its options");
+            int waiting = _music.Queue.Tracks.Count;
+            await PickConsole("add");
+            await Tap(confirm);
+            await OnConsole(player, "the song is added and the player is back");
+            Require(_music.Queue.Tracks.Count == waiting + 1, "the song waits in the queue");
+            await PickConsole("volume");
+            int volume = _music.Volume;
+            await Tap(volume > 50 ? JoyButton.DpadLeft : JoyButton.DpadRight);
+            Require(Math.Abs(_music.Volume - volume) == 5, "left and right change the volume");
+            _music.SetVolume(volume);
+            await PickConsole("tab2");
+            await Tap(confirm);
+            await PickConsole("cover");
+            await Tap(confirm);
+            await OnConsole(nameof(ConsoleSheet), "the queue has its options");
+            await PickConsole("clear");
+            await Tap(confirm);
+            await OnConsole(player, "the player is back");
+            Require(!_music.Active && _music.Queue.Tracks.Count == 0, "the queue is emptied");
+
+            string trailer = Path.Combine(_dataDirectory, "console-trailer.avi");
+            SyntheticVideo.WriteAvi(trailer, 160, 90, 12, 20, audio: true);
+            var game = _library.ListAll(profile.Id)[0];
+            _database.Videos.AddLocal(game.Id, trailer, VideoKind.Trailer);
+            var video = _database.Videos.List(game.Id)[^1];
+            ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => deck.Skin.Films(video.Id, play: true)]));
+            string films = _consoleDeck!.PageName, main = _consoleDeck.Skin.Main().GetType().Name;
+            await OnConsole(films, $"the trailers of {type} open");
+            await Until(() => _video.Playing && _video.PositionMs > 0, "the trailer plays");
+            await PickConsole("full");
+            await Tap(confirm);
+            Require(((ConsoleFilms)_consoleDeck.Page).Whole && _video.Playing, "the trailer fills the screen and goes on");
+            await Tap(back);
+            Require(!((ConsoleFilms)_consoleDeck.Page).Whole && _consoleDeck.PageName == films && _video.Active, "Back leaves the full screen and the trailer goes on");
+            await Tap(back);
+            await OnConsole(main, "Back leaves the trailers");
+            Require(!_video.Active, "leaving stops the trailer");
+            _database.Videos.Remove(video.Id);
             ShowXmb(profile);
             await Frame();
         }
@@ -5179,11 +5404,12 @@ public partial class ProfilesScreen
                 "UniversalDesktop", "UniversalExit"];
             Require(Enum.GetValues<StyleScope>().Select(scope => LauncherStyles.For(scope).Background).Distinct().Count() == Enum.GetValues<StyleScope>().Length,
                 "the Grid, Shelf, XMB, universal and music (R8) styles are independent");
-            foreach (var (type, show) in new (LauncherInterface, Action)[]
-            {
+            foreach (var (type, show) in ((LauncherInterface, Action)[])
+            [
                 (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile)),
-                (LauncherInterface.Panel, () => ShowPanel(profile)), (LauncherInterface.Wii, () => ShowWii(profile)), (LauncherInterface.Spiral, () => ShowSpiral(profile))
-            })
+                (LauncherInterface.Panel, () => ShowPanel(profile)), (LauncherInterface.Wii, () => ShowWii(profile)), (LauncherInterface.Spiral, () => ShowSpiral(profile)),
+                .. LauncherInterfaces.Consoles.Select(type => (type, (Action)(() => ShowConsole(profile, type))))
+            ])
             {
                 show();
                 await Frame();
@@ -5220,7 +5446,7 @@ public partial class ProfilesScreen
                     $"the universal menu hides the suspended community content and performance monitor in {type}");
                 Require(_windowLayer.Active == menu, $"the menu is the active window in {type}");
                 // 2026-12-23: the menu has the look of each interface; high contrast keeps the universal one.
-                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, LauncherInterface.Panel => EditSkin.Panel, LauncherInterface.Wii => EditSkin.Wii, LauncherInterface.Spiral => EditSkin.Spiral, _ => EditSkin.Grid };
+                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, LauncherInterface.Panel => EditSkin.Panel, LauncherInterface.Wii => EditSkin.Wii, LauncherInterface.Spiral => EditSkin.Spiral, LauncherInterface.Grid => EditSkin.Grid, _ => EditSkin.Console };
                 Require(_menu.Skin == (_display.HighContrast ? null : own), $"the side menu has the look of {type} ({_menu.Skin})");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(_interfaceBrowser == browser && Dialog("UniversalMenu").Visible, $"the search shortcut does not act under the universal menu in {type}");

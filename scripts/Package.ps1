@@ -50,9 +50,11 @@ try {
     if (Test-Path -LiteralPath $personalPanel -PathType Container) {
         Copy-Item -Recurse -LiteralPath $personalPanel -Destination $export
     }
-    $personalSpiral = Join-Path $BuildRoot 'personal-spiral'
-    if (Test-Path -LiteralPath $personalSpiral -PathType Container) {
-        Copy-Item -Recurse -LiteralPath $personalSpiral -Destination $export
+    foreach ($console in 'spiral', 'spectrum', 'towers', 'cube', 'plaza', 'ship', 'bubbles') {
+        $personalConsole = Join-Path $BuildRoot "personal-$console"
+        if (Test-Path -LiteralPath $personalConsole -PathType Container) {
+            Copy-Item -Recurse -LiteralPath $personalConsole -Destination $export
+        }
     }
     $personalWii = Join-Path $BuildRoot 'personal-wii'
     if (Test-Path -LiteralPath $personalWii -PathType Container) {
@@ -83,7 +85,7 @@ try {
     }
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("controller-test-" + [Guid]::NewGuid().ToString('N'))
     $controllerLog = Join-Path $export 'controller.log'
-    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 20000 --log-file "{0}" -- --controller-smoke' -f $controllerLog) -WindowStyle Hidden -PassThru
+    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 60000 --log-file "{0}" -- --controller-smoke' -f $controllerLog) -WindowStyle Hidden -PassThru
     # The full controller regression takes about 2 min on the exported build (115-117 s since R18); the limit only catches a hang.
     if (!$process.WaitForExit(600000)) { $process.Kill(); throw 'La comprobación del mando no terminó.' }
     $controllerPassed = Select-String -LiteralPath $controllerLog -SimpleMatch 'PROJECT_LAUNCHER_CONTROLLER_OK' -Quiet

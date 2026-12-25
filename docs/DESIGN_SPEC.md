@@ -7,7 +7,7 @@ Decisiones visuales y funcionales **aprobadas o pedidas por el usuario**, organi
 
 ## Principios generales (U)
 
-- Las seis interfaces (Cuadrícula, Librero 3D, XMB, Panel X, Canales, Espiral) ocupan toda la ventana, sin recuadros grises, márgenes genéricos ni barra superior de navegación (D-R1-03). Cada una tiene su propia identidad visual, navegación, animaciones y sonidos.
+- Las doce interfaces (Cuadrícula, Librero 3D, XMB, Panel X, Canales, Espiral, Espectro, Torres, Cubo, Plaza, Nave, Burbujas) ocupan toda la ventana, sin recuadros grises, márgenes genéricos ni barra superior de navegación (D-R1-03). Cada una tiene su propia identidad visual, navegación, animaciones y sonidos.
 - Comparten datos y sistemas: biblioteca, metadatos, proveedores, ejecución, emuladores, música, tráilers, descargas, almacenamiento, estadísticas, configuración y recursos.
 - Componentes universales, iguales en las tres: menú universal, configuración, opciones del juego, buscador, teclado virtual, administrador de recursos, descargas, confirmaciones, estadísticas y perfiles.
 - Todo se usa con mando, teclado y ratón. Indicaciones de controles permanentes, discretas, contextuales (solo del contexto activo) y con el estilo de cada interfaz.
@@ -207,6 +207,24 @@ Donde contradigan a otros apartados, mandan estas.
 - **Sonidos originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario).** El arranque suena al llegar a la interfaz, no al volver de una ventana, y cede ante la música, los vídeos y los juegos. El menú de la consola no tiene música.
 - Las ventanas y el buscador usan las formas claras de la Cuadrícula con los colores de la Wii. En las páginas con botones hasta el borde (editar canal) no se muestra la barra de ayuda.
 
+## Interfaces de consola (instrucción del usuario, 2026-12-25)
+
+- El usuario pidió las seis de una vez, según sus lienzos y con los sonidos originales de serie. Los nombres los propuso el agente y el usuario puede cambiarlos.
+
+| Interfaz | Consola y lienzo (https://claude.ai/artifact/…) | Lo que la distingue |
+|---|---|---|
+| Espectro (`Spectrum`) | PlayStation, 3GAoJJA4rvfYhmQja8Gw78 | Visor de sonido con cinco efectos; menú azul o gris |
+| Torres (`Towers`) | PlayStation 2, 3sYQ6MRhMkRqgoAiKnMSFW | Ciudad de horas: una torre por juego |
+| Cubo (`Cube`) | GameCube, 956C4T1tmVD34uMg7mwbWU | Calendario de partidas |
+| Plaza (`Plaza`) | Wii U, RdctCiTEzdi25fV9cn3FFU | La plaza con gente; Inicio rápido |
+| Nave (`Ship`) | Saturn, LicExCMx8uPWC4qHXLo2Qf | Viaje: cada juego es un planeta |
+| Burbujas (`Bubbles`) | PS Vita, HpVSY9aW7KWLkZtoS2AGUb | Ventana del juego y pantalla de bloqueo que se despegan |
+
+- Valen para todas las decisiones de Espiral: portada del disco y no un CD, tráileres a pantalla completa y Ajustes que solo personalizan la interfaz. El menú lateral es el común, con sus colores.
+- L3 / F6 abre la pantalla propia de cada una. Lo que enseñan (horas, días, avisos) son datos reales de PRISM; no hay textos inventados.
+- En Plaza y Burbujas, el menú es la biblioteca. En Burbujas, confirmar abre la ventana del juego y ahí se inicia.
+- El reproductor de música del Cubo es siempre verde, elijas el color que elijas.
+
 ## Cajas, discos, cartuchos y manuales (R4)
 
 - Objetos realistas estilizados, proporciones y materiales convincentes; reutilización y rendimiento antes que detalle milimétrico. Mismo modelo cuando la diferencia física es pequeña; color, transparencia o arte por materiales (U). Mismos modelos en las tres interfaces.
@@ -320,7 +338,7 @@ La referencia técnica está en `docs/VINYL_SEARCH.md`.
 - Diseño moderno inspirado en PS5; resultados en cuadrículas con ampliación y vista previa; pestañas por tipo de recurso adaptadas al modelo físico; comparación actual/nuevo con confirmación antes de reemplazar; importación local.
 - **Navegación y vista de versiones (instrucción del usuario, 2026-12-18):**
   - Las pestañas de un juego van en dos niveles: grupos Caja, Soportes, Pantalla y Más (`ResourceCatalog.Group`), y debajo las pestañas del grupo. LB/RB (Q/E, RePág/AvPág) recorren todas las pestañas; LT/RT (A/D) pasan al primer grupo siguiente o anterior. Los glifos del dispositivo en uso y el contador «n / total» flanquean la fila. Sin pestaña de capturas.
-  - Filtro «Interfaz» (instrucción del usuario, 2026-12-24): Todas, Cuadrícula, Librero, XMB, Panel X, Canales o Espiral (`ResourceCatalog.ShownIn`); la interfaz activa lleva «(En uso)». Se recuerda durante la sesión. Las seis ofrecen Conjuntos, las partes de la caja y el disco (`IsCasePart`), dibujen o no la caja 3D. Además: Cuadrícula, icono, logo y fondo; Librero, manual; XMB, logo, tarjeta, fondo y música; Panel X y Espiral, icono; Canales, icono, logo, fondo y música. Banda sonora y Formato y estante, siempre. Las descargas siguen la misma regla (`ResourceStore.Uses`): el icono es de la Cuadrícula, el Panel X, Canales y Espiral; la tarjeta, de la XMB; y el fondo, de la Cuadrícula, la XMB y el Menú Wii.
+  - Filtro «Interfaz» (instrucción del usuario, 2026-12-24): Todas, Cuadrícula, Librero, XMB, Panel X, Canales, Espiral o una de las seis de consola (`ResourceCatalog.ShownIn`); la interfaz activa lleva «(En uso)». Se recuerda durante la sesión. Todas ofrecen Conjuntos, las partes de la caja y el disco (`IsCasePart`), dibujen o no la caja 3D. Además: Cuadrícula, icono, logo y fondo; Librero, manual; XMB, logo, tarjeta, fondo y música; Panel X y Espiral, icono; Canales, icono, logo, fondo y música; las seis de consola, icono y fondo. Banda sonora y Formato y estante, siempre. Las descargas siguen la misma regla (`ResourceStore.Uses`): el icono es de la Cuadrícula, el Panel X, Canales y Espiral; la tarjeta, de la XMB; y el fondo, de la Cuadrícula, la XMB y el Menú Wii.
   - Cada pestaña marca su estado: falta (anillo ámbar), tiene imagen y, en álbumes, automática o elegida por el usuario.
   - La pantalla tapa la barra de indicaciones, así que la repite al pie.
   - Columna izquierda: la imagen en uso, «Desde un archivo…» (explorador propio y luego la comparación), «Quitar» y «Editar, dividir…» en fila secundaria, y «Versión seleccionada» con la versión enfocada, su tamaño y su proveedor.

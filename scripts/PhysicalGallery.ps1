@@ -31,6 +31,7 @@
     # wiimenus: opciones, ajustes, menú lateral al estilo HOME, buscador y elección de interfaces (siete).
     # spiral: Espiral: menú, juegos, opciones del juego, Archivo y la tarjeta en grande (cinco). spiralmedia: música, playlists, tráileres y pantalla completa (cuatro).
     # spiralmenus: ajustes, fondo en espiral, noche, menú lateral y elección de interfaces (cinco).
+    # console-spectrum, console-towers, console-cube, console-plaza, console-ship y console-bubbles: las interfaces de consola (trece o catorce cada una).
     # Todos con el arte de prueba de Hades.
     [string]$Set = '',
     # Con el launcher ya compilado: permite varias galerías a la vez.

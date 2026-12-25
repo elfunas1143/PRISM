@@ -892,11 +892,13 @@ public sealed class ResourceStore
         };
     }
 
+    private const LauncherInterface Consoles = LauncherInterface.Spectrum | LauncherInterface.Towers | LauncherInterface.Plaza | LauncherInterface.Cube | LauncherInterface.Ship | LauncherInterface.Bubbles;
+
     public static bool Uses(LauncherInterface interfaces, ResourceKind kind) => kind switch
     {
-        ResourceKind.Icon => (interfaces & (LauncherInterface.Grid | LauncherInterface.Panel | LauncherInterface.Wii | LauncherInterface.Spiral)) != 0,
+        ResourceKind.Icon => (interfaces & (LauncherInterface.Grid | LauncherInterface.Panel | LauncherInterface.Wii | LauncherInterface.Spiral | Consoles)) != 0,
         ResourceKind.Card => (interfaces & LauncherInterface.Xmb) != 0,
-        ResourceKind.Background => (interfaces & (LauncherInterface.Grid | LauncherInterface.Xmb | LauncherInterface.Wii)) != 0,
+        ResourceKind.Background => (interfaces & (LauncherInterface.Grid | LauncherInterface.Xmb | LauncherInterface.Wii | Consoles)) != 0,
         _ => interfaces != 0
     };
 }

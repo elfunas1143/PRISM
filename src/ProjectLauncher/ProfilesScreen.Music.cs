@@ -139,6 +139,7 @@ public partial class ProfilesScreen
         "PanelBrowser" when _panel is { } panel => panel.Return(),
         "WiiBrowser" when _wii is { } wii => wii.Return(),
         "SpiralBrowser" when _spiral is { } spiral => spiral.Return(),
+        "ConsoleBrowser" when _consoleDeck is { } console => console.Return(),
         _ => () => ReturnToLauncher(profile)
     };
 

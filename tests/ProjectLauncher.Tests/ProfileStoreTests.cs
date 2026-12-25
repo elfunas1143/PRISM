@@ -143,7 +143,7 @@ public sealed class ProfileStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData(7, 2, 63)]
+    [InlineData(7, 2, 4095)]
     [InlineData(5, 4, 5)]
     public void ProfilesWithEveryInterfaceReceiveTheNewOnes(int before, int startup, int after)
     {
@@ -152,7 +152,7 @@ public sealed class ProfileStoreTests : IDisposable
             connection.Open();
             using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 3);
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 4);
                 transaction.Commit();
             }
             using var insert = connection.CreateCommand();

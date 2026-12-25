@@ -169,7 +169,7 @@ public sealed class PhysicalFormatTests : IDisposable
             connection.Open();
             using (var transaction = connection.BeginTransaction(deferred: false))
             {
-                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 6);
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 7);
                 transaction.Commit();
             }
             long Game(string name)

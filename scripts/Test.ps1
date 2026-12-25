@@ -8,7 +8,7 @@ function Test-Controller([switch]$Windowed) {
         $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("controller-test-" + [Guid]::NewGuid().ToString('N'))
         $name = if ($Windowed) { 'controller-desktop-test.log' } else { 'controller-test.log' }
         $controllerLog = Join-Path $BuildRoot $name
-        $arguments = @('--path', $LauncherRoot, '--quit-after', '20000', '--log-file', $controllerLog, '--', '--controller-smoke')
+        $arguments = @('--path', $LauncherRoot, '--quit-after', '60000', '--log-file', $controllerLog, '--', '--controller-smoke')
         if (!$Windowed) { $arguments = @('--headless') + $arguments }
         # A watchdog (R2): a run that stops writing for good (the windowed baseline of R2 stayed 28 minutes without
         # progress, P-R2-06) ends with a clear error instead of blocking. Only this check's own Godot is stopped.

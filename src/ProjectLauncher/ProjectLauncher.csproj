@@ -25,6 +25,20 @@
     <EmbeddedResource Include="Fonts/Share-Regular.ttf" LogicalName="Fonts.Share-Regular.ttf" />
     <EmbeddedResource Include="Branding/interface-panel.jpg" LogicalName="Branding.interface-panel.jpg" />
     <EmbeddedResource Include="Branding/spiral.svgs" LogicalName="Branding.spiral.svgs" />
+    <EmbeddedResource Include="Branding/consoles.svgs" LogicalName="Branding.consoles.svgs" />
+    <EmbeddedResource Include="Fonts/Archivo.ttf" LogicalName="Fonts.Archivo.ttf" />
+    <EmbeddedResource Include="Fonts/Jost.ttf" LogicalName="Fonts.Jost.ttf" />
+    <EmbeddedResource Include="Fonts/Doto.ttf" LogicalName="Fonts.Doto.ttf" />
+    <EmbeddedResource Include="Fonts/SairaXC-Medium.ttf" LogicalName="Fonts.SairaXC-Medium.ttf" />
+    <EmbeddedResource Include="Fonts/SairaXC-Bold.ttf" LogicalName="Fonts.SairaXC-Bold.ttf" />
+    <EmbeddedResource Include="Fonts/OpenSans.ttf" LogicalName="Fonts.OpenSans.ttf" />
+    <EmbeddedResource Include="Fonts/MPR-Bold.ttf" LogicalName="Fonts.MPR-Bold.ttf" />
+    <EmbeddedResource Include="Branding/interface-spectrum.jpg" LogicalName="Branding.interface-spectrum.jpg" Condition="Exists('Branding/interface-spectrum.jpg')" />
+    <EmbeddedResource Include="Branding/interface-towers.jpg" LogicalName="Branding.interface-towers.jpg" Condition="Exists('Branding/interface-towers.jpg')" />
+    <EmbeddedResource Include="Branding/interface-plaza.jpg" LogicalName="Branding.interface-plaza.jpg" Condition="Exists('Branding/interface-plaza.jpg')" />
+    <EmbeddedResource Include="Branding/interface-cube.jpg" LogicalName="Branding.interface-cube.jpg" Condition="Exists('Branding/interface-cube.jpg')" />
+    <EmbeddedResource Include="Branding/interface-ship.jpg" LogicalName="Branding.interface-ship.jpg" Condition="Exists('Branding/interface-ship.jpg')" />
+    <EmbeddedResource Include="Branding/interface-bubbles.jpg" LogicalName="Branding.interface-bubbles.jpg" Condition="Exists('Branding/interface-bubbles.jpg')" />
     <EmbeddedResource Include="Branding/interface-spiral.jpg" LogicalName="Branding.interface-spiral.jpg" />
     <EmbeddedResource Include="Branding/interface-wii.jpg" LogicalName="Branding.interface-wii.jpg" />
     <EmbeddedResource Include="Branding/prism-emblem.png" LogicalName="Branding.prism-emblem.png" />

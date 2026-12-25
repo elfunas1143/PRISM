@@ -428,6 +428,7 @@ public partial class ProfilesScreen
             case "PanelBrowser": ShowPanel(profile); break;
             case "WiiBrowser": ShowWii(profile); break;
             case "SpiralBrowser": ShowSpiral(profile); break;
+            case "ConsoleBrowser" when _consoleDeck is { } console: ShowConsole(profile, console.Type); break;
         }
     }
 

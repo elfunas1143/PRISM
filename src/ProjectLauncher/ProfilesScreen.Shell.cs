@@ -130,6 +130,7 @@ public partial class ProfilesScreen
         _panelHints = null;
         _wiiHints = null;
         _spiralHints = null;
+        _consoleHints = null;
         _xmbPlayer = false;
         _gridHoldStart = null;
         _holdStartReady = null;
@@ -185,6 +186,7 @@ public partial class ProfilesScreen
                 "Each square is a channel: open it and press Start. Hold a channel to move it; the shoulders change the page. "),
             LauncherInterface.Spiral => T("El menú lleva a Jugar, Música, Archivo, Tráileres y Ajustes; en Jugar, los hombros cambian de grupo. La tarjeta de la esquina se elige en Archivo. ",
                 "The menu leads to Play, Music, File, Trailers and Settings; in Play, the shoulders change the group. The card in the corner is chosen in File. "),
+            _ when type.IsConsole() => ConsoleHelp(type),
             _ => T("Muévete entre los juegos para ver su presentación. ", "Move between games to see their presentation. ")
         };
         return specific + T(
@@ -443,6 +445,8 @@ public partial class ProfilesScreen
                 return wii();
             if (context.Type == LauncherInterface.Spiral && _spiralHints is { } spiral)
                 return spiral();
+            if (context.Type.IsConsole() && _consoleHints is { } console)
+                return console();
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));
@@ -498,6 +502,8 @@ public partial class ProfilesScreen
             style = style with { Text = new Color("e6e8eb") };
         if (_spiral?.Dark == true && style.Scope == StyleScope.Spiral && !_display.HighContrast)
             style = style with { Text = new Color("e8ecff"), HintKey = Colors.White };
+        if (_consoleDeck is { } console && style.Scope == StyleScope.Console && !_display.HighContrast)
+            style = style with { Text = console.HintInk, HintKey = console.HintInk };
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
         _hintBar.AddThemeConstantOverride("separation", InspectionHintsLook ? _inspectionPrism!.Pi(24) : PrismHintsLook ? _prism!.Pi(25) : XmbHintsLook ? (int)Math.Round(20 * XmbUnit) : style.HintSpacing);
         foreach (var hint in hints)

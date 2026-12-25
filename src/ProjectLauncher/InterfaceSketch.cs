@@ -86,6 +86,51 @@ public partial class InterfaceSketch : Control
                 }
                 break;
             }
+            case LauncherInterface.Spectrum:
+                // The bands of colour with their hand.
+                for (int index = 0; index < 4; index++)
+                    for (int slice = 0; slice < 16; slice++)
+                    {
+                        float tall = size.Y * (0.07f + 0.07f * Math.Abs(MathF.Sin(slice * 2.3f + index * 1.7f)));
+                        DrawRect(new Rect2(size.X * (0.2f + slice * 0.0375f), size.Y * (0.17f + index * 0.21f) - tall / 2, size.X * 0.034f, tall), index == 0 ? _accent : faint);
+                    }
+                DrawCircle(new Vector2(size.X * 0.1f, size.Y * 0.17f), size.Y * 0.05f, Colors.White);
+                break;
+            case LauncherInterface.Towers:
+                // Towers of several heights, the tallest lit.
+                foreach (var (x, tall) in new[] { (0.1f, 0.3f), (0.23f, 0.52f), (0.36f, 0.4f), (0.49f, 0.78f), (0.62f, 0.46f), (0.75f, 0.6f), (0.86f, 0.24f) })
+                    DrawRect(new Rect2(size.X * x, size.Y * (0.92f - tall), size.X * 0.09f, size.Y * tall), tall > 0.7f ? _accent : faint);
+                break;
+            case LauncherInterface.Cube:
+            {
+                // The cube seen from the front, with its disc.
+                Vector2 At(float x, float y) => new(size.X * 0.5f + size.Y * x, size.Y * (0.5f + y));
+                DrawColoredPolygon([At(-0.42f, -0.42f), At(0.42f, -0.42f), At(0.26f, -0.26f), At(-0.26f, -0.26f)], _accent);
+                foreach (var wall in new Vector2[][] { [At(0.42f, -0.42f), At(0.42f, 0.42f), At(0.26f, 0.26f), At(0.26f, -0.26f)], [At(0.42f, 0.42f), At(-0.42f, 0.42f), At(-0.26f, 0.26f), At(0.26f, 0.26f)], [At(-0.42f, 0.42f), At(-0.42f, -0.42f), At(-0.26f, -0.26f), At(-0.26f, 0.26f)] })
+                    DrawColoredPolygon(wall, faint);
+                DrawCircle(At(0, 0), size.Y * 0.15f, new Color(_accent, 0.6f));
+                break;
+            }
+            case LauncherInterface.Plaza:
+                // The squares over the dock.
+                for (int index = 0; index < 18; index++)
+                    DrawRect(new Rect2(size.X * (0.07f + index % 6 * 0.147f), size.Y * (0.08f + index / 6 * 0.24f), size.X * 0.12f, size.Y * 0.2f), index == 7 ? _accent : faint);
+                for (int index = 0; index < 5; index++)
+                    DrawCircle(new Vector2(size.X * (0.3f + index * 0.1f), size.Y * 0.89f), size.Y * 0.045f, faint);
+                break;
+            case LauncherInterface.Ship:
+            {
+                // A planet with its ring over the dashboard.
+                var planet = new Vector2(size.X * 0.5f, size.Y * 0.38f);
+                DrawCircle(planet, size.Y * 0.2f, _accent);
+                DrawPolyline([.. Enumerable.Range(0, 33).Select(step => planet + new Vector2(MathF.Cos(step * MathF.Tau / 32) * size.Y * 0.34f, MathF.Sin(step * MathF.Tau / 32) * size.Y * 0.07f).Rotated(-0.28f))], Colors.White, Math.Max(1.5f, size.Y * 0.02f), true);
+                DrawColoredPolygon([new(0, size.Y * 0.8f), new(size.X * 0.3f, size.Y * 0.72f), new(size.X * 0.7f, size.Y * 0.72f), new(size.X, size.Y * 0.8f), size, new(0, size.Y)], faint);
+                break;
+            }
+            case LauncherInterface.Bubbles:
+                foreach (var (x, y) in new[] { (0.34f, 0.2f), (0.5f, 0.2f), (0.66f, 0.2f), (0.26f, 0.5f), (0.42f, 0.5f), (0.58f, 0.5f), (0.74f, 0.5f), (0.34f, 0.8f), (0.5f, 0.8f), (0.66f, 0.8f) })
+                    DrawCircle(new Vector2(size.X * x, size.Y * y), size.Y * 0.12f, x == 0.42f ? _accent : faint);
+                break;
             case LauncherInterface.Wii:
             {
                 // The channels over the bar that dips in the middle.

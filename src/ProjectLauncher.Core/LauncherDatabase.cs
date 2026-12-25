@@ -942,6 +942,23 @@ public sealed class LauncherDatabase
             profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
             settings TEXT NOT NULL
         );
+        """,
+        // 2026-12-25: six more after as many consoles, which no longer fit in the columns before. One table for all of them.
+        """
+        ALTER TABLE profiles ADD COLUMN interface_every INTEGER CHECK(interface_every > 0);
+        ALTER TABLE profiles ADD COLUMN interface_lead INTEGER CHECK(interface_lead > 0);
+        UPDATE profiles SET interface_every=4095, interface_lead=coalesce(interface_first, interface_startup, startup) WHERE interface_all=63;
+        CREATE TABLE console_preferences (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            interface INTEGER NOT NULL,
+            settings TEXT NOT NULL CHECK(length(settings) <= 4096),
+            PRIMARY KEY(profile_id, interface)
+        );
+        CREATE TABLE console_tutorials (
+            profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+            interface INTEGER NOT NULL,
+            PRIMARY KEY(profile_id, interface)
+        );
         """
     ];
 
@@ -986,6 +1003,7 @@ public sealed class LauncherDatabase
         Panel = new PanelStore(this);
         Wii = new WiiStore(this);
         Spiral = new SpiralStore(this);
+        Consoles = new ConsoleStore(this);
         Providers = new ArtworkProviderSettings(this);
         Credentials = new ProviderCredentials(Path.GetDirectoryName(FilePath)!);
         VinylSearch = new VinylSearchStore(this);
@@ -1032,6 +1050,7 @@ public sealed class LauncherDatabase
     public PanelStore Panel { get; }
     public WiiStore Wii { get; }
     public SpiralStore Spiral { get; }
+    public ConsoleStore Consoles { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }
     public GameThemeStore Themes { get; }

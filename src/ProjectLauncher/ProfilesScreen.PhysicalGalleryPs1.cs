@@ -29,7 +29,7 @@ public partial class ProfilesScreen
             window.Position = DisplayServer.ScreenGetPosition(window.CurrentScreen);
             window.Size = new Vector2I(1920, 1080);
             // The panel is also captured in other shapes of window: PhysicalGallery.ps1 -Height 1440.
-            if ((set.StartsWith("panel", StringComparison.Ordinal) || set.StartsWith("wii", StringComparison.Ordinal) || set.StartsWith("spiral", StringComparison.Ordinal)) && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_GALLERY_SIZE")?.Split('x') is [var wide, var high])
+            if ((set.StartsWith("panel", StringComparison.Ordinal) || set.StartsWith("wii", StringComparison.Ordinal) || set.StartsWith("spiral", StringComparison.Ordinal) || set.StartsWith("console-", StringComparison.Ordinal)) && System.Environment.GetEnvironmentVariable("PROJECT_LAUNCHER_GALLERY_SIZE")?.Split('x') is [var wide, var high])
                 window.Size = new Vector2I(int.Parse(wide), int.Parse(high));
 
             string folder = Directory.GetDirectories(art).Single(path => File.ReadAllText(Path.Combine(path, "title.txt")).Trim() == Ps1GalleryArt);
@@ -289,7 +289,7 @@ public partial class ProfilesScreen
                     ("gg", "gamegear-box", "Sega Game Gear", "1", "USA", false, false)
                 };
                 // R5: the Shelf needs a collection, not one game per format: several full shelves of test games.
-                if (set is "shelf" or "xmb" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "spiral" or "spiralmedia" or "spiralmenus" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets")
+                if (set.StartsWith("console-", StringComparison.Ordinal) || set is "shelf" or "xmb" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "spiral" or "spiralmedia" or "spiralmenus" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets")
                     formats = new (string Key, string Format, string Platform, int Count)[]
                     {
                         ("ps1", "cd-jewel", "PlayStation", 24), ("ps1-multi", "cd-jewel-multi", "PlayStation", 3),
@@ -302,7 +302,7 @@ public partial class ProfilesScreen
                 foreach (var item in formats)
                     File.WriteAllBytes(Path.Combine(games, item.Name + ".rom"), [1]);
                 _database.Library.ImportMany(formats.Select(item => new GameImport(GameSource.Rom, Path.Combine(games, item.Name + ".rom"), item.Platform,
-                    Title: set is "shelf" or "xmb" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "spiral" or "spiralmedia" or "spiralmenus" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
+                    Title: set.StartsWith("console-", StringComparison.Ordinal) || set is "shelf" or "xmb" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "spiral" or "spiralmedia" or "spiralmenus" or "resources" or "music" or "tv" or "settings" or "library" or "downloads" or "profiles" or "sounds" or "graphics" or "final" or "pages" or "editpanels" or "menus" or "wall" or "clocks" or "widgets" ? $"Hades · prueba {item.Name}" : $"Hades · prueba {item.Platform}")).ToList());
                 var located = _database.Library.ListAll(profile.Id).ToDictionary(game => Path.GetFullPath(game.Location), game => game.Id, StringComparer.OrdinalIgnoreCase);
                 var prints = new Dictionary<string, (string Front, string Back, string Spine)>();
                 foreach (var item in formats)
@@ -420,7 +420,7 @@ public partial class ProfilesScreen
                     return;
                 }
                 // ---- R8: the music library with test albums made from the gallery art and generated tones, five captures ----
-                if (set is "music" or "records" or "xmbmusic" or "miniplayer" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "spiral" or "spiralmedia" or "spiralmenus")
+                if (set.StartsWith("console-", StringComparison.Ordinal) || set is "music" or "records" or "xmbmusic" or "miniplayer" or "xmbredesign" or "panel" or "panelmedia" or "panelmenus" or "panelsearch" or "paneltravel" or "wii" or "wiichannels" or "wiimedia" or "wiimenus" or "spiral" or "spiralmedia" or "spiralmenus")
                 {
                     prefix = set == "music" ? "r8" : set == "records" ? "r9" : set == "miniplayer" ? "mini" : "r10";
                     string library = Directory.CreateDirectory(Path.Combine(_dataDirectory, "music-gallery")).FullName;
@@ -528,6 +528,13 @@ public partial class ProfilesScreen
                     }
 
                     // ---- 2026-12-24: the panel in the manner of the first Xbox, screen by screen, to compare with its canvas ----
+                    if (set.StartsWith("console-", StringComparison.Ordinal))
+                    {
+                        await ConsolePictures(profile, ids, folder, generated, set, Shot, Wait);
+                        GD.Print("PROJECT_LAUNCHER_GALLERY_OK");
+                        GetTree().Quit();
+                        return;
+                    }
                     if (set.StartsWith("spiral", StringComparison.Ordinal))
                     {
                         await SpiralPictures(profile, ids, folder, generated, set, Shot, Wait);

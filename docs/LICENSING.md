@@ -93,7 +93,23 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 - Son efectos de Sega: el repositorio no acredita permiso sobre ellos. Quedan fuera de Git, en `build/personal-spiral`; `Package.ps1` copia la carpeta junto al ejecutable cuando existe. El launcher no los descarga y usa tonos propios si faltan.
 - Antes de distribuir, excluir `personal-spiral` y reevaluar el parecido del menú y de la tarjeta. Los dibujos son propios, hechos a semejanza del original, sin el logotipo de la consola.
 
+## 2 quinquies. Sonidos originales de las seis interfaces de consola
+
+- **Autorización:** el usuario los quiere incluidos en su instalación personal, como los de Espiral (2026-12-25).
+- Procedencia, descargados el 2026-12-25. Ninguno se ha contrastado con una consola:
+  - Espectro (`personal-spectrum`): archive.org `scph-1001-00000`. Los efectos del menú se han preparado a partir de las tres muestras de la consola.
+  - Torres (`personal-towers`): archive.org `scph-10000-00010`. Qué efecto suena en cada acción se decidió analizando los archivos, sin escucharlos en la consola.
+  - Cubo (`personal-cube`): GitHub `VortexisTV/GameCube-SFX` y `VortexisTV/GameCube-Menu-Music`.
+  - Plaza (`personal-plaza`): archive.org `wiiumusic` y `console-boot-sounds`. Solo arranque, inicio y música.
+  - Nave (`personal-ship`): archive.org `Boot_Sounds_Compilation`. Solo arranque.
+  - Burbujas (`personal-bubbles`): archive.org `ps-vita-system-audio-soundtrack`. Solo la música del menú.
+- Donde falta un efecto original suenan tonos propios de PRISM (`ConsoleSounds`).
+- Son de Sony, Nintendo y Sega: ninguna de esas páginas acredita permiso. Quedan fuera de Git, en `build/personal-*`; `Package.ps1` copia las carpetas junto al ejecutable. El launcher no los descarga.
+- Antes de distribuir, excluir las seis carpetas y reevaluar el parecido de los menús. Los dibujos son propios, sin logotipos de las consolas.
+
 ## 3. Tipografía
+
+Archivo (Espectro), Jost (Torres), M PLUS Rounded 1c y Doto (Cubo y Plaza), Saira Extra Condensed (Nave) y Open Sans (Burbujas) son SIL OFL 1.1 y se incluyen; sus licencias están en `licenses/`.
 
 Share, la letra del Panel X, también es SIL OFL 1.1 y se incluye (`licenses/OFL-1.1-Share.txt`).
 

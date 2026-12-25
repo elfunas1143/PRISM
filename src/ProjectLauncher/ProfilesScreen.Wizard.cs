@@ -42,6 +42,12 @@ public partial class ProfilesScreen
         LauncherInterface.Panel => T("El panel verde de la primera Xbox: orbe, barras y cada juego en un círculo.", "The green dashboard of the first Xbox: orb, bars and each game in a circle."),
         LauncherInterface.Wii => T("Los canales de la Wii: cada juego se anima en su cuadro y se abre en grande.", "The channels of the Wii: each game moves in its square and opens large."),
         LauncherInterface.Spiral => T("El menú de la Dreamcast: iconos que flotan, discos y una tarjeta con su propia pantalla.", "The menu of the Dreamcast: floating icons, discs and a memory card with a screen of its own."),
+        LauncherInterface.Spectrum => T("El menú de la primera PlayStation: arcoíris, tarjetas de memoria y un visor de sonido.", "The menu of the first PlayStation: rainbows, memory cards and a sound viewer."),
+        LauncherInterface.Towers => T("El menú de la PlayStation 2: luces en la oscuridad y una ciudad con tus horas de juego.", "The menu of the PlayStation 2: lights in the dark and a city of your hours played."),
+        LauncherInterface.Plaza => T("El menú de la Wii U: iconos grandes, inicio rápido y una plaza llena de gente.", "The menu of the Wii U: large icons, quick start and a square full of people."),
+        LauncherInterface.Cube => T("El menú de la GameCube: un cubo de cristal y un calendario con tus partidas.", "The menu of the GameCube: a glass cube and a calendar of your sessions."),
+        LauncherInterface.Ship => T("El panel de la Saturn: una nave en la que tus juegos son planetas.", "The dashboard of the Saturn: a ship in which your games are planets."),
+        LauncherInterface.Bubbles => T("El menú de la PlayStation Vita: burbujas, y ventanas que se despegan como una hoja.", "The menu of the PlayStation Vita: bubbles, and windows that peel off like a sheet."),
         LauncherInterface.Xmb => T("Categorías en horizontal y elementos en vertical, con música y vídeo.", "Categories across and items down, with music and video."),
         _ => T("Tus juegos en mosaicos, con la presentación del seleccionado. Estilo consola actual.", "Your games as tiles, with the selected one presented. A modern console style.")
     };

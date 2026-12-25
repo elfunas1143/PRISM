@@ -20,6 +20,7 @@ public partial class ProfilesScreen
             case LauncherInterface.Panel: ShowPanel(profile); break;
             case LauncherInterface.Wii: ShowWii(profile); break;
             case LauncherInterface.Spiral: ShowSpiral(profile); break;
+            default: ShowConsole(profile, type); break;
         }
     }
 
@@ -110,6 +111,7 @@ public partial class ProfilesScreen
                 LauncherInterface.Panel => BuildPanel(browser, profile, display, preview: true),
                 LauncherInterface.Wii => BuildWii(browser, profile, display, preview: true),
                 LauncherInterface.Spiral => BuildSpiral(browser, profile, display, preview: true),
+                _ when next.IsConsole() => BuildConsole(browser, next, profile, display, preview: true),
                 _ => BuildGrid(browser, profile, preview: true)
             };
         }

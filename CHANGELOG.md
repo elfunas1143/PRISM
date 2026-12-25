@@ -33,6 +33,16 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Los tráileres se pueden ver a pantalla completa.
 - Puedes cambiar el color, el dibujo y el movimiento del fondo, la tarjeta, el reloj y los sonidos.
 
+### Seis interfaces de consola
+- **Espectro**, inspirada en la PlayStation: bandas de colores, tarjetas de memoria para tus juegos y un visor con cinco efectos que se mueven con la música. Tiene menú azul y menú gris.
+- **Torres**, inspirada en la PlayStation 2: las luces que giran, los juegos flotando en la niebla y una ciudad donde cada juego es una torre, más alta cuantas más horas has jugado.
+- **Cubo**, inspirada en la GameCube: un cubo de cristal con tus secciones en sus caras, y un calendario con lo que has jugado cada día.
+- **Plaza**, inspirada en la Wii U: tus juegos en cuadros, un inicio rápido con los últimos y una plaza llena de gente alrededor de ellos.
+- **Nave**, inspirada en la Saturn: el tablero de una nave y un viaje donde cada juego es un planeta.
+- **Burbujas**, inspirada en la PlayStation Vita: tus juegos en burbujas, una ventana para cada uno que se despega por la esquina y una pantalla de bloqueo.
+- Todas tienen su reproductor de música, con discos, playlists y cola, y el de tráileres, con pantalla completa.
+- En los ajustes de cada una cambias el color, el fondo, el movimiento, el reloj y los sonidos.
+
 ### Recursos
 - Al ver solo las partes de una interfaz, todas muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.
 

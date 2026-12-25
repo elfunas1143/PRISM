@@ -51,7 +51,11 @@ public sealed class SpiralTests : IDisposable
                 UPDATE profiles SET interface_all=31, interface_first=16 WHERE name='Todas';
                 ALTER TABLE profiles DROP COLUMN spiral_tutorial;
                 DROP TABLE spiral_preferences;
-                """ + $"PRAGMA user_version={LauncherDatabase.SchemaVersion - 1};";
+                ALTER TABLE profiles DROP COLUMN interface_every;
+                ALTER TABLE profiles DROP COLUMN interface_lead;
+                DROP TABLE console_preferences;
+                DROP TABLE console_tutorials;
+                """ + $"PRAGMA user_version={LauncherDatabase.SchemaVersion - 2};";
             older.ExecuteNonQuery();
         }
         var profiles = new LauncherDatabase(Database).Profiles.ListProfiles();

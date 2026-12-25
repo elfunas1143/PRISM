@@ -13,7 +13,7 @@ public static class XmbKit
     public static FontFile Regular => _regular ??= LoadFont("Fonts.MPLUS1p-Regular.ttf");
     public static FontFile Medium => _medium ??= LoadFont("Fonts.MPLUS1p-Medium.ttf");
 
-    private static FontFile LoadFont(string name)
+    internal static FontFile LoadFont(string name)
     {
         using var stream = typeof(XmbKit).Assembly.GetManifestResourceStream(name)
             ?? throw new InvalidOperationException($"Missing embedded font {name}.");

@@ -14,7 +14,26 @@ public enum LauncherInterface
     Wii = 16,
     /// <summary>«Espiral», in the manner of the Dreamcast: floating icons over a sky and a memory card with a screen.</summary>
     Spiral = 32,
-    All = Grid | Shelf | Xmb | Panel | Wii | Spiral
+    /// <summary>«Espectro», in the manner of the first PlayStation: ragged rainbows over a dark blue, or its grey tiles.</summary>
+    Spectrum = 64,
+    /// <summary>«Torres», in the manner of the PlayStation 2: a black menu with a ring of lights and a city of hours played.</summary>
+    Towers = 128,
+    /// <summary>«Plaza», in the manner of the Wii U: a light grid of icons and a square with people around the games.</summary>
+    Plaza = 256,
+    /// <summary>«Cubo», in the manner of the GameCube: a glass cube with four faces and a calendar of sessions.</summary>
+    Cube = 512,
+    /// <summary>«Nave», in the manner of the Saturn: the dashboard of a ship, and games that are planets.</summary>
+    Ship = 1024,
+    /// <summary>«Burbujas», in the manner of the PlayStation Vita: bubbles over waves and windows that peel off.</summary>
+    Bubbles = 2048,
+    All = Grid | Shelf | Xmb | Panel | Wii | Spiral | Spectrum | Towers | Plaza | Cube | Ship | Bubbles
+}
+
+public static class LauncherInterfaces
+{
+    /// <summary>The six that share one frame (2026-12-25).</summary>
+    public static readonly LauncherInterface[] Consoles = [LauncherInterface.Spectrum, LauncherInterface.Towers, LauncherInterface.Cube, LauncherInterface.Plaza, LauncherInterface.Ship, LauncherInterface.Bubbles];
+    public static bool IsConsole(this LauncherInterface type) => Array.IndexOf(Consoles, type) >= 0;
 }
 
 public enum LauncherLanguage
@@ -56,7 +75,7 @@ public sealed record ProfileSettings(LauncherLanguage Language, LauncherInterfac
             throw new ArgumentOutOfRangeException(nameof(Language));
         if (Interfaces == 0 || (Interfaces & ~LauncherInterface.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(Interfaces));
-        if (StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii or LauncherInterface.Spiral)
+        if (!StartupInterface.IsConsole() && StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel or LauncherInterface.Wii or LauncherInterface.Spiral)
             || !Interfaces.HasFlag(StartupInterface))
             throw new ArgumentOutOfRangeException(nameof(StartupInterface));
     }

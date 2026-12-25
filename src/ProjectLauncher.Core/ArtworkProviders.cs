@@ -865,6 +865,7 @@ public static class ResourceCatalog
         LauncherInterface.Shelf => IsCasePart(kind) || kind is ResourceKind.Manual,
         LauncherInterface.Xmb => IsCasePart(kind) || kind is ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music,
         LauncherInterface.Panel or LauncherInterface.Spiral => IsCasePart(kind) || kind is ResourceKind.Icon,
+        _ when type.IsConsole() => IsCasePart(kind) || kind is ResourceKind.Icon or ResourceKind.Background,
         LauncherInterface.Wii => IsCasePart(kind) || kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Background or ResourceKind.Music,
         _ => true
     };

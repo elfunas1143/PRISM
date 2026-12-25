@@ -82,6 +82,8 @@ public partial class WiiCanvas : Control
     public Action<WiiCue>? Pressed { get; set; }
     public Action<int>? Wheel { get; set; }
     public Action<string, Vector2, WiiHold>? Drag { get; set; }
+    /// <summary>What the controller can reach, without what is only for the mouse.</summary>
+    public IEnumerable<string> Stops => _last.Where(spot => !spot.Mouse).Select(spot => spot.Key);
     public IEnumerable<string> Keys => _last.Select(spot => spot.Key);
     /// <summary>Another page is about to be drawn: nothing of the one before can be pressed any more.</summary>
     public void Forget()
@@ -205,6 +207,9 @@ public partial class WiiCanvas : Control
             DrawPolyline([.. points, points[0]], Seen(colour), 1.2f, true);
     }
 
+    /// <summary>A shape with a colour for each of its points.</summary>
+    public void Mesh(Vector2[] points, Color[] colours) => DrawPolygon(points, [.. colours.Select(colour => Seen(colour))]);
+
     public void Edge(Rect2 area, float radius, float width, Color colour)
     {
         var points = Rounded(area, radius);
@@ -285,6 +290,12 @@ public partial class WiiCanvas : Control
     public static Font Face(bool bold) => bold ? PrismUi.Face(700) : XmbKit.Medium;
     public static float Width(string text, float size, bool bold = false) => Face(bold).GetStringSize(text, HorizontalAlignment.Left, -1, 64).X / 64 * size;
 
+    /// <summary>The letters of the console drawn, when they are not the usual ones.</summary>
+    public Font? Plain { get; set; }
+    public Font? Strong { get; set; }
+    private Font Letter(bool bold) => (bold ? Strong : Plain) ?? Face(bold);
+    public float Wide(string text, float size, bool bold = false) => Letter(bold).GetStringSize(text, HorizontalAlignment.Left, -1, 64).X / 64 * size;
+
     /// <summary>Text from its middle line; larger than its place, it shrinks a little and then ends in dots.</summary>
     public float Text(float x, float y, string text, float size, Color colour, WiiAlign align = WiiAlign.Left, bool bold = false, float max = 0, float halo = 0, Color? rim = null)
     {
@@ -292,21 +303,21 @@ public partial class WiiCanvas : Control
             return 0;
         if (size < 27)
             size = Math.Min(27, size * TextSize);
-        float width = Width(text, size, bold);
+        float width = Wide(text, size, bold);
         if (max > 0 && width > max)
         {
             size *= Math.Max(0.78f, max / width);
-            width = Width(text, size, bold);
+            width = Wide(text, size, bold);
             if (width > max + 0.5f)
             {
                 int keep = Math.Max(1, (int)(text.Length * max / width));
-                while (keep > 1 && Width(text[..keep].TrimEnd() + "…", size, bold) > max)
+                while (keep > 1 && Wide(text[..keep].TrimEnd() + "…", size, bold) > max)
                     keep--;
                 text = text[..keep].TrimEnd() + "…";
-                width = Width(text, size, bold);
+                width = Wide(text, size, bold);
             }
         }
-        var font = Face(bold);
+        var font = Letter(bold);
         var place = _base * _at;
         float pixels = size * Math.Max(0.01f, place.Scale.X);
         // Large letters go by steps, so a title that grows does not draw its letters anew at every size.
@@ -330,7 +341,7 @@ public partial class WiiCanvas : Control
             string line = "";
             foreach (string word in part.Split(' '))
             {
-                if (line.Length > 0 && Width(line + " " + word, size, bold) > width)
+                if (line.Length > 0 && Wide(line + " " + word, size, bold) > width)
                 {
                     made.Add(line);
                     line = word;

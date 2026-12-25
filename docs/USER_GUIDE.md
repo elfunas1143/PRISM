@@ -1,6 +1,6 @@
 # Guía de usuario de Project Launcher
 
-Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y tiene seis interfaces que comparten la misma biblioteca: **Cuadrícula**, **Librero**, **XMB**, **Panel X**, **Canales** y **Espiral**. Está en español e inglés. *English version: [USER_GUIDE.en.md](USER_GUIDE.en.md) (`USER_GUIDE.md` junto al ejecutable).*
+Project Launcher es un launcher de videojuegos y multimedia para Windows 10 (1809 o posterior) y Windows 11. Se maneja con mando, teclado y ratón, y tiene doce interfaces que comparten la misma biblioteca: **Cuadrícula**, **Librero**, **XMB**, **Panel X**, **Canales**, **Espiral**, **Espectro**, **Torres**, **Cubo**, **Plaza**, **Nave** y **Burbujas**. Está en español e inglés. *English version: [USER_GUIDE.en.md](USER_GUIDE.en.md) (`USER_GUIDE.md` junto al ejecutable).*
 
 ## 1. Instalación
 
@@ -164,6 +164,19 @@ En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones
 - **Tráileres:** el último botón, o pulsar el vídeo, lo pone a pantalla completa. Atrás vuelve a la ventana.
 - **Ajustes:** cambian el color y el fondo, el icono elegido, la tarjeta, el reloj y los sonidos. **Guardar** conserva los cambios y Atrás los deshace.
 
+### Espectro, Torres, Cubo, Plaza, Nave y Burbujas
+
+- **En todas:** LB / RB (Q / E) cambian de grupo o de página, Y / O abre las opciones del juego y L3 / F6 abre su pantalla propia.
+- **Música:** eliges **Discos**, **Playlists** o **Cola**. Confirmar sobre la portada abre las opciones del disco; Y / O sobre una canción, las suyas.
+- **Tráileres:** el botón de pantalla completa, o pulsar el vídeo. Atrás vuelve a la ventana.
+- **Ajustes:** el color, el fondo, el movimiento, el reloj y los sonidos de cada una. **Guardar** conserva los cambios y Atrás los deshace.
+- **Espectro:** el **Visor de sonido** tiene cinco efectos que siguen la música. Un botón cambia entre el menú azul y el gris.
+- **Torres:** en la **Ciudad de horas** hay una torre por juego, más alta cuantas más horas has jugado.
+- **Cubo:** cada dirección elige una cara: arriba, juegos; derecha, calendario; abajo, música; izquierda, vídeos. En el **Calendario**, LB / RB cambian de mes.
+- **Plaza:** confirmar inicia el juego. Abajo están el grupo, la música, los vídeos, **La plaza**, el buscador y los ajustes; **Inicio rápido** reúne los últimos diez juegos.
+- **Nave:** **Viaje** recorre tus juegos como planetas; **Aterrizar** inicia el elegido. **Memoria del sistema** los muestra en lista.
+- **Burbujas:** confirmar abre la ventana del juego e **Iniciar** lo pone en marcha. Atrás, o la esquina doblada, la despega. **Bloquear** muestra la hora, la última partida y la música.
+
 ### XMB
 
 - **Navegar:**
@@ -202,7 +215,7 @@ En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones
 - **Formato físico:** el formato y sus medidas se pueden cambiar por juego.
 - **Imágenes y modelo 3D** (opciones del juego, en las tres interfaces): abre el administrador de recursos a pantalla completa.
   - Las pestañas muestran la imagen actual de cada recurso y siguen el formato físico del juego. Se agrupan en **Caja** (conjuntos, portada, contraportada, lomo), **Soportes** (discos, cartucho, manual), **Pantalla** (icono, logotipo, tarjeta, fondo) y **Más** (música, banda sonora, formato y estante). Cambia de pestaña con LB/RB, Q/E o RePág/AvPág, y de grupo con LT/RT o A/D. Un punto en cada pestaña dice si ya tiene imagen.
-  - **Todas las interfaces** deja solo las categorías que usa la interfaz que elijas; la interfaz en la que estás dice «(En uso)». Todas muestran la portada, la contraportada, el lomo, el interior y el disco. Además, la Cuadrícula muestra el icono, el logo y el fondo; el Librero, el manual; la XMB, el logo, la tarjeta, el fondo y la música; el Panel X y Espiral, el icono; y Canales, el icono, el logo, el fondo y la música.
+  - **Todas las interfaces** deja solo las categorías que usa la interfaz que elijas; la interfaz en la que estás dice «(En uso)». Todas muestran la portada, la contraportada, el lomo, el interior y el disco. Además, la Cuadrícula muestra el icono, el logo y el fondo; el Librero, el manual; la XMB, el logo, la tarjeta, el fondo y la música; el Panel X y Espiral, el icono; Canales, el icono, el logo, el fondo y la música; y Espectro, Torres, Cubo, Plaza, Nave y Burbujas, el icono y el fondo.
   - A la izquierda, **En tu estante**: la imagen que usa ahora el juego, de dónde viene y los lomos de sus vecinos. Al moverte por los resultados, debajo aparece la versión seleccionada con su tamaño y su proveedor.
   - A la derecha, las versiones encontradas (la búsqueda empieza sola), la mejor coincidencia primero, con región, tipo, proveedor y tamaño. Cada proveedor es un chip con lo que encontró o el problema que tuvo; pulsa uno para ver solo sus imágenes. **Filtros** (F o el botón de opciones de vista) abre región y tipo; **Buscar en** elige el proveedor. Elige una versión para verla ampliada junto a la actual y pulsa **Usar esta**; Atrás vuelve a las versiones. Si ya había una imagen, se pide confirmación. Portada y contraportada también ofrecen las carátulas completas encontradas; al usar una se recorta su lado. Si guardaste antes una carátula completa, aplicar portada, lomo o contraportada la elimina, y se avisa antes. Los botones de la vista previa siempre quedan a la vista. El folleto digital de los juegos de PC usa la portada.
   - **Conjuntos**: aplica de una vez la portada, contraportada, lomo y discos de una misma edición de LaunchBox.
