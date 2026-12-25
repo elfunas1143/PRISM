@@ -521,8 +521,7 @@ internal sealed partial class BingImagesProvider : IArtworkProvider
         string? credential, CancellationToken cancellation)
     {
         // A card is a wide banner: Bing's own shape filter narrows the page to wide pictures.
-        string shape = query.Animated ? "&qft=" + Uri.EscapeDataString("+filterui:photo-animatedgif")
-            : request.Kind == ResourceKind.Card ? "&qft=" + Uri.EscapeDataString("+filterui:aspect-wide") : "";
+        string shape = request.Kind == ResourceKind.Card ? "&qft=" + Uri.EscapeDataString("+filterui:aspect-wide") : "";
         // Later pages continue the same results: Bing shows about 35 images a page.
         string first = query.Page > 0 ? "&first=" + (query.Page * 35 + 1).ToString(CultureInfo.InvariantCulture) : "";
         string url = "https://www.bing.com/images/search?form=HDRSC2&q=" + Uri.EscapeDataString(Terms(query, request)) + shape + first;

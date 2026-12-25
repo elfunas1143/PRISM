@@ -150,8 +150,8 @@ En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones
 
 - **Navegar:** cada cuadro es un canal. LB / RB (Q / E) o la rueda cambian de página. Confirmar abre un canal y **Comenzar** inicia el juego.
 - **Mover canales:** arrástralos con el ratón, o mantén Confirmar, muévelos con la cruceta y confirma otra vez.
-- **Animaciones:** en las opciones del juego (Y / O), entra en **Canal animado**. Elige una para el **Icono** y otra para la **Presentación**, o usa un archivo tuyo. SteamGridDB necesita su clave en Ajustes.
-- **Ajustar:** mueve y acerca el recuadro. En la presentación, **Logo animado** pone el logo del juego encima.
+- **Qué muestran los canales:** en los ajustes de la interfaz, **El icono muestra** y **La presentación muestra** eligen entre fondo, portada, logo e icono para todos los juegos.
+- **Cambiar un juego:** en sus opciones (Y / O), entra en **Editar canal**. Para el **Icono** y la **Presentación** eliges qué muestran, qué parte del fondo se ve y el tamaño; en **Logo animado**, cómo aparece el logo, cuándo y dónde.
 - **Personalizar** (botón Wii › Ajustes de la interfaz, o **Editar interfaz** en el menú universal): **Guardar** conserva los cambios y Atrás los deshace.
 
 ### XMB

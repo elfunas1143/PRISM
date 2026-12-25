@@ -26,10 +26,9 @@
     # panelmenus: Ajustes del Panel X, y el menú lateral y las opciones del juego con su aspecto (tres capturas).
     # panelsearch: el buscador general y su teclado sobre el Panel X, el emblema de PRISM y el visualizador (cinco capturas).
     # paneltravel: tres momentos del viaje entre esferas y el giro del álbum al reproductor (cuatro capturas).
-    # wii: el Menú Wii: menú, canal con clip y logo, canal de PRISM, disco y ficha del juego (cinco capturas).
-    # wiiclips: elegir animación, encuadre y logo animado (cuatro). wiimedia: música, vídeos, colecciones y tablón (cinco).
-    # wiimenus: opciones, ajustes, menú lateral al estilo HOME, buscador y elección de interfaces (cinco).
-    # Los cuatro descargan clips públicos de la tienda de Steam a la carpeta desechable.
+    # wii: el Menú Wii: menú, dos canales, disco y ficha del juego (seis capturas).
+    # wiichannels: editar el icono, la presentación y el logo de un juego, y cada opción de qué se muestra (quince). wiimedia: música, vídeos, colecciones y tablón (cinco).
+    # wiimenus: opciones, ajustes, menú lateral al estilo HOME, buscador y elección de interfaces (siete).
     # Todos con el arte de prueba de Hades.
     [string]$Set = '',
     # Con el launcher ya compilado: permite varias galerías a la vez.

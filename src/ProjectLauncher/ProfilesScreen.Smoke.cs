@@ -3415,37 +3415,41 @@ public partial class ProfilesScreen
             await Until(() => _windowLayer.Count == 0, "Back closes the side menu");
             Require(_wii.Sounds.LastCue == WiiCue.MenuOut, "it closes with its own sound");
 
-            // The options of the game, its animations and how they are used.
-            _wiiSearchOverride = (_, _) => new([], []);
-            try
+            // The options of the game and how its channel looks: the icon and the presentation, each with its own.
+            await At(nameof(WiiGame), deck => new WiiGame(deck, game), "channel");
+            await Tap(confirm);
+            await On(nameof(WiiAdjust), "the game opens the editor of its channel");
+            Require(_wii!.Canvas.Selected == "show", "it starts at what the icon shows");
+            await Tap(JoyButton.DpadLeft);
+            await Tap(back);
+            await On(nameof(WiiGame), "Back returns to the game");
+            Require(_database.Wii.Channels().Count == 0, "Back discards the channel");
+            await At(nameof(WiiAdjust), deck => new WiiAdjust(deck, game));
+            await Tap(JoyButton.DpadRight);
+            await Tap(JoyButton.DpadRight);
+            foreach (string choose in new[] { "tab2", "logoOff", "logoOn", "entrance4", "use" })
             {
-                await At(nameof(WiiGame), deck => new WiiGame(deck, game), "animated");
+                _wii!.Canvas.Choose(choose);
+                await Frame();
                 await Tap(confirm);
-                await On(nameof(WiiGallery), "the animated channel opens its gallery");
-                await Tap(back);
-                await On(nameof(WiiGame), "Back returns to the game");
             }
-            finally { _wiiSearchOverride = null; }
-            string file = Path.Combine(_dataDirectory, "wii-check.png");
-            using (var picture = Image.CreateEmpty(640, 160, false, Image.Format.Rgb8))
+            await Until(() => _database.Wii.Channels().Count == 2, "«Guardar» keeps the two faces of the channel");
+            var (kept, inside) = (_wii!.Channel(game.Id, WiiPart.Icon), _wii.Channel(game.Id, WiiPart.Banner));
+            Require(kept?.Show == WiiShow.CoverOver, $"the icon shows what was chosen ({kept})");
+            Require(inside is { Entrance: WiiEntrance.Slide, Show: { } shown } && WiiArt.HasLogo(shown), $"the presentation has its logo and the entrance chosen ({inside})");
+            foreach (var show in Enum.GetValues<WiiShow>())
             {
-                picture.Fill(new Color("2080c0"));
-                picture.SavePng(file);
+                _database.Wii.SavePreferences(profile.Id, WiiPreferences.Default with { IconShows = show, BannerShows = show });
+                _database.Wii.SaveChannel(game.Id, WiiPart.Icon, null);
+                _database.Wii.SaveChannel(game.Id, WiiPart.Banner, null);
+                ShowWii(profile, WiiMenuAt(game.Id));
+                await On(nameof(WiiMenu), $"the menu opens showing {show}");
+                await Tap(confirm);
+                await On(nameof(WiiInside), $"the channel opens showing {show}");
+                for (int frame = 0; frame < 5; frame++)
+                    await Frame();
             }
-            var channel = new WiiChannel(game.Id, WiiPart.Banner, _database.Wii.Import(file), nameof(WiiSource.Own), WiiLook.Default);
-            await At(nameof(WiiAdjust), deck => new WiiAdjust(deck, game, channel, logo: true), "logoOn");
-            await Tap(confirm);
-            _wii!.Canvas.Choose("entrance3");
-            await Frame();
-            await Tap(confirm);
-            _wii.Canvas.Choose("use");
-            await Frame();
-            await Tap(confirm);
-            await Until(() => _database.Wii.Channel(game.Id, WiiPart.Banner) is not null, "«Usar así» keeps the presentation");
-            var kept = _database.Wii.Channel(game.Id, WiiPart.Banner)!;
-            Require(kept.Look.Logo && kept.Look.Entrance == WiiEntrance.Drop && kept.Media == channel.Media, $"with the logo and the entrance chosen ({kept.Look})");
-            await Until(() => _wii!.Reel(kept) is { Ready: true }, "the presentation is ready to be drawn");
-            _database.Wii.RemoveChannel(game.Id, WiiPart.Banner);
+            _database.Wii.SavePreferences(profile.Id, WiiPreferences.Default);
 
             // Its settings change only the interface, and Back discards them.
             await At(nameof(WiiSettings), deck => new WiiSettings(deck));

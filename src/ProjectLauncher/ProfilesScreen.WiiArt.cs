@@ -2,8 +2,8 @@ using Godot;
 using ProjectLauncher.Core;
 
 /// <summary>
-/// What is seen in the channels: the animation chosen for each game or, without one, the one PRISM makes with its art; the
-/// ten ways the logo comes in; and the small drawings of the menu.
+/// What is seen in the channels, made by PRISM with the art of each game; the ten ways the logo comes in; and the small
+/// drawings of the menu.
 /// </summary>
 public partial class ProfilesScreen
 {
@@ -35,51 +35,81 @@ public partial class ProfilesScreen
                 Fixed(deck, canvas, tile, (float)time, ground: true);
                 return;
             }
-            var game = tile.Game!;
-            var channel = deck.Channel(game.Id, WiiPart.Icon);
-            if (Moving(deck, channel, time) is { } picture)
-            {
-                Cut(canvas, picture, all, channel!.Look);
-                return;
-            }
-            IconOf(deck, canvas, game, time, channel?.Look);
+            IconOf(deck, canvas, tile.Game!, time, deck.Channel(tile.Game!.Id, WiiPart.Icon));
         }
 
-        /// <summary>The square PRISM makes: the art drifting, with the cover and the title taking turns over it.</summary>
+        public static bool HasScene(WiiShow show) => show is WiiShow.All or WiiShow.CoverOver or WiiShow.LogoOver or WiiShow.Background;
+        public static bool HasLogo(WiiShow show) => show is WiiShow.All or WiiShow.LogoOver or WiiShow.Logo;
+
+        /// <summary>The picture that stands over the background, or null when the title takes its place.</summary>
+        private static Texture2D? Standing(WiiDeck deck, GameEntry game, WiiShow show, int limit) => show == WiiShow.Icon
+            ? deck.Art(game, limit, ResourceKind.Icon, ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Disc)
+            : deck.Art(game, limit, ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon, ResourceKind.Disc);
+
+        /// <summary>
+        /// The square of a game: its background drifting, with the cover and the title taking turns over it, or only what the
+        /// user wants to see.
+        /// </summary>
         public static void IconOf(WiiDeck deck, WiiCanvas canvas, GameEntry game, double time, WiiLook? look)
         {
             var all = new Rect2(Vector2.Zero, Small);
-            var scene = deck.Art(game, 512, Scenes);
-            var card = scene is null ? deck.Art(game, 512, ResourceKind.Card) : null;
+            var show = deck.Shows(WiiPart.Icon, look);
+            look ??= WiiLook.Default;
             float t = (float)time;
+            var scene = HasScene(show) ? deck.Art(game, 512, Scenes) : null;
+            var card = scene is null && show is WiiShow.All or WiiShow.Background ? deck.Art(game, 512, ResourceKind.Card) : null;
             Ground(canvas, all, game.Title);
             if ((scene ?? card) is { } back)
             {
-                if (look is not null)
-                    Cut(canvas, back, all, look);
-                else
-                    canvas.Picture(back, all, 0, Drift(back, Small, t, 0.1f));
-                canvas.Fill(all, 0, ["00000000", "00000000@.5", "00000066"]);
+                canvas.Picture(back, all, 0, Drift(back, Small, look, t, 0.1f));
+                if (show != WiiShow.Background)
+                    canvas.Fill(all, 0, ["00000000", "00000000@.5", "00000066"]);
             }
             // A card already carries its title.
-            if (card is not null)
+            if (card is not null || show == WiiShow.Background && scene is not null)
                 return;
+            if (show != WiiShow.All)
+            {
+                var alone = show is WiiShow.Cover or WiiShow.CoverOver or WiiShow.Icon ? Standing(deck, game, show, 512) : null;
+                if (alone is not null && show == WiiShow.Cover)
+                    Behind(canvas, alone, all);
+                using var _ = canvas.Group(144, 79 + MathF.Sin(t * 1.3f) * 2.5f, look.LogoSize);
+                if (alone is null)
+                    Name(deck, canvas, game, new Rect2(-125, -52, 250, 104), 36, 256);
+                else
+                    Stood(canvas, alone, new Rect2(-100, -66, 200, 132), 2, show == WiiShow.Icon);
+                return;
+            }
             Specks(canvas, all, game.Title, t, 8);
             float turn = t / 7 % 1;
             var cover = deck.Art(game, 256, ResourceKind.FrontCover, ResourceKind.Icon, ResourceKind.Disc);
             if (cover is not null)
             {
                 var (size, seen) = BeatA(turn);
-                using var _ = canvas.Group(144, 79, size, 0, seen);
-                var place = canvas.Fit(cover, new Rect2(-70, -62, 140, 124));
-                canvas.Edge(place, 3, 2, new Color(1, 1, 1, 0.75f));
+                using var _ = canvas.Group(144, 79, size * look.LogoSize, 0, seen);
+                Stood(canvas, cover, new Rect2(-70, -62, 140, 124), 2);
             }
             var (shift, shown) = cover is null ? (0, 1) : BeatB(turn);
             if (shown > 0.01f)
             {
-                using var _ = canvas.Group(144 + shift * 288, 79, 1, 0, shown);
+                using var _ = canvas.Group(144 + shift * 288, 79, look.LogoSize, 0, shown);
                 Name(deck, canvas, game, new Rect2(-125, -52, 250, 104), 36, 256);
             }
+        }
+
+        private static void Stood(WiiCanvas canvas, Texture2D picture, Rect2 area, float edge, bool bare = false)
+        {
+            var place = canvas.Fit(picture, area);
+            // Icons may be transparent: a border would draw a box around them.
+            if (!bare)
+                canvas.Edge(place, edge * 1.5f, edge, new Color(1, 1, 1, 0.75f));
+        }
+
+        /// <summary>The cover itself, large and dark, behind the cover.</summary>
+        private static void Behind(WiiCanvas canvas, Texture2D cover, Rect2 area)
+        {
+            canvas.Picture(cover, area, 0, WiiCanvas.Cover(cover.GetSize(), area.Size.X / area.Size.Y, 0.35f));
+            canvas.Fill(area, 0, new Color(0, 0, 0, 0.6f));
         }
 
         private static (float Size, float Seen) BeatA(float t) => t switch
@@ -136,13 +166,14 @@ public partial class ProfilesScreen
             canvas.Fill(area, 0, [Color.FromHsv(hue, 0.62f, 0.42f).ToHtml(false), Color.FromHsv((hue + 0.07f) % 1, 0.55f, 0.82f).ToHtml(false)]);
         }
 
-        private static Rect2 Drift(Texture2D picture, Vector2 frame, float time, float room)
+        /// <summary>The part of the background the user framed, moving slowly inside it.</summary>
+        private static Rect2 Drift(Texture2D picture, Vector2 frame, WiiLook look, float time, float room)
         {
-            var part = WiiCanvas.Cover(picture.GetSize(), frame.X / frame.Y, 0.35f);
+            var (x, y, width, height) = look.Crop(picture.GetWidth() / (float)picture.GetHeight(), frame.X / frame.Y);
             float close = 1 - room * (0.6f + 0.4f * MathF.Sin(time * 0.45f));
-            var size = part.Size * close;
-            var spare = part.Size - size;
-            return new Rect2(part.Position + new Vector2(spare.X * (0.5f + 0.5f * MathF.Sin(time * 0.31f)), spare.Y * (0.5f + 0.5f * MathF.Cos(time * 0.23f))), size);
+            var size = new Vector2(width, height) * close;
+            var spare = new Vector2(width, height) - size;
+            return new Rect2(x + spare.X * (0.5f + 0.5f * MathF.Sin(time * 0.31f)), y + spare.Y * (0.5f + 0.5f * MathF.Cos(time * 0.23f)), size);
         }
 
         /// <summary>Points of light that rise, as many channels of the console had.</summary>
@@ -161,14 +192,6 @@ public partial class ProfilesScreen
 
         // ---- The presentation ----
 
-        private static Texture2D? Moving(WiiDeck deck, WiiChannel? channel, double time) => deck.Reel(channel) is { Failed: false } reel ? reel.Picture(time) : null;
-
-        private static void Cut(WiiCanvas canvas, Texture2D picture, Rect2 area, WiiLook look)
-        {
-            var (x, y, width, height) = look.Crop(picture.GetWidth() / (float)picture.GetHeight(), area.Size.X / area.Size.Y);
-            canvas.Picture(picture, area, 0, new Rect2(x, y, width, height));
-        }
-
         /// <summary>The animation of a channel once inside.</summary>
         public static void Banner(WiiDeck deck, WiiCanvas canvas, WiiTile tile, Rect2 area, double since)
         {
@@ -183,61 +206,60 @@ public partial class ProfilesScreen
                         Fixed(deck, face, tile, (float)time, whole);
                         return;
                     }
-                    var channel = deck.Channel(tile.Game!.Id, WiiPart.Banner);
-                    Presentation(deck, face, tile.Game!, whole, time, channel?.Look, Moving(deck, channel, time));
+                    Presentation(deck, face, tile.Game!, whole, time, deck.Channel(tile.Game!.Id, WiiPart.Banner));
                 }) is { } picture)
                 canvas.Picture(picture, area, 0, new Rect2(0, 0, 1, 1));
         }
 
-        /// <param name="moving">The animation chosen; without it, PRISM makes one with the art of the game.</param>
-        public static void Presentation(WiiDeck deck, WiiCanvas canvas, GameEntry game, Rect2 area, double time, WiiLook? look, Texture2D? moving)
+        /// <summary>A channel the user has not touched: the logo over the background or, when one is missing, under the cover.</summary>
+        public static WiiLook Usual(WiiDeck deck, GameEntry game, WiiPart part, WiiShow? show = null)
+        {
+            if (part == WiiPart.Icon)
+                return WiiLook.Default with { Show = show };
+            bool under = (show ?? deck.Look.BannerShows) == WiiShow.All && (deck.Art(game, 2048, Scenes) is null || deck.Art(game, 1024, ResourceKind.Logo) is null) && Standing(deck, game, WiiShow.All, 1024) is not null;
+            return under ? WiiLook.Default with { Show = show, LogoY = 0.8f, LogoSize = 0.62f, LogoDelay = 0.6f } : WiiLook.Default with { Show = show, LogoDelay = 0.4f, Entrance = WiiEntrance.Drop };
+        }
+
+        public static void Presentation(WiiDeck deck, WiiCanvas canvas, GameEntry game, Rect2 area, double time, WiiLook? own)
         {
             float t = (float)time;
-            if (moving is not null && look is not null)
-            {
-                Cut(canvas, moving, area, look);
-                if (look.Logo)
-                    Logo(deck, canvas, game, look, t, area);
-                return;
-            }
+            var show = deck.Shows(WiiPart.Banner, own);
+            var look = own ?? Usual(deck, game, WiiPart.Banner);
             Ground(canvas, area, game.Title);
-            var scene = deck.Art(game, 2048, Scenes);
+            var scene = HasScene(show) ? deck.Art(game, 2048, Scenes) : null;
             if (scene is not null)
             {
-                if (look is not null)
-                    Cut(canvas, scene, area, look);
-                else
-                    canvas.Picture(scene, area, 0, Drift(scene, area.Size, t, 0.12f));
-                canvas.Fill(area, 0, ["00000033", "00000000@.4", "00000080"]);
+                canvas.Picture(scene, area, 0, Drift(scene, area.Size, look, t, 0.12f));
+                if (show != WiiShow.Background)
+                    canvas.Fill(area, 0, ["00000033", "00000000@.4", "00000080"]);
             }
-            Specks(canvas, area, game.Title, t, 34);
-            if (look is not null)
-            {
-                if (look.Logo)
-                    Logo(deck, canvas, game, look, t, area);
-                return;
-            }
-            var middle = area.GetCenter();
             bool logo = deck.Art(game, 1024, ResourceKind.Logo) is not null;
-            if (logo && scene is not null)
+            var middle = area.GetCenter();
+            if (show == WiiShow.Background)
             {
-                Logo(deck, canvas, game, WiiLook.Default with { Logo = true, LogoDelay = 0.4f, Entrance = WiiEntrance.Drop }, t, area);
+                if (scene is null)
+                    Letters(canvas, middle.X, middle.Y, game.Title, 96, t - 0.7f, area.Size.X - 260);
                 return;
             }
+            var standing = show is WiiShow.CoverOver or WiiShow.Cover or WiiShow.Icon || show == WiiShow.All && !(logo && scene is not null) ? Standing(deck, game, show, 1024) : null;
+            if (standing is not null && show == WiiShow.Cover)
+                Behind(canvas, standing, area);
+            Specks(canvas, area, game.Title, t, 34);
             // The cover falls into place and floats, and the title comes letter by letter.
-            if (deck.Art(game, 1024, ResourceKind.FrontCover, ResourceKind.Card, ResourceKind.Icon) is { } cover)
+            if (standing is not null)
             {
+                bool alone = show != WiiShow.All;
+                float size = alone ? look.LogoSize * area.Size.Y / 612 : 1;
                 var land = Land(Math.Clamp(t / 0.9f, 0, 1));
-                using var _ = canvas.Group(middle.X, area.Position.Y + 215 + land.Y * 330 + MathF.Sin(Math.Max(0, t - 1) * 1.4f) * 12, land.Wide, 0, 1, land.Tall);
-                var place = canvas.Fit(cover, new Rect2(-260, -175, 520, 350));
-                canvas.Edge(place, 5, 3, new Color(1, 1, 1, 0.8f));
+                using (canvas.Group(middle.X, (alone ? middle.Y : area.Position.Y + 215) + land.Y * 330 + MathF.Sin(Math.Max(0, t - 1) * 1.4f) * 12, land.Wide * size, 0, 1, land.Tall * size))
+                    Stood(canvas, standing, alone ? new Rect2(-420, -245, 840, 490) : new Rect2(-260, -175, 520, 350), 3, show == WiiShow.Icon);
+                if (alone)
+                    return;
             }
+            if (logo || own is not null && HasLogo(show))
+                Logo(deck, canvas, game, look, t, area);
             else
-                middle.Y -= 110;
-            if (logo)
-                Logo(deck, canvas, game, WiiLook.Default with { Logo = true, LogoY = 0.8f, LogoSize = 0.62f, LogoDelay = 0.6f }, t, area);
-            else
-                Letters(canvas, middle.X, middle.Y + 185, game.Title, 96, t - 0.7f, area.Size.X - 260);
+                Letters(canvas, middle.X, middle.Y + (standing is null ? 0 : 185), game.Title, 96, t - 0.7f, area.Size.X - 260);
         }
 
         private static (float Y, float Wide, float Tall) Land(float t) => t switch

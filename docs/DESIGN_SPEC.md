@@ -182,13 +182,14 @@ Donde contradigan a otros apartados, mandan estas.
 ## Menú Wii (fiel a la consola; instrucción del usuario, 2026-12-24)
 
 - Réplica lo más exacta posible, según el lienzo del usuario (https://claude.ai/artifact/Ud26uinx49BwHUjwFpkgkv): doce canales por página, los cuatro primeros de PRISM (último juego, Música, Vídeos, Biblioteca) y después los juegos. Un canal crece desde su cuadro hasta llenar la pantalla. Se reordenan arrastrándolos o manteniendo Confirmar; el del disco no se mueve.
-- **Dos recursos animados por juego (instrucción del usuario):** icono (bucle del cuadro) y presentación (dentro del canal), cuadrados u horizontales. Fuentes, en este orden: SteamGridDB, clips de la tienda de Steam, final de los tráileres (donde sale el título), GIF de Bing y archivo propio. Para la presentación van primero los que llevan el nombre. Sin animación elegida, PRISM dibuja una con el arte del juego.
-- **Ajustar animación (instrucción del usuario):** encuadre (mover y acercar) y logo animado sobre la presentación: diez entradas, cuatro movimientos de reposo, posición, tamaño y momento. Encendido de serie si la fuente no suele llevar el nombre. El archivo nunca se modifica.
+- **Los canales se dibujan solo con los recursos de siempre (instrucción del usuario, 2026-12-25):** fondo, portada, logo e icono. Se retiraron por completo las animaciones descargadas (GIF, clips y finales de tráiler) y su búsqueda: no reintroducirlas.
+- **Qué se muestra (instrucción del usuario, 2026-12-25):** Ajustes de la interfaz lo elige por separado para el icono y para la presentación de todos los juegos: todo, fondo y portada, fondo y logo, solo la portada, solo el logo, solo el fondo o solo el icono. Lo que falta deja su sitio al título.
+- **Editar canal (instrucción del usuario, 2026-12-25):** en las opciones de cada juego, tres pestañas. Icono y Presentación: qué muestra (de serie, «Como en Ajustes»), encuadre del fondo, acercar y tamaño. Logo animado: diez entradas, cuatro movimientos de reposo, posición, tamaño y momento. Guardar conserva las tres; Atrás descarta. Las imágenes nunca se modifican.
 - **Manita (instrucción del usuario):** con ratón, el cursor es la mano del mando, se inclina al moverse y cierra el puño al arrastrar.
 - **No hay menú HOME (instrucción del usuario):** el menú lateral toma su estilo (franjas negras, gris translúcido, botones blancos con borde azul), sigue siendo lateral y suena como el HOME al abrir y cerrar.
-- **Opciones de Wii › Ajustes: solo personalizan la interfaz (instrucción del usuario):** color, fondo, reloj, nombre del canal, animación, música, sonidos y color de la manita. Editar interfaz abre esta misma pantalla. Guardar conserva; Atrás descarta.
+- **Opciones de Wii › Ajustes: solo personalizan la interfaz (instrucción del usuario):** color, fondo, reloj, nombre del canal, qué muestran el icono y la presentación, animación, música, sonidos y color de la manita. Editar interfaz abre esta misma pantalla. Guardar conserva; Atrás descarta.
 - **Sonidos y música originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario).** La música del canal es la del juego si la tiene. Todo cede ante la música del usuario, los vídeos y los juegos.
-- Las ventanas y el buscador usan las formas claras de la Cuadrícula con los colores de la Wii. En las páginas con botones hasta el borde (elegir y ajustar animación) no se muestra la barra de ayuda.
+- Las ventanas y el buscador usan las formas claras de la Cuadrícula con los colores de la Wii. En las páginas con botones hasta el borde (editar canal) no se muestra la barra de ayuda.
 
 ## Cajas, discos, cartuchos y manuales (R4)
 

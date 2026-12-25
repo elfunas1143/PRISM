@@ -74,7 +74,7 @@ public partial class ProfilesScreen
         private readonly ColorRect _dark;
         private readonly AudioStreamPlayer _theme = new() { Name = "WiiTheme", VolumeDb = -10 };
         private readonly VlcStreamPlayer _themeFile = new() { Name = "WiiThemeFile", VolumeDb = -10 };
-        private IReadOnlyDictionary<(long, WiiPart), WiiChannel> _channels = new Dictionary<(long, WiiPart), WiiChannel>();
+        private IReadOnlyDictionary<(long, WiiPart), WiiLook> _channels = new Dictionary<(long, WiiPart), WiiLook>();
         private int _channelsVersion = -1, _themeAsked;
         private double _fade = 1, _statusFor, _idle, _held = -1;
         private string _statusShown = "", _hinted = "";
@@ -97,9 +97,6 @@ public partial class ProfilesScreen
         /// <summary>Every channel, in the user's order.</summary>
         public List<WiiTile> Tiles { get; }
         public bool Settled => _fade >= 1 && _leaving is null && (Page as WiiInside)?.Zoom is null or >= 1;
-        /// <summary>Where the reels are kept.</summary>
-        public string Cache => Path.Combine(Screen._dataDirectory, "cache", "wii-reels");
-
         public WiiDeck(ProfilesScreen screen, LauncherProfile? profile, DisplayPreferences display, bool preview, Control root, WiiPlace? place)
         {
             (Screen, Profile, Preview, Still) = (screen, profile, preview, display.ReduceMotion);
@@ -176,10 +173,7 @@ public partial class ProfilesScreen
                 tree.ProcessFrame -= Frame;
                 Page.Left();
                 if (Screen._wii == this)
-                {
                     Screen._wii = null;
-                    WiiReel.Forget(Cache);
-                }
             };
         }
 
@@ -207,14 +201,15 @@ public partial class ProfilesScreen
                 Data.Wii.SaveOrder(Profile.Id, Tiles.Select(tile => tile.Name));
         }
 
-        public WiiChannel? Channel(long game, WiiPart part)
+        /// <summary>How the user left a channel, or null while it is the usual one.</summary>
+        public WiiLook? Channel(long game, WiiPart part)
         {
             if (_channelsVersion != Data.Wii.Version)
-                (_channels, _channelsVersion) = (Preview && Profile is null ? new Dictionary<(long, WiiPart), WiiChannel>() : Data.Wii.Channels(), Data.Wii.Version);
+                (_channels, _channelsVersion) = (Preview && Profile is null ? new Dictionary<(long, WiiPart), WiiLook>() : Data.Wii.Channels(), Data.Wii.Version);
             return _channels.GetValueOrDefault((game, part));
         }
 
-        public WiiReel? Reel(WiiChannel? channel) => Data.Wii.PathOf(channel?.Media) is { } file ? WiiReel.Get(Cache, file, channel!.Part == WiiPart.Banner) : null;
+        public WiiShow Shows(WiiPart part, WiiLook? look = null) => look?.Show ?? (part == WiiPart.Icon ? Look.IconShows : Look.BannerShows);
 
         // ---- The pages ----
 

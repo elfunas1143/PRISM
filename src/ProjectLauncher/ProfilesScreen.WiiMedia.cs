@@ -100,7 +100,7 @@ public partial class ProfilesScreen
                             // One alone fills the square; two or three leave no holes.
                             bool one = shelf.Games.Count == 1;
                             using var _ = face.Group(one ? 0 : part % 2 * 144, one ? 0 : part / 2 * 79, one ? 1 : 0.5f);
-                            WiiArt.IconOf(Deck, face, shelf.Games[part], Deck.Clock + part * 1.7, null);
+                            WiiArt.IconOf(Deck, face, shelf.Games[part], Deck.Clock + part * 1.7, Deck.Channel(shelf.Games[part].Id, WiiPart.Icon));
                         }
                         face.Fill(new Rect2(0, 112, 288, 46), 0, new Color(0, 0, 0, 0.72f));
                     }) is { } picture)
@@ -865,6 +865,8 @@ public partial class ProfilesScreen
         private WiiPreferences _look = deck.Look;
         private WiiMenu? _sample;
         private int _page;
+        private const int Pages = 3;
+        private double _since = -30;
         private bool _opened;
 
         public override string HintKey => _page.ToString();
@@ -889,15 +891,17 @@ public partial class ProfilesScreen
             (T("Fondo", "Background"), _look.Dark ? T("Oscuro", "Dark") : T("Claro", "Light"), _ => _look = _look with { Dark = !_look.Dark }),
             (T("Reloj", "Clock"), _look.Clock24 ? T("24 horas", "24 hours") : T("12 horas", "12 hours"), _ => _look = _look with { Clock24 = !_look.Clock24 }),
             (T("Nombre del canal", "Channel name"), _look.Names ? T("En un globo", "In a balloon") : T("Oculto", "Hidden"), _ => _look = _look with { Names = !_look.Names }),
+            (T("El icono muestra", "The icon shows"), Screen.WiiShowName(_look.IconShows, WiiPart.Icon), step => _look = _look with { IconShows = Next(_look.IconShows, step) }),
+            (T("La presentación muestra", "The presentation shows"), Screen.WiiShowName(_look.BannerShows, WiiPart.Banner), step => (_look, _since) = (_look with { BannerShows = Next(_look.BannerShows, step) }, Deck.Clock)),
             (T("Animar los canales", "Animate the channels"), new[] { T("Siempre", "Always"), T("Solo el elegido", "Only the chosen one"), T("Nunca", "Never") }[(int)_look.Motion], step => _look = _look with { Motion = Next(_look.Motion, step) }),
+            (T("Color de la manita", "Hand colour"), new[] { T("Azul", "Blue"), T("Roja", "Red"), T("Verde", "Green"), T("Amarilla", "Yellow") }[(int)_look.Hand], step => _look = _look with { Hand = Next(_look.Hand, step) }),
             (T("Música de fondo", "Background music"), _look.Music ? T("Sí", "Yes") : "No", _ => _look = _look with { Music = !_look.Music }),
-            (T("Sonidos", "Sounds"), _look.Sounds ? T("Sí", "Yes") : "No", _ => _look = _look with { Sounds = !_look.Sounds }),
-            (T("Color de la manita", "Hand colour"), new[] { T("Azul", "Blue"), T("Roja", "Red"), T("Verde", "Green"), T("Amarilla", "Yellow") }[(int)_look.Hand], step => _look = _look with { Hand = Next(_look.Hand, step) })
+            (T("Sonidos", "Sounds"), _look.Sounds ? T("Sí", "Yes") : "No", _ => _look = _look with { Sounds = !_look.Sounds })
         ];
 
         public override bool Turn(int step)
         {
-            if (_page + step is < 0 or > 1)
+            if (_page + step is < 0 or >= Pages)
                 return false;
             _page += step;
             if (Canvas.Selected.StartsWith("row"))
@@ -928,7 +932,7 @@ public partial class ProfilesScreen
         {
             WiiBlack(canvas, T("Ajustes de la interfaz ", "Interface settings ") + (_page + 1));
             var rows = Rows();
-            for (int index = _page * 4; index < _page * 4 + 4; index++)
+            for (int index = _page * 4; index < Math.Min(rows.Length, _page * 4 + 4); index++)
             {
                 var row = rows[index];
                 canvas.Pill("row" + index, 70, 148 + index % 4 * 118, 680, 96, row.Name, 34, () => row.Turn(1), value: row.Value);
@@ -937,7 +941,16 @@ public partial class ProfilesScreen
             _sample ??= new WiiMenu(Deck);
             var frame = new Vector2(1440, 810);
             var place = new Rect2(806, 180, 562, 316);
-            if (Deck.Face("sample", frame, canvas.Pixels * 562 / 1440, !Deck.Still, face => Deck.With(_look, () =>
+            // The presentation, while that is what is being chosen, starts again with each change.
+            var shown = Canvas.Selected == "row5" ? Deck.Tiles.FirstOrDefault(tile => !tile.Own)?.Game : null;
+            var stage = new Vector2(1440, 612);
+            if (shown is not null && Deck.Face("sampleBanner", frame, canvas.Pixels * 562 / 1440, !Deck.Still, face => Deck.With(_look, () =>
+                {
+                    face.Fill(new Rect2(Vector2.Zero, frame), 0, new WiiInk(_look.Colour, _look.Dark, canvas.Ink.Contrast).Paper);
+                    WiiArt.Presentation(Deck, face, shown, new Rect2(Vector2.Zero, stage), Deck.Still ? 30 : Deck.Clock - _since, null);
+                })) is { } inside)
+                canvas.Picture(inside, place, 16, new Rect2(0, 0, 1, 1));
+            else if (shown is null && Deck.Face("sample", frame, canvas.Pixels * 562 / 1440, !Deck.Still, face => Deck.With(_look, () =>
                 {
                     face.Ink = new WiiInk(_look.Colour, _look.Dark, canvas.Ink.Contrast);
                     if (face.Selected.Length == 0)
@@ -947,13 +960,13 @@ public partial class ProfilesScreen
                 })) is { } picture)
                 canvas.Picture(picture, place, 16, new Rect2(0, 0, 1, 1));
             canvas.Edge(place, 16, 5, canvas.Ink.Edge);
-            canvas.Text(1087, 534, T("Así se verá el menú", "How the menu will look"), 28, Colors.White, WiiAlign.Middle);
+            canvas.Text(1087, 534, shown is null ? T("Así se verá el menú", "How the menu will look") : T("Así se verá un canal", "How a channel will look"), 28, Colors.White, WiiAlign.Middle);
             canvas.Pill("back", 70, 682, 260, 84, T("Volver", "Back"), 34, () => Deck.Close(), WiiCue.Back);
             canvas.Pill("reset", 360, 682, 300, 84, T("Restablecer", "Reset"), 34, () => _look = WiiPreferences.Default);
             canvas.Pill("save", 690, 682, 260, 84, T("Guardar", "Save"), 34, Save, WiiCue.Big);
-            for (int page = 0; page < 2; page++)
+            for (int page = 0; page < Pages; page++)
             {
-                var spot = new Rect2(1120 + page * 78, 692, 64, 64);
+                var spot = new Rect2(1050 + page * 78, 692, 64, 64);
                 int own = page;
                 float warm = canvas.Warm("page" + page, canvas.Target("page" + page, spot, T($"Página {page + 1}", $"Page {page + 1}"), () => Turn(own - _page), WiiCue.Page));
                 canvas.Fill(spot, 10, page == _page ? Colors.White : new Color("5c6067"));
@@ -961,7 +974,8 @@ public partial class ProfilesScreen
                 if (warm > 0.02f)
                     canvas.Edge(spot.Grow(3), 12, 5, canvas.Ink.Accent with { A = warm });
             }
-            canvas.Arrow(_page == 0 ? "next" : "previous", _page == 0, 1318, 674, _page == 0 ? T("Página siguiente", "Next page") : T("Página anterior", "Previous page"), () => Turn(_page == 0 ? 1 : -1), Deck.Clock);
+            bool more = _page < Pages - 1;
+            canvas.Arrow(more ? "next" : "previous", more, 1318, 674, more ? T("Página siguiente", "Next page") : T("Página anterior", "Previous page"), () => Turn(more ? 1 : -1), Deck.Clock);
         }
     }
 }

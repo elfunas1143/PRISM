@@ -148,7 +148,6 @@ public sealed class LauncherBackups(LauncherDatabase database)
         transaction.Commit();
         database.Resources.PruneAfterWrite();
         database.GridMedia.PruneUnused();
-        database.Wii.PruneUnused();
         try { database.Presentation.Clear(); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }

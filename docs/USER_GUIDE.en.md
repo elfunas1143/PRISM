@@ -150,8 +150,8 @@ In all five interfaces, **Confirm** starts the selected game, **Game options** (
 
 - **Getting around:** each square is a channel. LB / RB (Q / E) or the wheel change the page. Confirm opens a channel and **Start** launches the game.
 - **Moving channels:** drag them with the mouse, or hold Confirm, move them with the D-pad and confirm again.
-- **Animations:** in the game options (Y / O), open **Animated channel**. Choose one for the **Icon** and another for the **Presentation**, or use a file of yours. SteamGridDB needs its key in Settings.
-- **Adjusting:** move the frame and zoom in. In the presentation, **Animated logo** puts the logo of the game on top.
+- **What the channels show:** in the interface settings, **The icon shows** and **The presentation shows** choose between background, cover, logo and icon for every game.
+- **Changing one game:** in its options (Y / O), open **Edit channel**. For the **Icon** and the **Presentation** you choose what they show, the part of the background that is seen and the size; in **Animated logo**, how the logo comes in, when and where.
 - **Customise** (Wii button › Interface settings, or **Edit interface** in the universal menu): **Save** keeps the changes and Back undoes them.
 
 ### XMB

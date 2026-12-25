@@ -16,8 +16,8 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ### Menú Wii, la quinta interfaz
 - Nueva interfaz inspirada en el menú de la Wii: cada juego es un canal que se anima en su cuadro y crece hasta llenar la pantalla al abrirlo.
-- Cada juego puede tener dos animaciones, una para el cuadro y otra para la presentación. Se buscan en SteamGridDB, Steam, los tráileres y Bing, o eliges un archivo tuyo.
-- Puedes ajustar qué parte de la animación se ve y poner encima el logo del juego, con diez formas de aparecer.
+- Los canales se animan con el fondo, la portada y el logo de cada juego. En los ajustes eliges qué se muestra en el cuadro y qué al abrir el canal.
+- En cada juego puedes cambiar lo que muestra su canal, qué parte del fondo se ve y cómo aparece el logo, con diez animaciones.
 - Con el ratón, el cursor es la manita de la Wii. Los canales se pueden mover de sitio.
 - El menú lateral toma el aspecto del menú HOME.
 - Tiene canales de música y vídeos, colecciones y un tablón con tu actividad y tus notas.

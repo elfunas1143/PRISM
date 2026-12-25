@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
@@ -9,6 +8,8 @@ public enum WiiColour { Blue, Green, Pink, Orange, Violet }
 public enum WiiHand { Blue, Red, Green, Yellow }
 /// <summary>Which channels of the menu move.</summary>
 public enum WiiMotion { Always, Selected, Never }
+/// <summary>Which of the game's pictures a channel shows; the ones that are missing give way to its title.</summary>
+public enum WiiShow { All, CoverOver, LogoOver, Cover, Logo, Background, Icon }
 
 /// <summary>The Wii menu's own look (its «Ajustes de la interfaz»).</summary>
 public sealed record WiiPreferences
@@ -22,14 +23,17 @@ public sealed record WiiPreferences
     public bool Music { get; init; } = true;
     public bool Sounds { get; init; } = true;
     public WiiHand Hand { get; init; }
+    /// <summary>What the squares and the presentations show, unless a game has its own.</summary>
+    public WiiShow IconShows { get; init; }
+    public WiiShow BannerShows { get; init; }
 
     public static WiiPreferences Default { get; } = new();
 
-    public WiiPreferences Validated() => Enum.IsDefined(Colour) && Enum.IsDefined(Motion) && Enum.IsDefined(Hand)
+    public WiiPreferences Validated() => Enum.IsDefined(Colour) && Enum.IsDefined(Motion) && Enum.IsDefined(Hand) && Enum.IsDefined(IconShows) && Enum.IsDefined(BannerShows)
         ? this : throw new ArgumentException("Invalid Wii menu preferences.");
 }
 
-/// <summary>The two animations of a channel: the small square of the menu and the presentation once inside.</summary>
+/// <summary>The two faces of a channel: the small square of the menu and the presentation once inside.</summary>
 public enum WiiPart { Icon = 1, Banner = 2 }
 
 /// <summary>How the logo comes in over the presentation.</summary>
@@ -38,16 +42,17 @@ public enum WiiEntrance { Fade, Zoom, Punch, Drop, Slide, Wipe, Flash, Turn, Ela
 public enum WiiRest { Still, Float, Beat, Shine }
 
 /// <summary>
-/// How an animation is used: the part of the picture that is shown (its centre, from 0 to 1, and how close) and the logo
-/// over it. The file itself is never changed.
+/// How one face of a game's channel looks: what it shows, the part of the background that is seen (its centre, from 0 to 1,
+/// and how close) and the logo or the cover over it. The pictures themselves are never changed.
 /// </summary>
 public sealed record WiiLook
 {
     public const float MaxZoom = 2.6f, MinLogo = 0.4f, MaxLogo = 1.5f, MaxDelay = 4;
+    /// <summary>Null follows the settings of the interface.</summary>
+    public WiiShow? Show { get; init; }
     public float X { get; init; } = 0.5f;
     public float Y { get; init; } = 0.5f;
     public float Zoom { get; init; } = 1;
-    public bool Logo { get; init; }
     public float LogoX { get; init; } = 0.5f;
     public float LogoY { get; init; } = 0.5f;
     public float LogoSize { get; init; } = 1;
@@ -62,7 +67,7 @@ public sealed record WiiLook
     {
         static bool In(float value, float from, float to) => value >= from && value <= to;
         return In(X, 0, 1) && In(Y, 0, 1) && In(Zoom, 1, MaxZoom) && In(LogoX, 0, 1) && In(LogoY, 0, 1) && In(LogoSize, MinLogo, MaxLogo)
-            && In(LogoDelay, 0, MaxDelay) && Enum.IsDefined(Entrance) && Enum.IsDefined(Rest)
+            && In(LogoDelay, 0, MaxDelay) && Enum.IsDefined(Entrance) && Enum.IsDefined(Rest) && Enum.IsDefined(Show ?? WiiShow.All)
             ? this : throw new ArgumentException("Invalid channel look.");
     }
 
@@ -77,25 +82,19 @@ public sealed record WiiLook
     }
 }
 
-/// <summary>An animation chosen for a game; without a media, only its look counts and the channel is drawn by PRISM.</summary>
-public sealed record WiiChannel(long GameId, WiiPart Part, string? Media, string Provider, WiiLook Look);
-
 public sealed record WiiNote(long Id, DateOnly Day, string Text);
 
 /// <summary>
-/// The Wii menu's data: the look of each profile, the order of its channels, its notes, and the two animations of each
-/// game, stored once by content in their own folder. Backups keep the reference and leave the bytes out, as with the rest.
+/// The Wii menu's data: the look of each profile, the order of its channels, its notes, and how the user left the channel
+/// of each game.
 /// </summary>
 public sealed class WiiStore
 {
-    public const long SizeLimit = 64L * 1024 * 1024;
     public const int MaxNote = 500;
-    public static readonly string[] Extensions = [".gif", ".webp", ".png", ".jpg", ".jpeg", ".webm", ".mp4"];
     private readonly LauncherDatabase _database;
 
     internal WiiStore(LauncherDatabase database) => _database = database;
 
-    public string Folder => Path.Combine(Path.GetDirectoryName(_database.FilePath)!, "wii-media");
     /// <summary>Changes with every change of a channel.</summary>
     public int Version { get; private set; }
 
@@ -148,139 +147,48 @@ public sealed class WiiStore
         command.ExecuteNonQuery();
     }
 
-    // ---- The animations ----
+    // ---- The channel of each game ----
 
-    public WiiChannel? Channel(long gameId, WiiPart part) => Channels(gameId).GetValueOrDefault((gameId, part));
-
-    /// <summary>The animations of every game, or of one.</summary>
-    public IReadOnlyDictionary<(long GameId, WiiPart Part), WiiChannel> Channels(long? gameId = null)
+    /// <summary>
+    /// The channels the user has changed. The columns «media» and «provider» are of the downloaded animations, which were
+    /// withdrawn (instrucción del usuario, 2026-12-25): a row that has one was adjusted to it and does not count.
+    /// </summary>
+    public IReadOnlyDictionary<(long GameId, WiiPart Part), WiiLook> Channels()
     {
         using var connection = _database.Open();
-        using var command = new SqliteCommand("SELECT game_id, part, media, provider, look FROM wii_channels WHERE $game IS NULL OR game_id=$game;", connection);
-        command.Parameters.AddWithValue("$game", (object?)gameId ?? DBNull.Value);
+        using var command = new SqliteCommand("SELECT game_id, part, look FROM wii_channels WHERE media IS NULL;", connection);
         using var reader = command.ExecuteReader();
-        var found = new Dictionary<(long, WiiPart), WiiChannel>();
+        var found = new Dictionary<(long, WiiPart), WiiLook>();
         while (reader.Read())
         {
-            WiiLook look;
             try
             {
-                look = (JsonSerializer.Deserialize<WiiLook>(reader.GetString(4)) ?? WiiLook.Default).Validated();
+                if (JsonSerializer.Deserialize<WiiLook>(reader.GetString(2)) is { } look)
+                    found[(reader.GetInt64(0), (WiiPart)reader.GetInt32(1))] = look.Validated();
             }
-            catch (Exception error) when (error is JsonException or ArgumentException or NotSupportedException)
-            {
-                look = WiiLook.Default;
-            }
-            var channel = new WiiChannel(reader.GetInt64(0), (WiiPart)reader.GetInt32(1), reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetString(3), look);
-            found[(channel.GameId, channel.Part)] = channel;
+            catch (Exception error) when (error is JsonException or ArgumentException or NotSupportedException) { }
         }
         return found;
     }
 
-    public void SaveChannel(WiiChannel channel)
+    /// <summary>Keeps how a channel looks; without a look, it goes back to the usual one.</summary>
+    public void SaveChannel(long gameId, WiiPart part, WiiLook? look)
     {
-        if (!Enum.IsDefined(channel.Part) || channel.Media is { } media && !Managed(media))
-            throw new ArgumentException("Invalid channel.", nameof(channel));
-        string look = JsonSerializer.Serialize(channel.Look.Validated());
+        if (!Enum.IsDefined(part))
+            throw new ArgumentException("Invalid channel.", nameof(part));
+        string? json = look is null ? null : JsonSerializer.Serialize(look.Validated());
         using (var connection = _database.Open())
-        using (var command = new SqliteCommand("""
-            INSERT INTO wii_channels(game_id, part, media, provider, look) VALUES($game, $part, $media, $provider, $look)
-            ON CONFLICT(game_id, part) DO UPDATE SET media=excluded.media, provider=excluded.provider, look=excluded.look;
+        using (var command = new SqliteCommand(json is null ? "DELETE FROM wii_channels WHERE game_id=$game AND part=$part;" : """
+            INSERT INTO wii_channels(game_id, part, look) VALUES($game, $part, $look)
+            ON CONFLICT(game_id, part) DO UPDATE SET media=NULL, provider='', look=excluded.look;
             """, connection))
-        {
-            command.Parameters.AddWithValue("$game", channel.GameId);
-            command.Parameters.AddWithValue("$part", (int)channel.Part);
-            command.Parameters.AddWithValue("$media", (object?)channel.Media ?? DBNull.Value);
-            command.Parameters.AddWithValue("$provider", channel.Provider);
-            command.Parameters.AddWithValue("$look", look);
-            command.ExecuteNonQuery();
-        }
-        Version++;
-        PruneUnused();
-    }
-
-    /// <summary>Back to the channel PRISM draws by itself.</summary>
-    public void RemoveChannel(long gameId, WiiPart part)
-    {
-        using (var connection = _database.Open())
-        using (var command = new SqliteCommand("DELETE FROM wii_channels WHERE game_id=$game AND part=$part;", connection))
         {
             command.Parameters.AddWithValue("$game", gameId);
             command.Parameters.AddWithValue("$part", (int)part);
+            command.Parameters.AddWithValue("$look", (object?)json ?? DBNull.Value);
             command.ExecuteNonQuery();
         }
         Version++;
-        PruneUnused();
-    }
-
-    /// <summary>Copies a file of the user's into the managed folder and returns its name there.</summary>
-    public string Import(string source)
-    {
-        var info = new FileInfo(source.Trim().Trim('"'));
-        if (!info.Exists)
-            throw new FileNotFoundException("The animation was not found.", source);
-        if (info.Length is 0 or > SizeLimit)
-            throw new InvalidDataException("Unsupported animation size.");
-        return Import(File.ReadAllBytes(info.FullName));
-    }
-
-    /// <summary>Stores an animation by what it is, whatever its name said, and returns its managed name.</summary>
-    public string Import(byte[] bytes)
-    {
-        if (bytes.Length is 0 or > (int)SizeLimit || Extension(bytes) is not { } extension)
-            throw new InvalidDataException("Unsupported animation.");
-        string name = Convert.ToHexStringLower(SHA256.HashData(bytes)) + extension, target = Path.Combine(Folder, name);
-        Directory.CreateDirectory(Folder);
-        if (File.Exists(target))
-        {
-            // Just chosen: the next clean-up leaves it alone.
-            File.SetLastWriteTimeUtc(target, DateTime.UtcNow);
-            return name;
-        }
-        string staged = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllBytes(staged, bytes);
-            File.Move(staged, target, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(staged);
-        }
-        return name;
-    }
-
-    /// <summary>The kind of an animation from its first bytes, or null when the channels cannot show it.</summary>
-    public static string? Extension(ReadOnlySpan<byte> bytes) =>
-        bytes.Length >= 12 && bytes[..4].SequenceEqual(new byte[] { 0x1A, 0x45, 0xDF, 0xA3 }) ? ".webm"
-        : bytes.Length >= 12 && bytes[4..8].SequenceEqual("ftyp"u8) ? ".mp4"
-        : ArtworkProviders.ImageExtension(bytes);
-
-    private static bool Managed(string name) => name.Length is > 64 and < 72 && name[..64].All(char.IsAsciiHexDigitLower) && Extensions.Contains(name[64..]);
-
-    public string? PathOf(string? name) => name is not null && Managed(name) && Path.Combine(Folder, name) is var path && File.Exists(path) ? path : null;
-
-    /// <summary>
-    /// Deletes the animations no channel uses any more. One stored in the last hour stays: it may be on its way to a channel.
-    /// </summary>
-    public int PruneUnused()
-    {
-        if (!Directory.Exists(Folder))
-            return 0;
-        var used = Channels().Values.Select(channel => channel.Media).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        int removed = 0;
-        foreach (string file in Directory.EnumerateFiles(Folder).Where(file => Managed(Path.GetFileName(file)) && !used.Contains(Path.GetFileName(file))))
-        {
-            try
-            {
-                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(file) < TimeSpan.FromHours(1))
-                    continue;
-                File.Delete(file);
-                removed++;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        }
-        return removed;
     }
 
     // ---- The board ----

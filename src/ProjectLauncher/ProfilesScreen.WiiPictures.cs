@@ -1,7 +1,7 @@
 using Godot;
 using ProjectLauncher.Core;
 
-/// <summary>The pictures of the Wii menu for the visual review. Its animations are real ones, searched and downloaded as the user would.</summary>
+/// <summary>The pictures of the Wii menu for the visual review.</summary>
 public partial class ProfilesScreen
 {
     private async Task WiiPictures(LauncherProfile profile, Dictionary<string, long> ids, string folder, string generated, string set,
@@ -16,31 +16,11 @@ public partial class ProfilesScreen
         _store.CompleteTutorial(profile.Id, LauncherInterface.Wii);
         CloseAllWindows();
         _lastInput = InputKind.Mouse;
-        // The first games of the menu get the moving clips of six known games of the Steam store.
         var games = _library.ListAll(profile.Id);
-        uint[] known = [1145360, 1174180, 367520, 504230, 1245620, 1086940, 1091500, 588650];
-        var hades = new ArtworkQuery("Hades", "Windows", 1145360);
-        await Task.WhenAll(known.Select(async (app, index) =>
-        {
-            try
-            {
-                var found = await WiiClips.SearchAsync(DownloadClient, [], new ArtworkQuery("", "Windows", app), WiiPart.Icon, _ => null);
-                if (found.Clips.FirstOrDefault(clip => clip.Source == WiiSource.Steam) is { } small)
-                    Keep(games[index].Id, WiiPart.Icon, small, await WiiClips.DownloadAsync(DownloadClient, small));
-                if (index == 0 && found.Clips.FirstOrDefault(clip => clip.Source == WiiSource.TrailerEnd) is { } end)
-                    Keep(games[index].Id, WiiPart.Banner, end, await WiiClips.DownloadAsync(DownloadClient, end));
-            }
-            catch (Exception error)
-            {
-                GD.Print($"Wii gallery: no clip for {app}: {error.GetType().Name} {error.Message}");
-            }
-        }));
-        void Keep(long game, WiiPart part, WiiClip clip, byte[] bytes)
-        {
-            _database.Wii.SaveChannel(new(game, part, _database.Wii.Import(bytes), clip.Source.ToString(), WiiLook.Default with { Logo = part == WiiPart.Banner }));
-            GD.Print($"Wii gallery: {part} of {game}: {clip.Source}, {bytes.Length / 1024} KB.");
-        }
         var chosen = games[0];
+        // Only the first has a logo, so both ways are seen: with it and with the title in its place.
+        string logo = Path.Combine(ProjectSettings.GlobalizePath("res://"), "Branding", "prism-icon.png");
+        _database.Resources.Import(chosen.Id, ResourceKind.Logo, logo);
 
         async Task Screen(string name, Func<WiiDeck, WiiPage>? page, double delay = 2.5, Func<WiiDeck, Task>? then = null)
         {
@@ -63,18 +43,16 @@ public partial class ProfilesScreen
                 await Screen("disco", deck => new WiiInside(deck, "disc"));
                 await Screen("juego", deck => new WiiGame(deck, chosen));
                 break;
-            case "wiiclips":
-                var found = new Dictionary<WiiPart, WiiClipSearch>();
-                foreach (var part in new[] { WiiPart.Icon, WiiPart.Banner })
-                    found[part] = await WiiClips.SearchAsync(DownloadClient, _database.Providers.Enabled(), hades, part, _database.Credentials.Get);
-                foreach (var outcome in found[WiiPart.Banner].Outcomes)
-                    GD.Print($"Wii gallery: {outcome}");
-                _wiiSearchOverride = (_, part) => found[part];
-                await Screen("animaciones", deck => new WiiGallery(deck, chosen), 9);
-                await Screen("presentaciones", deck => new WiiGallery(deck, chosen, WiiPart.Banner), 9);
-                _wiiSearchOverride = null;
-                await Screen("encuadre", deck => new WiiAdjust(deck, chosen, _database.Wii.Channel(chosen.Id, WiiPart.Icon)!), 5);
-                await Screen("logo", deck => new WiiAdjust(deck, chosen, _database.Wii.Channel(chosen.Id, WiiPart.Banner)!, logo: true), 6);
+            case "wiichannels":
+                await Screen("icono", deck => new WiiAdjust(deck, chosen), 4);
+                await Screen("presentacion", deck => new WiiAdjust(deck, chosen, 1), 5);
+                await Screen("logo", deck => new WiiAdjust(deck, chosen, 2), 5);
+                foreach (var show in Enum.GetValues<WiiShow>().Skip(1))
+                {
+                    _database.Wii.SavePreferences(profile.Id, WiiPreferences.Default with { IconShows = show, BannerShows = show });
+                    await Screen("menu-" + show.ToString().ToLowerInvariant(), null, 3);
+                    await Screen("canal-" + show.ToString().ToLowerInvariant(), deck => new WiiInside(deck, "g" + chosen.Id), 4);
+                }
                 break;
             case "wiimedia":
                 await Screen("musica", deck => new WiiRecords(deck));
@@ -86,6 +64,8 @@ public partial class ProfilesScreen
             default:
                 await Screen("opciones", deck => new WiiOptions(deck));
                 await Screen("ajustes", deck => new WiiSettings(deck));
+                await Screen("ajustes-icono", deck => new WiiSettings(deck), 1, async deck => { deck.Page.Turn(1); await wait(2); });
+                await Screen("ajustes-presentacion", deck => new WiiSettings(deck), 1, async deck => { deck.Page.Turn(1); deck.Canvas.Choose("row5"); await wait(4); });
                 ShowWii(profile);
                 await wait(4);
                 ShowUniversalMenu(profile, null);
