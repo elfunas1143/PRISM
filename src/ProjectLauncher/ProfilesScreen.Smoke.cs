@@ -3324,6 +3324,9 @@ public partial class ProfilesScreen
             await Press(confirm, nameof(PanelSettings), "Save closes Customise");
             Require(_database.Panel.GetPreferences(profile.Id).Tone == PanelTone.Amber && _panel!.Look.Tone == PanelTone.Amber, "Save keeps the look");
             _database.Panel.SavePreferences(profile.Id, before);
+            // The checks that follow start at the XMB.
+            ShowXmb(profile);
+            await Frame();
         }
 
         async Task CheckXmbR6()
