@@ -46,6 +46,10 @@ try {
             Copy-Item -LiteralPath (Join-Path $personal $effect) -Destination $target.FullName
         }
     }
+    $personalPanel = Join-Path $BuildRoot 'personal-panel'
+    if (Test-Path -LiteralPath $personalPanel -PathType Container) {
+        Copy-Item -Recurse -LiteralPath $personalPanel -Destination $export
+    }
     # The character avatars (catalog.json and its WebP pictures) ship next to the program, apart from the user's data,
     # so they work offline from the first start and clearing caches never removes them. The controller check below
     # opens them from here.

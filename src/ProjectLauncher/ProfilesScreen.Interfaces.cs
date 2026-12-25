@@ -17,6 +17,7 @@ public partial class ProfilesScreen
             case LauncherInterface.Grid: _gridEditing = false; ShowGrid(profile); break;
             case LauncherInterface.Shelf: ShowShelf(profile); break;
             case LauncherInterface.Xmb: ShowXmb(profile); break;
+            case LauncherInterface.Panel: ShowPanel(profile); break;
         }
     }
 
@@ -104,6 +105,7 @@ public partial class ProfilesScreen
             {
                 LauncherInterface.Shelf => BuildShelf(browser, profile, display, preview: true),
                 LauncherInterface.Xmb => BuildXmb(browser, profile, display, preview: true),
+                LauncherInterface.Panel => BuildPanel(browser, profile, display, preview: true),
                 _ => BuildGrid(browser, profile, preview: true)
             };
         }

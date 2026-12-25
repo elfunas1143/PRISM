@@ -6,6 +6,11 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 
 ## Sin publicar
 
+### Panel, la cuarta interfaz
+- Nueva interfaz inspirada en el panel de la primera Xbox: el orbe, las cuatro barras, la malla de fondo y cada juego en un círculo.
+- Tiene su propio reproductor de música, de tráileres y su buscador, y se maneja entera con mando, teclado o ratón.
+- En Ajustes › Personalizar puedes cambiar el color, el emblema del orbe, el movimiento del fondo y los sonidos.
+
 ## 1.2.0 — 2026-12-24
 
 **PRISM estrena diseño en casi todas sus pantallas, y es más fácil de usar con mando.**

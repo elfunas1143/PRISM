@@ -71,6 +71,13 @@ Licencias consultadas en la API de Commons el 2026-12-09.
 - Los efectos de Sony Interactive Entertainment proceden de [MaXMB, Original Sounds](https://github.com/MaxiBono/MaXMB/tree/abf0b81ccff022c2dea10a86e3ab32f9ebc8ec8f/content/Sound%20Effects/Original%20Sounds). Se usan cursor.ogg, enter.ogg (como confirm.ogg) y back.ogg. La atribución procede del repositorio y no se ha contrastado con el firmware.
 - Solo para uso personal. Los audios quedan fuera de Git en build/personal-xmb. Package.ps1 los copia junto al ejecutable cuando existe esa carpeta. El launcher no los descarga. Mantiene las importaciones anteriores de sounds/xmb y usa tonos propios si faltan los recursos.
 - Antes de distribuir, excluir personal-xmb de la compilación y revisar permisos. No se ha acreditado licencia de redistribución.
+
+## 2 bis. Sonidos originales de la primera Xbox (Panel)
+
+- **Autorización:** el usuario los quiere incluidos en su instalación personal, como los de PS3 (2026-12-24).
+- Son efectos y ambientes de Microsoft. Quedan fuera de Git, en `build/personal-panel`, con el nombre original de cada archivo; `Package.ps1` copia la carpeta junto al ejecutable cuando existe. El launcher no los descarga y usa sonidos propios si faltan.
+- Antes de distribuir, excluir `personal-panel` y reevaluar el emblema de la equis: se parece a una marca de Microsoft. Prisma es la alternativa propia. Los dibujos del Panel son propios, hechos a semejanza del original.
+
 ## 3. Tipografía
 
 M PLUS 1p (SIL Open Font License 1.1) sí se incluye en el programa. Licencia en `licenses/OFL-1.1-MPLUS1p.txt`; registrada en `THIRD_PARTY_NOTICES.md` y `docs/DEPENDENCIES.md`. La OFL permite incluirla y redistribuirla con el programa; no permite venderla por separado.

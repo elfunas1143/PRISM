@@ -1,7 +1,7 @@
 using Godot;
 
 /// <summary>The look of an interface's own windows: its «Editar interfaz» panel and the windows it opens.</summary>
-public enum EditSkin { Grid, Shelf, Xmb }
+public enum EditSkin { Grid, Shelf, Xmb, Panel }
 
 /// <summary>
 /// The looks of the «Editar interfaz» panels of the Shelf and the XMB (instrucción del usuario, 2026-12-16), as the
@@ -37,11 +37,54 @@ public static class EditKit
     {
         EditSkin.Shelf => ShelfAmber,
         EditSkin.Xmb => Colors.White,
+        EditSkin.Panel => PanelLime,
         _ => GridKit.Ink
     };
 
     /// <summary>The theme of the panel and of the windows it opens. High contrast keeps the universal theme, made for it.</summary>
-    public static Theme WindowTheme(EditSkin skin, Theme baseTheme) => skin == EditSkin.Xmb ? XmbTheme(baseTheme) : ShelfTheme(baseTheme);
+    public static Theme WindowTheme(EditSkin skin, Theme baseTheme) => skin switch
+    {
+        EditSkin.Xmb => XmbTheme(baseTheme), EditSkin.Panel => PanelGlass(XmbTheme(baseTheme)), _ => ShelfTheme(baseTheme)
+    };
+
+    public static readonly Color PanelLime = new("a6ee4a");
+    private static readonly Color PanelInk = new("d3e6cf");
+
+    /// <summary>
+    /// The windows and the side menu over the panel: the plain lines of the XMB's in black-green glass, with the panel's
+    /// letter, lime edges and its yellow light on the selection.
+    /// </summary>
+    private static Theme PanelGlass(Theme theme)
+    {
+        static Color Green(Color colour) => colour.R > 0.5f ? PanelLime with { A = colour.A } : new Color(0.005f, 0.075f, 0.02f, Math.Max(colour.A, colour.A > 0.8f ? 0.96f : colour.A));
+        foreach (string type in theme.GetStyleboxTypeList())
+            foreach (string name in theme.GetStyleboxList(type))
+                if (type != "TooltipPanel" && theme.GetStylebox(name, type) is StyleBoxFlat flat)
+                {
+                    var box = (StyleBoxFlat)flat.Duplicate();
+                    (box.BgColor, box.BorderColor, box.ShadowColor) = (Green(box.BgColor), Green(box.BorderColor), new Color(0, 0, 0, box.ShadowColor.A));
+                    if (name is "focus")
+                        (box.BgColor, box.BorderColor) = (new Color("858d00") with { A = 0.62f }, new Color("dfe63a"));
+                    theme.SetStylebox(name, type, box);
+                }
+        foreach (string type in theme.GetColorTypeList())
+            foreach (string name in theme.GetColorList(type))
+                if (type != "TooltipLabel" && theme.GetColor(name, type) is { R: > 0.95f, G: > 0.95f, B: > 0.95f } white)
+                    theme.SetColor(name, type, PanelInk with { A = white.A });
+        foreach (string type in theme.GetFontTypeList())
+            foreach (string name in theme.GetFontList(type))
+                theme.SetFont(name, type, PanelKit.Font);
+        theme.DefaultFont = PanelKit.Font;
+        return theme;
+    }
+
+    /// <summary>The yellow light of the selected option in the panel's side menu.</summary>
+    private static StyleBoxFlat PanelLight()
+    {
+        var box = Box(new Color("858d00") with { A = 0.72f }, 2, 1, new Color("dfe63a"), 0);
+        (box.ShadowColor, box.ShadowSize) = (new Color("d4dc2a") with { A = 0.2f }, 6);
+        return box;
+    }
 
     /// <summary>
     /// The side menu over the Shelf and the XMB (instrucción del usuario, 2026-12-23), as <see cref="GridKit.MenuTheme"/>
@@ -53,7 +96,7 @@ public static class EditKit
         var theme = WindowTheme(skin, LauncherStyles.UniversalTheme(baseTheme, false));
         int size = baseTheme.DefaultFontSize > 0 ? baseTheme.DefaultFontSize : 16;
         theme.SetStylebox("focus", "UniversalRow", new StyleBoxEmpty());
-        if (skin == EditSkin.Xmb)
+        if (skin is EditSkin.Xmb or EditSkin.Panel)
         {
             theme.SetStylebox("panel", "UniversalSide", new StyleBoxFlat
             {
@@ -69,6 +112,12 @@ public static class EditKit
             theme.SetColor("font_color", "UniversalRow", Colors.White);
             theme.SetColor("font_disabled_color", "UniversalRow", new Color(1, 1, 1, 0.62f));
             theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = new Color(1, 1, 1, 0.22f), Thickness = 1 });
+            if (skin == EditSkin.Panel)
+            {
+                PanelGlass(theme);
+                theme.SetStylebox("panel", "SelectionIndicator", PanelLight());
+                theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = PanelLime with { A = 0.3f }, Thickness = 1 });
+            }
             return theme;
         }
         var side = Box(new Color(0.125f, 0.08f, 0.052f, 0.98f), 14, 2, ShelfBrass, 0);
@@ -153,8 +202,8 @@ public static class EditKit
         }
         else
         {
-            label.AddThemeFontOverride("font", XmbKit.Medium);
-            label.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.75f));
+            label.AddThemeFontOverride("font", skin == EditSkin.Panel ? PanelKit.Font : XmbKit.Medium);
+            label.AddThemeColorOverride("font_color", skin == EditSkin.Panel ? PanelLime : new Color(1, 1, 1, 0.75f));
         }
         words.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
         line.AddChild(words);
@@ -295,7 +344,7 @@ public static class EditKit
     public static PanelContainer CardBox(EditSkin skin, string name)
     {
         var card = new PanelContainer { Name = name, MouseFilter = Control.MouseFilterEnum.Pass };
-        StyleBox style = skin == EditSkin.Xmb
+        StyleBox style = skin is EditSkin.Xmb or EditSkin.Panel
             // A group of lines, as the PS3 settings: only a hairline under it.
             ? new StyleBoxFlat { BgColor = Colors.Transparent, BorderColor = new Color(1, 1, 1, 0.14f), BorderWidthBottom = 1, ContentMarginBottom = 12, ContentMarginTop = 4 }
             : Box(new Color(1, 0.93f, 0.82f, 0.045f), 10, 1, new Color(ShelfBrass, 0.28f), 12);
@@ -309,7 +358,7 @@ public static class EditKit
         foreach (string state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
         {
             StyleBox box;
-            if (skin == EditSkin.Xmb)
+            if (skin is EditSkin.Xmb or EditSkin.Panel)
                 box = new StyleBoxFlat
                 {
                     BgColor = Colors.Transparent, BorderColor = on ? Colors.White : new Color(1, 1, 1, state.Contains("hover") ? 0.3f : 0),
@@ -329,10 +378,10 @@ public static class EditKit
             }
             tab.AddThemeStyleboxOverride(state, box);
         }
-        var ink = skin == EditSkin.Xmb ? new Color(1, 1, 1, on ? 1 : 0.5f) : on ? ShelfWalnut : ShelfCream;
+        var ink = skin is EditSkin.Xmb or EditSkin.Panel ? new Color(1, 1, 1, on ? 1 : 0.5f) : on ? ShelfWalnut : ShelfCream;
         foreach (string colour in new[] { "font_color", "font_pressed_color", "font_hover_pressed_color", "font_hover_color", "font_focus_color" })
             tab.AddThemeColorOverride(colour, ink);
-        tab.AddThemeFontOverride("font", skin == EditSkin.Xmb ? (on ? XmbKit.Medium : XmbKit.Regular) : ShelfSerif);
+        tab.AddThemeFontOverride("font", skin is EditSkin.Xmb or EditSkin.Panel ? (skin == EditSkin.Panel ? PanelKit.Font : on ? XmbKit.Medium : XmbKit.Regular) : ShelfSerif);
         // A little smaller than the text, so every category's whole name fits in the row (once: the size read is the theme's).
         if (!tab.HasThemeFontSizeOverride("font_size"))
             tab.AddThemeFontSizeOverride("font_size", Math.Max(12, tab.GetThemeFontSize("font_size") * 7 / 8));
@@ -342,12 +391,12 @@ public static class EditKit
     public static Label Badge(EditSkin skin, string name)
     {
         var badge = new Label { Name = name, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        var box = skin == EditSkin.Xmb
+        var box = skin is EditSkin.Xmb or EditSkin.Panel
             ? Box(new Color(1, 1, 1, 0.14f), 4, 1, new Color(1, 1, 1, 0.5f), 4)
             : Box(ShelfBrass, 6, 0, null, 4);
         badge.AddThemeStyleboxOverride("normal", box);
-        badge.AddThemeColorOverride("font_color", skin == EditSkin.Xmb ? Colors.White : ShelfWalnut);
-        badge.AddThemeFontOverride("font", skin == EditSkin.Xmb ? XmbKit.Medium : ShelfSerif);
+        badge.AddThemeColorOverride("font_color", skin is EditSkin.Xmb or EditSkin.Panel ? Colors.White : ShelfWalnut);
+        badge.AddThemeFontOverride("font", skin is EditSkin.Xmb or EditSkin.Panel ? XmbKit.Medium : ShelfSerif);
         return badge;
     }
 }

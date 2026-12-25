@@ -11,6 +11,8 @@ public enum StyleScope
 
     /// <summary>The XMB, as close as possible to the PlayStation 3 (final design: R6).</summary>
     Xmb,
+    /// <summary>The panel in the manner of the first Xbox: black-green glass and lime light.</summary>
+    Panel,
 
     /// <summary>Universal menus and windows, inspired by the PlayStation 5, the same over every interface (final design: R2).</summary>
     Universal,
@@ -52,6 +54,8 @@ public static class LauncherStyles
             new Color("#f0b46a"), new Color("#2a1f18"), 10, new Color(0.08f, 0.05f, 0.03f, 0.55f), new Color("#ffe2b8"), 18, true),
         [StyleScope.Xmb] = new(StyleScope.Xmb, new Color("#0b1a3a"), new Color("#ffffff"), new Color("#c8d4ee"), new Color("#ffffff"),
             new Color("#87cefa"), new Color("#10224a"), 4, new Color(0, 0, 0, 0), new Color("#ffffff"), 22, true),
+        [StyleScope.Panel] = new(StyleScope.Panel, new Color("#010f02"), new Color("#d3e6cf"), new Color("#8fc83a"), new Color("#a6ee4a"),
+            new Color("#c6ce1e"), new Color("#04200a"), 2, new Color(0, 0, 0, 0), new Color("#a6f05a"), 20, true),
         [StyleScope.Universal] = new(StyleScope.Universal, new Color("#0d1117"), new Color("#ffffff"), new Color("#b4bcc8"), new Color("#ffffff"),
             new Color("#2f6fed"), new Color(0.08f, 0.09f, 0.12f, 0.96f), 18, new Color(0, 0, 0, 0.35f), new Color("#ffffff"), 18, false),
         // R8: near-black with warm greys and a coral accent, soft corners; not the Grid's blue.
@@ -69,6 +73,7 @@ public static class LauncherStyles
     {
         ProjectLauncher.Core.LauncherInterface.Shelf => StyleScope.Shelf,
         ProjectLauncher.Core.LauncherInterface.Xmb => StyleScope.Xmb,
+        ProjectLauncher.Core.LauncherInterface.Panel => StyleScope.Panel,
         _ => StyleScope.Grid
     };
 

@@ -191,7 +191,7 @@ public partial class ProfilesScreen
         ShowTitle();
         sideColumn.AddChild(ui.Inset(names, 14, 0, 14, 12));
         // Only the parts one interface uses; the one in use says so (instrucción del usuario, 2026-12-18).
-        LauncherInterface[] interfaceChoices = [LauncherInterface.All, LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb];
+        LauncherInterface[] interfaceChoices = [LauncherInterface.All, LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel];
         var interfaceFilter = new PrismStepper(ui, "ResourceInterfaceFilter", T("Partes de la interfaz", "Parts of the interface"))
         {
             Visible = album is null, TooltipText = T("Muestra solo las partes que usa una interfaz en su pantalla.", "Shows only the parts an interface uses on its screen.")

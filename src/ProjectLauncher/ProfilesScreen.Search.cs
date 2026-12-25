@@ -30,7 +30,7 @@ public partial class ProfilesScreen
         profile = FreshProfile(profile);
         bool gridLook = origin == LauncherInterface.Grid && !_display.HighContrast;
         var skin = SkinOver(origin);
-        bool shelf = skin == EditSkin.Shelf, xmb = skin == EditSkin.Xmb, own = skin is not null;
+        bool shelf = skin == EditSkin.Shelf, xmb = skin is EditSkin.Xmb or EditSkin.Panel, own = skin is not null;
         var window = gridLook ? CreateGridWindow(SearchWindowName, T("Buscar", "Search"), opener) : CreateOwnWindow(skin, SearchWindowName, T("Buscar", "Search"), opener);
         window.Dialog.RemoveMeta(WindowSideRightMeta);
         if (xmb)
@@ -471,7 +471,7 @@ public partial class ProfilesScreen
         bool first = true;
         foreach (var label in FindChildrenIn<Label>(tile))
         {
-            label.AddThemeFontOverride("font", skin == EditSkin.Shelf ? first ? EditKit.ShelfSerif : ThemeDB.FallbackFont : first ? XmbKit.Medium : XmbKit.Regular);
+            label.AddThemeFontOverride("font", skin == EditSkin.Shelf ? first ? EditKit.ShelfSerif : ThemeDB.FallbackFont : skin == EditSkin.Panel ? PanelKit.Font : first ? XmbKit.Medium : XmbKit.Regular);
             if (skin == EditSkin.Shelf && !first)
                 label.RemoveThemeFontOverride("font");
             label.AddThemeColorOverride("font_color", skin == EditSkin.Shelf ? first ? EditKit.ShelfCream : EditKit.ShelfDim : new Color(1, 1, 1, first ? 1 : 0.62f));
@@ -584,6 +584,7 @@ public partial class ProfilesScreen
             case LauncherInterface.Grid: _gridEditing = false; ShowGrid(profile, -1, game); break;
             case LauncherInterface.Shelf: ShowShelf(profile, null, game); break;
             case LauncherInterface.Xmb: ShowXmb(profile, null, game); break;
+            case LauncherInterface.Panel: ShowPanel(profile, PanelLibraryAt(game)); break;
         }
     }
 

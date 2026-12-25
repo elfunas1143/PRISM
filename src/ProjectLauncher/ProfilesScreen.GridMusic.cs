@@ -16,6 +16,12 @@ public partial class ProfilesScreen
     /// <summary>The music shortcut: the panel over any of the three interfaces, in its own look; the quick menu everywhere else.</summary>
     private void OpenMusicControls(LauncherProfile profile)
     {
+        // The panel has its own player, drawn as the rest of it.
+        if (FrontInterface()?.Type == LauncherInterface.Panel && _panel is { } panel)
+        {
+            panel.OpenPlayer();
+            return;
+        }
         if (FrontInterface() is { } front && !_gridEditing && (front.Type != LauncherInterface.Shelf || _shelfEditState?.Invoke() is null))
             ShowGridMusicPlayer(profile, GetViewport().GuiGetFocusOwner() ?? front.Surface, front.Type);
         else

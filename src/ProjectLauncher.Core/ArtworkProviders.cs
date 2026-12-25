@@ -866,6 +866,8 @@ public static class ResourceCatalog
         LauncherInterface.Shelf => IsCasePart(kind) || kind is ResourceKind.Manual,
         LauncherInterface.Xmb => kind is ResourceKind.Icon or ResourceKind.Logo or ResourceKind.Card or ResourceKind.Background or ResourceKind.Music
             || cases && IsCasePart(kind),
+        // The panel cuts its pictures into circles and plays the soundtracks in its own disc player.
+        LauncherInterface.Panel => kind is ResourceKind.Icon or ResourceKind.Card or ResourceKind.Background or ResourceKind.FrontCover or ResourceKind.Music,
         _ => true
     };
 

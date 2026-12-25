@@ -131,7 +131,7 @@ public partial class ProfilesScreen
             return;
         }
         _toastTrack = track.Id;
-        if (_xmbPlayer || AllPopups().Any(panel => panel.Name == "MusicFullPlayer" && panel.Visible))
+        if (_xmbPlayer || FrontInterface()?.Type == LauncherInterface.Panel && _panel?.PageName == nameof(PanelPlayer) || AllPopups().Any(panel => panel.Name == "MusicFullPlayer" && panel.Visible))
             return;
         Texture2D? art = _music.Album is { } album && (album.Cover ?? album.Cd) is { } media ? LoadGridMedia(media, reduceMotion: true)?.Frames[0] : null;
         string detail = string.Join(" · ", new[] { track.Artist, _music.Album?.Title ?? "" }.Where(value => value.Length > 0));

@@ -119,6 +119,7 @@ public partial class ProfilesScreen
             card.AddThemeStyleboxOverride("panel", _menuSkin switch
             {
                 EditSkin.Shelf => MusicBox(new Color(EditKit.ShelfAmber, 0.1f), 7, new Color(EditKit.ShelfBrass, 0.45f), 1, MenuPx(6)),
+                EditSkin.Panel => MusicBox(new Color(EditKit.PanelLime, 0.07f), 2, new Color(EditKit.PanelLime, 0.4f), 1, MenuPx(6)),
                 EditSkin.Xmb => MusicBox(new Color(1, 1, 1, 0.05f), 0, new Color(1, 1, 1, 0.12f), 0, MenuPx(6)),
                 EditSkin.Grid when GridKit.Palette.Own => MusicBox(new Color(GridKit.Accent, 0.14f), MenuPx(14), GridKit.Line, 1, MenuPx(6)),
                 _ => MusicBox(tint, MenuPx(14), new Color(1, 1, 1, 0.07f), 1, MenuPx(6))
@@ -245,7 +246,7 @@ public partial class ProfilesScreen
                 ? round ? EditKit.Box(new Color(1, 0.9f, 0.75f, wash), radius, 1, new Color(EditKit.ShelfBrass, edge), 0)
                     : flat ? EditKit.Box(new Color(1, 0.9f, 0.75f, wash), 7, 0, null, 0) : EditKit.Box(new Color(1, 0.9f, 0.75f, wash), 7, 1, new Color(EditKit.ShelfBrass, edge), 0)
                 : round ? EditKit.Box(new Color(1, 1, 1, wash), radius, 0, null, 0) : EditKit.XmbLine(wash, rule: !flat);
-            button.AddThemeStyleboxOverride("normal", Face(flat || skin == EditSkin.Xmb ? 0 : 0.05f, 0.45f));
+            button.AddThemeStyleboxOverride("normal", Face(flat || skin is EditSkin.Xmb or EditSkin.Panel ? 0 : 0.05f, 0.45f));
             button.AddThemeStyleboxOverride("hover", Face(0.07f, 0.7f));
             button.AddThemeStyleboxOverride("pressed", Face(0.16f, 1));
             button.AddThemeStyleboxOverride("hover_pressed", Face(0.16f, 1));
@@ -287,7 +288,7 @@ public partial class ProfilesScreen
         var circle = new Panel { Name = "UniversalMenuAvatar", MouseFilter = Control.MouseFilterEnum.Ignore };
         var round = new StyleBoxFlat { BgColor = picture is null ? AvatarColor(profile.Name) : new Color(1, 1, 1, 0.08f), AntiAliasing = true };
         round.SetCornerRadiusAll(size / 2);
-        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), EditSkin.Grid => GridKit.Tone(LibraryAccent), _ => LibraryAccent };
+        round.BorderColor = _display.HighContrast ? Colors.Yellow : _menuSkin switch { EditSkin.Shelf => EditKit.ShelfBrass, EditSkin.Xmb => new Color(1, 1, 1, 0.85f), EditSkin.Panel => EditKit.PanelLime, EditSkin.Grid => GridKit.Tone(LibraryAccent), _ => LibraryAccent };
         round.SetBorderWidthAll(Math.Max(2, size / 24));
         round.SetExpandMarginAll(Math.Max(3, size / 16));
         circle.AddThemeStyleboxOverride("panel", round);

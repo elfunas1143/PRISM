@@ -1,6 +1,6 @@
 # Project Launcher user guide
 
-Project Launcher is a game and media launcher for Windows 10 (1809 or later) and Windows 11. It works with a controller, keyboard and mouse, and has three interfaces that share one library: **Grid**, **Shelf** and **XMB**. It is available in Spanish and English. *Versión en español: [USER_GUIDE.md](USER_GUIDE.md) (`GUIA_DE_USUARIO.md` next to the executable).*
+Project Launcher is a game and media launcher for Windows 10 (1809 or later) and Windows 11. It works with a controller, keyboard and mouse, and has four interfaces that share one library: **Grid**, **Shelf**, **XMB** and **Dashboard**. It is available in Spanish and English. *Versión en español: [USER_GUIDE.md](USER_GUIDE.md) (`GUIA_DE_USUARIO.md` next to the executable).*
 
 ## 1. Installation
 
@@ -135,6 +135,15 @@ In all three interfaces, **Confirm** starts the selected game, **Game options** 
   - In **Edit interface › Records** you choose the cabinet's material and the turntable: classic wooden, metal DJ or retro suitcase.
 - **Television:** it plays the game's videos. When you choose one, the camera moves up to the television, which switches on, and goes back to the shelf when you close it.
   - In **Edit interface › Television** (or Options in front of the television) you pick the model (widescreen 16:9 CRT, 4:3 CRT, CRT in a wooden cabinet, LCD or OLED), its unit (colour, material and texture), the aspect ratio and the effects: curvature, scanlines, phosphor mask and darker corners on tube sets; sharpness and reflection on modern ones.
+
+### Dashboard
+
+- **Browsing:** the main menu leads to **Games**, **Music**, **Videos** and **Settings**. The buttons drawn on each screen say what each key does; Back returns to the previous one.
+- **Games:** choose all, recent, favourites, collections or applications. In the library, each platform is a group and each game a circle.
+- **Opening a game:** shows its options, with **Play** first, and its trailer, music, details and settings.
+- **Search:** Y (O on the keyboard) on the main menu or in the library. You can also just type.
+- **Customise** (Settings › Customise, or **Edit interface** in the universal menu): colour, the emblem on the orb, the movement of the background and the sounds. Every change shows at once; **Save** keeps it and Back undoes it.
+- **Sounds:** the Dashboard has sound by default, with an ambience in the background. In Customise you can keep only the buttons' or remove them all. The ambience's volume is the ambient music's, in Settings.
 
 ### XMB
 

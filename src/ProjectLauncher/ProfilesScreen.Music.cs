@@ -136,6 +136,7 @@ public partial class ProfilesScreen
         "GridBrowser" => () => ShowInterface(profile, LauncherInterface.Grid),
         "ShelfBrowser" => () => ShowInterface(profile, LauncherInterface.Shelf),
         "XmbBrowser" => () => ShowInterface(profile, LauncherInterface.Xmb),
+        "PanelBrowser" when _panel is { } panel => panel.Return(),
         _ => () => ReturnToLauncher(profile)
     };
 

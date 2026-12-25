@@ -8,7 +8,9 @@ public enum LauncherInterface
     Grid = 1,
     Shelf = 2,
     Xmb = 4,
-    All = Grid | Shelf | Xmb
+    /// <summary>The panel in the manner of the first Xbox: an orb, wire mesh and one screen per section.</summary>
+    Panel = 8,
+    All = Grid | Shelf | Xmb | Panel
 }
 
 public enum LauncherLanguage
@@ -50,7 +52,7 @@ public sealed record ProfileSettings(LauncherLanguage Language, LauncherInterfac
             throw new ArgumentOutOfRangeException(nameof(Language));
         if (Interfaces == 0 || (Interfaces & ~LauncherInterface.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(Interfaces));
-        if (StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb)
+        if (StartupInterface is not (LauncherInterface.Grid or LauncherInterface.Shelf or LauncherInterface.Xmb or LauncherInterface.Panel)
             || !Interfaces.HasFlag(StartupInterface))
             throw new ArgumentOutOfRangeException(nameof(StartupInterface));
     }

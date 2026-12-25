@@ -894,9 +894,9 @@ public sealed class ResourceStore
 
     public static bool Uses(LauncherInterface interfaces, ResourceKind kind) => kind switch
     {
-        ResourceKind.Icon => interfaces.HasFlag(LauncherInterface.Grid),
-        ResourceKind.Card => interfaces.HasFlag(LauncherInterface.Xmb),
-        ResourceKind.Background => (interfaces & (LauncherInterface.Grid | LauncherInterface.Xmb)) != 0,
+        ResourceKind.Icon => (interfaces & (LauncherInterface.Grid | LauncherInterface.Panel)) != 0,
+        ResourceKind.Card => (interfaces & (LauncherInterface.Xmb | LauncherInterface.Panel)) != 0,
+        ResourceKind.Background => (interfaces & (LauncherInterface.Grid | LauncherInterface.Xmb | LauncherInterface.Panel)) != 0,
         _ => interfaces != 0
     };
 }

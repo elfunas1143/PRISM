@@ -22,7 +22,7 @@ public sealed partial class WindowsSystem(string runKey = WindowsSystem.RunKey, 
 {
     public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
-    /// <summary>The Windows settings pages the launcher opens: display, network, power, notifications and sound.</summary>
+    /// <summary>The Windows settings pages the launcher opens: display, network, power, notifications, sound and clock.</summary>
     public static readonly IReadOnlyDictionary<string, string> Pages = new Dictionary<string, string>
     {
         ["display"] = "ms-settings:display",
@@ -31,7 +31,8 @@ public sealed partial class WindowsSystem(string runKey = WindowsSystem.RunKey, 
         ["notifications"] = "ms-settings:notifications",
         ["sound"] = "ms-settings:sound",
         ["mixer"] = "ms-settings:apps-volume",
-        ["bluetooth"] = "ms-settings:bluetooth"
+        ["bluetooth"] = "ms-settings:bluetooth",
+        ["clock"] = "ms-settings:dateandtime"
     };
 
     private ulong _idle, _total;

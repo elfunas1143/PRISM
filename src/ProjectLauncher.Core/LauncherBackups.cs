@@ -106,6 +106,7 @@ public sealed class LauncherBackups(LauncherDatabase database)
             DELETE FROM music_preferences;
             DELETE FROM xmb_game_representations;
             DELETE FROM xmb_preferences;
+            DELETE FROM panel_preferences;
             DELETE FROM shelf_decorations;
             DELETE FROM shelf_logos;
             DELETE FROM artwork_providers;

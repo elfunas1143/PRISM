@@ -70,11 +70,11 @@ public partial class ProfilesScreen
         var profile = menu.Profile;
         var entries = QuickPage(profile).Entries;
         var style = LauncherStyles.For(StyleScope.Universal, _display.HighContrast);
-        bool shelf = _menuSkin == EditSkin.Shelf, xmb = _menuSkin == EditSkin.Xmb;
+        bool shelf = _menuSkin == EditSkin.Shelf, xmb = _menuSkin is EditSkin.Xmb or EditSkin.Panel;
         Color ink = _menuGrid ? GridKit.Ink : shelf ? EditKit.ShelfCream : style.Text;
         Color track = _menuGrid ? GridKit.Groove : shelf ? new Color(EditKit.ShelfCream, 0.16f) : new Color(1, 1, 1, 0.2f);
         // The Grid gives each setting its colour; the Shelf is all brass and lamplight, the XMB only white.
-        Color Tone(string light, string dark) => _display.HighContrast || xmb ? Colors.White : shelf ? EditKit.ShelfAmber : _menuGrid ? GridKit.Tone(new Color(light)) : new Color(dark);
+        Color Tone(string light, string dark) => _menuSkin == EditSkin.Panel ? EditKit.PanelLime : _display.HighContrast || xmb ? Colors.White : shelf ? EditKit.ShelfAmber : _menuGrid ? GridKit.Tone(new Color(light)) : new Color(dark);
         Color volumeTint = Tone("2492cc", "5cc0f2"), mutedTint = shelf ? new Color("ef8b6c") : _menuGrid ? GridKit.Danger : Tone("d93c5c", "ff8198");
         Color graphicsTint = Tone("3f9f3e", "7bd47a"), monitorTint = Tone("1f9e8b", "4fd1bd"), windowsTint = Tone("d98a10", "f5b84e");
         var numberFont = GridFont(700);
@@ -91,7 +91,7 @@ public partial class ProfilesScreen
             {
                 label.AddThemeColorOverride("font_color", ink);
                 if (_menuSkin is { } own)
-                    label.AddThemeFontOverride("font", own switch { EditSkin.Shelf => EditKit.ShelfSerif, EditSkin.Xmb => XmbKit.Medium, _ => GridFont(800) });
+                    label.AddThemeFontOverride("font", own switch { EditSkin.Shelf => EditKit.ShelfSerif, EditSkin.Xmb => XmbKit.Medium, EditSkin.Panel => PanelKit.Font, _ => GridFont(800) });
             }
             else
                 label.ThemeTypeVariation = "UniversalCaption";

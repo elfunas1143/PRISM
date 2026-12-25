@@ -896,6 +896,16 @@ public sealed class LauncherDatabase
         // 2026-12-20: the design of the last game, random game, image, application and music widgets, as JSON.
         """
         ALTER TABLE grid_widgets ADD COLUMN look TEXT CHECK(look IS NULL OR length(look) <= 8192);
+        """,
+        """
+        ALTER TABLE profiles ADD COLUMN interface_set INTEGER CHECK(interface_set BETWEEN 1 AND 15);
+        ALTER TABLE profiles ADD COLUMN interface_startup INTEGER CHECK(interface_startup IN (1, 2, 4, 8));
+        ALTER TABLE profiles ADD COLUMN panel_tutorial INTEGER NOT NULL DEFAULT 0 CHECK(panel_tutorial IN (0, 1));
+        UPDATE profiles SET interface_set=15, interface_startup=startup WHERE interfaces=7;
+        CREATE TABLE panel_preferences (
+            profile_id INTEGER PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
+            settings TEXT NOT NULL
+        );
         """
     ];
 
@@ -937,6 +947,7 @@ public sealed class LauncherDatabase
         UserCollections = new UserCollections(this);
         Shelves = new ShelfStore(this);
         Xmb = new XmbStore(this);
+        Panel = new PanelStore(this);
         Providers = new ArtworkProviderSettings(this);
         Credentials = new ProviderCredentials(Path.GetDirectoryName(FilePath)!);
         VinylSearch = new VinylSearchStore(this);
@@ -980,6 +991,7 @@ public sealed class LauncherDatabase
     /// <summary>The local copy of the LaunchBox Games Database (R7), in the cache, outside the backups.</summary>
     public LaunchBoxIndex LaunchBox { get; }
     public XmbStore Xmb { get; }
+    public PanelStore Panel { get; }
     public MusicStore Music { get; }
     public GameVideoStore Videos { get; }
     public GameThemeStore Themes { get; }

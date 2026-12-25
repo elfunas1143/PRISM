@@ -505,7 +505,7 @@ public partial class ProfilesScreen
             gridWindow.Size = new Vector2I(1280, 720);
             await Until(() => GetViewportRect().Size == new Vector2(1280, 720), "the Grid checks run in a 1280 × 720 window");
             // A run by parts that skips an interface's own part finds its tutorial done, as the complete run would.
-            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb })
+            foreach (var type in new[] { LauncherInterface.Shelf, LauncherInterface.Xmb, LauncherInterface.Panel })
                 if (!Part(type.ToString()))
                     _store.CompleteTutorial(profile.Id, type);
             if (Part("GridPagination")) await CheckGridPagination();
@@ -533,6 +533,7 @@ public partial class ProfilesScreen
             if (Part("Xmb")) await CheckXmb();
             if (Part("XmbPresentation")) await CheckXmbPresentation();
             if (Part("XmbR6")) await CheckXmbR6();
+            if (Part("Panel")) await CheckPanel();
             if (Part("Music")) await CheckMusic();
             if (Part("XmbMusic")) await CheckXmbMusic();
             if (Part("StrayBackdrop")) await CheckStrayBackdrop();
@@ -2533,7 +2534,7 @@ public partial class ProfilesScreen
             await Tap(LauncherInput.Button(ShortcutAction.Interfaces));
             await Until(() => _menu is { Closing: false } menu && menu.Path[^1].Key == "interfaces", "the interface shortcut opens the menu at the interfaces");
             var choices = MenuRows();
-            Require(choices.Length == 3, "the menu offers all three working views");
+            Require(choices.Length == Interfaces.Length, "the menu offers every working view");
             choices[0].GrabFocus();
             await Tap(JoyButton.DpadDown);
             await Tap(JoyButton.DpadDown);
@@ -2985,7 +2986,7 @@ public partial class ProfilesScreen
                 // The interface filter: the one in use says so. The Grid and the XMB keep the 3D box's parts while their
                 // 3D cases are on, and lose them when they are off.
                 var shownIn = InWindow<OptionButton>(manager, "ResourceInterfaceFilter");
-                Require(shownIn.ItemCount == 4 && shownIn.GetItemText(1) == T("Cuadrícula (en uso)", "Grid (in use)") && shownIn.GetItemText(2) == T("Librero", "Shelf"),
+                Require(shownIn.ItemCount == Interfaces.Length + 1 && shownIn.GetItemText(1) == T("Cuadrícula (en uso)", "Grid (in use)") && shownIn.GetItemText(2) == T("Librero", "Shelf"),
                     $"the interface filter marks the one in use ({shownIn.GetItemText(1)})");
                 var gridBefore = _database.Collections.GetGridPreferences(profile.Id);
                 async Task<string[]> TabsFor(int choice)
@@ -3269,6 +3270,60 @@ public partial class ProfilesScreen
                 if (_library.ListAll(profile.Id).FirstOrDefault(entry => entry.Title == "R7 PC") is { } pcGame)
                     _library.Remove(pcGame.Id);
             }
+        }
+
+        // 2026-12-24: the panel in the manner of the first Xbox, walked with the controller.
+        async Task CheckPanel()
+        {
+            var profile = _store.GetActiveProfile()!;
+            var game = _library.ListByPlatform("Windows").Single();
+            async Task Press(JoyButton button, string page, string message)
+            {
+                await Tap(button);
+                await Until(() => _panel?.PageName == page, $"{message} ({_panel?.PageName})");
+                await Frame();
+            }
+            var (confirm, back) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back);
+            ShowPanel(profile);
+            await FinishTutorial(profile, LauncherInterface.Panel, keyboardFirst: false);
+            ShowPanel(profile);
+            await Frame();
+            Require(_interfaceBrowser?.Name == "PanelBrowser" && _panel?.PageName == nameof(PanelMain) && PanelKit.PieceNames("main").Any(), "the panel starts at its main menu, with its drawings");
+            if (Directory.Exists(PanelSounds.PersonalFolder))
+                Require(PanelSounds.Known.All(name => PanelSounds.Load(name) is not null), "every original sound of the personal installation is there and Godot reads it"
+                    + $" ({string.Join(", ", PanelSounds.Known.Where(name => PanelSounds.Load(name) is null))})");
+            string[] ways = [nameof(PanelGames), nameof(PanelMusic), nameof(PanelVideos), nameof(PanelSettings)];
+            for (int way = 0; way < ways.Length; way++)
+            {
+                await Press(confirm, ways[way], "each bar of the main menu opens its part");
+                await Press(back, nameof(PanelMain), "Back returns to the main menu");
+                await Tap(JoyButton.DpadDown);
+                Require(_panel!.Sounds!.LastCue == PanelCue.BarDown || way == ways.Length - 1, "moving through the bars has its sound");
+            }
+
+            ShowPanel(profile, PanelLibraryAt(game.Id));
+            await Frame();
+            Require(_panel?.PageName == nameof(PanelLibrary) && _panel.Page.Game?.Id == game.Id, "the library opens at the game asked for");
+            await Press(confirm, nameof(PanelOptions), "a game opens its options");
+            await Tap(confirm);
+            Require(_panel!.Sounds!.LastCue == PanelCue.Launch, "PLAY is the first option and launches the game");
+            await Until(() => FrontInterface()?.Type == LauncherInterface.Panel && !_gameRunning && !_awaitingReturn, "the panel comes back after the launch");
+
+            var before = _database.Panel.GetPreferences(profile.Id);
+            ShowPanel(profile, new([deck => new PanelMain(deck), deck => new PanelSettings(deck, 5)]));
+            await Frame();
+            await Press(confirm, nameof(PanelLook), "Customise opens from the settings");
+            await Tap(JoyButton.DpadRight);
+            Require(_panel!.Look.Tone == PanelTone.Amber, "the colour changes at once");
+            await Press(back, nameof(PanelSettings), "Back leaves Customise");
+            Require(_panel!.Look == before && _database.Panel.GetPreferences(profile.Id) == before, "Back discards the look");
+            await Press(confirm, nameof(PanelLook), "Customise opens again");
+            await Tap(JoyButton.DpadRight);
+            for (int row = 0; row < 4; row++)
+                await Tap(JoyButton.DpadDown);
+            await Press(confirm, nameof(PanelSettings), "Save closes Customise");
+            Require(_database.Panel.GetPreferences(profile.Id).Tone == PanelTone.Amber && _panel!.Look.Tone == PanelTone.Amber, "Save keeps the look");
+            _database.Panel.SavePreferences(profile.Id, before);
         }
 
         async Task CheckXmbR6()
@@ -4661,7 +4716,8 @@ public partial class ProfilesScreen
                 "the Grid, Shelf, XMB, universal and music (R8) styles are independent");
             foreach (var (type, show) in new (LauncherInterface, Action)[]
             {
-                (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile))
+                (LauncherInterface.Grid, () => ShowGrid(profile)), (LauncherInterface.Shelf, () => ShowShelf(profile)), (LauncherInterface.Xmb, () => ShowXmb(profile)),
+                (LauncherInterface.Panel, () => ShowPanel(profile))
             })
             {
                 show();
@@ -4699,7 +4755,7 @@ public partial class ProfilesScreen
                     $"the universal menu hides the suspended community content and performance monitor in {type}");
                 Require(_windowLayer.Active == menu, $"the menu is the active window in {type}");
                 // 2026-12-23: the menu has the look of each interface; high contrast keeps the universal one.
-                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, _ => EditSkin.Grid };
+                EditSkin own = type switch { LauncherInterface.Shelf => EditSkin.Shelf, LauncherInterface.Xmb => EditSkin.Xmb, LauncherInterface.Panel => EditSkin.Panel, _ => EditSkin.Grid };
                 Require(_menu.Skin == (_display.HighContrast ? null : own), $"the side menu has the look of {type} ({_menu.Skin})");
                 await Tap(LauncherInput.Button(ShortcutAction.Search));
                 Require(_interfaceBrowser == browser && Dialog("UniversalMenu").Visible, $"the search shortcut does not act under the universal menu in {type}");
@@ -8192,7 +8248,7 @@ public partial class ProfilesScreen
         // R15: the assistant's steps, the avatar picker and the interface cards.
         async Task CheckWizardR15()
         {
-            Require(WizardStep() == 2 && FindChildrenIn<Button>(SmokeScreen).Count(card => card.Name.ToString().StartsWith("WizardCard", StringComparison.Ordinal)) == 3
+            Require(WizardStep() == 2 && FindChildrenIn<Button>(SmokeScreen).Count(card => card.Name.ToString().StartsWith("WizardCard", StringComparison.Ordinal)) == Interfaces.Length
                 && Interfaces.All(type => InterfacePicture(type) is not null), "the interfaces step shows every interface with its picture");
             Button Row(string name) => FindChildrenIn<Button>(SmokeScreen).Single(row => row.Name == name);
             // Without the one that starts, the first active one takes its place; the last active one cannot be switched off.

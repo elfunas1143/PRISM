@@ -61,6 +61,7 @@ public partial class ProfilesScreen
         ProjectLauncher.Core.LauncherInterface.Grid => EditSkin.Grid,
         ProjectLauncher.Core.LauncherInterface.Shelf => EditSkin.Shelf,
         ProjectLauncher.Core.LauncherInterface.Xmb => EditSkin.Xmb,
+        ProjectLauncher.Core.LauncherInterface.Panel => EditSkin.Panel,
         _ => null
     };
 
@@ -70,7 +71,7 @@ public partial class ProfilesScreen
     /// </summary>
     private UniversalWindow CreateOwnWindow(EditSkin? skin, string name, string title, Control? opener)
     {
-        if (skin is not (EditSkin.Shelf or EditSkin.Xmb))
+        if (skin is not (EditSkin.Shelf or EditSkin.Xmb or EditSkin.Panel))
             return CreateUniversalWindow(name, title, opener);
         var window = CreateEditWindow(skin.Value, name, title, opener);
         window.Dialog.Theme = EditKit.MenuTheme(skin.Value, Theme);
@@ -87,7 +88,7 @@ public partial class ProfilesScreen
         int unit = Math.Max(16, Theme?.DefaultFontSize ?? 16);
         int Px(float value) => (int)Math.Round(value * unit / 16f);
         var label = new Label { Name = name, Text = skin == EditSkin.Shelf ? text.ToUpper(System.Globalization.CultureInfo.CurrentCulture) : text, ThemeTypeVariation = "UniversalCaption" };
-        if (skin is not (EditSkin.Shelf or EditSkin.Xmb))
+        if (skin is not (EditSkin.Shelf or EditSkin.Xmb or EditSkin.Panel))
             return label;
         label.AddThemeFontSizeOverride("font_size", Px(skin == EditSkin.Shelf ? 13 : 15));
         return EditKit.MenuHeading(skin.Value, label, Px(34), Px);

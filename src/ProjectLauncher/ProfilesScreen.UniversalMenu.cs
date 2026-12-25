@@ -94,6 +94,7 @@ public partial class ProfilesScreen
             LauncherInterface.Grid => EditSkin.Grid,
             LauncherInterface.Shelf => EditSkin.Shelf,
             LauncherInterface.Xmb => EditSkin.Xmb,
+            LauncherInterface.Panel => EditSkin.Panel,
             _ => null
         };
         _menuSkin = skin;
@@ -169,7 +170,7 @@ public partial class ProfilesScreen
         listArea.AddChild(scroll);
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var rows = new VBoxContainer { Name = "UniversalMenuItems", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        rows.AddThemeConstantOverride("separation", skin switch { EditSkin.Grid or EditSkin.Shelf => MenuPx(6), EditSkin.Xmb => 0, _ => 2 });
+        rows.AddThemeConstantOverride("separation", skin switch { EditSkin.Grid or EditSkin.Shelf => MenuPx(6), EditSkin.Xmb or EditSkin.Panel => 0, _ => 2 });
         scroll.AddChild(rows);
         indicator.Scope = scroll;
         // Room at both sides for the outline of the selection, which the list would cut (2026-12-24).
@@ -405,11 +406,11 @@ public partial class ProfilesScreen
                 group = heading;
                 var label = new Label
                 {
-                    Name = $"UniversalMenuGroup{built.Count}", Text = menu.Skin == EditSkin.Xmb ? heading : heading.ToUpperInvariant(), ThemeTypeVariation = "UniversalCaption",
+                    Name = $"UniversalMenuGroup{built.Count}", Text = menu.Skin is EditSkin.Xmb or EditSkin.Panel ? heading : heading.ToUpperInvariant(), ThemeTypeVariation = "UniversalCaption",
                     CustomMinimumSize = new Vector2(0, MenuPx(34)), VerticalAlignment = VerticalAlignment.Bottom
                 };
-                label.AddThemeFontSizeOverride("font_size", MenuPx(menu.Skin == EditSkin.Xmb ? 14 : 12));
-                if (menu.Skin is EditSkin.Shelf or EditSkin.Xmb)
+                label.AddThemeFontSizeOverride("font_size", MenuPx(menu.Skin is EditSkin.Xmb or EditSkin.Panel ? 14 : 12));
+                if (menu.Skin is EditSkin.Shelf or EditSkin.Xmb or EditSkin.Panel)
                 {
                     label.CustomMinimumSize = Vector2.Zero;
                     menu.Rows.AddChild(EditKit.MenuHeading(menu.Skin.Value, label, MenuPx(38), MenuPx));
@@ -477,7 +478,7 @@ public partial class ProfilesScreen
             menu.Dialog.GrabFocus();
         BuildMenuHints(menu);
         // The XMB's page fits whole (2026-12-24): what is missing comes from the second lines, from the last row up.
-        if (home && menu.Skin == EditSkin.Xmb)
+        if (home && menu.Skin is EditSkin.Xmb or EditSkin.Panel)
             Callable.From(() =>
             {
                 if (_menu != menu || !IsInstanceValid(menu.Scroll) || menu.Closing)
@@ -583,7 +584,7 @@ public partial class ProfilesScreen
         if (menu.Path.Count > 1)
             hints.Add(new(HintKey(ShortcutAction.Universal), T("Cerrar", "Close"), () => CloseUniversalMenu()));
         int size = Theme?.DefaultFontSize > 0 ? Theme.DefaultFontSize : 16;
-        var style = LauncherStyles.For(menu.Skin switch { EditSkin.Shelf => StyleScope.Shelf, EditSkin.Xmb => StyleScope.Xmb, _ => StyleScope.Universal }, _display.HighContrast);
+        var style = LauncherStyles.For(menu.Skin switch { EditSkin.Shelf => StyleScope.Shelf, EditSkin.Xmb => StyleScope.Xmb, EditSkin.Panel => StyleScope.Panel, _ => StyleScope.Universal }, _display.HighContrast);
         menu.Hints.AddThemeConstantOverride("separation", style.HintSpacing);
         foreach (var hint in hints)
             menu.Hints.AddChild(HintItem(hint, style, size));
@@ -651,6 +652,7 @@ public partial class ProfilesScreen
             entries.Add(new("UniversalInterfaceOptions", "options", T("Editar interfaz", "Edit interface"), MenuStep.Close, _ => edit(null), type switch
             {
                 LauncherInterface.Shelf => T("Estantes, habitación, luz, vinilos, televisor y decoración", "Shelves, room, light, records, television and decoration"),
+                LauncherInterface.Panel => T("Color, emblema, malla y sonidos", "Colour, emblem, mesh and sounds"),
                 LauncherInterface.Xmb => T("Tema, fondo, presentación, logotipos y colecciones", "Theme, background, presentation, logos and collections"),
                 _ => T("Distribución, fondo, iconos, carpetas y widgets", "Layout, background, icons, folders and widgets")
             }) { Group = shown });
@@ -683,7 +685,7 @@ public partial class ProfilesScreen
     {
         var current = FrontInterface()?.Type;
         var entries = Interfaces.Where(type => profile.Settings.Interfaces.HasFlag(type)).Select(type =>
-            new MenuEntry($"UniversalInterface{type}", type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", _ => "grid" },
+            new MenuEntry($"UniversalInterface{type}", type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", LauncherInterface.Panel => "panel", _ => "grid" },
                 InterfaceName(type), type == current ? MenuStep.Close : MenuStep.Screen, _ =>
                 {
                     if (type == current)

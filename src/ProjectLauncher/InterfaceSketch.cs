@@ -64,6 +64,16 @@ public partial class InterfaceSketch : Control
                 }
                 break;
             }
+            case LauncherInterface.Panel:
+            {
+                // The orb at the left and the four bars it feeds, the first one lit.
+                var orb = new Vector2(size.X * 0.28f, size.Y * 0.5f);
+                DrawCircle(orb, size.Y * 0.32f, faint);
+                DrawCircle(orb, size.Y * 0.22f, new Color(_accent, 0.55f));
+                for (int index = 0; index < 4; index++)
+                    DrawRect(new Rect2(size.X * 0.52f, size.Y * (0.18f + index * 0.17f), size.X * 0.4f, size.Y * 0.1f), index == 0 ? _accent : faint);
+                break;
+            }
             default:
             {
                 // A row of categories crossing a column of items, the selected item bright.

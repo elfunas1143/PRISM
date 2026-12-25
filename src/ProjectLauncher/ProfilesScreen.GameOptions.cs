@@ -135,7 +135,7 @@ public partial class ProfilesScreen
             ?? LoadPresentationArt(game.Id, ResourceKind.Card);
         var cover = new PanelContainer { Name = "GameOptionsCover", CustomMinimumSize = new Vector2(font * 4.5f, font * 6f), ClipContents = true };
         var frame = new StyleBoxFlat { BgColor = new Color(1, 1, 1, 0.06f) };
-        frame.SetCornerRadiusAll(skin == EditSkin.Xmb ? 0 : skin == EditSkin.Shelf ? 4 : 10);
+        frame.SetCornerRadiusAll(skin is EditSkin.Xmb or EditSkin.Panel ? 0 : skin == EditSkin.Shelf ? 4 : 10);
         if (skin == EditSkin.Shelf)
         {
             frame.BorderColor = EditKit.ShelfBrass;

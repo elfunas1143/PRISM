@@ -127,6 +127,7 @@ public partial class ProfilesScreen
         _interface = null;
         _interfaceOptions = null;
         _xmbHints = null;
+        _panelHints = null;
         _xmbPlayer = false;
         _gridHoldStart = null;
         _holdStartReady = null;
@@ -176,6 +177,8 @@ public partial class ProfilesScreen
                 "Up and down change shelves; left and right browse games. The shoulders, + and - change the zoom. "),
             LauncherInterface.Xmb => T("Izquierda y derecha cambian de categoría; arriba y abajo recorren sus elementos. ",
                 "Left and right change category; up and down browse its items. "),
+            LauncherInterface.Panel => T("El menú lleva a Juegos, Música, Vídeos y Ajustes; en la biblioteca, cada plataforma es un grupo y cada juego, un círculo. ",
+                "The menu leads to Games, Music, Videos and Settings; in the library, each platform is a group and each game a circle. "),
             _ => T("Muévete entre los juegos para ver su presentación. ", "Move between games to see their presentation. ")
         };
         return specific + T(
@@ -428,6 +431,8 @@ public partial class ProfilesScreen
             }
             if (context.Type == LauncherInterface.Xmb && _xmbHints is { } own)
                 return own();
+            if (context.Type == LauncherInterface.Panel && _panelHints is { } panel)
+                return panel();
             var game = context.SelectedGame();
             if (game is not null)
                 hints.Add(new(confirm, T("Jugar", "Play"), null));

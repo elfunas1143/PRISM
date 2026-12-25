@@ -356,10 +356,14 @@ public sealed class ShelfTests : IDisposable
                     CHECK(place = 1 OR x >= 0)
                 );
                 INSERT INTO shelf_decorations(profile_id, kind, media, x, y, scale, rotation, place) VALUES({profile}, {(int)GridWidgetKind.Clock}, NULL, -900, 0.4, 1, 0, 1);
+                ALTER TABLE profiles DROP COLUMN interface_set;
+                ALTER TABLE profiles DROP COLUMN interface_startup;
+                ALTER TABLE profiles DROP COLUMN panel_tutorial;
+                DROP TABLE panel_preferences;
                 DROP TABLE game_theme_streams;
                 DROP TABLE vinyl_search_settings;
                 DROP TABLE vinyl_search_usage;
-                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 6};
+                PRAGMA user_version = {LauncherDatabase.SchemaVersion - 7};
                 """, connection);
             command.ExecuteNonQuery();
         }

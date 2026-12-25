@@ -425,6 +425,7 @@ public partial class ProfilesScreen
             case "GridBrowser": ShowGrid(profile); break;
             case "ShelfBrowser": ShowShelf(profile); break;
             case "XmbBrowser": ShowXmb(profile); break;
+            case "PanelBrowser": ShowPanel(profile); break;
         }
     }
 

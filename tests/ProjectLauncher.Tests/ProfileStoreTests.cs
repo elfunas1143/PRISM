@@ -117,5 +117,51 @@ public sealed class ProfileStoreTests : IDisposable
         SqliteConnection.ClearAllPools();
     }
 
+    [Fact]
+    public void ThePanelIsAFourthInterfaceWithItsOwnTutorialAndLook()
+    {
+        var database = new LauncherDatabase(Database);
+        // On its own, although the first columns of the table never knew about it.
+        var alone = new ProfileSettings(LauncherLanguage.Spanish, LauncherInterface.Panel, LauncherInterface.Panel);
+        long profile = database.Profiles.CreateAndActivate("Ana", alone);
+        Assert.Equal((LauncherInterface.Panel, LauncherInterface.Panel),
+            (database.Profiles.GetActiveProfile()!.Settings.Interfaces, database.Profiles.GetActiveProfile()!.Settings.StartupInterface));
+        database.Profiles.UpdateSettings(profile, alone with { Interfaces = LauncherInterface.Shelf | LauncherInterface.Panel });
+        var saved = Assert.Single(database.Profiles.ListProfiles()).Settings;
+        Assert.Equal((LauncherInterface.Shelf | LauncherInterface.Panel, LauncherInterface.Panel), (saved.Interfaces, saved.StartupInterface));
+
+        Assert.False(database.Profiles.HasCompletedTutorial(profile, LauncherInterface.Panel));
+        database.Profiles.CompleteTutorial(profile, LauncherInterface.Panel);
+        Assert.True(database.Profiles.HasCompletedTutorial(profile, LauncherInterface.Panel));
+        Assert.False(database.Profiles.HasCompletedTutorial(profile, LauncherInterface.Shelf));
+
+        Assert.Equal(PanelPreferences.Default, database.Panel.GetPreferences(profile));
+        var look = new PanelPreferences { Tone = PanelTone.Blue, Emblem = PanelEmblem.Prism, MovingMesh = false, Sounds = false, Ambience = false };
+        database.Panel.SavePreferences(profile, look);
+        Assert.Equal(look, database.Panel.GetPreferences(profile));
+        Assert.Throws<ArgumentException>(() => database.Panel.SavePreferences(profile, look with { Tone = (PanelTone)9 }));
+    }
+
+    [Theory]
+    [InlineData(7, 2, 15)]
+    [InlineData(5, 4, 5)]
+    public void ProfilesWithEveryInterfaceReceiveThePanel(int before, int startup, int after)
+    {
+        {
+            using var connection = new SqliteConnection($"Data Source={Database};Pooling=False;Foreign Keys=True");
+            connection.Open();
+            using (var transaction = connection.BeginTransaction(deferred: false))
+            {
+                LauncherDatabase.Migrate(connection, transaction, LauncherDatabase.SchemaVersion - 1);
+                transaction.Commit();
+            }
+            using var insert = connection.CreateCommand();
+            insert.CommandText = $"INSERT INTO profiles(name, language, interfaces, startup) VALUES('Ana', 1, {before}, {startup});";
+            insert.ExecuteNonQuery();
+        }
+        var settings = Assert.Single(new LauncherDatabase(Database).Profiles.ListProfiles()).Settings;
+        Assert.Equal(((LauncherInterface)after, (LauncherInterface)startup), (settings.Interfaces, settings.StartupInterface));
+    }
+
     public void Dispose() => _directory.Delete(recursive: true);
 }

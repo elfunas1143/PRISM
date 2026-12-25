@@ -73,7 +73,8 @@ public partial class ProfilesScreen
         }
         var front = FrontInterface();
         var plan = AudioPriority.Resolve(new AudioState(game, _video.Playing, _music.Playing, _sound.Ambient, front is not null));
-        _ambient.Target(plan.Ambient ? front!.Type : null, _display.ReduceMotion);
+        // The panel brings its own ambience, the original's (PanelSounds).
+        _ambient.Target(plan.Ambient && front!.Type != LauncherInterface.Panel ? front!.Type : null, _display.ReduceMotion);
         _music.CategoryGainDb = _music.Album?.Kind == MusicKind.Game ? AudioPriority.Decibels(_sound.GameMusicVolume) : 0;
     }
 
@@ -116,6 +117,9 @@ public partial class ProfilesScreen
             case LauncherInterface.Xmb when _xmbSounds is { } xmb && IsInstanceValid(xmb) && xmb.IsInsideTree():
                 xmb.Play(cue switch { InterfaceCue.Move => XmbSoundCue.Cursor, InterfaceCue.Confirm => XmbSoundCue.Confirm,
                     InterfaceCue.Back => XmbSoundCue.Back, _ => XmbSoundCue.Error });
+                break;
+            case LauncherInterface.Panel when _panel?.Sounds is { } sounds && IsInstanceValid(sounds):
+                sounds.Play(cue switch { InterfaceCue.Move => PanelCue.Move, InterfaceCue.Confirm => PanelCue.Confirm, InterfaceCue.Back => PanelCue.Back, _ => PanelCue.Error });
                 break;
             case LauncherInterface.Shelf:
                 _shelfSounds?.Play(cue);

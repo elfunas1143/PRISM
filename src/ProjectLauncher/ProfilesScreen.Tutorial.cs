@@ -175,13 +175,14 @@ public partial class ProfilesScreen
             var badge = new PrismHex(ui, 104, 118)
             {
                 Whole = true, Fill = ui.Main, IconSize = 48, IconColor = ui.Ink, SizeFlagsHorizontal = SizeFlags.ShrinkCenter,
-                Icon = done ? "check" : run.Type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", _ => "apps" }
+                Icon = done ? "check" : run.Type switch { LauncherInterface.Shelf => "shelf", LauncherInterface.Xmb => "xmb", LauncherInterface.Panel => "panel", _ => "apps" }
             };
             column.AddChild(badge);
             run.Heading = ui.Label(done ? T("Ya lo tienes", "You have got it") : run.Type switch
             {
                 LauncherInterface.Shelf => T("Conoce el Librero", "Meet the Shelf"),
                 LauncherInterface.Xmb => T("Conoce la XMB", "Meet the XMB"),
+                LauncherInterface.Panel => T("Conoce el Panel", "Meet the Dashboard"),
                 _ => T("Conoce la Cuadrícula", "Meet the Grid")
             }, 42, 700, line: 54, wrap: true, align: HorizontalAlignment.Center, name: "TutorialTitle");
             column.AddChild(run.Heading);
@@ -509,9 +510,11 @@ public partial class ProfilesScreen
             TutorialStepKind.Navigate => (pad ? T("Cruceta", "D-pad") : mouse ? T("Rueda", "Wheel") : "← ↑ ↓ →", run.Type switch
             {
                 LauncherInterface.Shelf => T("Recorre los estantes y sus cajas. Prueba a moverte dos veces.", "Go along the shelves and their boxes. Try moving twice."),
+                LauncherInterface.Panel => T("Cada círculo es un juego y cada grupo, una plataforma. Prueba a moverte dos veces.", "Each circle is a game and each group a platform. Try moving twice."),
                 LauncherInterface.Xmb => T("Recorre las categorías y lo que tienen. Prueba a moverte dos veces.", "Go along the categories and what they hold. Try moving twice."),
                 _ => T("Recorre los juegos. Prueba a moverte dos veces.", "Go along the games. Try moving twice.")
             }),
+            TutorialStepKind.Finish when run.Type == LauncherInterface.Panel => (confirm, T("Abre el juego seleccionado, con JUGAR el primero. Púlsalo para terminar: ahora no se abrirá ninguno.", "Opens the selected game, with PLAY first. Press it to finish: none will open now.")),
             TutorialStepKind.Finish => (confirm, T("Inicia el juego seleccionado. Púlsalo para terminar: ahora no se abrirá ninguno.", "Starts the selected game. Press it to finish: none will open now.")),
             _ => (Shortcut(step.Action), step.Action switch
             {

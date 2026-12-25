@@ -39,6 +39,7 @@ public partial class ProfilesScreen
     private string InterfaceAbout(LauncherInterface type) => type switch
     {
         LauncherInterface.Shelf => T("Tus cajas en estantes 3D: tómalas, ábrelas e inspecciónalas.", "Your boxes on 3D shelves: take them, open them and inspect them."),
+        LauncherInterface.Panel => T("El panel verde de la primera Xbox: orbe, barras y cada juego en un círculo.", "The green dashboard of the first Xbox: orb, bars and each game in a circle."),
         LauncherInterface.Xmb => T("Categorías en horizontal y elementos en vertical, con música y vídeo.", "Categories across and items down, with music and video."),
         _ => T("Tus juegos en mosaicos, con la presentación del seleccionado. Estilo consola actual.", "Your games as tiles, with the selected one presented. A modern console style.")
     };
