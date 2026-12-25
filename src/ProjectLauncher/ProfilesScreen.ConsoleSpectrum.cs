@@ -20,7 +20,7 @@ public partial class ProfilesScreen
 
         public override ConsolePage Main() => new SpectrumMain(Deck);
         public override ConsolePage Games(long game = 0, string shelf = "") => new SpectrumGames(Deck, game, shelf);
-        public override ConsoleMusic Music(string key = "", int part = -1) => new SpectrumMusic(Deck, key, part);
+        public override MusicRoom Room(MusicSpot spot) => new SpectrumRoom(Deck, spot);
         public override ConsoleFilms Films(long video = 0, bool play = false) => new SpectrumFilms(Deck, video, play);
 
         protected override void DrawBack(WiiCanvas canvas)
@@ -383,51 +383,6 @@ public partial class ProfilesScreen
     }
 
     // ---- The CD player ----------------------------------------------------------------------------------------------
-
-    private sealed class SpectrumMusic(ConsoleDeck deck, string key, int part) : ConsoleMusic(deck, key, part, 7)
-    {
-        private SpectrumSkin Own => (SpectrumSkin)Skin;
-        public override ConsolePage? Special() => new SpectrumViewer(Deck);
-        public override string? SpecialName => T("Visor de sonido", "Sound viewer");
-
-        public override void Draw(WiiCanvas canvas)
-        {
-            Own.Ball(canvas, 330, 130, 62);
-            Own.Ball(canvas, 700, 140, 62);
-            SpectrumRail(this, canvas, ["next", "repeat", "play", "stop", "shuffle", "previous"], (name, area) => Key(canvas, name, area, SpectrumPlate(name)));
-            string number = Number == 0 ? "--" : Number.ToString("00");
-            canvas.Text(170, 112, number, 80, Skin.Focus, bold: true);
-            canvas.Text(320, 112, T("CANCIÓN", "SONG"), 20, Colors.White, bold: true);
-            canvas.Text(460, 112, Now, 70, Colors.White, bold: true);
-            canvas.Text(720, 98, "MIN", 20, Colors.White, bold: true);
-            canvas.Text(720, 126, "SEG", 20, Colors.White, bold: true);
-            Skin.Panel(canvas, new Rect2(860, 44, 520, 52));
-            canvas.Text(1120, 70, T("LECTOR DE CD", "CD PLAYER"), 26, Colors.White, WiiAlign.Middle, bold: true);
-            Tabs(canvas, new Rect2(860, 112, 164, 52), new Vector2(178, 0), 20);
-
-            // The cover, and the sound moving at both sides.
-            var box = new Rect2(180, 196, 520, 344);
-            canvas.Fill(box, 0, Skin.C("06063c", 0.6f));
-            var levels = Levels(12);
-            for (int index = 0; index < 12; index++)
-            {
-                float tall = 8 + levels[index] * 240, x = index < 6 ? 192 + index * 13.5f : 608 + (index - 6) * 13.5f;
-                canvas.Fill(new Rect2(x, 536 - tall, 11, tall), 0, Skin.Contrast ? ["ffffff", "ffffff"] : ["ff28c8", "ffe14a@.4", "2be0d0"]);
-            }
-            CoverAt(canvas, new Rect2(284, 204, 312, 312), 0);
-            canvas.Fill(new Rect2(180, 462, 520, 78), 0, Skin.C("060632", 0.9f));
-            canvas.Text(200, 486, PlayingName, 28, Colors.White, bold: true, max: 480);
-            canvas.Text(200, 519, PlayingAbout, 20, Skin.Soft, max: 480);
-            canvas.Edge(box, 0, 3, Skin.I("6a74f0"));
-
-            SongRows(canvas, new Rect2(730, 190, 630, 350), 24);
-            SeekBar(canvas, new Rect2(180, 562, 780, 20));
-            VolumeBar(canvas, new Rect2(1120, 562, 190, 20), Colors.White, 20);
-            Records(canvas, 180, 612, 96, 12, 0);
-            Press(canvas, "viewer", new Rect2(836, 626, 270, 66), T("Visor de sonido", "Sound viewer"), T("Visor de sonido", "Sound viewer"), () => Deck.Open(new SpectrumViewer(Deck)), size: 20);
-            SpectrumWord(Deck, "back", new Rect2(1110, 610, 280, 100), T("Salir", "Exit"), 2, Deck.Close, 38, WiiCue.Back);
-        }
-    }
 
     private static Plate SpectrumPlate(string key) => key switch { "play" or "stop" => Plate.Red, "next" or "more" => Plate.Green, "previous" or "less" => Plate.Gold, _ => Plate.Blue };
 

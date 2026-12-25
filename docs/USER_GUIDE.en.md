@@ -152,7 +152,7 @@ In all six interfaces, **Confirm** starts the selected game, **Game options** (Y
 - **Moving channels:** drag them with the mouse, or hold Confirm, move them with the D-pad and confirm again.
 - **What the channels show:** in the interface settings, **The icon shows** and **The presentation shows** choose between background, cover, logo and icon for every game.
 - **Changing one game:** in its options (Y / O), open **Edit channel**. For the **Icon** and the **Presentation** you choose what they show, the part of the background that is seen and the size; in **Animated logo**, how the logo comes in, when and where.
-- **Music Channel:** LB / RB change the record, and at the top you choose between **Records** and **Playlists**. **Songs** opens the list and **Queue**, what will play. Y / O on a song opens its options: play next, add to the queue or to a playlist, and favourite.
+- **Music Channel:** each record and each playlist is a channel, and what is playing is shown on the television. It is used as «Music players of the interfaces» says.
 - **Customise** (Wii button › Interface settings, or **Edit interface** in the universal menu): **Save** keeps the changes and Back undoes them.
 
 ### Spiral
@@ -160,14 +160,14 @@ In all six interfaces, **Confirm** starts the selected game, **Game options** (Y
 - **Play:** Confirm on a game starts it. LB / RB (Q / E) change the group: all, recent, favourites, collections and platforms. Y / O opens the options of the game.
 - **File:** choose what the card does: clock, game (the hours of a game), pet, minigame or music. That is what it will do in the corner of every window. In **Game**, left and right change the game.
 - **Seeing the card large:** select it, or press L3 / F6, in any window except the trailers. Confirm is its A button: it jumps in the minigame, says hello, or plays and pauses the music.
-- **Music:** at the top choose **Records**, **Playlists** or **Queue**. Confirm on the cover opens the options of the record; Y / O on a song, its own.
+- **Music:** your records turn in a ring. It is used as «Music players of the interfaces» says.
 - **Trailers:** the last button, or pressing the video, fills the screen with it. Back returns to the window.
 - **Settings:** the colour and the background, the chosen icon, the card, the clock and the sounds. **Save** keeps the changes and Back undoes them.
 
 ### Spectrum, Towers, Cube, Plaza, Ship and Bubbles
 
 - **In all of them:** LB / RB (Q / E) change the group or the page, Y / O opens the options of the game and L3 / F6 opens their own special screen.
-- **Music:** choose **Records**, **Playlists** or **Queue**. Confirm on the cover opens the options of the record; Y / O on a song, its own.
+- **Music:** each one has its own player, and all of them are used as «Music players of the interfaces» says.
 - **Trailers:** use the full screen button, or press the video. Back returns to the window.
 - **Settings:** the colour, the background, the motion, the clock and the sounds of each one. **Save** keeps the changes and Back undoes them.
 - **Spectrum:** the **Sound viewer** has five effects that follow the music. A button switches between the blue menu and the grey one.
@@ -176,6 +176,17 @@ In all six interfaces, **Confirm** starts the selected game, **Game options** (Y
 - **Plaza:** Confirm starts the game. At the bottom are the group, music, videos, **The square**, search and settings; **Quick start** gathers the last ten games.
 - **Ship:** **Journey** goes through your games as planets; **Land** starts the chosen one. **System memory** shows them as a list.
 - **Bubbles:** Confirm opens the window of the game and **Start** launches it. Back, or the folded corner, peels it off. **Lock** shows the time, the last session and the music.
+
+### Music players of the interfaces
+
+Channels, Spiral, Spectrum, Towers, Cube, Plaza, Ship and Bubbles each have a different player, but all of them are used in the same way:
+
+- **Sections:** LB / RB (Q / E) switch between **Now playing**, **Soundtracks**, **Albums**, **Playlists** and **Queue**.
+- **Choosing:** the D-pad moves through the records or the songs. Confirm opens a record or plays a song, and Back goes up one step.
+- **Play and pause:** X (I), in any section.
+- **Options:** Y (O) opens those of the chosen record or song: play next, add to the queue or to a playlist, favourite and sorting, among others.
+- **Volume:** LT / RT, or the − and + keys.
+- **Music panel:** R3 (F5).
 
 ### XMB
 
@@ -289,7 +300,7 @@ In all six interfaces, **Confirm** starts the selected game, **Game options** (Y
     9. User and settings: opens **Settings** full screen (see below).
     10. Show desktop.
     11. Exit and power (always confirmed).
-- **Music panel:** R3 (F5 on the keyboard) opens it on the right in the three interfaces, with the look of each one. **Now playing** shows the song, the controls, the volume and what comes next; **Queue**, the following songs; **Your music**, your playlists and recent albums. LB / RB (Q / E) change tab, LT / RT the volume and Y / O opens the music library. B / Esc returns to the selected game.
+- **Music panel:** R3 (F5 on the keyboard) opens it on the right in every interface, with the look of each one. **Now playing** shows the song, the controls, the volume and what comes next; **Queue**, the following songs; **Your music**, your playlists and recent albums. LB / RB (Q / E) change tab, LT / RT the volume and Y / O opens the music library. B / Esc returns to the selected game.
 - **Settings** (User and settings, or F1):
   - **Layout:** a full screen with the categories on the left and, on the right, the options of the chosen one, each with its current value and a description.
   - **Categories:** Users and profiles (including the language), Interfaces (startup interface, enabled interfaces and the interface's options), Display and accessibility, Sound, music and video, Controls, Emulators, Library and metadata, Artwork, Storage and downloads, Windows and power, and System (backup, run setup again, about).

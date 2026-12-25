@@ -21,7 +21,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Con el ratón, el cursor es la manita de la Wii. Los canales se pueden mover de sitio.
 - El menú lateral toma el aspecto del menú HOME.
 - Tiene canales de música y vídeos, colecciones y un tablón con tu actividad y tus notas.
-- En el Canal Música ves tus discos y playlists, sus canciones y la cola, con todos los botones de reproducción.
+- En el Canal Música cada disco y cada playlist es un canal, y lo que suena se ve en un televisor.
 - Puedes cambiar el color, el fondo, el reloj, la animación, los sonidos y la manita.
 
 ### Espiral, la sexta interfaz
@@ -29,7 +29,7 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - Tus juegos aparecen en una cuadrícula y el elegido gira a su lado como un disco.
 - En Archivo eliges qué hace la tarjeta: reloj, horas de un juego, mascota, minijuego o música. La tarjeta se queda en la esquina de todas las ventanas haciendo eso.
 - Puedes ver la tarjeta en grande desde cualquier ventana, menos la de tráileres, y jugar al minijuego.
-- El reproductor de música muestra la portada del disco, sus canciones, las playlists y la cola.
+- En el reproductor de música, tus discos giran en un anillo alrededor del elegido.
 - Los tráileres se pueden ver a pantalla completa.
 - Puedes cambiar el color, el dibujo y el movimiento del fondo, la tarjeta, el reloj y los sonidos.
 
@@ -40,8 +40,13 @@ Cada cambio que se hace entre versiones se anota aquí, en «Sin publicar», en 
 - **Plaza**, inspirada en la Wii U: tus juegos en cuadros, un inicio rápido con los últimos y una plaza llena de gente alrededor de ellos.
 - **Nave**, inspirada en la Saturn: el tablero de una nave y un viaje donde cada juego es un planeta.
 - **Burbujas**, inspirada en la PlayStation Vita: tus juegos en burbujas, una ventana para cada uno que se despega por la esquina y una pantalla de bloqueo.
-- Todas tienen su reproductor de música, con discos, playlists y cola, y el de tráileres, con pantalla completa.
+- Cada una tiene un reproductor de música con su propio aspecto, y uno de tráileres con pantalla completa.
 - En los ajustes de cada una cambias el color, el fondo, el movimiento, el reloj y los sonidos.
+
+### Música en las interfaces
+- El panel rápido de música (R3 o F5) se abre en todas las interfaces, con el aspecto de cada una: lo que suena, la cola y tu música.
+- Desde Canales en adelante, los reproductores comparten las mismas secciones y botones: LB y RB cambian de sección, X pone o pausa la música e Y abre las opciones.
+- En ellos puedes adelantar la canción, repetir, mezclar, marcar favoritas, crear playlists y ordenar la cola.
 
 ### Recursos
 - Al ver solo las partes de una interfaz, todas muestran toda la caja (portada, contraportada, lomo y disco) y ya no aparecen imágenes que esa interfaz no usa.

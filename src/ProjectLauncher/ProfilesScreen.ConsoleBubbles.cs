@@ -17,7 +17,7 @@ public partial class ProfilesScreen
 
         public override ConsolePage Main() => new BubblesHome(Deck, 0, "");
         public override ConsolePage Games(long game = 0, string shelf = "") => new BubblesHome(Deck, game, shelf);
-        public override ConsoleMusic Music(string key = "", int part = -1) => new BubblesMusic(Deck, key, part);
+        public override MusicRoom Room(MusicSpot spot) => new BubblesRoom(Deck, spot);
         public override ConsoleFilms Films(long video = 0, bool play = false) => new BubblesFilms(Deck, video, play);
 
         protected override void DrawBack(WiiCanvas canvas)
@@ -406,55 +406,6 @@ public partial class ProfilesScreen
             Press(canvas, "options", new Rect2(1110, 624, 190, 60), T("Opciones", "Options"), T("Opciones", "Options"), () => Extra(), size: 25);
             Corner(canvas);
             Own.Strip(canvas, game.Id);
-        }
-    }
-
-    private sealed class BubblesMusic(ConsoleDeck deck, string key, int part) : ConsoleMusic(deck, key, part, 8, discs: 5)
-    {
-        public override void Backdrop(WiiCanvas canvas)
-        {
-            if (Skin.Contrast)
-            {
-                base.Backdrop(canvas);
-                return;
-            }
-            canvas.Fill(canvas.Full, 0, Skin.S("3a1a86", "20115a@.6", "0d0730"));
-            Light(canvas, 320, 300, 700, 520, Skin.I("7a4ad0", 0.4f));
-        }
-
-        public override void Draw(WiiCanvas canvas)
-        {
-            var levels = Levels(30);
-            var full = canvas.Full;
-            float wide = full.Size.X / 30;
-            for (int bar = 0; bar < 30; bar++)
-                canvas.Fill(new Rect2(full.Position.X + bar * wide + 6, full.End.Y - 20 - levels[bar] * 330, wide - 12, 20 + levels[bar] * 330), 14, Skin.Contrast ? ["333333", "333333"] : ["aae6ff50", "aae6ff08"]);
-            ((BubblesSkin)Skin).Strip(canvas);
-            var cover = new Rect2(110, 84, 430, 430);
-            canvas.Shadow(cover, 14, 26, 0.6f, 14);
-            CoverAt(canvas, cover, 14);
-            if (Art is { } art && !Skin.Contrast)
-                using (canvas.Group(325, 522, tall: -1))
-                    for (int slice = 0; slice < 7; slice++)
-                        canvas.Region(art, new Rect2(-215, -8 * (slice + 1), 430, 8), new Rect2(0, art.GetHeight() * (1 - (slice + 1) * 0.0186f), art.GetWidth(), art.GetHeight() * 0.0186f), new Color(1, 1, 1, 0.3f * (1 - slice / 7f)));
-            int lines = canvas.Words(580, 122, 350, PlayingName, 40, Colors.White, 3, WiiAlign.Left, gap: 1.15f);
-            canvas.Words(580, 132 + lines * 46, 350, PlayingAbout, 25, Skin.Soft, 3, WiiAlign.Left);
-            Tabs(canvas, new Rect2(580, 330, 112, 48), new Vector2(120, 0), 20);
-            Key(canvas, "shuffle", new Rect2(580, 412, 82, 82));
-            Key(canvas, "stop", new Rect2(684, 412, 82, 82));
-            Key(canvas, "repeat", new Rect2(788, 412, 82, 82));
-            if (!Skin.Contrast)
-                canvas.Fill(new Rect2(970, 84, 410, 470), 12, Skin.C("000028", 0.42f));
-            SongRows(canvas, new Rect2(978, 92, 388, 454), 24);
-            canvas.Text(110, 602, Now, 24, Colors.White);
-            SeekBar(canvas, new Rect2(200, 594, 1090, 16));
-            canvas.Text(1380, 602, Length, 24, Colors.White, WiiAlign.Right);
-            Records(canvas, 110, 640, 88, 16, 44);
-            VolumeBar(canvas, new Rect2(790, 676, 140, 14), Colors.White, 22);
-            Key(canvas, "previous", new Rect2(1014, 638, 90, 90));
-            Key(canvas, "play", new Rect2(1126, 626, 114, 114), Plate.Main);
-            Key(canvas, "next", new Rect2(1262, 638, 90, 90));
-            BackPlate(canvas, new Rect2(28, 64, 62, 62), "‹");
         }
     }
 

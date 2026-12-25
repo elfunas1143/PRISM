@@ -19,7 +19,7 @@ public partial class ProfilesScreen
 
         public override ConsolePage Main() => new PlazaHome(Deck, 0, "");
         public override ConsolePage Games(long game = 0, string shelf = "") => new PlazaHome(Deck, game, shelf);
-        public override ConsoleMusic Music(string key = "", int part = -1) => new PlazaMusic(Deck, key, part);
+        public override MusicRoom Room(MusicSpot spot) => new PlazaRoom(Deck, spot);
         public override ConsoleFilms Films(long video = 0, bool play = false) => new PlazaFilms(Deck, video, play);
 
         protected override void DrawBack(WiiCanvas canvas)
@@ -235,47 +235,6 @@ public partial class ProfilesScreen
                 Press(canvas, "start", new Rect2(1030, 626, 250, 78), T("Iniciar", "Start"), T("Iniciar", "Start"), () => Deck.Launch(game), Plate.Main, cue: WiiCue.Label, size: 30);
             }
             BackPlate(canvas, new Rect2(750, 626, 250, 78), T("Menú", "Menu"));
-        }
-    }
-
-    private sealed class PlazaMusic(ConsoleDeck deck, string key, int part) : ConsoleMusic(deck, key, part, 8, discs: 4)
-    {
-        public override void Draw(WiiCanvas canvas)
-        {
-            BackPlate(canvas, new Rect2(28, 26, 74, 62), "‹");
-            Skin.Head(canvas, T("Música", "Music"));
-            var levels = Levels(40);
-            var full = canvas.Full;
-            float wide = full.Size.X / 40;
-            for (int bar = 0; bar < 40; bar++)
-                canvas.Fill(new Rect2(full.Position.X + bar * wide + 5, 604 - levels[bar] * 300 - 6, wide - 10, levels[bar] * 300 + 6), 6, Skin.I("5cd2ee", 0.32f));
-            var cover = new Rect2(70, 124, 440, 440);
-            canvas.Shadow(cover, 46, 22, 0.34f, 9);
-            canvas.Fill(cover, 46, Colors.White);
-            CoverAt(canvas, cover.Grow(-10), 36);
-            if (!Skin.Contrast)
-                canvas.Fill(cover.Grow(-10) with { Size = new(420, 170) }, 34, ["ffffff55", "ffffff05"]);
-            int lines = canvas.Words(550, 180, 330, PlayingName, 38, Skin.Over, 3, WiiAlign.Left, bold: true, gap: 1.15f);
-            canvas.Words(550, 190 + lines * 44, 330, PlayingAbout, 24, Skin.OverSoft, 3, WiiAlign.Left);
-            if (Number > 0)
-                canvas.Text(550, 420, T($"Canción {Number} de {Math.Max(Number, Player.Active ? Player.Queue.Tracks.Count : Songs.Count)}", $"Song {Number} of {Math.Max(Number, Player.Active ? Player.Queue.Tracks.Count : Songs.Count)}"), 23, Skin.OverSoft);
-            Key(canvas, "shuffle", new Rect2(550, 466, 96, 72));
-            Key(canvas, "stop", new Rect2(662, 466, 96, 72));
-            Key(canvas, "repeat", new Rect2(774, 466, 96, 72));
-            Tabs(canvas, new Rect2(920, 34, 142, 54), new Vector2(154, 0), 22);
-            Skin.Panel(canvas, new Rect2(920, 106, 450, 470));
-            SongRows(canvas, new Rect2(932, 120, 420, 444), 24);
-
-            canvas.Fill(new Rect2(full.Position.X, 604, full.Size.X, full.End.Y - 604), 0, Skin.Contrast ? ["000000", "000000"] : Skin.Scene == 1 ? ["2c3238", "1b2024"] : ["ffffff", "e1e7ea"]);
-            canvas.Text(70, 634, Now, 24, Skin.Over, bold: true);
-            SeekBar(canvas, new Rect2(160, 625, 920, 18));
-            canvas.Text(1100, 634, Length, 24, Skin.Over, bold: true);
-            Records(canvas, 70, 664, 100, 16, 20);
-            VolumeBar(canvas, new Rect2(1240, 648, 84, 14), Skin.Over, 0.01f);
-            canvas.Text(1370, 634, $"{T("Vol.", "Vol.")} {Player.Volume}", 22, Skin.Over, WiiAlign.Right);
-            Key(canvas, "previous", new Rect2(900, 676, 112, 84));
-            Key(canvas, "play", new Rect2(1030, 670, 170, 96), Plate.Main);
-            Key(canvas, "next", new Rect2(1218, 676, 112, 84));
         }
     }
 

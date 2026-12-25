@@ -62,7 +62,7 @@ public partial class ProfilesScreen
         public bool In;
     }
 
-    private sealed partial class WiiDeck
+    private sealed partial class WiiDeck : IMusicHost
     {
         private const float ZoomSeconds = 0.42f;
         private readonly List<WiiPage> _pages = [];
@@ -306,13 +306,6 @@ public partial class ProfilesScreen
             tween.TweenProperty(_dark, "color:a", 0.0, 0.45).SetTrans(Tween.TransitionType.Sine);
         }
 
-        /// <summary>The music shortcut opens the channel of the music.</summary>
-        public void OpenPlayer()
-        {
-            if (Page is not WiiPlayer)
-                Open(new WiiRecords(this));
-        }
-
         private string _record = "";
         private IReadOnlySet<long> _recordSongs = new HashSet<long>();
 
@@ -338,6 +331,11 @@ public partial class ProfilesScreen
 
         public void Inspect()
         {
+            if (Page is IMusicPage { Room: var room })
+            {
+                room.Toggle();
+                return;
+            }
             if (Page.Game is { } game && Profile is not null)
                 Screen.ShowInspection(Profile, game, Canvas, siblings: [.. Tiles.Where(tile => !tile.Own).Select(tile => tile.Game!)]);
         }
@@ -531,6 +529,8 @@ public partial class ProfilesScreen
         }
 
         public void Redraw() => _idle = 1;
+        public void Sound(WiiCue cue) => Sounds?.Play(cue);
+        public bool Contrast => _contrast;
 
         private void Turn(int step)
         {
@@ -554,6 +554,11 @@ public partial class ProfilesScreen
                 if (Canvas.Mouse(input) && input is InputEventMouseButton)
                     Canvas.AcceptEvent();
                 Redraw();
+                return;
+            }
+            if (Page is IMusicPage { Room: var room } && room.Input(input))
+            {
+                Canvas.AcceptEvent();
                 return;
             }
             int page = input switch
@@ -604,11 +609,18 @@ public partial class ProfilesScreen
             var hints = new List<ControlHint>();
             if (Page.HidesHints)
                 return hints;
+            if (Page is IMusicPage { Room: var room })
+                hints.AddRange(room.Hints());
             if (Page.Game is not null)
                 hints.Add(new(Screen.HintKey(ShortcutAction.Inspect), T("Inspeccionar", "Inspect"), Inspect));
-            if (Page.ExtraName is { } extra)
+            if (Page is not IMusicPage && Page.ExtraName is { } extra)
                 hints.Add(new(Screen.HintKey(ShortcutAction.ViewOptions), extra, () => Screen._viewOptions?.Invoke(Canvas)));
-            hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
+            if (Page is not IMusicPage)
+            {
+                if (Screen._music.Active)
+                    hints.Add(new(Screen.HintKey(ShortcutAction.Music), T("Música", "Music"), () => Screen.OpenMusicControls(Profile!)));
+                hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
+            }
             hints.Add(new(Screen._lastInput == InputKind.Controller ? "≡" : Screen.HintKey(ShortcutAction.Universal), T("Menú", "Menu"),
                 () => Screen.ShowUniversalMenu(Profile!, Canvas)));
             return hints;
@@ -1084,7 +1096,7 @@ public partial class ProfilesScreen
         {
             switch (_name)
             {
-                case "music": Deck.Open(new WiiRecords(Deck)); break;
+                case "music": Deck.Open(new WiiMusic(Deck)); break;
                 case "videos": Deck.Open(new WiiFilms(Deck)); break;
                 case "library": Screen.ShowLibrary(Deck.Profile!, returnTo: Deck.Return()); break;
                 default:

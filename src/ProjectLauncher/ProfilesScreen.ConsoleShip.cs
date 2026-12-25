@@ -26,7 +26,7 @@ public partial class ProfilesScreen
 
         public override ConsolePage Main() => new ShipMain(Deck);
         public override ConsolePage Games(long game = 0, string shelf = "") => new ShipMemory(Deck, game, shelf);
-        public override ConsoleMusic Music(string key = "", int part = -1) => new ShipMusic(Deck, key, part);
+        public override MusicRoom Room(MusicSpot spot) => new ShipRoom(Deck, spot);
         public override ConsoleFilms Films(long video = 0, bool play = false) => new ShipFilms(Deck, video, play);
 
         protected override void DrawBack(WiiCanvas canvas)
@@ -256,46 +256,6 @@ public partial class ProfilesScreen
             Press(canvas, "journey", new Rect2(942, 616, 416, 58), T("Viajar entre planetas", "Travel between planets"), T("Viajar entre planetas", "Travel between planets"), () => Deck.Open(new ShipJourney(Deck, shown.Id, GroupKey)), size: 32);
             BackPlate(canvas, new Rect2(942, 686, 200, 58));
             Press(canvas, "options", new Rect2(1158, 686, 200, 58), T("Opciones", "Options"), T("Opciones", "Options"), () => Extra(), Plate.Second, size: 30);
-        }
-    }
-
-    private sealed class ShipMusic(ConsoleDeck deck, string key, int part) : ConsoleMusic(deck, key, part, 9)
-    {
-        public override void Left() => ((ShipSkin)Skin).Speed = 0;
-
-        public override void Draw(WiiCanvas canvas)
-        {
-            var own = (ShipSkin)Skin;
-            own.Speed = Mathf.MoveToward(own.Speed, Player.Playing ? 0.3f : 0, 0.01f);
-            // The cover floats in space over the dashboard.
-            if (!Skin.Contrast)
-                Light(canvas, 340, 118, 220, 190, Skin.I("78dcff", 0.4f));
-            CoverAt(canvas, new Rect2(244, 26, 186, 186), 8);
-            canvas.Text(460, 96, PlayingName, 54, Colors.White, bold: true, max: 500);
-            canvas.Text(460, 152, PlayingAbout, 32, Skin.Soft, max: 500);
-            own.Craft(canvas, "hull", 560);
-            own.Dome(canvas, 1034, Levels(6)[1]);
-            own.Display(canvas, 303);
-            foreach (var (x, name, value) in new[] { (590f, T("CANCIÓN", "SONG"), Number == 0 ? "--" : Number.ToString("00")), (850f, T("TIEMPO", "TIME"), Now) })
-            {
-                canvas.Text(x, 268, name, 24, own.OnDisplay, WiiAlign.Middle, bold: true);
-                canvas.Text(x, 314, value, 60, own.OnDisplay, WiiAlign.Middle, bold: true);
-            }
-            Skin.Panel(canvas, new Rect2(48, 244, 312, 490));
-            Tabs(canvas, new Rect2(1000, 30, 126, 50), new Vector2(134, 0), 27);
-            canvas.Text(204, 274, Name, 27, Skin.Soft, WiiAlign.Middle, bold: true, max: 280);
-            SongRows(canvas, new Rect2(60, 296, 280, 428), 26);
-            string[] keys = ["previous", "play", "next", "shuffle", "stop", "repeat"];
-            for (int index = 0; index < keys.Length; index++)
-                Key(canvas, keys[index], new Rect2(548 + index % 3 * 120, 452 + index / 3 * 92, 104, 78), index < 3 ? Plate.Gold : Plate.Blue);
-            canvas.Text(720, 654, $"{T("Volumen", "Volume")} {Player.Volume}", 26, Colors.White, WiiAlign.Middle, bold: true);
-            Bar(canvas, "volume", new Rect2(566, 678, 308, 18), Player.Volume / 100f, $"{T("Volumen", "Volume")}: {Player.Volume}", to => Player.SetVolume((int)MathF.Round(to * 20) * 5), Play);
-            var ink = Skin.Contrast ? Colors.White : new Color("0a1630");
-            canvas.Text(1040, 590, Now, 28, ink, bold: true);
-            canvas.Text(1396, 590, Length, 28, ink, WiiAlign.Right, bold: true);
-            SeekBar(canvas, new Rect2(1040, 612, 356, 18));
-            Records(canvas, 1040, 654, 62, 11, 31);
-            BackPlate(canvas, new Rect2(48, 746, 190, 46));
         }
     }
 

@@ -65,7 +65,7 @@ public partial class ProfilesScreen
         return theme;
     }
 
-    private sealed class SpiralDeck
+    private sealed class SpiralDeck : IMusicHost
     {
         private readonly List<SpiralPage> _pages = [];
         private readonly Dictionary<string, Texture2D?> _pictures = [];
@@ -355,13 +355,6 @@ public partial class ProfilesScreen
             tween.TweenProperty(_dark, "color:a", 0.0, 0.45).SetTrans(Tween.TransitionType.Sine);
         }
 
-        /// <summary>The music shortcut opens the player.</summary>
-        public void OpenPlayer()
-        {
-            if (Page is not SpiralMusic)
-                Open(new SpiralMusic(this));
-        }
-
         public void ToggleMusic()
         {
             var music = Screen._music;
@@ -397,6 +390,11 @@ public partial class ProfilesScreen
 
         public void Inspect()
         {
+            if (Page is IMusicPage { Room: var room })
+            {
+                room.Toggle();
+                return;
+            }
             if (Page.Game is { } game && Profile is not null)
                 Screen.ShowInspection(Profile, game, Canvas, siblings: [.. Games]);
         }
@@ -490,6 +488,8 @@ public partial class ProfilesScreen
         }
 
         public void Redraw() => _idle = 1;
+        public void Sound(WiiCue cue) => Sounds?.Play(cue);
+        public bool Contrast => _contrast;
 
         private void Input(InputEvent input)
         {
@@ -506,6 +506,11 @@ public partial class ProfilesScreen
                 if (Canvas.Mouse(input) && input is InputEventMouseButton)
                     Canvas.AcceptEvent();
                 Redraw();
+                return;
+            }
+            if (Page is IMusicPage { Room: var room } && room.Input(input))
+            {
+                Canvas.AcceptEvent();
                 return;
             }
             // The stick of the Grid's jump sees the card large from anywhere.
@@ -557,13 +562,20 @@ public partial class ProfilesScreen
             var hints = new List<ControlHint>();
             if (Page.HidesHints)
                 return hints;
+            if (Page is IMusicPage { Room: var room })
+                hints.AddRange(room.Hints());
             if (Page.Game is not null)
                 hints.Add(new(Screen.HintKey(ShortcutAction.Inspect), T("Inspeccionar", "Inspect"), Inspect));
-            if (Page.ExtraName is { } extra)
+            if (Page is not IMusicPage && Page.ExtraName is { } extra)
                 hints.Add(new(Screen.HintKey(ShortcutAction.ViewOptions), extra, () => Screen._viewOptions?.Invoke(Canvas)));
             if (CardOpens)
                 hints.Add(new(Screen.GridJumpKey(), T("Tarjeta", "Card"), OpenCard));
-            hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
+            if (Page is not IMusicPage)
+            {
+                if (Screen._music.Active)
+                    hints.Add(new(Screen.HintKey(ShortcutAction.Music), T("Música", "Music"), () => Screen.OpenMusicControls(Profile!)));
+                hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
+            }
             hints.Add(new(Screen._lastInput == InputKind.Controller ? "≡" : Screen.HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () => Screen.ShowUniversalMenu(Profile!, Canvas)));
             return hints;
         }
@@ -1060,7 +1072,7 @@ public partial class ProfilesScreen
                 new("start", game.Availability == GameAvailability.NotInstalled ? T("Instalar", "Install") : T("Empezar", "Start"), () => deck.Launch(game)),
                 new("inspect", T("Ver en 3D", "View in 3D"), deck.Inspect),
                 new("videos", T("Vídeos", "Videos"), () => { if (data.Videos.List(game.Id).Count > 0) deck.Watch(game); else screen.ShowGameVideos(deck.Profile!, game, deck.Return()); }),
-                new("music", T("Banda sonora", "Soundtrack"), () => { if (data.Music.GameAlbums(game.Id) is { Count: > 0 } albums) deck.Open(new SpiralMusic(deck, "album" + albums[0].Id) { Origin = "music" }); else screen.ShowGameSoundtracks(deck.Profile!, game, deck.Return()); }),
+                new("music", T("Banda sonora", "Soundtrack"), () => { if (data.Music.GameAlbums(game.Id) is { Count: > 0 } albums) deck.Open(new SpiralMusic(deck, MusicSpot.Of(albums[0])) { Origin = "music" }); else screen.ShowGameSoundtracks(deck.Profile!, game, deck.Return()); }),
                 new("manual", "Manual", () => { if (screen.HasManual(game)) screen.ShowManual(profile, game, canvas); else deck.Say(T("Este juego todavía no tiene manual. Se añade en su ficha.", "This game has no manual yet. It is added in its details.")); }),
                 new("details", T("Ficha y recursos", "Details and resources"), () => screen.ShowMetadata(deck.Profile!, game, deck.Return())),
                 new("favourite", personal.Favorite ? T("Favorito ★", "Favourite ★") : T("Marcar favorito", "Mark as favourite"), () =>

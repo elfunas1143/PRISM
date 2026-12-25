@@ -3511,7 +3511,7 @@ public partial class ProfilesScreen
             foreach (var (page, open) in new (string, Func<WiiDeck, WiiPage>)[]
             {
                 (nameof(WiiCollections), deck => new WiiCollections(deck)), (nameof(WiiBoard), deck => new WiiBoard(deck)), (nameof(WiiOptions), deck => new WiiOptions(deck)),
-                (nameof(WiiRecords), deck => new WiiRecords(deck)), (nameof(WiiFilms), deck => new WiiFilms(deck))
+                (nameof(WiiMusic), deck => new WiiMusic(deck)), (nameof(WiiFilms), deck => new WiiFilms(deck))
             })
             {
                 await At(page, open);
@@ -3698,12 +3698,12 @@ public partial class ProfilesScreen
             Require(FrontInterface()?.Type == type && _style.Scope == LauncherStyles.ScopeOf(type), $"{type} is the interface in front, with its style");
             (string Key, string Page)[] doors = type switch
             {
-                LauncherInterface.Spectrum => [("games", nameof(SpectrumGames)), ("music", nameof(SpectrumMusic)), ("films", nameof(SpectrumFilms)), ("viewer", nameof(SpectrumViewer)), ("settings", nameof(ConsoleSettings))],
-                LauncherInterface.Towers => [("games", nameof(TowersGames)), ("music", nameof(TowersMusic)), ("films", nameof(TowersFilms)), ("city", nameof(TowersCity)), ("settings", nameof(ConsoleSettings))],
-                LauncherInterface.Cube => [("games", nameof(CubeGames)), ("calendar", nameof(CubeCalendar)), ("music", nameof(CubeMusic)), ("films", nameof(CubeFilms)), ("settings", nameof(ConsoleSettings))],
-                LauncherInterface.Plaza => [("quick", nameof(PlazaQuick)), ("music", nameof(PlazaMusic)), ("films", nameof(PlazaFilms)), ("square", nameof(PlazaSquare)), ("settings", nameof(ConsoleSettings))],
-                LauncherInterface.Ship => [("journey", nameof(ShipJourney)), ("music", nameof(ShipMusic)), ("films", nameof(ShipFilms)), ("memory", nameof(ShipMemory)), ("settings", nameof(ConsoleSettings))],
-                _ => [("g0", nameof(BubblesMusic)), ("g1", nameof(BubblesFilms)), ("g2", nameof(ConsoleSettings)), ("lock", nameof(BubblesLock))]
+                LauncherInterface.Spectrum => [("games", nameof(SpectrumGames)), ("music", nameof(ConsoleMusic)), ("films", nameof(SpectrumFilms)), ("viewer", nameof(SpectrumViewer)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Towers => [("games", nameof(TowersGames)), ("music", nameof(ConsoleMusic)), ("films", nameof(TowersFilms)), ("city", nameof(TowersCity)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Cube => [("games", nameof(CubeGames)), ("calendar", nameof(CubeCalendar)), ("music", nameof(ConsoleMusic)), ("films", nameof(CubeFilms)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Plaza => [("quick", nameof(PlazaQuick)), ("music", nameof(ConsoleMusic)), ("films", nameof(PlazaFilms)), ("square", nameof(PlazaSquare)), ("settings", nameof(ConsoleSettings))],
+                LauncherInterface.Ship => [("journey", nameof(ShipJourney)), ("music", nameof(ConsoleMusic)), ("films", nameof(ShipFilms)), ("memory", nameof(ShipMemory)), ("settings", nameof(ConsoleSettings))],
+                _ => [("g0", nameof(ConsoleMusic)), ("g1", nameof(BubblesFilms)), ("g2", nameof(ConsoleSettings)), ("lock", nameof(BubblesLock))]
             };
             string games = _consoleDeck.Page is ConsoleGames ? main : _consoleDeck.Skin.Games().GetType().Name;
             // Everything on a page is within reach of the controller, starting where the page starts.
@@ -3824,6 +3824,108 @@ public partial class ProfilesScreen
             await Frame();
         }
 
+        // The player of the interfaces after a console, gone over only with the controller, as someone on the sofa does.
+        async Task CheckRoom(string name, Func<MusicRoom?> room, Func<WiiCanvas> canvas, Func<bool> settled, Action<MusicSpot> show)
+        {
+            var profile = _store.GetActiveProfile()!;
+            var (confirm, back, options, pause) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back, LauncherInput.Button(ShortcutAction.ViewOptions), LauncherInput.Button(ShortcutAction.Inspect));
+            async Task Press(JoyButton button)
+            {
+                await Tap(button);
+                await Frame();
+            }
+            async Task Go(JoyButton way, string key)
+            {
+                for (int step = 0; step < 24 && canvas().Selected != key; step++)
+                    await Press(way);
+                Require(canvas().Selected == key && canvas().Keys.Contains(key), $"{name}: {way} reaches {key} ({canvas().Selected})");
+            }
+            async Task Section(string wanted)
+            {
+                for (int step = 0; step < 6 && room()!.Section != wanted; step++)
+                    await Press(JoyButton.RightShoulder);
+                Require(room()!.Section == wanted, $"{name}: the shoulders reach {wanted} ({room()!.Section})");
+            }
+            _music.Stop();
+            _music.Queue.Clear();
+            var full = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
+            var songs = _database.Music.Tracks(full.Id);
+            show(MusicSpot.Of(full));
+            await Until(() => room() is not null && settled() && canvas().Keys.Contains("song0"), $"{name}: the songs of a record open");
+            // The songs of the test last two seconds, and Back returns to the one that plays: the same one all along.
+            _music.SetRepeat(MusicRepeat.One);
+            Require(canvas().Selected == "song0", $"{name}: the list starts at its first song ({canvas().Selected})");
+            await Press(confirm);
+            await Until(() => _music.Track?.Id == songs[0].Id && _music.Playing, $"{name}: the song plays");
+            Require(room()!.Section == "now" && canvas().Selected == "play", $"{name}: playing a song shows it, at play or pause");
+            _music.Seek(0);
+            await Press(pause);
+            Require(!_music.Playing, $"{name}: X pauses");
+            await Press(pause);
+            Require(_music.Playing, $"{name}: X resumes");
+            await Go(JoyButton.DpadUp, "seek");
+            await Go(JoyButton.DpadDown, "play");
+            foreach (string key in new[] { "next", "repeat" })
+                await Go(JoyButton.DpadRight, key);
+            foreach (string key in new[] { "previous", "shuffle" })
+                await Go(JoyButton.DpadLeft, key);
+            await Go(JoyButton.DpadDown, "like");
+            bool liked = _database.Music.FavoriteTracks(profile.Id).Contains(songs[0].Id);
+            await Press(confirm);
+            Require(_database.Music.FavoriteTracks(profile.Id).Contains(songs[0].Id) != liked, $"{name}: the song is marked");
+            await Press(confirm);
+            await Go(JoyButton.DpadDown, "volume");
+            int volume = _music.Volume;
+            await Press(volume > 50 ? JoyButton.DpadLeft : JoyButton.DpadRight);
+            Require(Math.Abs(_music.Volume - volume) == 5, $"{name}: left and right change the volume");
+            await PressKey(volume > 50 ? Key.Equal : Key.Minus);
+            await Frame();
+            Require(_music.Volume == volume, $"{name}: and so do − and + ({_music.Volume}, {volume})");
+
+            await Press(back);
+            Require(room()?.Section is "soundtracks" or "albums" && canvas().Selected == "song0", $"{name}: Back returns to the list the song was chosen from");
+            await Press(options);
+            Require(room()!.InMenu, $"{name}: a song has its options");
+            int waiting = _music.Queue.Tracks.Count;
+            await Go(JoyButton.DpadDown, "m:add");
+            await Press(confirm);
+            Require(!room()!.InMenu && _music.Queue.Tracks.Count == waiting + 1 && canvas().Selected == "song0", $"{name}: the song waits in the queue and the list is back");
+            foreach (var (way, key) in new[] { (JoyButton.DpadUp, "start"), (JoyButton.DpadRight, "mix"), (JoyButton.DpadRight, "options") })
+                await Go(way, key);
+
+            await Section("queue");
+            Require(canvas().Selected == "song0", $"{name}: the queue starts at what plays ({canvas().Selected})");
+            waiting = _music.Queue.Upcoming.Count;
+            await Go(JoyButton.DpadDown, "song1");
+            await Press(options);
+            await Go(JoyButton.DpadDown, "m:remove");
+            await Press(confirm);
+            Require(_music.Queue.Upcoming.Count == waiting - 1, $"{name}: a song leaves the queue");
+            await Go(JoyButton.DpadUp, "save");
+            await Go(JoyButton.DpadRight, "clear");
+            await Press(confirm);
+            Require(!_music.Active && _music.Queue.Tracks.Count == 0 && canvas().Selected == "empty", $"{name}: the queue is emptied and there is something to press");
+
+            await Section("playlists");
+            await Frame();
+            string first = canvas().Selected;
+            Require(first.StartsWith("rec"), $"{name}: the playlists are chosen as they open ({first})");
+            await Press(JoyButton.DpadRight);
+            Require(canvas().Selected != first && canvas().Selected.StartsWith("rec") || canvas().Stops.Count(key => key.StartsWith("rec")) < 2 && canvas().Selected == first, $"{name}: right goes to the next one ({first}, {canvas().Selected})");
+            await Section(full.Section == MusicSection.Albums ? "albums" : "soundtracks");
+            await Press(confirm);
+            Require(canvas().Selected.StartsWith("song"), $"{name}: a record opens at its songs ({canvas().Selected})");
+            await Press(back);
+            Require(room() is not null && canvas().Selected.StartsWith("rec"), $"{name}: Back returns to the records");
+            await Press(options);
+            await Press(back);
+            Require(room() is { InMenu: false }, $"{name}: Back closes the options");
+            await Press(back);
+            await Until(() => room() is null, $"{name}: Back leaves the player");
+            _music.SetRepeat(MusicRepeat.Off);
+            _music.SetShuffle(false);
+        }
+
         // Their players; the records come from the music checks and the video is made here.
         async Task CheckConsolePlayer(LauncherInterface type)
         {
@@ -3832,34 +3934,8 @@ public partial class ProfilesScreen
             var (confirm, back) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back);
             _music.Stop();
             _music.Queue.Clear();
-            var full = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
-            ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => deck.Skin.Music("album" + full.Id)]));
-            string player = _consoleDeck!.PageName;
-            await OnConsole(player, $"the player of {type} opens");
-            await PickConsole("song0");
-            await Tap(confirm);
-            Require(_music.Track?.Id == _database.Music.Tracks(full.Id)[0].Id, "a song plays from the list");
-            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-            await OnConsole(nameof(ConsoleSheet), "a song has its options");
-            int waiting = _music.Queue.Tracks.Count;
-            await PickConsole("add");
-            await Tap(confirm);
-            await OnConsole(player, "the song is added and the player is back");
-            Require(_music.Queue.Tracks.Count == waiting + 1, "the song waits in the queue");
-            await PickConsole("volume");
-            int volume = _music.Volume;
-            await Tap(volume > 50 ? JoyButton.DpadLeft : JoyButton.DpadRight);
-            Require(Math.Abs(_music.Volume - volume) == 5, "left and right change the volume");
-            _music.SetVolume(volume);
-            await PickConsole("tab2");
-            await Tap(confirm);
-            await PickConsole("cover");
-            await Tap(confirm);
-            await OnConsole(nameof(ConsoleSheet), "the queue has its options");
-            await PickConsole("clear");
-            await Tap(confirm);
-            await OnConsole(player, "the player is back");
-            Require(!_music.Active && _music.Queue.Tracks.Count == 0, "the queue is emptied");
+            await CheckRoom(type.ToString(), () => (_consoleDeck?.Page as IMusicPage)?.Room, () => _consoleDeck!.Canvas, () => _consoleDeck!.Settled,
+                spot => ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => deck.Skin.Music(spot)])));
 
             string trailer = Path.Combine(_dataDirectory, "console-trailer.avi");
             SyntheticVideo.WriteAvi(trailer, 160, 90, 12, 20, audio: true);
@@ -3898,33 +3974,8 @@ public partial class ProfilesScreen
             }
             _music.Stop();
             _music.Queue.Clear();
-            var full = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
-            ShowSpiral(profile, new([deck => new SpiralMain(deck), deck => new SpiralMusic(deck, "album" + full.Id)]));
-            await On(nameof(SpiralMusic), "the player opens");
-            await Pick("song0");
-            await Tap(confirm);
-            Require(_music.Track?.Id == _database.Music.Tracks(full.Id)[0].Id, "a song plays from the list");
-            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-            await On(nameof(SpiralSheet), "a song has its options");
-            int waiting = _music.Queue.Tracks.Count;
-            await Pick("add");
-            await Tap(confirm);
-            await On(nameof(SpiralMusic), "the song is added and the player is back");
-            Require(_music.Queue.Tracks.Count == waiting + 1, "the song waits in the queue");
-            await Pick("volume");
-            int volume = _music.Volume;
-            await Tap(volume > 50 ? JoyButton.DpadLeft : JoyButton.DpadRight);
-            Require(Math.Abs(_music.Volume - volume) == 5, "left and right change the volume");
-            _music.SetVolume(volume);
-            await Pick("tab2");
-            await Tap(confirm);
-            await Pick("cover");
-            await Tap(confirm);
-            await On(nameof(SpiralSheet), "the queue has its options");
-            await Pick("clear");
-            await Tap(confirm);
-            await On(nameof(SpiralMusic), "the player is back");
-            Require(!_music.Active && _music.Queue.Tracks.Count == 0, "the queue is emptied");
+            await CheckRoom("Spiral", () => (_spiral?.Page as IMusicPage)?.Room, () => _spiral!.Canvas, () => _spiral!.Settled,
+                spot => ShowSpiral(profile, new([deck => new SpiralMain(deck), deck => new SpiralMusic(deck, spot)])));
 
             string trailer = Path.Combine(_dataDirectory, "spiral-trailer.avi");
             SyntheticVideo.WriteAvi(trailer, 160, 90, 12, 20, audio: true);
@@ -3966,51 +4017,8 @@ public partial class ProfilesScreen
             await Until(() => _panel?.PageName == nameof(PanelPlayer), "Back returns to the player");
             _music.Stop();
 
-            // The music channel of the Wii: a record, its songs, the queue and what can be done with a song.
-            var (confirm, back) = ((JoyButton)_controls.Confirm, (JoyButton)_controls.Back);
-            var full = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
-            ShowWii(profile, new([deck => new WiiMenu(deck), deck => new WiiRecords(deck, at: "album" + full.Id)]));
-            async Task On(string page, string message) => await Until(() => _wii?.PageName == page && _wii.Settled && _wii.Canvas.Keys.Any(), $"{message} ({_wii?.PageName})");
-            async Task Pick(string key)
-            {
-                await Until(() => _wii!.Canvas.Keys.Contains(key), $"{key} is on the page");
-                _wii!.Canvas.Choose(key);
-                await Frame();
-            }
-            await On(nameof(WiiRecords), "the music channel opens");
-            await Tap(JoyButton.DpadRight);
-            await Tap(JoyButton.DpadRight);
-            await Tap(JoyButton.DpadRight);
-            Require(_wii!.Canvas.Selected == "songs", $"right goes over the buttons of the foot ({_wii.Canvas.Selected})");
-            await Tap(confirm);
-            await On(nameof(WiiSongs), "the songs of the record open");
-            await Tap(confirm);
-            Require(_music.Track?.Id == _database.Music.Tracks(full.Id)[0].Id, "a song plays from the list");
-            await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-            await On(nameof(WiiSong), "a song has its options");
-            int waiting = _music.Queue.Tracks.Count;
-            await Pick("add");
-            await Tap(confirm);
-            await On(nameof(WiiSongs), "the song is added and its list is back");
-            Require(_music.Queue.Tracks.Count == waiting + 1, "the song waits in the queue");
-            await Tap(JoyButton.RightShoulder);
-            await Frame();
-            await Tap(JoyButton.DpadDown);
-            string second = _wii.Canvas.Selected;
-            if (second == "song1")
-            {
-                await Tap(LauncherInput.Button(ShortcutAction.ViewOptions));
-                await On(nameof(WiiSong), "a song of the queue has its options");
-                await Pick("remove");
-                await Tap(confirm);
-                await On(nameof(WiiSongs), "the queue is back");
-                Require(_music.Queue.Tracks.Count == waiting, "the song leaves the queue");
-            }
-            await Pick("all");
-            await Tap(confirm);
-            Require(!_music.Active && _music.Queue.Tracks.Count == 0, "the queue is emptied");
-            await Tap(back);
-            await On(nameof(WiiRecords), "Back returns to the records");
+            await CheckRoom("Wii", () => (_wii?.Page as IMusicPage)?.Room, () => _wii!.Canvas, () => _wii!.Settled,
+                spot => ShowWii(profile, new([deck => new WiiMenu(deck), deck => new WiiMusic(deck, spot)])));
             _music.Stop();
             ShowXmb(profile);
             await Frame();
@@ -4458,7 +4466,7 @@ public partial class ProfilesScreen
             Require(GetViewport().GuiGetFocusOwner() == selection && _menu is null, "Back returns to the interface's selection");
             // The short song of the test does not end in the middle of these checks.
             _music.SetRepeat(MusicRepeat.All);
-            foreach (var type in new[] { LauncherInterface.Grid, LauncherInterface.Shelf, LauncherInterface.Xmb })
+            foreach (var type in Enum.GetValues<LauncherInterface>().Where(each => each != LauncherInterface.All))
             {
                 ShowInterface(profile, type);
                 await Frame();
@@ -4471,7 +4479,7 @@ public partial class ProfilesScreen
                     tutorial.Hide();
                 EndTutorial(completed: false);
                 await Frame();
-                // 2026-12-23: over the Grid (and since 2026-12-24 over the three interfaces) the music shortcut opens its own panel, with the music library one button away.
+                // 2026-12-23: over the Grid (and since 2026-12-25 over every interface) the music shortcut opens its own panel, with the music library one button away.
                 Control? Part(string name) => FindChild(name, true, false) as Control;
                 var chosen = GetViewport().GuiGetFocusOwner();
                 async Task OpenPanel()
@@ -4481,6 +4489,8 @@ public partial class ProfilesScreen
                     Require(Part("GridMusicPlayer") is not null && Part("GridMusicToggle")!.HasFocus() && _windowLayer.Count == 0, "the music shortcut opens the Grid's music panel at play or pause");
                 }
                 await OpenPanel();
+                // Not in the instant between two songs, that here comes every two seconds.
+                _music.Seek(0);
                 await Tap((JoyButton)_controls.Confirm);
                 await Frame();
                 Require(!_music.Playing && Part("GridMusicToggle")!.HasFocus(), $"the panel pauses and keeps its button selected (playing {_music.Playing}, loading {_music.Loading}, focus {GetViewport().GuiGetFocusOwner()?.Name}, track {_music.Track?.Title})");

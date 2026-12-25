@@ -46,7 +46,7 @@ public partial class ProfilesScreen
                 var album = _database.Music.Albums().MaxBy(item => item.TrackCount)!;
                 _music.Play([.. _database.Music.Tracks(album.Id).Select(track => track.Id)], 1);
                 await Screen("musica", deck => new SpiralMusic(deck), new() { Mode = SpiralCardMode.Music });
-                await Screen("playlists", deck => new SpiralMusic(deck, part: 1), new() { Mode = SpiralCardMode.Music });
+                await Screen("playlists", deck => new SpiralMusic(deck, new("playlists")), new() { Mode = SpiralCardMode.Music });
                 _music.Stop();
                 long video = _database.Videos.List(ids["switch-01"])[0].Id;
                 await Screen("traileres", deck => new SpiralFilms(deck, video, play: true), null, 3);

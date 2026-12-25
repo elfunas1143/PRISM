@@ -64,4 +64,76 @@ public partial class ProfilesScreen
         await Screen("contraste-musica", deck => deck.Skin.Music());
         await Screen("contraste-especial", deck => deck.Skin.Main().Special() ?? deck.Skin.Games().Special()!);
     }
+
+    /// <summary>
+    /// The players of the interfaces after a console and the music window (R3) over them, in three sets that can be made at
+    /// once: «console-players-1», «-2» and «-3».
+    /// </summary>
+    private async Task PlayerPictures(LauncherProfile profile, string set, Func<string, double, Task> shot, Func<double, Task> wait)
+    {
+        LauncherInterface[][] groups =
+        [
+            [LauncherInterface.Wii, LauncherInterface.Spiral, LauncherInterface.Panel], [LauncherInterface.Spectrum, LauncherInterface.Towers, LauncherInterface.Cube], [LauncherInterface.Plaza, LauncherInterface.Ship, LauncherInterface.Bubbles]
+        ];
+        CloseAllWindows();
+        _lastInput = InputKind.Controller;
+        var music = _database.Music;
+        var album = music.Albums().MaxBy(item => item.TrackCount)!;
+        var all = music.AllTracks().Select(track => track.Id).ToArray();
+        for (int list = music.Playlists(profile.Id).Count; list < 13; list++)
+            music.AddToPlaylist(music.CreatePlaylist(profile.Id, new[] { "Para conducir", "Jefes finales", "Tardes tranquilas", "Pixel y chip", "Noches de aventura" }[list % 5] + (list > 4 ? $" {list / 5 + 1}" : "")), [.. all.Skip(list % Math.Max(1, all.Length)).Take(4)]);
+        foreach (var type in groups[set[^1] - '1'])
+        {
+            _store.CompleteTutorial(profile.Id, type);
+            string slug = type.ToString().ToLowerInvariant();
+            MusicRoom? Room() => type switch
+            {
+                LauncherInterface.Wii => (_wii?.Page as IMusicPage)?.Room, LauncherInterface.Spiral => (_spiral?.Page as IMusicPage)?.Room, _ => (_consoleDeck?.Page as IMusicPage)?.Room
+            };
+            async Task Screen(string name, MusicSpot spot, Action? then = null)
+            {
+                if (type == LauncherInterface.Panel)
+                    return;
+                if (type == LauncherInterface.Wii)
+                    ShowWii(profile, new([deck => new WiiMenu(deck), deck => new WiiMusic(deck, spot)]));
+                else if (type == LauncherInterface.Spiral)
+                    ShowSpiral(profile, new([deck => new SpiralMain(deck), deck => new SpiralMusic(deck, spot)]));
+                else
+                    ShowConsole(profile, type, new([deck => deck.Skin.Main(), deck => deck.Skin.Music(spot)]));
+                await wait(1.1);
+                if (then is not null)
+                {
+                    then();
+                    await wait(0.6);
+                }
+                await shot($"{slug}-{name}", 0.2);
+            }
+            _music.Stop();
+            _music.Queue.Clear();
+            await Screen("0-nada", new("now"));
+            _music.Play([.. music.Tracks(album.Id).Select(track => track.Id)], 1);
+            await Screen("1-sonando", new("now"));
+            await Screen("2-discos", new("playlists"), () =>
+            {
+                for (int step = 0; step < 4; step++)
+                    Room()!.Move(1, 0);
+            });
+            await Screen("3-canciones", MusicSpot.Of(album));
+            await Screen("4-opciones", MusicSpot.Of(album), () => Room()!.Extra());
+            if (type == LauncherInterface.Panel)
+                ShowPanel(profile);
+            await wait(0.6);
+            Room()?.Back();
+            OpenMusicControls(profile);
+            await shot($"{slug}-5-r3", 1);
+            CloseAllWindows();
+            _gridMusicClose?.Invoke();
+            var plain = profile.Settings;
+            _store.UpdateSettings(profile.Id, plain with { Display = plain.Display with { HighContrast = true, TextPercent = 130 } });
+            await Screen("6-contraste", new("now"));
+            await Screen("7-contraste-discos", new("playlists"));
+            _store.UpdateSettings(profile.Id, plain);
+        }
+        _music.Stop();
+    }
 }

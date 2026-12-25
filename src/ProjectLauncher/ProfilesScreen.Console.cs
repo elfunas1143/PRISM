@@ -94,7 +94,8 @@ public partial class ProfilesScreen
 
         public abstract ConsolePage Main();
         public abstract ConsolePage Games(long game = 0, string shelf = "");
-        public abstract ConsoleMusic Music(string key = "", int part = -1);
+        public abstract MusicRoom Room(MusicSpot spot);
+        public ConsoleMusic Music(MusicSpot? spot = null) => new(Deck, spot ?? new());
         public abstract ConsoleFilms Films(long video = 0, bool play = false);
 
         private int _tone = -1;
@@ -340,7 +341,7 @@ public partial class ProfilesScreen
 
     // ---- The frame --------------------------------------------------------------------------------------------------
 
-    private sealed class ConsoleDeck
+    private sealed class ConsoleDeck : IMusicHost
     {
         private readonly List<ConsolePage> _pages = [];
         private readonly Dictionary<string, Texture2D?> _pictures = [];
@@ -575,12 +576,6 @@ public partial class ProfilesScreen
             tween.TweenProperty(_dark, "color:a", 0.0, 0.45).SetTrans(Tween.TransitionType.Sine);
         }
 
-        public void OpenPlayer()
-        {
-            if (Page is not ConsoleMusic)
-                Open(Skin.Music());
-        }
-
         public void ToggleMusic()
         {
             var music = Screen._music;
@@ -616,6 +611,11 @@ public partial class ProfilesScreen
 
         public void Inspect()
         {
+            if (Page is IMusicPage { Room: var room })
+            {
+                room.Toggle();
+                return;
+            }
             if (Page.Game is { } game && Profile is not null)
                 Screen.ShowInspection(Profile, game, Canvas, siblings: [.. Games]);
         }
@@ -631,7 +631,7 @@ public partial class ProfilesScreen
         public void Listen(GameEntry game)
         {
             if (Data.Music.GameAlbums(game.Id) is { Count: > 0 } albums)
-                Open(Skin.Music("album" + albums[0].Id));
+                Open(Skin.Music(MusicSpot.Of(albums[0])));
             else if (Profile is not null)
                 Screen.ShowGameSoundtracks(Profile, game, Return());
         }
@@ -706,6 +706,7 @@ public partial class ProfilesScreen
         }
 
         public void Redraw() => _idle = 1;
+        public void Sound(WiiCue cue) => Sounds?.Play(cue);
 
         private void Input(InputEvent input)
         {
@@ -722,6 +723,11 @@ public partial class ProfilesScreen
                 if (Canvas.Mouse(input) && input is InputEventMouseButton)
                     Canvas.AcceptEvent();
                 Redraw();
+                return;
+            }
+            if (Page is IMusicPage { Room: var room } && room.Input(input))
+            {
+                Canvas.AcceptEvent();
                 return;
             }
             // The stick of the Grid's jump opens what makes the console different.
@@ -771,9 +777,11 @@ public partial class ProfilesScreen
             var hints = new List<ControlHint>();
             if (Page.HidesHints)
                 return hints;
+            if (Page is IMusicPage { Room: var room })
+                hints.AddRange(room.Hints());
             if (Page.Game is not null)
                 hints.Add(new(Screen.HintKey(ShortcutAction.Inspect), T("Inspeccionar", "Inspect"), Inspect));
-            if (Page.ExtraName is { } extra)
+            if (Page is not IMusicPage && Page.ExtraName is { } extra)
                 hints.Add(new(Screen.HintKey(ShortcutAction.ViewOptions), extra, () => Screen._viewOptions?.Invoke(Canvas)));
             if (Page.SpecialName is { } special)
                 hints.Add(new(Screen.GridJumpKey(), special, () =>
@@ -781,7 +789,12 @@ public partial class ProfilesScreen
                     if (Page.Special() is { } page)
                         Open(page);
                 }));
-            hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
+            if (Page is not IMusicPage)
+            {
+                if (Screen._music.Active)
+                    hints.Add(new(Screen.HintKey(ShortcutAction.Music), T("Música", "Music"), () => Screen.OpenMusicControls(Profile!)));
+                hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
+            }
             hints.Add(new(Screen._lastInput == InputKind.Controller ? "≡" : Screen.HintKey(ShortcutAction.Universal), T("Menú", "Menu"), () => Screen.ShowUniversalMenu(Profile!, Canvas)));
             return hints;
         }

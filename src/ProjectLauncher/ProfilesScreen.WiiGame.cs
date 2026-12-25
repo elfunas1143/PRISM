@@ -86,7 +86,7 @@ public partial class ProfilesScreen
                 ("channel", T("Editar canal", "Edit channel"), () => Deck.Open(new WiiAdjust(Deck, game) { Origin = "channel" }), WiiCue.Open, false),
                 ("inspect", T("Ver en 3D", "View in 3D"), Deck.Inspect, WiiCue.Select, false),
                 ("videos", T("Vídeos", "Videos"), () => { if (_videos > 0) Deck.Watch(game); else Screen.ShowGameVideos(Deck.Profile!, game, Deck.Return()); }, WiiCue.Select, false),
-                ("music", T("Banda sonora", "Soundtrack"), () => { if (_albums > 0) Deck.Open(new WiiRecords(Deck, game.Id) { Origin = "music" }); else Screen.ShowGameSoundtracks(Deck.Profile!, game, Deck.Return()); }, WiiCue.Select, false),
+                ("music", T("Banda sonora", "Soundtrack"), () => { if (Deck.Data.Music.GameAlbums(game.Id) is { Count: > 0 } albums) Deck.Open(new WiiMusic(Deck, MusicSpot.Of(albums[0])) { Origin = "music" }); else Screen.ShowGameSoundtracks(Deck.Profile!, game, Deck.Return()); }, WiiCue.Select, false),
                 ("manual", "Manual", () => { if (_manual) Screen.ShowManual(Deck.ProfileId, game, Canvas); else Deck.Say(T("Este juego todavía no tiene manual. Se añade en su ficha.", "This game has no manual yet. It is added in its details.")); }, WiiCue.Select, false),
                 ("favourite", _favourite ? T("Favorito ★", "Favourite ★") : T("Favorito", "Favourite"), Favourite, WiiCue.Select, _favourite),
                 ("collections", T("Colecciones", "Collections"), Collections, WiiCue.Select, false),

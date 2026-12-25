@@ -226,15 +226,6 @@ public partial class ProfilesScreen
             }
         }
 
-        /// <summary>The music shortcut: the player, or the collection when nothing plays; pressed again, back.</summary>
-        public void OpenPlayer()
-        {
-            if (Page is PanelPlayer or PanelVisualizer)
-                Back();
-            else if (Page is not PanelTrailer)
-                Open(Screen._music.Active ? new PanelPlayer(this) : new PanelMusic(this, PanelMusicList.Root));
-        }
-
         private void OpenLook()
         {
             if (Page is PanelLook)
@@ -420,6 +411,8 @@ public partial class ProfilesScreen
                 hints.Add(new(Screen.HintKey(ShortcutAction.Inspect), T("Inspeccionar", "Inspect"), Inspect));
             if (Page.ExtraName is { } extra)
                 hints.Add(new(Screen.HintKey(ShortcutAction.ViewOptions), extra, () => Screen._viewOptions?.Invoke(Canvas)));
+            if (Screen._music.Active)
+                hints.Add(new(Screen.HintKey(ShortcutAction.Music), T("Música", "Music"), () => Screen.OpenMusicControls(Profile!)));
             hints.Add(new(Screen.HintKey(ShortcutAction.Search), T("Buscar", "Search"), () => Screen.OpenSearch(Context!)));
             hints.Add(new(Screen._lastInput == InputKind.Controller ? "≡" : Screen.HintKey(ShortcutAction.Universal), T("Menú", "Menu"),
                 () => Screen.ShowUniversalMenu(Profile!, Canvas)));

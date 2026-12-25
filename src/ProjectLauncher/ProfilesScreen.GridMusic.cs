@@ -13,30 +13,9 @@ public partial class ProfilesScreen
     /// <summary>Closes the panel; null while it is not open.</summary>
     private Action? _gridMusicClose;
 
-    /// <summary>The music shortcut: the panel over any of the three interfaces, in its own look; the quick menu everywhere else.</summary>
+    /// <summary>The music shortcut: the panel over any interface, in its own look (all of them since 2026-12-25); the quick menu everywhere else.</summary>
     private void OpenMusicControls(LauncherProfile profile)
     {
-        // The panel has its own player, drawn as the rest of it.
-        if (FrontInterface()?.Type == LauncherInterface.Panel && _panel is { } panel)
-        {
-            panel.OpenPlayer();
-            return;
-        }
-        if (FrontInterface()?.Type == LauncherInterface.Spiral && _spiral is { } spiral)
-        {
-            spiral.OpenPlayer();
-            return;
-        }
-        if (FrontInterface()?.Type.IsConsole() == true && _consoleDeck is { } console)
-        {
-            console.OpenPlayer();
-            return;
-        }
-        if (FrontInterface()?.Type == LauncherInterface.Wii && _wii is { } wii)
-        {
-            wii.OpenPlayer();
-            return;
-        }
         if (FrontInterface() is { } front && !_gridEditing && (front.Type != LauncherInterface.Shelf || _shelfEditState?.Invoke() is null))
             ShowGridMusicPlayer(profile, GetViewport().GuiGetFocusOwner() ?? front.Surface, front.Type);
         else
@@ -46,12 +25,9 @@ public partial class ProfilesScreen
     private void ShowGridMusicPlayer(LauncherProfile profile, Control opener, LauncherInterface over = LauncherInterface.Grid)
     {
         _gridMusicClose?.Invoke();
-        bool shelf = over == LauncherInterface.Shelf, xmb = over == LauncherInterface.Xmb;
-        var colours = !shelf && !xmb ? GridMusicColours.From(_gridMusicLook.Look, _gridMusicLook.Dark, _gridMusicLook.HighContrast)
-            : _display.HighContrast ? GridMusicColours.From(GridAppearance.Default, true, true) : shelf ? GridMusicColours.Shelf : GridMusicColours.Xmb;
-        // The corners of each interface: round in the Grid, of furniture in the Shelf, almost square in the XMB.
-        float corners = shelf ? 0.45f : xmb ? 0.18f : 1;
-        Font Face(int weight) => shelf ? weight >= 800 ? EditKit.ShelfSerif : PrismUi.Face(weight) : xmb ? weight >= 700 ? XmbKit.Medium : XmbKit.Regular : GridFont(weight);
+        var style = MusicStyleOf(over);
+        var (colours, corners, band) = (style.Colours, style.Corners, style.Band);
+        Font Face(int weight) => style.Face(weight);
         var art = GridServices().Art;
         var previousBack = _back;
         var previousOptions = _viewOptions;
@@ -121,7 +97,7 @@ public partial class ProfilesScreen
         {
             var pair = GridBarLines(first, second, align);
             // The classic type has shorter lines of its own.
-            if (!shelf && !xmb && _gridTypography == GridTypography.Classic)
+            if (over == LauncherInterface.Grid && _gridTypography == GridTypography.Classic)
                 pair.AddThemeConstantOverride("separation", Px(1));
             return pair;
         }
@@ -197,7 +173,7 @@ public partial class ProfilesScreen
                 child.QueueFree();
             }
             tabButtons.Clear();
-            var box = GridKit.Box(colours.Panel, xmb ? 0 : Px(32 * corners), colours.Border.A > 0 ? Px(2) : 0, colours.Border, 0);
+            var box = GridKit.Box(colours.Panel, band ? 0 : Px(32 * corners), colours.Border.A > 0 ? Px(2) : 0, colours.Border, 0);
             box.ContentMarginLeft = box.ContentMarginRight = Px(18);
             box.ContentMarginTop = Px(24);
             box.ContentMarginBottom = Px(22);
@@ -205,6 +181,13 @@ public partial class ProfilesScreen
             box.ShadowSize = Px(22);
             box.ShadowOffset = new Vector2(0, Px(10));
             panel.AddThemeStyleboxOverride("panel", box);
+            if (style.Motif is { } motif)
+            {
+                // The sign of the interface, behind everything.
+                var behind = new Control { Name = "GridMusicMotif", MouseFilter = MouseFilterEnum.Ignore };
+                behind.Draw += () => motif(behind, u);
+                panel.AddChild(behind);
+            }
             var column = Spaced(new VBoxContainer(), Px(8));
             panel.AddChild(column);
 
@@ -352,7 +335,7 @@ public partial class ProfilesScreen
             var track = _music.Track;
             var album = _music.Album;
             var stage = new Control { Name = "GridMusicCover", CustomMinimumSize = new Vector2(Px(324), Px(250)), SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
-            stage.AddChild(new GridVinyl { Position = new Vector2(Px(92), Px(9)), Size = Vector2.One * Px(232), Label = colours.Accent, Hole = colours.Panel, MouseFilter = MouseFilterEnum.Ignore });
+            stage.AddChild(new GridVinyl { Position = new Vector2(Px(92), Px(9)), Size = Vector2.One * Px(232), Label = colours.Accent, Hole = colours.Panel, Silver = style.Silver, MouseFilter = MouseFilterEnum.Ignore });
             var cover = Picture(album?.Cover ?? album?.Cd, 250, 22);
             cover.Size = cover.CustomMinimumSize;
             stage.AddChild(cover);
@@ -619,8 +602,8 @@ public partial class ProfilesScreen
                 Frame();
             }
             float width = Mathf.Min(560 * u, size.X - 48 * u);
-            // The XMB's options are a band from top to bottom; the others float.
-            float around = xmb ? 0 : 24 * u;
+            // The options of the XMB and of the panel are a band from top to bottom; the others float.
+            float around = band ? 0 : 24 * u;
             panel.Position = new Vector2(size.X - width - around, around);
             panel.Size = new Vector2(width, size.Y - around * 2);
         }

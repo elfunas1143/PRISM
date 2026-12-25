@@ -268,6 +268,28 @@ public partial class WiiCanvas : Control
     /// <summary>A part of a picture, in its own pixels, with a light of its own.</summary>
     public void Region(Texture2D texture, Rect2 area, Rect2 part, Color tint) => DrawTextureRectRegion(texture, area, part, Seen(tint));
 
+    /// <summary>A picture over a wall seen turned: the wall says where each part of it is, from 0 to 1.</summary>
+    public void Wall(Texture2D texture, Func<float, float, Vector2> at, Color tint)
+    {
+        const int side = 10;
+        var part = Cover(texture.GetSize(), 1);
+        var points = new Vector2[(side + 1) * (side + 1)];
+        var places = new Vector2[points.Length];
+        for (int index = 0; index < points.Length; index++)
+        {
+            var own = new Vector2(index % (side + 1), index / (side + 1)) / side;
+            (points[index], places[index]) = (at(own.X, own.Y), part.Position + own * part.Size);
+        }
+        var corners = new int[side * side * 6];
+        for (int cell = 0; cell < side * side; cell++)
+        {
+            int first = cell / side * (side + 1) + cell % side;
+            ReadOnlySpan<int> own = [first, first + 1, first + side + 2, first, first + side + 2, first + side + 1];
+            own.CopyTo(corners.AsSpan(cell * 6));
+        }
+        RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), corners, points, [.. Enumerable.Repeat(Seen(tint), points.Length)], places, texture: texture.GetRid());
+    }
+
     public void Disc(Texture2D? texture, float x, float y, float radius, float turn, Color fallback)
     {
         var points = new Vector2[56];

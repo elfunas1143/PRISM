@@ -32,6 +32,7 @@
     # spiral: Espiral: menú, juegos, opciones del juego, Archivo y la tarjeta en grande (cinco). spiralmedia: música, playlists, tráileres y pantalla completa (cuatro).
     # spiralmenus: ajustes, fondo en espiral, noche, menú lateral y elección de interfaces (cinco).
     # console-spectrum, console-towers, console-cube, console-plaza, console-ship y console-bubbles: las interfaces de consola (trece o catorce cada una).
+    # console-players-1, -2 y -3: los reproductores de música de las interfaces de consola y la ventana de R3 sobre cada una (se pueden generar a la vez).
     # Todos con el arte de prueba de Hades.
     [string]$Set = '',
     # Con el launcher ya compilado: permite varias galerías a la vez.

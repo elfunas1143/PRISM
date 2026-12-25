@@ -14,12 +14,12 @@ public partial class ProfilesScreen
         public override Color Focus => Contrast ? Colors.Yellow : Colors.White;
         public override GridPalette Palette => Dark("150e45", "281c6e", "4436a8", "6d63d6", "ffffff", "cfcaff", "bff5df", "150e45");
         /// <summary>The player of music is green, as the canvas has it, whatever the shade chosen.</summary>
-        private bool Green => Deck.Depth > 0 && Deck.Page is CubeMusic;
+        private bool Green => Deck.Depth > 0 && Deck.Page is ConsoleMusic;
         public override (Color, string[], float) Bar => Green ? (new Color("06301f"), ["9dffc4", "2fbf74"], 4) : (C("120c38"), S("d7d2ff", "7a6cf0"), 8);
 
         public override ConsolePage Main() => new CubeMain(Deck);
         public override ConsolePage Games(long game = 0, string shelf = "") => new CubeGames(Deck, game, shelf);
-        public override ConsoleMusic Music(string key = "", int part = -1) => new CubeMusic(Deck, key, part);
+        public override MusicRoom Room(MusicSpot spot) => new CubeRoom(Deck, spot);
         public override ConsoleFilms Films(long video = 0, bool play = false) => new CubeFilms(Deck, video, play);
 
         protected override void DrawBack(WiiCanvas canvas) => Grid(canvas, C("07060f"), C("241c5c"), I("8c8cff"));
@@ -222,61 +222,6 @@ public partial class ProfilesScreen
                 canvas.Fill(new Rect2(-42, -38, 84, 84), 0, new Color("1a1d52"));
                 Tile(canvas, game, new Rect2(-42, -42, 84, 84), large: warm > 0.5f);
             });
-        }
-    }
-
-    private sealed class CubeMusic(ConsoleDeck deck, string key, int part) : ConsoleMusic(deck, key, part, 9)
-    {
-        private Color Light => Skin.Contrast ? Colors.Yellow : new("5dff9a");
-        public override void Backdrop(WiiCanvas canvas)
-        {
-            if (Skin.Contrast)
-                base.Backdrop(canvas);
-            else
-                ((CubeSkin)Skin).Grid(canvas, new Color("010805"), new Color("0a4a30"), new Color("46ff96"));
-        }
-
-        /// <summary>The letters of points of its player.</summary>
-        private void Dots(WiiCanvas canvas, float x, float y, string text, float size, WiiAlign align = WiiAlign.Left, float max = 0)
-        {
-            var usual = canvas.Strong;
-            if (!Skin.Contrast)
-                canvas.Strong = ConsoleFont("Doto", 900);
-            canvas.Text(x, y, text, size, Light, align, bold: true, max: max);
-            canvas.Strong = usual;
-        }
-
-        public override void Draw(WiiCanvas canvas)
-        {
-            var soft = Skin.Contrast ? Colors.White : new Color("8fd9b3");
-            canvas.Text(110, 56, (Number > 0 ? T($"Canción {Number} · ", $"Song {Number} · ") : "") + PlayingAbout, 23, Skin.Contrast ? Colors.White : new Color("e4fff1"), bold: true, max: 790);
-            Dots(canvas, 108, 116, PlayingName, 62, max: 790);
-            CoverAt(canvas, new Rect2(110, 180, 350, 350), 6);
-            var levels = Levels(8);
-            for (int column = 0; column < 8; column++)
-                for (int block = 0; block < 9; block++)
-                {
-                    bool on = block < Math.Max(1, (int)MathF.Round(levels[column] * 9));
-                    canvas.Fill(new Rect2(490 + column * 52, 496 - block * 39, 44, 33), 0, on ? Light.Lerp(new Color("e8ff70"), block / 12f) : new Color(0.27f, 0.94f, 0.55f, 0.09f));
-                }
-            Dots(canvas, 110, 580, Now, 44);
-            Dots(canvas, 900, 580, Length, 44, WiiAlign.Right);
-            SeekBar(canvas, new Rect2(250, 570, 510, 20));
-            Key(canvas, "shuffle", new Rect2(196, 640, 66, 66));
-            Key(canvas, "previous", new Rect2(282, 634, 78, 78));
-            Key(canvas, "stop", new Rect2(380, 634, 78, 78));
-            Key(canvas, "play", new Rect2(478, 626, 94, 94), Plate.Main);
-            Key(canvas, "next", new Rect2(592, 634, 78, 78));
-            Key(canvas, "repeat", new Rect2(690, 640, 66, 66));
-            Tabs(canvas, new Rect2(950, 36, 136, 48), new Vector2(148, 0), 22);
-            Records(canvas, 950, 104, 76, 12, 38);
-            var panel = new Rect2(950, 200, 430, 462);
-            canvas.Fill(panel, 0, Skin.Contrast ? Colors.Black : new Color(0.01f, 0.09f, 0.06f, 0.78f));
-            canvas.Edge(panel, 0, 2, Skin.Contrast ? Colors.White : new Color("2f8c62"));
-            canvas.Text(972, 230, Name, 26, Colors.White, bold: true, max: 386);
-            SongRows(canvas, new Rect2(960, 256, 398, 396), 22);
-            VolumeBar(canvas, new Rect2(1100, 690, 200, 14), soft, 22);
-            BackPlate(canvas, new Rect2(110, 734, 150, 48));
         }
     }
 

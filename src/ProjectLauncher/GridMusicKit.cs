@@ -54,6 +54,16 @@ public sealed record GridMusicColours(Color Panel, Color Card, Color Line, Color
     public static GridMusicColours Xmb => new(new Color(0.01f, 0.02f, 0.05f, 0.94f), new Color("1b2130"), new Color("3a4254"), Colors.White, new Color("b9c0cf"),
         Colors.White, new Color("0b1120"), new Color(1, 1, 1, 0.14f), new Color(1, 1, 1, 0.22f));
 
+    /// <summary>The panel over an interface whose windows already have colours of their own; its accent is made to be seen.</summary>
+    public static GridMusicColours Of(GridPalette look, Color? panel = null, Color? border = null)
+    {
+        var back = panel ?? look.Panel;
+        var accent = look.Accent;
+        for (int step = 0; step < 12 && Contrast(accent, back with { A = 1 }) < 3; step++)
+            accent = accent.Lerp(look.Ink, 0.12f);
+        return new(back, look.Card, look.Line, look.Ink, look.InkSoft, accent, Contrast(look.OnAccent, accent) >= 3 ? look.OnAccent : accent.Luminance > 0.4f ? new Color("0c111f") : Colors.White, new Color(accent, 0.28f), border ?? look.Edge);
+    }
+
     /// <summary>The contrast between two colours, from 1 to 21 (WCAG).</summary>
     public static float Contrast(Color one, Color other)
     {
@@ -128,11 +138,29 @@ public sealed partial class GridVinyl : Control
 {
     public Color Label { get; init; }
     public Color Hole { get; init; }
+    /// <summary>A compact disc, for the consoles that read them.</summary>
+    public bool Silver { get; init; }
 
     public override void _Draw()
     {
         var centre = Size / 2;
         float radius = Size.X / 2, unit = radius / 116;
+        if (Silver)
+        {
+            DrawCircle(centre, radius, new Color("c9d0dc"), true, -1, true);
+            string[] shine = ["bfe9ff", "e6d2ff", "d6ffe6", "fff3c8"];
+            for (int ray = 0; ray < 8; ray++)
+            {
+                float turn = ray * Mathf.Tau / 8 + 0.3f;
+                DrawPolygon([centre, centre + Vector2.Right.Rotated(turn) * radius, centre + Vector2.Right.Rotated(turn + 0.16f) * radius, centre + Vector2.Right.Rotated(turn + 0.32f) * radius],
+                    [Colors.White with { A = 0.3f }, new Color(shine[ray % 4], 0), new Color(shine[ray % 4], 0.95f), new Color(shine[ray % 4], 0)]);
+            }
+            DrawArc(centre, radius - unit, 0, Mathf.Tau, 96, new Color(1, 1, 1, 0.8f), 2 * unit, true);
+            DrawCircle(centre, 36 * unit, new Color("eef1f6"), true, -1, true);
+            DrawArc(centre, 36 * unit, 0, Mathf.Tau, 64, Label, 4 * unit, true);
+            DrawCircle(centre, 15 * unit, Hole, true, -1, true);
+            return;
+        }
         DrawCircle(centre, radius, new Color("16181f"), true, -1, true);
         for (float groove = 42; groove < 113; groove += 5)
             DrawArc(centre, groove * unit, 0, Mathf.Tau, 96, new Color("2c303d"), Math.Max(1, 1.6f * unit), true);

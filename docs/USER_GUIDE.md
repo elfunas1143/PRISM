@@ -152,7 +152,7 @@ En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones
 - **Mover canales:** arrástralos con el ratón, o mantén Confirmar, muévelos con la cruceta y confirma otra vez.
 - **Qué muestran los canales:** en los ajustes de la interfaz, **El icono muestra** y **La presentación muestra** eligen entre fondo, portada, logo e icono para todos los juegos.
 - **Cambiar un juego:** en sus opciones (Y / O), entra en **Editar canal**. Para el **Icono** y la **Presentación** eliges qué muestran, qué parte del fondo se ve y el tamaño; en **Logo animado**, cómo aparece el logo, cuándo y dónde.
-- **Canal Música:** LB / RB pasan de disco y arriba eliges entre **Discos** y **Playlists**. **Canciones** abre la lista y **Cola**, lo que va a sonar. Y / O sobre una canción abre sus opciones: reproducir después, añadir a la cola o a una playlist, y favorita.
+- **Canal Música:** cada disco y cada playlist es un canal; lo que suena se ve en el televisor. Se maneja como dice «Reproductores de música de las interfaces».
 - **Personalizar** (botón Wii › Ajustes de la interfaz, o **Editar interfaz** en el menú universal): **Guardar** conserva los cambios y Atrás los deshace.
 
 ### Espiral
@@ -160,14 +160,14 @@ En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones
 - **Jugar:** Confirmar sobre un juego lo inicia. LB / RB (Q / E) cambian de grupo: todos, recientes, favoritos, colecciones y plataformas. Y / O abre las opciones del juego.
 - **Archivo:** elige qué hace la tarjeta: reloj, partida (las horas de un juego), mascota, minijuego o música. Es lo que hará en la esquina de todas las ventanas. En **Partida**, izquierda y derecha cambian de juego.
 - **Ver la tarjeta en grande:** selecciónala, o pulsa L3 / F6, en cualquier ventana menos la de tráileres. Confirmar es su botón A: salta en el minijuego, saluda o pone y pausa la música.
-- **Música:** arriba eliges **Discos**, **Playlists** o **Cola**. Confirmar sobre la portada abre las opciones del disco; Y / O sobre una canción, las suyas.
+- **Música:** tus discos giran en un anillo. Se maneja como dice «Reproductores de música de las interfaces».
 - **Tráileres:** el último botón, o pulsar el vídeo, lo pone a pantalla completa. Atrás vuelve a la ventana.
 - **Ajustes:** cambian el color y el fondo, el icono elegido, la tarjeta, el reloj y los sonidos. **Guardar** conserva los cambios y Atrás los deshace.
 
 ### Espectro, Torres, Cubo, Plaza, Nave y Burbujas
 
 - **En todas:** LB / RB (Q / E) cambian de grupo o de página, Y / O abre las opciones del juego y L3 / F6 abre su pantalla propia.
-- **Música:** eliges **Discos**, **Playlists** o **Cola**. Confirmar sobre la portada abre las opciones del disco; Y / O sobre una canción, las suyas.
+- **Música:** cada una tiene su reproductor, y todos se manejan como dice «Reproductores de música de las interfaces».
 - **Tráileres:** el botón de pantalla completa, o pulsar el vídeo. Atrás vuelve a la ventana.
 - **Ajustes:** el color, el fondo, el movimiento, el reloj y los sonidos de cada una. **Guardar** conserva los cambios y Atrás los deshace.
 - **Espectro:** el **Visor de sonido** tiene cinco efectos que siguen la música. Un botón cambia entre el menú azul y el gris.
@@ -176,6 +176,17 @@ En las cuatro interfaces, **Confirmar** inicia el juego seleccionado, **Opciones
 - **Plaza:** confirmar inicia el juego. Abajo están el grupo, la música, los vídeos, **La plaza**, el buscador y los ajustes; **Inicio rápido** reúne los últimos diez juegos.
 - **Nave:** **Viaje** recorre tus juegos como planetas; **Aterrizar** inicia el elegido. **Memoria del sistema** los muestra en lista.
 - **Burbujas:** confirmar abre la ventana del juego e **Iniciar** lo pone en marcha. Atrás, o la esquina doblada, la despega. **Bloquear** muestra la hora, la última partida y la música.
+
+### Reproductores de música de las interfaces
+
+Canales, Espiral, Espectro, Torres, Cubo, Plaza, Nave y Burbujas tienen cada una un reproductor distinto, pero todos se manejan igual:
+
+- **Secciones:** LB / RB (Q / E) cambian entre **Sonando**, **Bandas sonoras**, **Álbumes**, **Playlists** y **Cola**.
+- **Elegir:** la cruceta se mueve por los discos o las canciones. Confirmar abre un disco o pone una canción, y Atrás sube un paso.
+- **Poner y pausar:** X (I), en cualquier sección.
+- **Opciones:** Y (O) abre las del disco o la canción elegida: reproducir después, añadir a la cola o a una playlist, favorita y ordenar, entre otras.
+- **Volumen:** LT / RT, o las teclas − y +.
+- **Panel de música:** R3 (F5).
 
 ### XMB
 
@@ -289,7 +300,7 @@ En la ficha, **Vídeos del juego** reúne los tráileres, anuncios, entrevistas 
     9. Usuario y configuración: abre **Ajustes** a pantalla completa (ver abajo).
     10. Mostrar escritorio.
     11. Salir y energía (siempre con confirmación).
-- **Panel de música:** R3 (F5 en el teclado) lo abre a la derecha en las tres interfaces, con el aspecto de cada una. **Sonando** muestra la canción, los controles, el volumen y lo que viene; **Cola**, las canciones siguientes; **Tu música**, tus listas y álbumes recientes. LB / RB (Q / E) cambian de pestaña, LT / RT el volumen e Y / O abre la biblioteca de música. B / Esc vuelve al juego seleccionado.
+- **Panel de música:** R3 (F5 en el teclado) lo abre a la derecha en todas las interfaces, con el aspecto de cada una. **Sonando** muestra la canción, los controles, el volumen y lo que viene; **Cola**, las canciones siguientes; **Tu música**, tus listas y álbumes recientes. LB / RB (Q / E) cambian de pestaña, LT / RT el volumen e Y / O abre la biblioteca de música. B / Esc vuelve al juego seleccionado.
 - **Ajustes** (Usuario y configuración, o F1):
   - **Forma:** una pantalla completa con las categorías a la izquierda y, a la derecha, las opciones de la elegida, cada una con su valor actual y una descripción.
   - **Categorías:** Usuarios y perfiles (incluido el idioma), Interfaces (interfaz de inicio, interfaces activas y opciones de la interfaz), Pantalla y accesibilidad, Sonido, música y vídeo, Controles, Emuladores, Biblioteca y metadatos, Recursos gráficos, Almacenamiento y descargas, Windows y energía, y Sistema (respaldo, repetir asistente, acerca de).

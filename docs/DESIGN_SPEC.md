@@ -87,7 +87,7 @@ Donde contradigan a otros apartados, mandan estas.
 - **Colecciones que solo filtran por plataforma:** no aparecen en el Librero ni en la XMB (ya tienen esa plataforma); en la Cuadrícula, sí.
 - **Opciones de un juego:** el elemento seleccionado queda nítido sobre el fondo desenfocado.
 - **Ficha:** «Usar esta ficha» y «Descartar todas», fijos al pie; elegir una sugerencia lleva al botón.
-- **Música:** la banda sonora de un juego abre su álbum en la biblioteca. Opciones sobre una canción muestra las suyas y «Más…», las del álbum, con «Quitar un texto de los títulos». El panel de R3/F5 es el mismo en las tres interfaces, con el aspecto de cada una.
+- **Música:** la banda sonora de un juego abre su álbum en la biblioteca. Opciones sobre una canción muestra las suyas y «Más…», las del álbum, con «Quitar un texto de los títulos». El panel de R3/F5 es el mismo en todas las interfaces, con el aspecto de cada una.
 - **Descarga anticipada:** busca solo las imágenes que faltan; nunca reemplaza ni recupera las que el usuario quitó. Los manuales y la música se eligen a mano.
 
 ## Configuración (R12)
@@ -192,7 +192,7 @@ Donde contradigan a otros apartados, mandan estas.
 - **Sonidos y música originales, incluidos con el programa y nunca descargados desde él (instrucción del usuario).** La música del canal es la del juego si la tiene. Todo cede ante la música del usuario, los vídeos y los juegos.
 - **La música corta de cada canal suena una sola vez al entrar (instrucción del usuario, 2026-12-25);** solo siguen en bucle la del menú y la de las colecciones.
 - **Mando en Editar canal (instrucción del usuario, 2026-12-25):** una cosa debajo de otra. Arriba y abajo cambian de fila; izquierda y derecha cambian el valor de la barra elegida, que enseña su valor y sus flechas.
-- **Canal Música completo (instrucción del usuario, 2026-12-25):** discos y playlists, lista de canciones, cola, opciones de cada canción y botones multimedia (aleatorio, anterior, reproducir, siguiente, repetir, posición y volumen).
+- **Canal Música:** cada disco es un canal y lo que suena se ve en un televisor; ver «Reproductores de música de las interfaces de consola».
 - **Colecciones:** hay un cuadro por plataforma; una colección del usuario que solo filtra por plataforma no aparece, como en el Librero y la XMB (instrucción del usuario, 2026-12-25).
 
 ## Espiral (fiel al menú de la Dreamcast; instrucción del usuario, 2026-12-25)
@@ -225,6 +225,14 @@ Donde contradigan a otros apartados, mandan estas.
 - En Plaza y Burbujas, el menú es la biblioteca. En Burbujas, confirmar abre la ventana del juego y ahí se inicia.
 - El reproductor de música del Cubo es siempre verde, elijas el color que elijas.
 
+### Reproductores de música de las interfaces de consola
+
+Instrucción del usuario (2026-12-25): de Canales en adelante, reproductores más parecidos a los de las tres primeras interfaces, distintos entre sí, con todas las opciones y fáciles con mando. El del Panel X no se toca. R3 abre en todas, también en el Panel X, el panel de las tres primeras con el aspecto de cada una.
+
+- **Mismo manejo en todos:** LB / RB cambian de sección (Sonando, Bandas sonoras, Álbumes, Playlists y Cola); la cruceta solo recorre el contenido; X pone o pausa; Y abre las opciones; LT / RT, el volumen; Atrás sube un paso.
+- **Mismas opciones:** posición, aleatorio, repetir, favorita, añadir a una playlist, ver el disco, ordenar, crear, renombrar y borrar playlists, y reordenar, vaciar o guardar la cola.
+- **Aspecto propio:** Canales, cuadros de canal y un televisor; Espiral, un anillo de discos; Espectro, una tarjeta de memoria y el lector de CD; Torres, una rueda vertical y cubos de cristal; Cubo, un cubo que gira; Plaza, cuadros y público; Nave, planetas y cúpulas; Burbujas, burbujas.
+
 ## Cajas, discos, cartuchos y manuales (R4)
 
 - Objetos realistas estilizados, proporciones y materiales convincentes; reutilización y rendimiento antes que detalle milimétrico. Mismo modelo cuando la diferencia física es pequeña; color, transparencia o arte por materiales (U). Mismos modelos en las tres interfaces.
@@ -252,7 +260,7 @@ Donde contradigan a otros apartados, mandan estas.
 - La música continúa al volver a los juegos; aviso temporal al cambiar de canción.
 - **Colores de los paneles de la Cuadrícula (U, 2026-12-23):** Personalizar Cuadrícula, el editor de widgets, el menú lateral y las demás ventanas sobre la Cuadrícula toman el fondo, el color de selección y la tipografía del usuario, como el panel de música. Con colores propios, los iconos usan el acento en lugar de varios colores; con los de Nube, todo queda como estaba. Las barras y botones de la propia Cuadrícula conservan sus colores aprobados, y el alto contraste, los suyos. La categoría «Temas» se llama **Estilos** y ya no hay cambio según la hora.
 - **Panel de música de la Cuadrícula (lienzo aprobado, 2026-12-23, https://claude.ai/artifact/PMUy1stmtA6kjTGMFsnwpz):** R3 / F5 lo abre y lo cierra. Pestañas Sonando (carátula con vinilo, tiempos, controles redondos, volumen y las tres canciones siguientes), Cola (la que suena y las siguientes, en orden de reproducción) y Tu música (listas y 24 álbumes recientes). El botón «Biblioteca de música» queda fijo abajo y responde también al atajo de opciones (Y / O) en todo el panel. Los colores salen del fondo, el color de selección y la tipografía de la Cuadrícula, con contraste mínimo de 3:1 para el acento; alto contraste usa negro, blanco y amarillo.
-- **Sin mini reproductor (instrucción del usuario, 2026-12-23):** ninguna interfaz lo muestra. Mientras suena música, las indicaciones ofrecen el atajo de música (R3 / F5, personalizable), que abre el menú rápido con los controles en el Librero y la XMB, y el panel de música en la Cuadrícula. El reproductor de PS3 de la XMB aparece tras unos segundos sin tocar nada en la categoría Música.
+- **Sin mini reproductor (instrucción del usuario, 2026-12-23):** ninguna interfaz lo muestra. Mientras suena música, las indicaciones ofrecen el atajo de música (R3 / F5, personalizable), que abre el panel de música, igual en todas las interfaces y con el aspecto de cada una. El reproductor de PS3 de la XMB aparece tras unos segundos sin tocar nada en la categoría Música.
 - Al buscar la banda sonora de un juego, el usuario elige entre varios resultados.
 - **Importar desde YouTube (U, 2026-12-11):** dos opciones, **Bandas sonoras** y **Música** (y, aparte, pegar un enlace).
   - Botones (instrucción del usuario, 2026-12-14): «Bandas sonoras» y, dentro, «Un juego de tu biblioteca…» y «Banda sonora externa». Volver (botón, Esc o B) en estos menús y en sus listas lleva al menú anterior (Importar música → Importar desde YouTube → Bandas sonoras → lista de juegos), no cierra todo.

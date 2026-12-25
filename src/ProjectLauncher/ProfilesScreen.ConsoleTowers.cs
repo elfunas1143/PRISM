@@ -18,7 +18,7 @@ public partial class ProfilesScreen
 
         public override ConsolePage Main() => new TowersMain(Deck);
         public override ConsolePage Games(long game = 0, string shelf = "") => new TowersGames(Deck, game, shelf);
-        public override ConsoleMusic Music(string key = "", int part = -1) => new TowersMusic(Deck, key, part);
+        public override MusicRoom Room(MusicSpot spot) => new TowersRoom(Deck, spot);
         public override ConsoleFilms Films(long video = 0, bool play = false) => new TowersFilms(Deck, video, play);
 
         protected override void DrawBack(WiiCanvas canvas)
@@ -157,67 +157,6 @@ public partial class ProfilesScreen
                 }
             ScrollMark(canvas, List, new Rect2(1376, 176, 6, 520));
             BackPlate(canvas, new Rect2(70, 716, 170, 54));
-        }
-    }
-
-    private sealed class TowersMusic(ConsoleDeck deck, string key, int part) : ConsoleMusic(deck, key, part, 8)
-    {
-        public override void Backdrop(WiiCanvas canvas)
-        {
-            if (Skin.Contrast || Skin.Scene == 2)
-            {
-                base.Backdrop(canvas);
-                return;
-            }
-            canvas.Fill(canvas.Full, 0, Skin.C("1b1a4a"));
-            Light(canvas, 390, 400, 1100, 760, Skin.C("4c4aa0"));
-            Light(canvas, 390, 400, 480, 480, Skin.C("7a78cc", 0.7f));
-        }
-
-        public override void Draw(WiiCanvas canvas)
-        {
-            var own = (TowersSkin)Skin;
-            canvas.Text(70, 56, $"{Deck.Day}   {Deck.Hour}", 28, Colors.White);
-            var levels = Levels(16);
-            var songs = Songs;
-            for (int ray = 0; ray < 16; ray++)
-            {
-                float turn = (ray * 22.5f + 11) * MathF.PI / 180, quiet = Deck.Still ? 0.5f : 0.5f + 0.5f * MathF.Sin(Clock * (1.4f + ray % 5 * 0.3f) + ray);
-                float length = 205 + (Player.Playing ? levels[ray] * 130 : quiet * 26);
-                using var _ = canvas.Group(390, 390, turn: turn);
-                var (faint, tip) = Skin.Contrast ? (new Color("3a3a3a"), new Color("6a6a6a")) : (Skin.I("6c8cf0", 0.9f), Skin.I("a8c8ff"));
-                canvas.Mesh([new(-5, 90), new(5, 90), new(13, length), new(0, length + 14), new(-13, length)], [faint with { A = 0 }, faint with { A = 0 }, faint, tip, faint]);
-            }
-            // A cube for each song in sight; the one that sounds is lit.
-            for (int cube = 0; cube < 8; cube++)
-            {
-                int song = List.From + cube;
-                float turn = (cube * 45 - 90) * MathF.PI / 180, spin = Clock * 0.57f + cube * 0.75f;
-                bool on = song < songs.Count && Player.Track?.Id == songs[song].Id;
-                var at = new Vector2(390, 390) + Vector2.Right.Rotated(turn) * 232;
-                if (on)
-                    Light(canvas, at.X, at.Y, 110, 110, Skin.I("3cb4ff", 0.85f));
-                Solid(canvas, at.X, at.Y, 58, 0.42f, spin, on ? Skin.I("96f0ff", 0.85f) : new Color(1, 1, 1, song < songs.Count ? 0.42f : 0.12f), on ? Skin.I("1e82ff", 0.6f) : Skin.I("96a0d7", 0.16f), new Color(0.92f, 0.94f, 1, song < songs.Count ? 0.85f : 0.3f));
-            }
-            if (!Skin.Contrast)
-                Light(canvas, 390, 390, 190, 190, new Color(0.8f, 0.87f, 1, 0.55f));
-            CoverAt(canvas, new Rect2(292, 292, 196, 196), 4);
-
-            Tabs(canvas, new Rect2(760, 34, 180, 48), new Vector2(196, 0), 24);
-            canvas.Text(760, 122, PlayingName, 42, own.Gold, bold: true, max: 610);
-            canvas.Text(760, 170, PlayingAbout, 26, Colors.White, max: 390);
-            canvas.Text(1370, 170, $"{Now} / {Length}", 26, Colors.White, WiiAlign.Right);
-            SeekBar(canvas, new Rect2(760, 200, 610, 12));
-            SongRows(canvas, new Rect2(750, 230, 620, 360), 27);
-            Records(canvas, 760, 612, 72, 12, 0);
-            float x = 760;
-            foreach (string name in new[] { "previous", "play", "stop", "next", "shuffle", "repeat" })
-            {
-                Key(canvas, name, new Rect2(x, 712, 76, 54));
-                x += 88;
-            }
-            VolumeBar(canvas, new Rect2(470, 734, 170, 12), Colors.White, 24);
-            BackPlate(canvas, new Rect2(70, 712, 170, 54));
         }
     }
 
