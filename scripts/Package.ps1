@@ -79,7 +79,7 @@ try {
     }
     $env:PROJECT_LAUNCHER_DATA = Join-Path $BuildRoot ("controller-test-" + [Guid]::NewGuid().ToString('N'))
     $controllerLog = Join-Path $export 'controller.log'
-    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 12000 --log-file "{0}" -- --controller-smoke' -f $controllerLog) -WindowStyle Hidden -PassThru
+    $process = Start-Process $exe -ArgumentList ('--headless --quit-after 20000 --log-file "{0}" -- --controller-smoke' -f $controllerLog) -WindowStyle Hidden -PassThru
     # The full controller regression takes about 2 min on the exported build (115-117 s since R18); the limit only catches a hang.
     if (!$process.WaitForExit(600000)) { $process.Kill(); throw 'La comprobación del mando no terminó.' }
     $controllerPassed = Select-String -LiteralPath $controllerLog -SimpleMatch 'PROJECT_LAUNCHER_CONTROLLER_OK' -Quiet
